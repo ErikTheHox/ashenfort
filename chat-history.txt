@@ -2977,6 +2977,9 @@ For like hunters and other building that makes stuff. dont call it logistics, ca
 
 Answers: top section WORK; per day as the last 7 days' average; each product its own per-day figure.
 
+2026-11-21 21:54 UTC
+Figure out why logistics are not using horse drawn carriages. and list how much "hauling" jobs are wanted across the town. this list of how much is wanted will indicate to the user if he needs to build more. Hauler should list workers like any other "producing" building. also make it "storage" "logistics" just headers. make the building upgradable to hire another 4 logistics personel for gold. Also make the brewer be able to make ale from honey(the end product can stay the same) to make it simple it is not different anyway.
+
 2026-11-21 22:13 UTC
 When hovering the resources menu in the top. rename "in store" to "available" and have 2 more columns "production" "consumption" these will be averages for the past 4 days. show if the numbers are trending up/down on average over 2 days
 

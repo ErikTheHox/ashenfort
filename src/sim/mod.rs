@@ -1838,7 +1838,7 @@ impl Game {
     pub fn upgrade(&mut self, i: u16) -> Result<(), &'static str> {
         let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
         if !b.kind().upgradable() {
-            return Err("ONLY A MINE CAN BE UPGRADED");
+            return Err("ONLY A MINE OR A HAULER CAN BE UPGRADED");
         }
         if !b.built {
             return Err("BUILD IT FIRST");
@@ -1846,10 +1846,16 @@ impl Game {
         if b.upgraded {
             return Err("UPGRADED ALREADY");
         }
-        if self.coin < MINE_UPGRADE_GOLD {
+        let cost = b.kind().upgrade_gold();
+        if self.coin < cost {
             return Err("NOT ENOUGH GOLD");
         }
-        self.coin -= MINE_UPGRADE_GOLD;
+        self.coin -= cost;
+        // A logistics center: its haulers' places doubled, nothing built.
+        if b.kind() == Kind::Logistics {
+            self.buildings[i as usize].as_mut().unwrap().upgraded = true;
+            return Ok(());
+        }
         let mut b = self.buildings[i as usize].take().unwrap();
         b.upgraded = true;
         // The sheds: tried with the mine itself lifted off the map.
@@ -3366,10 +3372,10 @@ impl Game {
                 // A logistics center's staff places are in the work order;
                 // its temps' places only for the jobless.
                 Kind::Logistics => {
-                    if staff[i] < LOGISTICS_STAFF {
+                    if staff[i] < b.hauler_places() {
                         jobs[rank[Kind::Logistics as usize]].push(i as u16);
                     }
-                    if temps[i] < b.wanted.saturating_sub(LOGISTICS_STAFF) {
+                    if temps[i] < b.wanted.saturating_sub(b.hauler_places()) {
                         temp_room.push(i as u16);
                     }
                 }
@@ -3510,7 +3516,7 @@ impl Game {
                 self.buildings[j as usize].as_mut().unwrap().workers += 1;
                 (n.job, n.temp) = (j, true);
                 temps[j as usize] += 1;
-                if temps[j as usize] >= self.buildings[j as usize].as_ref().unwrap().wanted.saturating_sub(LOGISTICS_STAFF) {
+                if temps[j as usize] >= self.buildings[j as usize].as_ref().map_or(0, |b| b.wanted.saturating_sub(b.hauler_places())) {
                     temp_room.swap_remove(k);
                 }
             }
@@ -3551,7 +3557,7 @@ impl Game {
                     Kind::TownHall => b.workers >= watch,
                     Kind::Logistics => {
                         staff[j as usize] += 1;
-                        staff[j as usize] >= LOGISTICS_STAFF
+                        staff[j as usize] >= b.hauler_places()
                     }
                     _ => b.workers >= places(b),
                 };
