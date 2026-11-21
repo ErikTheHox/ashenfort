@@ -2589,6 +2589,12 @@ Answered:
 2026-11-21 21:25 UTC
 When a farm plants seeds first time, the ground needs to be cleared first, shopping down the tree before. we can log this in the farm building as a produced good. to show it is "producing" wood
 
+2026-11-21 21:57 UTC
+Make the mines produce in batches of 10 instead of 1. that will make the progress better to look at
+
+2026-11-21 21:57 UTC
+no do 5
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC

@@ -5184,7 +5184,8 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
 }
 
 /// A mine's card ring tells the truth: with one miner, it comes round to
-/// full just as a unit is dug, and starts again (`Game::batch`).
+/// full just as a batch (MINE_BATCH units) comes up, and starts again
+/// (`Game::batch`); nothing comes up between batches.
 #[test]
 fn a_mines_ring_comes_round_as_it_digs() {
     let mut world = World::blank(512);
@@ -5206,17 +5207,19 @@ fn a_mines_ring_comes_round_as_it_digs() {
     game.set_stock(Cargo::Food, 100_000);
     let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
     let ring = |game: &Game| game.batch(mine).and_then(|(_, p)| p);
-    let mut dug = 0;
+    let mut batches = 0;
     for _ in 0..2 * DAY_TICKS {
         let (before, ring_before) = (made(&game), ring(&game));
         game.tick();
-        if made(&game) == before + 1 {
-            dug += 1;
+        let up = made(&game) - before;
+        assert!(up == 0 || up == MINE_BATCH as u32, "a whole batch at a time: {up}");
+        if up > 0 {
+            batches += 1;
             let (b, a) = (ring_before.unwrap_or(0.0), ring(&game).unwrap_or(0.0));
-            assert!(b >= 0.95 && a <= 0.05, "a unit dug as the ring came round: {b} before, {a} after");
+            assert!(b >= 0.95 && a <= 0.05, "a batch up as the ring came round: {b} before, {a} after");
         }
     }
-    assert!(dug >= 3, "the miner dug {dug}");
+    assert!(batches >= 2, "the miner dug {batches} batches");
 }
 
 /// A mine with no store near gets a small yard close by; and a workplace far
