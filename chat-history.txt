@@ -3215,3 +3215,4 @@ Make the smelter also do batches of 5 isntead
 2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
 2026-11-21 22:13 UTC  PR #288: Mines produce in batches of five
 2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
+2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
