@@ -370,7 +370,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 140. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, while a skeleton climbs over.
 141. The trader's rarer things, in a deal (no hemp seed: the town has it): two horses led off toward a stable; mercenaries, which every caravan brings - five swordsmen in leather as a company of their own (MERCENARIES, no garrison though the barracks has room), paid at once, at their post before the town hall, putting down four of the dead, unfed and costing nothing a day, and after MERCENARY_DAYS walking off the map (no jumps; gone only at a gate) - and hops seed, which the town lacks to begin with.
 142. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
-143. Raids grow with the town and with every raid, about twice a year on, without end; a day's newcomers are 12 and a tenth of the town.
+143. Raids grow with the town and with every raid, about twice a year on, without end; a day's newcomers are 15.6 and 13% of the town (12 and a tenth before 2026-11-21).
 144. Households with a cottage's needs met grow happy day by day; without water and warmth in winter, unhappy; a tavern near by keeps one content.
 145. A town of happy households grinds more at its mill than one of unhappy ones, draws more newcomers, and tiled houses pay more taxes.
 146. With no one left alive in a real game the town has fallen: the day kept, no more newcomers, its score its record; the table keeps the ten longest-held towns, longest first.
