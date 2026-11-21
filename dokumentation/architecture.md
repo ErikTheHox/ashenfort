@@ -1498,7 +1498,7 @@ dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE
 `warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
 menu's two ways out ask first (`menu::Confirm`, `Page::Confirm`); the notices under the top bar
-are toasts (the card wood, a sign, the words, a cross); badges are `art::badge_box` (the `ok_sign`, `danger_sign` and `info_sign`), `count_badge` (the
+are toasts (the card wood, a sign, the words, an X on a `button_box` at `ui::note_close`, halfway down the right side); badges are `art::badge_box` (the `ok_sign`, `danger_sign` and `info_sign`), `count_badge` (the
 dead on the map, beside the war button) and `sign_plate` (under each status overlay sign, ringed
 red for a fire or a building down, gold for the rest); the HUD's top bar, clock and build menu board are `art::plaque`s (a gold rim lit on its top
 and left round a dark inset, gold corner studs) and the minimap sits in a `board`; the war and town panels' steppers, fields,

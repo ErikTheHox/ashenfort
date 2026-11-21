@@ -2992,6 +2992,9 @@ Make the smelter also do batches of 5 isntead
 2026-11-21 22:40 UTC
 pull latest. Make the order system that carpetener have and add it to Arrowsmith and Weponsmith. on row per item as well
 
+2026-11-21 22:59 UTC
+make the x button on the trader card a real x button place it so it does not over lap the corners. [Image #1]
+
 2026-11-21 23:07 UTC
 Mercinaric will also hit camp, but not take resources.
 
@@ -3269,4 +3272,5 @@ Mercinaric will also hit camp, but not take resources.
 2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
 2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound
 2026-11-21 23:04 UTC  PR #298: Weaponsmith and arrowsmith take orders, a row per item
+2026-11-21 23:14 UTC  PR #296: Horse carts reach the logistics centers; hauler card: workers, upgrade, the town's hauling; store cards under headings
 2026-11-21 23:19 UTC  PR #302: Camps: a tent for every two, rings round fires in a honeycomb, tents in the hollows
