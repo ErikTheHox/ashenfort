@@ -379,7 +379,9 @@ fn hunters_and_foragers_share_their_woods() {
         let open = made(kind, 1, 400);
         println!("{kind:?}: one {one}, three side by side {three}, one in the open {open}");
         assert!(one >= 100, "{kind:?}: one hut by the woods should bring in plenty ({one})");
-        assert!(three * 10 <= one * 22, "{kind:?}: three side by side should share the woods ({three} against {one})");
+        // (2.5 times since 2026-11-21: doubled yards shifted foraging, three
+        // huts then 2.25 times one; they still share.)
+        assert!(three * 10 <= one * 25, "{kind:?}: three side by side should share the woods ({three} against {one})");
         assert!(open * 10 <= one, "{kind:?}: a hut in the open should find little ({open} against {one})");
     }
 }
@@ -550,6 +552,79 @@ fn the_work_order_decides_who_works_where() {
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), 3, "the mine should now be filled first");
     assert_eq!(workers(&game, farm), 2);
+}
+
+/// A mine upgraded for gold (the owner, 2026-11-21): the gold paid, twice
+/// the miners, two more sheds behind it on free ground; refused without the
+/// gold or a second time.
+#[test]
+fn an_upgraded_mine_takes_twice_the_miners() {
+    let mut world = World::blank(512);
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 240.0, 270.0, 300.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
+    game.coin = MINE_UPGRADE_GOLD - 1;
+    assert!(game.apply(Command::Upgrade(mine)).is_err(), "not without the gold");
+    game.coin = MINE_UPGRADE_GOLD + 50;
+    game.apply(Command::Upgrade(mine)).unwrap();
+    assert_eq!(game.coin, 50, "the gold is paid");
+    assert!(game.apply(Command::Upgrade(mine)).is_err(), "only once");
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert_eq!(b.jobs(), 2 * Kind::Mine.jobs());
+    assert_eq!(b.pose.span, final_defense::sim::building::MINE_SHEDS, "room for the sheds on the open rock");
+    let (sx, sy) = b.pose.world(15.0, -13.0);
+    assert!(game.world.cover[game.world.idx(sx as usize, sy as usize)] >= C_BUILDING, "a shed stands behind it");
+    for _ in 0..game.order.len() {
+        game.apply(Command::Promote(Kind::Mine)).unwrap();
+    }
+    game.set_stock(Cargo::Food, 2000);
+    only_the_housed(&mut game);
+    run(&mut game, DAY_TICKS / 3);
+    let workers = game.buildings[mine as usize].as_ref().unwrap().workers;
+    assert_eq!(workers, 2 * Kind::Mine.jobs(), "six miners");
+}
+
+/// Two cottages side by side in a row are joined into a town house of five
+/// households once the town is big enough (the owner, 2026-11-21): the
+/// second's people move in with the first's; a cottage on its own stays.
+#[test]
+fn two_cottages_in_a_row_are_joined_into_a_town_house() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    // (Facing down the map, a row runs across it: ROW_PLOT apart.)
+    let a = game.place_built(pose(Kind::House, 200.5, 300.5, 0.0, 1.0)).unwrap();
+    let b = game.place_built(pose(Kind::House, 200.5 - ROW_PLOT, 300.5, 0.0, 1.0)).unwrap();
+    let lone = game.place_built(pose(Kind::House, 330.5, 300.5, 0.0, 1.0)).unwrap();
+    game.add_settlers(TOWN_HOUSE_PEOPLE as _);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 500);
+    let homes = |g: &Game| g.npcs.iter().filter(|n| n.home != NONE).count();
+    run(&mut game, DAY_TICKS);
+    let housed = homes(&game);
+    let mut joined = false;
+    for _ in 0..6 {
+        run(&mut game, DAY_TICKS);
+        if game.buildings[a as usize].as_ref().is_some_and(|h| h.kind() == Kind::TownHouse) {
+            joined = true;
+            break;
+        }
+    }
+    assert!(joined, "the two cottages should have been joined");
+    assert!(game.buildings[b as usize].as_ref().is_none_or(|h| h.kind() != Kind::House || (h.pose.x - (200.5 - ROW_PLOT)).abs() > 1.0), "the second cottage is gone");
+    assert_eq!(game.buildings[lone as usize].as_ref().unwrap().kind(), Kind::House, "a cottage on its own stays");
+    assert_eq!(Kind::TownHouse.beds().0, 25);
+    assert!(homes(&game) >= housed, "nobody lost a home: {} before, {} after", housed, homes(&game));
 }
 
 /// In winter the farmers leave the snowed-over fields and spin hemp into yarn.
@@ -1051,7 +1126,8 @@ fn a_yard_by_a_woodcutter_empties_its_wood() {
     assert!(game.hauls.iter().any(|h| h.from == yard && yards.contains(&h.to) && h.cargo == Cargo::Wood), "a load for the haulers: {:?}", game.hauls);
     game.apply(Command::Flow(yard, Cargo::Wood, Flow::Keep)).unwrap();
     run(&mut game, 40);
-    assert!(!game.hauls.iter().any(|h| h.from == yard), "told to keep it, the yard sends nothing: {:?}", game.hauls);
+    // (A load already on its way may finish: none waits to be set out for.)
+    assert!(!game.hauls.iter().any(|h| h.from == yard && h.loads > 0), "told to keep it, the yard sends nothing: {:?}", game.hauls);
     game.apply(Command::Flow(yard, Cargo::Wood, Flow::Auto)).unwrap();
     run(&mut game, DAY_TICKS);
     let by_hall: u32 = yards.iter().map(|&y| held(&game, y)).sum();
@@ -7017,6 +7093,10 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
     game.place_built(pose(Kind::Barracks, 360.0, 230.0, -1.0, 0.0)).unwrap();
+    // (Two garrisons, so the arms stay short: with yards twice the size since
+    // 2026-11-21 wood comes fast, and one smith alone made one garrison's
+    // shields before a second was founded.)
+    game.place_built(pose(Kind::Barracks, 360.0, 330.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
     // A smelter, as a played town has: the weaponsmith's lock (`Kind::requires`).
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();

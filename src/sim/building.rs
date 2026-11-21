@@ -186,7 +186,9 @@ const fn disc(u: f32, v: f32, r: f32) -> Part {
 const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 10.5, 20.5), rect(0.0, 0.0, 28.5, 12.5)];
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 // Two storeys of stone and timber, as wide as two cottages.
-const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 22.5, 12.0)];
+/// Two cottages' plots side by side, wall to wall (since 2026-11-21, when
+/// two cottages in a row came to be joined into one; before, 45 x 24).
+const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 21.0, 9.5)];
 const FARM: [Part; 3] = FARM_LAYOUTS[0];
 /// A farm's layouts (`Pose::span`): the barn, then its silo and its shed,
 /// set where there is room for them (`Game::fit_layout`) - the silo at
@@ -497,6 +499,11 @@ const HUNTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(-14.5, 0.5, 4.5, 6.0)]
 // shaft with its winding wheel, and a tool shed at the other side.
 // The ore yard (the second part) at one side of the front, before the tool shed.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(-14.0, 15.0, 6.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
+/// An upgraded mine's footprint: two more sheds behind it, either side
+/// (`Pose::span` MINE_SHEDS).
+const MINE_UPGRADED: [Part; 6] = [MINE[0], MINE[1], MINE[2], MINE[3], rect(-15.0, -13.0, 4.5, 6.5), rect(15.0, -13.0, 4.5, 6.5)];
+/// A mine's `span` once its upgrade's sheds stand.
+pub const MINE_SHEDS: u8 = 1;
 /// A mine's track, from its shaft door to its ore yard (drawn only).
 pub const MINE_TRACK: [(f32, f32); 2] = [(0.0, 9.5), (-7.0, 14.0)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
@@ -828,7 +835,7 @@ impl Kind {
     pub fn chimney(self) -> Option<(f32, f32)> {
         match self {
             Kind::House => Some((5.0, -8.0)),
-            Kind::TownHouse => Some((-15.0, -8.0)),
+            Kind::TownHouse => Some((-15.0, -7.0)),
             Kind::TownHall => Some((-18.0, -6.0)),
             Kind::Tavern => Some((-12.0, -7.0)),
             Kind::Bakery => Some((18.0, -3.0)),
@@ -992,6 +999,11 @@ impl Kind {
     /// A workplace that keeps a hand cart of its own: a forester's hut.
     pub fn own_hand_cart(self) -> bool {
         self == Kind::Woodcutter
+    }
+
+    /// Can it be upgraded on its card (`Command::Upgrade`): a mine.
+    pub fn upgradable(self) -> bool {
+        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine)
     }
 
     /// The ground a mine digs out, if this is a mine.
@@ -1164,6 +1176,7 @@ impl Pose {
                 (Kind::Brewery, 1) => &BREWERY_3,
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
                 (Kind::Dock, 1) => &DOCK_SMOKE,
+                (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) if self.span == MINE_SHEDS => &MINE_UPGRADED,
                 _ => self.kind.parts(),
             }
         }
@@ -1420,7 +1433,7 @@ impl Pose {
     fn wall_window(&self, u: f32, v: f32) -> bool {
         let (wall, at, back): (f32, &[f32], bool) = match self.kind {
             Kind::House => (10.5, &[-4.5, 3.5], true),
-            Kind::TownHouse => (12.0, &[-16.5, -6.5, 6.5, 16.5], true),
+            Kind::TownHouse => (10.5, &[-16.5, -6.5, 6.5, 16.5], true),
             Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
             Kind::Tavern => (12.0, &[-26.5, -18.5, -10.5, 10.5, 18.5], false),
             _ => return false,
@@ -1599,7 +1612,7 @@ impl Pose {
             (Kind::TownHouse, _) => {
                 // Pixel centres fall on whole local coordinates, so every bound
                 // here lies half a pixel between them.
-                if ((-16.5..-13.5).contains(&pu) || (12.5..15.5).contains(&pu)) && (-9.5..-6.5).contains(&pv) {
+                if ((-16.5..-13.5).contains(&pu) || (12.5..15.5).contains(&pu)) && (-8.5..-5.5).contains(&pv) {
                     M_CHIMNEY
                 } else if pv.abs() < 0.5 {
                     M_RIDGE
@@ -1724,7 +1737,7 @@ impl Pose {
                     M_ASH
                 }
             }
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3) => gable_v(1),
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3 | 4 | 5) => gable_v(1),
             // The yard: three slots, each a square block of what was dug once it is full.
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => {
                 let slot = ((pu + 9.0) / 6.0).floor().clamp(0.0, 2.0);
@@ -3287,6 +3300,13 @@ pub struct Building {
     /// on its card); None: as many as the town plan wants.
     #[serde(default)]
     pub staff: Option<u8>,
+    /// A mine upgraded on its card: twice the places (`Building::jobs`).
+    #[serde(default)]
+    pub upgraded: bool,
+    /// A cottage being joined with the one beside it (its index) into a
+    /// town house (`Game::plan_joins`): the work done as a new roof's.
+    #[serde(default)]
+    pub joining: Option<u16>,
     /// Unique per building ever placed; slots in the building list are reused.
     pub serial: u32,
     pub style: u8,
@@ -3499,6 +3519,12 @@ impl Building {
     /// How many of a mine's storage slots are full.
     pub fn slots(&self) -> u8 {
         self.stored / SLOT_UNITS
+    }
+
+    /// How many work here at most: its kind's places, twice as many once
+    /// upgraded (`Command::Upgrade`).
+    pub fn jobs(&self) -> u8 {
+        self.kind().jobs() * if self.upgraded { 2 } else { 1 }
     }
 
     /// Redraws the building as it stands (after its storage slots changed).

@@ -396,7 +396,7 @@ pub fn run(args: &Args) {
                 println!("house spacing {near:.0}");
                 println!("hay {} horses {} (spare {}) horse carts out {}", game.stock(Cargo::Hay), game.horses, game.spare_horses, game.carts_out[1]);
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} stone {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -437,6 +437,7 @@ pub fn run(args: &Args) {
                     game.leather,
                     game.bread,
                     game.wood,
+                    game.stone,
                     game.coal,
                     game.iron,
                     game.tools,
@@ -1073,12 +1074,20 @@ pub fn run(args: &Args) {
             game.set_stock(Cargo::Food, 5_000);
             shot(&mut game, &mut renderer, &mut frame, DAY_TICKS as u64 + DAY_TICKS as u64 / 2, "drain_dike");
             // On until the earthworks are done and the drying has begun.
-            for _ in 0..20 * DAY_TICKS {
+            for t in 0..20 * DAY_TICKS {
                 if game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).is_some_and(|d| d.from.is_some()) {
                     break;
                 }
+                // Each morning, how far along and how long the card says is left.
+                if t % DAY_TICKS == 0
+                    && let Some(b) = game.buildings[m as usize].as_ref()
+                    && let Some(d) = b.drain.as_ref()
+                {
+                    println!("day {}: dike {}/{}, ditches {}/{}, about {} days to the next step", game.clock.day(), d.diked, d.dike.len(), d.dug, d.ditch.len(), d.days_to_next(game.clock.tick, b.workers, game.world.size));
+                }
                 game.tick();
             }
+            println!("day {}: the earthworks are done", game.clock.day());
             shot(&mut game, &mut renderer, &mut frame, 40, "drain_ditches");
             let takes = game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).map_or(0, |d| d.takes());
             shot(&mut game, &mut renderer, &mut frame, takes / 2, "drain_half");
@@ -2469,6 +2478,27 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(workplace)) {
         session.pinned = Some(i as u16);
         snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, "pinned_work");
+    }
+    // A mine's card with its upgrade, and the mine upgraded (centred on it:
+    // its two more sheds) - a stone mine put on the nearest node if the
+    // village has none.
+    let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable())).map(|i| i as u16).or_else(|| {
+        let mut nodes: Vec<(f32, f32, u8)> = session.game.world.nodes.iter().copied().filter(|n| n.2 == crate::world::G_ROCK).collect();
+        nodes.sort_by(|a, b| (a.0 - c).hypot(a.1 - c).total_cmp(&(b.0 - c).hypot(b.1 - c)));
+        nodes.iter().find_map(|&(x, y, _)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x, y, dx: 0.0, dy: 1.0 }).ok())
+    });
+    if let Some(i) = mine {
+        let was = (session.cam.x, session.cam.y);
+        let p = session.game.buildings[i as usize].as_ref().unwrap().pose;
+        (session.cam.x, session.cam.y) = (p.x, p.y);
+        session.pinned = Some(i);
+        session.game.coin = session.game.coin.max(crate::config::MINE_UPGRADE_GOLD);
+        snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine");
+        match session.game.apply(crate::sim::Command::Upgrade(i)) {
+            Ok(()) => snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgraded"),
+            Err(e) => println!("  could not upgrade the mine: {e}"),
+        }
+        (session.cam.x, session.cam.y) = was;
     }
     session.pinned = None;
     // A spearmen's garrison: its panel, with its card at the right; a

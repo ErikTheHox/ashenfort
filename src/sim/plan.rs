@@ -262,7 +262,7 @@ impl Game {
         // A forester's hut planting its felled ground keeps its foresters at
         // it, wood wanted or not, till it is all planted.
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Woodcutter && b.planting && !b.trail.is_empty()) {
-            b.wanted = b.kind().jobs();
+            b.wanted = b.jobs();
         }
     }
 
@@ -299,7 +299,7 @@ impl Game {
     }
 
     fn jobs_at(&self, i: usize) -> u32 {
-        self.buildings[i].as_ref().map_or(0, |b| b.kind().jobs() as u32)
+        self.buildings[i].as_ref().map_or(0, |b| b.jobs() as u32)
     }
 
     /// What the arms the garrisons still want would take, for each planned
@@ -347,7 +347,7 @@ impl Game {
         let full = |kinds: &[Kind]| {
             let mut any = false;
             for b in self.buildings.iter().flatten().filter(|b| kinds.contains(&b.kind())) {
-                if !b.built || b.workers < b.kind().jobs() {
+                if !b.built || b.workers < b.jobs() {
                     return false;
                 }
                 any = true;

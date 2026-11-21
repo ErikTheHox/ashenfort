@@ -242,10 +242,16 @@ pub const PEN_GRASS: f32 = 0.3;
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
 /// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
-/// holds two households: TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS
-/// grown-ups. Villagers open a stone mine at STONE_MINE_PEOPLE.
-pub const TOWN_HOUSE_CAPACITY: u8 = 6;
-pub const TOWN_HOUSE_ADULTS: u8 = 4;
+/// holds five households (two before 2026-11-21, the owner):
+/// TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups. Villagers
+/// open a stone mine at STONE_MINE_PEOPLE. From TOWN_HOUSE_PEOPLE too, two
+/// cottages side by side in a row are joined into one (`Game::plan_joins`),
+/// JOINS_AT_ONCE pairs at a time, for JOIN_WOOD wood (no stone: the town
+/// seldom keeps any).
+pub const TOWN_HOUSE_CAPACITY: u8 = 25;
+pub const TOWN_HOUSE_ADULTS: u8 = 10;
+pub const JOINS_AT_ONCE: usize = 2;
+pub const JOIN_WOOD: u32 = 30;
 pub const TOWN_HOUSE_PEOPLE: usize = 100;
 pub const STONE_MINE_PEOPLE: usize = 80;
 /// Days without food before a villager dies.
@@ -718,6 +724,10 @@ pub const DRAIN_REACH: f32 = 360.0;
 pub const DRAIN_DITCHES: usize = 6;
 pub const DRAIN_NORMAL: u64 = 80_000;
 pub const DRAIN_CREW: u8 = 3;
+/// A mine upgraded (on its card, for MINE_UPGRADE_GOLD) takes twice the
+/// miners, and gets two more sheds behind it where there is room (the owner,
+/// 2026-11-21).
+pub const MINE_UPGRADE_GOLD: u32 = 100;
 pub const EARTH_TICKS: u32 = 18;
 pub const DIG_CLAIM: u64 = 600;
 
@@ -1218,7 +1228,8 @@ pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 
 /// as they fill); everything else shares the squares left. A unit takes the
 /// space YARD_SIZE gives it: a log, stone, hay or ore 4, light goods (honey,
 /// tools, yarn, arrows) 1, a cart 20, a horse cart 34, the rest 2 - so a
-/// square holds 25 wood or 50 coal, a yard 150 wood.
+/// square holds 50 wood or 100 coal, a yard 300 wood (twice as much since
+/// 2026-11-21, the owner: before, 25, 50 and 150).
 pub const YARD_SQUARES: usize = 6;
 /// A small yard, for a mine or a workplace far out: two squares.
 pub const SMALL_YARD_SQUARES: usize = 2;
@@ -1230,7 +1241,7 @@ pub const REMOTE_HOME: f32 = 200.0;
 pub const REMOTE_HOME_NEAR: f32 = 120.0;
 /// A storehouse holds a third of what a warehouse does (rounded up).
 pub const STOREHOUSE_SHARE: u32 = 3;
-pub const YARD_SQUARE: u32 = 100;
+pub const YARD_SQUARE: u32 = 200;
 pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2, 1, 1, 1, 2, 2, 1];
 /// What one square of a yard holds of each good (0: not kept in a yard).
 pub const fn yard_room(cargo: usize) -> u32 {

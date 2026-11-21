@@ -6,7 +6,7 @@ it, one section per session; sessions on other machines are added there.
 Private details (keys, addresses) are left out. At the end, what came of
 it: the pull requests merged into main, and when.
 
-== Session 52ae4a4a (2026-11-15 to 2026-11-18) ==
+== Session 52ae4a4a (2026-11-15 to 2026-11-21) ==
 
 2026-11-15 11:26 UTC
 Lets have fun. I want to create a new game from scratch. it can be written in rust.
@@ -1357,6 +1357,108 @@ dont ask any questions for this sessions just do it and after i will tell what i
 
 2026-11-20 07:02 UTC
 commit and merge it
+
+2026-11-20 15:30 UTC
+pull the latest and build it
+
+2026-11-20 15:38 UTC
+rotation of buildings feal awful, make it so a single click "q" or "e" rotates it on tick, holding it down needs to rotate 2x faster
+
+2026-11-20 15:38 UTC
+also increase the amount of angels
+
+2026-11-20 15:43 UTC
+building order woodcuters should always be built first, then the current order works in the start
+
+2026-11-20 15:44 UTC
+keep the tent site close to town hall, closest available space for th circkles, had a group run like a forest over
+
+2026-11-20 16:29 UTC
+Auto building iron mine should not be done until the coal mine been placed
+
+2026-11-20 17:58 UTC
+now lets lookinto using the design as a templpate for pixellab and generate new UI component parts
+
+2026-11-20 18:12 UTC
+continue if ther is something left to try
+
+2026-11-20 18:16 UTC
+what is happening? with the rework?
+
+2026-11-20 18:17 UTC
+is it all in main branch
+
+2026-11-20 18:19 UTC
+built?
+
+2026-11-20 18:26 UTC
+okay we had this image once in the folder. [Image #14] can we use it to make a new design the one created is like a single pixel i want the frames her for modals and popus i mean this corners and frames part of the image [Image #15]
+
+2026-11-20 18:45 UTC
+When i picka building in the bottom menu instantly close it
+
+2026-11-20 18:46 UTC
+The map should be bottom right not close bottom right. Make it 30% larger add a small home icon on it to show wher the home base is
+
+2026-11-20 18:59 UTC
+Make it so the trader does not get to town until the first day of automn
+
+2026-11-20 19:00 UTC
+make the trading post the size of the largest trading delegation possible, mark is with stones or something
+
+2026-11-20 19:00 UTC
+Make it so the houses can overlap the "benches" of the tavern tavern should keep that space owned
+
+2026-11-20 19:11 UTC
+Make bridge clickable during construction so that it can be increased in priority
+
+2026-11-20 19:16 UTC
+The saw sound is nice for constructions now stron and fits the game
+
+2026-11-20 19:17 UTC
+It can be used for constuction, and for the carpetner i think it is made for make it less frquent and like 25% lover volume
+
+2026-11-20 19:19 UTC
+make the clay pit slight more rounded in its side
+
+2026-11-20 19:32 UTC
+Wehen hovering a building type in the build menu high light the existing once on the map
+
+2026-11-20 19:36 UTC
+When hovering the food in the  top menu, show how many day the food will last for current population
+
+2026-11-20 22:59 UTC
+drop the text, auto building starts in x hours, its just strange
+
+2026-11-20 23:02 UTC
+we need to differentiuate between the buildings you canbt build yeat and the one you dont have resources fore. no having resources can still keep more of the colors i say
+
+2026-11-20 23:05 UTC
+Any wetlands needs tl be atleast the size of a farm to spawn
+
+2026-11-20 23:05 UTC
+Townhouses needs to hold 5
+
+2026-11-20 23:06 UTC
+no need else to buildit, aut connect existing building to rown houses if close enough would be anice upgrade
+
+2026-11-20 23:12 UTC
+for drain mill progress is needed, how many day untill next step
+
+2026-11-20 23:12 UTC
+Total food estimate in days left would be nice in the menus
+
+2026-11-20 23:15 UTC
+how efficent a hunter / gather is would be nice to show whn trying to place it
+
+2026-11-20 23:16 UTC
+When hovering over a building to bild in the menu we show them. keep shoing them when we are plcing a new building of the same kind
+
+2026-11-20 23:19 UTC
+Make all mines upgradable for 100gold that allows the double amount of workers. add extra side buildings for it if there is space
+
+2026-11-20 23:20 UTC
+double storage for yard sizes
 
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
@@ -2905,3 +3007,10 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-20 23:15 UTC  PR #239: Menu: locked vs short of goods
 2026-11-20 23:23 UTC  PR #240: Marks while placing; food days in top bar
 2026-11-20 23:46 UTC  PR #242: The arrowsmith never has a test lane
+2026-11-20 23:51 UTC  PR #243: Yards hold twice as much
+2026-11-20 23:57 UTC  PR #244: Wetlands at least a farm's size
+2026-11-21 00:07 UTC  PR #245: Drain mill: days to the next step
+2026-11-21 00:14 UTC  PR #246: Hunter/forager: efficiency when placing
+2026-11-21 00:25 UTC  PR #247: Mine upgrade: twice the miners for 100 gold
+2026-11-21 00:59 UTC  PR #248: Town houses: five households, joined from cottages
+2026-11-21 01:01 UTC  PR #249: Chat history: session 52ae4a4a prompts

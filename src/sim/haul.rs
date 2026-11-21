@@ -42,7 +42,7 @@ const READY_FOOD: [Cargo; 5] = [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::M
 pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     // The wood or tiles for a house's new roof.
     if b.built && b.roofing && b.kind().is_home() {
-        return super::content::next_roof(b.tier).into_iter().collect();
+        return super::content::roof_needs(b);
     }
     use Cargo::*;
     let load = CARRY_MAX as u32;

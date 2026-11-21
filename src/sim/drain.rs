@@ -30,6 +30,12 @@ pub struct Drain {
     pub given_up: Vec<u32>,
     /// The tick the drying began: once the dike and the ditches are done.
     pub from: Option<u64>,
+    /// The ticks the dike and the ditches were begun, to tell how fast
+    /// each goes.
+    #[serde(default)]
+    pub begun: u64,
+    #[serde(default)]
+    pub ditches_begun: Option<u64>,
 }
 
 /// What a crew member does at a pixel.
@@ -50,6 +56,43 @@ impl Drain {
     /// less than a season.
     pub fn takes(&self) -> u64 {
         (YEAR_TICKS as u64 * self.total as u64 / DRAIN_NORMAL).max(YEAR_TICKS as u64 / 4)
+    }
+
+    /// About how many days the step under way still takes: the dike, the
+    /// ditches (each at the pace the crew has kept at it so far - at first a
+    /// pixel per EARTH_TICKS of work - twice that with the walking - over
+    /// half the day, for every one of them), or the drying.
+    pub fn days_to_next(&self, now: u64, workers: u8, size: usize) -> u64 {
+        let day = DAY_TICKS as u64;
+        if let Some(from) = self.from {
+            return self.takes().saturating_sub(now.saturating_sub(from)).div_ceil(day);
+        }
+        let ditching = self.diked >= self.dike.len() && self.ditches_begun.is_some();
+        let (done, left, begun) = match self.ditches_begun {
+            Some(t) if ditching => (self.dug, self.ditch.len().saturating_sub(self.dug), t),
+            _ => (self.diked, self.dike.len().saturating_sub(self.diked), self.begun),
+        };
+        // The ditches are dug nearest the mill first: the crew's walk out
+        // grows, so the pace so far is slowed by how much farther out what
+        // is left lies than what is dug (a walk and the digging, half each).
+        let far = if ditching && self.dug > 0 && self.dug < self.ditch.len() {
+            let at = |p: u32| ((p as usize % size) as f32, (p as usize / size) as f32);
+            let o = at(self.ditch[0]);
+            let mean = |ps: &[u32]| ps.iter().map(|&p| { let q = at(p); (q.0 - o.0).hypot(q.1 - o.1) }).sum::<f32>() / ps.len() as f32;
+            let (dug, to_dig) = (mean(&self.ditch[..self.dug]), mean(&self.ditch[self.dug..]));
+            if dug > 1.0 { (0.5 + 0.5 * to_dig / dug).clamp(1.0, 3.0) as f64 } else { 1.0 }
+        } else {
+            1.0
+        };
+        let (done, left) = (done as u64, left as u64);
+        let gone = now.saturating_sub(begun);
+        // (Measured once there is half a day's work and a few dozen pixels.)
+        let per_day = if gone >= day / 2 && done >= 30 {
+            done as f64 * day as f64 / gone as f64
+        } else {
+            workers.max(1) as f64 * (day / 2) as f64 / EARTH_TICKS as f64 / 2.0
+        };
+        (left as f64 * far / per_day.max(0.01)).ceil() as u64
     }
 
     /// Are the dike and the ditches done, so the drying can begin?
@@ -115,6 +158,9 @@ impl Game {
                 }
             }
             let Some(mut d) = self.buildings[i].as_mut().and_then(|b| b.drain.take()) else { continue };
+            if d.ditches_begun.is_none() && d.diked >= d.dike.len() {
+                d.ditches_begun = Some(tick);
+            }
             if d.from.is_none() && d.earthworks_done() {
                 // The drying begins, and the trees on the marsh are to come down.
                 d.from = Some(tick);
@@ -261,6 +307,6 @@ impl Game {
             ang(a).total_cmp(&ang(b))
         });
         let total = marsh.len() as u32;
-        Drain { left: marsh.into_iter().map(|p| p as u32).collect(), total, dike, diked: 0, ditch, dug: 0, trees: Vec::new(), felled: 0, claimed: Vec::new(), given_up: Vec::new(), from: None }
+        Drain { left: marsh.into_iter().map(|p| p as u32).collect(), total, dike, diked: 0, ditch, dug: 0, trees: Vec::new(), felled: 0, claimed: Vec::new(), given_up: Vec::new(), from: None, begun: self.clock.tick, ditches_begun: None }
     }
 }

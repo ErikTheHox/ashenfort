@@ -57,7 +57,7 @@ impl Session {
             }
             return None;
         }
-        let places = kind.jobs();
+        let places = b.jobs();
         if places > 0 && b.workers == 0 && b.wanted > 0 {
             return sign(Sign::NoWorkers, "NOBODY WORKS HERE");
         }
