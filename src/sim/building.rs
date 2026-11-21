@@ -2378,7 +2378,7 @@ impl Pose {
             if !river {
                 reason = Some("A DRAIN MILL MUST STAND BY THE RIVER");
             } else if !marsh {
-                reason = Some("NO MARSH HERE TO DRAIN");
+                reason = Some("NO WET AREA HERE TO DRAIN");
             }
         }
         // A tavern's yard, a trading post's ring: clear of anything built.
