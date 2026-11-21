@@ -3002,6 +3002,9 @@ pull latest. Make the order system that carpetener have and add it to Arrowsmith
 2026-11-21 22:59 UTC
 make the x button on the trader card a real x button place it so it does not over lap the corners. [Image #1]
 
+2026-11-21 23:07 UTC
+Mercinaric will also hit camp, but not take resources.
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
