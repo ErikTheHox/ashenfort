@@ -230,9 +230,9 @@ pub const START_SETTLERS: u32 = 50;
 pub const START_CHILDREN: u32 = 8;
 /// (As much as the town hall holds: about 17 days for all of them.)
 pub const START_FOOD: u32 = 1000;
-/// Wood for ten houses.
-pub const START_WOOD: u32 = 200;
-/// And 30% more when the player places the hall to start a game (`Command::Place`).
+/// Wood for fifteen houses (200 until 2026-11-21, the owner's).
+pub const START_WOOD: u32 = 300;
+/// And 60 more when the player places the hall to start a game (`Command::Place`).
 pub const START_WOOD_EXTRA: u32 = 60;
 /// Every so many ticks, sites marked as under the trees are looked at again (their outline).
 pub const SITE_TREES_CHECK: u64 = 40;
