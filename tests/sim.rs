@@ -1115,9 +1115,11 @@ fn remote_woodcutter_gets_a_storage_yard() {
     run(&mut game, 4 * DAY_TICKS);
     let yards: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_yard()).map(|b| (b.pose.x, b.pose.y)).collect();
     assert!(yards.iter().any(|&(x, y)| (x - 400.0).hypot(y - 256.0) < 100.0), "a storage yard should stand by the woodcutter: {yards:?}");
-    // Farms founded out there may get a warehouse of their own, but not beside the woodcutter.
-    let beside = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Warehouse).any(|b| (b.pose.x - 400.0).hypot(b.pose.y - 256.0) < 100.0);
-    assert!(!beside, "the woodcutter gets a yard, not a warehouse");
+    // Houses and farms founded out there may get a warehouse of their own,
+    // but the woodcutter's store - the nearest to it - is a yard.
+    let d = |b: &final_defense::sim::building::Building| (b.pose.x - 400.0).hypot(b.pose.y - 256.0);
+    let nearest = game.buildings.iter().flatten().filter(|b| b.kind().is_store() && b.kind() != Kind::Woodcutter).min_by(|a, b| d(a).total_cmp(&d(b))).map(|b| b.kind());
+    assert!(nearest.is_some_and(|k| k.is_yard()), "the woodcutter gets a yard, not a warehouse: {nearest:?}");
 }
 
 /// Every store keeps its own goods, which add up to the village's. Goods
