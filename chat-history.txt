@@ -3037,4 +3037,5 @@ soldiers / there storages are always more "weighted" or prioritized than normal 
 2026-11-21 08:15 UTC  PR #250: Hauler costs 50 wood; site card shows left of total
 2026-11-21 10:06 UTC  PR #252: Soldiers' loads before civil ones (in war before a starred site too); soldiers reach a spot built over
 2026-11-21 12:16 UTC  PR #254: Long check: soldiers fed and armed for 80 days (refill without a camp, garrisons keep their kit, soldiers eat before households, war workshops staffed first); flow fields 29% faster
+2026-11-21 13:14 UTC  PR #257: Build locks: industry needs a forester; armory, arrow supply and pig farm need their makers
 2026-11-21 19:08 UTC  PR #259: Rain bands at the wind's pace in real time, a third as fast
