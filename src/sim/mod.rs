@@ -445,6 +445,11 @@ pub struct Game {
     pub flow: [[u32; 2]; GOODS],
     #[serde(with = "serde_big_array::BigArray")]
     pub flow_yesterday: [[u32; 2]; GOODS],
+    /// The last FLOW_DAYS whole days' flow, the latest first (each a
+    /// [in, out] per good): for the goods table's production and
+    /// consumption a day (`flow_per_day`).
+    #[serde(default)]
+    pub flow_days: Vec<Vec<[u32; 2]>>,
     /// Young trees on their way up: position and the day they were planted.
     pub saplings: Vec<(u16, u16, i32)>,
     /// Totals since the start.
@@ -700,6 +705,7 @@ impl Game {
             shoals: Vec::new(),
             flow: [[0; 2]; GOODS],
             flow_yesterday: [[0; 2]; GOODS],
+            flow_days: Vec::new(),
             saplings: Vec::new(),
             arrived: 0,
             born: 0,
@@ -1139,6 +1145,27 @@ impl Game {
     /// Sets the village's stock of a good, all of it in the town hall if it
     /// keeps that good, else in the yard or warehouse nearest it (beyond its
     /// room if need be): for tests and scenarios.
+    /// What came in (`k` 0) or was used (1) of a good a day, on average
+    /// over the last FLOW_DAYS whole days (fewer in a new town), and which
+    /// way it goes: the latest half of those days against the half before
+    /// (1 up, -1 down, 0 level or too few days to tell).
+    pub fn flow_per_day(&self, c: Cargo, k: usize) -> (f32, i8) {
+        let day = |d: &Vec<[u32; 2]>| d.get(c as usize).map_or(0, |f| f[k]);
+        let days = &self.flow_days;
+        if days.is_empty() {
+            return (0.0, 0);
+        }
+        let avg = days.iter().map(day).sum::<u32>() as f32 / days.len() as f32;
+        let half = FLOW_DAYS / 2;
+        let trend = if days.len() < FLOW_DAYS {
+            0
+        } else {
+            let (new, old): (u32, u32) = (days[..half].iter().map(day).sum(), days[half..].iter().map(day).sum());
+            (new as i64 - old as i64).signum() as i8
+        };
+        (avg, trend)
+    }
+
     pub fn set_stock(&mut self, cargo: Cargo, n: u32) {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.kind().is_store()) {
             b.goods[cargo as usize] = 0;
@@ -2953,6 +2980,8 @@ impl Game {
         let winter_night = day > 0 && ((day - 1) / SEASON_DAYS % 4) as usize == WINTER;
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
+        self.flow_days.insert(0, self.flow_yesterday.to_vec());
+        self.flow_days.truncate(FLOW_DAYS);
         // Yesterday's gain or loss in gold and in people (before today's taxes).
         let people = self.villagers() as u32;
         let d = &mut self.daily;

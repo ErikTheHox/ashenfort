@@ -232,6 +232,10 @@ pub const START_CHILDREN: u32 = 8;
 pub const START_FOOD: u32 = 1000;
 /// Wood for fifteen houses (200 until 2026-11-21, the owner's).
 pub const START_WOOD: u32 = 300;
+/// The goods table's production and consumption are averages over the last
+/// FLOW_DAYS days; its arrows the latest half of them against the half
+/// before (owner, 2026-11-21: four days, trend over two).
+pub const FLOW_DAYS: usize = 4;
 /// And 60 more when the player places the hall to start a game (`Command::Place`).
 pub const START_WOOD_EXTRA: u32 = 60;
 /// Every so many ticks, sites marked as under the trees are looked at again (their outline).
