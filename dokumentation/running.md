@@ -178,7 +178,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
-| `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
+| `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder; prints each morning of the earthworks how far they are and the days its card says the step still takes |
 | `tiles` | A clay pit at a river, its pit toward the water, a tile kiln and a potter (`tiles.png`) |
 | `tiers` | A cottage and a town house at each tier, side by side: thatch, wood shingles, clay tiles (`house_tiers.png`) |
 | `sheep` | A sheep farm with a full flock in its pen, at midday in summer (`sheep_farm.png`) |
