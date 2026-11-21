@@ -3097,3 +3097,4 @@ they are stuck on mountains, on pathing works to construct a coal mine. but yes 
 2026-11-21 19:31 UTC  PR #263: One name per building: menu, help and lock messages take Kind::name
 2026-11-21 19:36 UTC  PR #264: Town hall button at the top of the left-hand buttons
 2026-11-21 19:54 UTC  PR #265: 30% more newcomers a day, in larger groups
+2026-11-21 20:11 UTC  PR #267: Stuck villagers starve: days without a supper count wherever they are
