@@ -887,6 +887,11 @@ off or on) and LOGISTICS - everything else it has in stock and its supplies. **T
 up to all its places): those over it are let go, and the town plan fills no more than that; the
 figure shows gold while set, and + back up to all its places hands the building back to the plan;
 with Ctrl or Shift held, - goes straight to none and + to all.
+Under it **PRIORITY** (since 2026-11-21) switches the workplace first or back: put first, its
+places are filled before every trade's (only the hall's night watch comes before), drawing hands
+from any other work however far away it is, and all its places are wanted whatever the town plan
+says (up to the most set with - and +); its people are the last a garrison takes. The button shows
+gold while on, and the card pointed at says so too.
 Not on a logistics center (its staff and temps), the hall or a market.
 
 ## What a building made
@@ -1389,7 +1394,8 @@ A workshop that makes several things (the carpenter's: barrels, carts, horse car
 
 `Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
 trades from the one filled first to the one filled last, each with its hands at work out of the
-places there are. The hauler comes first (since 2026-11-20), then food, then warmth, then the rest; the garrisons'
+places there are. The hauler comes first (since 2026-11-20), then food, then the coal and iron mines (before the
+foresters since 2026-11-21), then warmth, then the rest; the garrisons'
 smiths and the horse farm come right after the iron chain (they want hands only while there are
 soldiers to arm or horses to raise). A click on a trade
 moves it up one place; people then move to it from the trades below. The screen also shows who

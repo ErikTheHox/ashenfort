@@ -162,6 +162,10 @@ pub enum Command {
     /// Upgrades a mine for MINE_UPGRADE_GOLD: twice the miners, and two
     /// more sheds where there is room (`Game::upgrade`).
     Upgrade(u16),
+    /// Puts a workplace first, or back in the work order: its places are
+    /// filled before every trade's, all of them, whatever the town plan
+    /// wants (`Building::first`).
+    Prioritise(u16, bool),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -179,13 +183,14 @@ pub const TRADES: [Kind; 30] = [
     Kind::SheepFarm,
     Kind::PigFarm,
     Kind::Dock,
+    // The mines before the foresters (owner, 2026-11-21).
+    Kind::CoalMine,
+    Kind::IronMine,
     Kind::Woodcutter,
     // The crew of a drain mill, while it has earthworks to do.
     Kind::DrainMill,
-    Kind::CoalMine,
     Kind::Mill,
     Kind::Bakery,
-    Kind::IronMine,
     Kind::Smelter,
     Kind::CharcoalBurner,
     // The garrisons' smiths and the horse farm: they want hands only while
@@ -1622,6 +1627,14 @@ impl Game {
                 Ok(())
             }
             Command::Upgrade(i) => self.upgrade(i),
+            Command::Prioritise(i, on) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                if b.jobs() == 0 || matches!(b.kind(), Kind::Logistics | Kind::TownHall | Kind::Market) {
+                    return Err("NOT A WORKPLACE");
+                }
+                b.first = on;
+                Ok(())
+            }
             Command::Product(i, cargo, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let bit = 1u64 << cargo as u64;
@@ -1831,6 +1844,7 @@ impl Game {
             pantry_due: 0,
             off: 0,
             staff: None,
+            first: false,
             kiln: 0,
             drain: None,
             line: piece,
@@ -3159,8 +3173,9 @@ impl Game {
         let mut houses: Vec<u16> = Vec::new();
         // Workplaces with room, by rank in the work order.
         let mut jobs: Vec<Vec<u16>> = vec![Vec::new(); self.order.len() + 1];
-        // Where each trade stands in it. The night watch comes before
-        // everything (0), and nobody is drawn away from it or from a stall.
+        // Where each trade stands in it. The night watch and the workplaces
+        // put first come before everything (0), and nobody is drawn away
+        // from them or from a stall.
         let mut rank = [0usize; KINDS];
         for (i, &kind) in self.order.iter().enumerate() {
             rank[kind as usize] = i + 1;
@@ -3192,7 +3207,7 @@ impl Game {
                         temp_room.push(i as u16);
                     }
                 }
-                kind if b.workers < places(b) => jobs[rank[kind as usize]].push(i as u16),
+                kind if b.workers < places(b) => jobs[if b.first { 0 } else { rank[kind as usize] }].push(i as u16),
                 _ => {}
             }
         }
@@ -3285,7 +3300,8 @@ impl Game {
             // that is higher than where this villager works now.
             let trade = kind_at(&self.buildings, n.job);
             // (A temp looks for work as the jobless do.)
-            let below = if n.job == NONE || n.temp { jobs.len() } else { trade.map_or(0, |k| rank[k as usize]) };
+            let first = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.first);
+            let below = if n.job == NONE || n.temp { jobs.len() } else if first { 0 } else { trade.map_or(0, |k| rank[k as usize]) };
             // (A fisher out in the boat finishes the trip first.)
             let afloat = n.state == State::Work && trade == Some(Kind::Dock);
             // (A farm's extra hands at sowing and harvest are the jobless:

@@ -554,6 +554,48 @@ fn the_work_order_decides_who_works_where() {
     assert_eq!(workers(&game, farm), 2);
 }
 
+/// A workplace put first (the owner, 2026-11-21: "force people into a coal
+/// mine that is far away"): filled before every trade, drawing hands from
+/// the farm above it in the work order, kept full though the stores hold
+/// plenty of what it makes; switched off, the work order rules again. And
+/// by default the mines come before the foresters.
+#[test]
+fn a_workplace_put_first_is_filled_first_and_full() {
+    let at = |game: &Game, k: Kind| game.order.iter().position(|&o| o == k).unwrap();
+    let game = Game::new(256, 1);
+    assert!(at(&game, Kind::CoalMine) < at(&game, Kind::Woodcutter) && at(&game, Kind::IronMine) < at(&game, Kind::Woodcutter), "mines before foresters");
+    let mut world = World::blank(512);
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [200.0, 230.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
+    let workers = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().workers;
+    only_the_housed(&mut game);
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, farm), 5, "the farm, first in the order, takes everyone");
+    assert_eq!(workers(&game, mine), 0);
+    // Stone enough that the plan wants no miners: put first, it is full.
+    game.set_stock(Cargo::Stone, 400);
+    assert!(game.apply(Command::Prioritise(game.hall.unwrap(), true)).is_err(), "not the hall");
+    game.apply(Command::Prioritise(mine, true)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), 3, "the mine put first is filled from the farm");
+    assert_eq!(workers(&game, farm), 2);
+    game.apply(Command::Prioritise(mine, false)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), 0, "back in the order, the farm takes them again");
+}
+
 /// A mine upgraded for gold (the owner, 2026-11-21): the gold paid, twice
 /// the miners, two more sheds behind it on free ground; refused without the
 /// gold or a second time.
