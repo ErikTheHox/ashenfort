@@ -1131,6 +1131,16 @@ horse cart. While a cart is out it is in no store: `carts_out` holds it, and the
 carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
 many loads as the cart carries.
 
+**A carpenter's order** (2026-11-21). `Building::orders` holds how many more of each of
+`sim::CARPENTRY` (barrels, carts, horse carts) the player ordered (`Command::MakeOrder`, from the
+card's `Row::Order`; a typed figure is `Session::typing` with kind `ui::ORDER_TYPING`).
+`Game::carpentry_at` gives what a carpenter's makes next: the first ordered good after
+`Building::making` that the stores have room for, else `carpentry_but` (the town's wants, less
+what is switched off). `recipe_of`, `has_work` and `process` all ask it. A finished batch counts
+its order down by what it gave. As the benches hold one good (`stored`, of `making`), `process`
+treats an order's next good as unwanted work while the benches still hold another: the worker
+carries that off first, so goods come one of each in turn and none beyond the order.
+
 ## Warmth
 
 A building's warmth is written into the `wear` layer under its footprint — a layer that is
