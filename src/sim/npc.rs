@@ -580,6 +580,21 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
 /// A workshop's recipe: (goods in, goods out, units in, units out, ticks per batch).
 pub type Recipe = (Cargo, Cargo, u8, u8, u32);
 
+/// The ticks a batch takes at this workshop at a plain pace: a mill on the
+/// water is driven by its wheel, steady and fast; a windmill turns as fast
+/// as the wind lets it; a well on a spring fills faster.
+fn shop_ticks(b: &Building, ticks: u32, clock: &crate::time::Clock) -> u32 {
+    match b.kind() {
+        Kind::Mill if b.water <= MILL_WATER => ticks / 2,
+        Kind::Well if b.water <= WELL_SOURCE => ticks / SOURCE_FACTOR,
+        Kind::Mill => {
+            let (strength, _) = clock.wind();
+            (ticks as f32 / (WIND_MILL.0 + (WIND_MILL.1 - WIND_MILL.0) * strength)) as u32
+        }
+        _ => ticks,
+    }
+}
+
 /// As much as a building's storage slots hold.
 const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 /// What is eaten, in the order it is eaten: what keeps least first - meat
@@ -1407,6 +1422,43 @@ impl Game {
                 })
             }
             kind => recipe(kind),
+        }
+    }
+
+    /// The ticks this miner takes to dig a unit at this mine.
+    fn dig_ticks(&self, b: &Building, n: &Npc) -> u32 {
+        ((MINE_TICKS as f32 / (self.mine_pace(b) * self.pace_of(n))) as u32).max(1)
+    }
+
+    /// What a producer's card shows of its work (the band and its ring):
+    /// the recipe, its ticks a batch at the place's plain pace, and how far
+    /// along the batch at hand is - the furthest worker's, each at their
+    /// own pace (None: nobody at it). A workshop's batch, a miner's unit, a
+    /// charcoal kiln's burn. Those who gather out in the open - foresters,
+    /// foragers, hunters, fishers, farms - have none.
+    pub fn batch(&self, i: u16) -> Option<(Recipe, Option<f32>)> {
+        let b = self.buildings.get(i as usize)?.as_ref()?;
+        let furthest = |period: &dyn Fn(&Npc) -> u32| {
+            self.npcs.iter().filter(|n| n.job == i && n.state == State::Work).map(|n| {
+                let p = period(n);
+                (n.work % p) as f32 / p as f32
+            }).reduce(f32::max)
+        };
+        match b.kind() {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+                let c = output_of(b)?;
+                let ticks = (MINE_TICKS as f32 / self.mine_pace(b)) as u32;
+                Some(((c, c, 0, 1, ticks), furthest(&|n| self.dig_ticks(b, n))))
+            }
+            Kind::CharcoalBurner => {
+                let burn = KILN_DAYS * DAY_TICKS;
+                Some(((Cargo::Wood, Cargo::Coal, KILN_WOOD as u8, KILN_COAL as u8, burn), (b.kiln > 0).then(|| 1.0 - b.kiln as f32 / burn as f32)))
+            }
+            _ => {
+                let (from, to, need, gives, ticks) = self.recipe_of(i)?;
+                let plain = shop_ticks(b, ticks, &self.clock);
+                Some(((from, to, need, gives, plain), furthest(&|n| ((plain as f32 / self.mood_pace(n)).round() as u32).max(1))))
+            }
         }
     }
 
@@ -2981,18 +3033,7 @@ impl Game {
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
             return self.rethink(n, phase, day);
         };
-        // A mill on the water is driven by its wheel, steady and fast; a
-        // windmill turns as fast as the wind lets it.
-        let ticks = match b.kind() {
-            Kind::Mill if b.water <= MILL_WATER => ticks / 2,
-            Kind::Well if b.water <= WELL_SOURCE => ticks / SOURCE_FACTOR,
-            Kind::Mill => {
-                let (strength, _) = self.clock.wind();
-                (ticks as f32 / (WIND_MILL.0 + (WIND_MILL.1 - WIND_MILL.0) * strength)) as u32
-            }
-            _ => ticks,
-        };
-        let ticks = ((ticks as f32 / mood).round() as u32).max(1);
+        let ticks = ((shop_ticks(b, ticks, &self.clock) as f32 / mood).round() as u32).max(1);
         if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL || unwanted {
             if n.carry == 0 && b.made() > 0 {
                 (n.cargo, n.carry) = (to, b.made().min(CARRY_MAX));
@@ -3092,7 +3133,7 @@ impl Game {
             return;
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
-        let every = ((MINE_TICKS as f32 / (self.mine_pace(b) * self.pace_of(n))) as u32).max(1);
+        let every = self.dig_ticks(b, n);
         // The miners go round: down the shaft, the ore cart to the yard, the pick.
         self.walk_spots(n, MINE_ROUND);
         n.work += 1;

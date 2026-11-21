@@ -537,9 +537,8 @@ impl Session {
             stats.push(Row::Pair(format!("{} PAST YEAR", c.name()), b.made_days.iter().sum::<u32>().to_string(), INK));
         }
         // What it makes: in > time > out, and the batch at hand as a ring.
-        if let Some((from, to, need, gives, ticks)) = g.recipe_of(i) {
-            let progress = g.npcs.iter().filter(|n| n.job == i && n.state == crate::sim::npc::State::Work).map(|n| (n.work % ticks.max(1)) as f32 / ticks.max(1) as f32).fold(None, |a: Option<f32>, p| Some(a.map_or(p, |a| a.max(p))));
-            rows.push(Row::Recipe { from: (need > 0).then_some((from, need as u32)), secs: ticks / crate::config::TICKS_PER_SEC as u32, to: (to, gives as u32), progress });
+        if let Some(((from, to, need, gives, ticks), progress)) = g.batch(i) {
+            rows.push(Row::Recipe { from: (need > 0).then_some((from, need as u32)), secs: (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC, to: (to, gives as u32), progress });
         }
         let mut problems = Vec::new();
         if b.burning > 0 {
@@ -706,7 +705,12 @@ impl Session {
                         text(frame, x, ty, ">", GOLD);
                         x += 2 * CHAR_W;
                     }
-                    let t = format!("{secs}S");
+                    // (A kiln's burn in days.)
+                    let day = crate::config::DAY_TICKS / crate::config::TICKS_PER_SEC;
+                    let t = match secs / day {
+                        d if d > 0 && secs % day == 0 => format!("{d} DAY{}", if d == 1 { "" } else { "S" }),
+                        _ => format!("{secs}S"),
+                    };
                     text(frame, x, ty, &t, BRIGHT);
                     x += text_width(&t) + CHAR_W;
                     text(frame, x, ty, ">", GOLD);

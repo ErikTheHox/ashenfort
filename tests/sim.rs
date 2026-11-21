@@ -5078,6 +5078,9 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
         }
         if lit.is_some_and(|l| t == l + DAY_TICKS) {
             assert_eq!(b(&game).3, 0, "while it burns, its burner is let go");
+            // Its card's ring: a day of the burn gone.
+            let ring = game.batch(kiln).and_then(|(_, p)| p).expect("the ring while it burns");
+            assert!((ring - 1.0 / KILN_DAYS as f32).abs() < 0.02, "a day into the burn the ring stands at {ring}");
         }
         if b(&game).2 > 0 {
             break;
@@ -5086,6 +5089,42 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
     let lit = lit.expect("the kiln should have been filled and lit");
     assert_eq!(b(&game).2, KILN_COAL, "it leaves its coal");
     assert!(game.clock.tick >= lit as u64 + (KILN_DAYS * DAY_TICKS) as u64 - 40, "after burning its days");
+}
+
+/// A mine's card ring tells the truth: with one miner, it comes round to
+/// full just as a unit is dug, and starts again (`Game::batch`).
+#[test]
+fn a_mines_ring_comes_round_as_it_digs() {
+    let mut world = World::blank(512);
+    for y in 200..320 {
+        for x in 330..450 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 16);
+    game.autonomy = false;
+    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
+    game.apply(Command::Staff(mine, Some(1))).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 100_000);
+    let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
+    let ring = |game: &Game| game.batch(mine).and_then(|(_, p)| p);
+    let mut dug = 0;
+    for _ in 0..2 * DAY_TICKS {
+        let (before, ring_before) = (made(&game), ring(&game));
+        game.tick();
+        if made(&game) == before + 1 {
+            dug += 1;
+            let (b, a) = (ring_before.unwrap_or(0.0), ring(&game).unwrap_or(0.0));
+            assert!(b >= 0.95 && a <= 0.05, "a unit dug as the ring came round: {b} before, {a} after");
+        }
+    }
+    assert!(dug >= 3, "the miner dug {dug}");
 }
 
 /// A mine with no store near gets a small yard close by; and a workplace far
