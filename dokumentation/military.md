@@ -122,8 +122,12 @@ other castle-building games; the rules are our own.
       the middle of a wood. Never in an animal farm's pen (since
       2026-11-21): no tent, fire or pen of its own inside a horse, sheep or pig farm's pen, and its
       fence ring clear of every one, the farm built or still a site.
-    - **What:** a tent for every 4 soldiers, up to 6 round each camp fire, each facing its fire;
-      beyond the fires the kitchen tent, and the wood pile beside it.
+    - **What:** a tent for every 2 soldiers (every 4 before 2026-11-21). The fires stand in a
+      honeycomb 54 px apart, a ring of up to 6 tents round each, 19 px out and facing it (far
+      enough that no tent's door lies on the fire), and in each hollow amid three rings a tent
+      more, looking out between two of them (the owner, 2026-11-21; before, the fires in a row).
+      As few fires as hold the tents: the hollows are filled first and the rest shared out evenly
+      over the rings. Beyond the fires the kitchen tent, and the wood pile beside it.
       - The **kitchen tent** is the camp's store: 60 of each food, 60 water, 30 sheaves of arrows,
         30 hay, gathered from the other stores by carts and horse carts. Since 2026-11-20 it (and
         every garrison) keeps any kind of food soldiers eat - potatoes, grain, flour, milk and

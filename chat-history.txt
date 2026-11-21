@@ -2598,6 +2598,12 @@ no do 5
 2026-11-21 22:29 UTC
 When placing the trade post, i want the circle for the traders included, it is needed to understand the size of it
 
+2026-11-21 22:50 UTC
+When a garison hit camp, make a tent for every 2 people, circle tents around fireplaces, and some tent can be placed to fill the void between circle of firepit tents
+
+Answered:
+  Fire layout: Honeycomb cluster (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -3264,3 +3270,4 @@ make the x button on the trader card a real x button place it so it does not ove
 2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound
 2026-11-21 23:04 UTC  PR #298: Weaponsmith and arrowsmith take orders, a row per item
 2026-11-21 23:14 UTC  PR #296: Horse carts reach the logistics centers; hauler card: workers, upgrade, the town's hauling; store cards under headings
+2026-11-21 23:19 UTC  PR #302: Camps: a tent for every two, rings round fires in a honeycomb, tents in the hollows

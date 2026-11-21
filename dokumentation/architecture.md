@@ -452,8 +452,12 @@ day pitched, its pieces, the watch's posts, whether it is being struck, the nigh
 last lit, the day it was left). Every 100 ticks, from the evening, `plan_camps` plans one for
 each company that may camp (`may_camp`: out, at its post, done mustering, none of the dead in
 reach) and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
-`lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires
-across, the tents round them facing in (`ROUND`, sixteen fixed directions - no sin or cos), and
+`lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires in
+a honeycomb (`hive`: its middle cell, then ring after ring round it, in axial cells; as few as
+hold the tents with the hollows, `hive_gaps`), a ring of tents round each facing in at
+`WAR_RING_R` (`HEX`, six fixed directions thirty degrees off the ways to the neighbours - no sin
+or cos), a tent in each hollow amid three rings first, looking out between two, and the rest
+shared evenly over the rings, and
 lays a horse pen (`Kind::HorsePen`) beside the kitchen tent for every `PEN_HORSES` riders, and
 checks each footprint (`can_place`, no old road, no overlap) and refuses one whose ring meets an
 animal farm's pen (`Pose::pen`: a horse, sheep or pig farm's, built or a site) or with a piece
