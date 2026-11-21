@@ -1538,7 +1538,7 @@ fn war_stable_town() -> (Game, u16) {
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.settlers_due = -1000.0;
     let stable = game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    game.apply(Command::Hire(stable, RAIDERS_SIZE as u8)).unwrap();
+    game.apply(Command::Hire(stable, 10)).unwrap();
     // A forester, a smelter and a hay cutter, as a played town has: what the
     // smiths' and the horse farm's locks ask for (`Kind::requires`). (On
     // this small map a hay cutter's open ground is not always found.)
@@ -4727,8 +4727,8 @@ fn a_war_stable_raises_mounted_raiders() {
     game.coin = 2_000;
     let stable = |game: &Game| game.buildings[g as usize].as_ref().map(|b| (b.troop, b.horses, b.residents)).unwrap();
     assert_eq!(stable(&game).0, Arm::Raider, "raiders first");
-    game.apply(Command::Hire(g, 20)).unwrap();
-    assert_eq!(game.companies[0].size as u32, RAIDERS_SIZE, "a war stable holds ten raiders");
+    game.apply(Command::Hire(g, GARRISON_SIZE as u8 + 5)).unwrap();
+    assert_eq!(game.companies[0].size as u32, GARRISON_SIZE, "a war stable holds up to GARRISON_SIZE raiders, as any garrison");
     game.apply(Command::Disband(game.companies[0].id)).unwrap();
     game.apply(Command::Hire(g, 4)).unwrap();
     let c = game.companies[0].id;

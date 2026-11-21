@@ -61,11 +61,6 @@ impl Arm {
             _ => Arm::Raider,
         }
     }
-
-    /// How many of them one garrison holds.
-    pub fn most(self) -> u32 {
-        if self == Arm::Raider { RAIDERS_SIZE } else { GARRISON_SIZE }
-    }
 }
 
 /// What a soldier is doing.
@@ -393,7 +388,7 @@ pub fn holds(b: &Building) -> u32 {
     match b.kind() {
         Kind::Tower => TOWER_ARCHERS as u32,
         Kind::Ballista => BALLISTA_CREW as u32,
-        _ => arm_of(b).most(),
+        _ => GARRISON_SIZE,
     }
 }
 

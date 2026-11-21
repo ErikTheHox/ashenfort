@@ -291,7 +291,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 56. A wall across a road gets a gatehouse by itself, on the road, the way running on through it; a road along under a wall gets none.
 57. With the stand-in for the player on, a village nobody plays raises a garrison, hires a company and puts down its first raid.
 58. With no horse farm, horses brought in go to a farm until it keeps two, the rest to the hall, walking there.
-59. A war stable raises a company of at most ten raiders on horses walked over from the hall; ordered to attack they ride out against the dead at a rider's pace; the troop cannot change while it has a company; disbanded, their horses go back into the stable.
+59. A war stable raises a company of at most GARRISON_SIZE raiders (ten before 2026-11-21) on horses walked over from the hall; ordered to attack they ride out against the dead at a rider's pace; the troop cannot change while it has a company; disbanded, their horses go back into the stable.
 60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and with their arrows gone each rides back to the stable for more, drawing no sword on open ground.
 61. A wall sealed against a ragged rock face: its end carried into the rock, none of it painted on rock, no gap between end and rock. A section pulled down takes only its own pixels and opens the way only there. Walls are refused over a house, across water, too short, too sharp; a second wall started near the first's end joins it exactly.
 62. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.

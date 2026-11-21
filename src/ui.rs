@@ -374,7 +374,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ChamberOfWar => &["EVERY COMPANY LISTED: FIND IT, REHIRE IT, DISBAND IT", "CLICK IT TO OPEN THE WAR PANEL - NOT NEEDED TO HIRE"],
-        Kind::WarStable => &["TRAINS RIDERS: 10 RAIDERS, OR 60 CAVALRY, OR 60 HORSE ARCHERS", "CLICK IT TO HIRE A COMPANY - EACH NEEDS A HORSE BROUGHT HERE, AND HAY", "RAIDERS RIDE OUT WITH A BOW, SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS - THE SWORD COMES WHEN ONE IS MADE"],
+        Kind::WarStable => &["TRAINS UP TO 60 RIDERS AT A TIME: RAIDERS, CAVALRY OR HORSE ARCHERS", "CLICK IT TO HIRE A COMPANY - EACH NEEDS A HORSE BROUGHT HERE, AND HAY", "RAIDERS RIDE OUT WITH A BOW, SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS - THE SWORD COMES WHEN ONE IS MADE"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Barracks => &["RAISES COMPANIES OF SPEARMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
@@ -2191,7 +2191,7 @@ impl Session {
                 Some(d) if d.left.is_empty() => format!("DRAIN MILL - THE WET AREA IS POLDER NOW, {} PX FOR FARMS", d.total),
                 Some(d) => format!("{workers} - {:.0}% OF THE WET AREA DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
             },
-            Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
+            Kind::WarStable => format!("WAR STABLE - {} OF {GARRISON_SIZE} {} - {} HORSES WAITING{held}", b.residents, b.troop.name(), b.horses),
         }
     }
 
