@@ -575,22 +575,26 @@ pub struct Note {
 
 /// Where the notices stand: each as wide as a top-bar plaque and three
 /// times as tall, one under another (x, y, w, h).
-/// (Wider, if its lines need it.)
+/// (Wider, if its lines need it: room at the left for its sign, at the
+/// right for its X.)
 pub fn note_rects(fw: i32, notes: &[Note]) -> Vec<(i32, i32, i32, i32)> {
     let h = 3 * PLAQUE_H;
     notes
         .iter()
         .enumerate()
         .map(|(k, n)| {
-            let w = (fw * 3 / 10).max(text_width(&n.title).max(text_width(&n.line)) + 44).min(fw - 8);
+            let w = (fw * 3 / 10).max(text_width(&n.title).max(text_width(&n.line)) + 54).min(fw - 8);
             ((fw - w) / 2, TOP_BAR + 2 + k as i32 * (h + 2), w, h)
         })
         .collect()
 }
 
-/// A notice's X, top right.
-pub fn note_close((x, y, w, _): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
-    (x + w - 13, y + 3, 10, 10)
+/// A notice's X: a button at the right, halfway down - clear of the
+/// frame's brass corners (owner, 2026-11-21; before, a bare cross over the
+/// top right corner).
+pub fn note_close((x, y, w, h): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    const SIZE: i32 = 12;
+    (x + w - SIZE - 7, y + (h - SIZE) / 2, SIZE, SIZE)
 }
 
 /// A deal with the trader in the making: of each good (by its place in
@@ -3391,7 +3395,8 @@ impl Session {
             text(frame, x + 22, ty + LINE, &note.line, DIM);
             let (cx, cy, cw, ch) = note_close(r);
             let lit = (cx..cx + cw).contains(&self.mouse.0) && (cy..cy + ch).contains(&self.mouse.1);
-            art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, if lit { art::pal::TEXT } else { art::pal::TEXT_DIM });
+            art::button_box(frame, cx, cy, cw, ch, if lit { art::Tone::Lit } else { art::Tone::Plain });
+            art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, art::pal::TEXT);
         }
         if self.people && g.hall.is_some() {
             self.draw_people(frame);

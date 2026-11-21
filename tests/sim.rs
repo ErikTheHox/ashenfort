@@ -6935,9 +6935,10 @@ fn soldiers_on_foot_go_by_the_gatehouse() {
 }
 
 /// A company out at its post: at nightfall its soldiers pitch a camp behind
-/// the line - a tent for every four facing a fire, a kitchen tent and a
-/// wood pile - and by night all but the watch are asleep in the tents; at
-/// dawn they are back in the line. Nobody jumps.
+/// the line - a tent for every two in rings facing their fires, a kitchen
+/// tent and a wood pile, every piece of it up (no tent's door on a fire) -
+/// and by night all but the watch are asleep in the tents; at dawn they are
+/// back in the line. Nobody jumps.
 #[test]
 fn a_company_makes_camp_at_nightfall() {
     use final_defense::sim::war::Duty;
@@ -6981,15 +6982,19 @@ fn a_company_makes_camp_at_nightfall() {
     let c = &game.companies[0];
     let tents: Vec<u16> = camp.built(Kind::Tent).collect();
     let fires: Vec<u16> = camp.built(Kind::CampFire).collect();
-    assert_eq!(tents.len(), n.div_ceil(4), "a tent for every four");
+    assert_eq!(tents.len(), n.div_ceil(TENT_SLEEPS), "a tent for every two");
     assert!(!fires.is_empty() && camp.built(Kind::FieldCamp).count() == 1 && camp.built(Kind::WoodPile).count() == 1, "fires, a kitchen tent and a wood pile");
+    assert!(camp.pieces.iter().all(|p| p.built.is_some()), "every piece up, every fire among them");
     let at = |i: u16| { let b = game.buildings[i as usize].as_ref().unwrap(); (b.pose.x, b.pose.y, b.pose.dx, b.pose.dy) };
     for &t in &tents {
         let (x, y, dx, dy) = at(t);
         let f = fires.iter().map(|&f| at(f)).min_by(|a, b| (a.0 - x).hypot(a.1 - y).total_cmp(&(b.0 - x).hypot(b.1 - y))).unwrap();
         let (fx, fy) = (f.0 - x, f.1 - y);
         let d = fx.hypot(fy);
-        assert!((fx * dx + fy * dy) / d > 0.9, "tent {t} faces its fire");
+        // (A tent in the hollow amid three rings looks out between two.)
+        if d < WAR_RING_R + 2.0 {
+            assert!((fx * dx + fy * dy) / d > 0.9, "tent {t} faces its fire");
+        }
     }
     let (cx, cy) = camp.centre;
     assert!((cx - c.post.0) * c.facing.0 + (cy - c.post.1) * c.facing.1 < 0.0, "behind the line");
