@@ -2778,6 +2778,9 @@ Answered:
   Name: Alehouse (Recommended)
   Who builds: Villagers too (Recommended)
 
+2026-11-21 23:05 UTC
+Attack mode when clicked on any garison, they instantly swap to Hold mode
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3250,4 +3253,5 @@ pull latest. Make the order system that carpetener have and add it to Arrowsmith
 2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
 2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
 2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound
+2026-11-21 22:57 UTC  PR #297: Inns within a 20 s walk; the alehouse, a small tavern in three shapes
 2026-11-21 23:04 UTC  PR #298: Weaponsmith and arrowsmith take orders, a row per item

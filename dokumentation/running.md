@@ -286,7 +286,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 51. A graveyard holds about twenty graves.
 52. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).
 53. Raids come from the east first, then the south or north, then any side.
-54. A company keeps its order: holding it stays; on guard it goes out against the dead within 500 px of its post and comes back; attacking it goes out after the dead anywhere, then holds where it stands; sent home its soldiers go in, and ordered out again they meet at the rally point; moved, it marches there.
+54. A company keeps its order: holding it stays; on guard it goes out against the dead within 500 px of its post and comes back; attacking it stays on attack with none of the dead about, goes out after the dead anywhere, then stands where it is, still on attack; sent home its soldiers go in, and ordered out again they meet at the rally point; moved, it marches there.
 55. A company standing at its post pitches a camp at night, is fed from its kitchen tent by the haulers, and when sent home it strikes the camp; the kitchen tent is emptied and taken down.
 56. A wall across a road gets a gatehouse by itself, on the road, the way running on through it; a road along under a wall gets none.
 57. With the stand-in for the player on, a village nobody plays raises a garrison, hires a company and puts down its first raid.
