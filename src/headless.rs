@@ -383,6 +383,11 @@ pub fn run(args: &Args) {
                         let garrison = |b: &&crate::sim::building::Building| b.built && matches!(b.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp);
                         let meals: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum();
                         let arrows_at: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| (b.goods[Cargo::Arrows as usize] + b.goods[Cargo::WoodArrows as usize]) as u32).sum();
+                        let smiths: Vec<(u8, u8)> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Arrowsmith).map(|b| (b.built as u8, b.workers)).collect();
+                        println!(
+                            "   arrowsmiths (built, workers) {smiths:?} | arrows want {:?} | wood {} iron {}",
+                            game.arm_wants(Kind::Arrowsmith), game.wood, game.iron
+                        );
                         println!(
                             "   soldiers {} hungry {hungry} (most {most_hunger} d) starved {} | bowmen {} empty quivers {empty} arrows held {held} at garrisons {arrows_at} in town {} | meals at garrisons {meals} | {:.2} ms/tick",
                             game.soldiers.len(), game.soldiers_starved, bows.len(), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), t0.elapsed().as_secs_f64() * 1000.0 / (game.clock.tick - start) as f64

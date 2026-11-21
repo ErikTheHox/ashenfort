@@ -1461,7 +1461,7 @@ impl Game {
                 let arrows = if self.iron > 0 && !iron_kit { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
                 let ballistas = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32;
-                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
+                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
             _ => Vec::new(),
