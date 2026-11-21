@@ -865,7 +865,9 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         // Wood, stone, coal and ore in whole squares of their own, as many as
         // they fill; then everything else in crates of a quarter square each,
         // side by side in the squares left.
-        use crate::config::{YARD_BULKY, YARD_SIZE, YARD_SQUARE};
+        use crate::config::{YARD_BULKY, YARD_HOLDS, YARD_SQUARES};
+        // (What a square holds: one to an item.)
+        const YARD_SQUARE: u32 = YARD_HOLDS / YARD_SQUARES as u32;
         let squares = b.kind().squares();
         // (A small yard's two squares side by side, a big one's in two rows of three.)
         let at = |square: usize| if squares == 2 { (-7.0 + square as f32 * 8.0, -3.0) } else { (-11.0 + (square % 3) as f32 * 8.0, -7.0 + (square / 3) as f32 * 8.0) };
@@ -876,7 +878,7 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let mut heaps: Vec<(usize, f32, Cargo)> = Vec::new();
         let mut square = 0;
         for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && YARD_BULKY.contains(&(c as usize))) {
-            let mut left = b.goods[cargo as usize] * YARD_SIZE[cargo as usize];
+            let mut left = b.goods[cargo as usize];
             while left > 0 && square < squares {
                 let here = left.min(YARD_SQUARE);
                 left -= here;
@@ -919,7 +921,7 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         }
         let mut k = 0;
         for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && !YARD_BULKY.contains(&(c as usize))) {
-            for _ in 0..(b.goods[cargo as usize] * YARD_SIZE[cargo as usize] * 4).div_ceil(YARD_SQUARE) {
+            for _ in 0..(b.goods[cargo as usize] * 4).div_ceil(YARD_SQUARE) {
                 if square + k / 4 < squares {
                     crates.push((square + k / 4, (k % 4) as i32, cargo));
                 }

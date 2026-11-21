@@ -451,7 +451,9 @@ reach) and has none: `plan_camp` tries centres 40 to 90 px behind the line in fi
 `lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires
 across, the tents round them facing in (`ROUND`, sixteen fixed directions - no sin or cos), and
 lays a horse pen (`Kind::HorsePen`) beside the kitchen tent for every `PEN_HORSES` riders, and
-checks each footprint (`can_place`, no old road, no overlap); the fewest tree pixels round it,
+checks each footprint (`can_place`, no old road, no overlap) and refuses one whose ring meets an
+animal farm's pen (`Pose::pen`: a horse, sheep or pig farm's, built or a site) or with a piece
+inside one; the fewest tree pixels round it,
 then the nearest, wins. The pieces (`Pitch`) are not buildings till pitched. A company grown past its camp's tents
 strikes it in the evening (`plan_camps`) and plans a bigger one. The wood pile keeps
 `CARRY_MAX`: haulers do not bring less than a load to a store with less room. In `war.rs` `fight`
@@ -800,9 +802,12 @@ spots and the bales - is only drawn (`horses_pass`), from the time.
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
 to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, the hall
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
-storage yard's room depends on what it already holds: six squares of `YARD_SQUARE` space, wood,
-stone, coal and iron in whole squares of their own (`YARD_BULKY`), the rest sharing what is left,
-each unit taking `YARD_SIZE`. The yard's floor is `M_YARD`, ringed by a low rail `M_RAIL` with a
+yard's or barn's room depends on what it already holds (since 2026-11-21): `Kind::holds` is its
+total - `YARD_HOLDS`, a small yard by its squares, `BARN_HOLDS`, a small barn a third - one to an
+item, and a good's room is that less what the others take (`Building::held`); carts and horse
+carts are outside it, in `CART_SLOTS`. Its card's CAPACITY is `held` against `holds`. The squares
+are only for the eye: wood, stone, coal and ore (`YARD_BULKY`) drawn in whole squares, the rest in
+crates. The yard's floor is `M_YARD`, ringed by a low rail `M_RAIL` with a
 gate gap in front; both are `world::floor`: stood on (`open_px`), and in the cost grid `COST_YARD`
 rather than blocked, so a path never crosses one but a walk can end in it; its door is its
 middle, reached from any side. (The rail is stepped over: a ring of building pixels would block

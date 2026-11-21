@@ -223,7 +223,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 226 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 227 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -413,13 +413,14 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 179. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
 180. Thunder follows a storm's flashes, and a ground strike is heard once, as the strike's crack (`thunder_follows_lightning`).
 181. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
-182. Iron ore takes whole squares of a yard: beside a little hay, a small yard's ore has the one square left (`iron_ore_takes_whole_squares_of_a_yard`).
+182. A yard and a barn hold one total, one to an item, shared by their goods: a yard 600 (all wood, or half and half of two), a small yard 200, a barn 1,000, a small barn 334; carts in slots of their own besides (`yards_and_barns_hold_one_total_shared_by_their_goods`).
 183. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
 184. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 185. A carpenter's order is made one of each ordered good in turn, each order counting down, and then it goes back to what the town wants (`a_carpenter_makes_its_order_then_goes_back_to_the_town`).
 186. The goods table's production and consumption are what came in and was used a day over the last four days, the arrows the latest two against the two before (`Game::flow_per_day`).
-187. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
-188. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
+187. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the pen and no piece in it (`a_camp_is_never_in_an_animal_pen`).
+188. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
+189. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
 
 ## Measured performance
 

@@ -2979,11 +2979,15 @@ impl Session {
             }
         }
         // A horse farm's pen and a graveyard's fenced ground come with them:
-        // their fence is shown too, a graveyard's open at the gate.
+        // their fence is shown too, a graveyard's open at the gate. So does
+        // a trading post's ring, the traders' compound (owner, 2026-11-21):
+        // its fence, open by the shed and at the wagon gate, and the ground
+        // within it faintly.
         let pen = match pose.kind {
             Kind::Stable => Some((crate::sim::building::STABLE_PEN, crate::sim::building::STABLE_PEN_RADIUS)),
             Kind::SheepFarm | Kind::PigFarm => Some((crate::sim::building::SHEEP_PEN, crate::sim::building::SHEEP_PEN_RADIUS)),
             Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_RADIUS)),
+            Kind::TradingPost => Some(((0.0, front + 3.0 + POST_RING), POST_FENCE)),
             _ => None,
         };
         if let Some(((pu, pv), radius)) = pen {
@@ -2993,9 +2997,16 @@ impl Session {
                 for fx in cx - r..=cx + r {
                     let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
                     let (u, v) = pose.local(wx, wy);
-                    let gate = pose.kind == Kind::Graveyard && v > pv && u.abs() < crate::sim::building::GATE_HALF;
-                    if ((u - pu).hypot(v - pv) - radius).abs() < 0.5 * z.max(1.0) && !gate {
+                    let gate = match pose.kind {
+                        Kind::Graveyard => v > pv && u.abs() < crate::sim::building::GATE_HALF,
+                        Kind::TradingPost => (v > pv && u.abs() < POST_GATE) || v < front + 3.0,
+                        _ => false,
+                    };
+                    let d = (u - pu).hypot(v - pv);
+                    if (d - radius).abs() < 0.5 * z.max(1.0) && !gate {
                         frame.blend(fx, fy, color, 170);
+                    } else if pose.kind == Kind::TradingPost && d < radius && v >= front + 3.0 {
+                        frame.blend(fx, fy, color, 30);
                     }
                 }
             }
