@@ -2744,6 +2744,9 @@ Answered:
 2026-11-21 20:05 UTC
 Wehn i click save, make some annoncment it saved now i am unsure, a popup game is saved "ok"
 
+2026-11-21 21:15 UTC
+Make the foreser require 20wood
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3155,4 +3158,5 @@ Statistics on production estimations per day for sheep/pig farms would be nice. 
 2026-11-21 20:03 UTC  PR #266: Potter: its own plan - kiln behind, wheel porch in front, shelves at the side
 2026-11-21 20:11 UTC  PR #267: Stuck villagers starve: days without a supper count wherever they are
 2026-11-21 20:14 UTC  PR #269: Buildings on the minimap, faint; the town hall a gold ring
+2026-11-21 20:19 UTC  PR #271: Save says so: a "GAME SAVED" box with an OK button
 2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
