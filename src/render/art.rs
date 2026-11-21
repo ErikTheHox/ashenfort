@@ -457,6 +457,7 @@ const BUILDINGS: [&[u8]; 56] = [
     include_bytes!("../../assets/ui/buildings/bakery.png"),
     include_bytes!("../../assets/ui/buildings/brewery.png"),
     include_bytes!("../../assets/ui/buildings/woodcutter.png"),
+    include_bytes!("../../assets/ui/buildings/clay_pit.png"),
     include_bytes!("../../assets/ui/buildings/quarry.png"),
     include_bytes!("../../assets/ui/buildings/coal_mine.png"),
     include_bytes!("../../assets/ui/buildings/iron_mine.png"),
@@ -466,16 +467,15 @@ const BUILDINGS: [&[u8]; 56] = [
     include_bytes!("../../assets/ui/buildings/charcoal.png"),
     include_bytes!("../../assets/ui/buildings/tannery.png"),
     include_bytes!("../../assets/ui/buildings/weaver.png"),
-    include_bytes!("../../assets/ui/buildings/clay_pit.png"),
     include_bytes!("../../assets/ui/buildings/tile_kiln.png"),
     include_bytes!("../../assets/ui/buildings/potter.png"),
     include_bytes!("../../assets/ui/buildings/horse_farm.png"),
+    include_bytes!("../../assets/ui/buildings/logistics.png"),
     include_bytes!("../../assets/ui/buildings/barn.png"),
     include_bytes!("../../assets/ui/buildings/small_barn.png"),
     include_bytes!("../../assets/ui/buildings/trading_post.png"),
     include_bytes!("../../assets/ui/buildings/yard.png"),
     include_bytes!("../../assets/ui/buildings/small_yard.png"),
-    include_bytes!("../../assets/ui/buildings/logistics.png"),
     include_bytes!("../../assets/ui/buildings/armory.png"),
     include_bytes!("../../assets/ui/buildings/arrow_supply.png"),
     include_bytes!("../../assets/ui/buildings/bridge.png"),
@@ -500,9 +500,10 @@ const BUILDINGS: [&[u8]; 56] = [
 pub const BUILDING_ICON: i32 = 14;
 
 /// The build menu's tab pictures (`assets/ui/tabs/`, `tools/tab_icons.txt`), in its order.
-const TABS: [&[u8]; 7] = [
+const TABS: [&[u8]; 8] = [
     include_bytes!("../../assets/ui/tabs/homes.png"),
     include_bytes!("../../assets/ui/tabs/food.png"),
+    include_bytes!("../../assets/ui/tabs/resources.png"),
     include_bytes!("../../assets/ui/tabs/industry.png"),
     include_bytes!("../../assets/ui/tabs/storage.png"),
     include_bytes!("../../assets/ui/tabs/town.png"),
@@ -510,8 +511,10 @@ const TABS: [&[u8]; 7] = [
     include_bytes!("../../assets/ui/tabs/military.png"),
 ];
 /// The left-hand buttons' pictures (`assets/ui/side/`, `tools/side_icons.txt`):
-/// the town screen, statistics, the war panel, help; and the settings' gear.
-const SIDE: [&[u8]; 5] = [
+/// the town hall, the town screen, statistics, the war panel, help; and the
+/// settings' gear.
+const SIDE: [&[u8]; 6] = [
+    include_bytes!("../../assets/ui/side/hall.png"),
     include_bytes!("../../assets/ui/side/town.png"),
     include_bytes!("../../assets/ui/side/stats.png"),
     include_bytes!("../../assets/ui/side/war.png"),

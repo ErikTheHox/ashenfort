@@ -266,9 +266,11 @@ pub const STARVE_DAYS: u8 = 4;
 /// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
 /// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
 pub const IMMIGRATION_TICKS: u64 = 600;
-/// (Doubled 2026-11-18, for a town that grows faster.)
-pub const IMMIGRANTS_PER_DAY: f32 = 12.0;
-pub const IMMIGRANTS_WAITING: f32 = 48.0;
+/// (Doubled 2026-11-18, for a town that grows faster; and 30% more again
+/// on 2026-11-21, the owner - with the same groups a day, each a third
+/// larger.)
+pub const IMMIGRANTS_PER_DAY: f32 = 15.6;
+pub const IMMIGRANTS_WAITING: f32 = 62.4;
 pub const GROUP_MIN: u32 = 4;
 pub const GROUPS_PER_DAY: u8 = 1;
 /// Immigration grows with the town (owner, 2026-11-19): IMMIGRANT_SHARE of
@@ -276,7 +278,7 @@ pub const GROUPS_PER_DAY: u8 = 1;
 /// more group a day for every GROUP_PEOPLE people (the day's wave split
 /// between them, each by its own road), and one more without a roof
 /// allowed for every HOMELESS_PEOPLE.
-pub const IMMIGRANT_SHARE: f32 = 0.10;
+pub const IMMIGRANT_SHARE: f32 = 0.13;
 pub const IMMIGRANT_DAYS: f32 = 4.0;
 pub const GROUP_PEOPLE: usize = 50;
 pub const HOMELESS_PEOPLE: usize = 20;

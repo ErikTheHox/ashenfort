@@ -130,118 +130,124 @@ struct Draft {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[(&str, Tool)]); 7] = [
+const MENU: [(&str, &[Tool]); 8] = [
     (
         "HOMES",
         &[
-            ("H HOUSE", Tool::Build(Kind::House)),
-            ("7 TOWN HOUSE", Tool::Build(Kind::TownHouse)),
-            ("P FIRE PIT", Tool::Build(Kind::FirePit)),
-            ("K TAVERN", Tool::Build(Kind::Tavern)),
-            (", MARKET", Tool::Build(Kind::Market)),
+            Tool::Build(Kind::House),
+            Tool::Build(Kind::TownHouse),
+            Tool::Build(Kind::FirePit),
+            Tool::Build(Kind::Tavern),
+            Tool::Build(Kind::Market),
         ],
     ),
     (
         "FOOD",
         &[
-            (". FARM", Tool::Build(Kind::Farm)),
-            ("U FORAGER", Tool::Build(Kind::Forager)),
-            ("9 HUNTER", Tool::Build(Kind::Hunter)),
-            ("HAY CUTTER", Tool::Build(Kind::HayCutter)),
-            ("SHEEP FARM", Tool::Build(Kind::SheepFarm)),
-            ("PIG FARM", Tool::Build(Kind::PigFarm)),
-            ("O FISHERY", Tool::Build(Kind::Dock)),
-            ("N MILL", Tool::Build(Kind::Mill)),
-            ("DRAIN MILL", Tool::Build(Kind::DrainMill)),
-            ("B BAKERY", Tool::Build(Kind::Bakery)),
-            ("6 BREWERY", Tool::Build(Kind::Brewery)),
+            Tool::Build(Kind::Farm),
+            Tool::Build(Kind::Forager),
+            Tool::Build(Kind::Hunter),
+            Tool::Build(Kind::HayCutter),
+            Tool::Build(Kind::SheepFarm),
+            Tool::Build(Kind::PigFarm),
+            Tool::Build(Kind::Dock),
+            Tool::Build(Kind::Mill),
+            Tool::Build(Kind::DrainMill),
+            Tool::Build(Kind::Bakery),
+            Tool::Build(Kind::Brewery),
+        ],
+    ),
+    (
+        "RESOURCES",
+        &[
+            Tool::Build(Kind::Woodcutter),
+            Tool::Build(Kind::ClayPit),
+            Tool::Build(Kind::Mine),
+            Tool::Build(Kind::CoalMine),
+            Tool::Build(Kind::IronMine),
         ],
     ),
     (
         "INDUSTRY",
         &[
-            ("L WOODCUT", Tool::Build(Kind::Woodcutter)),
-            ("/ STONE", Tool::Build(Kind::Mine)),
-            ("C COAL", Tool::Build(Kind::CoalMine)),
-            ("I IRON", Tool::Build(Kind::IronMine)),
-            ("Y SMITHY", Tool::Build(Kind::Smithy)),
-            ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
-            ("SMELTER", Tool::Build(Kind::Smelter)),
-            ("CHARCOAL", Tool::Build(Kind::CharcoalBurner)),
-            ("TANNERY", Tool::Build(Kind::Tannery)),
-            ("WEAVER", Tool::Build(Kind::Weaver)),
-            ("CLAY PIT", Tool::Build(Kind::ClayPit)),
-            ("TILE KILN", Tool::Build(Kind::TileKiln)),
-            ("POTTER", Tool::Build(Kind::Potter)),
-            ("8 HORSES", Tool::Build(Kind::Stable)),
+            Tool::Build(Kind::Smithy),
+            Tool::Build(Kind::Carpenter),
+            Tool::Build(Kind::Smelter),
+            Tool::Build(Kind::CharcoalBurner),
+            Tool::Build(Kind::Tannery),
+            Tool::Build(Kind::Weaver),
+            Tool::Build(Kind::TileKiln),
+            Tool::Build(Kind::Potter),
+            Tool::Build(Kind::Stable),
         ],
     ),
     (
         "STORAGE",
         &[
-            ("G BARN", Tool::Build(Kind::Warehouse)),
-            ("SMALL BARN", Tool::Build(Kind::Storehouse)),
-            ("TRADING POST", Tool::Build(Kind::TradingPost)),
-            ("5 YARD", Tool::Build(Kind::StorageYard)),
-            ("SMALL YARD", Tool::Build(Kind::SmallYard)),
-            ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
-            ("F6 ARMORY", Tool::Build(Kind::Armory)),
-            ("F9 ARROW SUPPLY", Tool::Build(Kind::ArrowSupply)),
+            Tool::Build(Kind::Logistics),
+            Tool::Build(Kind::Warehouse),
+            Tool::Build(Kind::Storehouse),
+            Tool::Build(Kind::TradingPost),
+            Tool::Build(Kind::StorageYard),
+            Tool::Build(Kind::SmallYard),
+            Tool::Build(Kind::Armory),
+            Tool::Build(Kind::ArrowSupply),
         ],
     ),
     (
         "TOWN",
         &[
-            ("Z BRIDGE", Tool::Build(Kind::Bridge)),
-            ("GRAVEYARD", Tool::Build(Kind::Graveyard)),
-            ("X CLEAR", Tool::Bulldoze),
+            Tool::Build(Kind::Bridge),
+            Tool::Build(Kind::Graveyard),
+            Tool::Bulldoze,
         ],
     ),
     (
         "ARMS",
         &[
-            ("F4 WEAPONS", Tool::Build(Kind::Weaponsmith)),
-            ("F5 ARROWS", Tool::Build(Kind::Arrowsmith)),
-            ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
+            Tool::Build(Kind::Weaponsmith),
+            Tool::Build(Kind::Arrowsmith),
+            Tool::Build(Kind::Leatherworker),
         ],
     ),
     (
         "MILITARY",
         &[
-            ("F7 BOWMEN", Tool::Build(Kind::Archery)),
-            ("F8 SPEARMEN", Tool::Build(Kind::Barracks)),
-            ("F12 SWORDSMEN", Tool::Build(Kind::Swordsmen)),
-            ("WOODEN WALL", Tool::Build(Kind::Wall)),
-            ("STONE WALL", Tool::Build(Kind::StoneWall)),
-            ("MOAT", Tool::Build(Kind::Moat)),
-            ("GATEHOUSE", Tool::Build(Kind::Gate)),
-            ("TOWER", Tool::Build(Kind::Tower)),
-            ("BALLISTA", Tool::Build(Kind::Ballista)),
-            ("WAR", Tool::Build(Kind::ChamberOfWar)),
-            ("WAR STABLE", Tool::Build(Kind::WarStable)),
+            Tool::Build(Kind::Archery),
+            Tool::Build(Kind::Barracks),
+            Tool::Build(Kind::Swordsmen),
+            Tool::Build(Kind::Wall),
+            Tool::Build(Kind::StoneWall),
+            Tool::Build(Kind::Moat),
+            Tool::Build(Kind::Gate),
+            Tool::Build(Kind::Tower),
+            Tool::Build(Kind::Ballista),
+            Tool::Build(Kind::ChamberOfWar),
+            Tool::Build(Kind::WarStable),
         ],
     ),
 ];
-const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
+const HALL_BUTTON: Tool = Tool::Build(Kind::TownHall);
 /// The building whose picture each category's tab shows.
 
-/// A build menu label's key, if it has one, and its name: "H HOUSE",
-/// "F4 WEAPONS", "WALL".
-fn key_and_name(label: &str) -> (&str, &str) {
-    match label.split_once(' ') {
-        Some((k, n)) if k.len() == 1 || (k.len() > 1 && k.starts_with('F') && k[1..].bytes().all(|b| b.is_ascii_digit())) => (k, n),
-        _ => ("", label),
+/// A build menu entry's name: the building's own (`Kind::name`), so that
+/// the menu, the cards and the messages all say the same.
+fn tool_name(tool: Tool) -> &'static str {
+    match tool {
+        Tool::Build(kind) => kind.name(),
+        Tool::Bulldoze => "CLEAR",
+        _ => "",
     }
 }
 
 /// The key shown beside a build menu entry: the one it is bound to
-/// (`Session::keys`), else the label's own.
-fn menu_key<'a>(keys: &'a [(Key, String)], label: &'a str, button: Button) -> &'a str {
+/// (`Session::keys`), if any.
+fn menu_key(keys: &[(Key, String)], button: Button) -> &str {
     let bound = match button {
         Button::Pick(tool) => keys.iter().find(|(k, _)| *k == Key::Tool(tool)),
         Button::Tab(_) => None,
     };
-    bound.map_or(key_and_name(label).0, |(_, name)| name.as_str())
+    bound.map_or("", |(_, name)| name.as_str())
 }
 
 /// The panels that can be dragged about.
@@ -296,7 +302,7 @@ enum Button {
 
 /// The category a tool is listed under.
 fn category(tool: Tool) -> Option<usize> {
-    MENU.iter().position(|(_, tools)| tools.iter().any(|t| t.1 == tool))
+    MENU.iter().position(|(_, tools)| tools.contains(&tool))
 }
 
 const BUTTON_W: i32 = 74;
@@ -370,7 +376,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
         Kind::Wall => &["AN EARTHWORK WITH A PALISADE: PRESS WHERE IT STARTS, DRAG TO WHERE IT ENDS, DRAG ITS MIDDLE MARKER TO BEND IT - ENTER BUILDS", "THE DEAD CLIMB ITS SLOPE - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 10 WOOD A SECTION"],
         Kind::StoneWall => &["LAID AS A WOODEN WALL: THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN", "ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
-        Kind::DrainMill => &["BY THE RIVER, AT A MARSH: ITS CREW THROWS UP A DIKE AND DIGS THE DITCHES, THEN THE MARSH DRIES - ABOUT A YEAR", "DRAINED, IT IS POLDER: THE RICHEST FARMLAND, FOR FARMS ALONE"],
+        Kind::DrainMill => &["BY THE RIVER, AT A WET AREA: ITS CREW THROWS UP A DIKE AND DIGS THE DITCHES, THEN THE WET AREA DRIES - ABOUT A YEAR", "DRAINED, IT IS POLDER: THE RICHEST FARMLAND, FOR FARMS ALONE"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["MANNED BY ITS OWN CREW (STAFF TOWER), BOWMEN POSTED BY IT, OR THE GUARDS", "4 BOWS ON TOP, HALF AS FAR AGAIN - SET BY A WALL, IT GOES ONTO IT"],
@@ -430,7 +436,7 @@ const _: () = {
 /// through, then `HALL_BUTTON`), as the pictures are kept
 /// (`art::building_icon`).
 fn menu_picture(tool: Tool) -> usize {
-    MENU.iter().flat_map(|(_, items)| items.iter()).chain([&HALL_BUTTON]).position(|&(_, t)| t == tool).unwrap_or(0)
+    MENU.iter().flat_map(|(_, items)| items.iter()).chain([&HALL_BUTTON]).position(|&t| t == tool).unwrap_or(0)
 }
 
 /// Pause and the speeds, at the right of the top bar: each button's width.
@@ -442,11 +448,17 @@ fn gear_button(fw: i32) -> (i32, i32, i32, i32) {
 }
 
 /// The left-hand buttons, one under another at the middle of the left edge:
-/// the town screen, statistics, the war panel, help (x, y, w, h).
-fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 4] {
+/// the town hall, the town screen, statistics, the war panel, help (x, y, w, h).
+fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 5] {
     let s = art::SIDE_ICON + 6;
-    let y0 = fh / 2 - 2 * (s + 2);
+    let y0 = fh / 2 - 5 * (s + 2) / 2;
     std::array::from_fn(|k| (3, y0 + k as i32 * (s + 2), s, s))
+}
+
+/// Where a panel at the left starts, so as not to cover the left-hand
+/// buttons (the town screen, the town plan, a villager's note).
+fn beside_side_buttons() -> i32 {
+    side_buttons(0)[0].0 + art::SIDE_ICON + 10
 }
 
 /// The minimap: a square at the bottom right, above the build menu's tabs.
@@ -504,17 +516,13 @@ enum Tip {
     Goods(Vec<Cargo>),
 }
 
-const HELP: [&str; 22] = [
+const HELP: [&str; 18] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
-    "BOTTOM ROW                   BUILD MENU BY CATEGORY - OR THE KEYS:",
-    "H V P K ,                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
-    ". U O N B                    FARM, FORAGER, FISHERY, MILL, BAKERY",
-    "L / C I Y                    FORESTER, STONE, COAL, IRON MINE, SMITHY",
-    "G Z                          BARN, BRIDGE",
+    "BOTTOM ROW                   BUILD MENU BY CATEGORY - EACH BUILDING'S KEY BESIDE IT",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
@@ -698,7 +706,7 @@ pub struct Session {
     /// Q or E held: which way, and for how long (seconds).
     turn_held: Option<(f32, f32)>,
     /// A pinned store's card on its logistics tab (else its storage tab).
-    /// The pinned card's open tab (`card::STORE_TABS`, `card::WORK_TABS`),
+    /// The pinned card's open tab (`card::STORE_TABS`),
     /// and the building it was opened on - another pinned opens at the first.
     pub card_tab: usize,
     card_tab_of: Option<u16>,
@@ -756,14 +764,18 @@ impl Layout {
     /// All of a width - the widest name's - centred on one row, each its
     /// picture above its name; wrapped if the screen is too narrow.
     fn tabs(tabs: &[(&str, Button)], fw: i32, bottom: i32) -> Layout {
-        let w = (tabs.iter().map(|(label, _)| text_width(label)).max().unwrap_or(0) + 16).max(art::TAB_ICON + 14);
+        let need: Vec<i32> = tabs.iter().map(|(label, _)| (text_width(label) + 16).max(art::TAB_ICON + 14)).collect();
+        let w = need.iter().copied().max().unwrap_or(0);
         let n = tabs.len().max(1) as i32;
+        // (Centred in the room left of the minimap, while they fit there.)
+        let room = fw - MINIMAP - 18;
         let total = n * w + 2 * (n - 1);
-        if total <= fw - 10 {
-            // (Centred in the room left of the minimap, while they fit there.)
-            let room = fw - MINIMAP - 14;
-            let x = if total <= room - 4 { (room - total) / 2 } else { (fw - total) / 2 };
-            return Layout { w, h: TAB_H, per_row: n, x, y: bottom - TAB_H - 4, widths: Vec::new() };
+        if total <= room {
+            return Layout { w, h: TAB_H, per_row: n, x: (room - total) / 2, y: bottom - TAB_H - 4, widths: Vec::new() };
+        }
+        let total = need.iter().sum::<i32>() + 2 * (n - 1);
+        if total <= room {
+            return Layout { w, h: TAB_H, per_row: n, x: (room - total) / 2, y: bottom - TAB_H - 4, widths: need };
         }
         Layout::new(tabs.len(), fw, bottom - 2, (w, TAB_H))
     }
@@ -792,7 +804,7 @@ fn list_layout(items: &[(&str, Button)], keys: &[(Key, String)], tabs: &Layout, 
     let w = items
         .iter()
         .map(|&(label, button)| {
-            let (key, name) = (menu_key(keys, label, button), key_and_name(label).1);
+            let (key, name) = (menu_key(keys, button), label);
             // (Room for how many stand: "SMITHY (2)".)
             17 + text_width(name) + text_width(" (99)") + 2 * CHAR_W + text_width(key) + 10
         })
@@ -803,7 +815,8 @@ fn list_layout(items: &[(&str, Button)], keys: &[(Key, String)], tabs: &Layout, 
         Some(c) if tabs.y < fh => (tabs.button(c).0, tabs.y - 5),
         _ => ((fw - w) / 2, fh - 2),
     };
-    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(0, (fw - w).max(0)), y: bottom + 2 - items.len() as i32 * (LIST_H + 2), widths: Vec::new() }
+    // (Clear of the minimap at the bottom right.)
+    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(0, (minimap_rect(fw, fh).0 - 2 - w).max(0)), y: bottom + 2 - items.len() as i32 * (LIST_H + 2), widths: Vec::new() }
 }
 
 impl Session {
@@ -838,7 +851,7 @@ impl Session {
             trouble_next: 0,
             status_layer: 0,
             over_seen: false,
-            keys: Vec::new(),
+            keys: crate::settings::Settings::default().game_keys(),
             magnified: false,
             pixel: PIXEL_SCALES[0],
             scale: PIXEL_SCALES[0],
@@ -901,9 +914,9 @@ impl Session {
     /// the town hall, before there is one), then the categories.
     fn menu_rows(&self) -> [Vec<(&'static str, Button)>; 2] {
         if self.game.hall.is_none() {
-            return [vec![(HALL_BUTTON.0, Button::Pick(HALL_BUTTON.1))], Vec::new()];
+            return [vec![(tool_name(HALL_BUTTON), Button::Pick(HALL_BUTTON))], Vec::new()];
         }
-        let items = self.menu.map_or(Vec::new(), |c| MENU[c].1.iter().map(|&(label, tool)| (label, Button::Pick(tool))).collect());
+        let items = self.menu.map_or(Vec::new(), |c| MENU[c].1.iter().map(|&tool| (tool_name(tool), Button::Pick(tool))).collect());
         [items, MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()]
     }
 
@@ -911,7 +924,7 @@ impl Session {
     /// its category. A building still locked is not picked up: the player is
     /// told what to build first (`Game::locked`).
     pub fn pick(&mut self, tool: Tool) {
-        let offered = if self.game.hall.is_none() { tool == HALL_BUTTON.1 } else { category(tool).is_some() };
+        let offered = if self.game.hall.is_none() { tool == HALL_BUTTON } else { category(tool).is_some() };
         if let Tool::Build(kind) = tool
             && offered
             && self.tool != tool
@@ -1114,10 +1127,17 @@ impl Session {
         let on_mini = inside(mini) && self.game.hall.is_some();
         if input.left_pressed {
             match on_side {
-                Some(0) => self.people = !self.people,
-                Some(1) => self.stats = !self.stats,
-                Some(2) => (self.war, self.pinned) = (!self.war, None),
-                Some(3) => self.help = !self.help,
+                // The town hall: as a click on the hall itself - its card
+                // pinned (and so the town plan) and the town screen, or
+                // both closed.
+                Some(0) => {
+                    let open = self.pinned.is_some() && self.pinned == self.game.hall;
+                    (self.people, self.pinned) = (!open, if open { None } else { self.game.hall });
+                }
+                Some(1) => self.people = !self.people,
+                Some(2) => self.stats = !self.stats,
+                Some(3) => (self.war, self.pinned) = (!self.war, None),
+                Some(4) => self.help = !self.help,
                 _ => {}
             }
             if inside(gear_button(fw as i32)) {
@@ -1824,7 +1844,7 @@ impl Session {
             let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
             let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
             // (Right of the left-hand buttons, so as not to cover them.)
-            let (x, y) = (side_buttons(fh as i32)[0].0 + art::SIDE_ICON + 10, TOP_BAR + 4);
+            let (x, y) = (beside_side_buttons(), TOP_BAR + 4);
             art::note_box(ui, x, y, w, h);
             for (k, line) in lines.iter().enumerate() {
                 text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, if k == 0 { INK } else { DIM });
@@ -2110,8 +2130,8 @@ impl Session {
                 // (With about how long the step still takes: the owner, 2026-11-21.)
                 Some(d) if d.diked < d.dike.len() => format!("{workers} - THROWING UP THE DIKE: {} OF {} PX, ABOUT {} DAYS TO THE DITCHES", d.diked, d.dike.len(), d.days_to_next(g.clock.tick, b.workers, g.world.size)),
                 Some(d) if d.dug < d.ditch.len() => format!("{workers} - DIGGING THE DITCHES: {} OF {} PX, ABOUT {} DAYS TILL IT DRIES", d.dug, d.ditch.len(), d.days_to_next(g.clock.tick, b.workers, g.world.size)),
-                Some(d) if d.left.is_empty() => format!("DRAIN MILL - THE MARSH IS POLDER NOW, {} PX FOR FARMS", d.total),
-                Some(d) => format!("{workers} - {:.0}% OF THE MARSH DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
+                Some(d) if d.left.is_empty() => format!("DRAIN MILL - THE WET AREA IS POLDER NOW, {} PX FOR FARMS", d.total),
+                Some(d) => format!("{workers} - {:.0}% OF THE WET AREA DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
             },
             Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
         }
@@ -2404,7 +2424,7 @@ impl Session {
         let rows = self.town_rows();
         let w = (table_width(&rows) + 2 * PANEL_PAD).max(PEOPLE_W);
         let h = rows.len() as i32 * LINE + 2 * PANEL_PAD - 3;
-        let (x, y) = on_screen(self.town_at.unwrap_or((0, TOP_BAR + 2)), w, h, fw, fh);
+        let (x, y) = on_screen(self.town_at.unwrap_or((beside_side_buttons(), TOP_BAR + 2)), w, h, fw, fh);
         Some((x, y, w, h, rows))
     }
 
@@ -3151,7 +3171,7 @@ impl Session {
         let (gx, gy, gw, gh) = gear_button(fw);
         let lit = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
         art::button_box(frame, gx, gy, gw, gh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
-        art::side_icon(frame, 4, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
+        art::side_icon(frame, 5, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
         text(frame, px - 6 - text_width(&date), 2 + (PLAQUE_H - CHAR_H) / 2, &date, INK);
         for k in 0..=SPEEDS.len() as i32 {
             let (bx, by, bw, bh) = speed_button(fw, k);
@@ -3247,7 +3267,8 @@ impl Session {
         if !rows[1].is_empty() {
             // A dark plank panel just behind the tabs, centred.
             let t = layouts[1];
-            let (left, right) = (t.x - 4, t.x + t.per_row * (t.w + 2) - 2 + 4);
+            let last = t.per_row as usize - 1;
+            let (left, right) = (t.x - 4, t.button(last).0 + t.width(last) + 4);
             art::plaque(frame, left, t.y - 4, right - left, fh - t.y + 4);
         }
         for (r, row) in rows.iter().enumerate() {
@@ -3276,7 +3297,7 @@ impl Session {
                             Tool::Build(kind) => Some(kind),
                             _ => None,
                         };
-                        let (key, name) = (menu_key(&self.keys, label, *button), key_and_name(label).1);
+                        let (key, name) = (menu_key(&self.keys, *button), *label);
                         art::building_icon(frame, menu_picture(tool), bx + 1, by + 1);
                         text(frame, bx + 17, by + (h - CHAR_H) / 2, name, colour);
                         // How many of it stand (built or going up), after its name.
@@ -3302,11 +3323,11 @@ impl Session {
                 }
             }
         }
-        // The left-hand buttons: the town screen, statistics, the war
-        // panel, help - lit when open or pointed at.
+        // The left-hand buttons: the town hall, the town screen,
+        // statistics, the war panel, help - lit when open or pointed at.
         if g.hall.is_some() {
             for (k, (x, y, w, h)) in side_buttons(fh).into_iter().enumerate() {
-                let open = [self.people, self.stats, self.war, self.help][k];
+                let open = [self.pinned.is_some() && self.pinned == g.hall, self.people, self.stats, self.war, self.help][k];
                 let lit = (x..x + w).contains(&self.mouse.0) && (y..y + h).contains(&self.mouse.1);
                 if open {
                     art::chosen_box(frame, x, y, w, h);
@@ -3316,7 +3337,7 @@ impl Session {
                 art::side_icon(frame, k, x + 3, y + 3, art::SIDE_ICON);
                 // The war button: how many of the dead are on the map.
                 let dead = g.skeletons.len() as u32;
-                if k == 2 && dead > 0 {
+                if k == 3 && dead > 0 {
                     art::count_badge(frame, x + w + 2, y + 2, dead);
                 }
             }
@@ -3345,7 +3366,7 @@ impl Session {
                 Button::Pick(Tool::Build(kind)) => Some(kind),
                 _ => None,
             });
-            let mut lines: Vec<(String, [u8; 3])> = vec![(key_and_name(label).1.to_string(), [250, 226, 170])];
+            let mut lines: Vec<(String, [u8; 3])> = vec![(label.to_string(), [250, 226, 170])];
             if let Some(why) = kind.and_then(|k| g.locked(k)) {
                 lines.push((why.to_string(), WARN));
             }

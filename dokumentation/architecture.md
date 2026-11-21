@@ -1424,8 +1424,11 @@ Per frame:
    on dry roads; ash; snowfall; rain streaks and splashes; a lightning bolt in the first bright
    ticks of a strike. The rain's heavy bands are `render::rain_gust(noise, gust, x, y)` (0..1):
    two layers of the tile noise at 0.6 and 0.2 per world pixel, the fine one offset by `gust`
-   (the wind times render time times `GUST_SPEED`), the broad one by a slower, veering share of
-   it. `world_pass` scales the puddle and open-water ripple odds by it (`Scene::gust`); the
+   (`Renderer::gust`: each frame's wind times its render `dt` times `GUST_SPEED`, added up - so
+   the bands blow at the wind's pace in real time whatever the game speed, and a change of wind
+   only turns them; until 2026-11-21 it was the wind times all the render time so far, so they
+   raced the faster the game ran and the longer it was played), the broad one by a slower,
+   veering share of it. `world_pass` scales the puddle and open-water ripple odds by it (`Scene::gust`); the
    particles keep each streak and splash with odds 0.12 + 0.88 x the band (`RAIN_MAX`,
    `SPLASHES_MAX` are the counts under a full band). Render time, so the bands stop when paused.
    Zoomed out to finer frame pixels (`Renderer::fine`, frame pixels to a pixel of the player's
@@ -1512,14 +1515,15 @@ laid ones and bridges - a store, a house, a site (`site_card`) or any other (`wo
 `Card::size` and `Card::cell_at` lay it out, `draw_card` draws it in the thin frame (hover) or
 the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's cells send
 `Command::Flow` with the next setting. They replaced the store panel.
-A pinned card's tabs are `Row::Tabs(names, open)` (`card::STORE_TABS`, `card::WORK_TABS`), the
+A pinned store's tabs are `Row::Tabs(names, open)` (`card::STORE_TABS`), the
 open one `Session::card_tab` (back to the first when another building is pinned, `card_tab_of`),
-clicked through `Card::tab_at`. `work_card(b, i, pinned)` builds every row, then pinned sorts them
-into the tabs. `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
+clicked through `Card::tab_at`. `work_card(b, i, pinned)` builds every row, then pinned lays them
+out on one page under `Row::Heading`s (PRODUCTION, STATISTICS) and its goods in two `Card::groups`
+(MAKES, LOGISTICS). `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
 `Command::Staff(i, most)`: `Building::staff` (None: as the plan wants), which caps `places()` -
 hiring stops at it and those over it are let go as when the plan wants fewer (`card::staffed`
-says which kinds have one). `Card::groups` splits a store's goods into named groups
-(`card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
+says which kinds have one). `Card::groups` splits a card's goods into named groups
+(a store's by `card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
 `size`, `cell_at` and `draw_card` alike.
 
 ## Food cuts (2026-11-19)
@@ -1579,6 +1583,14 @@ the horse farm, kiln or potter, or leatherworker that waits on it is wanted. `pl
 tests) is not held to it, and `Game::locks_off` (not saved) turns the locks off for tests of other
 things. In the build menu (`ui.rs`) a locked button is drawn as the unaffordable one, its card
 gets the line in red, and `Session::pick` says the line instead of taking the tool.
+`Kind::requires` lists only the kinds; the line ("BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER") is
+made from their names by `Kind::missing` once and kept (2026-11-21).
+
+One name per building (2026-11-21, the owner): `Kind::name` is the only place a building's name is
+written. The build menu (`ui.rs` `MENU`) lists tools only; `tool_name` gives each its name (the
+bulldozer's is "CLEAR") and `menu_key` its key from `Session::keys`, which a new session fills from
+the default settings (`Settings::game_keys`) and the window from the player's. The help no longer
+lists building keys; the menu shows them.
 
 Pigs (a pig farm, a farm's pig pen) eat `npc::PIG_FEED`, any food but meat, through
 `Game::feed_pigs`, the plainest first. What they keep on hand is `haul::pig_feed` (all kinds

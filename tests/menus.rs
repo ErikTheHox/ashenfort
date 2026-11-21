@@ -165,3 +165,26 @@ fn a_click_does_not_turn_the_house() {
     let last = s.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).last().unwrap();
     assert_eq!((last.pose.dx.round(), last.pose.dy.round()), (1.0, 0.0), "and the next keeps it");
 }
+
+/// The town hall's button, at the top of the left-hand buttons, opens the
+/// hall's card and with it the town plan (beside the buttons, not over
+/// them); a second click closes them.
+#[test]
+fn the_town_hall_button_opens_the_town_plan() {
+    let mut game = Game::with_world(World::blank(512), 3);
+    game.autonomy = false;
+    game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
+    let (w, h) = (480, 270);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    // (Five buttons of 22 px, 2 apart, centred on the left edge's middle.)
+    let (mx, my) = (3 + 11, h as i32 / 2 - 5 * 24 / 2 + 11);
+    let click = Input { mx, my, left_pressed: true, ..Default::default() };
+    s.frame(&click, 0.0, &mut world, &mut ui);
+    assert!(s.pinned.is_some() && s.pinned == s.game.hall, "the hall's card pinned: {:?}", s.pinned);
+    let plan = s.army_button(w as i32, h as i32, "PEACE");
+    assert!(plan.is_some_and(|(x, _)| x > 3 + 22), "the town plan open, beside the buttons: {plan:?}");
+    s.frame(&Input { mx, my, ..Default::default() }, 0.0, &mut world, &mut ui);
+    s.frame(&click, 0.0, &mut world, &mut ui);
+    assert!(s.pinned.is_none() && s.army_button(w as i32, h as i32, "PEACE").is_none(), "closed again");
+}

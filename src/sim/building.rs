@@ -641,9 +641,14 @@ pub const CLAY_SPOTS: [Spot; 4] = [
 /// A tile kiln's workshop, its round kiln at one side and the racks where
 /// the tiles dry at the other.
 const TILE_KILN: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), disc(17.0, -1.0, 7.0), rect(-15.0, 0.0, 4.5, 6.5)];
-/// A potter's workshop, its small round kiln at one side and the shelves
-/// where the pots dry at the other.
-const POTTER: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), disc(14.5, -1.0, 5.0), rect(-14.0, 0.0, 4.5, 6.0)];
+/// A potter's workshop with an open porch before it where the wheel
+/// stands, its small round kiln behind it and the shelves where the pots
+/// dry along one side (owner, 2026-11-21: unlike the tile kiln, whose kiln
+/// and racks stand at its sides). The porch is the front of the first part,
+/// so the door is at the porch's edge.
+const POTTER: [Part; 3] = [rect(0.0, 0.0, 8.5, 8.5), disc(0.0, -13.0, 5.0), rect(11.5, -2.5, 2.5, 6.0)];
+/// Where the potter's roof ends and its porch begins, from the middle.
+const POTTER_PORCH: f32 = 2.5;
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -2159,12 +2164,32 @@ impl Pose {
                     roof(2, 0.5)
                 }
             }
-            // The potter's under shingles; its small round kiln, the fire
-            // mouth in front; shelves of pots drying.
-            (Kind::Potter, 0) => gable_u(1),
+            // The potter's under shingles, and before it the porch: planks,
+            // a post at each front corner, and the wheel with clay on it.
+            // Behind, its small round kiln, the fire mouth at the back;
+            // along the side, shelves of pots drying.
+            (Kind::Potter, 0) if pv > POTTER_PORCH => {
+                let wheel = pu * pu + (pv - 5.5) * (pv - 5.5);
+                if wheel < 1.2 {
+                    M_RUST
+                } else if wheel < 5.0 {
+                    M_STONE
+                } else if pu.abs() > 7.0 && pv > 7.0 {
+                    M_FRAME
+                } else if (pu.round() as i32).rem_euclid(3) == 0 {
+                    M_FRAME
+                } else {
+                    M_LOGS
+                }
+            }
+            (Kind::Potter, 0) => {
+                // (The ridge midway between the back wall and the porch.)
+                let rv = pv + (8.5 - POTTER_PORCH) / 2.0;
+                if rv.abs() < 0.5 { M_RIDGE } else { texture(roof(1, front * rv.signum()), 1, rv.abs(), pu, 0) }
+            }
             (Kind::Potter, 1) => {
                 let r2 = pu * pu + pv * pv;
-                if pv > 2.5 && pu.abs() < 1.0 {
+                if pv < -2.5 && pu.abs() < 1.0 {
                     M_EMBER
                 } else if r2 > 14.0 {
                     M_STONE
@@ -2378,7 +2403,7 @@ impl Pose {
             if !river {
                 reason = Some("A DRAIN MILL MUST STAND BY THE RIVER");
             } else if !marsh {
-                reason = Some("NO MARSH HERE TO DRAIN");
+                reason = Some("NO WET AREA HERE TO DRAIN");
             }
         }
         // A tavern's yard, a trading post's ring: clear of anything built.
@@ -3545,26 +3570,53 @@ impl Building {
 impl Kind {
     /// What must stand (finished or only marked) before this can be marked,
     /// by the player or the villagers (owner, 2026-11-20): each group one of
-    /// its kinds, and what the player is told while one is missing.
-    pub fn requires(self) -> &'static [(&'static [Kind], &'static str)] {
+    /// its kinds. What the player is told while one is missing is made from
+    /// the names (`missing`).
+    pub fn requires(self) -> &'static [&'static [Kind]] {
         use Kind::*;
         match self {
-            Stable => &[(&[HayCutter], "BUILD A HAY CUTTER BEFORE A HORSE FARM")],
-            Mill => &[(&[Farm], "BUILD A FARM BEFORE A MILL")],
-            Bakery => &[(&[Mill], "BUILD A MILL BEFORE A BAKERY")],
-            Brewery => &[(&[Farm], "BUILD A FARM BEFORE A BREWERY")],
-            Tavern => &[(&[Brewery], "BUILD A BREWERY BEFORE A TAVERN")],
-            Smelter => &[(&[IronMine], "BUILD AN IRON MINE BEFORE A SMELTER"), (&[CoalMine, CharcoalBurner], "BUILD A COAL MINE OR A CHARCOAL BURNER BEFORE A SMELTER")],
-            Smithy => &[(&[Smelter], "BUILD A SMELTER BEFORE A SMITHY")],
-            Weaponsmith => &[(&[Smelter], "BUILD A SMELTER BEFORE A WEAPONSMITH")],
-            Arrowsmith => &[(&[Woodcutter], "BUILD A FORESTER BEFORE AN ARROWSMITH")],
-            Tannery => &[(&[Hunter, SheepFarm, PigFarm], "BUILD A HUNTER'S LODGE, A SHEEP FARM OR A PIG FARM BEFORE A TANNERY")],
-            Leatherworker => &[(&[Tannery], "BUILD A TANNERY BEFORE A LEATHERWORKER")],
-            Weaver => &[(&[Farm, SheepFarm], "BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER")],
-            TileKiln => &[(&[ClayPit], "BUILD A CLAY PIT BEFORE A TILE KILN")],
-            Potter => &[(&[ClayPit], "BUILD A CLAY PIT BEFORE A POTTER")],
-            Carpenter => &[(&[Woodcutter], "BUILD A FORESTER BEFORE A CARPENTER")],
+            // The industry starts with a forester (owner, 2026-11-21).
+            Mine | CoalMine | IronMine | CharcoalBurner | ClayPit => &[&[Woodcutter]],
+            Stable => &[&[Woodcutter], &[HayCutter]],
+            Mill => &[&[Farm]],
+            Bakery => &[&[Mill]],
+            Brewery => &[&[Farm]],
+            Tavern => &[&[Brewery]],
+            PigFarm => &[&[Farm]],
+            Smelter => &[&[Woodcutter], &[IronMine], &[CoalMine, CharcoalBurner]],
+            Smithy => &[&[Woodcutter], &[Smelter]],
+            Weaponsmith => &[&[Smelter]],
+            Arrowsmith => &[&[Woodcutter]],
+            Armory => &[&[Weaponsmith]],
+            ArrowSupply => &[&[Arrowsmith]],
+            Tannery => &[&[Woodcutter], &[Hunter, SheepFarm, PigFarm]],
+            Leatherworker => &[&[Tannery]],
+            Weaver => &[&[Woodcutter], &[Farm, SheepFarm]],
+            TileKiln => &[&[Woodcutter], &[ClayPit]],
+            Potter => &[&[Woodcutter], &[ClayPit]],
+            Carpenter => &[&[Woodcutter]],
             _ => &[],
         }
+    }
+
+    /// What the player is told while the `group`th of `requires` stands
+    /// nowhere: "BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER", from the
+    /// buildings' names (made once, then kept).
+    pub fn missing(self, group: usize) -> &'static str {
+        static MADE: std::sync::Mutex<Vec<((Kind, usize), &'static str)>> = std::sync::Mutex::new(Vec::new());
+        let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (self, group)) {
+            return why;
+        }
+        let a = |k: Kind| format!("{} {}", if k.name().starts_with(['A', 'E', 'I', 'O', 'U']) { "AN" } else { "A" }, k.name());
+        let any: Vec<String> = self.requires()[group].iter().map(|&k| a(k)).collect();
+        let any = match any.split_last() {
+            Some((last, [])) => last.clone(),
+            Some((last, rest)) => format!("{} OR {last}", rest.join(", ")),
+            None => String::new(),
+        };
+        let why: &'static str = Box::leak(format!("BUILD {any} BEFORE {}", a(self)).into_boxed_str());
+        made.push(((self, group), why));
+        why
     }
 }

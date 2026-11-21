@@ -2562,6 +2562,24 @@ Answered:
   Hauler cost: Logistics 50 wood
   Site card: Left / total (Recommended)
 
+2026-11-21 18:57 UTC
+Make the rain effect on water slower, make the wind move slower i mean, dont have it depend on game speed
+
+2026-11-21 19:20 UTC
+Add townhall to the left side of the screen. And add a new slider, adda speperator for it, it is gonna be budgeting stone roads. the npc will automatically build stone roads where the foot traffic is the highest, the slider pretty much will stat how much stone we will allocate per day for road constructions. npcs will be faster on stone roads
+
+Answered:
+  Town hall: Left-edge button (Recommended)
+  Budget: 0-50 a day (Recommended)
+  Builders: Free hands (Recommended)
+  Speed: 2.2x (Recommended)
+
+2026-11-21 19:34 UTC
+continue if you are working on somthing computer crashed
+
+2026-11-21 19:43 UTC
+Make the imigrant groups larger i want 30% more imigrants per day.
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2691,6 +2709,32 @@ Answered:
   Edge: Wooden fence + gate (Recommended)
   Cost: About 3x (Recommended)
 
+2026-11-21 18:53 UTC
+Change the text of the drain mill to use the word wet areas instead of marches.
+
+2026-11-21 18:55 UTC
+Redisng the work order, to be its own menu insted. make it up or down arrows to move the work orders
+
+2026-11-21 18:56 UTC
+Chagne so 5 can build a "Forster" rename the building in the menu to "forester" instead of woodcut. also make so that we sue the same string/key/variable to set the name for the building and in the menus so one change in the future changes all places.
+
+2026-11-21 19:07 UTC
+Answered:
+  Key 5: Just rename, keep L
+  Names: Yes, one name each (Recommended)
+  Open it: From the town screen (Recommended)
+  Arrows: Up/down buttons per row (Recommended)
+
+2026-11-21 19:34 UTC
+continue, computer crashed
+
+2026-11-21 19:42 UTC
+Make it so that tile kiln and potter are different layout.
+
+2026-11-21 19:52 UTC
+Answered:
+  Potter look: Kiln behind, wheel porch (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -2767,6 +2811,9 @@ Answered:
 2026-11-20 20:20 UTC
 Then check idle npc wh dont the move items when storages are full. are there not empyt places then new storage places are needed to be created! check do tests for it
 
+2026-11-21 19:00 UTC
+Make the logistic cnter top of the storage list in the build menu. Add a new group right of "food" called resources. here foresters,clay pit, mines will be placed
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -2780,6 +2827,12 @@ soldiers / there storages are always more "weighted" or prioritized than normal 
 
 2026-11-21 10:20 UTC
 /goal now run long game test, test balanse and optimze the game. key test soldiers not starving or running out of arrows for up to 80 days
+
+2026-11-21 18:51 UTC
+Now make it so that the first building the must be built in the "industry" part is the "woodcut" to force people to build it. FOr "armory" and "Arrow supply" these can only be built after first weapon or arrow producer. Make pig farm requrire a farm to been built.
+
+2026-11-21 19:14 UTC
+For the building that have "production" "logistics" "statistics" show them in one card, just wioth headers isntead
 
 == Session 0fd2d4df (2026-11-21) ==
 
@@ -3051,3 +3104,10 @@ Statistics on production estimations per day for sheep/pig farms would be nice. 
 2026-11-21 08:15 UTC  PR #250: Hauler costs 50 wood; site card shows left of total
 2026-11-21 10:06 UTC  PR #252: Soldiers' loads before civil ones (in war before a starred site too); soldiers reach a spot built over
 2026-11-21 12:16 UTC  PR #254: Long check: soldiers fed and armed for 80 days (refill without a camp, garrisons keep their kit, soldiers eat before households, war workshops staffed first); flow fields 29% faster
+2026-11-21 18:59 UTC  PR #256: Drain mill texts: wet area instead of marsh
+2026-11-21 19:10 UTC  PR #257: Build locks: industry needs a forester; armory, arrow supply and pig farm need their makers
+2026-11-21 19:11 UTC  PR #259: Rain bands at the wind's pace in real time, a third as fast
+2026-11-21 19:22 UTC  PR #261: Workplace card: one page under headings instead of three tabs
+2026-11-21 19:31 UTC  PR #263: One name per building: menu, help and lock messages take Kind::name
+2026-11-21 19:36 UTC  PR #264: Town hall button at the top of the left-hand buttons
+2026-11-21 19:54 UTC  PR #265: 30% more newcomers a day, in larger groups

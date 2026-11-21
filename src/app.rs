@@ -11,7 +11,7 @@ use final_defense::config::*;
 use final_defense::headless::build_village;
 use final_defense::render::Frame;
 use final_defense::save::{self, Header, Slot};
-use final_defense::settings::{shown, Action, Settings};
+use final_defense::settings::{Action, Settings};
 use final_defense::ui::menu::*;
 use final_defense::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
@@ -108,11 +108,6 @@ fn read_input(scale: f32, s: &Settings) -> Input {
             typed
         },
     }
-}
-
-/// The game's keys as the build menu shows them: each action's first.
-fn game_keys(s: &Settings) -> Vec<(Key, String)> {
-    s.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = a { Some((*k, shown(names.iter().find(|n| !n.is_empty()).map_or("", |n| n.as_str())).to_string())) } else { None }).collect()
 }
 
 /// A page of the menus, over the title or the game.
@@ -396,7 +391,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                             build_village(&mut session.game, c, c);
                             session.speed = SPEEDS.len() - 1;
                         }
-                        session.keys = game_keys(&settings);
+                        session.keys = settings.game_keys();
                         // (A town loaded already fallen: its fall was recorded then.)
                         session.over_seen = session.game.over.is_some();
                         let saved_day = session.game.clock.day();
@@ -525,7 +520,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                     }
                 } else {
                     let ask = shared_page(page, &mut ui, &input, &mut settings, &mut audio, store);
-                    session.keys = game_keys(&settings);
+                    session.keys = settings.game_keys();
                     match ask {
                         Ask::Back => *page = Page::Main,
                         Ask::Load(slot) => next = Some(Some(loading(move || save::read(slot)))),

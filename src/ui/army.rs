@@ -427,9 +427,10 @@ impl Session {
         p.rule(&mut y);
         p.line(&mut y, format!("FREE HANDS: {}", game.free_hands()), DIM);
         p.h = y + PANEL_PAD - GAP;
-        // At the top left, or under the town screen when it is open.
+        // At the top left (beside the left-hand buttons), or under the town
+        // screen when it is open.
         let y = self.town_panel(fw, fh).map_or(TOP_BAR + 2, |(_, y, _, h, _)| y + h + 4);
-        (p.x, p.y) = on_screen((2, y), p.w, p.h, fw, fh);
+        (p.x, p.y) = on_screen((super::beside_side_buttons(), y), p.w, p.h, fw, fh);
         Some(p)
     }
 

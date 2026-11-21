@@ -238,8 +238,9 @@ house is most of a day's work for three people, and the trades' buildings, store
 take two to four times as long.
 
 The bottom of the screen is the build menu, on a panel of its own: a row of categories (homes,
-food, industry, storage - barns, small barns, yards, small yards, the logistics center, the armory
-and the arrow supply - town, arms - the weapon makers and the leatherworker - and military), each
+food, resources - the forester, the clay pit and the stone, coal and iron mines - industry, storage -
+the logistics center first, then barns, small barns, yards, small yards, the armory and the arrow
+supply - town, arms - the weapon makers and the leatherworker - and military), each
 with a picture; when the screen is too narrow for them all at full width, each tab is only as
 wide as its picture and name; every building is shown by a picture of what it is
 for - a bucket for the well, a mug for the tavern, a fish for the dock, an anvil for the smithy; clicking one opens its
@@ -257,18 +258,23 @@ leatherworker). Pulling down the last of what a building needs locks it again.
 
 | Building | Needs one of |
 |---|---|
-| Horse farm | hay cutter |
+| Stone, coal and iron mines, charcoal burner, clay pit | forester (the industry starts with one, 2026-11-21) |
+| Horse farm | forester, and a hay cutter |
 | Mill | farm |
 | Bakery | mill |
 | Brewery | farm |
 | Tavern | brewery |
-| Smelter | iron mine, and a coal mine or charcoal burner |
-| Smithy, weaponsmith | smelter |
+| Pig farm | farm |
+| Smelter | forester, iron mine, and a coal mine or charcoal burner |
+| Smithy | forester, and a smelter |
+| Weaponsmith | smelter |
 | Arrowsmith, carpenter | forester |
-| Tannery | hunter's lodge, sheep farm or pig farm |
+| Armory | weaponsmith |
+| Arrow supply | arrowsmith |
+| Tannery | forester, and a hunter's lodge, sheep farm or pig farm |
 | Leatherworker | tannery |
-| Weaver | farm or sheep farm |
-| Tile kiln, potter | clay pit |
+| Weaver | forester, and a farm or sheep farm |
+| Tile kiln, potter | forester, and a clay pit |
 
 Everything else is open from the start.
 
@@ -288,7 +294,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
 | Market | `,` | A single striped stall with a row of stock behind it - two crates between two barrels - no wider than the stall, so two can stand side by side. The villagers set them up in pairs, 15 px apart, close among the houses (on a kitchen garden or its fence if need be) | 1 | 20 | Hands out food to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin While its keeper is there, its counter shows the foods the town holds most of. |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour Before its shed a sack bay: the millers carry grain from it in at the door, are out of sight a while at the stones, and come out with the flour. Its bay shows the grain sacks waiting and the flour sacks ground, side by side. |
-| Drain mill | menu | A windmill like the mill, its sails turning; a dike of raw earth round the marsh and ditches of water fanning out from it through it | 3 | 30 | Built by the river (it must touch the water), at a marsh (within 40 px) - it may stand in the marsh itself. It takes the marsh joined to it within 360 px (across any road over it, a causeway). Its crew of three first throws up a dike all round that marsh, a pixel at a time, then digs six ditches out through it, spread over the way the marsh lies, and one down to the river - never across a road. Only then does the marsh dry, the far edge first and its own ground last: 80,000 pixels take a year, a smaller marsh less (never under a season), while the crew fells the trees standing on it (wood for the village). Drained ground is polder for good: the richest farmland, for farms alone. The mill stays a drain mill; its crew is let go once the earthworks and the felling are done. Its card says how far each step is and about how many days it still takes (since 2026-11-21): the dike and the ditches at the pace its crew has kept at each so far - slowed for the ditches by how much farther out what is left lies - and the drying by the clock |
+| Drain mill | menu | A windmill like the mill, its sails turning; a dike of raw earth round the marsh and ditches of water fanning out from it through it | 3 | 30 | Built by the river (it must touch the water), at a marsh (within 40 px) - it may stand in the marsh itself. It takes the marsh joined to it within 360 px (across any road over it, a causeway). Its crew of three first throws up a dike all round that marsh, a pixel at a time, then digs six ditches out through it, spread over the way the marsh lies, and one down to the river - never across a road. Only then does the marsh dry, the far edge first and its own ground last: 80,000 pixels take a year, a smaller marsh less (never under a season), while the crew fells the trees standing on it (wood for the village). Drained ground is polder for good: the richest farmland, for farms alone. The mill stays a drain mill; its crew is let go once the earthworks and the felling are done. Its card says how far each step is and about how many days it still takes (since 2026-11-21): the dike and the ditches at the pace its crew has kept at each so far - slowed for the ditches by how much farther out what is left lies - and the drying by the clock. Its texts (the menu card, its card, and the refusal when placed away from one) call the marsh a wet area (since 2026-11-21) |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves Its oven stands beside the bakehouse with a work floor before its mouth: firewood stacked by the oven, a kneading table and a cooling rack. The bakers set loaves on the rack, feed the oven, work the peel at its mouth and knead at the table. Loaves made stand on the rack, flour sacks by the oven. |
 | Fishery (a fishing dock before 2026-11-18) | `O` | Hut on the bank, a short pier out from it into the water (8 px past the landing since 2026-11-20, half what it was), and a deck of planks along the water's edge both ways from the pier, about 25 px each way, following the bends of the bank (two planks wide, railed on the water side, laid when it is finished and walked like a bridge); its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water. It turns itself to the water when placed, the player's as the villagers': the pier out the way with the most water, the door to the land Before the hut, nets hang drying on poles and the year's catch fills the drying racks; in winter the racks are bare and the boats lie upturned on the shore beside the hut. Where there is dry ground beside the hut, it may have a smokehouse there (chosen when placed), smoking while there is a catch, outside winter. |
 | Town house | `7` | Two-storey row house as wide as two cottages, roofed by its tier as a cottage is (it was always tiled before 2026-11-19), two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Five households (since 2026-11-21; two before): 10 adults and 15 children; no garden. As wide as two cottages' plots side by side and as deep (42 x 19 px since 2026-11-21; 45 x 24 before). Villagers build them instead of cottages from 100 people, when there is stone. From 100 people too, two cottages side by side in a row are joined into one, two pairs at a time while the stores hold 30 wood (`JOIN_WOOD`): the wood is carried to the first and a roofer works on it as on a new roof (its card: TOWN HOUSE - JOINING); done, the second's household moves in with the first's, the second is gone and a town house stands where the two did - if it still fits there, else the work is let be. No stone: the town seldom keeps any |
@@ -308,7 +314,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Weaver | menu | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves 2 yarn into a set of clothes, while the stores hold fewer clothes than the people who will have nothing warm to wear by spring, and 10 more. Villagers found one once the stores hold 10 yarn and someone will go without |
 | Clay pit | menu | Two work sheds under thatch side by side - tools, and the clay cut to blocks - and behind them the square pit (22 px), dug earth round its rim and the wet clay cut in streaks, its corners rounded; its diggers work from the pit's sides and stack at the sheds' doors (square with two sheds since 2026-11-20; round with one shed before) | 2 | 10 | Digs a unit of clay every 240 ticks while the stores hold under 40. Must stand by water - some within 8 px of it ("A CLAY PIT MUST STAND BY WATER"). Villagers found one at the shore nearest the town hall, within 320 px, once there is a tile kiln or a potter |
 | Tile kiln | menu | A workshop under red clay tiles; at one side a round brick kiln - a rim of stone, a ring of mortar, the smoke hole and the fire mouth glowing in front - at the other racks of tiles drying (since 2026-11-19) | 2 | 25 and 15 stone | Fires 2 clay into 2 roof tiles, with a unit of wood a batch, while the stores hold fewer tiles than the houses earning tiled roofs still want, and 10 more. Villagers found one with the industry once a house has reached tier 2 |
-| Potter | menu | A workshop under wood shingles; at one side its small round kiln, the fire mouth glowing in front, at the other shelves of pots drying (since 2026-11-19) | 2 | 25 | Throws and fires 2 clay into 2 pottery, with a unit of wood a batch, while the stores hold fewer than the houses of tier 2 or more whose pottery is gone or will be within a season, and 5 more. Villagers found one with the industry once a house has reached tier 2 |
+| Potter | menu | A workshop under wood shingles with an open plank porch before it, a post at each front corner and the potter's wheel on it, clay on the wheel; behind the workshop its small round kiln, the fire mouth glowing at the back; along one side shelves of pots drying (since 2026-11-21, the owner: unlike the tile kiln, whose kiln and racks stand at its sides; before, the same plan as the tile kiln). The door is at the porch's front edge | 2 | 25 | Throws and fires 2 clay into 2 pottery, with a unit of wood a batch, while the stores hold fewer than the houses of tier 2 or more whose pottery is gone or will be within a season, and 5 more. Villagers found one with the industry once a house has reached tier 2 |
 | Swordsmen's garrison | `F12` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Raises companies of swordsmen (sword and shield), who fight in the front line beside the spearmen, and houses up to 60. Hired in its panel, as a bowmen's garrison; keeps its soldiers' kit and food |
 | War stable | menu | A long stable roof over the stalls, the riding ground behind it fenced with rails and a hay rack at its back; the horses waiting for riders stand at the rack | - | 50 | Raises companies of raiders (up to 10, the first troop: bow and sword, shooting from a distance, riding back alone for arrows when out, and drawing the sword only when cornered; on guard they ride out by themselves against the dead anywhere within 500 px of the town (2026-11-19); since 2026-11-19 a raider is raised with the bow, its arrows and a horse, and issued the sword when one is made - the weaponsmith counts their swords as wanted), cavalry or horse archers (up to 60), hired in its panel; each rider needs a horse brought to it. With nothing else asked of them the villagers found its weaponsmith, arrowsmith and a horse farm at once, its kit is carried straight to it and its riders are mounted before the mines get horses: the headless `warstable` scenario follows a party of 10 raised from the third day (2026-11-19: from none by the end of summer to ten in most towns). See [military](military.md) |
 | Chamber of war | menu | A tiled hall within stone walls, a banner over the door, and a round stone tower with a banner on top | - | 30 + 20 stone | Click it for the war panel: the war's figures, the spawn point, and every company - its size, order and whereabouts - to find it, rehire it or disband it. Not needed to hire |
@@ -595,7 +601,9 @@ others stop:
 | Places wanted | all | 84% | half | 16% | none - but one worker stays on until twice the target |
 
 **The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the top
-left (under the town screen when that is open).
+left, beside the left-hand buttons (under the town screen when that is open). The town hall's
+button at the top of those buttons pins it (since 2026-11-21), so the plan opens without finding
+the hall on the map.
 - **Shares:** a slider for each group - food, wood, stone, metal, war - sets its share of the
   work; moving one moves the others, so the whole is always 100%. A group's aims are multiplied by
   its share against an even one (a fifth): 40% doubles them, 10% halves them (never under a
@@ -877,11 +885,11 @@ goods stand in groups under their names, as Whisker Wood's warehouse (2026-11-20
 eaten), RAW MATERIALS (wood, stone, clay, hemp, hops, barley, grain, hides, wool, hay, water), ORES
 AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
 
-A workplace's card, pinned, has three tabs (2026-11-20): PRODUCTION - its workers with a - and a
-+, what it makes as the band and ring, its pen, problems, and what it makes (a product clicked is
-switched off or on); LOGISTICS - everything it has in stock and its supplies, with problems;
-STATISTICS - what it made yesterday and over the past year, how many the town plan wants there,
-and the most the player allows. **The - and +** set the most who may work there (down to none,
+A workplace's card, pinned, is one page under headings (tabs until 2026-11-21, the owner's):
+PRODUCTION - its workers with a - and a +, what it makes as the band and ring, its pen and
+problems; STATISTICS - what it made yesterday and over the past year, how many the town plan
+wants there, and the most the player allows; then its goods: MAKES (a product clicked is switched
+off or on) and LOGISTICS - everything else it has in stock and its supplies. **The - and +** set the most who may work there (down to none,
 up to all its places): those over it are let go, and the town plan fills no more than that; the
 figure shows gold while set, and + back up to all its places hands the building back to the plan;
 with Ctrl or Shift held, - goes straight to none and + to all.
@@ -1284,11 +1292,15 @@ where the dead come (their next raid's side) - the other side of the map: three
   (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
   screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
-  - While there is food to see everyone through to the next harvest, about twelve more people a
-    day make up their minds to come (three in ten of that in winter), up to 48 waiting.
+  - While there is food to see everyone through to the next harvest, about 15.6 more people a
+    day, plus 13% of the town's people, make up their minds to come (three in ten of that in
+    winter; more to a content town, fewer to an unhappy one), up to 62 waiting or four days'
+    worth, whichever is more (since 2026-11-21, the owner: 30% more than the 12 and 10% before,
+    so each group is about a third larger).
   - They come in one wave a day: once at least 4 are waiting and fewer than eight villagers
-    are without a roof, all who are waiting (up to 48) set out together of a morning by one of
-    the old roads, and camp together if night falls on the way.
+    are without a roof, all who are waiting set out together of a morning by one of
+    the old roads, and camp together if night falls on the way. A larger town sends one more
+    group a day for every 50 people, the day's wave split between them.
   - About a third of a group are children, when that leaves more than two grown-ups.
   - A group of six or more brings a horse-drawn wagon with 60 food. The horse and the wagon
     (a horse cart) stay with the village. A group of ten or more also leads a second horse in.
@@ -1367,7 +1379,10 @@ food and stone the town wants already in store.
 
 A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
-its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
+its picture, its name and its key. The name is the building's one name, the same as on its card
+and in every message (since 2026-11-21, the owner: one change renames it everywhere; so "Forester",
+not "Woodcut", and "Stone mine", "Horse farm", "Bowmen's garrison" and so on), and the key is the one
+it is bound to in the settings. The list keeps clear of the minimap. Pointing at a building shows what it costs, who it houses or
 employs and what it makes, beside the list. After each building's name, how many of it stand, built or going up ("Smithy (2)").
 
 Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) opens a list at the left of where it is made: every building that made some this year, most first, with how much and how far and which way from the middle of the village (the kitchen gardens together as one row); a row clicked shows that building; `Esc` closes it.
