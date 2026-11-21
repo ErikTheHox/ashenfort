@@ -7184,8 +7184,7 @@ fn piles_show_the_stock() {
     assert_eq!(b.pile_cells(&piles[0]), 8, "no more than the bay has room for");
     let w = game.place_built(pose(Kind::Warehouse, 300.5, 420.5, 0.0, 1.0)).unwrap();
     let b = game.buildings[w as usize].as_mut().unwrap();
-    let room: u32 = (0..GOODS).map(|g| Kind::Warehouse.store_room(g)).sum();
-    b.goods[Cargo::Grain as usize] = room / 2;
+    b.goods[Cargo::Grain as usize] = BARN_HOLDS / 2;
     let p = b.pose.piles()[0];
     assert_eq!(b.pile_cells(&p), (p.cols as usize * p.rows as usize) / 2, "a half-full warehouse, half its crates");
     for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Tannery, Kind::Well, Kind::Warehouse, Kind::Storehouse, Kind::Dock, Kind::Logistics, Kind::Market] {
@@ -8316,19 +8315,33 @@ fn a_placed_building_keeps_its_blueprints_layout() {
     }
 }
 
-/// Iron ore takes whole squares of a yard, as wood, stone and coal do, and
-/// leather shares the squares left (found 2026-11-21: the list of bulky
-/// goods named leather in iron ore's place): beside a little hay, a small
-/// yard's ore has the one square the hay leaves.
+/// A yard and a barn hold one total, one to an item, shared by every good
+/// in them (the owner, 2026-11-21: a yard's capacity read 75/15,320): a
+/// yard YARD_HOLDS - all of it wood if it holds nothing else, half for each
+/// of two goods - a small yard a third, a barn BARN_HOLDS, a small barn a
+/// third of that; carts in a few slots of their own, outside the total.
 #[test]
-fn iron_ore_takes_whole_squares_of_a_yard() {
+fn yards_and_barns_hold_one_total_shared_by_their_goods() {
     let mut game = bare_game(4);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    let small = game.place_built(pose(Kind::SmallYard, 330.0, 330.0, 0.0, 1.0)).unwrap();
-    game.put(small, Cargo::Hay, 1);
-    let b = game.buildings[small as usize].as_ref().unwrap();
-    assert_eq!(b.room(Cargo::IronOre as usize), yard_room(Cargo::IronOre as usize), "one square left for the ore");
-    assert!(YARD_BULKY.contains(&(Cargo::IronOre as usize)) && !YARD_BULKY.contains(&(Cargo::Leather as usize)));
+    let yard = game.place_built(pose(Kind::StorageYard, 330.0, 330.0, 0.0, 1.0)).unwrap();
+    let small = game.place_built(pose(Kind::SmallYard, 380.0, 330.0, 0.0, 1.0)).unwrap();
+    let barn = game.place_built(pose(Kind::Warehouse, 330.0, 180.0, 0.0, 1.0)).unwrap();
+    let room = |game: &Game, i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().room(c as usize);
+    assert_eq!(room(&game, yard, Cargo::Wood), YARD_HOLDS, "all wood, when it holds nothing else");
+    assert_eq!(room(&game, small, Cargo::Coal), YARD_HOLDS / 3);
+    assert_eq!(room(&game, barn, Cargo::Food), BARN_HOLDS);
+    assert_eq!(Kind::Storehouse.holds(), Some(BARN_HOLDS.div_ceil(3)));
+    assert_eq!((room(&game, yard, Cargo::Carts), room(&game, yard, Cargo::HorseCarts)), CART_SLOTS[0]);
+    assert_eq!((room(&game, barn, Cargo::Carts), room(&game, barn, Cargo::HorseCarts)), CART_SLOTS[2]);
+    game.put(yard, Cargo::Carts, 2);
+    // Half wood and half stone: the stone has the half the wood leaves.
+    assert_eq!(game.put(yard, Cargo::Wood, YARD_HOLDS / 2), YARD_HOLDS / 2);
+    assert_eq!(room(&game, yard, Cargo::Stone), YARD_HOLDS / 2);
+    assert_eq!(game.put(yard, Cargo::Stone, YARD_HOLDS), YARD_HOLDS / 2, "no more than the yard holds");
+    assert_eq!(room(&game, yard, Cargo::Tools), 0, "full");
+    let b = game.buildings[yard as usize].as_ref().unwrap();
+    assert_eq!((b.held(), b.goods[Cargo::Carts as usize]), (YARD_HOLDS, 2), "its carts besides");
 }
 
 /// A workplace's card lists each good it makes with what it made a day
