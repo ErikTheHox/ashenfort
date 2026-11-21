@@ -412,6 +412,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 179. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
 180. Thunder follows a storm's flashes, and a ground strike is heard once, as the strike's crack (`thunder_follows_lightning`).
 181. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
+182. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 
 ## Measured performance
 
