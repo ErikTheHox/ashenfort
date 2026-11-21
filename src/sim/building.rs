@@ -111,6 +111,14 @@ pub enum Kind {
     /// Keeps pigs in a fenced pen behind its sty, fed on any food but
     /// meat carried to it; the herd grows while fed and is thinned for meat and hides.
     PigFarm,
+    /// A small tavern on a town house's plot, in one of three shapes: half
+    /// the tavern's drinkers, and beds for ALEHOUSE_BEDS travellers.
+    Alehouse,
+}
+
+/// NONE, for a field saved before it was kept.
+fn no_building() -> u16 {
+    NONE
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -134,7 +142,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 61;
+pub const KINDS: usize = 62;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -518,6 +526,17 @@ pub const TAVERN_LANTERNS: [(f32, f32); 4] = [(-26.0, 1.0), (26.0, 1.0), (-5.0, 
 /// back (v); the rail and the hay lie further back.
 pub const TAVERN_HORSES: [f32; 3] = [1.0, 5.0, 9.0];
 pub const TAVERN_HORSE_V: f32 = -15.0;
+/// An alehouse: one hall, the same in every shape, on a town house's plot
+/// (`Pose::span` picks the shape): with a round stone tower at a back corner;
+/// with a gabled wing running back at one side; or with a plank lean-to at
+/// one side and a kitchen behind. Before it, one row of four tables
+/// (ALEHOUSE_TABLES, ALEHOUSE_ROW out from the front) and two lanterns.
+const ALEHOUSE_TOWER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), disc(-15.0, -4.0, 7.5)];
+const ALEHOUSE_WING: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(16.0, -4.5, 5.0, 12.5)];
+const ALEHOUSE_KITCHEN: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-15.5, 1.0, 4.5, 7.0), rect(3.0, -12.5, 6.5, 4.5)];
+pub const ALEHOUSE_TABLES: [f32; 4] = [-11.0, -6.0, 2.0, 7.0];
+pub const ALEHOUSE_ROW: f32 = 1.0;
+pub const ALEHOUSE_LANTERNS: [(f32, f32); 2] = [(-13.5, 1.0), (13.5, 1.0)];
 // An inn, with a storehouse for its barrels behind one end and a stable
 // behind the other, the hitching yard between them.
 const TAVERN: [Part; 3] = [rect(0.0, 0.0, 26.5, 10.0), rect(-15.0, -16.0, 11.5, 6.5), rect(19.0, -15.5, 7.0, 5.5)];
@@ -698,6 +717,7 @@ impl Kind {
             Kind::IronMine => "IRON MINE",
             Kind::Warehouse => "BARN",
             Kind::Tavern => "TAVERN",
+            Kind::Alehouse => "ALEHOUSE",
             Kind::Mill => "MILL",
             Kind::DrainMill => "DRAIN MILL",
             Kind::Bakery => "BAKERY",
@@ -768,6 +788,7 @@ impl Kind {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
+            Kind::Alehouse => &ALEHOUSE_TOWER,
             Kind::Mill | Kind::DrainMill => &MILL,
             Kind::Bakery => &BAKERY,
             Kind::Market => &MARKET,
@@ -827,11 +848,27 @@ impl Kind {
         (0..self.layouts()).map(|k| reach(Pose { mirror: false, span: k, kind: self, x: 0.0, y: 0.0, dx: 1.0, dy: 0.0 }.parts())).fold(0.0, f32::max)
     }
 
+    /// A tavern or an alehouse: where villagers drink of an evening and
+    /// travellers lodge.
+    pub fn is_inn(self) -> bool {
+        matches!(self, Kind::Tavern | Kind::Alehouse)
+    }
+
+    /// How many travellers an inn lodges a night.
+    pub fn inn_beds(self) -> u8 {
+        match self {
+            Kind::Tavern => TAVERN_BEDS,
+            Kind::Alehouse => ALEHOUSE_BEDS,
+            _ => 0,
+        }
+    }
+
     /// How many layouts it has to choose from (`Pose::span`, `Game::fit_layout`).
     pub fn layouts(self) -> u8 {
         match self {
             Kind::Farm => FARM_LAYOUTS.len() as u8,
             Kind::Brewery | Kind::Smithy | Kind::Dock => 2,
+            Kind::Alehouse => 3,
             _ => 1,
         }
     }
@@ -843,6 +880,7 @@ impl Kind {
             Kind::TownHouse => Some((-15.0, -7.0)),
             Kind::TownHall => Some((-18.0, -6.0)),
             Kind::Tavern => Some((-12.0, -7.0)),
+            Kind::Alehouse => Some((-7.0, -5.0)),
             Kind::Bakery => Some((18.0, -3.0)),
             Kind::Smithy => Some((17.0, 0.0)),
             Kind::Smelter => Some((15.5, 0.0)),
@@ -874,6 +912,7 @@ impl Kind {
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
+            Kind::Alehouse => 6400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
@@ -900,7 +939,7 @@ impl Kind {
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
-            Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
+            Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
@@ -1054,6 +1093,14 @@ impl Kind {
         let front = self.front();
         match self {
             Kind::FirePit => [(2.0, 10.0), (10.0, 2.0)].into_iter().flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).map(|at| (at, (0.0, 0.0))).collect(),
+            Kind::Alehouse => ALEHOUSE_TABLES
+                .into_iter()
+                .map(|u| (u, front + ALEHOUSE_ROW))
+                .flat_map(|(u, v)| {
+                    let table = (u + 1.5, v + 1.5);
+                    [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
+                })
+                .collect(),
             Kind::Tavern => TAVERN_ROWS
                 .into_iter()
                 .flat_map(|r| TAVERN_TABLES.into_iter().map(move |u| (u, front + r)))
@@ -1165,6 +1212,8 @@ impl Kind {
             // The gravedigger fetches the dead from all over the town. (A
             // charcoal burner is sited as a lodge is, at the forest's edge.)
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::CharcoalBurner => LODGE_RADIUS,
+            // Houses up to TAVERN_WALK_SECS away along the roads drink here.
+            Kind::Tavern | Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
             Kind::IronMine => (IRON_SEARCH / CELL as f32) as usize + 24,
             // So may a coal or stone mine be, up to MINE_SEARCH out: its field
@@ -1205,6 +1254,8 @@ impl Pose {
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
                 (Kind::Dock, 1) => &DOCK_SMOKE,
                 (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) if self.span == MINE_SHEDS => &MINE_UPGRADED,
+                (Kind::Alehouse, 1) => &ALEHOUSE_WING,
+                (Kind::Alehouse, 2) => &ALEHOUSE_KITCHEN,
                 _ => self.kind.parts(),
             }
         }
@@ -1383,6 +1434,7 @@ impl Pose {
         let front = self.front();
         match self.kind {
             Kind::Tavern => u.abs() <= 25.0 && v >= front && v <= front + 16.0,
+            Kind::Alehouse => u.abs() <= 13.5 && v >= front && v <= front + 8.0,
             Kind::TradingPost => {
                 let (cx, cy) = self.post_ring();
                 (px - cx).hypot(py - cy) <= POST_FENCE
@@ -1467,6 +1519,7 @@ impl Pose {
             Kind::TownHouse => (10.5, &[-16.5, -6.5, 6.5, 16.5], true),
             Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
             Kind::Tavern => (12.0, &[-26.5, -18.5, -10.5, 10.5, 18.5], false),
+            Kind::Alehouse => (8.5, &[-8.5, -4.5, 4.5, 8.5], false),
             _ => return false,
         };
         (v > wall - 1.0 || (back && v < 1.0 - wall)) && at.iter().any(|&w| (u - w).abs() < 1.0)
@@ -1794,6 +1847,39 @@ impl Pose {
             }
             // The stable: a plank roof with its ridge front to back.
             (Kind::Tavern, 2) => gable_v(3),
+            // An alehouse's hall: its own roof, a chimney at the back.
+            (Kind::Alehouse, 0) => {
+                if (-8.5..-5.5).contains(&pu) && (-6.5..-3.5).contains(&pv) {
+                    M_CHIMNEY
+                } else {
+                    gable_u(style)
+                }
+            }
+            // Its tower under a red cap tiled in rings; its wing gabled front
+            // to back; its lean-to of planks sloping away from the hall.
+            (Kind::Alehouse, 1) => match self.layout() {
+                0 => {
+                    // (The stone wall shows round the eaves of its cap.)
+                    let d = (pu * pu + pv * pv).sqrt();
+                    if d >= 6.0 {
+                        masonry
+                    } else if d < 1.5 {
+                        M_RIDGE
+                    } else {
+                        texture(roof(2, (pu * right + pv * front) / d), 2, d, pv.atan2(pu) * d, 0)
+                    }
+                }
+                1 => gable_v(style),
+                _ => texture(roof(3, -right), 3, 4.5 - pu, pv, 0),
+            },
+            // The kitchen behind: shingles, and the oven's chimney.
+            (Kind::Alehouse, _) => {
+                if (2.5..5.5).contains(&pu) && (-3.5..-0.5).contains(&pv) {
+                    M_CHIMNEY
+                } else {
+                    gable_u(1)
+                }
+            }
             // The storehouse: a plank roof crossed by beams, a row of barrels along it.
             (Kind::Tavern, _) => {
                 let k = pu.round() as i32;
@@ -2427,7 +2513,7 @@ impl Pose {
             }
         }
         // A tavern's yard, a trading post's ring: clear of anything built.
-        if reason.is_none() && matches!(self.kind, Kind::Tavern | Kind::TradingPost) {
+        if reason.is_none() && matches!(self.kind, Kind::Tavern | Kind::Alehouse | Kind::TradingPost) {
             let r = self.reach_all().max(40.0) as i32 + 2;
             'look: for dy in (-r..=r).step_by(2) {
                 for dx in (-r..=r).step_by(2) {
@@ -3006,6 +3092,21 @@ impl Pose {
                     put(gu + 3.0 + du, gv + 14.0 + dv, if dv == 0.0 { M_FRAME } else { M_WELL });
                 }
             }
+            Kind::Alehouse => {
+                // Two lanterns on posts, and the one row of tables, a bench along each side.
+                for (u, v) in ALEHOUSE_LANTERNS {
+                    put(u, front + v, M_LANTERN);
+                }
+                for u in ALEHOUSE_TABLES {
+                    for du in 0..4 {
+                        let (u, v) = (u + du as f32, front + ALEHOUSE_ROW);
+                        put(u, v, M_BARREL);
+                        put(u, v + 1.0, M_BARREL + 1);
+                        put(u, v + 2.0, M_BARREL + 1);
+                        put(u, v + 3.0, M_BARREL);
+                    }
+                }
+            }
             Kind::Tavern => {
                 // Lanterns on posts about the drinking yard.
                 for (u, v) in TAVERN_LANTERNS {
@@ -3497,14 +3598,20 @@ pub struct Building {
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.
     pub pantry_due: u32,
+    /// A house's inn (`Game::tend_contentment`): the nearest tavern or
+    /// alehouse within TAVERN_WALK_SECS of it with seats left for its
+    /// drinkers, where they go of an evening; NONE for none.
+    #[serde(default = "no_building")]
+    pub inn: u16,
     /// The goods a workshop that makes several is not to make (a bit for
     /// each `Cargo`), switched off by the player on its card.
     pub off: u64,
-    /// A carpenter's order (`CARPENTRY`, in that order): how many more of
-    /// each the player has asked for, made one of each in turn before it
-    /// goes back to making what the town wants (`Game::carpentry_at`).
+    /// A carpenter's, weaponsmith's or arrowsmith's order (`order_goods`,
+    /// in that order): how many more of each the player has asked for, made
+    /// one of each in turn before it goes back to making what the town
+    /// wants (`Game::ordered_next`).
     #[serde(default)]
-    pub orders: [u16; 3],
+    pub orders: [u16; 4],
     /// A charcoal kiln: ticks left to burn (0: not burning).
     pub kiln: u32,
     /// Where a woodcutter's or forager's people have worked lately (for a
@@ -3659,7 +3766,7 @@ impl Kind {
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],
             Brewery => &[&[Farm]],
-            Tavern => &[&[Brewery]],
+            Tavern | Alehouse => &[&[Brewery]],
             PigFarm => &[&[Farm]],
             Smelter => &[&[Woodcutter], &[IronMine], &[CoalMine, CharcoalBurner]],
             Smithy => &[&[Woodcutter], &[Smelter]],
