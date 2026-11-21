@@ -1049,6 +1049,13 @@ impl Session {
         let pinned = self.pinned_card(fw as i32);
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, input.mx, input.my).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, input.mx, input.my));
+        // A mine's upgrade pressed (`Command::Upgrade`).
+        if input.left_pressed
+            && let Some(i) = self.pinned
+            && pinned.as_ref().is_some_and(|(x, y, card)| card.button_at(*x, *y, input.mx, input.my))
+        {
+            let _ = self.game.apply(Command::Upgrade(i));
+        }
         // A card's tab: another building pinned opens at its first.
         if self.pinned != self.card_tab_of {
             (self.card_tab, self.card_tab_of) = (0, self.pinned);
@@ -1065,7 +1072,7 @@ impl Session {
             && let Some(b) = self.game.buildings[i as usize].as_ref()
         {
             // (Ctrl or Shift held: all the way, to none or all.)
-            let jobs = b.kind().jobs() as i32;
+            let jobs = b.jobs() as i32;
             let step = if input.ctrl || input.shift { step as i32 * jobs } else { step as i32 };
             let now = b.staff.map_or(jobs, |m| m as i32) + step;
             let most = if now >= jobs { None } else { Some(now.max(0) as u8) };
@@ -2010,7 +2017,7 @@ impl Session {
             _ => kind.name(),
         };
         // (Those at work there just now, against its places.)
-        let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), kind.jobs());
+        let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), b.jobs());
         let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
         match kind {
             _ if b.burning > 0 => {

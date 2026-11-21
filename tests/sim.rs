@@ -554,6 +554,47 @@ fn the_work_order_decides_who_works_where() {
     assert_eq!(workers(&game, farm), 2);
 }
 
+/// A mine upgraded for gold (the owner, 2026-11-21): the gold paid, twice
+/// the miners, two more sheds behind it on free ground; refused without the
+/// gold or a second time.
+#[test]
+fn an_upgraded_mine_takes_twice_the_miners() {
+    let mut world = World::blank(512);
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 240.0, 270.0, 300.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
+    game.coin = MINE_UPGRADE_GOLD - 1;
+    assert!(game.apply(Command::Upgrade(mine)).is_err(), "not without the gold");
+    game.coin = MINE_UPGRADE_GOLD + 50;
+    game.apply(Command::Upgrade(mine)).unwrap();
+    assert_eq!(game.coin, 50, "the gold is paid");
+    assert!(game.apply(Command::Upgrade(mine)).is_err(), "only once");
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert_eq!(b.jobs(), 2 * Kind::Mine.jobs());
+    assert_eq!(b.pose.span, final_defense::sim::building::MINE_SHEDS, "room for the sheds on the open rock");
+    let (sx, sy) = b.pose.world(15.0, -13.0);
+    assert!(game.world.cover[game.world.idx(sx as usize, sy as usize)] >= C_BUILDING, "a shed stands behind it");
+    for _ in 0..game.order.len() {
+        game.apply(Command::Promote(Kind::Mine)).unwrap();
+    }
+    game.set_stock(Cargo::Food, 2000);
+    only_the_housed(&mut game);
+    run(&mut game, DAY_TICKS / 3);
+    let workers = game.buildings[mine as usize].as_ref().unwrap().workers;
+    assert_eq!(workers, 2 * Kind::Mine.jobs(), "six miners");
+}
+
 /// In winter the farmers leave the snowed-over fields and spin hemp into yarn.
 #[test]
 fn farmers_spin_yarn_in_winter() {

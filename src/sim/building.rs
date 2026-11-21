@@ -497,6 +497,11 @@ const HUNTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(-14.5, 0.5, 4.5, 6.0)]
 // shaft with its winding wheel, and a tool shed at the other side.
 // The ore yard (the second part) at one side of the front, before the tool shed.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(-14.0, 15.0, 6.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
+/// An upgraded mine's footprint: two more sheds behind it, either side
+/// (`Pose::span` MINE_SHEDS).
+const MINE_UPGRADED: [Part; 6] = [MINE[0], MINE[1], MINE[2], MINE[3], rect(-15.0, -13.0, 4.5, 6.5), rect(15.0, -13.0, 4.5, 6.5)];
+/// A mine's `span` once its upgrade's sheds stand.
+pub const MINE_SHEDS: u8 = 1;
 /// A mine's track, from its shaft door to its ore yard (drawn only).
 pub const MINE_TRACK: [(f32, f32); 2] = [(0.0, 9.5), (-7.0, 14.0)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
@@ -994,6 +999,11 @@ impl Kind {
         self == Kind::Woodcutter
     }
 
+    /// Can it be upgraded on its card (`Command::Upgrade`): a mine.
+    pub fn upgradable(self) -> bool {
+        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine)
+    }
+
     /// The ground a mine digs out, if this is a mine.
     pub fn quarries(self) -> Option<u8> {
         match self {
@@ -1164,6 +1174,7 @@ impl Pose {
                 (Kind::Brewery, 1) => &BREWERY_3,
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
                 (Kind::Dock, 1) => &DOCK_SMOKE,
+                (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) if self.span == MINE_SHEDS => &MINE_UPGRADED,
                 _ => self.kind.parts(),
             }
         }
@@ -1724,7 +1735,7 @@ impl Pose {
                     M_ASH
                 }
             }
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3) => gable_v(1),
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3 | 4 | 5) => gable_v(1),
             // The yard: three slots, each a square block of what was dug once it is full.
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => {
                 let slot = ((pu + 9.0) / 6.0).floor().clamp(0.0, 2.0);
@@ -3287,6 +3298,9 @@ pub struct Building {
     /// on its card); None: as many as the town plan wants.
     #[serde(default)]
     pub staff: Option<u8>,
+    /// A mine upgraded on its card: twice the places (`Building::jobs`).
+    #[serde(default)]
+    pub upgraded: bool,
     /// Unique per building ever placed; slots in the building list are reused.
     pub serial: u32,
     pub style: u8,
@@ -3499,6 +3513,12 @@ impl Building {
     /// How many of a mine's storage slots are full.
     pub fn slots(&self) -> u8 {
         self.stored / SLOT_UNITS
+    }
+
+    /// How many work here at most: its kind's places, twice as many once
+    /// upgraded (`Command::Upgrade`).
+    pub fn jobs(&self) -> u8 {
+        self.kind().jobs() * if self.upgraded { 2 } else { 1 }
     }
 
     /// Redraws the building as it stands (after its storage slots changed).

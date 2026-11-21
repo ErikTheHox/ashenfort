@@ -46,6 +46,9 @@ pub(super) enum Row {
     /// A workplace's workers against the most it takes, with a - and a +
     /// to set that most (`Command::Staff`); `set`: the player has.
     Workers { have: u8, most: u8, set: bool },
+    /// A button across the card, lit if it can be pressed (`button_at`): a
+    /// mine's upgrade.
+    Button(String, bool),
 }
 
 /// A store's tabs and a workplace's, as Whisker Wood's cards have them.
@@ -87,7 +90,7 @@ impl Row {
         match self {
             Row::Rule => 5,
             Row::Recipe { .. } => RECIPE_H,
-            Row::Bar(..) | Row::Tabs(..) | Row::Workers { .. } => LINE + 3,
+            Row::Bar(..) | Row::Tabs(..) | Row::Workers { .. } | Row::Button(..) => LINE + 3,
             _ => LINE,
         }
     }
@@ -101,6 +104,7 @@ impl Row {
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Tabs(names, _) => names.iter().map(|n| text_width(n) + 4 * CHAR_W).sum(),
             Row::Workers { .. } => text_width("WORKERS") + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
+            Row::Button(t, _) => text_width(t) + 4 * CHAR_W,
         }
     }
 }
@@ -230,6 +234,12 @@ impl Card {
         let inner = self.size().0 - 2 * self.pad();
         let (u, v) = (mx - x - self.pad(), my - ry);
         ((0..LINE + 1).contains(&v) && (0..inner).contains(&u)).then(|| (u * names.len() as i32 / inner) as usize)
+    }
+
+    /// Is (mx, my) on its button, and may it be pressed, for a card drawn at (x, y)?
+    pub fn button_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
+        let Some((ry, Row::Button(_, on))) = self.row_top(y, |r| matches!(r, Row::Button(..))) else { return false };
+        *on && (ry..ry + LINE + 1).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
     }
 
     /// The workers' - (-1) or + (1) at (mx, my), for a card drawn at (x, y).
@@ -478,7 +488,7 @@ impl Session {
         // (Pinned, its tabs: production, logistics, statistics.)
         let tab = if pinned { self.card_tab.min(WORK_TABS.len() - 1) } else { 0 };
         let mut stats = Vec::new();
-        let places = kind.jobs();
+        let places = b.jobs();
         if kind == Kind::Logistics {
             // Its own staff, and the temps it takes from the jobless (as
             // many places as half of those without work allow).
@@ -490,6 +500,14 @@ impl Session {
             rows.push(Row::Workers { have: b.workers, most: b.staff.unwrap_or(places), set: b.staff.is_some() });
         } else if places > 0 {
             rows.push(Row::Pair("WORKERS".to_string(), format!("{}/{}", b.workers, b.staff.unwrap_or(places)), INK));
+        }
+        // A mine, pinned: its upgrade, for gold - twice the miners.
+        if pinned && kind.upgradable() && b.built {
+            rows.push(if b.upgraded {
+                Row::Line("UPGRADED: TWICE THE MINERS".to_string(), DIM)
+            } else {
+                Row::Button(format!("UPGRADE: TWICE THE MINERS - {} GOLD", crate::config::MINE_UPGRADE_GOLD), g.coin >= crate::config::MINE_UPGRADE_GOLD)
+            });
         }
         // An animal farm's pen: how many it holds, of the most it keeps.
         let pen = match kind {
@@ -713,6 +731,10 @@ impl Session {
                         }
                         text(frame, x0 + (w - text_width(name)) / 2, py + 2, name, BRIGHT);
                     }
+                }
+                Row::Button(label, on) => {
+                    art::button_box(frame, px, py, inner, LINE + 1, if *on { art::Tone::Lit } else { art::Tone::Disabled });
+                    text(frame, px + (inner - text_width(label)) / 2, py + 2, label, if *on { BRIGHT } else { DIM });
                 }
                 Row::Workers { have, most, set } => {
                     // WORKERS at the left; - have/most + at the right (`step_at`).
