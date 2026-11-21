@@ -304,11 +304,12 @@ impl Game {
                 // soldiers': never drawn off to another's - a tower drained
                 // a bowmen's garrison of its arrows while its bowmen walked
                 // to and fro for them, 2026-11-21. The armory and arrow
-                // supply are there to give.)
+                // supply are there to give, and a garrison to a camp's
+                // kitchen tent: its soldiers' kit carried into the field.)
                 let own_kit = |k: Kind| k.is_military() && !matches!(k, Kind::Armory | Kind::ArrowSupply);
                 let gives = |&s: &usize| {
                     s != t
-                        && !(military && own_kit(stores[s].1.kind()))
+                        && !(military && own_kit(stores[s].1.kind()) && tb.kind() != Kind::FieldCamp)
                         && match stores[s].1.flow[g] {
                             Flow::Empty => left[s] > 0,
                             Flow::Keep => left[s] >= load,

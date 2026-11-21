@@ -140,7 +140,8 @@ other castle-building games; the rules are our own.
         to their own garrison, else the nearest store holding some (2026-11-21: with nowhere to
         refill, half the bowmen on guard in a long game stood with empty quivers beside a town
         holding 160 arrows). A garrison's, a tower's or a camp's kit is its own soldiers' and is
-        never hauled off to another soldiers' store; the armory and arrow supply give to them all.
+        never hauled off to another soldiers' store but a camp's kitchen tent; the armory and arrow
+        supply give to them all.
       - The **wood pile** keeps 10 wood (a hauler's load). Each fire burns one a night, lit when
         the soldiers turn in.
       - A company with riders also gets a **horse pen** beside the kitchen tent for every 12 of
