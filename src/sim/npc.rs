@@ -567,7 +567,7 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
         // (And a unit of coal for each, brought to it.)
-        Kind::Smelter => Some((Cargo::IronOre, Cargo::Iron, 1, 1, SMELT_TICKS)),
+        Kind::Smelter => Some((Cargo::IronOre, Cargo::Iron, SMELT_BATCH, SMELT_BATCH, SMELT_TICKS * SMELT_BATCH as u32)),
         Kind::Leatherworker => Some((Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS)),
         // (And a unit of wood for each batch, brought to it: the bark.)
         Kind::Tannery => Some((Cargo::Hides, Cargo::Leather, 3, 3, TAN_TICKS)),
@@ -4617,7 +4617,7 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
         Cargo::Spears | Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
-        Cargo::Iron => &[(Cargo::Coal, 1)],
+        Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],
         // A coat's lining.
         Cargo::Coats => &[(Cargo::Wool, 1)],

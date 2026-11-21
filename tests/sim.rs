@@ -5113,7 +5113,8 @@ fn fields_go_on_past_a_path() {
 }
 
 /// A smelter makes iron ingots from iron ore, a unit of coal for each, the
-/// coal carried to it; with no coal it makes none.
+/// coal carried to it, in batches of SMELT_BATCH (owner, 2026-11-21); with
+/// no coal it makes none.
 #[test]
 fn a_smelter_makes_ingots_from_ore_and_coal() {
     let mut game = bare_game(43);
@@ -5132,6 +5133,7 @@ fn a_smelter_makes_ingots_from_ore_and_coal() {
     game.set_stock(Cargo::Coal, 40);
     run(&mut game, 2 * DAY_TICKS);
     assert!(made(&game) > 0, "with ore and coal the smelter makes ingots");
+    assert_eq!(made(&game) % SMELT_BATCH as u32, 0, "in whole batches: {}", made(&game));
     assert!(game.iron_ore < 40 && game.coal < 40, "from the ore and coal in store ({} ore, {} coal left)", game.iron_ore, game.coal);
     let _ = hall;
 }
