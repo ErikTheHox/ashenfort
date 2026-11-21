@@ -4937,6 +4937,28 @@ fn lightning_is_rare() {
     assert!((20..=90).contains(&strikes), "{strikes} strikes in fifty years");
 }
 
+/// A storm's flashes are followed by thunder, and lightning striking the
+/// ground by the crack of the strike - once, not thunder as well.
+#[test]
+fn thunder_follows_lightning() {
+    use final_defense::sim::noise::Noise;
+    let day = (0..10 * YEAR_DAYS).find(|&d| final_defense::time::Clock::strike_tick(d).is_some()).unwrap();
+    let at = final_defense::time::Clock::strike_tick(day).unwrap();
+    let mut game = bare_game(36);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.clock.tick = at - DAY_TICKS as u64 / 3;
+    let (mut thunder, mut strikes) = (0, 0);
+    for _ in 0..2 * DAY_TICKS / 3 {
+        game.tick();
+        for h in game.sounds.drain(..) {
+            thunder += (h.noise == Noise::Thunder && h.everywhere) as u32;
+            strikes += (h.noise == Noise::Strike && h.everywhere) as u32;
+        }
+    }
+    assert!(thunder >= 2, "the storm should thunder ({thunder})");
+    assert_eq!(strikes, 1, "one strike, heard once");
+}
+
 /// A house struck by lightning catches fire. With a well near by, the
 /// neighbours form a bucket line and put it out, and it stands, charred;
 /// with no water in reach it burns down.
