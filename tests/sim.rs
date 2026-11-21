@@ -454,6 +454,7 @@ fn a_starred_site_is_built_first() {
         // Hands for one site at a time: three.
         game.npcs.clear();
         game.add_settlers(3);
+        let three: Vec<u32> = game.npcs.iter().map(|n| n.id).collect();
         game.set_stock(Cargo::Food, 3_000);
         game.set_stock(Cargo::Wood, 300);
         // (The sites marked as a work day begins, so both runs start alike
@@ -475,6 +476,8 @@ fn a_starred_site_is_built_first() {
         let built = |game: &Game| game.buildings[far as usize].as_ref().is_none_or(|b| b.built);
         while !built(&game) && game.clock.tick < 5 * DAY_TICKS as u64 {
             run(&mut game, 20);
+            // (Only the three: newcomers would give both sites their hands.)
+            game.npcs.retain(|n| three.contains(&n.id));
         }
         assert!(built(&game) && game.buildings[near as usize].is_some(), "the far site stands");
         assert!(game.starred.is_empty(), "and no star is left on it");
@@ -1112,9 +1115,11 @@ fn remote_woodcutter_gets_a_storage_yard() {
     run(&mut game, 4 * DAY_TICKS);
     let yards: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_yard()).map(|b| (b.pose.x, b.pose.y)).collect();
     assert!(yards.iter().any(|&(x, y)| (x - 400.0).hypot(y - 256.0) < 100.0), "a storage yard should stand by the woodcutter: {yards:?}");
-    // Farms founded out there may get a warehouse of their own, but not beside the woodcutter.
-    let beside = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Warehouse).any(|b| (b.pose.x - 400.0).hypot(b.pose.y - 256.0) < 100.0);
-    assert!(!beside, "the woodcutter gets a yard, not a warehouse");
+    // Houses and farms founded out there may get a warehouse of their own,
+    // but the woodcutter's store - the nearest to it - is a yard.
+    let d = |b: &final_defense::sim::building::Building| (b.pose.x - 400.0).hypot(b.pose.y - 256.0);
+    let nearest = game.buildings.iter().flatten().filter(|b| b.kind().is_store() && b.kind() != Kind::Woodcutter).min_by(|a, b| d(a).total_cmp(&d(b))).map(|b| b.kind());
+    assert!(nearest.is_some_and(|k| k.is_yard()), "the woodcutter gets a yard, not a warehouse: {nearest:?}");
 }
 
 /// Every store keeps its own goods, which add up to the village's. Goods
@@ -7502,6 +7507,8 @@ fn workers_living_by_each_others_work_swap() {
     let cutters = [game.place_built(pose(Kind::Woodcutter, 110.0, 400.0, 0.0, -1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 400.0, 400.0, 0.0, -1.0)).unwrap()];
     game.add_settlers(6);
     game.set_stock(Cargo::Bread, 1_000);
+    // (The town's start of wood as it was: with more, one woodcutter is enough.)
+    game.set_stock(Cargo::Wood, 200);
     only_the_housed(&mut game);
     run(&mut game, DAY_TICKS / 3);
     // Each house's woodcutters sent to the hut by the other house.
