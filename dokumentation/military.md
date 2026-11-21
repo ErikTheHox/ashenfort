@@ -123,7 +123,13 @@ other castle-building games; the rules are our own.
       2026-11-21): no tent, fire or pen of its own inside a horse, sheep or pig farm's pen, and its
       fence ring clear of every one, the farm built or still a site.
     - **What:** a tent for every 4 soldiers, up to 6 round each camp fire, each facing its fire;
-      beyond the fires the kitchen tent, and the wood pile beside it.
+      beyond the fires the kitchen tent, and the wood pile beside it. The kitchen tent and wood
+      pile go up first, the tents and fires after (since 2026-11-21: the first tent stands before
+      the kitchen tent's door, and pitched first it left no room for one).
+    - **Mercenaries** bought from the trader make camp too (since 2026-11-21, the owner's; before,
+      none), but nothing of the town's is carried to it: their camp asks for no food, arrows or
+      hay (`merc_camp_pieces`). They want nothing but their pay; their fires burn the wood they
+      fell themselves.
       - The **kitchen tent** is the camp's store: 60 of each food, 60 water, 30 sheaves of arrows,
         30 hay, gathered from the other stores by carts and horse carts. Since 2026-11-20 it (and
         every garrison) keeps any kind of food soldiers eat - potatoes, grain, flour, milk and

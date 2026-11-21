@@ -160,8 +160,20 @@ impl Game {
             Order::Attack => self.skeletons.is_empty(),
             Order::Hold | Order::Guard => !self.dead_near(c.post.0, c.post.1, GUARD_REACH),
         };
-        // (Mercenaries make no camp: they want nothing from the town.)
-        c.formed && c.out && !c.free() && !c.members.is_empty() && at_post && c.mustering.is_none() && clear
+        // (Mercenaries make camp too, though nothing of the town's is
+        // carried to it: `merc_camp_pieces`. Owner, 2026-11-21.)
+        c.formed && c.out && !c.members.is_empty() && at_post && c.mustering.is_none() && clear
+    }
+
+    /// The pitched pieces of the mercenaries' camps: they take nothing from
+    /// the town's stores - no food, arrows or hay carried to them (the
+    /// trader's mercenaries want nothing but their pay).
+    pub(super) fn merc_camp_pieces(&self) -> Vec<u16> {
+        self.war_camps
+            .iter()
+            .filter(|k| self.company(k.company).is_some_and(|c| c.free()))
+            .flat_map(|k| k.pieces.iter().filter_map(|p| p.built))
+            .collect()
     }
 
     /// In the evening, every company that may make camp and has none plans
@@ -415,7 +427,11 @@ impl Game {
             return pick(&|p| p.built.is_some() && matches!(p.pose.kind, Kind::Tent | Kind::CampFire)).map(Work::Strike);
         }
         if !camp.pitched() {
-            return pick(&|p| p.built.is_none() && !p.done).map(Work::Pitch);
+            // (No tent or fire before the kitchen tent and wood pile are up:
+            // the first tent stands before the kitchen tent's door, and
+            // pitched first it left no room for one - 2026-11-21.)
+            let first = camp.pieces.iter().any(|p| p.built.is_none() && !p.done && !matches!(p.pose.kind, Kind::Tent | Kind::CampFire));
+            return pick(&|p| p.built.is_none() && !p.done && (!first || !matches!(p.pose.kind, Kind::Tent | Kind::CampFire))).map(Work::Pitch);
         }
         let fires = camp.built(Kind::CampFire).count() as u32;
         let pile = camp.built(Kind::WoodPile).next()?;

@@ -224,7 +224,14 @@ impl Game {
         // A logistics center gathers carts, horse carts and hay for its
         // haulers; an armory arms and armour, an arrow supply arrows, a
         // ballista bolts, and a garrison its soldiers' kit and food.
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)) {
+        // (A mercenaries' camp keeps what it has and asks for nothing.)
+        let mercs = self.merc_camp_pieces();
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)) else { continue };
+            if mercs.contains(&(i as u16)) {
+                b.flow = [Flow::Keep; GOODS];
+                continue;
+            }
             for g in 0..GOODS {
                 // A war stable gathers only the kit of the troop it trains.
                 let other_kit = b.kind() == Kind::WarStable && !super::war::stable_wants(b.troop, Cargo::ALL[g]);
@@ -379,7 +386,8 @@ impl Game {
         // once it has none. (By kind alone, a store had to hold three loads
         // of one before it gave any, and companies starved beside full
         // stores.)
-        for &(t, tb) in stores.iter().filter(|(_, b)| matches!(b.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp)) {
+        let mercs = self.merc_camp_pieces();
+        for &(t, tb) in stores.iter().filter(|(t, b)| matches!(b.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp) && !mercs.contains(t)) {
             let room = tb.room(Cargo::Food as usize);
             let due: u32 = super::npc::MEALS.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
             if room == 0 || due * 2 >= room {

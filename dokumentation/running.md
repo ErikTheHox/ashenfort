@@ -422,6 +422,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 187. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the pen and no piece in it (`a_camp_is_never_in_an_animal_pen`).
 188. An inn serves the houses within a 20 second walk of it, not those beyond; their drinkers go to it of an evening - an alehouse, with 4 beds and half a tavern's seats (`an_inn_serves_the_houses_a_walk_away`).
 189. A weaponsmith's and an arrowsmith's make their orders, though the garrisons want nothing: spears, a shield and bows ordered are made; a barrel cannot be ordered there.
+190. Mercenaries make camp, a kitchen tent pitched, but it asks for no food and nothing is carried to it.
 
 ## Measured performance
 
