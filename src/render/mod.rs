@@ -870,16 +870,51 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         // (A small yard's two squares side by side, a big one's in two rows of three.)
         let at = |square: usize| if squares == 2 { (-7.0 + square as f32 * 8.0, -3.0) } else { (-11.0 + (square % 3) as f32 * 8.0, -7.0 + (square / 3) as f32 * 8.0) };
         let mut crates: Vec<(usize, i32, Cargo)> = Vec::new();
+        // Coal and ore tipped out in a heap, one to a square, spreading out
+        // round the middle as it fills (the owner, 2026-11-21: in crates
+        // they read as progress bars).
+        let mut heaps: Vec<(usize, f32, Cargo)> = Vec::new();
         let mut square = 0;
         for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && YARD_BULKY.contains(&(c as usize))) {
             let mut left = b.goods[cargo as usize] * YARD_SIZE[cargo as usize];
             while left > 0 && square < squares {
                 let here = left.min(YARD_SQUARE);
                 left -= here;
-                for k in 0..(here * 4).div_ceil(YARD_SQUARE) as i32 {
-                    crates.push((square, k, cargo));
+                if matches!(cargo, Cargo::Coal | Cargo::IronOre) {
+                    heaps.push((square, here as f32 / YARD_SQUARE as f32, cargo));
+                } else {
+                    for k in 0..(here * 4).div_ceil(YARD_SQUARE) as i32 {
+                        crates.push((square, k, cargo));
+                    }
                 }
                 square += 1;
+            }
+        }
+        for (square, full, cargo) in heaps {
+            let (u0, v0) = at(square);
+            // (Over the square's seven pixels, in the sizes that come out
+            // round: a small heap, a middling one, the square full.)
+            let r = if full < 0.25 { 1.5 } else if full < 0.6 { 2.3 } else { 3.2 };
+            for dv in 0..7 {
+                for du in 0..7 {
+                    let (a, c) = (du as f32 - 3.0, dv as f32 - 3.0);
+                    let d = a.hypot(c);
+                    if d > r {
+                        continue;
+                    }
+                    let (u, v) = (u0 + du as f32, v0 + dv as f32);
+                    // Its foot in shadow; the crown, toward the light, paler.
+                    let colour = if d > r - 0.9 {
+                        if cargo == Cargo::Coal { [16, 15, 19] } else { [62, 64, 72] }
+                    } else if c < 0.0 && a <= 0.0 && d <= r * 0.5 {
+                        if cargo == Cargo::Coal { [78, 76, 86] } else { [146, 148, 158] }
+                    } else {
+                        load_colour(cargo, u, v)
+                    };
+                    let (x, y) = b.pose.world(u, v);
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                    frame.put(fx, fy, colour);
+                }
             }
         }
         let mut k = 0;
@@ -2433,7 +2468,8 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
                 [70, 68, 76]
             }
         }
-        Cargo::IronOre => lump([150, 92, 64], [110, 66, 48]),
+        // (Grey, the owner's, 2026-11-21: rust-brown read as dirt.)
+        Cargo::IronOre => lump([106, 108, 118], [82, 84, 94]),
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }
