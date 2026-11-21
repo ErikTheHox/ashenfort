@@ -49,7 +49,9 @@ and KEY BINDINGS open the same pages as in the game menu (below, under Controls)
 
 The game saves itself (`autosave.fd`) as each new day begins, at midnight, unless the settings
 turn it off: about 0.2 s and 12 MB for a small village. `SAVE` in the game menu writes
-`save.fd`. Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
+`save.fd` and says so in a box, "GAME SAVED" with the day and the people, or "COULD NOT SAVE",
+till `OK` (or `Enter` or `Esc`) goes back to the game menu (since 2026-11-21, the owner: unsure it
+had saved). Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
 `$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by a build whose
 saved types differ is listed as ANOTHER VERSION and cannot be loaded.
 
@@ -200,7 +202,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `trader` | A village three days old with a trading post, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
-| `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`) and the key list (see `dokumentation/menus/`) |
+| `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (see `dokumentation/menus/`) |
 
 `final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and

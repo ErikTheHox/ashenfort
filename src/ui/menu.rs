@@ -542,3 +542,40 @@ impl Confirm<'_> {
         }
     }
 }
+
+/// A message with one button, OK: what has just happened (the game saved,
+/// owner 2026-11-21: "make some announcement it saved").
+pub struct Notice<'a> {
+    pub title: &'a str,
+    pub line: &'a str,
+}
+
+impl Notice<'_> {
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), (i32, i32, i32, i32)) {
+        let bw = 70;
+        let pw = (text_width(self.line).max(text_width(self.title)) + 2 * PAD + 8).max(bw + 2 * PAD + 60);
+        let ph = 2 * PAD + 2 * LINE + 2 * GAP + PLANK_H;
+        let (px, py) = ((w - pw) / 2, (h - ph) / 2);
+        ((px, py, pw, ph), (px + (pw - bw) / 2, py + ph - PAD - PLANK_H, bw, PLANK_H))
+    }
+
+    /// Whether OK is under the mouse.
+    pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> bool {
+        let (_, (x, y, w, h)) = self.layout(frame.w as i32, frame.h as i32);
+        mx >= x && my >= y && mx < x + w && my < y + h
+    }
+
+    pub fn draw(&self, frame: &mut Frame, over: bool) {
+        let ((px, py, pw, ph), (x, y, w, h)) = self.layout(frame.w as i32, frame.h as i32);
+        art::panel_box(frame, px, py, pw, ph);
+        text(frame, px + (pw - text_width(self.title)) / 2, py + PAD, self.title, TITLE);
+        text(frame, px + (pw - text_width(self.line)) / 2, py + PAD + LINE + GAP, self.line, WRITING_DIM);
+        art::button_box(frame, x, y, w, h, if over { art::Tone::Lit } else { art::Tone::Plain });
+        // Green, as a confirmation's YES.
+        frame.rect_blend(x + 2, y + 2, w - 4, h - 4, [0x3C, 0x8A, 0x3C], if over { 150 } else { 110 });
+        let lw = 7 + 3 + text_width("OK");
+        let lx = x + (w - lw) / 2;
+        art::glyph(frame, &art::CHECK, lx, y + (h - 6) / 2, art::pal::TEXT);
+        text(frame, lx + 10, y + (h - CHAR_H) / 2, "OK", INK);
+    }
+}

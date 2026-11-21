@@ -118,6 +118,8 @@ enum Page {
     Settings(bool),
     /// Asking before leaving the game for the title (`TO_TITLE`) or the desktop (`QUIT_GAME`).
     Confirm(usize),
+    /// Saying the game was saved (true) or could not be, till OK is clicked.
+    Saved(bool),
     /// The key list: its first row shown, and the row and key slot (main or
     /// second) waiting for a key.
     Keys(usize, Option<(usize, usize)>),
@@ -174,7 +176,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
         }
     };
     match page {
-        Page::Main | Page::Over(..) | Page::Confirm(_) => Ask::Nothing,
+        Page::Main | Page::Over(..) | Page::Confirm(_) | Page::Saved(_) => Ask::Nothing,
         Page::Load(saves) => {
             let menu = load_menu(saves);
             let over = menu.hit(ui, input.mx, input.my);
@@ -493,8 +495,14 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                             next = Some(None);
                         }
                         Some(SAVE) => match save::write(Slot::Save, session) {
-                            Ok(()) => *note = format!("SAVED: {}", save::peek(Slot::Save).map_or(String::new(), |h| h.label)),
-                            Err(_) => *note = "COULD NOT SAVE".to_string(),
+                            Ok(()) => {
+                                *note = format!("SAVED: {}", save::peek(Slot::Save).map_or(String::new(), |h| h.label));
+                                *page = Page::Saved(true);
+                            }
+                            Err(_) => {
+                                *note = "COULD NOT SAVE".to_string();
+                                *page = Page::Saved(false);
+                            }
                         },
                         Some(LOAD) => *page = Page::Load(saves()),
                         Some(SETTINGS) => *page = Page::Settings(false),
@@ -502,6 +510,17 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                         Some(TO_TITLE) => *page = Page::Confirm(TO_TITLE),
                         Some(QUIT_GAME) => *page = Page::Confirm(QUIT_GAME),
                         _ => {}
+                    }
+                } else if let Page::Saved(ok) = *page {
+                    // What saving did, said till OK (or Enter, or Esc).
+                    let notice = Notice {
+                        title: if ok { "GAME SAVED" } else { "COULD NOT SAVE" },
+                        line: if ok { note.as_str() } else { "THE GAME WAS NOT SAVED - TRY AGAIN" },
+                    };
+                    let over = notice.hit(&ui, input.mx, input.my);
+                    notice.draw(&mut ui, over);
+                    if input.keys.contains(&Key::Cancel) || input.keys.contains(&Key::Confirm) || (input.left_pressed && over) {
+                        *page = Page::Main;
                     }
                 } else if let Page::Confirm(what) = *page {
                     // Leaving the game: asked first, unsaved play being lost.
