@@ -1372,7 +1372,10 @@ the other goods water, hemp, hops, barley, hay, hides and iron ore, then leather
 tools, barrels, carts and horse carts. A table too tall for the screen is laid out in two columns. The third, at the
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). Placing a building shows
-no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go.
+no note: the ghost is green or red, and a refused site says why when clicked. The ghost keeps
+one shape wherever it is moved, and the building is built as it shows (since 2026-11-21: a
+brewery's, smithy's or fishery's ghost changed between its layouts as it was moved about); the
+buildings the villagers found themselves still take whichever layout fits the ground. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go.
 
 **Badges** (2026-11-19): a round badge with a ring that fills clockwise from the top. Over the
 trader, from the moment its caravan comes into sight until it sets off home, a sack of coin: the

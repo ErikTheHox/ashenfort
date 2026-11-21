@@ -2858,6 +2858,9 @@ If i click on available workers in the top menu i want to get the menu for work 
 2026-11-21 20:45 UTC
 i mean i want it to open when i click it
 
+2026-11-21 22:00 UTC
+Check ouy why the blueprint of the brewery changes sizes of on building when moved around. fix it, any bluprint should be static
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
