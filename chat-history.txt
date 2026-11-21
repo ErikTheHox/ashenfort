@@ -2910,8 +2910,17 @@ I realy likes the wheel of progress. now add it to mines, and any other producer
 2026-11-21 20:06 UTC
 Statistics on production estimations per day for sheep/pig farms would be nice. I wander how many farms do i need for 100 npcs?
 
+2026-11-21 20:55 UTC
+pull the latest and build a new version
+
 2026-11-21 21:10 UTC
 increase the starting wood by 100
+
+2026-11-21 21:30 UTC
+Workers are stuck at every front of every sheep farm. roationg. might just be moving is during the day
+
+2026-11-21 21:30 UTC
+but still stuck
 
 == What came of it: pull requests merged into main ==
 
