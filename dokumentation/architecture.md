@@ -641,10 +641,13 @@ dock's deck and pier may stand on water, so where the smokehouse would, that lay
 so `material`'s `(kind, part)` match holds). `Pose::radius` is taken from the parts of its own
 layout, `Kind::radius` from the largest. `Game::fit_layout` chooses: of the layouts that pass
 `check_place`, the one with fewest pixels in the way (built over, not buildable, road) under and
-within 3 px of its parts beyond the main one, ties broken by a hash of the position. `place_with`
-calls it for everything placed with `span` 0 (not a wall's sections; a span already set - the
-ghost's choice - is kept), the build tool calls it for the ghost, and `found_farm` before its
-free-ground test, so all three agree. A layout may move the floor (`Pose::floor_part`; `Pose::walked_part`
+within 3 px of its parts beyond the main one, ties broken by a hash of the position. `place`
+(the villagers' foundings) and `place_built` (set-ups) call it for everything placed with `span` 0
+(a span already set is kept), and `found_farm` before its free-ground test. The player's
+blueprint is static (the owner, 2026-11-21: a brewery's changed size as it was moved about): the
+build tool shows every kind in its first layout - a farm as its barn alone - and
+`Command::Place` builds it so (`place_as_shown`), never fitted; only a farm is fitted on
+placing, its silo and shed set where there is room. A layout may move the floor (`Pose::floor_part`; `Pose::walked_part`
 makes it open ground at its rim), its own spots (`work_spots`) and route
 (`Pose::route`). The smithy's yard beyond the forge is turned a quarter round
 (`Pose::yard_turned`): its spots and things are kept in the yard's own terms (a, b) = (-v, u),
@@ -959,7 +962,8 @@ stays open. The pixels and their cover are kept in `Building::deck`; `stamp_deck
 lifts those still lying, from `bulldoze`) and rebuilds the nav cells over them. The fixed deck part
 is now a landing as wide as the pier. `fit_dock` (settle.rs) turns a fishery to the water - the
 pier out the way with the most water, wide enough to fish, among the eight - for the villagers'
-`found_dock` and for the player's ghost alike; then `fit_layout`. It shows as FISHERY; the code
+`found_dock` and for the player's ghost alike; then, for the villagers, `fit_layout` (the
+player's ghost keeps the first layout). It shows as FISHERY; the code
 keeps `Kind::Dock`.
 
 **The trader** (`sim/trader.rs`, 2026-11-19): `Game::caravan` (`Caravan`), `trader_day`,

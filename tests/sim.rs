@@ -8181,3 +8181,28 @@ fn the_food_outlook_reckons_against_winter() {
     }
     assert_eq!(game.food_outlook().days, None, "as much made as eaten: it lasts");
 }
+
+/// A building the player places is built as its blueprint showed it (the
+/// owner, 2026-11-21: a brewery's blueprint changed size as it was moved):
+/// the first layout, though the ground would suit another better; villagers
+/// founding one still fit it to the ground.
+#[test]
+fn a_placed_building_keeps_its_blueprints_layout() {
+    let mut game = bare_game(8);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Wood, 2000);
+    game.set_stock(Cargo::Stone, 2000);
+    for kind in [Kind::Brewery, Kind::Smithy] {
+        // A spot where the ground would choose the other layout.
+        let spot = (0..40)
+            .flat_map(|i| (0..40).map(move |j| (100.0 + i as f32 * 8.0 + 0.5, 360.0 + j as f32 * 3.0 + 0.5)))
+            .map(|(x, y)| pose(kind, x, y, 0.0, -1.0))
+            .find(|p| game.check_place(p).is_ok() && game.fit_layout(*p).span != 0)
+            .expect("a spot where another layout fits better");
+        game.locks_off = true;
+        game.apply(Command::Place(spot)).unwrap();
+        let b = game.buildings.iter().flatten().filter(|b| b.kind() == kind).last().unwrap();
+        assert_eq!(b.pose.layout(), 0, "{kind:?} built as its blueprint");
+        assert_eq!(b.pose.parts().len(), kind.parts().len());
+    }
+}
