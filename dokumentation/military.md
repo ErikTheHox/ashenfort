@@ -122,10 +122,14 @@ other castle-building games; the rules are our own.
       the middle of a wood. Never in an animal farm's pen (since
       2026-11-21): no tent, fire or pen of its own inside a horse, sheep or pig farm's pen, and its
       fence ring clear of every one, the farm built or still a site.
-    - **What:** a tent for every 4 soldiers, up to 6 round each camp fire, each facing its fire;
-      beyond the fires the kitchen tent, and the wood pile beside it. The kitchen tent and wood
-      pile go up first, the tents and fires after (since 2026-11-21: the first tent stands before
-      the kitchen tent's door, and pitched first it left no room for one).
+    - **What:** a tent for every 2 soldiers (every 4 before 2026-11-21). The fires stand in a
+      honeycomb 54 px apart, a ring of up to 6 tents round each, 19 px out and facing it (far
+      enough that no tent's door lies on the fire), and in each hollow amid three rings a tent
+      more, looking out between two of them (the owner, 2026-11-21; before, the fires in a row).
+      As few fires as hold the tents: the hollows are filled first and the rest shared out evenly
+      over the rings. Beyond the fires the kitchen tent, and the wood pile beside it.
+      The kitchen tent and wood pile go up first, the tents and fires after (since 2026-11-21: a
+      tent pitched first in front of the kitchen tent's door left no room for one).
     - **Mercenaries** bought from the trader make camp too (since 2026-11-21, the owner's; before,
       none), but nothing of the town's is carried to it: their camp asks for no food, arrows or
       hay (`merc_camp_pieces`). They want nothing but their pay; their fires burn the wood they
