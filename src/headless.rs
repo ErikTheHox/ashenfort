@@ -2444,9 +2444,14 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
-        session.card_tab = 1;
-        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store_logistics");
-        session.card_tab = 0;
+    }
+    // A logistics center's card: its haulers and upgrade, the hauling the
+    // town wants, its storage and what it gathers.
+    let center = [(140.0, 120.0), (-150.0, 130.0), (150.0, -140.0), (-140.0, -150.0)].iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok());
+    if let Some(center) = center {
+        session.game.put(center, Cargo::Carts, 3);
+        session.pinned = Some(center);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_hauler");
     }
     session.pinned = None;
     session.trading = false;

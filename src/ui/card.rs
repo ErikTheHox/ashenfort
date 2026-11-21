@@ -42,9 +42,6 @@ pub(super) enum Row {
     Recipe { from: Option<(Cargo, u32)>, secs: u32, to: (Cargo, u32), progress: Option<f32> },
     /// A bar: a label, how much against how much (a store's capacity).
     Bar(String, u32, u32),
-    /// A pinned card's tabs, the open one chosen (`Session::card_tab`): a
-    /// store's storage and logistics.
-    Tabs(&'static [&'static str], usize),
     /// A workplace's workers against the most it takes, with a - and a +
     /// to set that most (`Command::Staff`); `set`: the player has.
     Workers { have: u8, most: u8, set: bool },
@@ -77,9 +74,6 @@ const ORDER_H: i32 = art::ICON + 2;
 fn order_figure_w() -> i32 {
     text_width("999_") + 4
 }
-
-/// A store's tabs, as Whisker Wood's cards have them.
-pub(super) const STORE_TABS: [&str; 2] = ["STORAGE", "LOGISTICS"];
 
 /// The goods' groups on a store's card, as Whisker Wood's warehouse sorts
 /// them, and which a good is in.
@@ -116,7 +110,7 @@ impl Row {
         match self {
             Row::Rule => 5,
             Row::Recipe { .. } => RECIPE_H,
-            Row::Bar(..) | Row::Tabs(..) | Row::Workers { .. } | Row::Button(..) | Row::Toggle(..) => LINE + 3,
+            Row::Bar(..) | Row::Workers { .. } | Row::Button(..) | Row::Toggle(..) => LINE + 3,
             Row::Order { .. } => ORDER_H,
             _ => LINE,
         }
@@ -129,7 +123,6 @@ impl Row {
             Row::Rule => 0,
             Row::Recipe { .. } => 2 * (art::ICON + 2 + 3 * CHAR_W) + 2 * 3 * CHAR_W + 5 * CHAR_W + RECIPE_H + 4,
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
-            Row::Tabs(names, _) => names.iter().map(|n| text_width(n) + 4 * CHAR_W).sum(),
             Row::Workers { .. } => text_width("WORKERS") + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) | Row::Toggle(t, _) => text_width(t) + 4 * CHAR_W,
             Row::Order { .. } => art::ICON + 3 + text_width("HORSE CARTS") + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
@@ -259,15 +252,6 @@ impl Card {
             ry += row.height();
         }
         None
-    }
-
-    /// Which tab is at (mx, my), for a card drawn at (x, y).
-    pub fn tab_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<usize> {
-        let (ry, row) = self.row_top(y, |r| matches!(r, Row::Tabs(..)))?;
-        let Row::Tabs(names, _) = row else { return None };
-        let inner = self.size().0 - 2 * self.pad();
-        let (u, v) = (mx - x - self.pad(), my - ry);
-        ((0..LINE + 1).contains(&v) && (0..inner).contains(&u)).then(|| (u * names.len() as i32 / inner) as usize)
     }
 
     /// Is (mx, my) on its button, and may it be pressed, for a card drawn at (x, y)?
@@ -405,15 +389,15 @@ impl Session {
         name.split(' ').take_while(|w| !w.contains('/') && !w.contains('%')).collect::<Vec<_>>().join(" ")
     }
 
-    /// A store: its goods - every one it can keep, to be set, pinned - and
-    /// whether it is nearly full.
+    /// A store. Pinned, on one page under headings (owner, 2026-11-21; tabs
+    /// before): a logistics center's WORK and HAULING first (`hauler_rows`),
+    /// then STORAGE - its capacity, what is nearly full - and LOGISTICS,
+    /// every good it has room for, to set what it gathers and sends.
+    /// Pointed at: what it holds or gathers, and whether it is nearly full.
     fn store_card(&self, b: &Building, i: u16, pinned: bool) -> Card {
-        // Pinned, its storage tab shows only what it holds; its logistics
-        // tab every good it has room for, to set what it gathers and sends.
-        let logistics = pinned && self.card_tab == 1;
         let mut cells: Vec<Cell> = Cargo::ALL
             .iter()
-            .filter(|&&c| b.room(c as usize) > 0 && (logistics || b.goods[c as usize] > 0 || (!pinned && b.flow[c as usize] == Flow::Pull)))
+            .filter(|&&c| b.room(c as usize) > 0 && (pinned || b.goods[c as usize] > 0 || b.flow[c as usize] == Flow::Pull))
             .map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: b.room(c as usize), flow: Some(b.flow[c as usize]), off: None, of: false, per_day: None })
             .collect();
         // Pinned, the goods in their groups, each under its name, as Whisker
@@ -430,9 +414,9 @@ impl Session {
         } else {
             cells.sort_by_key(|c| c.have == 0);
         }
-        let mut rows = Vec::new();
+        let mut rows = if b.kind() == Kind::Logistics { self.hauler_rows(b, pinned) } else { Vec::new() };
         if pinned {
-            rows.push(Row::Tabs(&STORE_TABS, logistics as usize));
+            rows.push(Row::Heading("STORAGE".to_string()));
             // The whole store's room, as Whisker Wood's warehouse shows it.
             let (have, room) = Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + b.goods[c as usize], r + b.room(c as usize)) } else { (h, r) });
             rows.push(Row::Bar("CAPACITY".to_string(), have, room));
@@ -445,13 +429,51 @@ impl Session {
             let names = if full.len() > 3 { format!("{} AND MORE", full[..3].join(", ")) } else { full.join(", ") };
             rows.push(Row::Line(format!("NEARLY FULL: {names}"), WARN));
         }
-        if cells.is_empty() {
+        if cells.iter().all(|c| c.have == 0) {
             rows.push(Row::Line("EMPTY".to_string(), DIM));
         }
         rows.push(Row::Rule);
+        if pinned {
+            rows.push(Row::Heading("LOGISTICS".to_string()));
+        }
         // (A garrison's pinned card leaves room at the left for its panel.)
         let per_row = if !pinned { 5 } else if crate::sim::war::is_garrison(b.kind()) { 4 } else { 6 };
         Card { title: self.card_title(b, i), rows, cells, per_row, pinned, star: None, groups, list: false }
+    }
+
+    /// A logistics center's own rows: its haulers like any workplace's
+    /// workers - pinned, the most allowed set with - and +, and its upgrade
+    /// for gold to twice the haulers - and, pinned, the hauling the whole
+    /// town wants (owner, 2026-11-21): the loads waiting, and its haulers
+    /// at work and waiting. Loads waiting with none waiting for one: more
+    /// haulers are wanted.
+    fn hauler_rows(&self, b: &Building, pinned: bool) -> Vec<Row> {
+        let g = &self.game;
+        let places = b.jobs();
+        let most = b.staff.unwrap_or(places);
+        if !pinned {
+            return vec![Row::Pair("WORKERS".to_string(), format!("{}/{most}", b.workers), INK)];
+        }
+        let mut rows = vec![Row::Heading("WORK".to_string()), Row::Workers { have: b.workers, most, set: b.staff.is_some() }];
+        rows.push(if b.upgraded {
+            Row::Line("UPGRADED: TWICE THE HAULERS".to_string(), DIM)
+        } else {
+            Row::Button(format!("UPGRADE: TWICE THE HAULERS - {} GOLD", Kind::Logistics.upgrade_gold()), g.coin >= Kind::Logistics.upgrade_gold())
+        });
+        rows.push(Row::Rule);
+        rows.push(Row::Heading("HAULING IN THE TOWN".to_string()));
+        let (loads, urgent) = g.hauls.iter().fold((0u32, 0u32), |(l, u), h| (l + h.loads as u32, u + if h.urgent { h.loads as u32 } else { 0 }));
+        let haulers = g.npcs.iter().filter(|n| g.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Logistics)).count();
+        let waiting = g.haulers_free.min(haulers);
+        rows.push(Row::Pair("LOADS WAITING".to_string(), if urgent > 0 { format!("{loads} ({urgent} URGENT)") } else { loads.to_string() }, if urgent > 0 { WARN } else { INK }));
+        rows.push(Row::Pair("HAULERS AT WORK".to_string(), format!("{}/{haulers}", haulers - waiting), INK));
+        rows.push(if loads > 0 && waiting == 0 {
+            Row::Line("MORE HAULERS WANTED".to_string(), LOSS)
+        } else {
+            Row::Line("ENOUGH HAULERS".to_string(), GOOD)
+        });
+        rows.push(Row::Rule);
+        rows
     }
 
     /// A house: who lives there; its food, water and fuel.
@@ -570,13 +592,7 @@ impl Session {
         let mut rows = Vec::new();
         let mut stats = Vec::new();
         let places = b.jobs();
-        if kind == Kind::Logistics {
-            // Its own staff, and the temps it takes from the jobless (as
-            // many places as half of those without work allow).
-            let temps = g.npcs.iter().filter(|n| n.job == i && n.temp).count() as u8;
-            rows.push(Row::Pair("STAFF".to_string(), format!("{}/{}", b.workers.saturating_sub(temps), crate::config::LOGISTICS_STAFF), INK));
-            rows.push(Row::Pair("TEMPS".to_string(), format!("{temps}/{}", b.wanted.saturating_sub(crate::config::LOGISTICS_STAFF).min(crate::config::LOGISTICS_TEMPS)), INK));
-        } else if places > 0 && pinned && staffed(kind) {
+        if places > 0 && pinned && staffed(kind) {
             // The most allowed here, set with - and + (as the plan wants: all).
             rows.push(Row::Workers { have: b.workers, most: b.staff.unwrap_or(places), set: b.staff.is_some() });
             // Put first, or in the work order (`Command::Prioritise`).
@@ -848,20 +864,6 @@ impl Session {
                     text(frame, px + 3, py + 2, label, BRIGHT);
                     let f = format!("{have}/{room}");
                     text(frame, px + inner - 3 - text_width(&f), py + 2, &f, BRIGHT);
-                }
-                Row::Tabs(names, open) => {
-                    // The tabs side by side, the open one chosen (clicked: `tab_at`).
-                    let n = names.len() as i32;
-                    for (k, name) in names.iter().enumerate() {
-                        let (x0, x1) = (px + k as i32 * inner / n, px + (k as i32 + 1) * inner / n);
-                        let w = x1 - x0 - if (k as i32) < n - 1 { 2 } else { 0 };
-                        if k == *open {
-                            art::chosen_box(frame, x0, py, w, LINE + 1);
-                        } else {
-                            art::button_box(frame, x0, py, w, LINE + 1, art::Tone::Plain);
-                        }
-                        text(frame, x0 + (w - text_width(name)) / 2, py + 2, name, BRIGHT);
-                    }
                 }
                 Row::Button(label, on) => {
                     art::button_box(frame, px, py, inner, LINE + 1, if *on { art::Tone::Lit } else { art::Tone::Disabled });

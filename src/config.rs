@@ -554,6 +554,9 @@ pub const LOGISTICS_STAFF: u8 = 4;
 pub const WAR_WARNING_DAYS: u32 = 1;
 pub const LOGISTICS_TEMPS: u8 = 0;
 pub const LOGISTICS_PEOPLE: usize = 80;
+/// A logistics center upgraded (on its card, for LOGISTICS_UPGRADE_GOLD)
+/// takes twice LOGISTICS_STAFF haulers of its own (owner, 2026-11-21).
+pub const LOGISTICS_UPGRADE_GOLD: u32 = 100;
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
 pub const ALE_RESERVE: u32 = 20;

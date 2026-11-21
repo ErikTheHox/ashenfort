@@ -1006,9 +1006,15 @@ impl Kind {
         self == Kind::Woodcutter
     }
 
-    /// Can it be upgraded on its card (`Command::Upgrade`): a mine.
+    /// Can it be upgraded for gold (`Game::upgrade`): a mine to twice the
+    /// miners, a logistics center to twice the haulers (owner, 2026-11-21).
     pub fn upgradable(self) -> bool {
-        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine)
+        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics)
+    }
+
+    /// What its upgrade costs, in gold.
+    pub fn upgrade_gold(self) -> u32 {
+        if self == Kind::Logistics { LOGISTICS_UPGRADE_GOLD } else { MINE_UPGRADE_GOLD }
     }
 
     /// The ground a mine digs out, if this is a mine.
@@ -3606,6 +3612,13 @@ impl Building {
     /// upgraded (`Command::Upgrade`).
     pub fn jobs(&self) -> u8 {
         self.kind().jobs() * if self.upgraded { 2 } else { 1 }
+    }
+
+    /// A logistics center's own haulers' places: LOGISTICS_STAFF, twice that
+    /// upgraded, no more than the player allows (`staff`). Its temps' places
+    /// come on top (`Game::plan_logistics`).
+    pub fn hauler_places(&self) -> u8 {
+        (LOGISTICS_STAFF * if self.upgraded { 2 } else { 1 }).min(self.staff.unwrap_or(u8::MAX))
     }
 
     /// Redraws the building as it stands (after its storage slots changed).

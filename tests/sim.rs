@@ -3629,6 +3629,35 @@ fn a_hauler_is_staffed_first_and_keeps_its_haulers() {
     assert!(crew(&game, center) >= before, "kept on with nothing to carry");
 }
 
+/// A hauler upgraded for gold (owner, 2026-11-21) takes twice
+/// LOGISTICS_STAFF haulers of its own; and the most allowed there, set with
+/// - and + on its card as at any workplace, holds: those over it are let go.
+#[test]
+fn a_hauler_upgraded_takes_twice_the_haulers() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [140.0, 170.0, 200.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    while game.npcs.iter().filter(|n| n.adult(0)).count() < 4 * LOGISTICS_STAFF as usize {
+        game.add_settlers(2);
+    }
+    let crew = |game: &Game| game.npcs.iter().filter(|n| n.job == center).count();
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(crew(&game), LOGISTICS_STAFF as usize, "its own haulers");
+    game.coin = LOGISTICS_UPGRADE_GOLD + 5;
+    game.apply(Command::Upgrade(center)).unwrap();
+    assert_eq!(game.coin, 5, "paid for in gold");
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(crew(&game), 2 * LOGISTICS_STAFF as usize, "upgraded: twice the haulers");
+    game.apply(Command::Staff(center, Some(3))).unwrap();
+    run(&mut game, DAY_TICKS / 4);
+    assert_eq!(crew(&game), 3, "no more than the most allowed");
+}
+
 /// The center's haulers bring wood in from a yard far out all day - on foot
 /// with no carts, by hand cart, by horse cart, or both - each load by what
 /// there is: a hand cart taken off by a hauler gone to other work is fetched
