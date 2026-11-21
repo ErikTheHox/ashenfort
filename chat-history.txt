@@ -2697,6 +2697,19 @@ Answered:
 2026-11-21 18:53 UTC
 Change the text of the drain mill to use the word wet areas instead of marches.
 
+2026-11-21 18:55 UTC
+Redisng the work order, to be its own menu insted. make it up or down arrows to move the work orders
+
+2026-11-21 18:56 UTC
+Chagne so 5 can build a "Forster" rename the building in the menu to "forester" instead of woodcut. also make so that we sue the same string/key/variable to set the name for the building and in the menus so one change in the future changes all places.
+
+2026-11-21 19:07 UTC
+Answered:
+  Key 5: Just rename, keep L
+  Names: Yes, one name each (Recommended)
+  Open it: From the town screen (Recommended)
+  Arrows: Up/down buttons per row (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3046,6 +3059,7 @@ For the building that have "production" "logistics" "statistics" show them in on
 2026-11-21 08:15 UTC  PR #250: Hauler costs 50 wood; site card shows left of total
 2026-11-21 10:06 UTC  PR #252: Soldiers' loads before civil ones (in war before a starred site too); soldiers reach a spot built over
 2026-11-21 12:16 UTC  PR #254: Long check: soldiers fed and armed for 80 days (refill without a camp, garrisons keep their kit, soldiers eat before households, war workshops staffed first); flow fields 29% faster
+2026-11-21 18:59 UTC  PR #256: Drain mill texts: wet area instead of marsh
 2026-11-21 19:10 UTC  PR #257: Build locks: industry needs a forester; armory, arrow supply and pig farm need their makers
 2026-11-21 19:11 UTC  PR #259: Rain bands at the wind's pace in real time, a third as fast
 2026-11-21 19:22 UTC  PR #261: Workplace card: one page under headings instead of three tabs

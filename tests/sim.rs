@@ -1728,8 +1728,8 @@ fn buildings_are_locked_until_what_they_need_stands() {
     let mut game = bare_game(7);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     // The industry starts with a forester (owner, 2026-11-21).
-    assert_eq!(game.locked(Kind::Mine), Some("BUILD A FORESTER FIRST"));
-    assert_eq!(game.locked(Kind::Stable), Some("BUILD A FORESTER FIRST"));
+    assert_eq!(game.locked(Kind::Mine), Some("BUILD A FORESTER BEFORE A STONE MINE"));
+    assert_eq!(game.locked(Kind::Stable), Some("BUILD A FORESTER BEFORE A HORSE FARM"));
     game.place(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
     assert_eq!(game.locked(Kind::Mine), None);
     let stable = pose(Kind::Stable, 120.0, 380.0, 0.0, -1.0);
@@ -1745,6 +1745,8 @@ fn buildings_are_locked_until_what_they_need_stands() {
     assert_eq!(game.locked(Kind::Armory), Some("BUILD A WEAPONSMITH BEFORE AN ARMORY"));
     assert_eq!(game.locked(Kind::ArrowSupply), Some("BUILD AN ARROWSMITH BEFORE AN ARROW SUPPLY"));
     assert_eq!(game.locked(Kind::PigFarm), Some("BUILD A FARM BEFORE A PIG FARM"));
+    // The messages are made from the buildings' names (owner, 2026-11-21).
+    assert_eq!(game.locked(Kind::Tannery), Some("BUILD A HUNTER'S LODGE, A SHEEP FARM OR A PIG FARM BEFORE A TANNERY"));
     // Open kinds stay open.
     for k in [Kind::House, Kind::Farm, Kind::Forager, Kind::Woodcutter, Kind::HayCutter] {
         assert_eq!(game.locked(k), None, "{} is open", k.name());

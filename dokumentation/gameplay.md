@@ -1367,7 +1367,10 @@ food and stone the town wants already in store.
 
 A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
-its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
+its picture, its name and its key. The name is the building's one name, the same as on its card
+and in every message (since 2026-11-21, the owner: one change renames it everywhere; so "Forester",
+not "Woodcut", and "Stone mine", "Horse farm", "Bowmen's garrison" and so on), and the key is the one
+it is bound to in the settings. The list keeps clear of the minimap. Pointing at a building shows what it costs, who it houses or
 employs and what it makes, beside the list. After each building's name, how many of it stand, built or going up ("Smithy (2)").
 
 Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) opens a list at the left of where it is made: every building that made some this year, most first, with how much and how far and which way from the middle of the village (the kitchen gardens together as one row); a row clicked shows that building; `Esc` closes it.
