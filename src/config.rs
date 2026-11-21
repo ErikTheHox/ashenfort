@@ -963,12 +963,12 @@ pub const THREAT_RADIUS: f32 = 900.0;
 pub const COMPANY_RANK: usize = 10;
 pub const MUSTER_TICKS: u64 = 600;
 pub const COMPANY_PACE: f32 = 0.8;
-/// A war stable trains one troop at a time: up to RAIDERS_SIZE raiders, or
-/// up to GARRISON_SIZE cavalry or horse archers. Each rider needs a horse,
+/// A war stable trains one troop at a time - raiders, cavalry or horse
+/// archers - up to GARRISON_SIZE of them, as any garrison (owner,
+/// 2026-11-21; raiders were held to 10 before). Each rider needs a horse,
 /// brought to the stable, and goes RIDE_PACE times a soldier's pace while
 /// the horse is fed (a bale of hay, or grain, a day); horse and rider take
 /// RIDER_WOUNDS more blows; a cavalryman's lance strikes for CHARGE_HIT.
-pub const RAIDERS_SIZE: u32 = 10;
 pub const RIDE_PACE: f32 = 2.0;
 pub const RIDER_WOUNDS: u8 = 2;
 pub const CHARGE_HIT: u8 = 3;
@@ -1016,6 +1016,9 @@ pub const RAID_GROUP: u32 = 4;
 /// autumn.)
 pub const RAID_PEOPLE: u32 = 50;
 pub const RAID_GROWTH: f32 = 1.05;
+/// The first raid is FIRST_RAID times the size the rule gives (the owner,
+/// 2026-11-21: half as big again).
+pub const FIRST_RAID: f32 = 1.5;
 pub const RAID_DISTANCE: f32 = 1500.0;
 pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;

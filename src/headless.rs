@@ -207,10 +207,11 @@ pub fn run(args: &Args) {
             println!("under trees: {:.1}% of the map; dense forest: {:.1}% of the map", trees as f32 / total, dense as f32 * 100.0 / (blocks * blocks) as f32);
         }
         // The player's first war stable, raising a raiding party of
-        // RAIDERS_SIZE as soon as the opening grace days are over, in a
+        // ten (PARTY) as soon as the opening grace days are over, in a
         // town the villagers build themselves: how many riders by the end
         // of summer, and what held them back, day by day.
         "warstable" => {
+            const PARTY: u8 = 10;
             let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
             let (mut stable, mut hired) = (None::<u16>, false);
             // (To the end of summer, or `--ticks` on.)
@@ -229,8 +230,8 @@ pub fn run(args: &Args) {
                 if let Some(g) = stable.filter(|_| !hired)
                     && game.buildings[g as usize].as_ref().is_some_and(|b| b.built)
                 {
-                    hired = game.apply(crate::sim::Command::Hire(g, RAIDERS_SIZE as u8)).is_ok();
-                    println!("day {day:>2}: war stable built, a party of {RAIDERS_SIZE} raiders hired: {hired}");
+                    hired = game.apply(crate::sim::Command::Hire(g, PARTY)).is_ok();
+                    println!("day {day:>2}: war stable built, a party of {PARTY} raiders hired: {hired}");
                 }
                 let riders = game.soldiers.iter().filter(|s| s.arm == crate::sim::war::Arm::Raider).count();
                 if game.over.is_some() && !fallen {
