@@ -1337,7 +1337,9 @@ Moving a soldier is `Game::go_to`: along their path while they have one (a way o
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
 step - a detour (`Game::detour`, every five ticks, near or far): a small flow field to the place,
 followed from their cell or, if the field does not reach it (a kitchen garden, a gap between two
-houses: cells the way-finding counts as shut), from the nearest cell it does. `step_to` lets a
+houses: cells the way-finding counts as shut), from the nearest cell it does. A place on a shut
+cell (the spot before a camp fire pitched among houses) is made for from the nearest open cell to
+it (2026-11-21: a field from a shut cell went nowhere, and a company could not strike its camp). `step_to` lets a
 soldier only onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` -
 open ground, roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water -
 except that one stranded on a shut pixel may step off it. `Game::place_in` moves a place that

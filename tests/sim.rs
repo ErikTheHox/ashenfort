@@ -6304,7 +6304,16 @@ fn soldiers_are_not_lost_among_houses() {
     let mut jumps = Vec::new();
     for (to, name) in [((560.0, 520.0), "beyond the village"), ((395.0, 505.0), "in its midst"), ((250.0, 520.0), "back out")] {
         game.apply(Command::Move(spears, to)).unwrap();
-        for _ in 0..2_400 {
+        // (Soldiers' loads go first, so a camp pitched on the way is up by
+        // nightfall and the company turns in: it is woken by day and given
+        // time to take its places again.)
+        let mut awake = 0;
+        for t in 0.. {
+            if t >= 2_400 && awake >= 600 {
+                break;
+            }
+            awake = if game.soldiers.iter().any(|s| s.duty == Duty::Asleep) { 0 } else { awake + 1 };
+            assert!(t < 2_400 + DAY_TICKS, "{name}: the company never woke");
             game.tick();
             for s in game.soldiers.iter().filter(|s| s.visible()) {
                 if let Some(&(x, y)) = seen.get(&s.id)
