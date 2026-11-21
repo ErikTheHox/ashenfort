@@ -1848,6 +1848,8 @@ impl Game {
             made: [0; 2],
             made_days: [0; YEAR_DAYS as usize],
             made_at_dawn: 0,
+            cleared_days: [0; YEAR_DAYS as usize],
+            cleared_today: 0,
             burning: 0,
             quench: 0,
             fishing_at: (0.0, 0.0),
@@ -2932,6 +2934,7 @@ impl Game {
         for b in self.buildings.iter_mut().flatten() {
             b.made_days[yesterday as usize] = b.made[0].saturating_sub(b.made_at_dawn);
             b.made_at_dawn = b.made[0];
+            b.cleared_days[yesterday as usize] = std::mem::take(&mut b.cleared_today);
         }
         if day.is_multiple_of(YEAR_DAYS) {
             self.year_start = [self.born + self.arrived, self.deaths()];

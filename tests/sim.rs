@@ -4049,7 +4049,8 @@ fn households_keep_a_pantry() {
 
 /// A farm founded in the middle of spring sows at once - before its pen is
 /// fenced, and even with no wood in store for the posts - and harvests on
-/// time; and a farm in the forest sows its first spring, felling as it goes.
+/// time; and a farm in the forest sows its first spring, felling as it goes
+/// - the wood logged as the farm's, for its card.
 #[test]
 fn farms_sow_at_once() {
     let farm_at = |forest: bool| {
@@ -4095,6 +4096,11 @@ fn farms_sow_at_once() {
     run(&mut game, 3 * DAY_TICKS);
     let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
     assert!(s.crop < CATTLE && s.sown > FIELD_CAP / 2, "a farm in the forest sows its first spring ({} sown)", s.sown);
+    // (The trees it fells are logged as the farm's wood, day by day, for
+    // its card.)
+    let b = game.buildings[farm as usize].as_ref().unwrap();
+    let logged = (b.cleared_days.iter().sum::<u32>(), b.cleared_today);
+    assert!(logged.0 > 0 && logged.0 + logged.1 >= s.sown / CANOPY_PER_WOOD / 2, "the farm's wood logged: {logged:?} for {} sown", s.sown);
 }
 
 /// A new mine in the forest: its miners first fell the trees where the horse
