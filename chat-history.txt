@@ -2604,6 +2604,18 @@ When a garison hit camp, make a tent for every 2 people, circle tents around fir
 Answered:
   Fire layout: Honeycomb cluster (Recommended)
 
+2026-11-21 23:29 UTC
+When i build wall i want the complete path of the enemy not just the closest to the town hal.right now i get al ine that is like 10% of the world map, i want the red dot to go to to the edge of the word and to the town hall
+
+2026-11-21 23:29 UTC
+ohh the spawned so close!
+
+Answered:
+  Spawn: Edge, fast off-screen (Recommended)
+
+2026-11-21 23:29 UTC
+thats the issue to close spawn position
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -3290,3 +3302,4 @@ The war horse garison should also be able to hire 60 soldiers
 2026-11-21 23:19 UTC  PR #302: Camps: a tent for every two, rings round fires in a honeycomb, tents in the hollows
 2026-11-21 23:25 UTC  PR #303: The notice's X is a button, clear of the frame's corners
 2026-11-21 23:39 UTC  PR #306: A war stable houses 60 riders of any troop, raiders too
+2026-11-21 23:54 UTC  PR #308: The dead rise at the map's edge, and hurry while far and out of sight

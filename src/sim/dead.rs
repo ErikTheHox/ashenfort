@@ -162,7 +162,9 @@ impl Game {
             let (a, r) = (k as f32 * 2.4, r + 2.5 * (k as f32).sqrt());
             let id = game.next_skeleton;
             game.next_skeleton += 1;
-            let mut s = Skeleton::new(id, x + a.cos() * r, y + a.sin() * r, kind);
+            // (Never off the map, risen by its edge.)
+            let edge = game.world.size as f32 - 2.0;
+            let mut s = Skeleton::new(id, (x + a.cos() * r).clamp(2.0, edge), (y + a.sin() * r).clamp(2.0, edge), kind);
             s.look = (x, y);
             game.skeletons.push(s);
         };
@@ -325,14 +327,36 @@ impl Game {
     /// Where this raid comes from: the first RAIDS_EAST from the east, then
     /// from the south or the north until RAIDS_SIDES, then from any side -
     /// so the first defences can be planned: as far out as there is a way
-    /// in, up to RAID_DISTANCE from the town hall. Somewhere the town hall
-    /// can be walked to from.
+    /// in, from the edge of the map (owner, 2026-11-21; before, at most
+    /// RAID_DISTANCE from the town hall) - RAID_EDGE short of it - in. Far
+    /// out and out of sight they hurry (`step_skeleton`), so they come about
+    /// when they did. Somewhere the town hall can be walked to from.
     pub(super) fn find_raid_from(&self) -> Option<(f32, f32)> {
         let (cx, cy) = self.centre();
         // (Their own way: walls and moats are climbed, not gone round.)
         let far = self.dead_far.as_ref()?;
         let (toward, spread) = self.raid_bearing(self.raids_sent);
         let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && far.reaches(x, y) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
+        // How far out the map's edge lies that way, RAID_EDGE short of it.
+        let size = self.world.size as f32;
+        let edge = |(ux, uy): (f32, f32)| {
+            let reach = |c: f32, u: f32| if u > 0.0 { (size - RAID_EDGE - c) / u } else if u < 0.0 { (RAID_EDGE - c) / u } else { f32::MAX };
+            reach(cx, ux).min(reach(cy, uy)).max(0.0)
+        };
+        for f in [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3] {
+            for k in 0..24 {
+                let off = ((k + 1) / 2) as f32 * spread / 12.0 * if k % 2 == 0 { 1.0 } else { -1.0 };
+                let a = toward + off;
+                let u = (a.cos(), a.sin());
+                let r = edge(u) * f;
+                let (x, y) = (cx + u.0 * r, cy + u.1 * r);
+                // (Never nearer than the nearest they rose before.)
+                if r >= 0.15 * RAID_DISTANCE && open(x, y) {
+                    return Some((x, y));
+                }
+            }
+        }
+        // (No way in from far out: nearer, as before.)
         for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
             for k in 0..24 {
                 // Out from the middle of that side, then either side of it.
@@ -542,6 +566,33 @@ impl Game {
             self.shamble(s, to);
             return;
         }
+        // Far out and out of sight, on along the way DEAD_FAR_CELLS cells a
+        // tick - stopping short of a wall, a moat, a building, water or the
+        // town's reach, from where they go on as ever. (They rise at the
+        // map's edge since 2026-11-21; nobody sees them hurry, and they come
+        // about when they did, from RAID_DISTANCE.)
+        if self.far_off(s.x, s.y) {
+            let mut at = (cx, cy);
+            if let Some(far) = self.dead_far.as_ref() {
+                for _ in 0..DEAD_FAR_CELLS {
+                    let d = far.dir_at(at.0, at.1);
+                    if d == DIR_GOAL || d == DIR_NONE {
+                        break;
+                    }
+                    let next = (at.0 + DIRS[d as usize].0, at.1 + DIRS[d as usize].1);
+                    let (nx, ny) = (next.0 as f32 * c + c / 2.0, next.1 as f32 * c + c / 2.0);
+                    if !self.world.inside(nx as i32, ny as i32) || self.barred(s.kind, nx, ny) || self.climb_pace(nx, ny) < 1.0 || self.building_beside(nx, ny, giant).is_some() || !self.far_off(nx, ny) {
+                        break;
+                    }
+                    at = next;
+                }
+            }
+            if at != (cx, cy) {
+                let to = (at.0 as f32 * c + c / 2.0, at.1 as f32 * c + c / 2.0);
+                (s.look, s.x, s.y) = ((2.0 * to.0 - s.x, 2.0 * to.1 - s.y), to.0, to.1);
+                return;
+            }
+        }
         let (dx, dy) = DIRS[dir as usize];
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
         // The way leads through gates; the dead stop at them, and strike.
@@ -672,6 +723,16 @@ impl Game {
             DeadKind::Bloated => BLOATED_SPEED,
         };
         walk * self.climb_pace(s.x, s.y)
+    }
+
+    /// Far from the town and out of sight: beyond RAID_DISTANCE of the town
+    /// hall - where the dead rose before 2026-11-21, so all that came after
+    /// is as it was - and not on the screen (`Game::view`, while the game
+    /// is played: in a test or a headless run nothing is seen).
+    fn far_off(&self, x: f32, y: f32) -> bool {
+        let (cx, cy) = self.centre();
+        let seen = self.lod && self.view.as_ref().is_some_and(|v| x >= v.x0 && x <= v.x1 && y >= v.y0 && y <= v.y1);
+        (x - cx).hypot(y - cy) > RAID_DISTANCE && !seen
     }
 
     /// Can one of the dead not step here: into a building - or, for a giant
