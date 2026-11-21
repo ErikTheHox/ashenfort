@@ -416,6 +416,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 182. Iron ore takes whole squares of a yard: beside a little hay, a small yard's ore has the one square left (`iron_ore_takes_whole_squares_of_a_yard`).
 183. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
 184. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
+185. The goods table's production and consumption are what came in and was used a day over the last four days, the arrows the latest two against the two before (`Game::flow_per_day`).
 
 ## Measured performance
 
