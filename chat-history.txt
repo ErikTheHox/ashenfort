@@ -2895,6 +2895,12 @@ Answered:
 2026-11-22 00:00 UTC
 Make sure when a garison set camp it is never inside a pen of an animal farm like sheep/horses/pogs
 
+2026-11-22 00:30 UTC
+Make teh line where the trader sell seeds special, at the top, then a line to split with the rest of resources. also figure out why the trader does not set camp in the trader circle place that i built
+
+2026-11-22 00:50 UTC
+also add a button to dismiss the trader, you are done with the trade
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC

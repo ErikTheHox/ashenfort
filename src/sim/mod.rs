@@ -144,6 +144,9 @@ pub enum Command {
     /// carried to it), what it buys of its goods and of its rarer things
     /// (`trader::RARES`, by place) - see `trader::Deal`.
     Deal(Vec<(Cargo, u32)>, Vec<(Cargo, u32)>, Vec<(u8, u32)>),
+    /// The trader sent off: done trading, it packs up and leaves - now by
+    /// day, at first light by night. Not while a deal is under way.
+    SendTraderOff,
     /// A wall or a moat from one point to another, bent through a third
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
@@ -1748,6 +1751,19 @@ impl Game {
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
             Command::Deal(sell, buy, rare) => self.strike_deal(&sell, &buy, &rare),
+            Command::SendTraderOff => {
+                if self.deal.as_ref().is_some_and(|d| d.open()) {
+                    return Err("A DEAL IS UNDER WAY - THE TRADER WAITS FOR IT");
+                }
+                let tick = self.clock.tick;
+                match self.caravan.as_mut().filter(|c| c.camped() && !c.going) {
+                    Some(c) => {
+                        c.leaves = c.leaves.min(tick);
+                        Ok(())
+                    }
+                    None => Err("NO TRADER CAMPED HERE"),
+                }
+            }
             Command::Hire(garrison, size) => self.hire(garrison, size).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),

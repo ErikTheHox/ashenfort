@@ -98,7 +98,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | The gear, top right | The game menu (as `Esc`) |
 | A notice under the top bar | When the dead set out ("THE DEAD HAVE COME - FROM THE NORTH-EAST") and when a trader camps: in the middle of the screen, as wide as a top-bar plaque and three times as tall, kept till dismissed. Its `X` dismisses it; a click elsewhere on it takes the camera there. At most four show |
 | Click the available workers in the top bar | The town screen with its work order, or closes it (since 2026-11-21) |
-| Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+`; under them what the deal comes to and ACCEPT / CLEAR. `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
+| Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+` (any seed first in Buy, in gold, ruled off); under them what the deal comes to and ACCEPT / CLEAR / SEND THE TRADER OFF (it leaves now by day, at first light by night; grey while a deal is under way). `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
 | Click PRIORITY on a workplace's pinned card | Puts it first: filled before every trade, always full; again: back in the work order (since 2026-11-21) |
@@ -419,6 +419,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 185. A carpenter's order is made one of each ordered good in turn, each order counting down, and then it goes back to what the town wants (`a_carpenter_makes_its_order_then_goes_back_to_the_town`).
 186. The goods table's production and consumption are what came in and was used a day over the last four days, the arrows the latest two against the two before (`Game::flow_per_day`).
 187. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the pen and no piece in it (`a_camp_is_never_in_an_animal_pen`).
+188. A trading post off the trader's road, no straight drive to its gate, is still its ground: it drives into town and on to the gate, camps in the ring and leaves again (`a_trader_drives_through_town_to_a_post_off_its_road`).
+189. The trader can be sent off: not before it has come; camped, it packs up within the day, well before its time (`the_trader_can_be_sent_off`).
 
 ## Measured performance
 
