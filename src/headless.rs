@@ -2414,12 +2414,7 @@ fn ui_shots(game: Game, args: &Args) {
         }
         session.pinned = Some(mill);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop");
-        // Its other tabs, and the most allowed set to one.
-        for (tab, name) in [(1, "card_workshop_logistics"), (2, "card_workshop_stats")] {
-            session.card_tab = tab;
-            snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
-        }
-        session.card_tab = 0;
+        // The most allowed set to one.
         let _ = session.game.apply(crate::sim::Command::Staff(mill, Some(1)));
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop_staff");
         let _ = session.game.apply(crate::sim::Command::Staff(mill, None));

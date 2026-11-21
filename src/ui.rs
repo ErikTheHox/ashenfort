@@ -698,7 +698,7 @@ pub struct Session {
     /// Q or E held: which way, and for how long (seconds).
     turn_held: Option<(f32, f32)>,
     /// A pinned store's card on its logistics tab (else its storage tab).
-    /// The pinned card's open tab (`card::STORE_TABS`, `card::WORK_TABS`),
+    /// The pinned card's open tab (`card::STORE_TABS`),
     /// and the building it was opened on - another pinned opens at the first.
     pub card_tab: usize,
     card_tab_of: Option<u16>,

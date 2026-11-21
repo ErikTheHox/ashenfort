@@ -876,11 +876,11 @@ goods stand in groups under their names, as Whisker Wood's warehouse (2026-11-20
 eaten), RAW MATERIALS (wood, stone, clay, hemp, hops, barley, grain, hides, wool, hay, water), ORES
 AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
 
-A workplace's card, pinned, has three tabs (2026-11-20): PRODUCTION - its workers with a - and a
-+, what it makes as the band and ring, its pen, problems, and what it makes (a product clicked is
-switched off or on); LOGISTICS - everything it has in stock and its supplies, with problems;
-STATISTICS - what it made yesterday and over the past year, how many the town plan wants there,
-and the most the player allows. **The - and +** set the most who may work there (down to none,
+A workplace's card, pinned, is one page under headings (tabs until 2026-11-21, the owner's):
+PRODUCTION - its workers with a - and a +, what it makes as the band and ring, its pen and
+problems; STATISTICS - what it made yesterday and over the past year, how many the town plan
+wants there, and the most the player allows; then its goods: MAKES (a product clicked is switched
+off or on) and LOGISTICS - everything else it has in stock and its supplies. **The - and +** set the most who may work there (down to none,
 up to all its places): those over it are let go, and the town plan fills no more than that; the
 figure shows gold while set, and + back up to all its places hands the building back to the plan;
 with Ctrl or Shift held, - goes straight to none and + to all.
