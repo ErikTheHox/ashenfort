@@ -441,6 +441,9 @@ pub struct Game {
     pub arrived: u32,
     pub born: u32,
     pub starved: u32,
+    /// Of those starved, the soldiers.
+    #[serde(default)]
+    pub soldiers_starved: u32,
     pub frozen: u32,
     pub died_old: u32,
     /// The day the town hall was marked.
@@ -691,6 +694,7 @@ impl Game {
             arrived: 0,
             born: 0,
             starved: 0,
+            soldiers_starved: 0,
             frozen: 0,
             died_old: 0,
             founded: 0,
@@ -1457,7 +1461,7 @@ impl Game {
                 let arrows = if self.iron > 0 && !iron_kit { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
                 let ballistas = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32;
-                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
+                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
             _ => Vec::new(),

@@ -16,8 +16,8 @@ impl Game {
     /// A stand-in for the player's defence, for the headless scenarios that
     /// leave everything to the villagers: as the villagers once did, raise a
     /// spearmen's and a bowmen's garrison by the stores from GARRISON_PEOPLE,
-    /// a swordsmen's from SWORDSMEN_PEOPLE, and hire in each a company of a
-    /// sixth of the villagers, on guard where it meets. The game itself
+    /// a swordsmen's from SWORDSMEN_PEOPLE, and hire in them companies of a
+    /// third of the villagers in all, on guard where they meet. The game itself
     /// never does this: garrisons and companies are the player's.
     pub fn stand_in_defence(&mut self) {
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
@@ -34,9 +34,13 @@ impl Game {
                 return;
             }
         }
-        // A company in each garrison, of a sixth of the people (in fives),
-        // raised further as the village grows.
-        let size = ((pop / 6).min(GARRISON_SIZE as usize) / HIRE_STEP as usize * HIRE_STEP as usize) as u8;
+        // A company in each garrison, a third of the people in all (in
+        // fives), raised further as the village grows. (A sixth in each:
+        // with three garrisons filled, half the town were soldiers and its
+        // farms went untended - in a long game 60 soldiers to 66 grown-ups
+        // starved together; 2026-11-21.)
+        let garrisons = self.buildings.iter().flatten().filter(|b| b.built && super::war::is_garrison(b.kind())).count().max(1);
+        let size = ((pop / 3 / garrisons).min(GARRISON_SIZE as usize) / HIRE_STEP as usize * HIRE_STEP as usize) as u8;
         for g in 0..self.buildings.len() as u16 {
             if size == 0 || !self.buildings[g as usize].as_ref().is_some_and(|b| b.built && super::war::is_garrison(b.kind())) {
                 continue;

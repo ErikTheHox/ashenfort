@@ -237,7 +237,22 @@ impl Game {
             }
         }
         let (lists, wanted, demand) = self.plan_demand();
-        let got = share_out(demand, self.plan, self.free_hands());
+        // In war the war workshops' places are filled first, the rest shared
+        // by the plan (the owner, 2026-11-21: soldiers before civil things,
+        // in war all the more - five arrowsmiths stood empty for days while
+        // the bowmen's quivers ran dry).
+        let hands = self.free_hands();
+        let war = Group::War as usize;
+        let got = if self.at_war() {
+            let first = demand[war].min(hands);
+            let mut rest = demand;
+            rest[war] = 0;
+            let mut got = share_out(rest, self.plan, hands - first);
+            got[war] = first;
+            got
+        } else {
+            share_out(demand, self.plan, hands)
+        };
         // Each industry's places scaled to what its group gets, shared among
         // its buildings in proportion to their places, the rest to the first.
         for (k, list) in lists.iter().enumerate() {

@@ -808,6 +808,11 @@ pub const ARMOUR_AFTER_WEAPONS: u32 = 10;
 /// carries up to ARROWS_CARRIED arrows.
 pub const GARRISON_SIZE: u32 = 60;
 pub const ARROWS_CARRIED: u32 = 60;
+/// The arrowsmiths keep this many quivers' worth in store for every bowman
+/// (`Game::arm_wants`). (One: in a long game, with a raid every two days,
+/// the town ran out and a third of its bowmen stood with empty quivers;
+/// 2026-11-21.)
+pub const QUIVERS_IN_STORE: u32 = 3;
 /// Each garrison with room enlists a grown villager every RECRUIT_TICKS,
 /// while its kit is in store - never more than one in SOLDIER_SHARE of the
 /// grown people. A soldier costs no gold (since 2026-11-19: they eat, use up

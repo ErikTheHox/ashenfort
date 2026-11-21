@@ -605,7 +605,9 @@ impl Game {
             deep_snow: self.clock.snow() > 0.5,
             road: self.npcs.iter().filter(|m| m.party > 0 && matches!(m.state, State::Arrive | State::Leave) && self.far_from_town(m)).map(|m| (m.party, m.x, m.y)).collect(),
         };
-        self.pantry_spare = self.edible() > self.npcs.len() as u32 * PANTRY_DAYS;
+        // (The soldiers count too: they eat from the stores, and before
+        // households - 2026-11-21.)
+        self.pantry_spare = self.edible() > (self.npcs.len() + self.soldiers.len()) as u32 * PANTRY_DAYS;
         // By day, a spot chosen for a camp nobody came to is forgotten.
         if now.t >= now.wake && now.t < now.sleep - CAMP_LOOK {
             self.camps.retain(|c| c.people > 0);
