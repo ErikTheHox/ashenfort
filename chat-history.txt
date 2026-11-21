@@ -2589,6 +2589,12 @@ Answered:
 2026-11-21 21:25 UTC
 When a farm plants seeds first time, the ground needs to be cleared first, shopping down the tree before. we can log this in the farm building as a produced good. to show it is "producing" wood
 
+2026-11-21 21:57 UTC
+Make the mines produce in batches of 10 instead of 1. that will make the progress better to look at
+
+2026-11-21 21:57 UTC
+no do 5
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2936,6 +2942,12 @@ Answers: top section WORK; per day as the last 7 days' average; each product its
 2026-11-21 21:54 UTC
 Figure out why logistics are not using horse drawn carriages. and list how much "hauling" jobs are wanted across the town. this list of how much is wanted will indicate to the user if he needs to build more. Hauler should list workers like any other "producing" building. also make it "storage" "logistics" just headers. make the building upgradable to hire another 4 logistics personel for gold. Also make the brewer be able to make ale from honey(the end product can stay the same) to make it simple it is not different anyway.
 
+2026-11-21 22:13 UTC
+When hovering the resources menu in the top. rename "in store" to "available" and have 2 more columns "production" "consumption" these will be averages for the past 4 days. show if the numbers are trending up/down on average over 2 days
+
+2026-11-21 22:31 UTC
+Make the smelter also do batches of 5 isntead
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3204,3 +3216,6 @@ Figure out why logistics are not using horse drawn carriages. and list how much 
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
 2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
 2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
+2026-11-21 22:13 UTC  PR #288: Mines produce in batches of five
+2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
+2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five

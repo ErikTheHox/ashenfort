@@ -5177,7 +5177,8 @@ fn fields_go_on_past_a_path() {
 }
 
 /// A smelter makes iron ingots from iron ore, a unit of coal for each, the
-/// coal carried to it; with no coal it makes none.
+/// coal carried to it, in batches of SMELT_BATCH (owner, 2026-11-21); with
+/// no coal it makes none.
 #[test]
 fn a_smelter_makes_ingots_from_ore_and_coal() {
     let mut game = bare_game(43);
@@ -5196,6 +5197,7 @@ fn a_smelter_makes_ingots_from_ore_and_coal() {
     game.set_stock(Cargo::Coal, 40);
     run(&mut game, 2 * DAY_TICKS);
     assert!(made(&game) > 0, "with ore and coal the smelter makes ingots");
+    assert_eq!(made(&game) % SMELT_BATCH as u32, 0, "in whole batches: {}", made(&game));
     assert!(game.iron_ore < 40 && game.coal < 40, "from the ore and coal in store ({} ore, {} coal left)", game.iron_ore, game.coal);
     let _ = hall;
 }
@@ -5282,7 +5284,8 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
 }
 
 /// A mine's card ring tells the truth: with one miner, it comes round to
-/// full just as a unit is dug, and starts again (`Game::batch`).
+/// full just as a batch (MINE_BATCH units) comes up, and starts again
+/// (`Game::batch`); nothing comes up between batches.
 #[test]
 fn a_mines_ring_comes_round_as_it_digs() {
     let mut world = World::blank(512);
@@ -5304,17 +5307,19 @@ fn a_mines_ring_comes_round_as_it_digs() {
     game.set_stock(Cargo::Food, 100_000);
     let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
     let ring = |game: &Game| game.batch(mine).and_then(|(_, p)| p);
-    let mut dug = 0;
+    let mut batches = 0;
     for _ in 0..2 * DAY_TICKS {
         let (before, ring_before) = (made(&game), ring(&game));
         game.tick();
-        if made(&game) == before + 1 {
-            dug += 1;
+        let up = made(&game) - before;
+        assert!(up == 0 || up == MINE_BATCH as u32, "a whole batch at a time: {up}");
+        if up > 0 {
+            batches += 1;
             let (b, a) = (ring_before.unwrap_or(0.0), ring(&game).unwrap_or(0.0));
-            assert!(b >= 0.95 && a <= 0.05, "a unit dug as the ring came round: {b} before, {a} after");
+            assert!(b >= 0.95 && a <= 0.05, "a batch up as the ring came round: {b} before, {a} after");
         }
     }
-    assert!(dug >= 3, "the miner dug {dug}");
+    assert!(batches >= 2, "the miner dug {batches} batches");
 }
 
 /// A mine with no store near gets a small yard close by; and a workplace far
@@ -8415,4 +8420,28 @@ fn a_woodcutters_wood_a_day_is_its_past_weeks() {
     let week: u32 = (1..=7).map(|k| b.made_days[((day + YEAR_DAYS - k) % YEAR_DAYS) as usize]).sum();
     assert!(week > 0, "the woodcutter felled trees");
     assert!((b.per_day(Cargo::Wood) * 7.0 - week as f32).abs() < 0.01, "wood a day {} against {week} over the week", b.per_day(Cargo::Wood));
+}
+
+/// The goods table's production and consumption (owner, 2026-11-21): what
+/// came in and was used a day over the last FLOW_DAYS days, and which way
+/// it goes - the latest half of those days against the half before.
+#[test]
+fn goods_flow_a_day_and_its_trend() {
+    let mut game = bare_game(3);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, (FLOW_DAYS as u32 + 2) * DAY_TICKS);
+    assert_eq!(game.flow_days.len(), FLOW_DAYS, "only the last days kept");
+    let eaten: u32 = game.flow_days.iter().map(|d| d[Cargo::Food as usize][1]).sum();
+    assert!(eaten > 0, "food eaten");
+    assert_eq!(game.flow_per_day(Cargo::Food, 1).0, eaten as f32 / FLOW_DAYS as f32);
+    // Latest first: more of late is up, less is down, the same level.
+    let days = |v: [u32; 4]| v.iter().map(|&n| { let mut d = vec![[0; 2]; GOODS]; d[Cargo::Wood as usize][0] = n; d }).collect::<Vec<_>>();
+    game.flow_days = days([6, 6, 2, 2]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0), (4.0, 1));
+    game.flow_days = days([1, 1, 3, 3]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, -1);
+    game.flow_days = days([2, 2, 2, 2]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, 0);
 }

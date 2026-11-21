@@ -1472,7 +1472,8 @@ gold studs; `Tone::Lit` brighter and ringed in gold, `Pressed` darker with its b
 recess: fields, bars' grooves, a producer's recipe band - filled from `Game::batch`, which gives a
 workshop's, a mine's or a charcoal kiln's recipe at the place's own pace and its ring as the
 furthest worker's `work` counter over their own period, sharing `shop_ticks` and `dig_ticks` with
-`process` and `dig` so the ring comes round as a unit is made), and the widgets: `slider`, `toggle`,
+`process` and `dig` so the ring comes round as a unit is made - a mine's over its batch, the units
+dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE_BATCH a ring), and the widgets: `slider`, `toggle`,
 `checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
 `warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
@@ -1653,3 +1654,12 @@ waits at a maker with no room, and founds the store kind that holds the most of 
 makers (`afford` keeps it to one site of a kind at a time). And a building placed where people
 are camped (`State::Camp`) moves them off its footprint without breaking their camp: a tent
 pitched in the trader's ring had sent its people on before their ground was cleared.
+
+## Goods flow over days (2026-11-21)
+
+`Game::flow` counts what comes into the stores and what is used, per good, today; at dawn it
+becomes `flow_yesterday` and is pushed onto `Game::flow_days` (the latest first, `FLOW_DAYS`
+kept). `Game::flow_per_day(cargo, k)` gives the average a day (k 0: in, 1: used) and the trend:
+the latest half of those days against the half before. The top bar's goods table
+(`Session::draw_goods_table`) shows both as PRODUCTION and CONSUMPTION, the trend as an arrow
+(`draw_trend`).

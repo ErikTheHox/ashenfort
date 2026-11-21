@@ -3365,6 +3365,9 @@ pub struct Building {
     /// What a mine has dug, a mill ground or a bakery baked and nobody has
     /// carried away yet; and what a mill or bakery has been brought to work on.
     pub stored: u8,
+    /// A mine's units dug toward its next batch (MINE_BATCH), not yet up
+    /// in its yard.
+    pub dug: u8,
     pub input: u8,
     /// How far it is to open water, up to WATER_SEARCH: what a farm's fields
     /// and a mill's wheel depend on.
