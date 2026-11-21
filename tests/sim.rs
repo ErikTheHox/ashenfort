@@ -8492,6 +8492,7 @@ fn a_smith_makes_its_order() {
     assert_eq!((orders(&game, smith), orders(&game, fletcher)), ([0; 4], [0; 4]), "both orders made");
     let made = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().made_week.iter().find(|(g, _)| *g == c).map_or(0, |(_, d)| d.iter().sum::<u32>());
     assert!(made(smith, Cargo::Spears) >= 2 && made(smith, Cargo::Shields) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
+}
 
 /// A trading post off the trader's road - no straight drive from it to the
 /// gate - is still its ground (the owner, 2026-11-21: the trader camped by
