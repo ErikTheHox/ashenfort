@@ -461,7 +461,7 @@ impl Audio {
 /// How many villagers are seen gathered: out and about on screen within
 /// CROWD_REACH of a market, a tavern or the town hall.
 pub fn crowd_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize {
-    let spots: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Market | Kind::Tavern | Kind::TownHall)).map(|b| (b.pose.x, b.pose.y)).collect();
+    let spots: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::TownHall)).map(|b| (b.pose.x, b.pose.y)).collect();
     if spots.is_empty() {
         return 0;
     }

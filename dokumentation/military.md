@@ -119,7 +119,9 @@ other castle-building games; the rules are our own.
     - **Where:** behind its line, 40 to 90 px back and up to 45 degrees to either side (on a wall,
       on its inside). Of the places where it fits - off buildings, water, rock and old roads - the
       one with the fewest trees on and round it wins, then the nearest: a clearing near by beats
-      the middle of a wood.
+      the middle of a wood. Never in an animal farm's pen (since
+      2026-11-21): no tent, fire or pen of its own inside a horse, sheep or pig farm's pen, and its
+      fence ring clear of every one, the farm built or still a site.
     - **What:** a tent for every 2 soldiers (every 4 before 2026-11-21). The fires stand in a
       honeycomb 54 px apart, a ring of up to 6 tents round each, 19 px out and facing it (far
       enough that no tent's door lies on the fire), and in each hollow amid three rings a tent

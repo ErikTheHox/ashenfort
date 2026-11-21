@@ -108,6 +108,21 @@ pub struct Camp {
 
 /// What a carpenter's makes, in the order its card lists them.
 pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts];
+/// What a weaponsmith's and an arrowsmith's make, in that order.
+pub const WEAPONRY: [Cargo; 4] = [Cargo::Spears, Cargo::Shields, Cargo::Swords, Cargo::Mail];
+pub const FLETCHING: [Cargo; 4] = [Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
+
+/// What can be ordered at a building, in the order its card lists them
+/// (`Building::orders` by the same places): a carpenter's, a weaponsmith's
+/// and an arrowsmith's goods (owner, 2026-11-21).
+pub fn order_goods(kind: Kind) -> &'static [Cargo] {
+    match kind {
+        Kind::Carpenter => &CARPENTRY,
+        Kind::Weaponsmith => &WEAPONRY,
+        Kind::Arrowsmith => &FLETCHING,
+        _ => &[],
+    }
+}
 
 pub enum Command {
     Place(Pose),
@@ -144,6 +159,9 @@ pub enum Command {
     /// carried to it), what it buys of its goods and of its rarer things
     /// (`trader::RARES`, by place) - see `trader::Deal`.
     Deal(Vec<(Cargo, u32)>, Vec<(Cargo, u32)>, Vec<(u8, u32)>),
+    /// The trader sent off: done trading, it packs up and leaves - now by
+    /// day, at first light by night. Not while a deal is under way.
+    SendTraderOff,
     /// A wall or a moat from one point to another, bent through a third
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
@@ -929,7 +947,7 @@ impl Game {
             if b.kind().is_store() {
                 self.stores.push(i as u16);
             }
-            if b.kind() == Kind::Tavern {
+            if b.kind().is_inn() {
                 self.taverns.push(i as u16);
             }
             if b.kind() == Kind::Well {
@@ -939,7 +957,7 @@ impl Game {
                 self.graveyards.push((i as u16, b.door_px()));
             }
             let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista);
-            if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
+            if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
@@ -949,7 +967,7 @@ impl Game {
             // Taverns twice over: that is where the trouble is.
             match b.kind() {
                 Kind::Tavern => self.night_beat.extend([i as u16, i as u16]),
-                Kind::FirePit => self.night_beat.push(i as u16),
+                Kind::FirePit | Kind::Alehouse => self.night_beat.push(i as u16),
                 _ => {}
             }
             if b.kind() == Kind::Market {
@@ -1402,12 +1420,37 @@ impl Game {
     /// in turn (after what it made last) while the stores have room for it;
     /// with nothing ordered, what the town wants (`carpentry_but`).
     pub fn carpentry_at(&self, b: &building::Building) -> Option<Cargo> {
-        let after = CARPENTRY.iter().position(|&c| c == b.making).map_or(0, |k| k + 1);
-        (0..CARPENTRY.len())
-            .map(|k| (after + k) % CARPENTRY.len())
-            .find(|&k| b.orders[k] > 0 && self.stock(CARPENTRY[k]) < self.capacity(CARPENTRY[k]))
-            .map(|k| CARPENTRY[k])
-            .or_else(|| self.carpentry_but(b.off))
+        self.ordered_next(b).or_else(|| self.carpentry_but(b.off))
+    }
+
+    /// What a weaponsmith's or arrowsmith's `b` makes next: as a carpenter's,
+    /// what the player ordered first (`ordered_next`), else what the
+    /// garrisons want (`armament_but`).
+    pub fn smithing_at(&self, b: &building::Building) -> Option<Cargo> {
+        self.ordered_next(b).or_else(|| self.armament_but(b.kind(), b.off))
+    }
+
+    /// Of what the player ordered at `b` (`Building::orders`), the one made
+    /// next: one of each in turn, after what it made last, while the stores
+    /// have room for it - and, at a smith's, the metal is there for it.
+    pub fn ordered_next(&self, b: &building::Building) -> Option<Cargo> {
+        let goods = order_goods(b.kind());
+        let after = goods.iter().position(|&c| c == b.making).map_or(0, |k| k + 1);
+        (0..goods.len())
+            .map(|k| (after + k) % goods.len())
+            .find(|&k| b.orders[k] > 0 && self.stock(goods[k]) < self.capacity(goods[k]) && self.metal_for(b, goods[k]))
+            .map(|k| goods[k])
+    }
+
+    /// Whether the iron (and coal) for one of `c` can be had at smith's `b`:
+    /// carried there, or in the stores.
+    fn metal_for(&self, b: &building::Building, c: Cargo) -> bool {
+        let has = |m: Cargo, k: u32| b.goods[m as usize] + self.stock(m) >= k;
+        match c {
+            Cargo::Spears | Cargo::Arrows | Cargo::Bolts => has(Cargo::Iron, 1),
+            Cargo::Mail | Cargo::Swords => has(Cargo::Iron, 2) && has(Cargo::Coal, 1),
+            _ => true,
+        }
     }
 
     /// As `carpentry`, leaving out the goods switched off (`Building::off`).
@@ -1713,7 +1756,7 @@ impl Game {
             }
             Command::MakeOrder(i, cargo, n) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
-                let k = CARPENTRY.iter().position(|&c| c == cargo).filter(|_| b.kind() == Kind::Carpenter).ok_or("NOT MADE HERE")?;
+                let k = order_goods(b.kind()).iter().position(|&c| c == cargo).ok_or("NOT MADE HERE")?;
                 b.orders[k] = n;
                 Ok(())
             }
@@ -1748,6 +1791,19 @@ impl Game {
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
             Command::Deal(sell, buy, rare) => self.strike_deal(&sell, &buy, &rare),
+            Command::SendTraderOff => {
+                if self.deal.as_ref().is_some_and(|d| d.open()) {
+                    return Err("A DEAL IS UNDER WAY - THE TRADER WAITS FOR IT");
+                }
+                let tick = self.clock.tick;
+                match self.caravan.as_mut().filter(|c| c.camped() && !c.going) {
+                    Some(c) => {
+                        c.leaves = c.leaves.min(tick);
+                        Ok(())
+                    }
+                    None => Err("NO TRADER CAMPED HERE"),
+                }
+            }
             Command::Hire(garrison, size) => self.hire(garrison, size).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
@@ -1937,8 +1993,9 @@ impl Game {
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: if pose.kind == Kind::Leatherworker { Cargo::LeatherArmour } else { Cargo::Barrels },
             pantry_due: 0,
+            inn: NONE,
             off: 0,
-            orders: [0; 3],
+            orders: [0; 4],
             staff: None,
             first: false,
             kiln: 0,
@@ -3026,7 +3083,7 @@ impl Game {
         npcs.retain_mut(|n| {
             let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref());
             // The homeless who spent the night in the hall, a tavern or a tent were warm.
-            let sheltered = home.is_none() && (n.state == State::Tent || self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern)));
+            let sheltered = home.is_none() && (n.state == State::Tent || self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern | Kind::Alehouse)));
             if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
             } else if !n.on_the_way() && !n.guest {

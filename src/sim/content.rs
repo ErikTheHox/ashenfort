@@ -139,6 +139,8 @@ impl Building {
 #[derive(Clone, Copy, Default)]
 struct Household {
     people: u32,
+    /// Its grown-ups who go to an inn of an evening (a third of them).
+    drinkers: usize,
     hungry: bool,
     bare: bool,
     ale: bool,
@@ -147,19 +149,43 @@ struct Household {
 impl Game {
     /// Once a day, each lived-in house's needs reckoned and its contentment
     /// moved CONTENT_STEP toward what they are worth: the share of its tier's
-    /// needs met, and TAVERN_CHEER more with a tavern within TAVERN_NEAR.
+    /// needs met, and TAVERN_CHEER more with an inn within TAVERN_WALK_SECS'
+    /// walk. Each house's drinkers are given the nearest inn in that reach
+    /// with seats left for them (`Building::inn`), the houses in turn.
     pub(super) fn tend_contentment(&mut self, day: u32) {
         let spring = self.clock.next_spring();
         let mut homes = vec![Household::default(); self.buildings.len()];
         for n in self.npcs.iter().filter(|n| n.home != NONE && !n.guest) {
             let Some(h) = homes.get_mut(n.home as usize) else { continue };
             h.people += 1;
+            h.drinkers += (n.adult(day) && n.id.is_multiple_of(3)) as usize;
             h.hungry |= n.hunger > 0;
             h.bare |= n.worn_out < spring;
             h.ale |= n.adult(day) && n.ale_day + 1 >= day && n.ale_day > 0;
         }
         let built = |kind: Kind| -> Vec<(f32, f32)> { self.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).collect() };
-        let (markets, pits, taverns) = (built(Kind::Market), built(Kind::FirePit), built(Kind::Tavern));
+        let (markets, pits) = (built(Kind::Market), built(Kind::FirePit));
+        // Which houses have an inn within a walk, and where their drinkers go.
+        let inns: Vec<(u16, usize)> = self.taverns.iter().filter_map(|&t| self.buildings[t as usize].as_ref().filter(|b| b.built).map(|b| (t, b.kind().seats().len()))).collect();
+        let mut seats: Vec<usize> = inns.iter().map(|i| i.1).collect();
+        let furthest = TAVERN_WALK_SECS * TICKS_PER_SEC as f32 * NPC_SPEED * ROAD_PACE;
+        let mut inn_of = vec![(false, NONE); self.buildings.len()];
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.built && b.kind().is_home() && homes[i].people > 0) else { continue };
+            let door = b.door_px();
+            let mut near: Vec<(f32, usize)> = inns
+                .iter()
+                .enumerate()
+                .filter(|&(_, &(t, _))| self.buildings[t as usize].as_ref().is_some_and(|inn| (inn.pose.x - door.0).hypot(inn.pose.y - door.1) <= furthest))
+                .filter_map(|(k, &(t, _))| self.walk_secs(door, t).filter(|&s| s <= TAVERN_WALK_SECS).map(|s| (s, k)))
+                .collect();
+            near.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let pick = near.iter().map(|&(_, k)| k).find(|&k| seats[k] > 0);
+            if let Some(k) = pick {
+                seats[k] = seats[k].saturating_sub(homes[i].drinkers);
+            }
+            inn_of[i] = (!near.is_empty(), pick.map_or(NONE, |k| inns[k].0));
+        }
         let near = |list: &[(f32, f32)], b: &Building, reach: f32| list.iter().any(|p| (p.0 - b.pose.x).powi(2) + (p.1 - b.pose.y).powi(2) <= reach * reach);
         let cold = HEAT_BY_SEASON[self.clock.season()] > 0;
         let season_start = (day - day % SEASON_DAYS) as i32;
@@ -187,7 +213,8 @@ impl Game {
                 HouseNeed::Safe => b.loss_day < season_start,
             };
             let flags = HouseNeed::ALL.map(met);
-            let tavern = near(&taverns, b, TAVERN_NEAR);
+            let tavern = inn_of[i].0;
+            b.inn = inn_of[i].1;
             let mut needs = HouseNeed::ALL.into_iter().zip(flags).filter(|&(_, m)| m).fold(0, |acc, (n, _)| acc | n.bit());
             if tavern {
                 needs |= TAVERN_BIT;

@@ -5387,26 +5387,72 @@ fn households_grow_happy_or_unhappy_by_their_needs() {
         assert_eq!(b.tier, 1, "every house starts under thatch");
     }
 
-    // Winter, no fuel - but food enough.
-    let mut game = bare_game(54);
-    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
-    let near = game.place_built(pose(Kind::House, 120.0, 140.0, 0.0, 1.0)).unwrap();
-    let far = game.place_built(pose(Kind::House, 400.0, 400.0, 0.0, -1.0)).unwrap();
-    game.place_built(pose(Kind::Tavern, 120.0, 220.0, 0.0, -1.0)).unwrap();
+    // Winter, no fuel - but food enough; the same two houses with a tavern
+    // a short walk away and without.
+    let winter = |tavern: bool| {
+        let mut game = bare_game(54);
+        game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+        let near = game.place_built(pose(Kind::House, 120.0, 140.0, 0.0, 1.0)).unwrap();
+        let far = game.place_built(pose(Kind::House, 400.0, 400.0, 0.0, -1.0)).unwrap();
+        if tavern {
+            game.place_built(pose(Kind::Tavern, 120.0, 220.0, 0.0, -1.0)).unwrap();
+        }
+        game.npcs.clear();
+        game.add_settlers(4);
+        game.set_stock(Cargo::Food, 2_000);
+        game.set_stock(Cargo::Wood, 0);
+        game.set_stock(Cargo::Water, 0);
+        game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+        run(&mut game, 3 * DAY_TICKS);
+        let (n, f) = (game.buildings[near as usize].as_ref().unwrap(), game.buildings[far as usize].as_ref().unwrap());
+        assert!(n.residents > 0 && f.residents > 0, "both lived in");
+        assert!(!f.need_met(HouseNeed::Warmth) && f.need_met(HouseNeed::Food), "wants warmth (water is no need since 2026-11-20): {:?}", f.wants());
+        // (One unmet need of three, since water is none: content, no longer unhappy.)
+        assert!(Mood::of(f.content) != Mood::Happy, "without warmth: not happy ({})", f.content);
+        n.content
+    };
+    let (with, without) = (winter(true), winter(false));
+    assert!(with > without, "a tavern a walk away lifts a house ({with} against {without})");
+}
+
+/// An inn serves the houses within TAVERN_WALK_SECS' walk of it, along the
+/// way there (`Game::walk_secs`), not those beyond; their drinkers go to it
+/// of an evening - an alehouse, here, which lodges at most four travellers.
+#[test]
+fn an_inn_serves_the_houses_a_walk_away() {
+    let mut game = Game::with_world(World::blank(1024), 68);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 300.0, 300.0, 0.0, 1.0)).unwrap();
+    let inn = game.place_built(pose(Kind::Alehouse, 300.0, 420.0, 0.0, -1.0)).unwrap();
+    let near: Vec<u16> = [230.0, 260.0, 340.0, 370.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 480.0, 0.0, -1.0)).unwrap()).collect();
+    let far = game.place_built(pose(Kind::House, 900.0, 900.0, 0.0, -1.0)).unwrap();
     game.npcs.clear();
-    game.add_settlers(4);
+    game.add_settlers(20);
     game.set_stock(Cargo::Food, 2_000);
-    game.set_stock(Cargo::Wood, 0);
-    game.set_stock(Cargo::Water, 0);
-    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
-    run(&mut game, 3 * DAY_TICKS);
-    let (n, f) = (game.buildings[near as usize].as_ref().unwrap(), game.buildings[far as usize].as_ref().unwrap());
-    assert!(n.residents > 0 && f.residents > 0, "both lived in");
-    assert!(!f.need_met(HouseNeed::Warmth) && f.need_met(HouseNeed::Food), "wants warmth (water is no need since 2026-11-20): {:?}", f.wants());
-    // (One unmet need of three, since water is none: content, no longer
-    // unhappy - and the tavern near by lifts the other house above it.)
-    assert!(Mood::of(f.content) != Mood::Happy, "without warmth: not happy ({})", f.content);
-    assert!(n.content > f.content, "the tavern near by lifts it ({} against {})", n.content, f.content);
+    game.set_stock(Cargo::Wood, 400);
+    game.set_stock(Cargo::Ale, 200);
+    run(&mut game, 2 * DAY_TICKS);
+    let b = |i: u16| game.buildings[i as usize].as_ref().unwrap();
+    let door = b(near[0]).door_px();
+    let secs = game.walk_secs(door, inn).expect("the alehouse's field reaches the house");
+    assert!(secs > 0.0 && secs < TAVERN_WALK_SECS, "a short walk: {secs} s");
+    assert!(game.walk_secs(b(far).door_px(), inn).is_none_or(|s| s > TAVERN_WALK_SECS), "the far house is more than a walk away");
+    for &h in &near {
+        if b(h).residents > 0 {
+            assert_eq!(b(h).inn, inn, "a house near by drinks at the alehouse");
+        }
+    }
+    assert!(b(far).residents > 0 && b(far).inn == NONE && b(far).needs & final_defense::sim::content::TAVERN_BIT == 0, "the far house is lived in, and has no inn");
+    // Of an evening, some are at the alehouse.
+    let mut seen = 0;
+    for _ in 0..DAY_TICKS / 20 {
+        run(&mut game, 20);
+        seen = seen.max(game.npcs.iter().filter(|n| !n.guest && n.at == inn).count());
+    }
+    assert!(seen > 0, "drinkers at the alehouse of an evening");
+    assert_eq!(Kind::Alehouse.inn_beds(), 4);
+    assert_eq!(Kind::Alehouse.seats().len() * 2, Kind::Tavern.seats().len(), "half the tavern's drinkers");
 }
 
 /// What contentment does: a happy household works faster than an unhappy
@@ -6169,18 +6215,18 @@ fn a_carpenter_makes_its_order_then_goes_back_to_the_town() {
     game.apply(Command::MakeOrder(carpenter, Cargo::HorseCarts, 1)).unwrap();
     assert!(game.apply(Command::MakeOrder(carpenter, Cargo::Spears, 1)).is_err(), "a carpenter's makes no spears");
     // (What is made, in order: each time an order counts down.)
-    let (mut made, mut was) = (Vec::new(), [0, 2, 1]);
+    let (mut made, mut was) = (Vec::new(), [0, 2, 1, 0]);
     for _ in 0..6 * DAY_TICKS {
         game.tick();
         let now = game.buildings[carpenter as usize].as_ref().unwrap().orders;
         made.extend((0..3).filter(|&k| now[k] < was[k]).map(|k| final_defense::sim::CARPENTRY[k]));
         was = now;
-        if now == [0; 3] {
+        if now == [0; 4] {
             break;
         }
     }
     let b = game.buildings[carpenter as usize].as_ref().unwrap();
-    assert_eq!(b.orders, [0; 3], "the order should be made: {made:?}");
+    assert_eq!(b.orders, [0; 4], "the order should be made: {made:?}");
     assert_eq!(made, vec![Cargo::Carts, Cargo::HorseCarts, Cargo::Carts], "one of each in turn");
     game.tick();
     assert_eq!(game.recipe_of(carpenter).map(|r| r.1), auto, "then back to what the town wants");
@@ -6962,6 +7008,29 @@ fn a_camp_goes_to_a_clearing_or_fells_its_trees() {
     }
     let lit = camp.built(Kind::CampFire).all(|f| game.buildings[f as usize].as_ref().unwrap().heat > 0);
     assert!(lit, "the fires lit with the wood felled");
+}
+
+/// A camp is never pitched in an animal farm's pen (the owner, 2026-11-21):
+/// with a sheep farm's pen just where the camp would go, the camp goes
+/// elsewhere, no piece in the pen and its ring clear of it.
+#[test]
+fn a_camp_is_never_in_an_animal_pen() {
+    let (mut game, _) = posted_company(92, |_| {});
+    to_midnight(&mut game);
+    let spot = game.war_camps.first().expect("a camp").centre;
+    let (mut game, _) = posted_company(92, |_| {});
+    // A sheep farm whose pen's middle is the camp's spot.
+    let probe = pose(Kind::SheepFarm, 0.0, 0.0, 0.0, 1.0);
+    let off = probe.pen().unwrap().0;
+    let farm = game.place_built(pose(Kind::SheepFarm, spot.0 - off.0, spot.1 - off.1, 0.0, 1.0)).expect("the farm stands");
+    let ((px, py), pr) = game.buildings[farm as usize].as_ref().unwrap().pose.pen().unwrap();
+    assert!((px - spot.0).hypot(py - spot.1) < 1.0, "the pen on the camp's spot");
+    to_midnight(&mut game);
+    let camp = game.war_camps.first().expect("a camp all the same");
+    assert!((camp.centre.0 - px).hypot(camp.centre.1 - py) >= camp.ring + pr, "its ring clear of the pen: {:?}", camp.centre);
+    for p in &camp.pieces {
+        p.pose.pixels(0.0, |x, y, _, _| assert!((x as f32 + 0.5 - px).hypot(y as f32 + 0.5 - py) > pr, "a {:?} in the pen", p.pose.kind));
+    }
 }
 
 /// A company in camp, moved, strikes its tents and puts out its fires
@@ -8398,4 +8467,91 @@ fn goods_flow_a_day_and_its_trend() {
     assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, -1);
     game.flow_days = days([2, 2, 2, 2]);
     assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, 0);
+}
+
+/// A weaponsmith's and an arrowsmith's take orders as a carpenter's does
+/// (owner, 2026-11-21): made whatever the garrisons want, one of each
+/// ordered good in turn, each counting down; a carpenter's good is not made
+/// there.
+#[test]
+fn a_smith_makes_its_order() {
+    let mut game = bare_game(68);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    let fletcher = game.place_built(pose(Kind::Arrowsmith, 340.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Iron, 40);
+    game.apply(Command::MakeOrder(smith, Cargo::Spears, 2)).unwrap();
+    game.apply(Command::MakeOrder(smith, Cargo::Shields, 1)).unwrap();
+    game.apply(Command::MakeOrder(fletcher, Cargo::Bows, 2)).unwrap();
+    assert!(game.apply(Command::MakeOrder(smith, Cargo::Barrels, 1)).is_err(), "a weaponsmith's makes no barrels");
+    let orders = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().orders;
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        if orders(&game, smith) == [0; 4] && orders(&game, fletcher) == [0; 4] {
+            break;
+        }
+    }
+    assert_eq!((orders(&game, smith), orders(&game, fletcher)), ([0; 4], [0; 4]), "both orders made");
+    let made = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().made_week.iter().find(|(g, _)| *g == c).map_or(0, |(_, d)| d.iter().sum::<u32>());
+    assert!(made(smith, Cargo::Spears) >= 2 && made(smith, Cargo::Shields) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
+}
+
+/// A trading post off the trader's road - no straight drive from it to the
+/// gate - is still its ground (the owner, 2026-11-21: the trader camped by
+/// its road far out, half the posts passed by): it drives into town and on
+/// by the way to the gate, camps in the ring, and leaves again.
+#[test]
+fn a_trader_drives_through_town_to_a_post_off_its_road() {
+    let mut game = Game::new(1024, 1);
+    final_defense::headless::build_village(&mut game, 512.0, 512.0);
+    // (East of the hall, the ring further east: the trader's road comes in
+    // from the west.)
+    let post = pose(Kind::TradingPost, 662.5, 512.5, 1.0, 0.0);
+    game.place_built(post).expect("room for the post");
+    let ring = post.post_ring();
+    game.trader_day = game.clock.day();
+    let (mut camped, mut gone) = (None, false);
+    for _ in 0..12 * DAY_TICKS {
+        game.tick();
+        match game.caravan.as_ref() {
+            Some(c) if c.camped() && camped.is_none() => camped = Some((c.centre.0 - ring.0).hypot(c.centre.1 - ring.1)),
+            None if camped.is_some() => {
+                gone = true;
+                break;
+            }
+            _ => {}
+        }
+    }
+    assert!(camped.is_some_and(|d| d < 1.0), "camped in the post's ring: {camped:?} px off");
+    assert!(gone, "and left again");
+}
+
+/// Done with the trade, the trader is sent off (the owner, 2026-11-21): it
+/// packs up and leaves well before its time - not before it has come, nor
+/// while a deal is under way.
+#[test]
+fn the_trader_can_be_sent_off() {
+    let mut game = Game::with_world(World::blank(2048), 29);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    assert!(game.apply(Command::SendTraderOff).is_err(), "no trader here yet");
+    game.trader_day = 0;
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        if game.caravan.as_ref().is_some_and(|c| c.camped()) {
+            break;
+        }
+    }
+    let leaves = game.caravan.as_ref().filter(|c| c.camped()).expect("the trader camped").leaves;
+    game.apply(Command::SendTraderOff).unwrap();
+    let sent = game.clock.tick;
+    while game.caravan.as_ref().is_some_and(|c| !c.going) && game.clock.tick < sent + DAY_TICKS as u64 {
+        game.tick();
+    }
+    assert!(game.caravan.as_ref().is_none_or(|c| c.going), "it packs up within the day");
+    assert!(game.clock.tick + DAY_TICKS as u64 <= leaves, "well before its time");
 }
