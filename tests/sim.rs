@@ -8493,3 +8493,60 @@ fn a_smith_makes_its_order() {
     let made = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().made_week.iter().find(|(g, _)| *g == c).map_or(0, |(_, d)| d.iter().sum::<u32>());
     assert!(made(smith, Cargo::Spears) >= 2 && made(smith, Cargo::Shields) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
 }
+
+/// A trading post off the trader's road - no straight drive from it to the
+/// gate - is still its ground (the owner, 2026-11-21: the trader camped by
+/// its road far out, half the posts passed by): it drives into town and on
+/// by the way to the gate, camps in the ring, and leaves again.
+#[test]
+fn a_trader_drives_through_town_to_a_post_off_its_road() {
+    let mut game = Game::new(1024, 1);
+    final_defense::headless::build_village(&mut game, 512.0, 512.0);
+    // (East of the hall, the ring further east: the trader's road comes in
+    // from the west.)
+    let post = pose(Kind::TradingPost, 662.5, 512.5, 1.0, 0.0);
+    game.place_built(post).expect("room for the post");
+    let ring = post.post_ring();
+    game.trader_day = game.clock.day();
+    let (mut camped, mut gone) = (None, false);
+    for _ in 0..12 * DAY_TICKS {
+        game.tick();
+        match game.caravan.as_ref() {
+            Some(c) if c.camped() && camped.is_none() => camped = Some((c.centre.0 - ring.0).hypot(c.centre.1 - ring.1)),
+            None if camped.is_some() => {
+                gone = true;
+                break;
+            }
+            _ => {}
+        }
+    }
+    assert!(camped.is_some_and(|d| d < 1.0), "camped in the post's ring: {camped:?} px off");
+    assert!(gone, "and left again");
+}
+
+/// Done with the trade, the trader is sent off (the owner, 2026-11-21): it
+/// packs up and leaves well before its time - not before it has come, nor
+/// while a deal is under way.
+#[test]
+fn the_trader_can_be_sent_off() {
+    let mut game = Game::with_world(World::blank(2048), 29);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    assert!(game.apply(Command::SendTraderOff).is_err(), "no trader here yet");
+    game.trader_day = 0;
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        if game.caravan.as_ref().is_some_and(|c| c.camped()) {
+            break;
+        }
+    }
+    let leaves = game.caravan.as_ref().filter(|c| c.camped()).expect("the trader camped").leaves;
+    game.apply(Command::SendTraderOff).unwrap();
+    let sent = game.clock.tick;
+    while game.caravan.as_ref().is_some_and(|c| !c.going) && game.clock.tick < sent + DAY_TICKS as u64 {
+        game.tick();
+    }
+    assert!(game.caravan.as_ref().is_none_or(|c| c.going), "it packs up within the day");
+    assert!(game.clock.tick + DAY_TICKS as u64 <= leaves, "well before its time");
+}

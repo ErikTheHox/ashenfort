@@ -311,8 +311,9 @@ impl Game {
             path.insert(0, gate);
             // Beside the trading post, if there is one with room by it; else
             // by its road.
-            let Some((k, centre)) = self.trading_post().and_then(|post| self.post_ground(&path, post, radius)).or_else(|| self.trader_ground(&path, radius)) else { continue };
+            let Some((k, centre, via)) = self.trading_post().and_then(|post| self.post_ground(&path, post, radius)).or_else(|| self.trader_ground(&path, radius).map(|(k, c)| (k, c, Vec::new()))) else { continue };
             path.truncate(k + 1);
+            path.extend(via);
             // (Into a trading post's ring by its gate.)
             if let Some(gate) = self.trading_post().and_then(|t| self.buildings[t as usize].as_ref()).map(|b| b.pose).filter(|p| p.post_ring() == centre).map(|p| p.post_gate()) {
                 path.push(gate);
@@ -396,7 +397,7 @@ impl Game {
     /// as there is room, out to POST_REACH further - that can be driven to
     /// straight from the nearest point of the road in: that point's place on
     /// the path, and the ring's middle.
-    fn post_ground(&self, path: &[(f32, f32)], post: u16, radius: f32) -> Option<(usize, (f32, f32))> {
+    fn post_ground(&self, path: &[(f32, f32)], post: u16, radius: f32) -> Option<(usize, (f32, f32), Vec<(f32, f32)>)> {
         let p = self.buildings[post as usize].as_ref()?.pose;
         // Its own ring first (since 2026-11-20): kept for the largest
         // caravan, so any caravan camps there, while it can be driven to -
@@ -408,7 +409,18 @@ impl Game {
         if radius <= POST_RING
             && let Some(k) = ks.into_iter().take(40).find(|&k| self.clear_walk(path[k], gate))
         {
-            return Some((k, ring));
+            return Some((k, ring, Vec::new()));
+        }
+        // No straight drive from its road to the gate (the owner, 2026-11-21:
+        // half the posts built were passed by, the caravan camping by its
+        // road far out): the whole road into town, then the way from the
+        // hall to the gate.
+        let mut via = Vec::new();
+        if radius <= POST_RING
+            && let Some(far) = self.far.as_ref().filter(|f| f.reaches(gate.0, gate.1))
+            && self.nav.route(far, gate, gate, true, 0x7AD4, 0.0, &mut via)
+        {
+            return Some((path.len() - 1, ring, via));
         }
         let near = p.kind.radius() + radius + CARAVAN_CLEAR + 2.0;
         let mut spots: Vec<(f32, (usize, (f32, f32)))> = (0..=(POST_REACH / 15.0) as usize)
@@ -423,7 +435,7 @@ impl Game {
             })
             .collect();
         spots.sort_by(|a, b| a.0.total_cmp(&b.0));
-        spots.first().map(|s| s.1)
+        spots.first().map(|&(_, (k, at))| (k, at, Vec::new()))
     }
 
     /// Crown pixels within `r` of `at`, counted every third pixel.
