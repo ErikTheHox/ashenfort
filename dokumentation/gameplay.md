@@ -737,7 +737,13 @@ Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, whe
 bread, meat - all of them food - and honey (for the brewery; no longer eaten since 2026-11-19, and
 milk is no more), wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
 tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver), coats (leather lined with wool, from the leatherworker), clay (dug at a clay pit by water), roof tiles (fired from clay at the tile kiln) and pottery (from the potter). The top bar shows all the food as one number; pointing at it lists each
-kind. Whoever brings food in eats of it first; the rest is for the others. People eat meat first, then fish, then bread, then food, potatoes, grain and flour (as porridge). Hides go to the tannery, and its leather to the
+kind. Beside the number, in brackets, and under the list: **how many days the food lasts** at
+winter's rate, against the days till spring (since 2026-11-21; red if it runs out before). It
+counts the stores, the markets and the houses' pantries; a meal a day for everyone, for every
+soldier fed from the stores (not the trader's mercenaries) and the pigs' feed; less what the
+hunters, fishers, foragers and pig farms made a day on the winter days already gone by - nothing
+before the first winter, the worst case. If more is made than eaten, it reads OK. The town
+screen's FOOD LASTS is the same figure. Whoever brings food in eats of it first; the rest is for the others. People eat meat first, then fish, then bread, then food, potatoes, grain and flour (as porridge). Hides go to the tannery, and its leather to the
 leatherworker; hemp is spun into yarn, and yarn woven into clothes.
 
 Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes half as far

@@ -1503,6 +1503,38 @@ impl Game {
         (until * YEAR_DAYS as f32).ceil() as u32
     }
 
+    /// Whether the food will see the town through winter (the owner,
+    /// 2026-11-21): what there is to eat - the stores, the markets and the
+    /// houses' pantries - against what is eaten a day - a meal for everyone,
+    /// for every soldier fed from the stores (not the trader's mercenaries),
+    /// and the pigs' feed - less what the hunters, fishers, foragers and pig
+    /// farms made a day on the winter days already gone by (`made_days`;
+    /// none before the first winter, so then the worst case).
+    pub fn food_outlook(&self) -> FoodOutlook {
+        let day = self.clock.day();
+        let pantries: u32 = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum();
+        let held = self.edible() + pantries;
+        let soldiers = self.soldiers.iter().filter(|s| s.stay.is_none()).count() as u32;
+        let pigs: u32 = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::PigFarm && b.workers > 0).map(|b| (b.flock as u32).div_ceil(2)).sum();
+        let eaten = self.npcs.len() as u32 + soldiers + pigs;
+        // The winter days in the year's record that have been lived.
+        let first = WINTER as u32 * SEASON_DAYS;
+        let gone: Vec<usize> = (first..first + SEASON_DAYS).filter(|&k| day > k || day >= YEAR_DAYS).map(|k| k as usize).collect();
+        let mut made = 0;
+        for b in self.buildings.iter().flatten().filter(|b| b.built) {
+            let share = match b.kind() {
+                Kind::Hunter | Kind::Dock | Kind::Forager => (1, 1),
+                // (A slaughtered pig gives MEAT_PER_PIG meat and a hide.)
+                Kind::PigFarm => (MEAT_PER_PIG as u32, MEAT_PER_PIG as u32 + 1),
+                _ => continue,
+            };
+            made += gone.iter().map(|&k| b.made_days[k]).sum::<u32>() * share.0 / share.1;
+        }
+        let made = if gone.is_empty() { 0 } else { made / gone.len() as u32 };
+        let days = (made < eaten).then(|| held / (eaten - made));
+        FoodOutlook { held, eaten, made, days, spring_in: YEAR_DAYS - day % YEAR_DAYS }
+    }
+
     /// Notes goods coming into the stores, or being used up, for the daily tally.
     pub(crate) fn tally(&mut self, cargo: Cargo, gained: u32, used: u32) {
         self.flow[cargo as usize][0] += gained;
@@ -3629,6 +3661,18 @@ fn open_places(b: &Building) -> u8 {
     }
     let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest));
     b.jobs() + if busy { FARM_HELPERS } else { 0 }
+}
+
+/// The food against the winter (`Game::food_outlook`): what there is to
+/// eat, what is eaten and made a day (made: at winter's rate), the days it
+/// lasts (None: more is made than eaten) and the days till spring.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FoodOutlook {
+    pub held: u32,
+    pub eaten: u32,
+    pub made: u32,
+    pub days: Option<u32>,
+    pub spring_in: u32,
 }
 
 /// The nearest building in `list` whose flow field reaches `from`.

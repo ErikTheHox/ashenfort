@@ -91,8 +91,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | A building picked from the build menu's list | In hand, and the list closes at once (since 2026-11-20); a build key still opens its tab |
 | Build menu colours | Grey stone: locked, something must be built first (the tooltip says what). Wood with an orange name: the stores lack its wood or stone for now (since 2026-11-21) |
 | Point at a building in the build menu, or place one | Every one of its kind on the map marked in green, sites too (since 2026-11-20; while placing since 2026-11-21) |
-| The food in the top bar | The food in store, and in brackets the days it lasts the people there are now (`739 (14D)`, since 2026-11-21) |
-| Point at the food in the top bar | Each food in store and yesterday's change, and how many days it lasts the people there are now - red if not till the harvest (since 2026-11-20) |
+| The food in the top bar | The food in store, and in brackets the days it lasts at winter's rate (`739 (14D)`; `OK` if more is made than eaten; since 2026-11-21) |
+| Point at the food in the top bar | Each food in store and yesterday's change; then how many days it lasts against the days till spring - red if it runs out before - and what is held, eaten a day and made a day in winter (`Game::food_outlook`, since 2026-11-21) |
 | The left-hand buttons (since 2026-11-20) | Top to bottom: the town hall (since 2026-11-21: as a click on the hall - its card pinned with the town plan, and the town screen; again, both closed), the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open. The town screen and the town plan open beside them, not over them |
 | The minimap, in the bottom-right corner | The whole map (94 UI pixels square since 2026-11-20, 30% larger; the build tabs centre left of it), drawn again every 40 ticks: water, forest, fields, worn roads, rock, grass; over them the buildings in a roof red, never full (since 2026-11-21: each pixel of the minimap under a building tinted by how much of it is built over, looked at every 4 world pixels - a lone house a faint dot, the town's streets a pattern; `MINIMAP_ROOF`, `MINIMAP_BUILT`); the town hall as a small gold ring (a house over the town's middle before 2026-11-21), the screen's view as a pale box; click it to look there |
 | The gear, top right | The game menu (as `Esc`) |
@@ -409,6 +409,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 176. A workplace put first: its PRIORITY on, a mine the plan wants nobody at (stone in store) takes all its places from the farm above it in the work order; switched off, the farm takes them back. The coal and iron mines come before the foresters in the default work order (`a_workplace_put_first_is_filled_first_and_full`).
 177. The available workers in the top bar, clicked, open the town screen with its work order; clicked again, close it (`tests/menus.rs`).
 178. A mine's card ring tells the truth: with one miner it comes round to full just as a unit is dug, and starts again; a charcoal kiln's stands at a quarter a day into its four-day burn.
+179. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
 
 ## Measured performance
 
