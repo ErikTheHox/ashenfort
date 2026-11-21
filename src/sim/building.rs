@@ -3306,6 +3306,11 @@ pub struct Building {
     /// on its card); None: as many as the town plan wants.
     #[serde(default)]
     pub staff: Option<u8>,
+    /// Put first by the player (`Command::Prioritise`): its places filled
+    /// before every trade's, drawing hands from any other work however far,
+    /// and all of them wanted whatever the town plan says.
+    #[serde(default)]
+    pub first: bool,
     /// A mine upgraded on its card: twice the places (`Building::jobs`).
     #[serde(default)]
     pub upgraded: bool,

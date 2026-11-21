@@ -1069,6 +1069,14 @@ impl Session {
         {
             let _ = self.game.apply(Command::Upgrade(i));
         }
+        // A workplace's priority switched (`Command::Prioritise`).
+        if input.left_pressed
+            && let Some(i) = self.pinned
+            && pinned.as_ref().is_some_and(|(x, y, card)| card.toggle_at(*x, *y, input.mx, input.my))
+            && let Some(first) = self.game.buildings[i as usize].as_ref().map(|b| b.first)
+        {
+            let _ = self.game.apply(Command::Prioritise(i, !first));
+        }
         // A card's tab: another building pinned opens at its first.
         if self.pinned != self.card_tab_of {
             (self.card_tab, self.card_tab_of) = (0, self.pinned);
