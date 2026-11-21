@@ -331,6 +331,10 @@ pub fn run(args: &Args) {
         "winter" => {
             // (As in `settle`: a stand-in raises the garrisons.)
             game.stand_in = true;
+            // (RAIDS=0: no raids - the soldiers' supply alone, over a long run.)
+            if std::env::var("RAIDS").is_ok_and(|v| v == "0") {
+                game.raids = false;
+            }
             let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
             if let Some(k) = std::env::var("PLAN").ok().and_then(|k| k.parse::<usize>().ok()) {
                 let _ = game.apply(crate::sim::Command::Plan(crate::sim::plan::PRESETS[k].1));
@@ -380,8 +384,8 @@ pub fn run(args: &Args) {
                         let meals: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum();
                         let arrows_at: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| (b.goods[Cargo::Arrows as usize] + b.goods[Cargo::WoodArrows as usize]) as u32).sum();
                         println!(
-                            "   soldiers {} hungry {hungry} (most {most_hunger} d) | bowmen {} empty quivers {empty} arrows held {held} at garrisons {arrows_at} in town {} | meals at garrisons {meals} | {:.2} ms/tick",
-                            game.soldiers.len(), bows.len(), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), t0.elapsed().as_secs_f64() * 1000.0 / (game.clock.tick - start) as f64
+                            "   soldiers {} hungry {hungry} (most {most_hunger} d) starved {} | bowmen {} empty quivers {empty} arrows held {held} at garrisons {arrows_at} in town {} | meals at garrisons {meals} | {:.2} ms/tick",
+                            game.soldiers.len(), game.soldiers_starved, bows.len(), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), t0.elapsed().as_secs_f64() * 1000.0 / (game.clock.tick - start) as f64
                         );
                     }
                     println!("   raids {} next raid {} | loads waiting {} urgent {} haulers {} jobless {} | fallen {:?}", game.raids_sent, game.raid_size(game.raids_sent + 1), loads, urgent, haulers, jobless, game.over);

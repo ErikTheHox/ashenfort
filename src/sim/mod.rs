@@ -441,6 +441,9 @@ pub struct Game {
     pub arrived: u32,
     pub born: u32,
     pub starved: u32,
+    /// Of those starved, the soldiers.
+    #[serde(default)]
+    pub soldiers_starved: u32,
     pub frozen: u32,
     pub died_old: u32,
     /// The day the town hall was marked.
@@ -691,6 +694,7 @@ impl Game {
             arrived: 0,
             born: 0,
             starved: 0,
+            soldiers_starved: 0,
             frozen: 0,
             died_old: 0,
             founded: 0,

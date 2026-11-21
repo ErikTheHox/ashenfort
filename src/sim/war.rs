@@ -705,6 +705,7 @@ impl Game {
                 return true;
             }
             self.starved += 1;
+            self.soldiers_starved += 1;
             self.lay_out(s.x, s.y);
             self.discharge(s);
             false
