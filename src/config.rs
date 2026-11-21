@@ -1012,6 +1012,9 @@ pub const RAID_GROUP: u32 = 4;
 /// autumn.)
 pub const RAID_PEOPLE: u32 = 50;
 pub const RAID_GROWTH: f32 = 1.05;
+/// The first raid is FIRST_RAID times the size the rule gives (the owner,
+/// 2026-11-21: half as big again).
+pub const FIRST_RAID: f32 = 1.5;
 pub const RAID_DISTANCE: f32 = 1500.0;
 pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;
