@@ -3338,6 +3338,8 @@ impl Game {
         if self.clearing_yard(n) {
             return;
         }
+        // (The round goes on by the work counter, as at a workshop.)
+        n.work += 1;
         self.walk_spots(n, SHEEP_ROUND);
     }
 

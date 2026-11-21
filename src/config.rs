@@ -1268,8 +1268,12 @@ pub const fn yard_room(cargo: usize) -> u32 {
 }
 
 /// Goods that take whole squares of a yard to themselves: wood, stone,
-/// coal, iron ore.
-pub const YARD_BULKY: [usize; 4] = [1, 2, 3, 33];
+/// coal, iron ore. (By name: as `[1, 2, 3, 33]` it had leather in iron
+/// ore's place, found 2026-11-21.)
+pub const YARD_BULKY: [usize; 4] = {
+    use crate::sim::npc::Cargo::*;
+    [Wood as usize, Stone as usize, Coal as usize, IronOre as usize]
+};
 
 /// How many of a yard's squares `n` of a good fill.
 pub const fn yard_squares(cargo: usize, n: u32) -> usize {

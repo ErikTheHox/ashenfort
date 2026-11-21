@@ -1226,8 +1226,11 @@ impl Pose {
             // Out before the door, round the stable's side and behind it to
             // the gate in the pen's fence, and in.
             (Kind::Stable, _) => &[(0.0, 13.0), (-14.5, 13.0), (-14.5, -9.5), (0.0, -9.5), (0.0, -14.0)],
-            // Round the shed's side to the pen's gate.
-            (Kind::SheepFarm | Kind::PigFarm, _) => &[(0.0, 10.0), (-12.5, 10.0), (-12.5, -8.5), (0.0, -8.5), (0.0, -12.0)],
+            // Round the shed's side to the pen's gate, and in past a sheep
+            // farm's hay rack. (Clear of its trough before the shed, which
+            // ends at v 10; the rack ends at u -2. A pig farm's spots are
+            // in sight of each other without the last leg.)
+            (Kind::SheepFarm | Kind::PigFarm, _) => &[(0.0, 11.5), (-12.5, 11.5), (-12.5, -8.5), (0.0, -8.5), (0.0, -12.0), (1.0, -21.0)],
             _ => &[],
         }
     }
