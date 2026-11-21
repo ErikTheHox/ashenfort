@@ -287,7 +287,7 @@ impl Session {
         }
         let title = if b.kind() == Kind::WarStable { format!("WAR STABLE - {}", arm.name()) } else { b.kind().name().to_string() };
         p.line(&mut y, title, INK);
-        p.line(&mut y, format!("{} OF {} HOUSED - ROOM FOR {room}", b.residents, arm.most()), DIM);
+        p.line(&mut y, format!("{} OF {GARRISON_SIZE} HOUSED - ROOM FOR {room}", b.residents), DIM);
         p.rule(&mut y);
         // Hire: - [10] +   HIRE
         p.line(&mut y, format!("HIRE A COMPANY OF {}", arm.name()), INK);
@@ -675,7 +675,7 @@ impl Session {
 
     /// What a click on the garrison panel or the order menu does.
     pub(super) fn army_act(&mut self, act: ArmyAct) {
-        let most = self.pinned.and_then(|g| self.game.buildings.get(g as usize)?.as_ref()).map_or(GARRISON_SIZE, |b| arm_of(b).most()) as u8;
+        let most = GARRISON_SIZE as u8;
         let result = match act {
             // A company's size: HIRE_STEP, Shift two steps, Ctrl five, both all the way.
             ArmyAct::Less | ArmyAct::More => {
