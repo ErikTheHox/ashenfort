@@ -217,6 +217,8 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "MILITARY",
         &[
+            // (The riders first: the owner, 2026-11-21.)
+            Tool::Build(Kind::WarStable),
             Tool::Build(Kind::Archery),
             Tool::Build(Kind::Barracks),
             Tool::Build(Kind::Swordsmen),
@@ -227,7 +229,6 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Tower),
             Tool::Build(Kind::Ballista),
             Tool::Build(Kind::ChamberOfWar),
-            Tool::Build(Kind::WarStable),
         ],
     ),
 ];

@@ -2485,10 +2485,12 @@ fn raids_and_newcomers_grow_with_the_town() {
     };
     let (small, big) = (town(20), town(200));
     let people = (small.npcs.len() + small.soldiers.len()) as u32;
-    assert_eq!(small.raid_size(1), RAID_GROUP + people / RAID_PEOPLE, "the first raid: {people} people");
+    let rule = RAID_GROUP + people / RAID_PEOPLE;
+    assert_eq!(small.raid_size(1), (rule as f32 * FIRST_RAID).round() as u32, "the first raid, half as big again: {people} people");
+    assert_eq!(small.raid_size(2), (rule as f32 * RAID_GROWTH).round() as u32, "the second by the rule");
     assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
     let year = YEAR_DAYS / RAID_DAYS_LATER;
-    assert!(small.raid_size(1 + year) >= small.raid_size(1) * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
+    assert!(small.raid_size(1 + year) >= rule * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
     assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
     // A day's newcomers making up their minds (none set out: neither town
     // has a roof for anyone, so all wait).

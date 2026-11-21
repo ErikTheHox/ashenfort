@@ -240,7 +240,8 @@ take two to four times as long.
 The bottom of the screen is the build menu, on a panel of its own: a row of categories (homes,
 food, resources - the forester, the clay pit and the stone, coal and iron mines - industry, storage -
 the logistics center first, then barns, small barns, yards, small yards, the armory and the arrow
-supply - town, arms - the weapon makers and the leatherworker - and military), each
+supply - town, arms - the weapon makers and the leatherworker - and military, the war stable first since
+2026-11-21), each
 with a picture; when the screen is too narrow for them all at full width, each tab is only as
 wide as its picture and name; every building is shown by a picture of what it is
 for - a bucket for the well, a mug for the tavern, a fish for the dock, an anvil for the smithy; clicking one opens its

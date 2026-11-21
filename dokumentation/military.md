@@ -272,8 +272,9 @@ other castle-building games; the rules are our own.
   days.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, all of it 1.05 times more
-  with every raid since the first - about twice as many a year on (`Game::raid_size`). A town of
-  100 meets 6 on the first raid, 13 a year later, 29 the year after, whatever it has grown to
+  with every raid since the first - about twice as many a year on (`Game::raid_size`) - and the
+  first raid half as big again (since 2026-11-21, the owner: `FIRST_RAID` 1.5). A town of
+  100 meets 9 on the first raid (6 before), 13 a year later, 29 the year after, whatever it has grown to
   besides. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)

@@ -2917,6 +2917,13 @@ Make teh line where the trader sell seeds special, at the top, then a line to sp
 2026-11-22 00:50 UTC
 also add a button to dismiss the trader, you are done with the trade
 
+2026-11-22 01:30 UTC
+Now make the first wave 50% larger. make the first military building the horse, you cant build it any other before them(no logic)
+
+2026-11-22 01:35 UTC
+Answered:
+  Military: War stable first in list
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
