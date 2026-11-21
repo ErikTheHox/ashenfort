@@ -1845,6 +1845,40 @@ fn a_sheep_farm_keeps_a_flock_for_wool() {
     assert!(game.yarn > 0, "yarn spun from wool, carried in");
 }
 
+/// A shepherd walks the whole round - the hay rack at the pen's gate, a
+/// sheep out in the pen, the trough before the shed - at a sheep farm and a
+/// pig farm turned every which way. (Before 2026-11-21 they stood at the
+/// front all day: the round never went on, and the way to the pen was shut
+/// by the trough and the rack.)
+#[test]
+fn shepherds_walk_their_round() {
+    for (kind, dx, dy) in [(Kind::SheepFarm, 0.0, 1.0), (Kind::SheepFarm, -0.87, 0.5), (Kind::SheepFarm, 0.6, -0.8), (Kind::PigFarm, -0.97, 0.26)] {
+        let mut game = bare_game(41);
+        game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [110.0, 140.0, 260.0, 290.0] {
+            game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+        }
+        let fold = game.place_built(pose(kind, 380.0, 400.0, dx, dy)).unwrap();
+        game.npcs.clear();
+        game.add_settlers(10);
+        game.set_stock(Cargo::Food, 3_000);
+        let spots: Vec<(f32, f32)> = {
+            let p = game.buildings[fold as usize].as_ref().unwrap().pose;
+            p.work_spots().iter().map(|s| p.yard_point(s.stand)).collect()
+        };
+        let mut reached = vec![false; spots.len()];
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            for n in game.npcs.iter().filter(|n| n.job == fold && n.state == State::Work) {
+                for (k, s) in spots.iter().enumerate() {
+                    reached[k] |= (n.x - s.0).hypot(n.y - s.1) < 3.0;
+                }
+            }
+        }
+        assert!(reached.iter().all(|&r| r), "{kind:?} turned ({dx}, {dy}): spots reached {reached:?}");
+    }
+}
+
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
 /// heads) and shields; with no garrison to arm, still ARMS_FLOOR of each
 /// (the owner, 2026-11-20: a smith with iron and coal made nothing).

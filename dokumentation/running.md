@@ -222,7 +222,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 216 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 218 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -410,6 +410,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 177. The available workers in the top bar, clicked, open the town screen with its work order; clicked again, close it (`tests/menus.rs`).
 178. A mine's card ring tells the truth: with one miner it comes round to full just as a unit is dug, and starts again; a charcoal kiln's stands at a quarter a day into its four-day burn.
 179. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
+180. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
 
 ## Measured performance
 
