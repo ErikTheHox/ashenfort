@@ -3155,3 +3155,4 @@ Statistics on production estimations per day for sheep/pig farms would be nice. 
 2026-11-21 20:03 UTC  PR #266: Potter: its own plan - kiln behind, wheel porch in front, shelves at the side
 2026-11-21 20:11 UTC  PR #267: Stuck villagers starve: days without a supper count wherever they are
 2026-11-21 20:14 UTC  PR #269: Buildings on the minimap, faint; the town hall a gold ring
+2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
