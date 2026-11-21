@@ -1901,6 +1901,7 @@ impl Game {
             builders: 0,
             heat: 0,
             stored: 0,
+            dug: 0,
             input: 0,
             water,
             since: 0,

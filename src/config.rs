@@ -1634,6 +1634,12 @@ pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
 pub const NODE_REACH: f32 = 24.0;
 pub const MINE_TICKS: u32 = 480;
+/// A mine's batch (owner, 2026-11-21): its miners dig unit by unit at
+/// MINE_TICKS a unit as before, but what they dig comes up into its yard
+/// MINE_BATCH at a time - its card's ring filling over the batch, not
+/// every unit. The units of a batch dug so far count against the yard's
+/// room, so a batch always fits.
+pub const MINE_BATCH: u8 = 5;
 /// A coal mine digs this many times as fast as a stone or iron mine: coal is
 /// the village's fuel.
 pub const COAL_MINE_PACE: f32 = 3.0;

@@ -2589,6 +2589,12 @@ Answered:
 2026-11-21 21:25 UTC
 When a farm plants seeds first time, the ground needs to be cleared first, shopping down the tree before. we can log this in the farm building as a produced good. to show it is "producing" wood
 
+2026-11-21 21:57 UTC
+Make the mines produce in batches of 10 instead of 1. that will make the progress better to look at
+
+2026-11-21 21:57 UTC
+no do 5
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -3204,3 +3210,4 @@ When hovering the resources menu in the top. rename "in store" to "available" an
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
 2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
 2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
+2026-11-21 22:13 UTC  PR #288: Mines produce in batches of five
