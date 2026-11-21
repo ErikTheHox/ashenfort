@@ -8235,3 +8235,18 @@ fn a_placed_building_keeps_its_blueprints_layout() {
         assert_eq!(b.pose.parts().len(), kind.parts().len());
     }
 }
+
+/// Iron ore takes whole squares of a yard, as wood, stone and coal do, and
+/// leather shares the squares left (found 2026-11-21: the list of bulky
+/// goods named leather in iron ore's place): beside a little hay, a small
+/// yard's ore has the one square the hay leaves.
+#[test]
+fn iron_ore_takes_whole_squares_of_a_yard() {
+    let mut game = bare_game(4);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let small = game.place_built(pose(Kind::SmallYard, 330.0, 330.0, 0.0, 1.0)).unwrap();
+    game.put(small, Cargo::Hay, 1);
+    let b = game.buildings[small as usize].as_ref().unwrap();
+    assert_eq!(b.room(Cargo::IronOre as usize), yard_room(Cargo::IronOre as usize), "one square left for the ore");
+    assert!(YARD_BULKY.contains(&(Cargo::IronOre as usize)) && !YARD_BULKY.contains(&(Cargo::Leather as usize)));
+}
