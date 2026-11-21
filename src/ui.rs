@@ -1651,6 +1651,16 @@ impl Session {
                 }
                 self.draw_reaches(pose.kind, (pose.x, pose.y), target);
                 self.draw_ghost(pose, problem.is_none(), target);
+                // A hunter's lodge or forager's hut: how good the spot is
+                // (the owner, 2026-11-21).
+                if let Some((pct, others)) = self.woods_yield(pose.kind, (pose.x, pose.y)) {
+                    let shared = match others {
+                        0 => String::new(),
+                        1 => " - SHARES ITS WOODS WITH 1 OTHER".to_string(),
+                        n => format!(" - SHARES ITS WOODS WITH {n} OTHERS"),
+                    };
+                    note = Some((format!("EFFICIENCY {pct}%{shared}"), if pct >= 60 { GOOD } else if pct >= 30 { INK } else { WARN }));
+                }
             } else if let Some(b) = hovered_building {
                 if self.tool == Tool::Bulldoze {
                     self.draw_ghost(&b.pose, false, target);
@@ -2184,6 +2194,38 @@ impl Session {
                 self.draw_ring(frame, at, GUARD_REACH, [250, 120, 100]);
             }
         }
+    }
+
+    /// How good a spot is for a hunter's lodge or a forager's hut: the share
+    /// of the woods within WOODS_REACH that are under trees, where game and
+    /// forage grow - a pixel others of its kind also work counted at its
+    /// share of it - as a percentage of all of it woods and its own; and how
+    /// many others' areas overlap it. None for any other kind.
+    fn woods_yield(&self, kind: Kind, at: (f32, f32)) -> Option<(u32, usize)> {
+        if !matches!(kind, Kind::Hunter | Kind::Forager) {
+            return None;
+        }
+        let w = &self.game.world;
+        let others: Vec<(f32, f32)> = self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && (b.pose.x - at.0).hypot(b.pose.y - at.1) > 1.0).map(|b| (b.pose.x, b.pose.y)).collect();
+        let near: Vec<(f32, f32)> = others.into_iter().filter(|o| (o.0 - at.0).hypot(o.1 - at.1) < 2.0 * WOODS_REACH).collect();
+        let (mut all, mut got) = (0u32, 0.0f32);
+        let step = 10;
+        let r = WOODS_REACH as i32;
+        for dy in (-r..=r).step_by(step) {
+            for dx in (-r..=r).step_by(step) {
+                if dx * dx + dy * dy > r * r {
+                    continue;
+                }
+                all += 1;
+                let (x, y) = (at.0 as i32 + dx, at.1 as i32 + dy);
+                if x < 0 || y < 0 || x >= w.size as i32 || y >= w.size as i32 || w.canopy[w.idx(x as usize, y as usize)] == 0 {
+                    continue;
+                }
+                let sharing = near.iter().filter(|o| (o.0 - x as f32).hypot(o.1 - y as f32) <= WOODS_REACH).count();
+                got += 1.0 / (1 + sharing) as f32;
+            }
+        }
+        Some(((got * 100.0 / all.max(1) as f32).round() as u32, near.len()))
     }
 
     /// A ring of the given radius round a world point.
