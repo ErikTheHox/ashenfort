@@ -3757,6 +3757,8 @@ impl Game {
         // from them, else from what has been carried there.
         let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
         b.felled = b.felled.saturating_add(wood_in.min(u8::MAX as u32) as u8);
+        // (Logged as the farm's wood made: its card shows it.)
+        b.cleared_today += wood_in;
         let from_pile = wood_out.min(b.felled as u32);
         b.felled -= from_pile as u8;
         let wood_out = from_pile + self.take_here(n.job, Cargo::Wood, wood_out - from_pile);
