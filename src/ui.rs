@@ -130,7 +130,7 @@ struct Draft {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[Tool]); 7] = [
+const MENU: [(&str, &[Tool]); 8] = [
     (
         "HOMES",
         &[
@@ -158,19 +158,24 @@ const MENU: [(&str, &[Tool]); 7] = [
         ],
     ),
     (
-        "INDUSTRY",
+        "RESOURCES",
         &[
             Tool::Build(Kind::Woodcutter),
+            Tool::Build(Kind::ClayPit),
             Tool::Build(Kind::Mine),
             Tool::Build(Kind::CoalMine),
             Tool::Build(Kind::IronMine),
+        ],
+    ),
+    (
+        "INDUSTRY",
+        &[
             Tool::Build(Kind::Smithy),
             Tool::Build(Kind::Carpenter),
             Tool::Build(Kind::Smelter),
             Tool::Build(Kind::CharcoalBurner),
             Tool::Build(Kind::Tannery),
             Tool::Build(Kind::Weaver),
-            Tool::Build(Kind::ClayPit),
             Tool::Build(Kind::TileKiln),
             Tool::Build(Kind::Potter),
             Tool::Build(Kind::Stable),
@@ -179,12 +184,12 @@ const MENU: [(&str, &[Tool]); 7] = [
     (
         "STORAGE",
         &[
+            Tool::Build(Kind::Logistics),
             Tool::Build(Kind::Warehouse),
             Tool::Build(Kind::Storehouse),
             Tool::Build(Kind::TradingPost),
             Tool::Build(Kind::StorageYard),
             Tool::Build(Kind::SmallYard),
-            Tool::Build(Kind::Logistics),
             Tool::Build(Kind::Armory),
             Tool::Build(Kind::ArrowSupply),
         ],
@@ -695,7 +700,7 @@ pub struct Session {
     /// Q or E held: which way, and for how long (seconds).
     turn_held: Option<(f32, f32)>,
     /// A pinned store's card on its logistics tab (else its storage tab).
-    /// The pinned card's open tab (`card::STORE_TABS`, `card::WORK_TABS`),
+    /// The pinned card's open tab (`card::STORE_TABS`),
     /// and the building it was opened on - another pinned opens at the first.
     pub card_tab: usize,
     card_tab_of: Option<u16>,
@@ -753,14 +758,18 @@ impl Layout {
     /// All of a width - the widest name's - centred on one row, each its
     /// picture above its name; wrapped if the screen is too narrow.
     fn tabs(tabs: &[(&str, Button)], fw: i32, bottom: i32) -> Layout {
-        let w = (tabs.iter().map(|(label, _)| text_width(label)).max().unwrap_or(0) + 16).max(art::TAB_ICON + 14);
+        let need: Vec<i32> = tabs.iter().map(|(label, _)| (text_width(label) + 16).max(art::TAB_ICON + 14)).collect();
+        let w = need.iter().copied().max().unwrap_or(0);
         let n = tabs.len().max(1) as i32;
+        // (Centred in the room left of the minimap, while they fit there.)
+        let room = fw - MINIMAP - 18;
         let total = n * w + 2 * (n - 1);
-        if total <= fw - 10 {
-            // (Centred in the room left of the minimap, while they fit there.)
-            let room = fw - MINIMAP - 14;
-            let x = if total <= room - 4 { (room - total) / 2 } else { (fw - total) / 2 };
-            return Layout { w, h: TAB_H, per_row: n, x, y: bottom - TAB_H - 4, widths: Vec::new() };
+        if total <= room {
+            return Layout { w, h: TAB_H, per_row: n, x: (room - total) / 2, y: bottom - TAB_H - 4, widths: Vec::new() };
+        }
+        let total = need.iter().sum::<i32>() + 2 * (n - 1);
+        if total <= room {
+            return Layout { w, h: TAB_H, per_row: n, x: (room - total) / 2, y: bottom - TAB_H - 4, widths: need };
         }
         Layout::new(tabs.len(), fw, bottom - 2, (w, TAB_H))
     }
@@ -3245,7 +3254,8 @@ impl Session {
         if !rows[1].is_empty() {
             // A dark plank panel just behind the tabs, centred.
             let t = layouts[1];
-            let (left, right) = (t.x - 4, t.x + t.per_row * (t.w + 2) - 2 + 4);
+            let last = t.per_row as usize - 1;
+            let (left, right) = (t.x - 4, t.button(last).0 + t.width(last) + 4);
             art::plaque(frame, left, t.y - 4, right - left, fh - t.y + 4);
         }
         for (r, row) in rows.iter().enumerate() {

@@ -238,8 +238,9 @@ house is most of a day's work for three people, and the trades' buildings, store
 take two to four times as long.
 
 The bottom of the screen is the build menu, on a panel of its own: a row of categories (homes,
-food, industry, storage - barns, small barns, yards, small yards, the logistics center, the armory
-and the arrow supply - town, arms - the weapon makers and the leatherworker - and military), each
+food, resources - the forester, the clay pit and the stone, coal and iron mines - industry, storage -
+the logistics center first, then barns, small barns, yards, small yards, the armory and the arrow
+supply - town, arms - the weapon makers and the leatherworker - and military), each
 with a picture; when the screen is too narrow for them all at full width, each tab is only as
 wide as its picture and name; every building is shown by a picture of what it is
 for - a bucket for the well, a mug for the tavern, a fish for the dock, an anvil for the smithy; clicking one opens its
@@ -876,11 +877,11 @@ goods stand in groups under their names, as Whisker Wood's warehouse (2026-11-20
 eaten), RAW MATERIALS (wood, stone, clay, hemp, hops, barley, grain, hides, wool, hay, water), ORES
 AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
 
-A workplace's card, pinned, has three tabs (2026-11-20): PRODUCTION - its workers with a - and a
-+, what it makes as the band and ring, its pen, problems, and what it makes (a product clicked is
-switched off or on); LOGISTICS - everything it has in stock and its supplies, with problems;
-STATISTICS - what it made yesterday and over the past year, how many the town plan wants there,
-and the most the player allows. **The - and +** set the most who may work there (down to none,
+A workplace's card, pinned, is one page under headings (tabs until 2026-11-21, the owner's):
+PRODUCTION - its workers with a - and a +, what it makes as the band and ring, its pen and
+problems; STATISTICS - what it made yesterday and over the past year, how many the town plan
+wants there, and the most the player allows; then its goods: MAKES (a product clicked is switched
+off or on) and LOGISTICS - everything else it has in stock and its supplies. **The - and +** set the most who may work there (down to none,
 up to all its places): those over it are let go, and the town plan fills no more than that; the
 figure shows gold while set, and + back up to all its places hands the building back to the plan;
 with Ctrl or Shift held, - goes straight to none and + to all.
