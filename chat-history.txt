@@ -2595,6 +2595,9 @@ Make the mines produce in batches of 10 instead of 1. that will make the progres
 2026-11-21 21:57 UTC
 no do 5
 
+2026-11-21 22:29 UTC
+When placing the trade post, i want the circle for the traders included, it is needed to understand the size of it
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
