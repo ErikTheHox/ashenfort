@@ -796,7 +796,7 @@ impl Game {
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
             let soon = (self.clock.day() + SEASON_DAYS) as i32;
             self.pots_wanted = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.tier >= 2 && b.pots_until <= soon).count() as u32;
-            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
+            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
@@ -1783,6 +1783,7 @@ impl Game {
             idle_from: u64::MAX,
             serial: self.next_serial,
             upgraded: false,
+            joining: None,
             style,
             built: false,
             broken: false,
@@ -2217,6 +2218,11 @@ impl Game {
 
     pub fn bulldoze(&mut self, x: f32, y: f32) -> Result<(), &'static str> {
         let idx = self.building_at(x, y).ok_or("NOTHING TO REMOVE HERE")?;
+        self.demolish(idx)
+    }
+
+    /// Removes a building by its index, and everything that leans on it.
+    pub(super) fn demolish(&mut self, idx: u16) -> Result<(), &'static str> {
         if Some(idx) == self.hall {
             return Err("THE TOWN HALL STAYS");
         }
@@ -2947,6 +2953,7 @@ impl Game {
         self.tend_herds(day);
         self.tend_flocks(day);
         self.tend_contentment(day);
+        self.plan_joins();
         self.feed_horses();
         self.gather_settlers();
         self.plan_forestry();
