@@ -222,6 +222,10 @@ const NOISE: usize = 256;
 
 pub struct Renderer {
     time: f32,
+    /// How far the rain's heavy bands have blown, in world pixels: the
+    /// wind of each frame times its `dt`, added up - real time, whatever
+    /// the game's speed. Kept under GUST_WRAP, where the noise repeats.
+    gust: (f32, f32),
     noise: Vec<u8>,
     light: Vec<f32>,
     particles: particles::Particles,
@@ -242,7 +246,7 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1 }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1 }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -253,7 +257,8 @@ impl Renderer {
         let pal = Pal::new(&game.clock);
         // The rain's heavy bands, blown along with the wind.
         let (wx, wy) = particles::wind(game);
-        let gust = (wx * self.time * GUST_SPEED, wy * self.time * GUST_SPEED);
+        self.gust = ((self.gust.0 + wx * dt * GUST_SPEED).rem_euclid(GUST_WRAP), (self.gust.1 + wy * dt * GUST_SPEED).rem_euclid(GUST_WRAP));
+        let gust = self.gust;
         world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), frame);
         life::clutter_pass(game, cam, &pal, frame);
         animals_pass(game, cam, self.time, frame);
@@ -704,8 +709,12 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
 }
 
 /// How fast the rain's heavy bands blow over, against the wind's speed
-/// (`particles::wind`, 2 to 11): 24 to 132 world pixels a second.
-const GUST_SPEED: f32 = 12.0;
+/// (`particles::wind`, 2 to 11): 8 to 44 world pixels a second (until
+/// 2026-11-21 three times that).
+const GUST_SPEED: f32 = 4.0;
+/// A gust offset this far along either axis gives the same bands as none: a
+/// whole number of the noise's tiles in both of `rain_gust`'s layers.
+const GUST_WRAP: f32 = 12_800.0;
 
 /// How hard the rain falls at a world point, against the shower's own
 /// strength: 0 in a lull, 1 under a heavy band (patches some 15 to 160
