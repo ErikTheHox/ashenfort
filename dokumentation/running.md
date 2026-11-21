@@ -269,7 +269,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 35. Haulers stock a market while a stall is minded, and bring nothing to one that is not.
 36. A hauler takes a cart where it loads and carries three loads; no cart is lost or made.
 37. Logistics haulers take horse carts while fed spare horses are free, hand carts without.
-38. A farm founded mid-spring sows a full field at once with no wood for its pen, and harvests; a farm in the forest sows its first spring.
+38. A farm founded mid-spring sows a full field at once with no wood for its pen, and harvests; a farm in the forest sows its first spring, the trees it fells logged as its wood (its card).
 39. A new mine in the forest clears its horse gin and pen first, for wood, and then digs.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
 41. Travellers tie their horses at the rail behind the tavern, with hay from the stores if there is any, and all the same with none.
