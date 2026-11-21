@@ -337,6 +337,7 @@ pub fn run(args: &Args) {
             }
             let total = if args.ticks == 0 { 40 * DAY_TICKS as u64 } else { args.ticks };
             let start = game.clock.tick;
+            let t0 = Instant::now();
             while game.clock.tick - start < total {
                 game.tick();
                 if game.clock.tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 2 {
@@ -364,6 +365,24 @@ pub fn run(args: &Args) {
                         let duties: Vec<String> = game.soldiers.iter().take(6).map(|s| format!("{:?}", s.duty)).collect();
                         let kinds: Vec<String> = MEALS.iter().map(|&c| format!("{:?}={}", c, game.stock(c))).collect();
                         println!("   DBG stores meals {stores} houses {houses} garrisons {garrisons:?} hunger {hunger:?} duties {duties:?} stock {kinds:?}");
+                    }
+                    // The soldiers: hungry ones (a day or more without a
+                    // meal), bowmen with an empty quiver, the arrows they hold
+                    // and those in store, the meals at their garrisons.
+                    {
+                        use crate::sim::npc::MEALS;
+                        let hungry = game.soldiers.iter().filter(|s| s.hunger > 0).count();
+                        let most_hunger = game.soldiers.iter().map(|s| s.hunger).max().unwrap_or(0);
+                        let bows: Vec<&crate::sim::war::Soldier> = game.soldiers.iter().filter(|s| s.arm.bow()).collect();
+                        let empty = bows.iter().filter(|s| s.arrows == 0).count();
+                        let held: u32 = bows.iter().map(|s| s.arrows as u32).sum();
+                        let garrison = |b: &&crate::sim::building::Building| b.built && matches!(b.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp);
+                        let meals: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum();
+                        let arrows_at: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| (b.goods[Cargo::Arrows as usize] + b.goods[Cargo::WoodArrows as usize]) as u32).sum();
+                        println!(
+                            "   soldiers {} hungry {hungry} (most {most_hunger} d) | bowmen {} empty quivers {empty} arrows held {held} at garrisons {arrows_at} in town {} | meals at garrisons {meals} | {:.2} ms/tick",
+                            game.soldiers.len(), bows.len(), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), t0.elapsed().as_secs_f64() * 1000.0 / (game.clock.tick - start) as f64
+                        );
                     }
                     println!("   raids {} next raid {} | loads waiting {} urgent {} haulers {} jobless {} | fallen {:?}", game.raids_sent, game.raid_size(game.raids_sent + 1), loads, urgent, haulers, jobless, game.over);
                 }

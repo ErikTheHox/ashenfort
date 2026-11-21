@@ -300,8 +300,15 @@ impl Game {
                 if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
                     continue;
                 }
+                // (A garrison's, a tower's or a camp's kit is its own
+                // soldiers': never drawn off to another's - a tower drained
+                // a bowmen's garrison of its arrows while its bowmen walked
+                // to and fro for them, 2026-11-21. The armory and arrow
+                // supply are there to give.)
+                let own_kit = |k: Kind| k.is_military() && !matches!(k, Kind::Armory | Kind::ArrowSupply);
                 let gives = |&s: &usize| {
                     s != t
+                        && !(military && own_kit(stores[s].1.kind()))
                         && match stores[s].1.flow[g] {
                             Flow::Empty => left[s] > 0,
                             Flow::Keep => left[s] >= load,

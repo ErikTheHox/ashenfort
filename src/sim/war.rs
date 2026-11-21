@@ -716,9 +716,21 @@ impl Game {
     /// from the nearest store that has any, the first of them it has. None
     /// if no store has any.
     fn from_town(&mut self, x: f32, y: f32, goods: &[Cargo]) -> Option<Cargo> {
-        let near = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.kind().is_store() && goods.iter().any(|&c| b.goods[c as usize] > 0)).map(|b| (i as u16, (b.pose.x - x).hypot(b.pose.y - y))));
-        let (store, _) = near.min_by(|a, b| a.1.total_cmp(&b.1))?;
-        goods.iter().copied().find(|&c| self.take(store, c, 1) == 1)
+        // A store first; with none holding any, a market, then a house's pantry - soldiers
+        // eat before households (the owner, 2026-11-21: in a long game a
+        // town's 25 soldiers starved while its houses held 300 meals).
+        let holds = |b: &Building| b.built && goods.iter().any(|&c| b.goods[c as usize] > 0);
+        let nearest = |pick: &dyn Fn(&Building) -> bool| self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| holds(b) && pick(b)).map(|b| (i as u16, (b.pose.x - x).hypot(b.pose.y - y)))).min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((store, _)) = nearest(&|b| b.kind().is_store()) {
+            return goods.iter().copied().find(|&c| self.take(store, c, 1) == 1);
+        }
+        // (A market's and a pantry's food is not in the town's stock: taken
+        // straight from the stall or the house.)
+        let (home, _) = nearest(&|b| b.kind() == Kind::Market).or_else(|| nearest(&|b| b.kind().is_home()))?;
+        let b = self.buildings[home as usize].as_mut()?;
+        let c = goods.iter().copied().find(|&c| b.goods[c as usize] > 0)?;
+        b.goods[c as usize] -= 1;
+        Some(c)
     }
 
     /// Raiders who rode out with the bow alone are issued a sword each, as
@@ -1498,13 +1510,7 @@ impl Game {
     /// the nearest store that does; with none anywhere, home to the stable
     /// to wait for some (`call_out` keeps them in till they have arrows).
     fn ride_for_arrows(&mut self, s: &mut Soldier) {
-        let quiver = |b: &Building| b.built && Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0);
-        let has = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(quiver);
-        let store = self.kitchen_of(s.company).filter(|&i| has(i)).or(Some(s.garrison).filter(|&g| has(g))).or_else(|| {
-            let stores = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.kind().is_store() && !crew_post(b.kind()) && quiver(b)).map(|b| (i as u16, b.door_px())));
-            stores.min_by(|a, b| (a.1 .0 - s.x).hypot(a.1 .1 - s.y).total_cmp(&(b.1 .0 - s.x).hypot(b.1 .1 - s.y))).map(|(i, _)| i)
-        });
-        let Some(store) = store else {
+        let Some(store) = self.quiver_store(s) else {
             let g = s.garrison;
             return self.route_soldier(s, g);
         };
@@ -1515,6 +1521,17 @@ impl Game {
             path.clear();
         }
         (s.path, s.next, s.duty, s.store) = (path, 0, Duty::Refill, store);
+    }
+
+    /// Where a soldier gets arrows: their camp's kitchen tent or their own
+    /// garrison if either has any, else the nearest store that does.
+    fn quiver_store(&self, s: &Soldier) -> Option<u16> {
+        let quiver = |b: &Building| b.built && Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0);
+        let has = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(quiver);
+        self.kitchen_of(s.company).filter(|&i| has(i)).or(Some(s.garrison).filter(|&g| has(g))).or_else(|| {
+            let stores = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.kind().is_store() && !crew_post(b.kind()) && quiver(b)).map(|b| (i as u16, b.door_px())));
+            stores.min_by(|a, b| (a.1 .0 - s.x).hypot(a.1 .1 - s.y).total_cmp(&(b.1 .0 - s.x).hypot(b.1 .1 - s.y))).map(|(i, _)| i)
+        })
     }
 
     pub(super) fn quarry(&self, reach: f32, from: (f32, f32), fliers: bool) -> Option<(f32, f32)> {
@@ -1969,6 +1986,15 @@ impl Game {
         // A raider with an empty quiver rides back alone for more - unless
         // their company is cornered and in with the sword.
         if s.arm == Arm::Raider && s.arrows == 0 && !(s.sword && self.companies[k].charging) {
+            return self.ride_for_arrows(s);
+        }
+        // Any other bowman with an empty quiver, of a company with no camp
+        // (whose kitchen tent alone refills them), not up on a wall, goes
+        // for more too while some store has arrows: their garrison's, else
+        // the nearest. (With nowhere to refill, in a long game half the
+        // bowmen of a company on guard stood with empty quivers beside a
+        // town holding 160 arrows; 2026-11-21.)
+        if s.arm.bow() && s.arm != Arm::Raider && s.arrows == 0 && s.up.is_none() && self.camp_of(s.company).is_none() && self.quiver_store(s).is_some() {
             return self.ride_for_arrows(s);
         }
         // Their camp: work on it, to bed in it, or on watch round it.

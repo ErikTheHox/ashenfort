@@ -1394,8 +1394,10 @@ red where it would not.
 Every home keeps a pantry of two days' food for each of its beds (10 in a cottage, 12 in a town
 house). Its grown-ups eat supper at home while the pantry has food, rather than walking to the
 market. After supper, while the pantry has room for at least half its fill and the stores hold
-more than two days' food for every villager, one of them carries a load home from a store -
-what is eaten first. So in a lean time nobody hoards.
+more than two days' food for every villager and soldier, one of them carries a load home from
+a store - what is eaten first. So in a lean time nobody hoards. Soldiers eat before households:
+with no meal left in any store, a soldier's comes from a market, else from the nearest pantry
+(2026-11-21).
 
 Those who work where food is made take some home of an evening, on the same terms (room in the
 pantry, food to spare in the stores): a forager or a fisher carries the day's catch home rather
