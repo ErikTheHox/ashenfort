@@ -3193,3 +3193,4 @@ Answers: top section WORK; per day as the last 7 days' average; each product its
 2026-11-21 21:43 UTC  PR #278: Start with 300 wood (100 more)
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
 2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
+2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
