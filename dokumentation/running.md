@@ -413,7 +413,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 179. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
 180. Thunder follows a storm's flashes, and a ground strike is heard once, as the strike's crack (`thunder_follows_lightning`).
 181. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
-182. Iron ore takes whole squares of a yard: beside a little hay, a small yard's ore has the one square left (`iron_ore_takes_whole_squares_of_a_yard`).
+182. A yard and a barn hold one total, one to an item, shared by their goods: a yard 600 (all wood, or half and half of two), a small yard 200, a barn 1,000, a small barn 334; carts in slots of their own besides (`yards_and_barns_hold_one_total_shared_by_their_goods`).
 183. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
 184. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 185. A carpenter's order is made one of each ordered good in turn, each order counting down, and then it goes back to what the town wants (`a_carpenter_makes_its_order_then_goes_back_to_the_town`).

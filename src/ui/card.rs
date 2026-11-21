@@ -435,7 +435,11 @@ impl Session {
         if pinned {
             rows.push(Row::Tabs(&STORE_TABS, logistics as usize));
             // The whole store's room, as Whisker Wood's warehouse shows it.
-            let (have, room) = Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + b.goods[c as usize], r + b.room(c as usize)) } else { (h, r) });
+            // (A yard or a barn: what it holds in all, every good sharing it.)
+            let (have, room) = match b.kind().holds().filter(|_| !b.trade) {
+                Some(all) => (b.held(), all),
+                None => Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + b.goods[c as usize], r + b.room(c as usize)) } else { (h, r) }),
+            };
             rows.push(Row::Bar("CAPACITY".to_string(), have, room));
         }
         if b.burning > 0 {
