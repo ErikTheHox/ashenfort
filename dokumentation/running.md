@@ -418,7 +418,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 184. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 185. A carpenter's order is made one of each ordered good in turn, each order counting down, and then it goes back to what the town wants (`a_carpenter_makes_its_order_then_goes_back_to_the_town`).
 186. The goods table's production and consumption are what came in and was used a day over the last four days, the arrows the latest two against the two before (`Game::flow_per_day`).
-187. A weaponsmith's and an arrowsmith's make their orders, though the garrisons want nothing: spears, a shield and bows ordered are made; a barrel cannot be ordered there.
+187. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the pen and no piece in it (`a_camp_is_never_in_an_animal_pen`).
+188. A weaponsmith's and an arrowsmith's make their orders, though the garrisons want nothing: spears, a shield and bows ordered are made; a barrel cannot be ordered there.
 
 ## Measured performance
 

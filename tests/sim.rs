@@ -6959,6 +6959,29 @@ fn a_camp_goes_to_a_clearing_or_fells_its_trees() {
     assert!(lit, "the fires lit with the wood felled");
 }
 
+/// A camp is never pitched in an animal farm's pen (the owner, 2026-11-21):
+/// with a sheep farm's pen just where the camp would go, the camp goes
+/// elsewhere, no piece in the pen and its ring clear of it.
+#[test]
+fn a_camp_is_never_in_an_animal_pen() {
+    let (mut game, _) = posted_company(92, |_| {});
+    to_midnight(&mut game);
+    let spot = game.war_camps.first().expect("a camp").centre;
+    let (mut game, _) = posted_company(92, |_| {});
+    // A sheep farm whose pen's middle is the camp's spot.
+    let probe = pose(Kind::SheepFarm, 0.0, 0.0, 0.0, 1.0);
+    let off = probe.pen().unwrap().0;
+    let farm = game.place_built(pose(Kind::SheepFarm, spot.0 - off.0, spot.1 - off.1, 0.0, 1.0)).expect("the farm stands");
+    let ((px, py), pr) = game.buildings[farm as usize].as_ref().unwrap().pose.pen().unwrap();
+    assert!((px - spot.0).hypot(py - spot.1) < 1.0, "the pen on the camp's spot");
+    to_midnight(&mut game);
+    let camp = game.war_camps.first().expect("a camp all the same");
+    assert!((camp.centre.0 - px).hypot(camp.centre.1 - py) >= camp.ring + pr, "its ring clear of the pen: {:?}", camp.centre);
+    for p in &camp.pieces {
+        p.pose.pixels(0.0, |x, y, _, _| assert!((x as f32 + 0.5 - px).hypot(y as f32 + 0.5 - py) > pr, "a {:?} in the pen", p.pose.kind));
+    }
+}
+
 /// A company in camp, moved, strikes its tents and puts out its fires
 /// before it leaves its post. And none is made with the dead in reach.
 #[test]
