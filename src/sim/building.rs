@@ -3179,6 +3179,17 @@ impl Pose {
         });
     }
 
+    /// An animal farm's fenced pen - a horse farm's, a sheep farm's, a pig
+    /// farm's - in the world: its middle and radius.
+    pub fn pen(&self) -> Option<((f32, f32), f32)> {
+        let (at, r) = match self.kind {
+            Kind::Stable => (STABLE_PEN, STABLE_PEN_RADIUS),
+            Kind::SheepFarm | Kind::PigFarm => (SHEEP_PEN, SHEEP_PEN_RADIUS),
+            _ => return None,
+        };
+        Some((self.world(at.0, at.1), r))
+    }
+
     /// Is the pen its horses stand in - a horse farm's, or a mine's beside the
     /// horse gin - at least PEN_GRASS grass, for them to graze in spring and
     /// summer? None if the building has no pen.

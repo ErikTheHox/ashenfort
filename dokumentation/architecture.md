@@ -455,7 +455,9 @@ reach) and has none: `plan_camp` tries centres 40 to 90 px behind the line in fi
 `lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires
 across, the tents round them facing in (`ROUND`, sixteen fixed directions - no sin or cos), and
 lays a horse pen (`Kind::HorsePen`) beside the kitchen tent for every `PEN_HORSES` riders, and
-checks each footprint (`can_place`, no old road, no overlap); the fewest tree pixels round it,
+checks each footprint (`can_place`, no old road, no overlap) and refuses one whose ring meets an
+animal farm's pen (`Pose::pen`: a horse, sheep or pig farm's, built or a site) or with a piece
+inside one; the fewest tree pixels round it,
 then the nearest, wins. The pieces (`Pitch`) are not buildings till pitched. A company grown past its camp's tents
 strikes it in the evening (`plan_camps`) and plans a bigger one. The wood pile keeps
 `CARRY_MAX`: haulers do not bring less than a load to a store with less room. In `war.rs` `fight`

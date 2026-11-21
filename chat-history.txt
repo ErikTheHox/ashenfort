@@ -2902,6 +2902,9 @@ Answered:
 Answered:
   Carts: A few slots outside total (Recommended)
 
+2026-11-22 00:00 UTC
+Make sure when a garison set camp it is never inside a pen of an animal farm like sheep/horses/pogs
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
