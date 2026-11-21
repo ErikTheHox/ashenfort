@@ -8619,3 +8619,37 @@ fn the_trader_can_be_sent_off() {
     assert!(game.caravan.as_ref().is_none_or(|c| c.going), "it packs up within the day");
     assert!(game.clock.tick + DAY_TICKS as u64 <= leaves, "well before its time");
 }
+
+/// Mercenaries make camp at their post as any company does (owner,
+/// 2026-11-21), but take nothing from the town: no food, arrows or hay is
+/// carried to their camp, though the stores are full.
+#[test]
+fn mercenaries_camp_but_take_nothing() {
+    let mut game = Game::with_world(World::blank(2048), 31);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 940.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 3000);
+    game.coin = 1_000;
+    game.trader_day = 0;
+    while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
+        game.tick();
+    }
+    game.caravan.as_mut().unwrap().rare = vec![0, 5, 0, 0, 0];
+    game.apply(Command::Deal(vec![], vec![], vec![(1, 5)])).unwrap();
+    run(&mut game, 40);
+    let id = game.companies.iter().find(|c| c.free()).expect("the mercenaries").id;
+    // On through a night and the next day.
+    run(&mut game, 2 * DAY_TICKS);
+    let camp = game.war_camps.iter().find(|k| k.company == id).expect("the mercenaries made camp");
+    assert!(camp.pitched(), "pitched");
+    let pieces: Vec<u16> = camp.pieces.iter().filter_map(|p| p.built).collect();
+    let kitchen = camp.built(Kind::FieldCamp).next().expect("a kitchen tent pitched");
+    assert_eq!(game.buildings[kitchen as usize].as_ref().unwrap().flow[Cargo::Food as usize], final_defense::sim::building::Flow::Keep, "it asks for no food");
+    let food: u32 = pieces.iter().map(|&b| final_defense::sim::npc::MEALS.iter().map(|&c| game.buildings[b as usize].as_ref().unwrap().goods[c as usize]).sum::<u32>()).sum();
+    assert_eq!(food, 0, "no food carried to the mercenaries' camp");
+    assert!(game.npcs.iter().all(|n| !pieces.contains(&n.drop)), "nobody on the way to it with a load");
+}

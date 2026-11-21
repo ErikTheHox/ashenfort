@@ -451,7 +451,9 @@ wall pixel themselves); bowmen up shoot at `BOW_RANGE * WALL_REACH`.
 day pitched, its pieces, the watch's posts, whether it is being struck, the night its fires were
 last lit, the day it was left). Every 100 ticks, from the evening, `plan_camps` plans one for
 each company that may camp (`may_camp`: out, at its post, done mustering, none of the dead in
-reach) and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
+reach; mercenaries too since 2026-11-21, their camp's pieces - `merc_camp_pieces` - set to keep
+every good in `haul.rs` and left out of the soldiers' food rule, so nothing is carried to them)
+and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
 `lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires in
 a honeycomb (`hive`: its middle cell, then ring after ring round it, in axial cells; as few as
 hold the tents with the hollows, `hive_gaps`), a ring of tents round each facing in at
