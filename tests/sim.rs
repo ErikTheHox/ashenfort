@@ -5113,7 +5113,8 @@ fn fields_go_on_past_a_path() {
 }
 
 /// A smelter makes iron ingots from iron ore, a unit of coal for each, the
-/// coal carried to it; with no coal it makes none.
+/// coal carried to it, in batches of SMELT_BATCH (owner, 2026-11-21); with
+/// no coal it makes none.
 #[test]
 fn a_smelter_makes_ingots_from_ore_and_coal() {
     let mut game = bare_game(43);
@@ -5132,6 +5133,7 @@ fn a_smelter_makes_ingots_from_ore_and_coal() {
     game.set_stock(Cargo::Coal, 40);
     run(&mut game, 2 * DAY_TICKS);
     assert!(made(&game) > 0, "with ore and coal the smelter makes ingots");
+    assert_eq!(made(&game) % SMELT_BATCH as u32, 0, "in whole batches: {}", made(&game));
     assert!(game.iron_ore < 40 && game.coal < 40, "from the ore and coal in store ({} ore, {} coal left)", game.iron_ore, game.coal);
     let _ = hall;
 }
@@ -5218,7 +5220,8 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
 }
 
 /// A mine's card ring tells the truth: with one miner, it comes round to
-/// full just as a unit is dug, and starts again (`Game::batch`).
+/// full just as a batch (MINE_BATCH units) comes up, and starts again
+/// (`Game::batch`); nothing comes up between batches.
 #[test]
 fn a_mines_ring_comes_round_as_it_digs() {
     let mut world = World::blank(512);
@@ -5240,17 +5243,19 @@ fn a_mines_ring_comes_round_as_it_digs() {
     game.set_stock(Cargo::Food, 100_000);
     let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
     let ring = |game: &Game| game.batch(mine).and_then(|(_, p)| p);
-    let mut dug = 0;
+    let mut batches = 0;
     for _ in 0..2 * DAY_TICKS {
         let (before, ring_before) = (made(&game), ring(&game));
         game.tick();
-        if made(&game) == before + 1 {
-            dug += 1;
+        let up = made(&game) - before;
+        assert!(up == 0 || up == MINE_BATCH as u32, "a whole batch at a time: {up}");
+        if up > 0 {
+            batches += 1;
             let (b, a) = (ring_before.unwrap_or(0.0), ring(&game).unwrap_or(0.0));
-            assert!(b >= 0.95 && a <= 0.05, "a unit dug as the ring came round: {b} before, {a} after");
+            assert!(b >= 0.95 && a <= 0.05, "a batch up as the ring came round: {b} before, {a} after");
         }
     }
-    assert!(dug >= 3, "the miner dug {dug}");
+    assert!(batches >= 2, "the miner dug {batches} batches");
 }
 
 /// A mine with no store near gets a small yard close by; and a workplace far
@@ -7225,8 +7230,7 @@ fn piles_show_the_stock() {
     assert_eq!(b.pile_cells(&piles[0]), 8, "no more than the bay has room for");
     let w = game.place_built(pose(Kind::Warehouse, 300.5, 420.5, 0.0, 1.0)).unwrap();
     let b = game.buildings[w as usize].as_mut().unwrap();
-    let room: u32 = (0..GOODS).map(|g| Kind::Warehouse.store_room(g)).sum();
-    b.goods[Cargo::Grain as usize] = room / 2;
+    b.goods[Cargo::Grain as usize] = BARN_HOLDS / 2;
     let p = b.pose.piles()[0];
     assert_eq!(b.pile_cells(&p), (p.cols as usize * p.rows as usize) / 2, "a half-full warehouse, half its crates");
     for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Tannery, Kind::Well, Kind::Warehouse, Kind::Storehouse, Kind::Dock, Kind::Logistics, Kind::Market] {
@@ -8357,19 +8361,33 @@ fn a_placed_building_keeps_its_blueprints_layout() {
     }
 }
 
-/// Iron ore takes whole squares of a yard, as wood, stone and coal do, and
-/// leather shares the squares left (found 2026-11-21: the list of bulky
-/// goods named leather in iron ore's place): beside a little hay, a small
-/// yard's ore has the one square the hay leaves.
+/// A yard and a barn hold one total, one to an item, shared by every good
+/// in them (the owner, 2026-11-21: a yard's capacity read 75/15,320): a
+/// yard YARD_HOLDS - all of it wood if it holds nothing else, half for each
+/// of two goods - a small yard a third, a barn BARN_HOLDS, a small barn a
+/// third of that; carts in a few slots of their own, outside the total.
 #[test]
-fn iron_ore_takes_whole_squares_of_a_yard() {
+fn yards_and_barns_hold_one_total_shared_by_their_goods() {
     let mut game = bare_game(4);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    let small = game.place_built(pose(Kind::SmallYard, 330.0, 330.0, 0.0, 1.0)).unwrap();
-    game.put(small, Cargo::Hay, 1);
-    let b = game.buildings[small as usize].as_ref().unwrap();
-    assert_eq!(b.room(Cargo::IronOre as usize), yard_room(Cargo::IronOre as usize), "one square left for the ore");
-    assert!(YARD_BULKY.contains(&(Cargo::IronOre as usize)) && !YARD_BULKY.contains(&(Cargo::Leather as usize)));
+    let yard = game.place_built(pose(Kind::StorageYard, 330.0, 330.0, 0.0, 1.0)).unwrap();
+    let small = game.place_built(pose(Kind::SmallYard, 380.0, 330.0, 0.0, 1.0)).unwrap();
+    let barn = game.place_built(pose(Kind::Warehouse, 330.0, 180.0, 0.0, 1.0)).unwrap();
+    let room = |game: &Game, i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().room(c as usize);
+    assert_eq!(room(&game, yard, Cargo::Wood), YARD_HOLDS, "all wood, when it holds nothing else");
+    assert_eq!(room(&game, small, Cargo::Coal), YARD_HOLDS / 3);
+    assert_eq!(room(&game, barn, Cargo::Food), BARN_HOLDS);
+    assert_eq!(Kind::Storehouse.holds(), Some(BARN_HOLDS.div_ceil(3)));
+    assert_eq!((room(&game, yard, Cargo::Carts), room(&game, yard, Cargo::HorseCarts)), CART_SLOTS[0]);
+    assert_eq!((room(&game, barn, Cargo::Carts), room(&game, barn, Cargo::HorseCarts)), CART_SLOTS[2]);
+    game.put(yard, Cargo::Carts, 2);
+    // Half wood and half stone: the stone has the half the wood leaves.
+    assert_eq!(game.put(yard, Cargo::Wood, YARD_HOLDS / 2), YARD_HOLDS / 2);
+    assert_eq!(room(&game, yard, Cargo::Stone), YARD_HOLDS / 2);
+    assert_eq!(game.put(yard, Cargo::Stone, YARD_HOLDS), YARD_HOLDS / 2, "no more than the yard holds");
+    assert_eq!(room(&game, yard, Cargo::Tools), 0, "full");
+    let b = game.buildings[yard as usize].as_ref().unwrap();
+    assert_eq!((b.held(), b.goods[Cargo::Carts as usize]), (YARD_HOLDS, 2), "its carts besides");
 }
 
 /// A workplace's card lists each good it makes with what it made a day
@@ -8397,4 +8415,28 @@ fn a_woodcutters_wood_a_day_is_its_past_weeks() {
     let week: u32 = (1..=7).map(|k| b.made_days[((day + YEAR_DAYS - k) % YEAR_DAYS) as usize]).sum();
     assert!(week > 0, "the woodcutter felled trees");
     assert!((b.per_day(Cargo::Wood) * 7.0 - week as f32).abs() < 0.01, "wood a day {} against {week} over the week", b.per_day(Cargo::Wood));
+}
+
+/// The goods table's production and consumption (owner, 2026-11-21): what
+/// came in and was used a day over the last FLOW_DAYS days, and which way
+/// it goes - the latest half of those days against the half before.
+#[test]
+fn goods_flow_a_day_and_its_trend() {
+    let mut game = bare_game(3);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, (FLOW_DAYS as u32 + 2) * DAY_TICKS);
+    assert_eq!(game.flow_days.len(), FLOW_DAYS, "only the last days kept");
+    let eaten: u32 = game.flow_days.iter().map(|d| d[Cargo::Food as usize][1]).sum();
+    assert!(eaten > 0, "food eaten");
+    assert_eq!(game.flow_per_day(Cargo::Food, 1).0, eaten as f32 / FLOW_DAYS as f32);
+    // Latest first: more of late is up, less is down, the same level.
+    let days = |v: [u32; 4]| v.iter().map(|&n| { let mut d = vec![[0; 2]; GOODS]; d[Cargo::Wood as usize][0] = n; d }).collect::<Vec<_>>();
+    game.flow_days = days([6, 6, 2, 2]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0), (4.0, 1));
+    game.flow_days = days([1, 1, 3, 3]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, -1);
+    game.flow_days = days([2, 2, 2, 2]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, 0);
 }

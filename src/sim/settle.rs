@@ -198,7 +198,7 @@ impl Game {
         }
         // Room for the harvest: a warehouse before the stores overflow - and
         // one wherever people work a long way from any store.
-        let room = self.capacity(super::npc::Cargo::Food) + stores_coming * WAREHOUSE_STORE[0];
+        let room = self.capacity(super::npc::Cargo::Food) + stores_coming * BARN_HOLDS;
         let at = |b: &Building| (b.pose.x, b.pose.y);
         let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
         let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
@@ -995,8 +995,9 @@ impl Game {
             if stock * 10 < cap * 9 && !(waits && stock >= cap) {
                 continue;
             }
+            // (A yard - quick and cheap - for whatever it keeps; a barn for the rest.)
             let (yard, barn) = (Kind::StorageYard.store_room(c as usize), Kind::Warehouse.store_room(c as usize));
-            let kind = if yard > barn { Kind::StorageYard } else if barn > 0 { Kind::Warehouse } else { continue };
+            let kind = if yard > 0 { Kind::StorageYard } else if barn > 0 { Kind::Warehouse } else { continue };
             let makers = self.buildings.iter().flatten().filter(|b| makes(b)).map(|b| (b.pose.x, b.pose.y)).collect();
             return Some((kind, makers));
         }

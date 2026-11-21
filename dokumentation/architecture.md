@@ -804,9 +804,12 @@ spots and the bales - is only drawn (`horses_pass`), from the time.
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
 to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, the hall
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
-storage yard's room depends on what it already holds: six squares of `YARD_SQUARE` space, wood,
-stone, coal and iron in whole squares of their own (`YARD_BULKY`), the rest sharing what is left,
-each unit taking `YARD_SIZE`. The yard's floor is `M_YARD`, ringed by a low rail `M_RAIL` with a
+yard's or barn's room depends on what it already holds (since 2026-11-21): `Kind::holds` is its
+total - `YARD_HOLDS`, a small yard by its squares, `BARN_HOLDS`, a small barn a third - one to an
+item, and a good's room is that less what the others take (`Building::held`); carts and horse
+carts are outside it, in `CART_SLOTS`. Its card's CAPACITY is `held` against `holds`. The squares
+are only for the eye: wood, stone, coal and ore (`YARD_BULKY`) drawn in whole squares, the rest in
+crates. The yard's floor is `M_YARD`, ringed by a low rail `M_RAIL` with a
 gate gap in front; both are `world::floor`: stood on (`open_px`), and in the cost grid `COST_YARD`
 rather than blocked, so a path never crosses one but a walk can end in it; its door is its
 middle, reached from any side. (The rail is stepped over: a ring of building pixels would block
@@ -1476,7 +1479,8 @@ gold studs; `Tone::Lit` brighter and ringed in gold, `Pressed` darker with its b
 recess: fields, bars' grooves, a producer's recipe band - filled from `Game::batch`, which gives a
 workshop's, a mine's or a charcoal kiln's recipe at the place's own pace and its ring as the
 furthest worker's `work` counter over their own period, sharing `shop_ticks` and `dig_ticks` with
-`process` and `dig` so the ring comes round as a unit is made), and the widgets: `slider`, `toggle`,
+`process` and `dig` so the ring comes round as a unit is made - a mine's over its batch, the units
+dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE_BATCH a ring), and the widgets: `slider`, `toggle`,
 `checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
 `warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
@@ -1654,3 +1658,12 @@ waits at a maker with no room, and founds the store kind that holds the most of 
 makers (`afford` keeps it to one site of a kind at a time). And a building placed where people
 are camped (`State::Camp`) moves them off its footprint without breaking their camp: a tent
 pitched in the trader's ring had sent its people on before their ground was cleared.
+
+## Goods flow over days (2026-11-21)
+
+`Game::flow` counts what comes into the stores and what is used, per good, today; at dawn it
+becomes `flow_yesterday` and is pushed onto `Game::flow_days` (the latest first, `FLOW_DAYS`
+kept). `Game::flow_per_day(cargo, k)` gives the average a day (k 0: in, 1: used) and the trend:
+the latest half of those days against the half before. The top bar's goods table
+(`Session::draw_goods_table`) shows both as PRODUCTION and CONSUMPTION, the trend as an arrow
+(`draw_trend`).

@@ -974,6 +974,18 @@ impl Kind {
         if self == Kind::SmallYard { SMALL_YARD_SQUARES } else { YARD_SQUARES }
     }
 
+    /// What a yard or a barn holds in all, one to an item, shared by every
+    /// good it keeps (`Building::room`); None for any other store, whose
+    /// goods each have room of their own.
+    pub fn holds(self) -> Option<u32> {
+        match self {
+            Kind::StorageYard | Kind::SmallYard => Some(YARD_HOLDS * self.squares() as u32 / YARD_SQUARES as u32),
+            Kind::Warehouse => Some(BARN_HOLDS),
+            Kind::Storehouse => Some(BARN_HOLDS.div_ceil(STOREHOUSE_SHARE)),
+            _ => None,
+        }
+    }
+
     /// A home: a house, or a town house.
     pub fn is_home(self) -> bool {
         matches!(self, Kind::House | Kind::TownHouse)
@@ -1123,9 +1135,14 @@ impl Kind {
     pub fn store_room(self, cargo: usize) -> u32 {
         match self {
             Kind::TownHall => HALL_STORE[cargo],
-            Kind::Warehouse => WAREHOUSE_STORE[cargo],
-            Kind::StorageYard | Kind::SmallYard => yard_room(cargo) * self.squares() as u32,
-            Kind::Storehouse => WAREHOUSE_STORE[cargo].div_ceil(STOREHOUSE_SHARE),
+            // (Carts in slots of their own, outside its total.)
+            Kind::StorageYard | Kind::SmallYard | Kind::Warehouse | Kind::Storehouse if is_cart(cargo) => {
+                let slots = CART_SLOTS[[Kind::StorageYard, Kind::SmallYard, Kind::Warehouse, Kind::Storehouse].iter().position(|&k| k == self).unwrap_or(0)];
+                if cargo == super::npc::Cargo::Carts as usize { slots.0 } else { slots.1 }
+            }
+            // (Its whole room, when it holds nothing else: `holds`.)
+            Kind::Warehouse | Kind::Storehouse => self.holds().unwrap_or(0),
+            Kind::StorageYard | Kind::SmallYard if yard_takes(cargo) => self.holds().unwrap_or(0),
             // What the trader deals in, and nothing else.
             Kind::TradingPost if TRADE_SELLS.iter().chain(&TRADE_BUYS).any(|&c| c as usize == cargo) => TRADE_YARD,
             Kind::Logistics => match cargo {
@@ -3460,6 +3477,9 @@ pub struct Building {
     /// What a mine has dug, a mill ground or a bakery baked and nobody has
     /// carried away yet; and what a mill or bakery has been brought to work on.
     pub stored: u8,
+    /// A mine's units dug toward its next batch (MINE_BATCH), not yet up
+    /// in its yard.
+    pub dug: u8,
     pub input: u8,
     /// How far it is to open water, up to WATER_SEARCH: what a farm's fields
     /// and a mill's wheel depend on.
@@ -3608,7 +3628,7 @@ impl Building {
             // (Counted from the town's stock: `render::piles_pass`.)
             Count::Wares => 0,
             Count::Fill => {
-                let room: u32 = (0..GOODS).map(|g| self.kind().store_room(g)).sum::<u32>().max(1);
+                let room: u32 = self.kind().holds().unwrap_or_else(|| (0..GOODS).map(|g| self.kind().store_room(g)).sum::<u32>()).max(1);
                 let held: u32 = self.goods.iter().sum();
                 return ((held as u64 * (p.cols as u64 * p.rows as u64)).div_ceil(room as u64)) as usize;
             }
@@ -3636,22 +3656,19 @@ impl Building {
         if self.trade {
             return TRADE_YARD;
         }
-        let base = self.kind().store_room(cargo);
-        // A yard: wood, stone, coal and ore in whole squares of their own,
-        // the rest sharing the squares left over.
-        if self.kind().is_yard() && base > 0 {
-            let bulky = |g: usize| YARD_BULKY.contains(&g);
-            let shared: u32 = (0..self.goods.len()).filter(|&g| g != cargo && !bulky(g)).map(|g| self.goods[g] * YARD_SIZE[g]).sum();
-            let whole: usize = (0..self.goods.len()).filter(|&g| g != cargo && bulky(g)).map(|g| yard_squares(g, self.goods[g])).sum();
-            let free = self.kind().squares().saturating_sub(whole) as u32 * YARD_SQUARE;
-            return if bulky(cargo) {
-                free.saturating_sub(shared.div_ceil(YARD_SQUARE) * YARD_SQUARE) / YARD_SIZE[cargo]
-            } else {
-                free.saturating_sub(shared) / YARD_SIZE[cargo]
-            };
+        let mut base = self.kind().store_room(cargo);
+        // A yard or a barn: its whole room, less what the other goods in it
+        // take up.
+        if base > 0 && self.kind().holds().is_some() && !is_cart(cargo) {
+            base = base.saturating_sub(self.held() - self.goods[cargo]);
         }
         let barrelled = [Cargo::Food, Cargo::Meat, Cargo::Fish, Cargo::Ale].iter().any(|&c| c as usize == cargo);
         if base > 0 && barrelled { base + self.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { base }
+    }
+
+    /// What a yard or barn holds against its total: everything but carts.
+    pub fn held(&self) -> u32 {
+        (0..self.goods.len()).filter(|&g| !is_cart(g)).map(|g| self.goods[g]).sum()
     }
 
     pub fn door_px(&self) -> (f32, f32) {

@@ -2589,6 +2589,15 @@ Answered:
 2026-11-21 21:25 UTC
 When a farm plants seeds first time, the ground needs to be cleared first, shopping down the tree before. we can log this in the farm building as a produced good. to show it is "producing" wood
 
+2026-11-21 21:57 UTC
+Make the mines produce in batches of 10 instead of 1. that will make the progress better to look at
+
+2026-11-21 21:57 UTC
+no do 5
+
+2026-11-21 22:29 UTC
+When placing the trade post, i want the circle for the traders included, it is needed to understand the size of it
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2880,6 +2889,19 @@ Check ouy why the blueprint of the brewery changes sizes of on building when mov
 2026-11-21 22:30 UTC
 The col storage make ita rounded toward the out, as people will drop coal in one spot creating a circles, i thought this was "progress bars" for a while as it looks now. do the same for iron. make iron gray, looks to much like dirt in the storage now
 
+2026-11-21 23:00 UTC
+CHeck why capacity of the storage yard states 75/15320 it should be able to just hol all storage size in only wood. or if 2 resorurces the half per resource. to keep it simple make size 1 per item. large items like carts is not stockable. when on it check the barn also. we should not be able to store more then like max 300 or 600 items per yard, pick one you think is good.
+
+2026-11-21 23:10 UTC
+Answered:
+  Yard size: 600 (Recommended)
+  Barn size: 1000 (Recommended)
+  Carts: Only logistics center (Recommended)
+
+2026-11-21 23:40 UTC
+Answered:
+  Carts: A few slots outside total (Recommended)
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -2942,6 +2964,12 @@ but still stuck
 For like hunters and other building that makes stuff. dont call it logistics, call it production and needs. Make all these lists instead of grids. production per day is intresting for alot of these buildings. farms can also have per day just to make it the same, even fi the produce everything in a go. animal famrs can have per day.
 
 Answers: top section WORK; per day as the last 7 days' average; each product its own per-day figure.
+
+2026-11-21 22:13 UTC
+When hovering the resources menu in the top. rename "in store" to "available" and have 2 more columns "production" "consumption" these will be averages for the past 4 days. show if the numbers are trending up/down on average over 2 days
+
+2026-11-21 22:31 UTC
+Make the smelter also do batches of 5 isntead
 
 == What came of it: pull requests merged into main ==
 
@@ -3211,4 +3239,8 @@ Answers: top section WORK; per day as the last 7 days' average; each product its
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
 2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
 2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
+2026-11-21 22:13 UTC  PR #288: Mines produce in batches of five
 2026-11-21 22:17 UTC  PR #282: Carpenter's order: a row per good with - [figure] +, one of each in turn, then back to auto
+2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
+2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
+2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound

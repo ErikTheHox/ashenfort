@@ -410,15 +410,16 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 175. A villager who has not eaten for days starves wherever they are, the stores full: one cut off from food since five days back dies, the others live.
 176. A workplace put first: its PRIORITY on, a mine the plan wants nobody at (stone in store) takes all its places from the farm above it in the work order; switched off, the farm takes them back. The coal and iron mines come before the foresters in the default work order (`a_workplace_put_first_is_filled_first_and_full`).
 177. The available workers in the top bar, clicked, open the town screen with its work order; clicked again, close it (`tests/menus.rs`).
-178. A mine's card ring tells the truth: with one miner it comes round to full just as a unit is dug, and starts again; a charcoal kiln's stands at a quarter a day into its four-day burn.
+178. A mine's card ring tells the truth: with one miner it comes round to full just as a batch of five comes up (nothing between batches; two batches in two days), and starts again; a charcoal kiln's stands at a quarter a day into its four-day burn.
 179. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
 180. Thunder follows a storm's flashes, and a ground strike is heard once, as the strike's crack (`thunder_follows_lightning`).
 181. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
-182. Iron ore takes whole squares of a yard: beside a little hay, a small yard's ore has the one square left (`iron_ore_takes_whole_squares_of_a_yard`).
+182. A yard and a barn hold one total, one to an item, shared by their goods: a yard 600 (all wood, or half and half of two), a small yard 200, a barn 1,000, a small barn 334; carts in slots of their own besides (`yards_and_barns_hold_one_total_shared_by_their_goods`).
 183. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
 184. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 185. A carpenter's order is made one of each ordered good in turn, each order counting down, and then it goes back to what the town wants (`a_carpenter_makes_its_order_then_goes_back_to_the_town`).
-186. An inn serves the houses within a 20 second walk of it, not those beyond; their drinkers go to it of an evening - an alehouse, with 4 beds and half a tavern's seats (`an_inn_serves_the_houses_a_walk_away`).
+186. The goods table's production and consumption are what came in and was used a day over the last four days, the arrows the latest two against the two before (`Game::flow_per_day`).
+187. An inn serves the houses within a 20 second walk of it, not those beyond; their drinkers go to it of an evening - an alehouse, with 4 beds and half a tavern's seats (`an_inn_serves_the_houses_a_walk_away`).
 
 ## Measured performance
 

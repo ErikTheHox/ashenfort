@@ -567,7 +567,7 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
         // (And a unit of coal for each, brought to it.)
-        Kind::Smelter => Some((Cargo::IronOre, Cargo::Iron, 1, 1, SMELT_TICKS)),
+        Kind::Smelter => Some((Cargo::IronOre, Cargo::Iron, SMELT_BATCH, SMELT_BATCH, SMELT_TICKS * SMELT_BATCH as u32)),
         Kind::Leatherworker => Some((Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS)),
         // (And a unit of wood for each batch, brought to it: the bark.)
         Kind::Tannery => Some((Cargo::Hides, Cargo::Leather, 3, 3, TAN_TICKS)),
@@ -1467,9 +1467,12 @@ impl Game {
         };
         match b.kind() {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+                // The batch: the units dug toward it, and the furthest
+                // miner's way into the next.
                 let c = output_of(b)?;
-                let ticks = (MINE_TICKS as f32 / self.mine_pace(b)) as u32;
-                Some(((c, c, 0, 1, ticks), furthest(&|n| self.dig_ticks(b, n))))
+                let ticks = (MINE_TICKS as f32 / self.mine_pace(b)) as u32 * MINE_BATCH as u32;
+                let along = furthest(&|n| self.dig_ticks(b, n)).map(|f| ((b.dug as f32 + f) / MINE_BATCH as f32).min(1.0));
+                Some(((c, c, 0, MINE_BATCH, ticks), along))
             }
             Kind::CharcoalBurner => {
                 let burn = KILN_DAYS * DAY_TICKS;
@@ -1562,7 +1565,7 @@ impl Game {
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
@@ -3191,7 +3194,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
-        if phase != Phase::Day || b.stored >= SLOTS_FULL {
+        if phase != Phase::Day || b.stored + b.dug >= SLOTS_FULL {
             return self.rethink(n, phase, day);
         }
         // The first work at a new mine: felling the trees where the horse gin
@@ -3204,13 +3207,17 @@ impl Game {
         // The miners go round: down the shaft, the ore cart to the yard, the pick.
         self.walk_spots(n, MINE_ROUND);
         n.work += 1;
+        // A unit dug toward the mine's batch; a whole batch comes up into
+        // the yard at once.
         if n.work.is_multiple_of(every)
             && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
         {
-            b.stored += 1;
-            let ore = output_of(b).unwrap_or(Cargo::Stone);
-            b.count_made(ore, 1);
-            if b.stored.is_multiple_of(SLOT_UNITS) {
+            b.dug += 1;
+            if b.dug >= MINE_BATCH {
+                b.stored += b.dug;
+                let ore = output_of(b).unwrap_or(Cargo::Stone);
+                b.count_made(ore, b.dug as u32);
+                b.dug = 0;
                 let b = &*b;
                 b.restamp(&mut self.world);
             }
@@ -4652,7 +4659,7 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
         Cargo::Spears | Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
-        Cargo::Iron => &[(Cargo::Coal, 1)],
+        Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],
         // A coat's lining.
         Cargo::Coats => &[(Cargo::Wool, 1)],

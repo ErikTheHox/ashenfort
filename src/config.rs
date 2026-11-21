@@ -232,6 +232,10 @@ pub const START_CHILDREN: u32 = 8;
 pub const START_FOOD: u32 = 1000;
 /// Wood for fifteen houses (200 until 2026-11-21, the owner's).
 pub const START_WOOD: u32 = 300;
+/// The goods table's production and consumption are averages over the last
+/// FLOW_DAYS days; its arrows the latest half of them against the half
+/// before (owner, 2026-11-21: four days, trend over two).
+pub const FLOW_DAYS: usize = 4;
 /// And 60 more when the player places the hall to start a game (`Command::Place`).
 pub const START_WOOD_EXTRA: u32 = 60;
 /// Every so many ticks, sites marked as under the trees are looked at again (their outline).
@@ -775,8 +779,10 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
 /// A smelter makes an iron ingot from a unit of ore and one of coal every
-/// SMELT_TICKS of work.
+/// SMELT_TICKS of work, SMELT_BATCH at a time (five ore and five coal in,
+/// five ingots out, since 2026-11-21, the owner's: as the mines' batches).
 pub const SMELT_TICKS: u32 = 240;
+pub const SMELT_BATCH: u8 = 5;
 /// A charcoal kiln is filled with KILN_WOOD wood, felled and carried there by
 /// its burner, then burns on its own for KILN_DAYS and leaves KILN_COAL coal,
 /// which waits at the kiln for carts to fetch. While it burns or holds coal
@@ -1244,24 +1250,28 @@ pub const STROLL_REACH: f32 = 260.0;
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
 pub const GOODS: usize = 41;
-/// What the town hall can hold, and what each warehouse adds: food, wood,
-/// stone, coal, iron, hemp, hops, honey, meat, hides, grain, flour,
-/// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
-/// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour, swords, sheaves of wooden arrows, iron ore; leather, bolts, wool, clothes, coats, clay, roof tiles, pottery. What is brought in
-/// beyond that is lost. The town hall keeps only food (forage, fish,
-/// potatoes, grain, flour, bread, meat), barley, water, and the
-/// barrels the food is kept in: materials go to the yards and warehouses.
+/// What the town hall can hold of each good: only food (forage, fish,
+/// potatoes, grain, flour, bread, meat), barley, water, and the barrels the
+/// food is kept in - materials go to the yards and barns.
 pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 0, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80, 20, 80, 80, 40, 100, 60, 60];
-/// A storage yard holds anything but what spoils (food, meat, bread, fish)
-/// and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
-/// Wood, stone, coal and iron ore each take whole squares of their own (as many
-/// as they fill); everything else shares the squares left. A unit takes the
-/// space YARD_SIZE gives it: a log, stone, hay or ore 4, light goods (honey,
-/// tools, yarn, arrows) 1, a cart 20, a horse cart 34, the rest 2 - so a
-/// square holds 50 wood or 100 coal, a yard 300 wood (twice as much since
-/// 2026-11-21, the owner: before, 25, 50 and 150).
+/// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
+/// item, of every good (carts aside: CART_SLOTS); a small barn a STOREHOUSE_SHARE of that (the owner,
+/// 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
+/// stone, ... - all at once, 5,066 in all).
+pub const BARN_HOLDS: u32 = 1000;
+/// A storage yard holds YARD_HOLDS items in all, one to an item, shared by
+/// whatever it keeps: anything but what spoils (forage, meat, bread, fish)
+/// and water - carts aside, in CART_SLOTS of their own (the owner, 2026-11-21: until then each good
+/// had room of its own in squares of space, a log 4, coal 2, a cart 20 - and
+/// the yard's capacity read 15,320). A small yard holds its share by squares.
+pub const YARD_HOLDS: u32 = 600;
+/// The carts a yard or a barn keeps besides, outside its total (hand carts,
+/// horse carts): the loose hand carts any hauler fetching there takes, and
+/// newcomers' wagons. A storage yard, a small yard, a barn, a small barn.
+pub const CART_SLOTS: [(u32, u32); 4] = [(2, 1), (1, 0), (4, 2), (2, 1)];
+/// Its squares, for the eye: wood, stone, coal and ore in whole squares of
+/// their own, everything else in crates in the squares left
+/// (`render::world`), YARD_HOLDS / YARD_SQUARES to a square.
 pub const YARD_SQUARES: usize = 6;
 /// A small yard, for a mine or a workplace far out: two squares.
 pub const SMALL_YARD_SQUARES: usize = 2;
@@ -1271,16 +1281,21 @@ pub const MINE_YARD_REACH: f32 = 90.0;
 /// gets a house built beside it for its people.
 pub const REMOTE_HOME: f32 = 200.0;
 pub const REMOTE_HOME_NEAR: f32 = 120.0;
-/// A storehouse holds a third of what a warehouse does (rounded up).
+/// A small barn holds a third of what a barn does (rounded up).
 pub const STOREHOUSE_SHARE: u32 = 3;
-pub const YARD_SQUARE: u32 = 200;
-pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2, 1, 1, 1, 2, 2, 1];
-/// What one square of a yard holds of each good (0: not kept in a yard).
-pub const fn yard_room(cargo: usize) -> u32 {
-    if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }
+/// A hand cart or a horse cart.
+pub const fn is_cart(cargo: usize) -> bool {
+    cargo == crate::sim::npc::Cargo::Carts as usize || cargo == crate::sim::npc::Cargo::HorseCarts as usize
 }
 
-/// Goods that take whole squares of a yard to themselves: wood, stone,
+/// What a yard keeps in its total: not what spoils, water, or carts (which
+/// have CART_SLOTS of their own).
+pub const fn yard_takes(cargo: usize) -> bool {
+    use crate::sim::npc::Cargo::*;
+    !(cargo == Food as usize || cargo == Meat as usize || cargo == Bread as usize || cargo == Fish as usize || cargo == Water as usize || cargo == Carts as usize || cargo == HorseCarts as usize)
+}
+
+/// Goods drawn in whole squares of a yard to themselves: wood, stone,
 /// coal, iron ore. (By name: as `[1, 2, 3, 33]` it had leather in iron
 /// ore's place, found 2026-11-21.)
 pub const YARD_BULKY: [usize; 4] = {
@@ -1288,10 +1303,6 @@ pub const YARD_BULKY: [usize; 4] = {
     [Wood as usize, Stone as usize, Coal as usize, IronOre as usize]
 };
 
-/// How many of a yard's squares `n` of a good fill.
-pub const fn yard_squares(cargo: usize, n: u32) -> usize {
-    (n * YARD_SIZE[cargo]).div_ceil(YARD_SQUARE) as usize
-}
 /// The armory keeps only arms and armour, and plenty of them: bows, sheaves
 /// of arrows, spears, shields, leather armour, iron armour, swords, sheaves of
 /// wooden arrows. An arrow supply
@@ -1643,6 +1654,12 @@ pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
 pub const NODE_REACH: f32 = 24.0;
 pub const MINE_TICKS: u32 = 480;
+/// A mine's batch (owner, 2026-11-21): its miners dig unit by unit at
+/// MINE_TICKS a unit as before, but what they dig comes up into its yard
+/// MINE_BATCH at a time - its card's ring filling over the batch, not
+/// every unit. The units of a batch dug so far count against the yard's
+/// room, so a batch always fits.
+pub const MINE_BATCH: u8 = 5;
 /// A coal mine digs this many times as fast as a stone or iron mine: coal is
 /// the village's fuel.
 pub const COAL_MINE_PACE: f32 = 3.0;
