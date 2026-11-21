@@ -1431,6 +1431,13 @@ one of each ordered good in turn, carrying off what is on its benches before it 
 goes back to making what the town wants, as before. An ordered good the stores have no room for
 waits, and the town's wants are made meanwhile. The order is each carpenter's own.
 
+**A weaponsmith's and an arrowsmith's order** (since 2026-11-21, the owner's) work the same way,
+a row per item: spears, shields, swords and mail; bows, arrows, wooden arrows and bolts. Ordered,
+a smith's makes them whatever the garrisons want, one of each in turn, then goes back to arming
+the garrisons. An ordered good with no iron (or coal) for it in the stores or at the smith's
+waits. A workshop with an order it can make is given all its places, as one put first
+(PRIORITY), till the order is made.
+
 `Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
 trades from the one filled first to the one filled last, each with its hands at work out of the
 places there are. The hauler comes first (since 2026-11-20), then food, then the coal and iron mines (before the

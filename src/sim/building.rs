@@ -3472,11 +3472,12 @@ pub struct Building {
     /// The goods a workshop that makes several is not to make (a bit for
     /// each `Cargo`), switched off by the player on its card.
     pub off: u64,
-    /// A carpenter's order (`CARPENTRY`, in that order): how many more of
-    /// each the player has asked for, made one of each in turn before it
-    /// goes back to making what the town wants (`Game::carpentry_at`).
+    /// A carpenter's, weaponsmith's or arrowsmith's order (`order_goods`,
+    /// in that order): how many more of each the player has asked for, made
+    /// one of each in turn before it goes back to making what the town
+    /// wants (`Game::ordered_next`).
     #[serde(default)]
-    pub orders: [u16; 3],
+    pub orders: [u16; 4],
     /// A charcoal kiln: ticks left to burn (0: not burning).
     pub kiln: u32,
     /// Where a woodcutter's or forager's people have worked lately (for a

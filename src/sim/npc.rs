@@ -490,11 +490,6 @@ impl Npc {
 }
 
 /// What a workshop has made and not yet sent off.
-/// The goods a workshop is not to make (`Building::off`).
-fn off_of(g: &Game, job: u16) -> u64 {
-    g.buildings.get(job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.off)
-}
-
 fn b_stored(game: &Game, job: u16) -> u8 {
     game.buildings.get(job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.stored)
 }
@@ -1398,9 +1393,9 @@ impl Game {
             // So does a weaponsmith's or an arrowsmith's: wood is what is
             // brought to it, and the iron for heads is drawn from the stores
             // when a batch is done.
-            kind @ (Kind::Weaponsmith | Kind::Arrowsmith) => {
+            Kind::Weaponsmith | Kind::Arrowsmith => {
                 let b = self.buildings[job as usize].as_ref()?;
-                let to = if b.stored > 0 { b.making } else { self.armament_but(kind, b.off)? };
+                let to = if b.stored > 0 { b.making } else { self.smithing_at(b)? };
                 Some(match to {
                     Cargo::Spears => (Cargo::Wood, Cargo::Spears, 1, 1, SPEAR_TICKS),
                     Cargo::Shields => (Cargo::Wood, Cargo::Shields, 2, 1, SHIELD_TICKS),
@@ -1590,7 +1585,7 @@ impl Game {
             Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
-            Kind::Weaponsmith | Kind::Arrowsmith => b.stored > 0 || (self.armament_but(b.kind(), b.off).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Weaponsmith | Kind::Arrowsmith => b.stored > 0 || (self.smithing_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
             // (Armour or coats: `recipe_of` says which, if either is wanted.)
             Kind::Leatherworker => b.stored > 0 || self.can_process(b, self.recipe_of(job)),
             // More horses while mines want their pairs or horse carts their
@@ -3041,7 +3036,12 @@ impl Game {
             // next good is started: one of each in turn, none too many.)
             Some(Kind::Carpenter) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.carpentry_at(b) {
                 None => true,
-                Some(next) => b.stored > 0 && b.orders != [0; 3] && next != b.making,
+                Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
+            }),
+            // (So at a smith's.)
+            Some(Kind::Weaponsmith | Kind::Arrowsmith) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.smithing_at(b) {
+                None => b.stored == 0,
+                Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
             Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
             Some(Kind::Tannery) => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
@@ -3049,7 +3049,6 @@ impl Game {
             Some(Kind::TileKiln) => self.roof_tiles >= self.tiles_wanted + TILES_KEEP,
             Some(Kind::Potter) => self.pottery >= self.pots_wanted + POTTERY_KEEP,
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
-            Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith)) => b_stored(self, n.job) == 0 && self.armament_but(kind, off_of(self, n.job)).is_none(),
             _ => false,
         };
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
@@ -3091,9 +3090,7 @@ impl Game {
             b.count_made(to, gives as u32);
             b.making = to;
             // (Made on order: that much less still ordered.)
-            if kind == Kind::Carpenter
-                && let Some(k) = super::CARPENTRY.iter().position(|&c| c == to)
-            {
+            if let Some(k) = super::order_goods(kind).iter().position(|&c| c == to) {
                 b.orders[k] = b.orders[k].saturating_sub(gives as u16);
             }
         }

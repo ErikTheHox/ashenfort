@@ -1111,12 +1111,13 @@ impl Session {
             let most = if now >= jobs { None } else { Some(now.max(0) as u8) };
             let _ = self.game.apply(Command::Staff(i, most));
         }
-        // A carpenter's order: - and + (Shift ten, Ctrl a hundred, both all
-        // the way), its figure typed in, its name made here or not.
+        // An order (a carpenter's, a weaponsmith's, an arrowsmith's): - and
+        // + (Shift ten, Ctrl a hundred, both all the way), its figure typed
+        // in, its name made here or not.
         if input.left_pressed
             && let (Some(i), Some((cargo, hit))) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.order_at(*x, *y, input.mx, input.my)))
-            && let Some(k) = crate::sim::CARPENTRY.iter().position(|&c| c == cargo)
             && let Some(b) = self.game.buildings[i as usize].as_ref()
+            && let Some(k) = crate::sim::order_goods(b.kind()).iter().position(|&c| c == cargo)
         {
             let (now, off) = (b.orders[k] as u32, b.off & (1 << cargo as u64) != 0);
             match hit {
@@ -1991,10 +1992,11 @@ impl Session {
         self.links = lines;
     }
 
-    /// Sets how many of the carpenter's `k`th good (`CARPENTRY`) are ordered
-    /// at the pinned carpenter's.
+    /// Sets how many of the pinned workshop's `k`th good (`order_goods`)
+    /// are ordered there.
     fn set_order(&mut self, k: usize, n: u32) {
-        if let (Some(i), Some(&cargo)) = (self.pinned, crate::sim::CARPENTRY.get(k)) {
+        let kind = self.pinned.and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
+        if let (Some(i), Some(&cargo)) = (self.pinned, kind.and_then(|k2| crate::sim::order_goods(k2).get(k))) {
             let _ = self.game.apply(Command::MakeOrder(i, cargo, n.min(card::ORDER_MOST) as u16));
         }
     }

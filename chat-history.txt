@@ -2945,6 +2945,9 @@ When hovering the resources menu in the top. rename "in store" to "available" an
 2026-11-21 22:31 UTC
 Make the smelter also do batches of 5 isntead
 
+2026-11-21 22:40 UTC
+pull latest. Make the order system that carpetener have and add it to Arrowsmith and Weponsmith. on row per item as well
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

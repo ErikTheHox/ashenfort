@@ -2576,6 +2576,13 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_carpenter");
         session.typing = None;
     }
+    // An arrowsmith's card: its order rows too, bows ordered.
+    let fletcher = [(c - 150.0, c + 90.0), (c + 150.0, c - 60.0), (c - 60.0, c + 180.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Arrowsmith, x, y, dx: 0.0, dy: 1.0 }).ok());
+    if let Some(k) = fletcher {
+        session.pinned = Some(k);
+        let _ = session.game.apply(crate::sim::Command::MakeOrder(k, crate::sim::npc::Cargo::Bows, 4));
+        snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_arrowsmith");
+    }
     session.pinned = None;
     // A spearmen's garrison: its panel, with its card at the right; a
     // company hired from it, met at its rally flag and picked out, with its
