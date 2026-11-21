@@ -2580,6 +2580,12 @@ continue if you are working on somthing computer crashed
 2026-11-21 19:43 UTC
 Make the imigrant groups larger i want 30% more imigrants per day.
 
+2026-11-21 19:57 UTC
+On the map down right i want pixels to indicate buildings, mybe not full strength just to indicate where there is buildings to see some resemblens of structures
+
+Answered:
+  Hall marker: Small gold ring (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC

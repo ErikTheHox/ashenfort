@@ -2430,8 +2430,9 @@ impl Session {
 
     /// The town screen: who does what, the work order, how the year looks.
     /// The minimap: the whole map in a wooden frame, drawn again from the
-    /// world every MINIMAP_TICKS - water, forest, buildings, worn roads,
-    /// rock, grass - and the screen's view on it as a pale box.
+    /// world every MINIMAP_TICKS - water, forest, worn roads, rock, grass,
+    /// and over them the buildings, faint - and the screen's view on it as a
+    /// pale box.
     fn draw_minimap(&self, frame: &mut Frame, (x, y, w, h): (i32, i32, i32, i32)) {
 
         let d = frame.detail as i32;
@@ -2452,8 +2453,6 @@ impl Session {
                     let dapple = crate::rng::hash2((wx / 6) as u32, (wy / 6) as u32, 0x4D) & 3;
                     if crate::world::is_water(g) {
                         [70, 128, 186]
-                    } else if c >= crate::world::C_BUILDING {
-                        [190, 140, 86]
                     } else if wld.canopy[i] != 0 {
                         [[46, 96, 44], [58, 112, 50], [70, 124, 56], [52, 104, 48]][dapple as usize]
                     } else if crate::world::is_field(c) {
@@ -2467,6 +2466,38 @@ impl Session {
                     }
                 })
                 .collect();
+            // The buildings: each pixel of the map under one tinted toward a
+            // roof's red by how much of it is built over (looked at every
+            // MINIMAP_LOOK world pixels at most) - a lone house a faint dot,
+            // the streets of the town a stronger pattern, never full.
+            let cell = size as f32 / fw as f32;
+            let mut under = vec![false; (fw * fh) as usize];
+            for b in self.game.buildings.iter().flatten() {
+                let r = b.pose.radius();
+                let span = |a: f32, n: i32| (((a - r) / cell).max(0.0) as i32, (((a + r) / cell) as i32).min(n - 1));
+                let ((u0, u1), (v0, v1)) = (span(b.pose.x, fw), span(b.pose.y, fh));
+                for v in v0..=v1 {
+                    for u in u0..=u1 {
+                        under[(v * fw + u) as usize] = true;
+                    }
+                }
+            }
+            let n = (cell / MINIMAP_LOOK).ceil().max(1.0) as usize;
+            for k in (0..under.len()).filter(|&k| under[k]) {
+                let (u, v) = (k as i32 % fw, k as i32 / fw);
+                let (x0, y0) = (u as f32 * cell, v as f32 * cell);
+                let built = (0..n * n)
+                    .filter(|s| {
+                        let (wx, wy) = ((x0 + (s % n) as f32 * cell / n as f32) as usize, (y0 + (s / n) as f32 * cell / n as f32) as usize);
+                        wld.cover[wld.idx(wx.min(size - 1), wy.min(size - 1))] >= crate::world::C_BUILDING
+                    })
+                    .count();
+                if built > 0 {
+                    let share = (built as f32 / (n * n) as f32 * MINIMAP_BUILT_FULL).min(1.0);
+                    let strength = MINIMAP_BUILT.0 + (MINIMAP_BUILT.1 - MINIMAP_BUILT.0) * share;
+                    cache.1[k] = crate::render::palette::mix(cache.1[k], MINIMAP_ROOF, strength);
+                }
+            }
             cache.0 = tick;
         }
         for (k, c) in cache.1.iter().enumerate() {
@@ -2481,10 +2512,19 @@ impl Session {
         let (x1, y1) = to(self.cam.x + vw / 2.0, self.cam.y + vh / 2.0);
         let (x0, y0, x1, y1) = (x0.clamp(x, x + w - 1), y0.clamp(y, y + h - 1), x1.clamp(x, x + w - 1), y1.clamp(y, y + h - 1));
         frame.outline(x0, y0, (x1 - x0).max(2), (y1 - y0).max(2), [240, 236, 220]);
-        // Home: the town hall, a small house on the map.
+        // Home: the town hall, a small gold ring round its spot (dark at its
+        // rim, to stand out on the buildings), the town about it showing
+        // through (since 2026-11-21; before, a house over the town's middle).
         if let Some(b) = self.game.hall.and_then(|h| self.game.buildings[h as usize].as_ref()) {
-            let (hx, hy) = to(b.pose.x, b.pose.y);
-            art::tab_icon_sized(frame, 0, hx - MINIMAP_HOME / 2, hy - MINIMAP_HOME / 2, MINIMAP_HOME);
+            let (cx, cy) = ((x * d) as f32 + b.pose.x / size * fw as f32, (y * d) as f32 + b.pose.y / size * fh as f32);
+            let (r, reach) = (MINIMAP_HOME as f32, MINIMAP_HOME + 3);
+            for v in -reach..=reach {
+                for u in -reach..=reach {
+                    let off = ((u * u + v * v) as f32).sqrt() - r;
+                    let colour = if off.abs() <= 1.0 { art::pal::TRIM_LIGHT } else if (1.0..=2.5).contains(&off) { art::pal::EDGE } else { continue };
+                    frame.paint_fine(cx as i32 + u, cy as i32 + v, [colour[0], colour[1], colour[2], 255]);
+                }
+            }
         }
         // The library's frame round it, its brass corners over the map's edge.
         art::library_frame(frame, x - 4, y - 4, w + 8, h + 8, 3);
