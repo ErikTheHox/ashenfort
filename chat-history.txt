@@ -3173,5 +3173,5 @@ increase the starting wood by 100
 2026-11-21 20:19 UTC  PR #271: Save says so: a "GAME SAVED" box with an OK button
 2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
 2026-11-21 21:21 UTC  PR #276: Forester costs 20 wood
-2026-11-21 21:40 UTC  PR #280: A farm's felled trees logged as its wood, on its card
 2026-11-21 21:43 UTC  PR #278: Start with 300 wood (100 more)
+2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
