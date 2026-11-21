@@ -1858,6 +1858,7 @@ impl Game {
             made: [0; 2],
             made_days: [0; YEAR_DAYS as usize],
             made_at_dawn: 0,
+            made_week: Vec::new(),
             cleared_days: [0; YEAR_DAYS as usize],
             cleared_today: 0,
             burning: 0,
@@ -2800,7 +2801,7 @@ impl Game {
                     let left = (b.flock as u32 * WOOL_PER_HEAD as u32).saturating_sub(b.made[0]);
                     let shorn = left.min((FULL - b.stored) as u32) as u8;
                     b.stored += shorn;
-                    b.made[0] += shorn as u32;
+                    b.count_made(Cargo::Wool, shorn as u32);
                     wool += shorn as u32;
                 }
                 crate::time::AUTUMN if first && b.flock > FLOCK_KEEP => {
@@ -2809,6 +2810,8 @@ impl Game {
                     let (m, h) = ((culled * MEAT_PER_SHEEP).min(FULL - b.yard[0]), culled.min(FULL - b.yard[1]));
                     b.yard[0] += m;
                     b.yard[1] += h;
+                    b.note_made(Cargo::Meat, m as u32);
+                    b.note_made(Cargo::Hides, h as u32);
                     (meat, hides) = (meat + m as u32, hides + h as u32);
                 }
                 _ => {}
@@ -2859,7 +2862,8 @@ impl Game {
                     b.flock -= PIGS_CULLED;
                     b.yard[0] += m;
                     b.yard[1] += h;
-                    b.made[0] += m as u32;
+                    b.count_made(Cargo::Meat, m as u32);
+                    b.note_made(Cargo::Hides, h as u32);
                     (meat, hides) = (meat + m as u32, hides + h as u32);
                 }
             }
@@ -2907,6 +2911,8 @@ impl Game {
                 }
             }
             b.made[0] += (meat + hides) as u32;
+            b.note_made(Cargo::Meat, meat as u32);
+            b.note_made(Cargo::Hides, hides as u32);
             for (held, more) in b.yard.iter_mut().zip([meat, hides]) {
                 *held = (*held + more).min(FULL);
             }
@@ -2945,6 +2951,10 @@ impl Game {
         for b in self.buildings.iter_mut().flatten() {
             b.made_days[yesterday as usize] = b.made[0].saturating_sub(b.made_at_dawn);
             b.made_at_dawn = b.made[0];
+            for (_, days) in &mut b.made_week {
+                days.rotate_right(1);
+                days[0] = 0;
+            }
             b.cleared_days[yesterday as usize] = std::mem::take(&mut b.cleared_today);
         }
         if day.is_multiple_of(YEAR_DAYS) {
@@ -3009,7 +3019,7 @@ impl Game {
             for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0) {
                 let food = b.pose.garden_food(harvest);
                 b.goods[Cargo::Food as usize] += food;
-                b.made[0] += food;
+                b.count_made(Cargo::Food, food);
                 grown += food;
             }
             self.tally(Cargo::Food, grown, 0);
@@ -3126,7 +3136,7 @@ impl Game {
                 b.kiln = b.kiln.saturating_sub(20);
                 if b.kiln == 0 {
                     (b.input, b.stored) = (0, KILN_COAL as u8);
-                    b.made[0] += KILN_COAL;
+                    b.count_made(Cargo::Coal, KILN_COAL);
                     self.flow[Cargo::Coal as usize][0] += KILN_COAL;
                     self.flow[Cargo::Wood as usize][1] += KILN_WOOD;
                 }
@@ -3163,7 +3173,7 @@ impl Game {
             let flowers = 1.0 - self.forest_around(b.pose.x, b.pose.y, BEE_REACH as i32);
             let honey = (flowers * reach * HONEY_PER_DAY).round() as u8;
             if let Some(b) = self.buildings[i].as_mut() {
-                b.made[0] += honey as u32;
+                b.count_made(Cargo::Honey, honey as u32);
                 b.yard[2] = (b.yard[2] + honey).min(MINE_SLOTS * SLOT_UNITS);
             }
         }

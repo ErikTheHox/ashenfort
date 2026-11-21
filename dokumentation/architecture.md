@@ -1526,8 +1526,12 @@ the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's 
 A pinned store's tabs are `Row::Tabs(names, open)` (`card::STORE_TABS`), the
 open one `Session::card_tab` (back to the first when another building is pinned, `card_tab_of`),
 clicked through `Card::tab_at`. `work_card(b, i, pinned)` builds every row, then pinned lays them
-out on one page under `Row::Heading`s (PRODUCTION, STATISTICS) and its goods in two `Card::groups`
-(MAKES, LOGISTICS). `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
+out on one page under `Row::Heading`s (WORK, STATISTICS) and its goods in two `Card::groups`
+(PRODUCTION, NEEDS), drawn as lists (`Card::list`: a line a good, `Cell::per_day` at the right).
+The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
+and the seven days before; every place that makes something calls `Building::count_made(cargo,
+n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the
+dawn pass turns the week on a day. `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
 `Command::Staff(i, most)`: `Building::staff` (None: as the plan wants), which caps `places()` -
 hiring stops at it and those over it are let go as when the plan wants fewer (`card::staffed`
 says which kinds have one). Under it `Row::Toggle` (clicked through `Card::toggle_at`) sends
