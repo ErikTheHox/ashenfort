@@ -923,7 +923,7 @@ impl Game {
             if b.kind().is_store() {
                 self.stores.push(i as u16);
             }
-            if b.kind() == Kind::Tavern {
+            if b.kind().is_inn() {
                 self.taverns.push(i as u16);
             }
             if b.kind() == Kind::Well {
@@ -933,7 +933,7 @@ impl Game {
                 self.graveyards.push((i as u16, b.door_px()));
             }
             let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista);
-            if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
+            if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
@@ -943,7 +943,7 @@ impl Game {
             // Taverns twice over: that is where the trouble is.
             match b.kind() {
                 Kind::Tavern => self.night_beat.extend([i as u16, i as u16]),
-                Kind::FirePit => self.night_beat.push(i as u16),
+                Kind::FirePit | Kind::Alehouse => self.night_beat.push(i as u16),
                 _ => {}
             }
             if b.kind() == Kind::Market {
@@ -1909,6 +1909,7 @@ impl Game {
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: if pose.kind == Kind::Leatherworker { Cargo::LeatherArmour } else { Cargo::Barrels },
             pantry_due: 0,
+            inn: NONE,
             off: 0,
             orders: [0; 3],
             staff: None,
@@ -2996,7 +2997,7 @@ impl Game {
         npcs.retain_mut(|n| {
             let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref());
             // The homeless who spent the night in the hall, a tavern or a tent were warm.
-            let sheltered = home.is_none() && (n.state == State::Tent || self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern)));
+            let sheltered = home.is_none() && (n.state == State::Tent || self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern | Kind::Alehouse)));
             if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
             } else if !n.on_the_way() && !n.guest {

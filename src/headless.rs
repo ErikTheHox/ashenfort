@@ -1195,6 +1195,29 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 250.0, y: 245.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("tiles.png"), 6);
         }
+        "alehouse" => {
+            // The alehouse's three shapes - a corner tower, a wing, a lean-to
+            // and kitchen - by day, and at night with their lanterns lit;
+            // and one turned and mirrored.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 400.5, dx: 0.0, dy: -1.0 });
+            for (span, x) in [(0u8, 190.5), (1, 250.5), (2, 315.5)] {
+                if let Err(e) = game.place_built(Pose { mirror: false, span, kind: Kind::Alehouse, x, y: 230.5, dx: 0.0, dy: 1.0 }) {
+                    println!("  could not place ALEHOUSE {span}: {e}");
+                }
+            }
+            let (s, c) = 200f32.to_radians().sin_cos();
+            if let Err(e) = game.place_built(Pose { mirror: true, span: 1, kind: Kind::Alehouse, x: 255.5, y: 300.5, dx: c, dy: s }) {
+                println!("  could not place ALEHOUSE turned: {e}");
+            }
+            for (name, at) in [("alehouse_day", DAY_TICKS / 2), ("alehouse_night", DAY_TICKS * 9 / 10)] {
+                game.clock.tick = DAY_TICKS as u64 * 9 + at as u64;
+                let mut frame = Frame::new(200, 120);
+                renderer.render(&game, &Camera { x: 253.0, y: 262.0, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            }
+        }
         "tiers" => {
             // A cottage and a town house at each tier: thatch, wood shingles,
             // clay tiles.
@@ -2465,7 +2488,10 @@ fn ui_shots(game: Game, args: &Args) {
     session.help = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;
-    // The build menu's resources, industry, storage, arms and military tabs.
+    // The build menu's homes (the alehouse after the tavern), resources,
+    // industry, storage, arms and military tabs.
+    session.menu = Some(0);
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_homes");
     session.menu = Some(2);
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_resources");
     session.menu = Some(3);

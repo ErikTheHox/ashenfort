@@ -2759,6 +2759,16 @@ For the carpetener keep the auto construct as now, but allow custom orders, just
 2026-11-21 21:36 UTC
 call it "order"
 
+2026-11-21 22:21 UTC
+Tavern should be accessible to houses if travel time to it is some set time. it need some larger range, and introduce a small tavern like the size of a town house, whit intresting shapes, so we can have more of it, can hold like 4 visitors instead
+
+2026-11-21 22:25 UTC
+Answered:
+  Walk time: 20 seconds (Recommended)
+  4 visitors: 4 beds i mean, half the dirinkers of the normal tavern
+  Name: Alehouse (Recommended)
+  Who builds: Villagers too (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3201,3 +3211,4 @@ Answers: top section WORK; per day as the last 7 days' average; each product its
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
 2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
 2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
+2026-11-21 22:17 UTC  PR #282: Carpenter's order: a row per good with - [figure] +, one of each in turn, then back to auto

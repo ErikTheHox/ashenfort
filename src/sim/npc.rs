@@ -1308,13 +1308,20 @@ impl Game {
             }
             return;
         }
-        let inn = self.taverns.first().copied().unwrap_or(hall);
-        // At the tavern after dark: a bed for the night, if there is one free.
+        // The inn they make for: where they stand, while it has a bed free;
+        // else the first with one; else the first.
+        let free = |g: &Self, t: u16| g.buildings[t as usize].as_ref().is_some_and(|b| b.built && b.residents < b.kind().inn_beds());
+        let inn = if self.taverns.contains(&n.at) && free(self, n.at) {
+            n.at
+        } else {
+            self.taverns.iter().copied().find(|&t| free(self, t)).or(self.taverns.first().copied()).unwrap_or(hall)
+        };
+        // At an inn after dark: a bed for the night, if there is one free.
         if n.at == inn
             && phase == Phase::Night
             && let Some(Some(b)) = self.buildings.get_mut(inn as usize)
-            && b.kind() == Kind::Tavern
-            && b.residents < TAVERN_BEDS
+            && b.kind().is_inn()
+            && b.residents < b.kind().inn_beds()
         {
             b.residents += 1;
             self.coin += TAVERN_NIGHT;
@@ -1322,7 +1329,8 @@ impl Game {
             // The horse is tied at the rail behind the inn for the night, if
             // there is room there - with hay set out from the inn's own, if
             // there is any.
-            let room = (b.tied as usize) < crate::sim::building::TAVERN_HORSES.len();
+            // (An alehouse has no rail: the horse stands by.)
+            let room = b.kind() == Kind::Tavern && (b.tied as usize) < crate::sim::building::TAVERN_HORSES.len();
             if n.horse == 1 && room {
                 let hay = self.take_here(inn, Cargo::Hay, 1);
                 self.tally(Cargo::Hay, 0, hay);
@@ -1648,7 +1656,7 @@ impl Game {
         // what was gathered, and eat.
         let at_store = n.state != State::Home && self.keeps_stock(n.at);
         // Of an evening at the tavern, a mug of ale while there is any.
-        if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at) == Some(Kind::Tavern) {
+        if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at).is_some_and(Kind::is_inn) {
             // (From the tavern's own barrels.)
             if self.take_here(n.at, Cargo::Ale, 1) == 1 {
                 self.tally(Cargo::Ale, 0, 1);
@@ -1767,10 +1775,16 @@ impl Game {
         if phase == Phase::Day {
             n.stroll = NONE;
         }
-        // Of an evening a third of the grown villagers go to the tavern, if
-        // there is one; the rest to their fire. From there they may wander
-        // over to a neighbouring one - which is what wears the cross streets.
-        let tavern = self.taverns.first().copied().filter(|_| adult && n.id.is_multiple_of(3) && phase == Phase::Evening);
+        // Of an evening a third of the grown villagers go to their house's
+        // inn (`Building::inn`: the nearest within a walk with a seat for
+        // them), if it has one; the rest to their fire. From there they may
+        // wander over to a neighbouring one - which is what wears the cross streets.
+        let tavern = self
+            .buildings
+            .get(n.home as usize)
+            .and_then(|b| b.as_ref())
+            .map(|b| b.inn)
+            .filter(|&t| adult && n.id.is_multiple_of(3) && phase == Phase::Evening && self.buildings.get(t as usize).is_some_and(|b| b.as_ref().is_some_and(|b| b.kind().is_inn())));
         let own_fire = tavern.unwrap_or(if n.pit != NONE { n.pit } else { hall });
         if phase == Phase::Evening && adult && n.state == State::Loiter && hash2(n.id, self.clock.tick as u32, 12).is_multiple_of(STROLL_ODDS) {
             n.stroll = self.neighbour(n).unwrap_or(n.stroll);
@@ -2648,23 +2662,51 @@ impl Game {
         true
     }
 
+    /// How quick walking is on the world pixel `i`, against plain ground (no snow).
+    pub(super) fn pace_at(&self, i: usize) -> f32 {
+        let wear = self.world.wear[i];
+        if is_bridge(self.world.cover[i]) {
+            ROAD_PACE
+        } else if self.world.ground[i] == G_ROAD {
+            OLD_ROAD_PACE
+        } else if wear >= WEAR_TRAMPLED {
+            // The more a path has been walked, the faster it is.
+            1.0 + (ROAD_PACE - 1.0) * wear as f32 / 255.0
+        } else {
+            pace(self.world.ground[i]) * if self.world.canopy[i] != 0 { 0.85 } else { 1.0 }
+        }
+    }
+
+    /// Seconds' walk from `from` to building `to`'s door, the way its flow
+    /// field leads, at each pixel's pace (`pace_at`); None if its field does
+    /// not reach there.
+    pub fn walk_secs(&self, from: (f32, f32), to: u16) -> Option<f32> {
+        use super::nav::{DIRS, DIR_GOAL};
+        let f = self.fields.get(to as usize)?.as_ref()?;
+        let (mut cx, mut cy) = ((from.0 / CELL as f32).floor() as i32, (from.1 / CELL as f32).floor() as i32);
+        let edge = self.world.size as i32 - 1;
+        let mut ticks = 0.0;
+        for _ in 0..f.w * f.h {
+            let d = f.dir_at(cx, cy);
+            if d == DIR_GOAL {
+                return Some(ticks / TICKS_PER_SEC as f32);
+            }
+            let (dx, dy) = *DIRS.get(d as usize)?;
+            let i = self.world.idx((cx * CELL as i32 + CELL as i32 / 2).clamp(0, edge) as usize, (cy * CELL as i32 + CELL as i32 / 2).clamp(0, edge) as usize);
+            let step = if dx != 0 && dy != 0 { std::f32::consts::SQRT_2 } else { 1.0 } * CELL as f32;
+            ticks += step / (NPC_SPEED * self.pace_at(i));
+            (cx, cy) = (cx + dx, cy + dy);
+        }
+        None
+    }
+
     /// Advances along the path, wearing the ground. Roads are quick, rough
     /// ground and forest slow, and deep snow slower still. Returns true on arrival.
     pub(super) fn walk(&mut self, n: &mut Npc, deep_snow: bool) -> bool {
         let Some(&(tx, ty)) = n.path.get(n.next) else { return true };
         let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
         let wear = self.world.wear[i];
-        let mut speed = NPC_SPEED
-            * if is_bridge(self.world.cover[i]) {
-                ROAD_PACE
-            } else if self.world.ground[i] == G_ROAD {
-                OLD_ROAD_PACE
-            } else if wear >= WEAR_TRAMPLED {
-                // The more a path has been walked, the faster it is.
-                1.0 + (ROAD_PACE - 1.0) * wear as f32 / 255.0
-            } else {
-                pace(self.world.ground[i]) * if self.world.canopy[i] != 0 { 0.85 } else { 1.0 }
-            };
+        let mut speed = NPC_SPEED * self.pace_at(i);
         if deep_snow && wear < WEAR_TRAMPLED {
             speed *= SNOW_PACE;
         }

@@ -359,6 +359,18 @@ pub const PEOPLE_PER_TAVERN: usize = 200;
 /// A tavern lodges up to TAVERN_BEDS travellers a night, at TAVERN_NIGHT coin each.
 pub const TAVERN_BEDS: u8 = 20;
 pub const TAVERN_NIGHT: u32 = 2;
+/// An alehouse (the small tavern) lodges ALEHOUSE_BEDS. Each inn seats as many
+/// drinkers of an evening as its tables do (`Kind::seats`): a tavern 32, an
+/// alehouse 16.
+pub const ALEHOUSE_BEDS: u8 = 4;
+/// Villagers found an alehouse among the houses that have no inn within
+/// TAVERN_WALK_SECS, once ALEHOUSE_HOUSES of them are lived in and the town
+/// is ALEHOUSE_PEOPLE.
+pub const ALEHOUSE_HOUSES: usize = 6;
+pub const ALEHOUSE_PEOPLE: usize = 100;
+/// How far (cells) an inn's flow field reaches: room for a walk of
+/// TAVERN_WALK_SECS along the roads.
+pub const INN_RADIUS: usize = 240;
 /// Travellers are considered this often by day (outside winter), and come
 /// this likely, two or three together.
 pub const TRAVELLER_TICKS: u64 = 900;
@@ -581,13 +593,14 @@ pub const WEAVER_YARN: u32 = 10;
 // --- Contentment (`dokumentation/happiness-plan.md`) ---------------------------
 /// A household's contentment (0-100) starts at CONTENT_START and moves
 /// CONTENT_STEP a day toward the share of its house's needs met, TAVERN_CHEER
-/// more with a tavern within TAVERN_NEAR. Happy from CONTENT_HAPPY, unhappy
+/// more with a tavern or alehouse within TAVERN_WALK_SECS' walk of its door
+/// (along the way there, roads quicker: `Game::walk_secs`). Happy from CONTENT_HAPPY, unhappy
 /// under CONTENT_UNHAPPY. A tiled house wants VARIETY_KINDS kinds of food
 /// in its pantry.
 pub const CONTENT_START: u8 = 50;
 pub const CONTENT_STEP: u8 = 10;
 pub const TAVERN_CHEER: u8 = 15;
-pub const TAVERN_NEAR: f32 = 200.0;
+pub const TAVERN_WALK_SECS: f32 = 20.0;
 pub const CONTENT_HAPPY: u8 = 70;
 pub const CONTENT_UNHAPPY: u8 = 40;
 pub const VARIETY_KINDS: usize = 3;

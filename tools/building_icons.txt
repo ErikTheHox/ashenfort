@@ -4,6 +4,7 @@ house|small medieval timber cottage with a steep thatched roof and a stone chimn
 town_house|two-storey medieval town house with a red tiled roof, two chimneys and lit windows
 fire_pit|ring of grey stones with a glowing campfire inside and four wooden benches around it
 tavern|thatched medieval inn with two chimneys and lit windows, a hanging sign, a bench and a lantern before it
+alehouse|small medieval alehouse with a round stone tower at one corner capped by a red conical roof, a thatched gable roof, a hanging tankard sign and two small tables with benches before its door
 market|single market stall with a red and white striped awning, crates and barrels of goods
 farm|wooden barn with a tall round grain silo beside it and hay bales by its door
 forager|small hut woven of branches with baskets of berries and mushrooms before it
