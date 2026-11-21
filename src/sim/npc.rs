@@ -2226,7 +2226,8 @@ impl Game {
         // to a house.
         for &h in self.roofs.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings.get(h as usize).and_then(|b| b.as_ref()) else { continue };
-            if b.roofing && b.builders == 0 && super::content::next_roof(b.tier).is_some_and(|(c, k)| b.goods[c as usize] >= k) && dist2(b) < best_d {
+            let needs = super::content::roof_needs(b);
+            if b.roofing && b.builders == 0 && !needs.is_empty() && needs.iter().all(|&(c, k)| b.goods[c as usize] >= k) && dist2(b) < best_d {
                 (best, best_d, why) = (h, dist2(b), super::explain::Errand::Roof);
             }
         }

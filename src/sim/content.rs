@@ -1,7 +1,7 @@
 //! Contentment (`dokumentation/happiness-plan.md`): each household's, from
 //! the needs of its house's tier being met, worked out once a day.
 
-use super::building::{Building, Kind, NONE};
+use super::building::{Building, Kind, Pose, NONE};
 use super::npc::Cargo;
 use super::Game;
 use crate::config::*;
@@ -74,6 +74,21 @@ pub fn next_roof(tier: u8) -> Option<(Cargo, u32)> {
         2 => Some((Cargo::RoofTiles, ROOF_TILES)),
         _ => None,
     }
+}
+
+/// What a house's work on its roof takes: its next roof's (`next_roof`),
+/// or - joining the cottage beside it into a town house - JOIN_WOOD wood.
+pub fn roof_needs(b: &super::building::Building) -> Vec<(Cargo, u32)> {
+    if b.joining.is_some() {
+        roof_needs_of_town_house()
+    } else {
+        next_roof(b.tier).into_iter().collect()
+    }
+}
+
+/// What joining two cottages into a town house uses: JOIN_WOOD wood.
+fn roof_needs_of_town_house() -> Vec<(Cargo, u32)> {
+    vec![(Cargo::Wood, JOIN_WOOD)]
 }
 
 /// The bit in `Building::needs` for a tavern within TAVERN_NEAR.
@@ -151,6 +166,8 @@ impl Game {
         let mut roofs = Vec::new();
         // (Nobody leaves while the dead are on the map.)
         let trapped = !self.skeletons.is_empty();
+        // (A cottage to be joined into a town house earns no roof meanwhile.)
+        let partners: Vec<u16> = self.buildings.iter().flatten().filter_map(|b| b.joining).collect();
         for (i, b) in self.buildings.iter_mut().enumerate() {
             let Some(b) = b.as_mut().filter(|b| b.built && b.kind().is_home()) else { continue };
             let h = homes[i];
@@ -185,7 +202,7 @@ impl Game {
             if Mood::of(b.content) == Mood::Happy && got == all {
                 if b.happy_since < 0 {
                     b.happy_since = day as i32;
-                } else if day as i32 - b.happy_since >= TIER_DAYS && !b.roofing && next_roof(b.tier).is_some() {
+                } else if day as i32 - b.happy_since >= TIER_DAYS && !b.roofing && next_roof(b.tier).is_some() && !partners.contains(&(i as u16)) {
                     b.roofing = true;
                     roofs.push(i as u16);
                 }
@@ -223,6 +240,10 @@ impl Game {
     /// A house's tier up, its new roof done: the wood or tiles used, the
     /// house drawn again under it, a flag up.
     pub(super) fn roofed(&mut self, h: u16, day: u32) {
+        if self.buildings.get(h as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.joining.is_some()) {
+            self.join_houses(h, day);
+            return;
+        }
         let Some(b) = self.buildings.get_mut(h as usize).and_then(|b| b.as_mut()).filter(|b| b.roofing) else { return };
         let Some((cargo, wanted)) = next_roof(b.tier) else { return };
         let used = b.goods[cargo as usize].min(wanted);
@@ -234,6 +255,108 @@ impl Game {
         self.flow[cargo as usize][1] += used;
         self.roofs.retain(|&r| r != h);
         self.cheers.push(h);
+    }
+
+    /// The cottage beside a cottage, in its row (`ROW_PLOT` along it, either
+    /// way, turned the same way), that the two could be joined with, and the
+    /// town house they would make: at their middle, facing as the first.
+    fn join_partner(&self, a: u16) -> Option<(u16, Pose)> {
+        let pa = self.buildings.get(a as usize)?.as_ref()?.pose;
+        let cottage = |b: &Building| b.built && b.kind() == Kind::House && !b.roofing && b.joining.is_none();
+        self.buildings.iter().enumerate().find_map(|(j, b)| {
+            let b = b.as_ref().filter(|b| j as u16 != a && cottage(b))?;
+            let (rx, ry) = (b.pose.x - pa.x, b.pose.y - pa.y);
+            // (Along the row is across the house: u in its own terms.)
+            let (along, across) = (-rx * pa.dy + ry * pa.dx, rx * pa.dx + ry * pa.dy);
+            let lined = (along.abs() - ROW_PLOT).abs() <= 3.0 && across.abs() <= 3.0 && b.pose.dx * pa.dx + b.pose.dy * pa.dy > 0.98;
+            lined.then(|| (j as u16, Pose { mirror: false, span: 0, kind: Kind::TownHouse, x: ((pa.x + b.pose.x) / 2.0).floor() + 0.5, y: ((pa.y + b.pose.y) / 2.0).floor() + 0.5, dx: pa.dx, dy: pa.dy }))
+        })
+    }
+
+    /// Would the town house stand where the two cottages are, were they
+    /// gone? Its door, if so. (They are lifted off the map to see, and put
+    /// back.)
+    fn join_fits(&mut self, a: u16, b: u16, pose: &Pose) -> Option<(u16, u16)> {
+        let (ba, bb) = (self.buildings[a as usize].take()?, self.buildings[b as usize].take());
+        let Some(bb) = bb else {
+            self.buildings[a as usize] = Some(ba);
+            return None;
+        };
+        ba.pose.unstamp_as(&mut self.world, false);
+        bb.pose.unstamp_as(&mut self.world, false);
+        let door = pose.can_place(&self.world, &self.buildings).ok();
+        ba.restamp(&mut self.world);
+        bb.restamp(&mut self.world);
+        (self.buildings[a as usize], self.buildings[b as usize]) = (Some(ba), Some(bb));
+        door
+    }
+
+    /// Daily, from TOWN_HOUSE_PEOPLE villagers while there is the wood: two
+    /// cottages side by side in a row are to be joined into a town house of
+    /// five households (the owner, 2026-11-21) - the first takes JOIN_WOOD
+    /// wood, brought to it, and a roofer's work, as a new roof does;
+    /// JOINS_AT_ONCE pairs at a time.
+    pub(super) fn plan_joins(&mut self) {
+        let joining = self.buildings.iter().flatten().filter(|b| b.joining.is_some()).count();
+        if joining >= JOINS_AT_ONCE || self.villagers() < TOWN_HOUSE_PEOPLE || self.wood < JOIN_WOOD {
+            return;
+        }
+        for a in 0..self.buildings.len() as u16 {
+            if !self.buildings[a as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::House && !b.roofing && b.joining.is_none()) {
+                continue;
+            }
+            let Some((b, pose)) = self.join_partner(a) else { continue };
+            if self.join_fits(a, b, &pose).is_none() {
+                continue;
+            }
+            if let Some(h) = self.buildings[a as usize].as_mut() {
+                (h.joining, h.roofing, h.roof_work) = (Some(b), true, 0);
+            }
+            self.roofs.push(a);
+            return;
+        }
+    }
+
+    /// The work on two cottages joining done (`plan_joins`): the second's
+    /// household moves in with the first's, what it held with them, and it
+    /// is gone; the first is a town house where the two stood. If the town
+    /// house no longer fits, or the second is gone, the work is let be and
+    /// the wood stays at the cottage.
+    fn join_houses(&mut self, a: u16, day: u32) {
+        self.roofs.retain(|&r| r != a);
+        let Some(b) = self.buildings[a as usize].as_mut().and_then(|h| { let b = h.joining.take(); (h.roofing, h.roof_work) = (false, 0); b }) else { return };
+        let partner = self.buildings.get(b as usize).and_then(|x| x.as_ref()).is_some_and(|x| x.built && x.kind() == Kind::House);
+        let Some(pose) = self.join_partner(a).filter(|&(j, _)| partner && j == b).map(|(_, p)| p) else { return };
+        let Some(door) = self.join_fits(a, b, &pose) else { return };
+        // The second's people and goods to the first; the second gone.
+        let gone = self.buildings[b as usize].as_ref().unwrap();
+        let (goods, residents) = (gone.goods, gone.residents);
+        for n in self.npcs.iter_mut() {
+            if n.home == b {
+                n.home = a;
+            }
+            if n.at == b {
+                n.at = a;
+            }
+        }
+        self.roofs.retain(|&r| r != b);
+        let _ = self.demolish(b);
+        let Some(mut h) = self.buildings[a as usize].take() else { return };
+        h.pose.unstamp_as(&mut self.world, false);
+        // (The wood brought for it used.)
+        for (c, n) in roof_needs_of_town_house() {
+            h.goods[c as usize] = h.goods[c as usize].saturating_sub(n);
+            self.flow[c as usize][1] += n;
+        }
+        for c in 0..h.goods.len() {
+            h.goods[c] += goods[c];
+        }
+        (h.pose, h.door, h.residents, h.happy_since) = (pose, door, h.residents + residents, day as i32);
+        pose.clear_ground(&mut self.world, door);
+        h.restamp(&mut self.world);
+        self.buildings[a as usize] = Some(h);
+        self.rebuild_nav_around(&pose);
+        self.cheers.push(a);
     }
 
     /// A grown-up's pace at work from their household's mood (1 with no

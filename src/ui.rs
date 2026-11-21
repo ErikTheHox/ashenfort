@@ -1049,6 +1049,13 @@ impl Session {
         let pinned = self.pinned_card(fw as i32);
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, input.mx, input.my).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, input.mx, input.my));
+        // A mine's upgrade pressed (`Command::Upgrade`).
+        if input.left_pressed
+            && let Some(i) = self.pinned
+            && pinned.as_ref().is_some_and(|(x, y, card)| card.button_at(*x, *y, input.mx, input.my))
+        {
+            let _ = self.game.apply(Command::Upgrade(i));
+        }
         // A card's tab: another building pinned opens at its first.
         if self.pinned != self.card_tab_of {
             (self.card_tab, self.card_tab_of) = (0, self.pinned);
@@ -1065,7 +1072,7 @@ impl Session {
             && let Some(b) = self.game.buildings[i as usize].as_ref()
         {
             // (Ctrl or Shift held: all the way, to none or all.)
-            let jobs = b.kind().jobs() as i32;
+            let jobs = b.jobs() as i32;
             let step = if input.ctrl || input.shift { step as i32 * jobs } else { step as i32 };
             let now = b.staff.map_or(jobs, |m| m as i32) + step;
             let most = if now >= jobs { None } else { Some(now.max(0) as u8) };
@@ -1651,6 +1658,16 @@ impl Session {
                 }
                 self.draw_reaches(pose.kind, (pose.x, pose.y), target);
                 self.draw_ghost(pose, problem.is_none(), target);
+                // A hunter's lodge or forager's hut: how good the spot is
+                // (the owner, 2026-11-21).
+                if let Some((pct, others)) = self.woods_yield(pose.kind, (pose.x, pose.y)) {
+                    let shared = match others {
+                        0 => String::new(),
+                        1 => " - SHARES ITS WOODS WITH 1 OTHER".to_string(),
+                        n => format!(" - SHARES ITS WOODS WITH {n} OTHERS"),
+                    };
+                    note = Some((format!("EFFICIENCY {pct}%{shared}"), if pct >= 60 { GOOD } else if pct >= 30 { INK } else { WARN }));
+                }
             } else if let Some(b) = hovered_building {
                 if self.tool == Tool::Bulldoze {
                     self.draw_ghost(&b.pose, false, target);
@@ -1676,11 +1693,18 @@ impl Session {
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
-            // A building pointed at in the build menu: every one of its kind
-            // marked on the map, sites too (the owner, 2026-11-20).
-            if let Some((r, i)) = hover
-                && let Button::Pick(Tool::Build(kind)) = rows[r][i].1
-            {
+            // A building pointed at in the build menu, or one being placed:
+            // every one of its kind marked on the map, sites too (the owner,
+            // 2026-11-20 and 21).
+            let pointed = hover.and_then(|(r, i)| match rows[r][i].1 {
+                Button::Pick(Tool::Build(kind)) => Some(kind),
+                _ => None,
+            });
+            let placing = match self.tool {
+                Tool::Build(kind) => Some(kind),
+                _ => None,
+            };
+            if let Some(kind) = pointed.or(placing) {
                 for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.line.is_none()) {
                     self.draw_ghost(&b.pose, true, target);
                 }
@@ -1993,7 +2017,7 @@ impl Session {
             _ => kind.name(),
         };
         // (Those at work there just now, against its places.)
-        let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), kind.jobs());
+        let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), b.jobs());
         let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
         match kind {
             _ if b.burning > 0 => {
@@ -2083,14 +2107,11 @@ impl Session {
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::DrainMill => match b.drain.as_deref() {
                 None => "DRAIN MILL - ABOUT TO START".to_string(),
-                Some(d) if d.diked < d.dike.len() => format!("{workers} - THROWING UP THE DIKE: {} OF {} PX", d.diked, d.dike.len()),
-                Some(d) if d.dug < d.ditch.len() => format!("{workers} - DIGGING THE DITCHES: {} OF {} PX", d.dug, d.ditch.len()),
+                // (With about how long the step still takes: the owner, 2026-11-21.)
+                Some(d) if d.diked < d.dike.len() => format!("{workers} - THROWING UP THE DIKE: {} OF {} PX, ABOUT {} DAYS TO THE DITCHES", d.diked, d.dike.len(), d.days_to_next(g.clock.tick, b.workers, g.world.size)),
+                Some(d) if d.dug < d.ditch.len() => format!("{workers} - DIGGING THE DITCHES: {} OF {} PX, ABOUT {} DAYS TILL IT DRIES", d.dug, d.ditch.len(), d.days_to_next(g.clock.tick, b.workers, g.world.size)),
                 Some(d) if d.left.is_empty() => format!("DRAIN MILL - THE MARSH IS POLDER NOW, {} PX FOR FARMS", d.total),
-                Some(d) => {
-                    let gone = d.from.map_or(0, |f| g.clock.tick.saturating_sub(f));
-                    let days = d.takes().saturating_sub(gone).div_ceil(DAY_TICKS as u64);
-                    format!("{workers} - {:.0}% OF THE MARSH DRY, ABOUT {days} DAYS TO GO", d.done() * 100.0)
-                }
+                Some(d) => format!("{workers} - {:.0}% OF THE MARSH DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
             },
             Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
         }
@@ -2180,6 +2201,38 @@ impl Session {
                 self.draw_ring(frame, at, GUARD_REACH, [250, 120, 100]);
             }
         }
+    }
+
+    /// How good a spot is for a hunter's lodge or a forager's hut: the share
+    /// of the woods within WOODS_REACH that are under trees, where game and
+    /// forage grow - a pixel others of its kind also work counted at its
+    /// share of it - as a percentage of all of it woods and its own; and how
+    /// many others' areas overlap it. None for any other kind.
+    fn woods_yield(&self, kind: Kind, at: (f32, f32)) -> Option<(u32, usize)> {
+        if !matches!(kind, Kind::Hunter | Kind::Forager) {
+            return None;
+        }
+        let w = &self.game.world;
+        let others: Vec<(f32, f32)> = self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && (b.pose.x - at.0).hypot(b.pose.y - at.1) > 1.0).map(|b| (b.pose.x, b.pose.y)).collect();
+        let near: Vec<(f32, f32)> = others.into_iter().filter(|o| (o.0 - at.0).hypot(o.1 - at.1) < 2.0 * WOODS_REACH).collect();
+        let (mut all, mut got) = (0u32, 0.0f32);
+        let step = 10;
+        let r = WOODS_REACH as i32;
+        for dy in (-r..=r).step_by(step) {
+            for dx in (-r..=r).step_by(step) {
+                if dx * dx + dy * dy > r * r {
+                    continue;
+                }
+                all += 1;
+                let (x, y) = (at.0 as i32 + dx, at.1 as i32 + dy);
+                if x < 0 || y < 0 || x >= w.size as i32 || y >= w.size as i32 || w.canopy[w.idx(x as usize, y as usize)] == 0 {
+                    continue;
+                }
+                let sharing = near.iter().filter(|o| (o.0 - x as f32).hypot(o.1 - y as f32) <= WOODS_REACH).count();
+                got += 1.0 / (1 + sharing) as f32;
+            }
+        }
+        Some(((got * 100.0 / all.max(1) as f32).round() as u32, near.len()))
     }
 
     /// A ring of the given radius round a world point.
@@ -3074,7 +3127,9 @@ impl Session {
         let full = |have: u32, room: u32| have * 10 >= room * 9;
         let change = |cs: &[Cargo]| cs.iter().map(|&c| g.flow_yesterday[c as usize][0] as i64 - g.flow_yesterday[c as usize][1] as i64).sum::<i64>();
         let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
-        goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        // (With the days it lasts the people there are now: the owner, 2026-11-21.)
+        let food_days = food.0 / (g.npcs.len() as u32).max(1);
+        goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days}D)", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));

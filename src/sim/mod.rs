@@ -159,6 +159,9 @@ pub enum Command {
     /// Stars a building site - free hands build it, and bring it what it
     /// lacks, before anything else - or takes its star away.
     Star(u16),
+    /// Upgrades a mine for MINE_UPGRADE_GOLD: twice the miners, and two
+    /// more sheds where there is room (`Game::upgrade`).
+    Upgrade(u16),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -793,7 +796,7 @@ impl Game {
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
             let soon = (self.clock.day() + SEASON_DAYS) as i32;
             self.pots_wanted = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.tier >= 2 && b.pots_until <= soon).count() as u32;
-            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
+            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
@@ -1607,13 +1610,14 @@ impl Game {
             }
             Command::Staff(i, most) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
-                let jobs = b.kind().jobs();
+                let jobs = b.jobs();
                 if jobs == 0 {
                     return Err("NOBODY WORKS HERE");
                 }
                 b.staff = most.filter(|&m| m < jobs);
                 Ok(())
             }
+            Command::Upgrade(i) => self.upgrade(i),
             Command::Product(i, cargo, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let bit = 1u64 << cargo as u64;
@@ -1669,6 +1673,40 @@ impl Game {
     }
 
     /// Why this building cannot go here, if it cannot.
+    /// Upgrades a built mine (`Command::Upgrade`): the gold paid, twice the
+    /// places, and - where the ground round it is free - two more sheds
+    /// behind it, its trees cleared.
+    pub fn upgrade(&mut self, i: u16) -> Result<(), &'static str> {
+        let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
+        if !b.kind().upgradable() {
+            return Err("ONLY A MINE CAN BE UPGRADED");
+        }
+        if !b.built {
+            return Err("BUILD IT FIRST");
+        }
+        if b.upgraded {
+            return Err("UPGRADED ALREADY");
+        }
+        if self.coin < MINE_UPGRADE_GOLD {
+            return Err("NOT ENOUGH GOLD");
+        }
+        self.coin -= MINE_UPGRADE_GOLD;
+        let mut b = self.buildings[i as usize].take().unwrap();
+        b.upgraded = true;
+        // The sheds: tried with the mine itself lifted off the map.
+        let sheds = Pose { span: building::MINE_SHEDS, ..b.pose };
+        b.pose.unstamp_as(&mut self.world, false);
+        let room = sheds.can_place(&self.world, &self.buildings).is_ok();
+        if room {
+            sheds.clear_ground(&mut self.world, b.door);
+            b.pose = sheds;
+        }
+        b.restamp(&mut self.world);
+        self.buildings[i as usize] = Some(b);
+        self.rebuild_nav_around(&sheds);
+        Ok(())
+    }
+
     pub fn check_place(&self, pose: &Pose) -> Result<(u16, u16), &'static str> {
         match (pose.kind, self.hall) {
             (Kind::TownHall, Some(_)) => return Err("THERE IS ALREADY A TOWN HALL"),
@@ -1744,6 +1782,8 @@ impl Game {
             wanted: u8::MAX,
             idle_from: u64::MAX,
             serial: self.next_serial,
+            upgraded: false,
+            joining: None,
             style,
             built: false,
             broken: false,
@@ -1939,7 +1979,7 @@ impl Game {
         // A trading post's ring is cleared with it, for the caravan to camp
         // in and its stones to be seen (every third pixel looked at).
         if b.kind() == Kind::TradingPost {
-            let ((cx, cy), r) = (b.pose.post_ring(), POST_RING as i32);
+            let ((cx, cy), r) = (b.pose.post_ring(), POST_FENCE as i32 + 1);
             for dy in (-r..=r).step_by(3) {
                 for dx in (-r..=r).step_by(3) {
                     if dx * dx + dy * dy <= r * r {
@@ -2111,9 +2151,23 @@ impl Game {
         {
             b.rally = self.spawn_point;
         }
-        // A finished bridge opens the way across.
+        // A finished bridge opens the way across; a trading post's fence
+        // closes it round its ring, and the trader's fire and tents are
+        // pitched there for good.
         if kind == Kind::Bridge {
             self.rebuild_nav_around(&pose);
+        }
+        if kind == Kind::TradingPost {
+            // (Its builders fell the trees in its ring; any left - one put
+            // up whole - come down now: the compound is open ground.)
+            let ring = pose.post_ring();
+            let reach = (POST_FENCE / TREE_CELL as f32).ceil() as i32 + 1;
+            let inside: Vec<usize> = self.world.cells_round(ring.0, ring.1, reach).filter(|&c| self.world.standing(c).is_some_and(|t| (t.cx() - ring.0).hypot(t.cy() - ring.1) <= POST_FENCE)).collect();
+            for c in inside {
+                self.world.fell_tree(c, None);
+            }
+            self.rebuild_nav_around(&pose);
+            self.pitch_post_camp(pose);
         }
         // A fishery's deck is laid along the water's edge.
         if kind == Kind::Dock {
@@ -2164,6 +2218,11 @@ impl Game {
 
     pub fn bulldoze(&mut self, x: f32, y: f32) -> Result<(), &'static str> {
         let idx = self.building_at(x, y).ok_or("NOTHING TO REMOVE HERE")?;
+        self.demolish(idx)
+    }
+
+    /// Removes a building by its index, and everything that leans on it.
+    pub(super) fn demolish(&mut self, idx: u16) -> Result<(), &'static str> {
         if Some(idx) == self.hall {
             return Err("THE TOWN HALL STAYS");
         }
@@ -2199,6 +2258,14 @@ impl Game {
         }
         self.stamp_deck(&b.deck, false);
         self.rebuild_nav_around(&b.pose);
+        // (A trading post's fire and tents go with it.)
+        if b.kind() == Kind::TradingPost {
+            for p in trader::camp_poses(b.pose.post_ring()) {
+                if self.building_at(p.x, p.y).and_then(|i| self.buildings[i as usize].as_ref()).is_some_and(|t| t.kind() == p.kind) {
+                    let _ = self.bulldoze(p.x, p.y);
+                }
+            }
+        }
         for n in self.npcs.iter_mut() {
             let walking_there = n.dest == idx && !matches!(n.state, State::Home | State::Work | State::Loiter | State::Wait);
             if n.home == idx {
@@ -2273,7 +2340,7 @@ impl Game {
         let day = self.clock.day();
         let mut c = Census::default();
         for b in self.buildings.iter().flatten().filter(|b| b.built) {
-            c.places[b.kind() as usize] += b.kind().jobs() as usize;
+            c.places[b.kind() as usize] += b.jobs() as usize;
         }
         for n in self.npcs.iter().filter(|n| !n.guest) {
             if !n.adult(day) {
@@ -2368,7 +2435,7 @@ impl Game {
     }
 
     fn rebuild_nav_around(&mut self, pose: &Pose) {
-        let r = pose.radius() as i32 + 8;
+        let r = pose.reach_all() as i32 + 8;
         let (x, y) = (pose.x as i32, pose.y as i32);
         self.nav.rebuild_rect(&self.world, x - r, y - r, x + r, y + r);
         // Fields whose window covers this spot are now out of date.
@@ -2886,6 +2953,7 @@ impl Game {
         self.tend_herds(day);
         self.tend_flocks(day);
         self.tend_contentment(day);
+        self.plan_joins();
         self.feed_horses();
         self.gather_settlers();
         self.plan_forestry();
@@ -3219,7 +3287,7 @@ impl Game {
             // (A farm's extra hands at sowing and harvest are the jobless:
             // nobody leaves other work for a helper's place.)
             let employed = n.job != NONE && !n.temp;
-            let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.kind().jobs());
+            let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.jobs());
             let found = if looking && grown && !afloat {
                 jobs[..below].iter().enumerate().find_map(|(r, list)| {
                     if employed || n.temp || homeless {
@@ -3540,7 +3608,7 @@ fn open_places(b: &Building) -> u8 {
         return 0;
     }
     let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest));
-    b.kind().jobs() + if busy { FARM_HELPERS } else { 0 }
+    b.jobs() + if busy { FARM_HELPERS } else { 0 }
 }
 
 /// The nearest building in `list` whose flow field reaches `from`.
