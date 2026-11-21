@@ -1286,11 +1286,15 @@ where the dead come (their next raid's side) - the other side of the map: three
   (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
   screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
-  - While there is food to see everyone through to the next harvest, about twelve more people a
-    day make up their minds to come (three in ten of that in winter), up to 48 waiting.
+  - While there is food to see everyone through to the next harvest, about 15.6 more people a
+    day, plus 13% of the town's people, make up their minds to come (three in ten of that in
+    winter; more to a content town, fewer to an unhappy one), up to 62 waiting or four days'
+    worth, whichever is more (since 2026-11-21, the owner: 30% more than the 12 and 10% before,
+    so each group is about a third larger).
   - They come in one wave a day: once at least 4 are waiting and fewer than eight villagers
-    are without a roof, all who are waiting (up to 48) set out together of a morning by one of
-    the old roads, and camp together if night falls on the way.
+    are without a roof, all who are waiting set out together of a morning by one of
+    the old roads, and camp together if night falls on the way. A larger town sends one more
+    group a day for every 50 people, the day's wave split between them.
   - About a third of a group are children, when that leaves more than two grown-ups.
   - A group of six or more brings a horse-drawn wagon with 60 food. The horse and the wagon
     (a horse cart) stay with the village. A group of ten or more also leads a second horse in.
