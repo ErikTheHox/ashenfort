@@ -23,7 +23,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Bowmen's garrison | Raises companies of bowmen and houses up to 60 |
 | Spearmen's garrison | Raises companies of spearmen (spear and shield) and houses up to 60 |
 | Swordsmen's garrison | Raises companies of swordsmen (sword and shield) and houses up to 60 |
-| War stable | Trains one troop of riders at a time: up to 10 raiders (a bow and a sword - since 2026-11-19 they ride out with the bow, arrows and a horse, and are issued the sword once the stable has one; till then they only shoot, refilling as horse archers do), or up to 60 cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders; the troop can be changed in its panel (`TROOP`) only while it has no company and no riders. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
+| War stable | Trains one troop of riders at a time, up to 60 of it as any garrison (since 2026-11-21; raiders were held to 10 before): raiders (a bow and a sword - since 2026-11-19 they ride out with the bow, arrows and a horse, and are issued the sword once the stable has one; till then they only shoot, refilling as horse archers do), or cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders; the troop can be changed in its panel (`TROOP`) only while it has no company and no riders. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
 | Wooden wall | An earthwork 16 px across - the bank's slope on the outer quarter, where the dead climb, a palisade fence along its top, a walkway behind, stakes on the inner face; 10 wood a section - laid along a smooth curve: press where it starts and drag (or click) to where it ends, then drag its end markers or the one halfway along, which bends it through that point; Enter or a click on it builds it. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the palisade rising along it. The dead climb it at a crawl (6% of their pace) - so they rather go by a gatehouse near by, and strike that - but a town walled in with no gatehouse is still raided, over its walls. A giant clubs a section down to its trench and walks through; the builders raise it again once the dead are gone. See [walls-plan.md](walls-plan.md) |
 | Stone wall | Laid as a wooden wall, 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, three times as long to build. The dead cannot climb it - they go by a gate or a wooden stretch, or, with no other way, wait at its face - and only a giant clubs a section down |
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
@@ -43,8 +43,8 @@ other castle-building games; the rules are our own.
 
 - **Hiring a company:** in a garrison's own panel (click a spearmen's, bowmen's or swordsmen's
   garrison or a war stable) set the company's size with `-` and `+`, five at a click, up to what
-  the garrison still has room for (it houses 60; a war stable 10 raiders, or 60 cavalry or horse
-  archers), and press `HIRE`. Several companies can be raised in one garrison while it has room.
+  the garrison still has room for (it houses 60 - a war stable too, of whichever troop it
+  trains), and press `HIRE`. Several companies can be raised in one garrison while it has room.
   Each is named by its number and arm: `1ST SPEARMEN`, `2ND BOWMEN`.
 - **Recruits** are grown villagers. Each garrison with a company short of recruits enlists one
   every 120 ticks:
@@ -72,8 +72,10 @@ other castle-building games; the rules are our own.
     themselves against the dead anywhere within 500 px of any building of the town (sites too),
     the nearest first, from home or from their post; when none are left they ride back to their
     post. Those further out are left alone.
-  - `ATTACK` - out after the nearest of the dead anywhere on the map, then the next, until none
-    are left; then hold where it stands.
+  - `ATTACK` - out after the nearest of the dead anywhere on the map, then the next; while none
+    are about it stands where it is, still on attack, and goes out after the next to come
+    (since 2026-11-21, the owner's: before, with none left it was put on `HOLD` - so `ATTACK`
+    pressed with none of the dead on the map turned to `HOLD` at once).
   - **Moving** (no button): with the company picked, right-click the map - it marches there and
     keeps its order there (an attack is called off: it holds there), facing the way it came.
     Or hold the right button and drag, Total War style: the line drawn is its new front. It
@@ -250,7 +252,7 @@ other castle-building games; the rules are our own.
   into the nearest armory (arrows an arrow supply) with room; and what none has room for into the
   garrison all the same, over its room - an accepted overflow rather than gear lost.
 - **How many:** a garrison raises no more than it houses, 60 (`GARRISON_SIZE`; a raiders'
-  stable `RAIDERS_SIZE`), in as many companies as the player likes; a company more is refused
+  stable too since 2026-11-21), in as many companies as the player likes; a company more is refused
   with THE GARRISON IS FULL once those hired and on their way make 60.
 - **Upkeep:** soldiers eat like villagers, use up arrows and kit, and keep the haulers busy; since
   2026-11-19 they cost no gold (the owner's choice). Gold buys from the trader and pays
@@ -280,8 +282,9 @@ other castle-building games; the rules are our own.
   days.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, all of it 1.05 times more
-  with every raid since the first - about twice as many a year on (`Game::raid_size`). A town of
-  100 meets 6 on the first raid, 13 a year later, 29 the year after, whatever it has grown to
+  with every raid since the first - about twice as many a year on (`Game::raid_size`) - and the
+  first raid half as big again (since 2026-11-21, the owner: `FIRST_RAID` 1.5). A town of
+  100 meets 9 on the first raid (6 before), 13 a year later, 29 the year after, whatever it has grown to
   besides. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)

@@ -1538,7 +1538,7 @@ fn war_stable_town() -> (Game, u16) {
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.settlers_due = -1000.0;
     let stable = game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    game.apply(Command::Hire(stable, RAIDERS_SIZE as u8)).unwrap();
+    game.apply(Command::Hire(stable, 10)).unwrap();
     // A forester, a smelter and a hay cutter, as a played town has: what the
     // smiths' and the horse farm's locks ask for (`Kind::requires`). (On
     // this small map a hay cutter's open ground is not always found.)
@@ -2485,10 +2485,12 @@ fn raids_and_newcomers_grow_with_the_town() {
     };
     let (small, big) = (town(20), town(200));
     let people = (small.npcs.len() + small.soldiers.len()) as u32;
-    assert_eq!(small.raid_size(1), RAID_GROUP + people / RAID_PEOPLE, "the first raid: {people} people");
+    let rule = RAID_GROUP + people / RAID_PEOPLE;
+    assert_eq!(small.raid_size(1), (rule as f32 * FIRST_RAID).round() as u32, "the first raid, half as big again: {people} people");
+    assert_eq!(small.raid_size(2), (rule as f32 * RAID_GROWTH).round() as u32, "the second by the rule");
     assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
     let year = YEAR_DAYS / RAID_DAYS_LATER;
-    assert!(small.raid_size(1 + year) >= small.raid_size(1) * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
+    assert!(small.raid_size(1 + year) >= rule * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
     assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
     // A day's newcomers making up their minds (none set out: neither town
     // has a roof for anyone, so all wait).
@@ -4517,16 +4519,20 @@ fn a_company_keeps_its_order() {
     game.apply(Command::Order(c, Order::Guard)).unwrap();
     run(&mut game, 600);
     assert!(game.soldiers.iter().all(|s| s.duty == Duty::Line && (s.x - 900.0).hypot(s.y - 1024.0) < 20.0), "called out, they meet at the rally point");
-    // Attack: anywhere; then they hold where they stand.
+    // Attack: ordered with none of the dead about, it stays an attack;
+    // then out against them anywhere; none left, they stand where they
+    // are, still on attack.
     let (mut game, c) = setup();
     game.apply(Command::Order(c, Order::Attack)).unwrap();
+    run(&mut game, 100);
+    assert_eq!(game.companies[0].order, Order::Attack, "no dead about: still on attack");
     dead(&mut game, 1700.0);
     run(&mut game, 300);
     assert!(anchor(&game).0 > 950.0, "attack: out against the dead anywhere");
     game.skeletons.clear();
     run(&mut game, 20);
     let co = &game.companies[0];
-    assert!(co.order == Order::Hold && (co.post.0 - co.anchor.0).abs() < 1.0 && co.post.0 > 950.0, "none left: they hold where they stand");
+    assert!(co.order == Order::Attack && (co.post.0 - co.anchor.0).abs() < 1.0 && co.post.0 > 950.0, "none left: they stand where they are, still on attack");
     // Moved: to the point given.
     game.apply(Command::Move(c, (800.0, 1100.0))).unwrap();
     run(&mut game, 600);
@@ -4727,8 +4733,8 @@ fn a_war_stable_raises_mounted_raiders() {
     game.coin = 2_000;
     let stable = |game: &Game| game.buildings[g as usize].as_ref().map(|b| (b.troop, b.horses, b.residents)).unwrap();
     assert_eq!(stable(&game).0, Arm::Raider, "raiders first");
-    game.apply(Command::Hire(g, 20)).unwrap();
-    assert_eq!(game.companies[0].size as u32, RAIDERS_SIZE, "a war stable holds ten raiders");
+    game.apply(Command::Hire(g, GARRISON_SIZE as u8 + 5)).unwrap();
+    assert_eq!(game.companies[0].size as u32, GARRISON_SIZE, "a war stable holds up to GARRISON_SIZE raiders, as any garrison");
     game.apply(Command::Disband(game.companies[0].id)).unwrap();
     game.apply(Command::Hire(g, 4)).unwrap();
     let c = game.companies[0].id;

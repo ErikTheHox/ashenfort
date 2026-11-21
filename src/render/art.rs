@@ -485,6 +485,7 @@ const BUILDINGS: [&[u8]; 57] = [
     include_bytes!("../../assets/ui/buildings/weaponsmith.png"),
     include_bytes!("../../assets/ui/buildings/arrowsmith.png"),
     include_bytes!("../../assets/ui/buildings/leatherworker.png"),
+    include_bytes!("../../assets/ui/buildings/war_stable.png"),
     include_bytes!("../../assets/ui/buildings/bowmen.png"),
     include_bytes!("../../assets/ui/buildings/spearmen.png"),
     include_bytes!("../../assets/ui/buildings/swordsmen.png"),
@@ -495,7 +496,6 @@ const BUILDINGS: [&[u8]; 57] = [
     include_bytes!("../../assets/ui/buildings/tower.png"),
     include_bytes!("../../assets/ui/buildings/ballista.png"),
     include_bytes!("../../assets/ui/buildings/chamber_of_war.png"),
-    include_bytes!("../../assets/ui/buildings/war_stable.png"),
     include_bytes!("../../assets/ui/buildings/town_hall.png"),
 ];
 pub const BUILDING_ICON: i32 = 14;

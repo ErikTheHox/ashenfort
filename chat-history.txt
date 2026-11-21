@@ -2784,6 +2784,9 @@ Answered:
   Name: Alehouse (Recommended)
   Who builds: Villagers too (Recommended)
 
+2026-11-21 23:05 UTC
+Attack mode when clicked on any garison, they instantly swap to Hold mode
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -2917,6 +2920,13 @@ Make teh line where the trader sell seeds special, at the top, then a line to sp
 2026-11-22 00:50 UTC
 also add a button to dismiss the trader, you are done with the trade
 
+2026-11-22 01:30 UTC
+Now make the first wave 50% larger. make the first military building the horse, you cant build it any other before them(no logic)
+
+2026-11-22 01:35 UTC
+Answered:
+  Military: War stable first in list
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -3005,6 +3015,9 @@ There is no limit on how many "garisons" that can be hired through any military 
 And when disbandad make sure they leave all there gear at the garison building. if full place in any armory. else overflwo the garison building, this will be an accepted bug
 
 Answer: keep the 60 cap (it is right).
+
+2026-11-21 23:25 UTC
+The war horse garison should also be able to hire 60 soldiers
 
 == What came of it: pull requests merged into main ==
 
@@ -3279,6 +3292,9 @@ Answer: keep the 60 cap (it is right).
 2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
 2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
 2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound
+2026-11-21 22:57 UTC  PR #297: Inns within a 20 s walk; the alehouse, a small tavern in three shapes
 2026-11-21 23:04 UTC  PR #298: Weaponsmith and arrowsmith take orders, a row per item
 2026-11-21 23:14 UTC  PR #296: Horse carts reach the logistics centers; hauler card: workers, upgrade, the town's hauling; store cards under headings
 2026-11-21 23:19 UTC  PR #302: Camps: a tent for every two, rings round fires in a honeycomb, tents in the hollows
+2026-11-21 23:25 UTC  PR #303: The notice's X is a button, clear of the frame's corners
+2026-11-21 23:39 UTC  PR #306: A war stable houses 60 riders of any troop, raiders too
