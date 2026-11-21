@@ -546,6 +546,14 @@ impl Session {
             stats.push(Row::Pair(format!("{} YESTERDAY", c.name()), b.made_days[yesterday as usize].to_string(), INK));
             stats.push(Row::Pair(format!("{} PAST YEAR", c.name()), b.made_days.iter().sum::<u32>().to_string(), INK));
         }
+        // A farm's wood from clearing its land, as a good it makes: what it
+        // felled yesterday and over the past year, while it has felled any.
+        let yesterday = ((g.clock.day() + crate::config::YEAR_DAYS - 1) % crate::config::YEAR_DAYS) as usize;
+        let cleared = b.cleared_days.iter().sum::<u32>() + b.cleared_today;
+        if kind == Kind::Farm && cleared > 0 {
+            stats.push(Row::Pair("WOOD YESTERDAY".to_string(), b.cleared_days[yesterday].to_string(), INK));
+            stats.push(Row::Pair("WOOD PAST YEAR".to_string(), b.cleared_days.iter().sum::<u32>().to_string(), INK));
+        }
         // What it makes: in > time > out, and the batch at hand as a ring.
         if let Some(((from, to, need, gives, ticks), progress)) = g.batch(i) {
             rows.push(Row::Recipe { from: (need > 0).then_some((from, need as u32)), secs: (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC, to: (to, gives as u32), progress });
@@ -581,6 +589,10 @@ impl Session {
             if !cells.iter().any(|cell: &Cell| cell.cargo == c) {
                 cells.push(cell(c, n as u32, made_room));
             }
+        }
+        // A farm's felled trees, lying at the barn to be fetched.
+        if kind == Kind::Farm && (b.felled > 0 || cleared > 0) {
+            cells.push(cell(Cargo::Wood, b.felled as u32, 0));
         }
         if cells.iter().any(|c| c.room > 0 && c.have >= c.room) {
             problems.push("FULL - WAITING FOR CARRIERS".to_string());
@@ -627,7 +639,7 @@ impl Session {
         // workers, the recipe, problems; statistics - what it made, and how
         // many the plan wants here; then the goods: what it makes, and under
         // logistics all else it has in stock and waits for.
-        let made: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().chain(products(kind).iter().copied()).collect();
+        let made: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().chain(products(kind).iter().copied()).chain((kind == Kind::Farm && cleared > 0).then_some(Cargo::Wood)).collect();
         let mut out = vec![Row::Heading("PRODUCTION".to_string())];
         out.extend(rows);
         if places > 0 {

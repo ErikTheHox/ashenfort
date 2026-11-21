@@ -2586,6 +2586,9 @@ On the map down right i want pixels to indicate buildings, mybe not full strengt
 Answered:
   Hall marker: Small gold ring (Recommended)
 
+2026-11-21 21:25 UTC
+When a farm plants seeds first time, the ground needs to be cleared first, shopping down the tree before. we can log this in the farm building as a produced good. to show it is "producing" wood
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -3171,3 +3174,4 @@ increase the starting wood by 100
 2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
 2026-11-21 21:21 UTC  PR #276: Forester costs 20 wood
 2026-11-21 21:43 UTC  PR #278: Start with 300 wood (100 more)
+2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
