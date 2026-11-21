@@ -3545,26 +3545,48 @@ impl Building {
 impl Kind {
     /// What must stand (finished or only marked) before this can be marked,
     /// by the player or the villagers (owner, 2026-11-20): each group one of
-    /// its kinds, and what the player is told while one is missing.
-    pub fn requires(self) -> &'static [(&'static [Kind], &'static str)] {
+    /// its kinds. What the player is told while one is missing is made from
+    /// the names (`missing`).
+    pub fn requires(self) -> &'static [&'static [Kind]] {
         use Kind::*;
         match self {
-            Stable => &[(&[HayCutter], "BUILD A HAY CUTTER BEFORE A HORSE FARM")],
-            Mill => &[(&[Farm], "BUILD A FARM BEFORE A MILL")],
-            Bakery => &[(&[Mill], "BUILD A MILL BEFORE A BAKERY")],
-            Brewery => &[(&[Farm], "BUILD A FARM BEFORE A BREWERY")],
-            Tavern => &[(&[Brewery], "BUILD A BREWERY BEFORE A TAVERN")],
-            Smelter => &[(&[IronMine], "BUILD AN IRON MINE BEFORE A SMELTER"), (&[CoalMine, CharcoalBurner], "BUILD A COAL MINE OR A CHARCOAL BURNER BEFORE A SMELTER")],
-            Smithy => &[(&[Smelter], "BUILD A SMELTER BEFORE A SMITHY")],
-            Weaponsmith => &[(&[Smelter], "BUILD A SMELTER BEFORE A WEAPONSMITH")],
-            Arrowsmith => &[(&[Woodcutter], "BUILD A FORESTER BEFORE AN ARROWSMITH")],
-            Tannery => &[(&[Hunter, SheepFarm, PigFarm], "BUILD A HUNTER'S LODGE, A SHEEP FARM OR A PIG FARM BEFORE A TANNERY")],
-            Leatherworker => &[(&[Tannery], "BUILD A TANNERY BEFORE A LEATHERWORKER")],
-            Weaver => &[(&[Farm, SheepFarm], "BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER")],
-            TileKiln => &[(&[ClayPit], "BUILD A CLAY PIT BEFORE A TILE KILN")],
-            Potter => &[(&[ClayPit], "BUILD A CLAY PIT BEFORE A POTTER")],
-            Carpenter => &[(&[Woodcutter], "BUILD A FORESTER BEFORE A CARPENTER")],
+            Stable => &[&[HayCutter]],
+            Mill => &[&[Farm]],
+            Bakery => &[&[Mill]],
+            Brewery => &[&[Farm]],
+            Tavern => &[&[Brewery]],
+            Smelter => &[&[IronMine], &[CoalMine, CharcoalBurner]],
+            Smithy => &[&[Smelter]],
+            Weaponsmith => &[&[Smelter]],
+            Arrowsmith => &[&[Woodcutter]],
+            Tannery => &[&[Hunter, SheepFarm, PigFarm]],
+            Leatherworker => &[&[Tannery]],
+            Weaver => &[&[Farm, SheepFarm]],
+            TileKiln => &[&[ClayPit]],
+            Potter => &[&[ClayPit]],
+            Carpenter => &[&[Woodcutter]],
             _ => &[],
         }
+    }
+
+    /// What the player is told while the `group`th of `requires` stands
+    /// nowhere: "BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER", from the
+    /// buildings' names (made once, then kept).
+    pub fn missing(self, group: usize) -> &'static str {
+        static MADE: std::sync::Mutex<Vec<((Kind, usize), &'static str)>> = std::sync::Mutex::new(Vec::new());
+        let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (self, group)) {
+            return why;
+        }
+        let a = |k: Kind| format!("{} {}", if k.name().starts_with(['A', 'E', 'I', 'O', 'U']) { "AN" } else { "A" }, k.name());
+        let any: Vec<String> = self.requires()[group].iter().map(|&k| a(k)).collect();
+        let any = match any.split_last() {
+            Some((last, [])) => last.clone(),
+            Some((last, rest)) => format!("{} OR {last}", rest.join(", ")),
+            None => String::new(),
+        };
+        let why: &'static str = Box::leak(format!("BUILD {any} BEFORE {}", a(self)).into_boxed_str());
+        made.push(((self, group), why));
+        why
     }
 }

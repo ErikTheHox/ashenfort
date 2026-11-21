@@ -158,6 +158,12 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The game's own keys and the name each is shown by (the first bound):
+    /// what the build menu shows beside each building.
+    pub fn game_keys(&self) -> Vec<(Key, String)> {
+        self.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = a { Some((*k, shown(names.iter().find(|n| !n.is_empty()).map_or("", |n| n.as_str())).to_string())) } else { None }).collect()
+    }
+
     /// The first key `action` is bound to, if any.
     pub fn key(&self, action: Action) -> Option<&str> {
         self.keys_of(action).next()

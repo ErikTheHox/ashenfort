@@ -1734,6 +1734,9 @@ fn buildings_are_locked_until_what_they_need_stands() {
     assert!(game.place(stable).is_ok(), "unlocked by the hay cutter's site");
     // Two needs: the first missing one is named.
     assert_eq!(game.locked(Kind::Smelter), Some("BUILD AN IRON MINE BEFORE A SMELTER"));
+    // The messages are made from the buildings' names (owner, 2026-11-21).
+    assert_eq!(game.locked(Kind::Arrowsmith), Some("BUILD A FORESTER BEFORE AN ARROWSMITH"));
+    assert_eq!(game.locked(Kind::Tannery), Some("BUILD A HUNTER'S LODGE, A SHEEP FARM OR A PIG FARM BEFORE A TANNERY"));
     // Open kinds stay open.
     for k in [Kind::House, Kind::Farm, Kind::Forager, Kind::Woodcutter, Kind::HayCutter, Kind::PigFarm, Kind::Mine] {
         assert_eq!(game.locked(k), None, "{} is open", k.name());
