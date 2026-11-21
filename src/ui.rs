@@ -4,6 +4,9 @@
 mod army;
 mod badge;
 mod card;
+
+/// `Session::typing`'s kind for a carpenter's order figure (0-2 are the trader's).
+pub const ORDER_TYPING: u8 = 3;
 pub mod status;
 pub mod menu;
 use crate::config::*;
@@ -973,11 +976,16 @@ impl Session {
                     digits.push(ch);
                 }
             }
+            let order = kind == ORDER_TYPING;
             if keys.contains(&Key::Confirm) {
                 if let Ok(n) = digits.parse::<u32>() {
-                    self.set_trade(kind, idx, n);
+                    if order {
+                        self.set_order(idx as usize, n);
+                    } else {
+                        self.set_trade(kind, idx, n);
+                    }
                 }
-            } else if !keys.contains(&Key::Cancel) && self.trading {
+            } else if !keys.contains(&Key::Cancel) && (if order { self.pinned.is_some() } else { self.trading }) {
                 self.typing = Some((kind, idx, digits));
             }
             keys.clear();
@@ -1102,6 +1110,34 @@ impl Session {
             let now = b.staff.map_or(jobs, |m| m as i32) + step;
             let most = if now >= jobs { None } else { Some(now.max(0) as u8) };
             let _ = self.game.apply(Command::Staff(i, most));
+        }
+        // A carpenter's order: - and + (Shift ten, Ctrl a hundred, both all
+        // the way), its figure typed in, its name made here or not.
+        if input.left_pressed
+            && let (Some(i), Some((cargo, hit))) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.order_at(*x, *y, input.mx, input.my)))
+            && let Some(k) = crate::sim::CARPENTRY.iter().position(|&c| c == cargo)
+            && let Some(b) = self.game.buildings[i as usize].as_ref()
+        {
+            let (now, off) = (b.orders[k] as u32, b.off & (1 << cargo as u64) != 0);
+            match hit {
+                card::OrderHit::Less | card::OrderHit::More => {
+                    let more = hit == card::OrderHit::More;
+                    let to = match (self.step(1), more) {
+                        (None, true) => card::ORDER_MOST,
+                        (None, false) => 0,
+                        (Some(by), true) => now + by,
+                        (Some(by), false) => now.saturating_sub(by),
+                    };
+                    self.set_order(k, to);
+                }
+                card::OrderHit::Field => {
+                    self.typing = Some((ORDER_TYPING, k as u8, String::new()));
+                    self.say("TYPE THE FIGURE - ENTER SETS IT, ESCAPE LEAVES IT");
+                }
+                card::OrderHit::Name => {
+                    let _ = self.game.apply(Command::Product(i, cargo, off));
+                }
+            }
         }
         let on_card = pinned.as_ref().is_some_and(|(x, y, card)| {
             let (w, h) = card.size();
@@ -1953,6 +1989,14 @@ impl Session {
             None => {}
         }
         self.links = lines;
+    }
+
+    /// Sets how many of the carpenter's `k`th good (`CARPENTRY`) are ordered
+    /// at the pinned carpenter's.
+    fn set_order(&mut self, k: usize, n: u32) {
+        if let (Some(i), Some(&cargo)) = (self.pinned, crate::sim::CARPENTRY.get(k)) {
+            let _ = self.game.apply(Command::MakeOrder(i, cargo, n.min(card::ORDER_MOST) as u16));
+        }
     }
 
     /// How far a - or + steps, `unit` the plain step: Shift ten units, Ctrl a
