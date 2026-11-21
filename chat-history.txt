@@ -3250,3 +3250,4 @@ pull latest. Make the order system that carpetener have and add it to Arrowsmith
 2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
 2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
 2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound
+2026-11-21 23:04 UTC  PR #298: Weaponsmith and arrowsmith take orders, a row per item
