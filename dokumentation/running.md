@@ -224,7 +224,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 241 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 246 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -440,6 +440,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 205. A tower and a ballista (on a tower's structure: the same footprint) go onto a wall still to be built as onto one that stands - the trench under them cut away, the wall knowing them - and never onto a moat being dug (`a_tower_and_a_ballista_go_onto_a_wall_not_yet_built`).
 206. A hauler goes by the most industry, away from other haulers: by four workshops rather than two, the second by the other two and 250 px from the first at least, and a third not founded where every spot is nearer.
 207. Recruits fetch their own kit: spears from an armory and a shield straight off the weaponsmith's shelf, only as many enlisted as there is kit for; one whose shield is gone everywhere gives up, hands in the spear at the garrison and is a villager again, the company's place open (`recruits_fetch_their_kit_from_stores_and_smiths`).
+208. Soldiers find their way round and keep to their side: a company halted on a riverbank, half its line over the water, every soldier in their place on this side; across by the bridge, every one with it; one put back on the near bank, round by the bridge 270 px off to their place (`soldiers_find_their_way_round_and_keep_to_their_side`).
 
 ## Measured performance
 

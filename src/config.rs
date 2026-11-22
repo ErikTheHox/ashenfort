@@ -1017,6 +1017,14 @@ pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
 /// cells either way (beyond, it goes straight on till it is in reach).
 pub const COMPANY_FIELD_MAX: usize = 600;
+/// A soldier whose straight way is blocked looks for a way round (A*,
+/// `Nav::search`) over at most SOLDIER_SEARCH_CELLS cells - goal-directed,
+/// so a way round a river by a bridge 270 px off looks at a few thousand
+/// (0.4 ms on the agents' VM); one that finds none costs about 2.5 ms.
+/// Following one, a new way is looked for (every 20th tick) once their
+/// place has moved SOLDIER_REPLAN px from where it leads.
+pub const SOLDIER_SEARCH_CELLS: usize = 20_000;
+pub const SOLDIER_REPLAN: f32 = 16.0;
 /// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
 /// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every
 /// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where

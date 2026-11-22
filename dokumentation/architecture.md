@@ -1422,15 +1422,25 @@ a company with `hired` set and no size, gone with its last soldier.
 
 Moving a soldier is `Game::go_to`: along their path while they have one (a way out of their
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
-step - a detour (`Game::detour`, every five ticks, near or far): a small flow field to the place,
-followed from their cell or, if the field does not reach it (a kitchen garden, a gap between two
-houses: cells the way-finding counts as shut), from the nearest cell it does. A place on a shut
-cell (the spot before a camp fire pitched among houses) is made for from the nearest open cell to
-it (2026-11-21: a field from a shut cell went nowhere, and a company could not strike its camp). `step_to` lets a
-soldier only onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` -
-open ground, roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water -
-except that one stranded on a shut pixel may step off it. `Game::place_in` moves a place that
-falls on shut ground to the middle of the nearest open cell (`open_ground`). A company's own
+step - a detour (`Game::detour`, every five ticks, near or far). Since 2026-11-22 (the owner's:
+soldiers stood for good by rivers and in towns) a detour is an A* search over the nav grid
+(`Nav::search`: the flow fields' steps and costs, a bridge as dear as grass, guessed as grass all
+the way so it heads for the goal; at most `SOLDIER_SEARCH_CELLS` cells looked at; it says whether
+it found a way, found there is none, or gave up), from their cell - a shut one, the nearest open
+cell - to the place's (likewise), the cells' middles then drawn straight wherever the pixels
+between are open (`open_line`), the place itself last where it is open. Searched from a pocket of
+the grid no way leads out of, it is tried again from the nearest open cells round them (a pocket's
+search ends at once). While following a way, one whose place has moved `SOLDIER_REPLAN` px from
+where it leads looks for a new one every 20th tick. (Before, a flow field reaching only 64 px
+past the place: a way round by a bridge 270 px off was never found.) `step_to` lets a soldier only
+onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` - open ground,
+roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water - and, since
+2026-11-22, not into a cell the grid has shut (its few open pixels beside a house or at a river's
+edge led into pockets), except that one stranded on a shut pixel or cell may step off it.
+`Game::place_in` takes a place up on the company's side (`near_side`): where the straight way out
+to it from the company's middle crosses shut ground - a river, a house, a fence, a shut cell - at
+the last open ground before it, so nobody is sent round a river or a block of houses to stand
+25 px from the rest (before, the nearest open cell to it, which could be across the water). A company's own
 field (`advance`) reaches as far as it is going (`COMPANY_FIELD_CELLS` to `COMPANY_FIELD_MAX`
 cells either way) and is made afresh when the dead have moved an eighth of the way, or four cells.
 

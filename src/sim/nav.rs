@@ -167,6 +167,35 @@ fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     c.clamp(1, 255) as u8
 }
 
+/// How a search for a way (`Nav::search`) ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Search {
+    Found,
+    /// No way: every cell reachable was looked at.
+    Nowhere,
+    /// Given up after the cells it was allowed to look at.
+    TooFar,
+}
+
+/// A cell's number hashed by one multiplication (`Nav::search`'s cells
+/// reached): far quicker than the standard hash, and the same everywhere.
+#[derive(Default)]
+struct CellHash(u64);
+
+impl std::hash::Hasher for CellHash {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0 ^ b as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        }
+    }
+    fn write_u32(&mut self, k: u32) {
+        self.0 = (k as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+}
+
 impl Nav {
     pub fn new(world: &World) -> Nav {
         let n = world.size / CELL;
@@ -272,6 +301,86 @@ impl Nav {
     #[inline]
     pub fn cost_at(&self, cx: i32, cy: i32) -> u8 {
         if cx < 0 || cy < 0 || cx >= self.n as i32 || cy >= self.n as i32 { 0 } else { self.cost[cy as usize * self.n + cx as usize] }
+    }
+
+    /// A* over the cost grid from cell `from` to cell `to`, by the steps a
+    /// flow field takes (`build_field`: no corner cut past a blocked cell):
+    /// the cells of the cheapest way into `out`, `from` left out and `to`
+    /// last (`Search::Found`); `Search::Nowhere` if every cell reachable
+    /// was looked at and none is `to`, `Search::TooFar` if it gave up
+    /// after `cap` cells. Goal-
+    /// directed, so a way round far off - a river by its bridge, a wall by
+    /// its gatehouse - costs only the ground it looks at (since 2026-11-22,
+    /// the owner's: soldiers stood for good where a short field found none).
+    pub fn search(&self, from: (i32, i32), to: (i32, i32), cap: usize, out: &mut Vec<(i32, i32)>) -> Search {
+        use std::cmp::Reverse;
+        use std::collections::{BinaryHeap, HashMap};
+        out.clear();
+        let n = self.n as i32;
+        // (A bridge as dear as the ground: to soldiers it is no way out of
+        // their way, and at ten times it, all the bank nearer was looked at
+        // before it.)
+        let cost = |x: i32, y: i32| match self.cost_at(x, y) as u32 {
+            COST_BRIDGE => COST_GRASS,
+            c => c,
+        };
+        if cost(from.0, from.1) == 0 || cost(to.0, to.1) == 0 {
+            return Search::Nowhere;
+        }
+        // (Guessed as open grass all the way: a road can make the way
+        // found a little dearer than the cheapest, but the search goes for
+        // the goal instead of combing every cell nearer than it - a guess
+        // as cheap as a packed road, a fifth of grass, ran out of cells
+        // short of a bridge 270 px off.)
+        let floor = 2 * COST_GRASS;
+        let guess = |x: i32, y: i32| {
+            let (dx, dy) = ((x - to.0).unsigned_abs(), (y - to.1).unsigned_abs());
+            let (lo, hi) = (dx.min(dy), dx.max(dy));
+            floor * (7 * lo + 5 * (hi - lo))
+        };
+        let key = |x: i32, y: i32| (y * n + x) as u32;
+        let start = key(from.0, from.1);
+        // Each cell reached: the least cost to it, and the cell it came from.
+        let mut reached: HashMap<u32, (u32, u32), std::hash::BuildHasherDefault<CellHash>> = HashMap::default();
+        let mut open = BinaryHeap::new();
+        reached.insert(start, (0, u32::MAX));
+        open.push(Reverse((guess(from.0, from.1), 0u32, start)));
+        let mut looked = 0;
+        while let Some(Reverse((_, g, k))) = open.pop() {
+            if reached[&k].0 != g {
+                continue;
+            }
+            let (x, y) = (k as i32 % n, k as i32 / n);
+            if (x, y) == to {
+                let mut c = k;
+                while c != start {
+                    out.push((c as i32 % n, c as i32 / n));
+                    c = reached[&c].1;
+                }
+                out.reverse();
+                return Search::Found;
+            }
+            looked += 1;
+            if looked > cap {
+                return Search::TooFar;
+            }
+            let c0 = cost(x, y);
+            for (d, &(dx, dy)) in DIRS.iter().enumerate() {
+                let (nx, ny) = (x + dx, y + dy);
+                let c1 = cost(nx, ny);
+                let diagonal = d & 1 == 1;
+                if c1 == 0 || diagonal && (cost(x + dx, y) == 0 || cost(x, y + dy) == 0) {
+                    continue;
+                }
+                let ng = g + (c0 + c1) * if diagonal { 7 } else { 5 };
+                let nk = key(nx, ny);
+                if reached.get(&nk).is_none_or(|&(was, _)| ng < was) {
+                    reached.insert(nk, (ng, k));
+                    open.push(Reverse((ng + guess(nx, ny), ng, nk)));
+                }
+            }
+        }
+        Search::Nowhere
     }
 
     /// Follows `field` from the cell under `start` to the field's goal and writes

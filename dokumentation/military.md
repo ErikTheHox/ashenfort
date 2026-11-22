@@ -214,9 +214,14 @@ other castle-building games; the rules are our own.
     Horse archers with an empty quiver ride for arrows to the kitchen tent.
   - **Getting to their place:** soldiers coming out of their garrison walk to the company by the
     way the villagers would go. A soldier whose way to their place is blocked - a house, its
-    garden, their own garrison, a wall - finds a way round it, near or far, even from a corner the
-    ways do not reach (a garden, a gap between two houses). A place in the formation that falls on
-    a building, a garden or water is taken up beside it, on open ground. Soldiers keep to the
+    garden, their own garrison, a wall, a river - finds a way round it, near or far (since
+    2026-11-22 an A* search, which finds a bridge or a gatehouse well off the straight way; before,
+    one further off than about 64 px past their place was never found, and they stood at the bank
+    for good), even from a corner the ways do not reach (a garden, a gap between two houses). A
+    place in the formation that falls on a building, a garden or water is taken up on the
+    company's own side of it, where the straight way out from the company's middle meets it: a
+    company halted on a riverbank stands along the bank, none sent round by the bridge to the far
+    side. Soldiers keep to the
     ground the villagers' ways cross: not houses, their gardens, fences, walls or water - bridges
     and gatehouses are open; one standing where a building has been put up steps off it. (Until
     2026-11-18 soldiers could be stuck for good against a house or in its kitchen garden, and
