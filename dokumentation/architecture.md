@@ -805,7 +805,7 @@ slider, `Command::Roads`) and `paved_today` (reset at dawn) cap the stone taken 
 takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling) and paves in
 `State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
 chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to
-WEAR_DIRT. A look that finds nothing is not made again for PAVE_RETRY ticks (`pave_miss`).
+PAVE_EDGE (packed road), so lightly walked paths stay unpaved. A look that finds nothing is not made again for PAVE_RETRY ticks (`pave_miss`).
 
 ## Horses
 
