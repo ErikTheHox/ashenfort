@@ -12,17 +12,18 @@ use final_defense::headless::ready_town;
 use final_defense::sim::building::{Kind, Pose};
 use final_defense::sim::npc::{Cargo, Npc};
 use final_defense::sim::land::farm_land_among;
-use final_defense::sim::{Game, PLAIN_FARMS, PLAIN_KINDS, PLAIN_ROOM, PLAIN_ROUTE, PLAIN_STEPS, PLAIN_STOCK};
+use final_defense::sim::{Game, PLAIN_FARMS, PLAIN_KINDS, PLAIN_MADE, PLAIN_ROOM, PLAIN_ROUTE, PLAIN_STEPS, PLAIN_STOCK};
 use std::time::Instant;
 
 /// Every switch, with its name.
-const SWITCHES: [(u32, &str); 6] = [
+const SWITCHES: [(u32, &str); 7] = [
     (PLAIN_KINDS, "buildings by kind"),
     (PLAIN_ROOM, "the stores' room"),
     (PLAIN_FARMS, "the farms' neighbours"),
     (PLAIN_STOCK, "the stocktake's room"),
     (PLAIN_ROUTE, "a way's lists"),
     (PLAIN_STEPS, "a step's footsteps"),
+    (PLAIN_MADE, "goods where they were made"),
 ];
 
 /// A ready-made town of `houses` houses whose people have work, on a
@@ -244,6 +245,38 @@ fn a_stores_room_for_every_good_is_added_up_once() {
     }
     println!("a store's room for every good: good by good {plain:.3} ms, at once {fast:.3} ms ({:.1}x)", plain / fast);
     assert!(fast * 2.0 < plain, "at once {fast:.3} ms against {plain:.3} ms good by good");
+}
+
+/// A good waiting where it was made - at a mine, a kiln, a forester's - is
+/// looked for among the workplaces of those kinds, not through every
+/// building: the same place found for every good, the nearest source the
+/// same for every villager, at least five times as fast.
+#[test]
+fn a_good_waiting_where_it_was_made_is_looked_for_among_its_makers() {
+    let mut game = town(2048, 500, 0);
+    for kind in [Kind::Woodcutter, Kind::CharcoalBurner, Kind::Woodcutter] {
+        let i = stand(&mut game, kind);
+        game.buildings[i as usize].as_mut().unwrap().stored = 5;
+    }
+    game.tick();
+    let ask = |game: &mut Game, plain: u32| {
+        game.plain = plain;
+        let people: Vec<_> = game.npcs.iter().step_by(7).collect();
+        (Cargo::ALL.map(|c| game.producer_with(c)), Cargo::ALL.iter().flat_map(|&c| people.iter().map(move |n| (c, n))).map(|(c, n)| game.nearest_source(n, c)).collect::<Vec<_>>())
+    };
+    let (listed, scanned) = (ask(&mut game, 0), ask(&mut game, PLAIN_MADE));
+    assert!(listed == scanned, "the same places either way");
+    assert!(listed.0[Cargo::Wood as usize].is_some() && listed.0[Cargo::Coal as usize].is_some(), "wood and coal waiting where they were made");
+    let all = |game: &Game| (0..50).map(|_| Cargo::ALL.iter().filter(|&&c| game.producer_with(c).is_some()).count()).sum::<usize>();
+    let (mut plain, mut fast) = (f64::MAX, f64::MAX);
+    for _ in 0..7 {
+        game.plain = PLAIN_MADE;
+        plain = plain.min(fastest(1, || { std::hint::black_box(all(&game)); }));
+        game.plain = 0;
+        fast = fast.min(fastest(1, || { std::hint::black_box(all(&game)); }));
+    }
+    println!("a good waiting where it was made: through every building {plain:.2} ms, among its makers {fast:.3} ms ({:.0}x)", plain / fast);
+    assert!(fast * 5.0 < plain, "among its makers {fast:.3} ms against {plain:.2} ms through every building");
 }
 
 /// Whether a building fits a spot asks only the few buildings that keep

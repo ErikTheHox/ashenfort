@@ -822,7 +822,7 @@ entry still stands (one taken down since is passed over) - in no set order, so o
 counts and "is there any". What asks after every garrison, smith, brewery or store each tick
 (`arm_wants`, `arming`, `carpentry_but`, `capacity`) reads these, not every building. After a
 load the lists are not made till the first tick (`kinds_ready`): until then, and with the speed
-tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. `Kind::store_room` is a
+tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. The same lists answer where a good waits at its maker (`producer_with`, `nearest_source`: the five kinds in `PRODUCERS`). `Kind::store_room` is a
 table made of `store_room_plain`, the rules, the first time a kind is asked after.
 
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up

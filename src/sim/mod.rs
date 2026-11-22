@@ -3895,6 +3895,8 @@ pub const PLAIN_STOCK: u32 = 8;
 pub const PLAIN_STEPS: u32 = 16;
 /// A way is traced into lists made anew for each (`Nav::plain`).
 pub const PLAIN_ROUTE: u32 = 32;
+/// A good waiting where it was made is looked for through every building.
+pub const PLAIN_MADE: u32 = 64;
 
 /// The nearest building in `list` whose flow field reaches `from`.
 /// With `via` (the hall's map-wide field and the hall's door), a place

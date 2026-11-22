@@ -234,11 +234,29 @@ mid-morning hour, and takes `FD_ONLY=16,32` to measure a few switches alone.
 |---|---|---|---|
 | An off-screen step's footsteps (`World::footsteps`, `PLAIN_STEPS`) | a step standing for 8 ticks laid its 5-9 footsteps one by one on the spot where it ends: 60-108 visits to a pixel | laid as one, each of the 12 pixels underfoot visited once, worn by what the footsteps before it left (`add_wear_times`): the same ground to the pixel | walking off screen 1.9x |
 | Tracing a way (`Nav::route`, `PLAIN_ROUTE`) | two lists made anew for every way, growing as they fill | the thread's own lists, kept between ways (`TRACE`) | 1.12x |
+| A good waiting where it was made (`producer_with`, `nearest_source`, `PLAIN_MADE`) - asked by every workshop short of its input, every tick | every building looked at | the workplaces of the five kinds that keep their output (`PRODUCERS`), from the lists by kind | 28x |
 | Whether a building fits a spot (`Pose::can_place_by`) | every building asked, for every pixel of the footprint, whether it keeps that ground | the few that keep any (taverns, alehouses, trading posts) picked out once | 66x: 1.9 ms -> 0.03 ms a spot in a town of some 900 buildings |
 
 The last is not in the tick's every-turn work but in what the villagers found (`settle`) and in
 the ghost under the pointer; it also takes the 10,000 town's setting up from 27 s to 4 s, so
 every figure below is quicker to take.
+
+**On the whole tick** (10,635 villagers, as played, a day: `FD_VIEW=1`, `the_figures`): 0.89 ms
+a tick with everything fast, 3.37 ms with everything the plain way (3.8x; 7.6x at mid-morning,
+0.85 against 6.46 ms) - the same game. Nearly all of it is round 1's lists by kind (3.5x alone)
+and the stores' room (1.3x); round 2's four, each faster alone, are 0-3% of a tick each, within
+the noise of the measure. The profile is flat now: no one thing left is a tenth of the tick but
+the wear underfoot, which is memory (the same share laid as one as one by one, when the tick is
+paced and the ground cold).
+
+**Looked at and left** (measured, 2026-11-22):
+
+- The tick's lists (`take_stock`): 20 us of a 900 us tick over 3,061 buildings - 2%. Keeping
+  them between ticks would need every place a building is finished, taken down or changed to
+  say so; not worth a fiftieth.
+- The stores' room asked live (`capacity`), 4%: it changes as goods are set down within a tick,
+  so a figure kept for the tick would be another game.
+- Children at play, 4% off screen: they re-aim once in 120 ticks there already.
 
 **Asked for and not done: fewer, heavier footsteps for everyone** (a footstep every 4 px at four
 times the wear, on screen as off). Tried: walking on screen 1.57x faster, but the wear comes in
