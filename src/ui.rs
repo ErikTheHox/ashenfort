@@ -3275,11 +3275,11 @@ impl Session {
             people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead())])));
         }
         // The stores: the gold; all the food as one figure; the arms and the
-        // other goods, each group as its icon alone - pointing at one lists
+        // other goods, each group as its icon and total - pointing at one lists
         // all its goods; then the basics (TOP_BASICS), always. (The groups
         // before the basics, so a narrow screen never cuts them off.) A
         // figure turns amber when the store for it is nearly full; a group
-        // shows an amber "!" when one of its goods is.
+        // shows its goods' total, amber when one of them is.
         let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), by_change(d.coin_change as i64), Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY - YESTERDAY {:+}", g.coin, g.taxed, d.coin_change), "THE TAVERN, THE MARKETS AND SELLING TO THE TRADER BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string(), "CLICK: TRADE WITH THE TRADER".to_string()]))];
         // (A store nearly full shows amber, before the day's change.)
         let full = |have: u32, room: u32| have * 10 >= room * 9;
@@ -3291,7 +3291,8 @@ impl Session {
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));
-            goods.push((TopPic::Good(icon as usize), if warn { "!" } else { "" }.to_string(), WARN, Tip::Goods(group)));
+            let total: u32 = group.iter().map(|&c| g.stock(c)).sum();
+            goods.push((TopPic::Good(icon as usize), total.to_string(), if warn { WARN } else { by_change(change(&group)) }, Tip::Goods(group)));
         }
         for c in TOP_BASICS {
             goods.push((TopPic::Good(c as usize), g.stock(c).to_string(), if full(g.stock(c), g.capacity(c)) { WARN } else { by_change(change(&[c])) }, Tip::Goods(vec![c])));
