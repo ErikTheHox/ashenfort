@@ -110,8 +110,8 @@ impl Game {
                 Kind::Farm => farms += 1,
                 Kind::Forager | Kind::Hunter => hunters += 1,
                 Kind::Woodcutter => cutters += 1,
-                Kind::Warehouse | Kind::Storehouse => stores_coming += !b.built as u32,
-                Kind::StorageYard | Kind::SmallYard => yards_coming += !b.built as u32,
+                Kind::Warehouse => stores_coming += !b.built as u32,
+                Kind::StorageYard => yards_coming += !b.built as u32,
                 _ => {}
             }
         }
@@ -208,23 +208,12 @@ impl Game {
         let at = |b: &Building| (b.pose.x, b.pose.y);
         let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
         let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
-        // Every mine gets a small yard close by, if no store is near it: its
-        // ore has a place to go at once.
-        let lonely_mines: Vec<(f32, f32)> = self
-            .buildings
-            .iter()
-            .flatten()
-            .filter(|b| b.kind().quarries().is_some())
-            .map(at)
-            .filter(|p| stores.iter().all(|s| (s.0 - p.0).hypot(s.1 - p.1) > MINE_YARD_REACH))
-            .collect();
-        if afford(Kind::SmallYard) && !waiting(Kind::SmallYard) && !lonely_mines.is_empty() && self.found_at(Kind::SmallYard, &lonely_mines, (24.0, 50.0)) {
-            return;
-        }
-        // Foresters and charcoal kilns far off get a storage yard beside
-        // them - one does for all that it brings within reach; those who
-        // bring in food far off, a small barn; whoever makes anything else, a
-        // small yard (a barn keeps only food since 2026-11-22).
+        // Foresters, mines and charcoal kilns far off get a storage yard
+        // beside them - one does for all that it brings within reach; those
+        // who bring in food far off, a barn; whoever makes anything else, a
+        // storage yard (a barn keeps only food since 2026-11-22). (Small
+        // yards and small barns until 2026-11-22, the owner: not worth having;
+        // and a small yard by every mine with no store within 90 px.)
         let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
         if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (30.0, 70.0)) {
@@ -234,12 +223,12 @@ impl Game {
         // barn nor a house beside it.)
         let food = |b: &&Building| matches!(b.kind(), Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::PigFarm | Kind::HayCutter);
         let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(food).map(at).filter(far_off).collect();
-        if afford(Kind::Storehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(Kind::Storehouse, &remote, &stores) {
+        if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(Kind::Warehouse, &remote, &stores) {
             return;
         }
         let makes = |b: &&Building| !bulk(b) && !food(b) && !super::haul::trades(b).1.is_empty();
         let remote_made: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(makes).map(at).filter(far_off).collect();
-        if afford(Kind::SmallYard) && yards_coming == 0 && !remote_made.is_empty() && self.found_warehouse(Kind::SmallYard, &remote_made, &stores) {
+        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_made.is_empty() && self.found_warehouse(Kind::StorageYard, &remote_made, &stores) {
             return;
         }
         // A workplace out beyond the town gets a house beside it for its
@@ -1405,7 +1394,7 @@ enum Quarter {
 
 /// The industry together, the armory by it; the food trades and the barns
 /// (`Kind::Warehouse`) by the farms and houses. (The smelter stands by its
-/// iron mine, the yards and small barns by the far-off work they serve, and
+/// iron mine, the yards and barns by the far-off work they serve, and
 /// the rest of the trades out where their work is.)
 fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {

@@ -2857,6 +2857,19 @@ Answered:
   Fails: Back to villager (Recommended)
   Saves: Yes, old saves may go (Recommended)
 
+2026-11-22 21:39 UTC
+Remove the small barn and small yard, they dont bring enough value
+
+2026-11-22 21:41 UTC
+Answered:
+  Auto-build: Full-size instead (Recommended)
+  Caravan yard: Full storage yard (Recommended)
+  Saves: Yes, old saves may go (Recommended)
+
+2026-11-22 22:11 UTC
+Answered:
+  Caravan yard: Crates, not a building (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3014,6 +3027,12 @@ The wall construction once a wall been picked, make a square around the cursor s
 
 2026-11-22 18:48 UTC
 Also make Balista the same tower structure as a the arrow tower
+
+2026-11-22 19:10 UTC
+Make it so soldier will improve there kit if the equipment is close by
+
+2026-11-22 19:11 UTC
+and not in war
 
 == Session cceac610 (2026-11-21) ==
 
@@ -3509,7 +3528,9 @@ Answers: rising - "Necromancers raise enemy bones (Recommended)"; workers - "2 d
 2026-11-22 18:46 UTC  PR #325: Alehouses go where the houses are thickest, at least 6 near, never within 200 px of another inn
 2026-11-22 19:07 UTC  PR #327: Walls drawn out length after length and built at once; towers and ballistas onto a wall not yet built; a ballista on a tower's structure
 2026-11-22 19:14 UTC  PR #328: Haulers spread out: by the most industry, never within 250 px of another
+2026-11-22 19:25 UTC  PR #330: Recruits fetch their own weapons from any store or the smith's shelf
 2026-11-22 19:37 UTC  PR #331: Soldiers find ways round by A*, near or far; formation places on the company's side of water and houses
 2026-11-22 21:05 UTC  PR #333: Fire brigade: one water cart a volunteer pulls to a fire and pumps, no bucket line needed; villagers found them; nobody works in a burning building
 2026-11-22 21:50 UTC  PR #334: Every panel gets an X; the start message is a window with a green OK; the town hall card and town plan drag
 2026-11-22 22:07 UTC  PR #336: Smelters midway between iron and coal mines within 300 px, else by the iron mine; smithies, weaponsmiths and arrowsmiths beside the smelter
+2026-11-22 22:19 UTC  PR #339: Soldiers better their kit from a store close by while the dead are away

@@ -276,6 +276,16 @@ other castle-building games; the rules are our own.
   - A spearman: a spear and a shield.
   - Armour if any is in store: bowmen prefer leather, spearmen and swordsmen iron. Iron
     protects more than leather.
+  - **Bettering it** (since 2026-11-22): every 1,800 ticks each soldier - at home, out with a
+    company, or a tower's or ballista's crew - looks for better kit within 240 px of where they
+    stand: in their garrison, an armory, an arrow supply or their camp's kitchen tent (never
+    another garrison's store). Better is armour for one with none, iron for the leather of a
+    spearman, swordsman or lancer, a raider's missing sword, and iron-headed arrows for the
+    wooden ones in a quiver. They walk over, change, hand in what they changed (the leather, the
+    wooden arrows) at that store, and go back to their place. Those inside their garrison take
+    from its store at once. Nobody goes while any of the dead are within 500 px, and one already
+    on the way turns back when they come. Hired swords keep their own kit; soldiers up on a wall,
+    at camp work, or at drill (till it is over) wait.
 - **In formation:** a company's front line - spearmen, swordsmen, cavalry - stands in ranks of
   10, 5 px apart; the bowmen in rows of 8 behind it.
   - Called out, it musters before it sets out after the dead: till all are in their places, or
@@ -400,7 +410,8 @@ other castle-building games; the rules are our own.
    - **Leather armour:** the leatherworker (`F10`) makes it from 2 leather (since 2026-11-18;
      before, from 2 hides). The leather comes from the tannery: 3 hides and 1 wood make 3.
    - **Putting it on:** soldiers at their garrisons without armour put some on - bowmen leather
-     first, spearmen iron first.
+     first, spearmen iron first; since 2026-11-22 they also fetch it, and iron in place of
+     leather, from stores close by (see *Kit* above).
    - **Protection:** a soldier falls to 3 blows, 4 in leather, 6 in iron.
 
    **Mercenaries:** when the dead come within 900 px of the town hall and there are fewer than 3
