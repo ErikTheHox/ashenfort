@@ -9115,3 +9115,59 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
     run(&mut game, 2 * DAY_TICKS);
     assert!(paved(&game) <= day_one + 2 * PAVE_PX * STONE_CARRY as u32, "with no road stone, paving stops ({} px)", paved(&game));
 }
+
+/// Soldiers better their kit from a store close by, while none of the dead
+/// are near (owner, 2026-11-22): spearmen posted by an armory walk over for
+/// its mail - one in leather hands that in - and a tower's crew for leather
+/// and for iron-headed arrows in place of their wooden ones. Not with the
+/// dead in sight, and not from a store further off than KIT_REACH.
+#[test]
+fn soldiers_better_their_kit_from_a_store_close_by() {
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use final_defense::sim::war::{Duty, Order};
+    let (mut game, id) = posted_company(81, |_| {});
+    let armory = game.place_built(pose(Kind::Armory, 1700.0, 1024.0, 0.0, 1.0)).unwrap();
+    let tower = game.place_built(pose(Kind::Tower, 1700.0, 1200.0, 0.0, 1.0)).unwrap();
+    game.put(tower, Cargo::Bows, 4);
+    game.put(tower, Cargo::WoodArrows, 20);
+    game.apply(Command::Hire(tower, 4)).unwrap();
+    game.apply(Command::Order(id, Order::Hold)).unwrap();
+    let post = (1700.0, 950.0);
+    game.apply(Command::Move(id, post)).unwrap();
+    // One of the dead stands in sight of the post, out of reach (held there).
+    game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 690.0, hp: 200, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    let spearmen = |game: &Game| game.soldiers.iter().filter(|s| s.company == id).map(|s| s.armour).collect::<Vec<u8>>();
+    let at_post = |game: &Game, post: (f32, f32)| game.soldiers.iter().filter(|s| s.company == id).all(|s| (s.x - post.0).hypot(s.y - post.1) < 60.0);
+    assert!((0..2 * DAY_TICKS).any(|_| {
+        game.tick();
+        at_post(&game, post) && game.soldiers.iter().filter(|s| s.garrison == tower && s.duty == Duty::Garrison).count() == 4
+    }));
+    // (Stocked only now, or they took it on the march out.)
+    game.put(armory, Cargo::Mail, 40);
+    game.put(armory, Cargo::LeatherArmour, 10);
+    for _ in 0..2 * RECRUIT_TICKS {
+        game.tick();
+        (game.skeletons[0].x, game.skeletons[0].y) = (1700.0, 690.0);
+    }
+    assert_eq!(spearmen(&game), [0; 10], "nobody goes for mail with the dead in sight");
+    assert!(game.soldiers.iter().filter(|s| s.garrison == tower).all(|s| (s.arrows, s.iron_arrows) == (60, 0)), "the crew's quivers full of wooden arrows");
+    // The dead gone: over to the armory, and back.
+    game.skeletons.clear();
+    game.put(armory, Cargo::Arrows, 40);
+    game.soldiers.iter_mut().find(|s| s.company == id).unwrap().armour = 1;
+    run(&mut game, 2 * RECRUIT_TICKS as u32);
+    assert_eq!(spearmen(&game), [2; 10], "all in mail from the armory beside their post");
+    assert!(game.soldiers.iter().filter(|s| s.garrison == tower).all(|s| (s.armour, s.arrows, s.iron_arrows, s.duty) == (1, 60, 60, Duty::Garrison)), "the crew in leather, with iron-headed arrows, back on the tower");
+    assert_eq!(game.stock(Cargo::LeatherArmour), 10 - 4 + 1, "four pieces of leather worn, one handed in");
+    assert!(game.soldiers.iter().all(|s| s.duty != Duty::Refill), "and everyone back in their place");
+    // Posted far from any store, they go for nothing.
+    let far = (1700.0, 400.0);
+    game.apply(Command::Move(id, far)).unwrap();
+    assert!((0..DAY_TICKS).any(|_| {
+        game.tick();
+        at_post(&game, far)
+    }));
+    game.soldiers.iter_mut().filter(|s| s.company == id).for_each(|s| s.armour = 0);
+    run(&mut game, 2 * RECRUIT_TICKS as u32);
+    assert_eq!(spearmen(&game), [0; 10], "none walks 600 px for mail");
+}

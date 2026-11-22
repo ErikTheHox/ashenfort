@@ -72,7 +72,8 @@ pub enum Duty {
     Garrison,
     /// Out with their company, in their place in it.
     Line,
-    /// Out of arrows: off to the store `Soldier::store` for more.
+    /// Off to the store `Soldier::store`: out of arrows, for more; or for
+    /// better kit (`Game::better_kits`).
     Refill,
     /// In camp for the night, asleep in a tent (`sim::camp`).
     Asleep,
@@ -250,7 +251,7 @@ pub struct Soldier {
     pub company: u32,
     pub cool: u16,
     pub fought: u16,
-    /// The store they are fetching arrows from.
+    /// The store they are fetching arrows or better kit from.
     pub store: u16,
     /// Armour worn: 0 none, 1 leather, 2 iron.
     pub armour: u8,
@@ -355,6 +356,27 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
         Arm::Raider => &[(Cargo::Bows, 1), (Cargo::Swords, 1)],
         Arm::Spear | Arm::Cavalry => &[(Cargo::Spears, 1), (Cargo::Shields, 1)],
     }
+}
+
+/// What of a store's goods would better this soldier's kit, `has` saying
+/// how many of each it has to give: armour for one with none - a bowman
+/// leather if there is any, the rest iron - and iron for the leather of a
+/// spearman, a swordsman or a lancer; a raider's sword; and iron-headed
+/// arrows for the wooden ones in a quiver, by the sheaf.
+fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
+    let mut takes = Vec::new();
+    let armour = if s.arm.bow() { [(Cargo::LeatherArmour, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::LeatherArmour, 1)] };
+    if let Some((c, _)) = armour.into_iter().find(|&(c, worn)| has(c) > 0 && (s.armour == 0 || !s.arm.bow() && worn > s.armour)) {
+        takes.push((c, 1));
+    }
+    if s.arm == Arm::Raider && !s.sword && has(Cargo::Swords) > 0 {
+        takes.push((Cargo::Swords, 1));
+    }
+    let wooden = if s.arm.bow() { (s.arrows.saturating_sub(s.iron_arrows) as u32 / ARROW_SHEAF).min(has(Cargo::Arrows)) } else { 0 };
+    if wooden > 0 {
+        takes.push((Cargo::Arrows, wooden));
+    }
+    takes
 }
 
 /// Does a war stable training `troop` gather this good? Its kit, armour,
@@ -787,30 +809,71 @@ impl Game {
         self.soldiers.iter().map(Soldier::pay).sum()
     }
 
-    /// Soldiers at their garrisons without armour put some on - each as they
-    /// come in, and every so often the rest.
-    fn armour_up(&mut self) {
+    /// Every so often soldiers better their kit from what is close by
+    /// (`kit_from`; owner, 2026-11-22): those in their garrison from its own
+    /// store, at once; and anyone - at home, out with their company, a
+    /// tower's or a ballista's crew - walks to the nearest of their garrison,
+    /// an armory, an arrow supply and their camp's kitchen tent within
+    /// KIT_REACH that has something better for them, and back to their
+    /// place. Nobody sets off with the dead within GUARD_REACH, nor more for
+    /// a store than it has gear for. (Those at drill go when it is over, and
+    /// those up on a wall stay there.)
+    fn better_kits(&mut self) {
+        let depots: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| matches!(self.kind_of(i), Some(Kind::Armory | Kind::ArrowSupply))).collect();
+        let mut claimed: Vec<(u16, Cargo, u32)> = Vec::new();
         let mut soldiers = std::mem::take(&mut self.soldiers);
-        for s in soldiers.iter_mut().filter(|s| s.duty == Duty::Garrison) {
-            self.don_armour(s);
+        for s in soldiers.iter_mut().filter(|s| !s.merc && s.work.is_none() && s.up.is_none() && matches!(s.duty, Duty::Garrison | Duty::Line)) {
+            let home = s.duty == Duty::Garrison;
+            if home {
+                self.take_kit(s, s.garrison);
+            }
+            let crew = self.kind_of(s.garrison).is_some_and(crew_post);
+            if home && s.drilling && !crew || self.dead_near(s.x, s.y, GUARD_REACH) {
+                continue;
+            }
+            // What store `i` has of a good, less what others are on their way for.
+            let left = |i: u16, c: Cargo| {
+                let held = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| b.built).map_or(0, |b| b.goods[c as usize]);
+                held.saturating_sub(claimed.iter().filter(|&&(j, d, _)| (j, d) == (i, c)).map(|&(.., n)| n).sum())
+            };
+            let near = depots.iter().copied().chain([s.garrison]).chain(self.kitchen_of(s.company)).filter_map(|i| {
+                let door = self.buildings.get(i as usize)?.as_ref()?.door_px();
+                let takes = kit_from(s, |c| left(i, c));
+                let d = (door.0 - s.x).hypot(door.1 - s.y);
+                (d < KIT_REACH && !takes.is_empty()).then_some((d, i, takes))
+            });
+            let Some((_, store, takes)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else { continue };
+            claimed.extend(takes.into_iter().map(|(c, n)| (store, c, n)));
+            // (From inside: out of the garrison's door.)
+            if home && let Some(door) = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) {
+                (s.x, s.y, s.drilling) = (door.0, door.1, false);
+            }
+            self.to_store(s, store);
         }
         self.soldiers = soldiers;
     }
 
-    /// Armour from the stores nearest the garrison, if the soldier has none:
-    /// bowmen leather if there is any, spearmen iron.
-    fn don_armour(&mut self, s: &mut Soldier) {
-        if s.armour > 0 {
-            return;
-        }
-        if self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_none() {
-            return;
-        }
-        let order = if s.arm.bow() { [(Cargo::LeatherArmour, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::LeatherArmour, 1)] };
-        let g = s.garrison;
-        if let Some((c, worn)) = order.into_iter().find(|&(c, _)| self.take(g, c, 1) == 1) {
-            self.tally(c, 0, 1);
-            s.armour = worn;
+    /// The soldier betters their kit from `store` (`kit_from`), handing in
+    /// what they change it for. (A hired sword keeps to their own.)
+    fn take_kit(&mut self, s: &mut Soldier, store: u16) {
+        let Some(b) = self.buildings.get(store as usize).and_then(|b| b.as_ref()).filter(|b| b.built && !s.merc) else { return };
+        for (c, n) in kit_from(s, |c| b.goods[c as usize]) {
+            let got = self.take(store, c, n);
+            self.tally(c, 0, got);
+            match c {
+                _ if got == 0 => {}
+                Cargo::Swords => s.sword = true,
+                Cargo::Arrows => {
+                    s.iron_arrows += (got * ARROW_SHEAF) as u8;
+                    self.hand_in(store, Cargo::WoodArrows, got);
+                }
+                _ => {
+                    if s.armour == 1 {
+                        self.hand_in(store, Cargo::LeatherArmour, 1);
+                    }
+                    s.armour = if c == Cargo::Mail { 2 } else { 1 };
+                }
+            }
         }
     }
 
@@ -984,7 +1047,7 @@ impl Game {
             }
         }
         if self.clock.tick % RECRUIT_TICKS == 37 {
-            self.armour_up();
+            self.better_kits();
         }
         if self.clock.tick % 100 == 71 {
             self.plan_camps();
@@ -1037,7 +1100,7 @@ impl Game {
                         }
                         (s.duty, s.recruit) = (Duty::Garrison, false);
                         self.fill_quiver(s, s.garrison);
-                        self.don_armour(s);
+                        self.take_kit(s, s.garrison);
                     }
                 }
                 Duty::Garrison => {
@@ -1090,9 +1153,19 @@ impl Game {
                         s.duty = Duty::Line;
                         continue;
                     };
-                    if (door.0 - s.x).hypot(door.1 - s.y) < 4.0 {
+                    // (A ballista's crew has no quiver.)
+                    let quiver = s.arm.bow() && self.kind_of(s.garrison) != Some(Kind::Ballista);
+                    // There - or, gone for better kit and not for want of
+                    // arrows, the dead come near: back to their place.
+                    let there = (door.0 - s.x).hypot(door.1 - s.y) < 4.0;
+                    if there || !(quiver && s.arrows == 0) && self.dead_near(s.x, s.y, GUARD_REACH) {
                         let store = s.store;
-                        self.quiver_from(s, |game, c, n| game.take(store, c, n));
+                        if there && quiver {
+                            self.quiver_from(s, |game, c, n| game.take(store, c, n));
+                        }
+                        if there {
+                            self.take_kit(s, store);
+                        }
                         (s.duty, s.next) = (Duty::Line, 0);
                         s.path.clear();
                     } else {
@@ -1551,6 +1624,11 @@ impl Game {
             let g = s.garrison;
             return self.route_soldier(s, g);
         };
+        self.to_store(s, store);
+    }
+
+    /// Sets the soldier walking to a store's door (`Duty::Refill`).
+    fn to_store(&mut self, s: &mut Soldier, store: u16) {
         let Some(door) = self.buildings[store as usize].as_ref().map(|b| b.door_px()) else { return };
         let mut path = std::mem::take(&mut s.path);
         let routed = self.fields.get(store as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));

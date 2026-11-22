@@ -2991,6 +2991,12 @@ The wall construction once a wall been picked, make a square around the cursor s
 2026-11-22 18:48 UTC
 Also make Balista the same tower structure as a the arrow tower
 
+2026-11-22 19:10 UTC
+Make it so soldier will improve there kit if the equipment is close by
+
+2026-11-22 19:11 UTC
+and not in war
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
