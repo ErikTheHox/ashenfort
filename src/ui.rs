@@ -2993,14 +2993,33 @@ impl Session {
                 }
             }
         }
-        // A horse farm's pen and a graveyard's fenced ground come with them:
-        // their fence is shown too, a graveyard's open at the gate. So does
-        // a trading post's ring, the traders' compound (owner, 2026-11-21):
-        // its fence, open by the shed and at the wagon gate, and the ground
-        // within it faintly.
+        // An animal farm's pen comes with it (owner, 2026-11-22): its fence,
+        // open at the gate in its side, and within it, and the lane along
+        // the shed to the gate, faintly - the ground kept clear.
+        if let Some(p) = pose.pen_box() {
+            let r = ((pose.reach_all() + 2.0) / z).ceil() as i32 + 1;
+            let w = 0.5 * z.max(1.0);
+            for fy in cy - r..=cy + r {
+                for fx in cx - r..=cx + r {
+                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                    if pose.contains(wx, wy, 0.0) {
+                        continue;
+                    }
+                    let (u, v) = pose.local(wx, wy);
+                    let gate = u < p.u.0 + w && v > p.gate.0 && v < p.gate.1;
+                    if p.holds(u, v, w) && !p.holds(u, v, -w) && !gate {
+                        frame.blend(fx, fy, color, 170);
+                    } else if p.holds(u, v, 0.0) || p.lane(u, v) {
+                        frame.blend(fx, fy, color, 30);
+                    }
+                }
+            }
+        }
+        // A graveyard's fenced ground comes with it: its fence is shown
+        // too, open at the gate. So does a trading post's ring, the
+        // traders' compound (owner, 2026-11-21): its fence, open by the
+        // shed and at the wagon gate, and the ground within it faintly.
         let pen = match pose.kind {
-            Kind::Stable => Some((crate::sim::building::STABLE_PEN, crate::sim::building::STABLE_PEN_RADIUS)),
-            Kind::SheepFarm | Kind::PigFarm => Some((crate::sim::building::SHEEP_PEN, crate::sim::building::SHEEP_PEN_RADIUS)),
             Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_RADIUS)),
             Kind::TradingPost => Some(((0.0, front + 3.0 + POST_RING), POST_FENCE)),
             _ => None,
