@@ -215,3 +215,57 @@ fn the_available_workers_open_the_work_order() {
     s.frame(&Input { mx, my, left_pressed: true, ..Default::default() }, 0.0, &mut world, &mut ui);
     assert!(!s.people, "closed again");
 }
+
+/// Every panel has an X at its top right (the owner, 2026-11-22): the town
+/// hall's card's closes it and the town plan with it, the plan's only the
+/// plan; the press goes no further. Both are dragged by their frame. The
+/// start message closes on its green OK.
+#[test]
+fn panels_close_on_their_x_and_the_hall_card_drags() {
+    let mut game = Game::with_world(World::blank(512), 3);
+    game.autonomy = false;
+    let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
+    let (w, h) = (480, 270);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    let at = |mx, my, pressed, down| Input { mx, my, left_pressed: pressed, left_down: down, ..Default::default() };
+    let mid = |(x, y, w, h): (i32, i32, i32, i32)| (x + w / 2, y + h / 2);
+    // The start message: an X and the OK below it.
+    s.welcome = true;
+    s.frame(&at(0, 100, false, false), 0.0, &mut world, &mut ui);
+    let spots = s.close_spots();
+    assert_eq!(spots.len(), 2, "the start message's X and OK: {spots:?}");
+    let (ox, oy) = mid(spots[1]);
+    s.frame(&at(ox, oy, true, true), 0.0, &mut world, &mut ui);
+    assert!(!s.welcome, "OK closes the start message");
+
+    s.game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    let open_hall = |s: &mut Session, world: &mut Frame, ui: &mut Frame| {
+        s.pinned = s.game.hall;
+        s.frame(&at(0, 100, false, false), 0.0, world, ui);
+        let mut spots = s.close_spots();
+        spots.sort_by_key(|r| r.0);
+        spots
+    };
+    // The plan's X (at the left) closes the plan, not the card.
+    let spots = open_hall(&mut s, &mut world, &mut ui);
+    assert_eq!(spots.len(), 2, "the town plan's X and the hall card's: {spots:?}");
+    let (px, py) = mid(spots[0]);
+    s.frame(&at(px, py, true, true), 0.0, &mut world, &mut ui);
+    s.frame(&at(px, py, false, false), 0.0, &mut world, &mut ui);
+    assert!(s.pinned == s.game.hall && s.army_button(w as i32, h as i32, "PEACE").is_none(), "the plan closed, the card open");
+    // The card's X closes the card.
+    let card_x = s.close_spots()[0];
+    let (cx, cy) = mid(card_x);
+    s.frame(&at(cx, cy, true, true), 0.0, &mut world, &mut ui);
+    assert!(s.pinned.is_none(), "the card closed");
+    // The card taken by its frame, left of its X, and dragged: its X goes along.
+    s.frame(&at(cx, cy, false, false), 0.0, &mut world, &mut ui);
+    let spots = open_hall(&mut s, &mut world, &mut ui);
+    assert_eq!(spots[1], card_x, "the plan open again with the card");
+    let (gx, gy) = (card_x.0 - 30, card_x.1);
+    s.frame(&at(gx, gy, true, true), 0.0, &mut world, &mut ui);
+    s.frame(&at(gx - 40, gy + 20, false, true), 0.0, &mut world, &mut ui);
+    s.frame(&at(gx - 40, gy + 20, false, false), 0.0, &mut world, &mut ui);
+    let moved = s.close_spots().into_iter().find(|&r| r != spots[0]).unwrap();
+    assert_eq!((moved.0, moved.1), (card_x.0 - 40, card_x.1 + 20), "the card dragged");
+}

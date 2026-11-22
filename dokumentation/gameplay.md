@@ -1519,8 +1519,17 @@ moves it up one place; people then move to it from the trades below. The screen 
 has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
 and the outlook for the year - people gained less lost, how many days the food will last against
 the days to harvest, and the fuel against what winter needs. It is a table: names at the left,
-figures at the right, changes as one figure in green or red. It and the war panel can be dragged
-anywhere by any part that is not clicked.
+figures at the right, changes as one figure in green or red. It, the war panel, the town hall's
+card and the town plan can be dragged anywhere by any part that is not clicked; where they were
+put is kept until the game is closed.
+
+Every panel has an X at its top right that closes it (the owner, 2026-11-22): building cards, the
+town plan, a garrison's panel, a company's order menu, the trade panel, the war panel, the town
+screen, statistics, help, the list of where a good is made and a watched villager's note. The X
+on the town hall's card closes the town plan with it; the plan's own X closes only the plan, and
+it opens again with the card. A new game opens on the start message as a window - where to put
+the town hall, F1 for help, the map - with an X and a green OK; either closes it for good, and it
+also goes once the town hall stands. It hides while a building is in hand or help is open.
 
 A click on a garrison or a war stable opens its panel at the top left, beside its store's card:
 there companies are hired (`-` `+` for the size, five at a click, then `HIRE`) and its rally

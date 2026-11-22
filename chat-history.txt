@@ -3184,6 +3184,11 @@ Acutally give it a water cart
 2026-11-22 20:51 UTC
 And npc should not be able to work in burning buildings
 
+2026-11-22 21:10 UTC
+All mnodal menus need to have an Real x button in top right corner. starting message should be a modal as weel with green ok button. Town hall / town plan modals should be dragable.
+
+Answers: X scope - "All in-game panels (Recommended)"; start message - "Once per new game (Recommended)"; dragging - "Each on its own, by its frame (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
