@@ -3034,6 +3034,9 @@ Answer: keep the 60 cap (it is right).
 2026-11-21 23:25 UTC
 The war horse garison should also be able to hire 60 soldiers
 
+2026-11-22 07:58 UTC
+pull the latest and build it
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3316,3 +3319,4 @@ The war horse garison should also be able to hire 60 soldiers
 2026-11-21 23:54 UTC  PR #308: The dead rise at the map's edge, and hurry while far and out of sight
 2026-11-21 23:31 UTC  PR #304: Mercenaries make camp, taking nothing from the town
 2026-11-22 00:00 UTC  PR #309: Disbanded soldiers hand in all their gear; a test of the 60 cap
+2026-11-22 08:01 UTC  PR #312: Token count: the rows the merges of main dropped are back
