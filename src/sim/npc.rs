@@ -2901,8 +2901,10 @@ impl Game {
                     }
                     (n.cargo, n.carry) = (cargo, take);
                 } else if n.dest == n.site && n.drop != NONE {
-                    // A load to carry on: with a cart from here, if there is one.
-                    self.take_cart(n, n.dest, true);
+                    // A load to carry on: with a cart from here, if there is
+                    // one - a horse cart only for a logistics hauler (owner,
+                    // 2026-11-22: until then anyone helping out took one).
+                    self.take_cart(n, n.dest, self.kind_of(n.job) == Some(Kind::Logistics));
                     n.carry = self.take(n.dest, n.cargo, n.capacity()) as u8;
                     if n.carry == 0 {
                         n.drop = NONE;

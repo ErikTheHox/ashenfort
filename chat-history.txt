@@ -2963,6 +2963,12 @@ Lets start lookinto optimization for the npc. check out wher we can optimzie. wh
 2026-11-22 08:05 UTC
 yes do the footsteps, then 2-6, then all cores
 
+2026-11-22 09:35 UTC
+type out a command that i can put into another claude agent so he can continue
+
+2026-11-22 17:56 UTC
+Why does the barn store resources, it should only store food to make it distinct from the yard storage. Fishers dont need to have a horse driven cart
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -3408,3 +3414,4 @@ Answered:
 2026-11-22 10:09 UTC  PR #315: The owner's machine measured: walkers on all cores do not scale past 4 threads; the rest of phase 4 not begun
 2026-11-22 18:03 UTC  PR #317: Stone roads: free hands pave the busiest paths, walked at 2x; ROADS slider in the town plan
 2026-11-22 18:10 UTC  PR #319: Animal pens: square to the farm, kept from the site's first day; no pen on another, shepherds no longer stuck
+2026-11-22 18:33 UTC  PR #321: A barn keeps only food and its makings, a yard the rest; horse carts are the haulers' alone; far workshops get a small yard

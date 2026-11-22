@@ -246,9 +246,10 @@ fn trades_bring_in_wood_game_and_stone() {
     // The rock is a node; the mine stands on it.
     let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).expect("the rock should make a node");
     game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
-    let room = game.capacity(Cargo::Stone);
+    // (For food: a barn keeps nothing else since 2026-11-22.)
+    let room = game.capacity(Cargo::Meat);
     game.place_built(pose(Kind::Warehouse, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    assert!(game.capacity(Cargo::Stone) > room, "a warehouse adds storage");
+    assert!(game.capacity(Cargo::Meat) > room, "a warehouse adds storage");
     assert!(game.place(pose(Kind::Mine, 256.0, 420.0, 0.0, -1.0)).is_err(), "a mine must stand on a node");
     assert!(game.place(pose(Kind::Mine, nx + 6.0, ny + 6.0, 0.0, -1.0)).is_err(), "one mine to a node");
     game.add_settlers(6);
@@ -2944,9 +2945,9 @@ fn the_trader_deals() {
     let mut game = Game::with_world(World::blank(2048), 31);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
-    let barn = game.place_built(pose(Kind::Warehouse, 1024.0, 1110.0, 0.0, -1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 1024.0, 1110.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Food, 3000);
-    assert_eq!(game.put(barn, Cargo::Tools, 20), 20);
+    assert_eq!(game.put(yard, Cargo::Tools, 20), 20);
     game.set_stock(Cargo::Coal, 0);
     game.coin = 200;
     game.trader_day = 0;
@@ -5467,6 +5468,33 @@ fn a_far_mine_gets_a_small_yard_and_a_house() {
     assert!(near(Kind::House, REMOTE_HOME_NEAR), "a house beside the far mine");
 }
 
+/// Far from any store, those who bring in food get a small barn beside
+/// them, and a workshop making anything else a small yard: a barn keeps
+/// only food (the owner, 2026-11-22; a small barn for both before).
+#[test]
+fn far_food_gets_a_small_barn_and_a_far_workshop_a_small_yard() {
+    let near = |maker: Kind, store: Kind| {
+        let mut game = Game::with_world(World::blank(1024), 45);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
+        for y in [420.0, 450.0, 580.0, 610.0] {
+            game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+        }
+        let far = game.place_built(pose(maker, 765.5, 515.5, -1.0, 0.0)).unwrap();
+        game.add_settlers(12);
+        // (Food short of the hall's room: with more than the stores hold a
+        // barn goes up by whoever brings it in, far or not.)
+        game.set_stock(Cargo::Food, 800);
+        game.set_stock(Cargo::Wood, 600);
+        game.autonomy = true;
+        run(&mut game, 4 * DAY_TICKS);
+        let (x, y) = { let b = game.buildings[far as usize].as_ref().unwrap(); (b.pose.x, b.pose.y) };
+        game.buildings.iter().flatten().any(|b| b.kind() == store && (b.pose.x - x).hypot(b.pose.y - y) < 150.0)
+    };
+    assert!(near(Kind::Forager, Kind::Storehouse) && !near(Kind::Forager, Kind::SmallYard), "a small barn by the far forager");
+    assert!(near(Kind::Tannery, Kind::SmallYard) && !near(Kind::Tannery, Kind::Storehouse), "a small yard by the far tannery");
+}
+
 /// A drain mill far out is secondary - its crew is there for a while only -
 /// so it gets neither a house nor a barn beside it.
 #[test]
@@ -5649,6 +5677,8 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
             game.place_built(pose(Kind::Well, x, 172.0, 0.0, 1.0)).unwrap();
         }
         let mill = game.place_built(pose(Kind::Mill, 256.0, 380.0, 0.0, -1.0)).unwrap();
+        // (A barn for the flour: the hall holds a hundred, the yards none.)
+        game.place_built(pose(Kind::Warehouse, 400.0, 330.0, 0.0, -1.0)).unwrap();
         game.npcs.clear();
         game.add_settlers(8);
         // (No newcomers: the homeless pay a cottage's share whatever the
@@ -8568,6 +8598,60 @@ fn a_placed_building_keeps_its_blueprints_layout() {
         assert_eq!(b.pose.layout(), 0, "{kind:?} built as its blueprint");
         assert_eq!(b.pose.parts().len(), kind.parts().len());
     }
+}
+
+/// A barn keeps food and its makings - what is eaten and drunk, what that
+/// is made of, hay, and the barrels food is kept in - and nothing else; a
+/// yard whatever a barn does not; no good fits in both, and each has a
+/// place (the owner, 2026-11-22: "it should only store food to make it
+/// distinct from the yard storage"). The hall keeps a little of all a barn
+/// does, so a town with no barn yet has a place for it.
+#[test]
+fn a_barn_keeps_food_and_a_yard_the_rest() {
+    use Cargo::*;
+    for c in Cargo::ALL.into_iter().filter(|&c| !matches!(c, Carts | HorseCarts)) {
+        let food = matches!(c, Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels);
+        for (barn, yard) in [(Kind::Warehouse, Kind::StorageYard), (Kind::Storehouse, Kind::SmallYard)] {
+            assert_eq!((barn.store_room(c as usize) > 0, yard.store_room(c as usize) > 0), (food, !food), "{}", c.name());
+        }
+        assert_eq!(Kind::TownHall.store_room(c as usize) > 0, food, "the hall, {}", c.name());
+    }
+}
+
+/// Horse carts are the haulers': anyone else carrying a load on from a
+/// hauler's center - here the jobless, the center's own places closed -
+/// takes a hand cart, never a horse cart, though horse carts and fed horses
+/// stand there (the owner, 2026-11-22; until then they drove off with one).
+#[test]
+fn only_haulers_take_horse_carts() {
+    let mut game = Game::with_world(World::blank(768), 32);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.5, 384.5, 1.0, 0.0)).unwrap();
+    for y in [250.5, 280.5, 310.5, 460.5, 490.5, 520.5] {
+        game.place_built(pose(Kind::House, 140.5, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 330.5, 480.5, 0.0, -1.0)).unwrap();
+    // A tavern wants hay for its guests' horses; the only hay is the center's.
+    game.place_built(pose(Kind::Tavern, 560.5, 300.5, -1.0, 0.0)).unwrap();
+    game.apply(Command::Staff(center, Some(0))).unwrap();
+    game.npcs.clear();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 300);
+    game.set_stock(Cargo::Hay, 0);
+    game.put(center, Cargo::HorseCarts, 6);
+    game.put(center, Cargo::Carts, 2);
+    game.put(center, Cargo::Hay, 60);
+    game.buildings[center as usize].as_mut().unwrap().horses = 8;
+    let mut carts = [false; 3];
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        for n in game.npcs.iter().filter(|n| n.carry > 0 && n.cargo == Cargo::Hay) {
+            carts[n.cart as usize] = true;
+        }
+    }
+    assert!(carts[1], "hay carried from the center by hand cart");
+    assert!(!carts[2], "and never by horse cart");
 }
 
 /// A yard and a barn hold one total, one to an item, shared by every good
