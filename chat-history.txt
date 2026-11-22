@@ -3418,3 +3418,4 @@ lets start with 5 stones instead per day. Preferably we should not pave lightly 
 2026-11-22 18:03 UTC  PR #317: Stone roads: free hands pave the busiest paths, walked at 2x; ROADS slider in the town plan
 2026-11-22 18:10 UTC  PR #319: Animal pens: square to the farm, kept from the site's first day; no pen on another, shepherds no longer stuck
 2026-11-22 18:33 UTC  PR #321: A barn keeps only food and its makings, a yard the rest; horse carts are the haulers' alone; far workshops get a small yard
+2026-11-22 18:39 UTC  PR #322: Stone roads: 5 stone a day to start; only the busiest paths paved
