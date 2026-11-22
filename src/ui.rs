@@ -207,6 +207,7 @@ const MENU: [(&str, &[Tool]); 8] = [
         &[
             Tool::Build(Kind::Bridge),
             Tool::Build(Kind::Graveyard),
+            Tool::Build(Kind::MassGrave),
             Tool::Build(Kind::FireBrigade),
             Tool::Bulldoze,
         ],
@@ -405,6 +406,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
+        Kind::MassGrave => &["ITS TWO GRAVEDIGGERS DIG A PIT AND THROW IN THE FALLEN DEAD", "20 TO A PIT, THEN COVERED WITH EARTH AND DUG AGAIN - NONE IN IT RISES"],
         Kind::Graveyard => &["ITS GRAVEDIGGER FETCHES THE DEAD FROM WHERE THEY LIE AND BURIES THEM", "THE FENCED GROUND BEHIND THE STONE HOLDS ABOUT 20 GRAVES"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
@@ -2336,6 +2338,9 @@ impl Session {
             Kind::PigFarm => format!("{workers} - {} PIGS{held}", b.flock),
             Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
             Kind::Graveyard if !b.yard_clear => format!("{workers} - CLEARING THE GROUND"),
+            Kind::MassGrave if b.pit_dug < MASS_GRAVE_DIG => format!("{workers} - DIGGING THE PIT {}%", b.pit_dug * 100 / MASS_GRAVE_DIG),
+            Kind::MassGrave if b.pit_dead >= MASS_GRAVE_HOLDS => format!("{workers} - COVERING THE PIT {}%", b.pit_fill * 100 / MASS_GRAVE_FILL),
+            Kind::MassGrave => format!("{workers} - {}/{MASS_GRAVE_HOLDS} IN THE PIT - {} FALLEN LYING OUT", b.pit_dead, g.foes.len()),
             Kind::Graveyard => format!("{workers} - {} PLOTS FREE - {} DEAD WAITING TO BE BURIED", g.free_plots(b), g.bodies.len()),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             k @ (Kind::Tavern | Kind::Alehouse) => format!("{} - {} OF {} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", k.name(), b.residents, k.inn_beds(), g.guests()),
@@ -3229,13 +3234,14 @@ impl Session {
         // traders' compound (owner, 2026-11-21): its fence, open by the
         // shed and at the wagon gate, and the ground within it faintly.
         let pen = match pose.kind {
-            Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_RADIUS)),
+            Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_HALF)),
             Kind::TradingPost => Some(((0.0, front + 3.0 + POST_RING), POST_FENCE)),
             _ => None,
         };
         if let Some(((pu, pv), radius)) = pen {
             let (cx, cy) = self.cam.to_frame(fw, fh, pose.world(pu, pv).0, pose.world(pu, pv).1);
-            let r = (radius / z).ceil() as i32 + 2;
+            // (A graveyard's is square: its corners further out.)
+            let r = (radius * 1.5 / z).ceil() as i32 + 2;
             for fy in cy - r..=cy + r {
                 for fx in cx - r..=cx + r {
                     let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
@@ -3245,7 +3251,7 @@ impl Session {
                         Kind::TradingPost => (v > pv && u.abs() < POST_GATE) || v < front + 3.0,
                         _ => false,
                     };
-                    let d = (u - pu).hypot(v - pv);
+                    let d = if pose.kind == Kind::Graveyard { (u - pu).abs().max((v - pv).abs()) } else { (u - pu).hypot(v - pv) };
                     if (d - radius).abs() < 0.5 * z.max(1.0) && !gate {
                         frame.blend(fx, fy, color, 170);
                     } else if pose.kind == Kind::TradingPost && d < radius && v >= front + 3.0 {

@@ -118,6 +118,10 @@ pub enum Kind {
     /// it and one water cart, which a volunteer pulls to a fire near by.
     /// Nobody works there.
     FireBrigade,
+    /// A barn-sized pit for the fallen dead (the enemy): dug out, filled
+    /// with MASS_GRAVE_HOLDS of them, covered with earth, dug again. None
+    /// put in it rises again.
+    MassGrave,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -146,7 +150,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 63;
+pub const KINDS: usize = 64;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -324,20 +328,6 @@ pub const BREWERY_SPOTS: [Spot; 6] = [
 ];
 /// The arrowsmith's: shafts from the drying racks, fletched at the bench.
 pub const ARROW_SPOTS: [Spot; 3] = [spot((-1.0, -3.0), (-1.0, -6.0), Labour::Fetch), spot((-1.0, 1.0), (-3.0, 1.0), Labour::Whittle), spot((-1.0, 3.5), (-3.0, 3.5), Labour::Whittle)];
-/// A round fence of `n` posts' worth about `(pu, pv)`, open at a gate on
-/// the side toward the building (+v), a post either side of it.
-fn gated_ring((pu, pv): (f32, f32), r: f32, n: u32, put: &mut impl FnMut(f32, f32, u8)) {
-    for k in 0..n {
-        let a = k as f32 / n as f32 * std::f32::consts::TAU;
-        let (u, v) = (pu + a.cos() * r, pv + a.sin() * r);
-        if v > pv && u.abs() < GATE_HALF {
-            continue;
-        }
-        let post = v > pv && u.abs() < GATE_HALF + 1.5;
-        put(u, v, if post { M_FRAME } else { C_FENCE });
-    }
-}
-
 /// A miner's: down the shaft (out of sight), the ore cart pushed along the
 /// track and tipped into the ore yard, down again, and a turn with the pick
 /// at the spoil heap.
@@ -471,8 +461,14 @@ pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4
 // beside it; the fenced ground behind, its middle and radius; and a grave,
 // a cross at its head and the mound, three across and seven long.
 const GRAVEYARD: [Part; 1] = [disc(9.0, 0.0, 3.0)];
+/// A mass grave's pit, the size of a stable's barn (16 x 22 px), its long
+/// sides where the diggers stand.
+pub const MASS_GRAVE: [Part; 1] = [rect(0.0, -MASS_GRAVE_HALF.1, MASS_GRAVE_HALF.0, MASS_GRAVE_HALF.1)];
+pub const MASS_GRAVE_HALF: (f32, f32) = (8.0, 11.0);
 pub const GRAVE_PEN: (f32, f32) = (0.0, -24.0);
-pub const GRAVE_PEN_RADIUS: f32 = 22.5;
+/// Half the side of a graveyard's square fenced ground (square since
+/// 2026-11-22, the owner; round before).
+pub const GRAVE_PEN_HALF: f32 = 20.0;
 pub const GRAVE: (f32, f32) = (3.0, 7.0);
 /// Graves side by side, and rows, this far apart; the gate this wide either side.
 pub const GRAVE_PITCH: (f32, f32) = (5.0, 9.0);
@@ -840,6 +836,7 @@ impl Kind {
             Kind::Moat => "MOAT",
             Kind::FieldCamp => "KITCHEN TENT",
             Kind::Graveyard => "GRAVEYARD",
+            Kind::MassGrave => "MASS GRAVE",
         }
     }
 
@@ -908,6 +905,7 @@ impl Kind {
             Kind::WarStable => &WAR_STABLE,
             Kind::Moat => &MOAT,
             Kind::Graveyard => &GRAVEYARD,
+            Kind::MassGrave => &MASS_GRAVE,
         }
     }
 
@@ -985,7 +983,7 @@ impl Kind {
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::Wall => 2560,
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::TraderYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::TraderYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::TradingPost => 18000,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
@@ -1013,7 +1011,7 @@ impl Kind {
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 0,
             Kind::FirePit => 5,
             Kind::Wall => 10,
-            Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
+            Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard | Kind::MassGrave => 8,
             Kind::TraderYard => 4,
             Kind::TradingPost => 60,
             Kind::Gate => 15,
@@ -1100,6 +1098,7 @@ impl Kind {
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
+            Kind::MassGrave => 2,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
         }
@@ -1140,7 +1139,7 @@ impl Kind {
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEPHERD",
             Kind::PigFarm => "SWINEHERD",
-            Kind::Graveyard => "GRAVEDIGGER",
+            Kind::Graveyard | Kind::MassGrave => "GRAVEDIGGER",
             _ => "WORKER",
         }
     }
@@ -1351,7 +1350,7 @@ impl Kind {
             Kind::TownHall => HALL_RADIUS,
             // The gravedigger fetches the dead from all over the town. (A
             // charcoal burner is sited as a lodge is, at the forest's edge.)
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::CharcoalBurner => LODGE_RADIUS,
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::MassGrave | Kind::CharcoalBurner => LODGE_RADIUS,
             // Houses up to TAVERN_WALK_SECS away along the roads drink here.
             Kind::Tavern | Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
@@ -1583,8 +1582,7 @@ impl Pose {
             }
             Kind::SheepFarm | Kind::PigFarm | Kind::Stable => self.pen_box().is_some_and(|p| p.holds(u, v, 0.5) || p.lane(u, v)),
             Kind::Graveyard => {
-                let (du, dv) = (u - GRAVE_PEN.0, v - GRAVE_PEN.1);
-                du * du + dv * dv <= (GRAVE_PEN_RADIUS + 1.0) * (GRAVE_PEN_RADIUS + 1.0)
+                (u - GRAVE_PEN.0).abs() <= GRAVE_PEN_HALF + 1.0 && (v - GRAVE_PEN.1).abs() <= GRAVE_PEN_HALF + 1.0
             }
             _ => false,
         }
@@ -1611,7 +1609,7 @@ impl Pose {
         }
         match self.kind {
             Kind::TradingPost => self.front() + 3.0 + POST_RING + POST_FENCE,
-            Kind::Graveyard => -GRAVE_PEN.1 + GRAVE_PEN_RADIUS + 1.0,
+            Kind::Graveyard => GRAVE_PEN_HALF.hypot(-GRAVE_PEN.1 + GRAVE_PEN_HALF) + 1.0,
             _ => self.radius(),
         }
     }
@@ -1697,6 +1695,11 @@ impl Pose {
         let parts = self.parts();
         let mine = self.kind.quarries().is_some();
         // A standing stone, its outline dark, the face toward the light pale.
+        // A mass grave: a dark pit, its rim of thrown-up earth (what is in
+        // it is drawn over it, `render::life`).
+        if self.kind == Kind::MassGrave {
+            return if parts[0].holds(u, v, -1.0) { M_TRENCH } else { M_SPOIL };
+        }
         if self.kind == Kind::Graveyard {
             let (su, sv) = (u - parts[0].u, v - parts[0].v);
             return if !parts[0].holds(u, v, -1.0) { M_EDGE } else if su + sv < 0.0 { M_SPOIL } else { M_STONE };
@@ -2234,6 +2237,7 @@ impl Pose {
             (Kind::Wall | Kind::StoneWall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
+            (Kind::MassGrave, _) => M_TRENCH,
             // The tower's platform: planks within a parapet of stakes, a
             // post at each corner, the ladder's hatch in the middle.
             // (A ballista's is the same; the bolt-thrower on it is drawn
@@ -3189,9 +3193,20 @@ impl Pose {
                 }
             }
             Kind::Graveyard => {
-                // A round fence behind the stone, open at the gate, a post
-                // either side of it.
-                gated_ring(GRAVE_PEN, GRAVE_PEN_RADIUS, 160, &mut put);
+                // A square fence behind the stone, open at the gate, a post
+                // either side of it and at each corner.
+                let (pu, pv, h) = (GRAVE_PEN.0, GRAVE_PEN.1, GRAVE_PEN_HALF);
+                for k in -(h as i32)..=h as i32 {
+                    let k = k as f32;
+                    let corner = k.abs() == h;
+                    for (u, v) in [(pu + k, pv - h), (pu - h, pv + k), (pu + h, pv + k)] {
+                        put(u, v, if corner { M_FRAME } else { C_FENCE });
+                    }
+                    let gate = k.abs() < GATE_HALF;
+                    if !gate {
+                        put(pu + k, pv + h, if corner || k.abs() < GATE_HALF + 1.5 { M_FRAME } else { C_FENCE });
+                    }
+                }
             }
             Kind::Logistics => {
                 // The hitching rail, on posts, with a gap at the door; and hay
@@ -3415,17 +3430,17 @@ impl Pose {
     /// pen, are to be: the ground its people clear before anything else.
     pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
         let pen = self.pen_box();
-        let ((u0, u1), (v0, v1), round) = match (pen, self.kind) {
-            (Some(p), _) => (p.u, p.v, false),
+        let ((u0, u1), (v0, v1)) = match (pen, self.kind) {
+            (Some(p), _) => (p.u, p.v),
             (None, Kind::Graveyard) => {
                 let (pu, pv) = GRAVE_PEN;
-                ((pu - GRAVE_PEN_RADIUS, pu + GRAVE_PEN_RADIUS), (pv - GRAVE_PEN_RADIUS, pv + GRAVE_PEN_RADIUS), true)
+                ((pu - GRAVE_PEN_HALF, pu + GRAVE_PEN_HALF), (pv - GRAVE_PEN_HALF, pv + GRAVE_PEN_HALF))
             }
-            _ => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0), false),
+            _ => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0)),
         };
         for v in v0 as i32..=v1 as i32 {
             for u in u0 as i32..=u1 as i32 {
-                if round && (u as f32 - GRAVE_PEN.0).hypot(v as f32 - GRAVE_PEN.1) > GRAVE_PEN_RADIUS || pen.is_some_and(|p| !p.holds(u as f32, v as f32, 0.0)) {
+                if pen.is_some_and(|p| !p.holds(u as f32, v as f32, 0.0)) {
                     continue;
                 }
                 let (x, y) = self.world(u as f32, v as f32);
@@ -3450,12 +3465,12 @@ impl Pose {
     /// next - each row from the middle out. The graves lie head to the back.
     pub fn plots(&self) -> Vec<(f32, f32)> {
         let (pu, pv) = GRAVE_PEN;
-        let inner = GRAVE_PEN_RADIUS - 2.5;
+        let inner = GRAVE_PEN_HALF - 2.5;
         let mut plots = Vec::new();
-        let mut v = pv - inner + 2.0;
+        let mut v = pv - inner + 1.0;
         while v + GRAVE.1 < pv + inner {
             let mut row: Vec<(f32, f32)> = (-5..=5).map(|k| (pu + k as f32 * GRAVE_PITCH.0 - GRAVE.0 / 2.0, v)).collect();
-            row.retain(|&(u, v)| [(u, v), (u + GRAVE.0, v), (u, v + GRAVE.1), (u + GRAVE.0, v + GRAVE.1)].iter().all(|c| (c.0 - pu).hypot(c.1 - pv) < inner));
+            row.retain(|&(u, _)| u >= pu - inner && u + GRAVE.0 <= pu + inner);
             row.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
             plots.extend(row);
             v += GRAVE_PITCH.1;
@@ -3779,6 +3794,15 @@ pub struct Building {
     /// any good.
     #[serde(default)]
     pub trade: bool,
+    /// A mass grave's pit: the digging done on it (of MASS_GRAVE_DIG), the
+    /// dead thrown in (of MASS_GRAVE_HOLDS), the covering done (of
+    /// MASS_GRAVE_FILL). All back to 0 when it is covered.
+    #[serde(default)]
+    pub pit_dug: u32,
+    #[serde(default)]
+    pub pit_dead: u8,
+    #[serde(default)]
+    pub pit_fill: u32,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.

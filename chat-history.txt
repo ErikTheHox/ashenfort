@@ -3216,6 +3216,11 @@ All mnodal menus need to have an Real x button in top right corner. starting mes
 
 Answers: X scope - "All in-game panels (Recommended)"; start message - "Once per new game (Recommended)"; dragging - "Each on its own, by its frame (Recommended)".
 
+2026-11-22 22:00 UTC
+Grave yards, make the current graveyard more square. make a massgrave yard for enemies, this is a ditch the size of barn. once an enamy been placed in it they cant rise. mase grave can work more like they dig the square hole, then grheown in bodies, once 20 are hit, they drop drit ontop the corpses, the mass grave is still there, ready to take another 20.
+
+Answers: rising - "Necromancers raise enemy bones (Recommended)"; workers - "2 diggers; villagers + you (Recommended)"; graveyard - "Square fence, same ~20 graves (Recommended)"; look - "Dug pit, bodies, mound (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

@@ -52,6 +52,12 @@ impl Game {
         self.bodies.push(Body { x, y, day: self.clock.day() });
     }
 
+    /// One of the dead (the enemy) has fallen here, to lie till buried in a
+    /// mass grave.
+    pub(super) fn fall(&mut self, x: f32, y: f32) {
+        self.foes.push(Body { x, y, day: self.clock.day() });
+    }
+
     /// Something left where someone fell.
     pub(super) fn leave_remains(&mut self, x: f32, y: f32, bones: bool) {
         self.remains.push(Remains { x, y, day: self.clock.day(), bones });

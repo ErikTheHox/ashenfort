@@ -1835,6 +1835,8 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     let center = yard.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: 300.5, y: 380.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE);
     let gy = yard.place_built(Pose { mirror: false, span: 0, kind: Kind::Graveyard, x: 330.5, y: 220.5, dx: -1.0, dy: 0.0 }).unwrap_or(NONE);
+    // A mass grave, and the fallen dead lying beyond it.
+    let pit = yard.place_built(Pose { mirror: false, span: 0, kind: Kind::MassGrave, x: 330.5, y: 340.5, dx: -1.0, dy: 0.0 }).unwrap_or(NONE);
     yard.npcs.clear();
     yard.add_settlers(8);
     yard.set_stock(Cargo::Food, 1_000);
@@ -1842,7 +1844,11 @@ fn life(renderer: &mut Renderer, args: &Args) {
     for k in 0..9 {
         yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, day: 0 });
     }
+    for k in 0..30 {
+        yard.foes.push(crate::sim::remember::Body { x: 390.0 + (k % 6) as f32 * 8.0, y: 320.0 + (k / 6) as f32 * 9.0, day: 0 });
+    }
     let mut seen = [false; 2];
+    let mut pit_shots = [false; 3];
     for _ in 0..DAY_TICKS * 2 / 20 {
         for _ in 0..20 {
             yard.tick();
@@ -1850,6 +1856,17 @@ fn life(renderer: &mut Renderer, args: &Args) {
         let day = (0.3..0.7).contains(&yard.clock.day_frac());
         let carting = yard.npcs.iter().find(|n| n.state == State::Cart && n.corpses > 1 && n.next < n.path.len()).map(|n| (n.x, n.y));
         let digging = yard.npcs.iter().find(|n| n.job == gy && n.state == State::Work && n.corpses > 0 && n.work > 300).map(|n| (n.x, n.y));
+        // The pit half dug, half full, and being covered.
+        if let Some(b) = yard.buildings.get(pit as usize).and_then(|b| b.as_ref()) {
+            let (x, y) = b.pose.world(0.0, -11.0);
+            let stage = [b.pit_dug >= MASS_GRAVE_DIG / 2 && b.pit_dug < MASS_GRAVE_DIG, b.pit_dead >= 10 && b.pit_dead < MASS_GRAVE_HOLDS, b.pit_fill >= MASS_GRAVE_FILL / 2];
+            for (k, name) in ["life_pit_digging", "life_pit_filling", "life_pit_covering"].into_iter().enumerate() {
+                if stage[k] && !pit_shots[k] {
+                    close(&yard, renderer, x, y, name, &args.out);
+                    pit_shots[k] = true;
+                }
+            }
+        }
         for (k, (name, at)) in [("life_carting", carting), ("life_digging", digging)].into_iter().enumerate() {
             if let Some((x, y)) = at.filter(|_| day && !seen[k]) {
                 close(&yard, renderer, x, y, name, &args.out);
@@ -1861,7 +1878,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
         let (x, y) = b.pose.world(0.0, -14.0);
         close(&yard, renderer, x, y, "life_graveyard", &args.out);
     }
-    println!("graveyard scene: {} buried, {} waiting", yard.graves.len(), yard.bodies.len());
+    println!("graveyard scene: {} buried, {} waiting; mass grave {:?}, {} fallen lying", yard.graves.len(), yard.bodies.len(), yard.buildings.get(pit as usize).and_then(|b| b.as_ref()).map(|b| (b.pit_dug, b.pit_dead, b.pit_fill, b.made)), yard.foes.len());
 
     // Fire on a summer's day: lightning in a house by a well, and in a wood.
     let mut world = World::blank(512);
