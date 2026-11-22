@@ -2985,6 +2985,12 @@ type out a command that i can put into another claude agent so he can continue
 2026-11-22 17:56 UTC
 Why does the barn store resources, it should only store food to make it distinct from the yard storage. Fishers dont need to have a horse driven cart
 
+2026-11-22 18:47 UTC
+The wall construction once a wall been picked, make a square around the cursor so the player now that he can build walls. he then clicks or drag to place the first sequnce. when a wall been placed an wall will be drawn to the cursor, indicating he clan continue clicking to generate more walls, he can drag the small squares to move and bend like now. Towers should be placedable on the wall, right now there is a snap feature but it is imposible to place a tower on a wall, before it is constructed.
+
+2026-11-22 18:48 UTC
+Also make Balista the same tower structure as a the arrow tower
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
