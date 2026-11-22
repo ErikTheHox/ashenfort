@@ -5310,6 +5310,111 @@ fn a_bucket_line_puts_out_a_fire_near_water() {
     assert!(lost.is_none(), "with no water in reach it burns down");
 }
 
+/// A fire brigade's water cart puts a fire out with no water near and no
+/// bucket line: one volunteer goes to the brigade for the cart, pulls it to
+/// the burning house and pumps; the house stands, and the cart is taken
+/// home. With two houses alight the one cart puts out one after the other.
+#[test]
+fn a_fire_brigades_water_cart_puts_out_a_fire() {
+    let mut game = bare_game(34);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let houses: Vec<u16> = [200.0, 256.0, 312.0].into_iter().map(|x| game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap()).collect();
+    let brigade = game.place_built(pose(Kind::FireBrigade, 150.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Water, 1_000);
+    run(&mut game, DAY_TICKS / 8);
+    let at = |game: &Game, h: u16| game.buildings[h as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
+    let burning = |game: &Game, h: u16| game.buildings[h as usize].as_ref().map(|b| b.burning);
+    let away = |game: &Game| game.buildings[brigade as usize].as_ref().unwrap().cart_away;
+    let carts = |game: &Game| game.npcs.iter().filter(|n| n.cart > 0 && game.with_water_cart(n)).count();
+    assert!(game.fire_line(houses[1]).is_none(), "no water in reach of the house");
+    let (x, y) = at(&game, houses[1]);
+    game.strike_at(x, y);
+    let (mut crew, mut out, mut pumping) = (0, 0, false);
+    for k in 0..DAY_TICKS / 40 {
+        run(&mut game, 20);
+        crew = crew.max(game.npcs.iter().filter(|n| n.state == State::Fire).count());
+        pumping |= game.water_cart_at(houses[1]) == Some(true);
+        assert!(carts(&game) <= 1 && (carts(&game) == 0 || away(&game)), "one cart, and it is not at the brigade while it is out");
+        if out == 0 && burning(&game, houses[1]) == Some(0) {
+            out = (k + 1) * 20;
+        }
+    }
+    assert_eq!(crew, 1, "one volunteer with the cart, no bucket line");
+    assert!(pumping, "the cart should be drawn up at the house, pumping");
+    assert!(out > 0 && out < DAY_TICKS / 4, "the house should be saved within hours (after {out} ticks)");
+    assert!(!away(&game) && carts(&game) == 0, "the cart should be home again");
+    // Two at once: the one cart, one fire after the other.
+    for h in [houses[0], houses[2]] {
+        let (x, y) = at(&game, h);
+        game.strike_at(x, y);
+    }
+    run(&mut game, 60);
+    assert_eq!(game.npcs.iter().filter(|n| n.state == State::Fire).count(), 1, "one cart: one volunteer, the other fire waits");
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!((burning(&game, houses[0]), burning(&game, houses[2])), (Some(0), Some(0)), "both should be saved, one after the other");
+    assert!(!away(&game) && carts(&game) == 0, "the cart should be home again");
+}
+
+/// The villagers found a fire brigade among houses that stand out of reach
+/// of every other, and no second one while those houses are in its reach.
+#[test]
+fn villagers_found_a_fire_brigade_among_houses_out_of_reach() {
+    let mut game = bare_game(34);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for k in 0..BRIGADE_HOUSES {
+        game.place_built(pose(Kind::House, 150.0 + 35.0 * k as f32, 340.0, 0.0, -1.0)).unwrap();
+    }
+    // (Until the ways about are known nothing is founded.)
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    assert!(game.found_brigade(), "a brigade should be marked out among the houses");
+    let site = game.buildings.iter().flatten().find(|b| b.kind() == Kind::FireBrigade).expect("the site").pose;
+    let reached = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House && (b.pose.x - site.x).hypot(b.pose.y - site.y) < BRIGADE_REACH).count();
+    assert_eq!(reached, BRIGADE_HOUSES, "every house within its reach");
+    assert!(!game.found_brigade(), "no second one: no house is out of reach");
+}
+
+/// Nobody works in a burning building: a mine's crew leaves it when it
+/// catches fire, and nothing more is dug while it burns.
+#[test]
+fn nobody_works_in_a_burning_building() {
+    let mut world = World::blank(512);
+    for y in 200..320 {
+        for x in 330..450 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 16);
+    game.autonomy = false;
+    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 100_000);
+    let at_work = |game: &Game| game.npcs.iter().filter(|n| n.job == mine && n.state == State::Work).count();
+    let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
+    let mut ticks = 0;
+    while at_work(&game) == 0 && ticks < DAY_TICKS {
+        game.tick();
+        ticks += 1;
+    }
+    assert!(at_work(&game) > 0, "the miners should be at work to begin with");
+    game.strike_at(390.5, 260.5);
+    assert!(game.buildings[mine as usize].as_ref().is_some_and(|b| b.burning > 0), "the mine should catch fire");
+    assert!(!game.has_work(mine), "a burning building has no work");
+    game.tick();
+    let dug = made(&game);
+    for _ in 0..DAY_TICKS / 4 {
+        game.tick();
+        assert_eq!(at_work(&game), 0, "nobody works in it while it burns");
+    }
+    assert_eq!(made(&game), dug, "nothing is dug while it burns");
+}
+
 /// Lightning in a wood starts a forest fire that burns a small patch round
 /// the tree it struck, and dies out.
 #[test]

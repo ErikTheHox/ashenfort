@@ -129,7 +129,7 @@ impl Game {
         // What they have with them: their cart, and what they wear.
         let mut kit = Vec::new();
         if n.cart > 0 {
-            kit.push(if n.cart == 2 { "HORSE CART" } else { "HAND CART" });
+            kit.push(if n.cart == 2 { "HORSE CART" } else if self.with_water_cart(n) { "WATER CART" } else { "HAND CART" });
         }
         if n.worn_out > day as i32 {
             kit.push(if n.coat { "COAT" } else { "CLOTHES" });
@@ -161,6 +161,9 @@ impl Game {
     /// The cart they pull, and why they have it.
     fn cart_why(&self, n: &Npc) -> String {
         let what = if n.cart == 2 { "HORSE CART" } else { "HAND CART" };
+        if self.with_water_cart(n) {
+            return "WATER CART: THE FIRE BRIGADE'S, PULLED TO A FIRE AND BACK BY WHOEVER WAS NEAREST".to_string();
+        }
         if n.mine_cart != NONE {
             let name = self.kind_of(n.mine_cart).map_or("WORKPLACE", |k| k.name());
             return format!("{what}: THE {name}'S OWN, TAKING ITS OUTPUT TO A STORE");
@@ -182,6 +185,8 @@ impl Game {
         match n.state {
             State::Flee => return (format!("RUNNING TO {}", place(n.dest)), v("THE DEAD ARE NEAR: TO SHELTER")),
             State::Hide => return (format!("HIDING IN {}", place(n.dest)), v("THE DEAD ARE NEAR, TILL THEY HAVE GONE BY")),
+            State::Fire if self.with_water_cart(n) && n.cart == 0 => return (format!("FETCHING THE WATER CART FOR {}", place(n.dest)), v("IT IS ON FIRE: THE NEAREST TO THE FIRE BRIGADE PULLS ITS CART THERE")),
+            State::Fire if self.with_water_cart(n) => return (format!("AT THE WATER CART'S PUMP AT {}", place(n.dest)), v("IT IS ON FIRE: THE FIRE BRIGADE'S CART PUTS IT OUT, NO BUCKET LINE NEEDED")),
             State::Fire => return (format!("IN THE BUCKET LINE AT {}", place(n.dest)), v("IT IS ON FIRE: EVERYONE NEAR HELPS PUT IT OUT")),
             State::Chat => return (s("TALKING WITH SOMEONE MET ON THE WAY"), v("A SHORT STOP, THEN ON WITH WHAT THEY WERE DOING")),
             State::Cheer => return (s("LOOKING AT A BUILDING JUST FINISHED"), v("A SHORT STOP, THEN ON WITH WHAT THEY WERE DOING")),

@@ -277,6 +277,11 @@ impl Game {
         if afford(Kind::Alehouse) && pop >= ALEHOUSE_PEOPLE && self.found_alehouse() {
             return;
         }
+        // A fire brigade where houses stand out of reach of every other, in
+        // a town of BRIGADE_PEOPLE.
+        if afford(Kind::FireBrigade) && pop >= BRIGADE_PEOPLE && self.found_brigade() {
+            return;
+        }
         // A market for every so many people, in a neighbourhood that has none.
         // (Stalls go up in pairs, side by side, tight among the houses - on
         // a kitchen garden if need be.)
@@ -568,6 +573,25 @@ impl Game {
             }
         };
         self.found_scored(Kind::Alehouse, &dry, (30.0, 90.0), &pull)
+    }
+
+    /// A fire brigade where the most houses out of every brigade's reach
+    /// (built or a site) stand within BRIGADE_REACH of it - BRIGADE_HOUSES
+    /// of them at least. False if there are too few, or nowhere fits.
+    pub fn found_brigade(&mut self) -> bool {
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let within = |pts: &[(f32, f32)], x: f32, y: f32| pts.iter().filter(|p| (p.0 - x).powi(2) + (p.1 - y).powi(2) < BRIGADE_REACH * BRIGADE_REACH).count();
+        let brigades: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::FireBrigade).map(at).collect();
+        let bare: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(at).filter(|h| within(&brigades, h.0, h.1) == 0).collect();
+        if bare.len() < BRIGADE_HOUSES {
+            return false;
+        }
+        // (A house's worth outweighs any path's wear.)
+        let pull = |x: f32, y: f32| match within(&bare, x, y) {
+            n if n < BRIGADE_HOUSES => f32::NEG_INFINITY,
+            n => n as f32 * 100_000.0,
+        };
+        self.found_scored(Kind::FireBrigade, &bare, (30.0, 90.0), &pull)
     }
 
     /// `found_at`, with `pull` added to how busy a place is (a spot it puts

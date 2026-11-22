@@ -1909,6 +1909,43 @@ fn life(renderer: &mut Renderer, args: &Args) {
     close(&fire, renderer, 390.0, 130.0, "life_wildfire_after", &args.out);
     println!("fire scene: house {}, forest fire reach {:?}", if fire.buildings.get(houses[1] as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.burning == 0) { "saved" } else { "lost" }, fire.wildfires.iter().map(|f| f.reach as i32).collect::<Vec<_>>());
 
+    // The fire brigade: no well near, the water cart fetched and pumping.
+    let mut brigade = Game::with_world(World::blank(512), args.seed);
+    brigade.autonomy = false;
+    brigade.clock.tick = (SEASON_DAYS as u64 + 3) * DAY_TICKS as u64 + DAY_TICKS as u64 * 3 / 10;
+    brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.5, y: 300.5, dx: 0.0, dy: 1.0 }).ok();
+    let burnt = brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 200.5, y: 370.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE);
+    brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::FireBrigade, x: 130.5, y: 372.5, dx: 0.0, dy: -1.0 }).ok();
+    brigade.npcs.clear();
+    brigade.add_settlers(12);
+    brigade.set_stock(Cargo::Food, 1_000);
+    for _ in 0..300 {
+        brigade.tick();
+    }
+    close(&brigade, renderer, 140.0, 365.0, "life_fire_brigade", &args.out);
+    brigade.strike_at(200.5, 370.5);
+    let mut seen = [false; 2];
+    for _ in 0..DAY_TICKS / 20 {
+        for _ in 0..20 {
+            brigade.tick();
+        }
+        if !seen[0] && brigade.npcs.iter().any(|n| n.cart > 0 && brigade.with_water_cart(n)) {
+            for _ in 0..60 {
+                brigade.tick();
+            }
+            close(&brigade, renderer, 165.0, 365.0, "life_fire_cart_out", &args.out);
+            seen[0] = true;
+        }
+        if !seen[1] && brigade.water_cart_at(burnt) == Some(true) {
+            for _ in 0..100 {
+                brigade.tick();
+            }
+            close(&brigade, renderer, 185.0, 365.0, "life_fire_cart", &args.out);
+            seen[1] = true;
+        }
+    }
+    println!("fire brigade scene: house {}, cart {}", if brigade.buildings.get(burnt as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.burning == 0) { "saved" } else { "lost" }, if brigade.npcs.iter().any(|n| n.cart > 0) { "still out" } else { "home" });
+
     // Open land, with forest to the south-east for the woodcutter.
     let mut world = World::blank(1024);
     for y in (690..1020).step_by(5) {

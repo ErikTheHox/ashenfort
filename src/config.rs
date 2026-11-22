@@ -1515,6 +1515,20 @@ pub const BUCKET_SPACING: f32 = 6.0;
 pub const FIRE_CREW: usize = 12;
 pub const FIRE_CALL: f32 = 200.0;
 pub const QUENCH_WORK: u32 = 400;
+/// A fire brigade keeps one water cart, for a building that burns within
+/// BRIGADE_REACH of it: the grown villager nearest the brigade (within
+/// BRIGADE_REACH of its door) pulls the cart there, and it puts the fire
+/// out alone - no bucket line, no water near needed. Drawn up BRIGADE_STAND
+/// px from the building, its pump throws as much water as BRIGADE_PUMP
+/// hands in a line with the water beside them. The villagers found one in
+/// a town of BRIGADE_PEOPLE, where BRIGADE_HOUSES houses or more stand
+/// outside every brigade's reach. (The reach is also written out in the
+/// build menu and the brigade's status line: `ui.rs`.)
+pub const BRIGADE_REACH: f32 = 400.0;
+pub const BRIGADE_STAND: f32 = 8.0;
+pub const BRIGADE_PUMP: u32 = 12;
+pub const BRIGADE_PEOPLE: usize = 100;
+pub const BRIGADE_HOUSES: usize = 6;
 /// The town hall's well stands this far to the side of the hall's middle and
 /// this far toward its front: in the corner of the cross, a pixel or so from
 /// both walls.
