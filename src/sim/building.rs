@@ -1031,7 +1031,46 @@ impl Kind {
         }
     }
 
-    /// Trades whose work goes faster with tools.
+    /// What one who works here is called: the title of their note (the
+    /// owner, 2026-11-22: "FARMER" rather than "WORKS AT THE FARM").
+    pub fn worker(self) -> &'static str {
+        match self {
+            Kind::TownHall => "GUARD",
+            Kind::Farm => "FARMER",
+            Kind::Woodcutter => "FORESTER",
+            Kind::Forager => "FORAGER",
+            Kind::Hunter => "HUNTER",
+            Kind::Tannery => "TANNER",
+            Kind::Mine => "STONE MINER",
+            Kind::CoalMine => "COAL MINER",
+            Kind::IronMine => "IRON MINER",
+            Kind::Mill | Kind::DrainMill => "MILLER",
+            Kind::Bakery => "BAKER",
+            Kind::Market => "STALLHOLDER",
+            Kind::Dock => "FISHER",
+            Kind::Smithy => "SMITH",
+            Kind::Brewery => "BREWER",
+            Kind::Stable | Kind::WarStable => "STABLEHAND",
+            Kind::Smelter => "SMELTER",
+            Kind::CharcoalBurner => "CHARCOAL BURNER",
+            Kind::Carpenter => "CARPENTER",
+            Kind::Logistics => "HAULER",
+            Kind::Weaponsmith => "WEAPONSMITH",
+            Kind::Arrowsmith => "ARROWSMITH",
+            Kind::Armory | Kind::Archery | Kind::Barracks | Kind::Swordsmen => "GARRISON SMITH",
+            Kind::Leatherworker => "LEATHERWORKER",
+            Kind::Weaver => "WEAVER",
+            Kind::ClayPit => "CLAY DIGGER",
+            Kind::TileKiln => "TILE MAKER",
+            Kind::Potter => "POTTER",
+            Kind::HayCutter => "HAY CUTTER",
+            Kind::SheepFarm => "SHEPHERD",
+            Kind::PigFarm => "SWINEHERD",
+            Kind::Graveyard => "GRAVEDIGGER",
+            _ => "WORKER",
+        }
+    }
+
     /// Which of its parts is a work floor (a smithy's yard and the like), if any.
     pub fn floor_part(self) -> Option<usize> {
         match self {
@@ -1043,7 +1082,7 @@ impl Kind {
         }
     }
 
-
+    /// Trades whose work goes faster with tools.
     pub fn uses_tools(self) -> bool {
         matches!(self, Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine)
     }

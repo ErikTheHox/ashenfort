@@ -8367,6 +8367,12 @@ fn a_villager_says_what_they_do_and_why() {
         }
     }
     assert!(idle, "an idle villager says why: {:?}", game.npcs.iter().map(|n| game.explain(n)).collect::<Vec<_>>());
+    // The note's title is what they are; no home or next stop in it (the owner, 2026-11-22).
+    for n in &game.npcs {
+        let (who, lines) = (game.who(n), game.explain(n).join("\n"));
+        assert!(!who.is_empty() && !who.starts_with("WORKS AT"), "{who}");
+        assert!(!lines.contains("NEXT STOP") && !lines.contains("HOME:"), "{lines}");
+    }
 }
 
 /// Stores full of wood, and logs waiting at the forester's hut with no room

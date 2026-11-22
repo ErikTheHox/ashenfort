@@ -1429,15 +1429,19 @@ click on the same building, a click on open ground, or `Esc` clears them. (They 
 green house-to-work lines of 2026-11-18.)
 
 **Why a villager does what they do** (2026-11-20, the owner's): clicking any villager also opens
-a note at the top left, kept up to date as they go, till `Esc` or a click elsewhere: who they are
-(their trade, a hauler or a temporary one, a guard, a free hand with no job, a child, a
-traveller); what they are doing; why - the choice behind it, with the places and figures (a load
+a note at the top left, laid out like a building's card, kept up to date as they go, till `Esc`
+or a click elsewhere. Its title is what they are: their trade (`Kind::worker`: FARMER, FORESTER,
+STONE MINER, HAULER, SMITH...), TEMPORARY HAULER, GUARD, FREE HAND with no job, CHILD or
+TRAVELLER (since 2026-11-22, the owner: "make it a title like Farmer"; before, "WORKS AT THE
+FARM"), with a rule under it. Then what they are doing; why - the choice behind it, with the places and figures (a load
 for the barn because it has run out of wood, a site needing hands, felling because wood is 120 of
 225 wanted, supper out because the pantry is empty, sheltering for a winter night with no house);
-what they carry; the next stop on their way and where they came from; their cart, and why they
-have it (a hauler takes one from the logistics center, a horse cart when a fed horse is there;
-anyone fetching from a store takes one there and takes it back once the load is in; a mine's or
-forester's own cart); and their home and work. A free hand standing about says why there is
+their cart, and why they have it (a hauler takes one from the logistics center, a horse cart
+when a fed horse is there; anyone fetching from a store takes one there and takes it back once
+the load is in; a mine's or forester's own cart); their EQUIPMENT - the cart, and clothes or a
+coat, or nothing warm to wear; and what they carry, the good's icon and how much, like a
+building's goods. A rule sets off the line on how to let them go. (Their home and work, and the
+next stop on their way, were taken off on 2026-11-22, the owner's.) A free hand standing about says why there is
 nothing to do: no site, no load, every site manned, haulers waiting for loads, and the wood,
 food and stone the town wants already in store.
 
@@ -1488,7 +1492,9 @@ A click on a garrison or a war stable opens its panel at the top left, beside it
 there companies are hired (`-` `+` for the size, five at a click, then `HIRE`) and its rally
 point set. A click on a company's soldiers, or on its red flag at its post, picks the company
 out - a light point over each soldier, the flag gold - and opens its order menu at the bottom
-left (see [military](military.md)).
+left (see [military](military.md)). The menu lists the company's EQUIPMENT, each good's icon and
+how many its soldiers carry between them: weapons and shields, leather armour and mail, the
+iron-headed and wooden arrows in their quivers, and their horses (since 2026-11-22, the owner's).
 
 While a mine is being placed, the view is tinted green where a mine would have enough to dig and
 red where it would not.
