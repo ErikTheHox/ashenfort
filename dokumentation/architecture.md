@@ -815,6 +815,16 @@ spots and the bales - is only drawn (`horses_pass`), from the time.
 
 ## Stores and carrying
 
+**Lists by kind (2026-11-22).** `Game::kinds` lists the built buildings of each `Kind`, and
+`Game::roomy` the built stores: made anew in `take_stock` every tick and added to in `finish`, so
+they are right in the middle of a tick too. `Game::built_of(kind)` reads a list, checking each
+entry still stands (one taken down since is passed over) - in no set order, so only for sums,
+counts and "is there any". What asks after every garrison, smith, brewery or store each tick
+(`arm_wants`, `arming`, `carpentry_but`, `capacity`) reads these, not every building. After a
+load the lists are not made till the first tick (`kinds_ready`): until then, and with the speed
+tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. `Kind::store_room` is a
+table made of `store_room_plain`, the rules, the first time a kind is asked after.
+
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
 to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, the hall
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A

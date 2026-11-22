@@ -2939,6 +2939,9 @@ Now make the first wave 50% larger. make the first military building the horse, 
 Answered:
   Military: War stable first in list
 
+2026-11-22 00:10 UTC
+Lets start lookinto optimization for the npc. check out wher we can optimzie. what can be improved. only testing allows things to continue, test verif it is beter then it is accepted. no new optimization whtout a test that verifies it is better. think out what can be done better, lists, things that dont need to be attended for like x seconds, lists that can wai, anything that can improve performance, thingk dream and then try. but always test. test and verify each idee you have improve the performance, up to 16 code machine we are gonna run with hyper threading!
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC

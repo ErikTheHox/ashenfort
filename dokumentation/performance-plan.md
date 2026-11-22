@@ -172,3 +172,54 @@ size is about 0.1 ms a tick. `build_field` now works on a copy of the window's c
 of shut cells, so a neighbour is a fixed step away (no bounds checks, no division): a map-wide
 field on a 4,096-cell grid went from 0.65 s to 0.45 s, the same field cell for cell
 (`tests/field_speed.rs`).
+
+## The villagers' speed, round 1 (2026-11-22)
+
+The owner's rule (2026-11-22): **nothing is made faster without a test that shows it is**. So
+each thing made faster keeps a switch back to the plain way it was done (`Game::plain`, the
+`PLAIN_*` bits in `sim/mod.rs`), and `tests/npc_speed.rs` runs the same town both ways: the game
+must come out the same to the pixel (`Game::checksum`), and the faster way must be faster by a
+set margin. What is tried and is not faster is taken out again.
+
+**How it was found.** `perf` on the bench (`sudo perf record -e cpu-clock --call-graph fp -p PID`
+on a build with `-C force-frame-pointers=yes`; the VM has no hardware counters). The first
+bench's town has work for nobody but its farmers (8,900 of 10,400 jobless), which hid most of
+the cost: `FD_WORK=1` (`headless::ready_town`) puts stores and workplaces among the houses - 527
+of them - and that town cost 5.7 ms a tick against the idle one's 1.0.
+
+**What was slow, and is now a list:**
+
+| What | The plain way | Now | Alone | Of the tick |
+|---|---|---|---|---|
+| What the garrisons want, what a smith or carpenter makes next (`arm_wants`, `arming`, `carpentry_but`) | each asking looked at every building a dozen times, for every smith and carpenter, every tick | the built buildings of each kind are listed once a tick (`Game::kinds`, `built_of`), added to as one is finished, each entry checked still to stand | 80x | 4.7x |
+| What the stores have room for (`capacity`) | added up over every building | over the built stores (`Game::roomy`); a kind's room looked up in a table (`Kind::store_room`, made of `store_room_plain`) | 11x, 3.7x | 1.5x |
+| Each farm's neighbours (`update_farms`) | every farm looked through every building | the farms listed once (`all_farms`, `farm_land_among`) | 8-10x | within the noise at mid-morning (5% of an idle town's tick) |
+| The stocktake's room (`take_stock`) | each store asked good by good - a yard or barn adding up its goods for each | every good at once, added up once (`Building::rooms`) | 2.7x | within the noise |
+
+Mid-morning, 10,635 villagers, everyone stepped every tick, 4 cores (`the_figures`): **6.3 ms a
+tick with everything the plain way, 1.2 ms now (5.3x)**, the same game either way. The bench
+(paced, off-screen villagers stepped every 8th tick): with work 5.67 -> 1.11 ms; the idle town
+0.97 -> 0.70 ms.
+
+**Tried and taken out:** a footstep's wear laid row by row (`World::footstep_times`): the same
+ground to the pixel, but 9% slower than the pixel-by-pixel way in the test, so not kept. The
+wear underfoot is still a fifth of the tick; it is memory, not arithmetic - twelve pixels in
+four layers a step.
+
+**What the profile shows next** (share of the tick now, the town with work):
+
+- Wear underfoot, 21%: fewer, heavier footsteps for everyone (every 2 px at twice the wear, as
+  off screen already) would halve it - a visible-to-nobody lie, but it changes worn ground
+  bit for bit, so it is the owner's call.
+- Planning a way (`Nav::route`), 10%: its vectors grow as they fill; a buffer kept between calls.
+- The tick's own loops (`take_stock`'s lists of stores, inns, wells - made anew every tick
+  though they change only when something is built), 10%.
+- A workshop's worker asking each tick what to make (`recipe_of`, `can_process`, `has_work`),
+  ~10%: asked once a building a tick, or only when its stock changes.
+- Children at play, 8% (60% of a town are children).
+- Placing: `Pose::can_place` looks at every building - the bench's town takes 20 s to set up,
+  and the villagers' own foundings (`settle`) pay the same for every spot tried. A grid of
+  buildings by place.
+- **All cores** (phase 4 above) is still the large one: the tick runs on one core. Measured here
+  on 4 cores only; the owner's machine has 16 with hyper-threading.
+

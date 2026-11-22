@@ -552,6 +552,23 @@ pub struct Game {
     /// they come out the same every time.
     #[serde(skip)]
     pub never_wait: bool,
+    /// The built buildings of each kind (by `Kind`), listed once a tick
+    /// (`take_stock`) and added to as one is finished: what asks after every
+    /// garrison or brewery reads its list, not every building (`built_of`).
+    /// Not yet listed after loading, till the first tick.
+    #[serde(skip)]
+    kinds: Vec<Vec<u16>>,
+    /// The built stores, listed as `kinds` is: what the stores have room
+    /// for is added up over these (`capacity`).
+    #[serde(skip)]
+    roomy: Vec<u16>,
+    #[serde(skip)]
+    kinds_ready: bool,
+    /// The speed tests' switches (`PLAIN_*`): each set bit works something
+    /// out the plain way it was before it was made faster, so a test can run
+    /// the same town both ways - the same game, and the faster way faster.
+    #[serde(skip)]
+    pub plain: u32,
     /// In the window: the part of the map on screen, and whether villagers
     /// out of it are stepped less often (`Game::lod_period`). Off in tests.
     #[serde(skip)]
@@ -765,6 +782,10 @@ impl Game {
             town_reach: (None, Vec::new()),
             gang_spots: Default::default(),
             never_wait: false,
+            kinds: vec![Vec::new(); KINDS],
+            roomy: Vec::new(),
+            kinds_ready: true,
+            plain: 0,
             view: None,
             lod: false,
             markets: Vec::new(),
@@ -911,6 +932,10 @@ impl Game {
         self.haunts.clear();
         self.towers.clear();
         self.night_beat.clear();
+        self.kinds.resize(KINDS, Vec::new());
+        self.kinds.iter_mut().for_each(Vec::clear);
+        self.roomy.clear();
+        self.kinds_ready = true;
         self.market = None;
         self.markets.clear();
         let mut hands = 0;
@@ -922,8 +947,15 @@ impl Game {
             let Some(b) = b.as_ref() else { continue };
             // (Only a store has room: the rest are passed over at once.)
             if b.kind().is_store() && ((b.built && self.hall != Some(i as u16)) || self.hall == Some(i as u16)) {
-                for c in 0..GOODS {
-                    self.rooms[c] += b.room(c);
+                if self.plain & PLAIN_STOCK == 0 {
+                    let rooms = b.rooms();
+                    for c in 0..GOODS {
+                        self.rooms[c] += rooms[c];
+                    }
+                } else {
+                    for c in 0..GOODS {
+                        self.rooms[c] += b.room(c);
+                    }
                 }
             }
             if b.kind() == Kind::Market {
@@ -940,6 +972,10 @@ impl Game {
         let fetch = |c: Cargo, amount: u8| amount >= SLOT_UNITS && have[c as usize] < self.rooms[c as usize];
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
+            self.kinds[b.kind() as usize].push(i as u16);
+            if b.kind().is_store() {
+                self.roomy.push(i as u16);
+            }
             if b.kind().uses_tools() {
                 hands += b.workers as u32;
             }
@@ -1453,10 +1489,21 @@ impl Game {
         }
     }
 
+    /// The built buildings of a kind, each with its index: from the kind's
+    /// list (`Game::kinds`), every one checked still to stand - so one taken
+    /// down since the list was made is passed over. In no set order.
+    /// (The plain way, and before the lists are made: every building looked at.)
+    pub fn built_of(&self, kind: Kind) -> impl Iterator<Item = (u16, &Building)> + '_ {
+        let listed = self.kinds_ready && self.plain & PLAIN_KINDS == 0 && self.kinds.len() == KINDS;
+        let list: &[u16] = if listed { &self.kinds[kind as usize] } else { &[] };
+        let scan = if listed { 0 } else { self.buildings.len() };
+        list.iter().map(|&i| i as usize).chain(0..scan).filter_map(move |i| self.buildings[i].as_ref().filter(|b| b.built && b.kind() == kind).map(|b| (i as u16, b)))
+    }
+
     /// As `carpentry`, leaving out the goods switched off (`Building::off`).
     pub fn carpentry_but(&self, off: u64) -> Option<Cargo> {
-        let breweries = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Brewery).count() as u32;
-        let built = |kinds: &[Kind]| self.buildings.iter().flatten().filter(|b| b.built && kinds.contains(&b.kind())).count() as u32;
+        let breweries = self.built_of(Kind::Brewery).count() as u32;
+        let built = |kinds: &[Kind]| kinds.iter().map(|&k| self.built_of(k).count() as u32).sum::<u32>();
         let (stores, centers) = (built(&[Kind::TownHall, Kind::Storehouse, Kind::Warehouse]), built(&[Kind::Logistics]));
         let pop = self.pop as u32;
         [
@@ -1501,13 +1548,13 @@ impl Game {
     /// has the metal for and the stores have room for.
     fn arming(&self, smith: Kind, off: u64, wants: Vec<(Cargo, u32)>) -> Option<Cargo> {
         // The metal in the stores and what has been carried to the smith's.
-        let at_smiths = |c: Cargo| self.buildings.iter().flatten().filter(|b| b.built && b.kind() == smith).map(|b| b.goods[c as usize]).sum::<u32>();
+        let at_smiths = |c: Cargo| self.built_of(smith).map(|(_, b)| b.goods[c as usize]).sum::<u32>();
         let (iron, coal) = (self.iron + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal));
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
         let rank = |c: Cargo| if armour(c) { 0 } else if c == Cargo::Shields { 1 } else { 2 };
         let weapons: u32 = [Cargo::Spears, Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
-        let makers = self.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Weaponsmith | Kind::Arrowsmith)).count();
+        let makers = self.built_of(Kind::Weaponsmith).count() + self.built_of(Kind::Arrowsmith).count();
         let armour_now = weapons >= ARMOUR_AFTER_WEAPONS || (!self.soldiers.is_empty() && makers > 1);
         wants
             .into_iter()
@@ -1528,11 +1575,10 @@ impl Game {
     /// garrison), arrows for every bowman's quiver, armour for every soldier
     /// without.
     pub fn arm_wants(&self, smith: Kind) -> Vec<(Cargo, u32)> {
-        let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
-        let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
+        let room = |kind: Kind| self.built_of(kind).map(|(_, b)| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
         // War stables, by the troop each trains: room for riders, as a garrison's.
         let ride = |arm: war::Arm| {
-            (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::WarStable && b.troop == arm)).map(|i| self.to_raise(i).min(KIT_STOCK)).sum::<u32>()
+            self.built_of(Kind::WarStable).filter(|(_, b)| b.troop == arm).map(|(i, _)| self.to_raise(i).min(KIT_STOCK)).sum::<u32>()
         };
         let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
         let focus = self.focus(plan::Group::War);
@@ -1552,7 +1598,7 @@ impl Game {
                 let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Spears | Cargo::Swords) && self.arm_held(c) < want);
                 let arrows = if self.iron > 0 && !iron_kit { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
-                let ballistas = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32;
+                let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
@@ -1674,6 +1720,11 @@ impl Game {
         // The hall's room counts from the start; every other store's once it is built.
         let c = cargo as usize;
         let hall = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map_or(HALL_STORE[c], |b| b.room(c));
+        // (Only a store has room: over the list of them, each checked still
+        // to stand - or, the plain way, over every building.)
+        if self.kinds_ready && self.plain & PLAIN_ROOM == 0 {
+            return hall + self.roomy.iter().filter_map(|&i| self.buildings[i as usize].as_ref()).filter(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall).map(|b| b.room(c)).sum::<u32>();
+        }
         hall + self.buildings.iter().flatten().filter(|b| b.built && b.kind() != Kind::TownHall).map(|b| b.room(c)).sum::<u32>()
     }
 
@@ -2300,6 +2351,13 @@ impl Game {
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
         b.built = true;
         b.broken = false;
+        // (Listed with its kind from now on: `built_of`.)
+        if let Some(list) = self.kinds.get_mut(b.kind() as usize).filter(|l| !l.contains(&idx)) {
+            list.push(idx);
+        }
+        if b.kind().is_store() && !self.roomy.contains(&idx) {
+            self.roomy.push(idx);
+        }
         // (Whatever canopy is left over it goes: one put up whole was never cleared.)
         b.trees = false;
         match b.line.as_deref() {
@@ -2752,6 +2810,9 @@ impl Game {
         // after, all at once on every core - each looks only at the map and
         // its own fields, and a harvest day starts hundreds of sweeps at once.
         let mut calendars: Vec<(usize, (Vec<(f32, f32)>, i32))> = Vec::new();
+        // (The farms listed once, not once for each farm: the plain way
+        // every farm looked through every building for its neighbours.)
+        let farms = if self.plain & PLAIN_FARMS == 0 { self.all_farms() } else { Vec::new() };
         for i in 0..self.buildings.len() {
             let Some(b) = self.buildings[i].as_ref().filter(is_farm) else { continue };
             let (x, y) = (b.pose.x, b.pose.y);
@@ -2760,7 +2821,11 @@ impl Game {
             // (A farm in the forest sows at once too: its people fell the
             // trees in the way as they sow.)
             let choice = choosing.then(|| self.pick_crop(x, y, i as u16, &mut chosen));
-            let land = self.farm_land(x, y, Some(i as u16));
+            let land = if self.plain & PLAIN_FARMS == 0 {
+                land::farm_land_among(farms.iter().filter(|f| f.0 != i as u16).map(|f| (f.1, f.2)), x, y)
+            } else {
+                self.farm_land(x, y, Some(i as u16))
+            };
             let no_wood = self.wood == 0;
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
@@ -3814,6 +3879,16 @@ pub struct FoodOutlook {
     pub days: Option<u32>,
     pub spring_in: u32,
 }
+
+/// The speed tests' switches (`Game::plain`): the built buildings of a kind
+/// found by looking at every building, not from the kind's list.
+pub const PLAIN_KINDS: u32 = 1;
+/// The stores' room for a good added up over every building, not the stores.
+pub const PLAIN_ROOM: u32 = 2;
+/// Each farm's neighbours found by looking through every building.
+pub const PLAIN_FARMS: u32 = 4;
+/// The stocktake asks each store after its room good by good.
+pub const PLAIN_STOCK: u32 = 8;
 
 /// The nearest building in `list` whose flow field reaches `from`.
 /// With `via` (the hall's map-wide field and the hall's door), a place

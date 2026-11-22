@@ -1137,8 +1137,18 @@ impl Kind {
 
 
     /// How much of a good one store of this kind holds (none, if it is no
-    /// store or does not take that good).
+    /// store or does not take that good): looked up in a table made of
+    /// `store_room_plain` the first time a kind is asked after - it is asked
+    /// thousands of times a tick, of every store, by everyone with a load.
+    #[inline]
     pub fn store_room(self, cargo: usize) -> u32 {
+        static TABLE: [std::sync::OnceLock<[u32; GOODS]>; KINDS] = [const { std::sync::OnceLock::new() }; KINDS];
+        TABLE[self as usize].get_or_init(|| std::array::from_fn(|c| self.store_room_plain(c)))[cargo]
+    }
+
+    /// `store_room`, worked out by its rules (the plain way: the table is
+    /// made of it, and the speed tests set it against the table).
+    pub fn store_room_plain(self, cargo: usize) -> u32 {
         match self {
             Kind::TownHall => HALL_STORE[cargo],
             // (Carts in slots of their own, outside its total.)
@@ -3670,6 +3680,21 @@ impl Building {
     /// food, meat, fish and ale, BARREL_ROOM more for each of the first
     /// BARRELS_COUNTED barrels it holds.
     pub fn room(&self, cargo: usize) -> u32 {
+        self.room_given(cargo, None)
+    }
+
+    /// Its room for every good at once, what it holds added up once for
+    /// them all (the stocktake asks every store after every good each tick:
+    /// good by good, a yard or barn added up its goods once for each).
+    pub fn rooms(&self) -> [u32; GOODS] {
+        let held = self.kind().holds().map(|_| self.held());
+        std::array::from_fn(|c| self.room_given(c, held))
+    }
+
+    /// `room`, with what it holds against its total (`held`) if that is
+    /// already added up.
+    #[inline]
+    fn room_given(&self, cargo: usize, held: Option<u32>) -> u32 {
         use super::npc::Cargo;
         if self.trade {
             return TRADE_YARD;
@@ -3678,7 +3703,7 @@ impl Building {
         // A yard or a barn: its whole room, less what the other goods in it
         // take up.
         if base > 0 && self.kind().holds().is_some() && !is_cart(cargo) {
-            base = base.saturating_sub(self.held() - self.goods[cargo]);
+            base = base.saturating_sub(held.unwrap_or_else(|| self.held()) - self.goods[cargo]);
         }
         let barrelled = [Cargo::Food, Cargo::Meat, Cargo::Fish, Cargo::Ale].iter().any(|&c| c as usize == cargo);
         if base > 0 && barrelled { base + self.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { base }
@@ -3686,7 +3711,8 @@ impl Building {
 
     /// What a yard or barn holds against its total: everything but carts.
     pub fn held(&self) -> u32 {
-        (0..self.goods.len()).filter(|&g| !is_cart(g)).map(|g| self.goods[g]).sum()
+        use super::npc::Cargo;
+        self.goods.iter().sum::<u32>() - self.goods[Cargo::Carts as usize] - self.goods[Cargo::HorseCarts as usize]
     }
 
     pub fn door_px(&self) -> (f32, f32) {
