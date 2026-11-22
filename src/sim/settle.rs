@@ -189,7 +189,7 @@ impl Game {
         }
         // A hauler for every LOGISTICS_PEOPLE people: high in the order
         // (owner, 2026-11-20), right after food and shelter.
-        if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.found_in_town(Kind::Logistics, centre, (48.0, 120.0)) {
+        if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.found_logistics(centre) {
             return;
         }
         // A bridge over the river, and more as the village grows.
@@ -516,6 +516,32 @@ impl Game {
         let near = |pts: &[(f32, f32)], x: f32, y: f32| pts.iter().map(|p| ((p.0 - x).powi(2) + (p.1 - y).powi(2)).sqrt()).fold(PULL_FAR, f32::min);
         let pull = |x: f32, y: f32| -PULL_TOWN * from_hall(&(x, y)).min(PULL_FAR) - if kin.is_empty() { 0.0 } else { PULL_KIN * near(&kin, x, y) };
         !anchors.is_empty() && self.found_scored(kind, anchors, reach, &pull)
+    }
+
+    /// A hauler (logistics center) where the most industry jobs are within
+    /// LOGISTICS_GATHER - the workshops, mines, foresters, charcoal burners
+    /// and smelters - and never within LOGISTICS_SPACING of another hauler,
+    /// built or a site (the owner, 2026-11-22; before, among the industry,
+    /// pulled toward the hall and the other haulers, so they bunched). With
+    /// no industry yet, by the houses. False if nowhere fits: none is built.
+    pub fn found_logistics(&mut self, centre: (f32, f32)) -> bool {
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let works = |k: Kind| k != Kind::Logistics && (quarter(k) == Some(Quarter::Industry) || matches!(k, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Woodcutter | Kind::CharcoalBurner | Kind::Smelter));
+        let industry: Vec<((f32, f32), f32)> = self.buildings.iter().flatten().filter(|b| works(b.kind())).map(|b| (at(b), b.kind().jobs() as f32)).collect();
+        let haulers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Logistics).map(at).collect();
+        let anchors: Vec<(f32, f32)> = if industry.is_empty() { self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect() } else { industry.iter().map(|&(p, _)| p).collect() };
+        let d2 = |p: &(f32, f32), x: f32, y: f32| (p.0 - x).powi(2) + (p.1 - y).powi(2);
+        // (The jobs near outweigh any path's wear; nearer the hall decides
+        // between spots with as many.)
+        let pull = |x: f32, y: f32| {
+            if haulers.iter().any(|h| d2(h, x, y) < LOGISTICS_SPACING * LOGISTICS_SPACING) {
+                f32::NEG_INFINITY
+            } else {
+                let jobs: f32 = industry.iter().filter(|(p, _)| d2(p, x, y) < LOGISTICS_GATHER * LOGISTICS_GATHER).map(|&(_, j)| j).sum();
+                jobs * 100_000.0 - PULL_TOWN * d2(&centre, x, y).sqrt().min(PULL_FAR)
+            }
+        };
+        !anchors.is_empty() && self.found_scored(Kind::Logistics, &anchors, (48.0, 120.0), &pull)
     }
 
     /// An alehouse where the lived-in houses with no inn within a walk

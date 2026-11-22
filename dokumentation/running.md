@@ -102,7 +102,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
 | Click PRIORITY on a workplace's pinned card | Puts it first: filled before every trade, always full; again: back in the work order (since 2026-11-21) |
-| With the wall or moat tool | Press where it starts, drag (or click) to where it ends; drag the markers (the middle one bends it); `Enter` or a click on it builds it; right click or `Esc` drops it; `F` turns its outside. The ends of every wall laid are remembered and shown as small blue squares: the cursor snaps to one within 12 px (filled while it does), to start or end a new length there - even on a wall still going up |
+| With the wall or moat tool | A square round the cursor: press where it starts, drag (or click) to where its first length ends; each click after that ends the next length (drawn on to the cursor); drag the squares on its points, or a length's middle marker to bend it; right click or `Enter` builds all of it; `Esc` drops it; `F` turns its outside. The ends of every wall laid are remembered and shown as small blue squares: the cursor snaps to one within 12 px (filled while it does), to start or end a new length there - even on a wall still going up |
 | `T` | Mark the town hall (only until there is one) |
 | Build menu (bottom row) | Click a category, then a building |
 | `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |
@@ -304,7 +304,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 69. A charcoal kiln is filled with wood by its burner, lit once full, burns four days (its burner let go meanwhile) and leaves its coal.
 70. A far mine gets a small yard close by and a house beside it.
 71. A wall laid straight or bent shuts the way with no gap, each pixel in one section; a bent one passes its bend point; a gatehouse cut in by hand opens the way.
-72. The wall tool, driven as a player would (press, drag, let go; drag the middle marker; Enter), lays the wall drawn, bent through the marker.
+72. The wall tool, driven as a player would (press, drag, let go; drag the middle marker; Enter), lays the wall drawn, bent through the marker; drawn out in three lengths (a drag, then a click each), nothing is laid until a right click builds all three, a joint dragged taking both its lengths along, and Esc drops it all (`a_wall_is_drawn_out_in_lengths_and_built_at_once`).
 73. A wall sealed into rock at both ends with no gatehouse shuts the way for the living but not the dead, who climb it at a crawl.
 74. A workshop's product switched off is not made there (a carpenter with barrels off makes something else, or nothing), and on again it is.
 75. Smoke rises from a cottage's own chimney, whatever its shape and mirrored or not.
@@ -437,7 +437,9 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 202. Far from any store, a forager gets a small barn beside it and a tannery a small yard (`far_food_gets_a_small_barn_and_a_far_workshop_a_small_yard`).
 203. An animal farm's pen and the lane to its gate are kept from the day the site is marked out (a well refused in either), no pen goes on another's (a sheep farm back to back refused till the pens are apart), and two sheep farms as close side by side as they may stand both have their shepherds walk the whole round within a day (`a_pen_is_kept_from_the_start_and_neighbours_walk_their_round`).
 204. An alehouse goes where the lived-in houses with no inn stand thickest: among eight houses, not by three far off; and with another inn's site among the first houses (theirs not yet counted as served), by the other eight, at least ALEHOUSE_SPACING from it (`an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns`).
-205. Recruits fetch their own kit: spears from an armory and a shield straight off the weaponsmith's shelf, only as many enlisted as there is kit for; one whose shield is gone everywhere gives up, hands in the spear at the garrison and is a villager again, the company's place open (`recruits_fetch_their_kit_from_stores_and_smiths`).
+205. A tower and a ballista (on a tower's structure: the same footprint) go onto a wall still to be built as onto one that stands - the trench under them cut away, the wall knowing them - and never onto a moat being dug (`a_tower_and_a_ballista_go_onto_a_wall_not_yet_built`).
+206. A hauler goes by the most industry, away from other haulers: by four workshops rather than two, the second by the other two and 250 px from the first at least, and a third not founded where every spot is nearer.
+207. Recruits fetch their own kit: spears from an armory and a shield straight off the weaponsmith's shelf, only as many enlisted as there is kit for; one whose shield is gone everywhere gives up, hands in the spear at the garrison and is a villager again, the company's place open (`recruits_fetch_their_kit_from_stores_and_smiths`).
 
 ## Measured performance
 

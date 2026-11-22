@@ -6208,6 +6208,73 @@ fn a_wall_is_drawn_out_and_bent_by_its_marker() {
     assert!((start.x - a.0).abs() < 1.5 && (start.y - a.1).abs() < 1.5, "from where it was started");
 }
 
+/// A wall drawn out length after length (the owner, 2026-11-22): the first
+/// by a drag, each next by a click where it ends, the wall following the
+/// cursor in between; a joint dragged takes both its lengths along; and
+/// nothing is laid until a right click builds all of it. Esc drops it all.
+#[test]
+fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{Input, Key, Session, Tool};
+    let mut session = Session::new(64, 63);
+    session.game = bare_game(63);
+    session.game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    (session.cam.x, session.cam.y, session.cam.zoom) = (240.0, 200.0, 1);
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    session.pick(Tool::Build(Kind::Wall));
+    // (left pressed, left down, right down)
+    let mut step = |s: &mut Session, (x, y): (f32, f32), (pressed, down, right): (bool, bool, bool), keys: Vec<Key>| {
+        let (fx, fy) = s.cam.to_frame(w, h, x, y);
+        let input = Input { mx: fx * UI_DETAIL as i32, my: fy * UI_DETAIL as i32, world_mouse: Some((fx, fy)), left_pressed: pressed, left_down: down, right_down: right, keys, ..Default::default() };
+        s.frame(&input, 0.016, &mut world, &mut ui);
+    };
+    let (up, press, held) = ((false, false, false), (true, true, false), (false, true, false));
+    let (a, b, c, d) = ((100.0, 200.0), (200.0, 200.0), (300.0, 200.0), (380.0, 150.0));
+    let draw = |s: &mut Session, step: &mut dyn FnMut(&mut Session, (f32, f32), (bool, bool, bool), Vec<Key>)| {
+        // The first length by a drag; the next two by a click each.
+        step(s, a, press, vec![]);
+        step(s, (150.0, 200.0), held, vec![]);
+        step(s, b, held, vec![]);
+        step(s, b, up, vec![]);
+        for p in [c, d] {
+            step(s, p, up, vec![]);
+            step(s, p, press, vec![]);
+            step(s, p, up, vec![]);
+        }
+    };
+    draw(&mut session, &mut step);
+    assert!(session.game.lines.is_empty(), "nothing laid while it is drawn out");
+    // Esc drops all of it.
+    step(&mut session, (250.0, 120.0), up, vec![Key::Cancel]);
+    step(&mut session, (250.0, 120.0), (false, false, true), vec![]);
+    step(&mut session, (250.0, 120.0), up, vec![]);
+    assert!(session.game.lines.is_empty() && session.tool == Tool::None, "dropped: a right click then puts the tool away");
+    // Drawn again; the joint between the first two lengths dragged down;
+    // a right click builds the three lengths, and the tool stays in hand.
+    session.pick(Tool::Build(Kind::Wall));
+    draw(&mut session, &mut step);
+    let joint = (200.0, 230.0);
+    step(&mut session, b, press, vec![]);
+    step(&mut session, (200.0, 215.0), held, vec![]);
+    step(&mut session, joint, held, vec![]);
+    step(&mut session, joint, up, vec![]);
+    step(&mut session, (250.0, 120.0), (false, false, true), vec![]);
+    step(&mut session, (250.0, 120.0), up, vec![]);
+    let lines: Vec<_> = session.game.lines.iter().flatten().collect();
+    assert_eq!(lines.len(), 3, "three lengths laid");
+    assert!(session.tool == Tool::Build(Kind::Wall), "the wall tool still in hand");
+    let ends = |k: usize| {
+        let l = lines[k];
+        let at = |s: f32| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|p, q| (p.s - s).abs().total_cmp(&(q.s - s).abs())).map(|p| (p.x, p.y)).unwrap();
+        (at(0.0), at(l.len))
+    };
+    let near = |p: (f32, f32), q: (f32, f32)| (p.0 - q.0).hypot(p.1 - q.1) < 2.0;
+    assert!(near(ends(0).0, a) && near(ends(0).1, joint), "the first from its start to the joint as dragged: {:?}", ends(0));
+    assert!(near(ends(1).0, joint) && near(ends(1).1, c), "the second on from the joint: {:?}", ends(1));
+    assert!(near(ends(2).0, c) && near(ends(2).1, d), "the third to the last click: {:?}", ends(2));
+}
+
 /// The dead climb walls - a crawl - rather than being stopped by them: a
 /// wall sealed into the rock at both ends with no gatehouse shuts the way
 /// for the living, but not for the dead, who come over it, slowly.
@@ -7548,6 +7615,34 @@ fn a_tower_stands_on_a_wall() {
     assert!(lo < 1.0 && hi > 380.0, "the walkway runs on through the tower: {lo}..{hi}");
 }
 
+/// A tower - and a ballista, which stands on a tower's structure (the
+/// owner, 2026-11-22) - goes onto a wall still to be built as onto one that
+/// stands ("SOMETHING IS IN THE WAY" until then): the trench under it cut
+/// away, the wall knowing it; never onto a moat being dug.
+#[test]
+fn a_tower_and_a_ballista_go_onto_a_wall_not_yet_built() {
+    assert_eq!(Kind::Ballista.radius(), Kind::Tower.radius(), "a ballista on a tower's structure");
+    for (kind, x) in [(Kind::Tower, 150.0), (Kind::Ballista, 350.0)] {
+        let mut game = bare_game(101);
+        game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+        game.apply(Command::PlaceLine(Kind::Wall, (60.0, 200.0), None, (452.0, 200.0), false)).unwrap();
+        game.apply(Command::PlaceLine(Kind::Moat, (60.0, 300.0), None, (452.0, 300.0), false)).unwrap();
+        assert!(game.buildings.iter().flatten().all(|b| b.built || b.kind().laid()), "only the wall and the moat to build");
+        let p = game.fit_tower(pose(kind, x, 208.0, 1.0, 0.0));
+        assert!((p.y - 200.5).abs() < 1.0 && p.dy > 0.9, "{}: onto the wall, facing in: {:?}", kind.name(), (p.x, p.y, p.dx, p.dy));
+        game.apply(Command::Place(p)).unwrap_or_else(|why| panic!("{} on a wall not yet built: {why}", kind.name()));
+        let t = game.building_at(p.x, p.y).expect("it stands there");
+        let b = game.buildings[t as usize].as_ref().unwrap();
+        assert_eq!(b.kind(), kind);
+        let line = game.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.kind == Kind::Wall)).unwrap();
+        let l = game.lines[line].as_ref().unwrap();
+        let under = l.sections.iter().flat_map(|&i| game.buildings[i as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter()).filter(|&&(x, y, ..)| b.pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)).count();
+        assert_eq!(under, 0, "the wall's trench under it cut away");
+        assert!(l.towers.contains(&t), "the wall knows it");
+        assert!(game.check_place(&pose(kind, x, 300.0, 1.0, 0.0)).is_err(), "not onto a moat being dug");
+    }
+}
+
 /// Stock you can see: a mill's bay shows its grain sacks and flour sacks as
 /// it holds them (no more than the bay has room for), a warehouse's crates
 /// as full as it is; and every pile lies on the building or just before
@@ -8037,7 +8132,8 @@ fn a_company_posted_by_a_ballista_works_it() {
     game.apply(Command::Hire(barracks, 5)).unwrap();
     run(&mut game, DAY_TICKS);
     let company = game.companies.last().unwrap().id;
-    game.apply(Command::Move(company, (256.0, 245.0))).unwrap();
+    // (Clear of its bastions: it stands on a tower's structure since 2026-11-22.)
+    game.apply(Command::Move(company, (256.0, 232.0))).unwrap();
     let working = (0..DAY_TICKS / 2).any(|_| {
         game.tick();
         game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
@@ -9074,4 +9170,35 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
     game.apply(Command::Roads(0)).unwrap();
     run(&mut game, 2 * DAY_TICKS);
     assert!(paved(&game) <= day_one + 2 * PAVE_PX * STONE_CARRY as u32, "with no road stone, paving stops ({} px)", paved(&game));
+}
+
+/// Villagers found a hauler where the most industry jobs are, never within
+/// LOGISTICS_SPACING of another hauler, and none at all where every spot
+/// is that close (the owner, 2026-11-22: six went up a building apart).
+#[test]
+fn a_hauler_goes_by_the_most_industry_away_from_other_haulers() {
+    let hall = (256.0, 470.0);
+    let town = |clusters: &[((f32, f32), usize)]| {
+        let mut game = bare_game(47);
+        game.locks_off = true;
+        game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+        for &((x, y), n) in clusters {
+            for k in 0..n {
+                game.place_built(pose(Kind::Carpenter, x - 45.0 + (k % 2) as f32 * 60.0, y - 25.0 + (k / 2) as f32 * 50.0, 0.0, 1.0)).unwrap();
+            }
+        }
+        run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+        game
+    };
+    let haulers = |game: &Game| game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Logistics).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let (big, small) = ((125.0, 110.0), (400.0, 330.0));
+    let mut game = town(&[(big, 4), (small, 2)]);
+    assert!(game.found_logistics(hall), "a hauler founded");
+    let first = haulers(&game)[0];
+    assert!((first.0 - big.0).hypot(first.1 - big.1) < LOGISTICS_GATHER, "by the four workshops, not the two: {first:?}");
+    assert!(game.found_logistics(hall), "a second hauler founded");
+    let second = *haulers(&game).iter().find(|&&p| p != first).unwrap();
+    assert!((second.0 - first.0).hypot(second.1 - first.1) >= LOGISTICS_SPACING, "away from the first: {first:?} {second:?}");
+    assert!((second.0 - small.0).hypot(second.1 - small.1) < LOGISTICS_GATHER, "by the other workshops: {second:?}");
+    assert!(!game.found_logistics(hall), "no spot far enough from both: none founded");
 }
