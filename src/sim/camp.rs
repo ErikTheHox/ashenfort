@@ -359,19 +359,11 @@ impl Game {
         let span = cells.iter().map(|&c| place(c).0.hypot(place(c).1)).fold(0.0, f32::max) + WAR_RING_R + 8.0;
         let r = span.max(reach + 8.0) as i32;
         // Never in an animal farm's pen (the owner, 2026-11-21): no piece in
-        // one, and the camp's ring - its fence - clear of every one, built
-        // or a site.
-        let pens: Vec<((f32, f32), f32)> = self.buildings.iter().flatten().filter_map(|b| b.pose.pen()).collect();
+        // one (`can_place`, above: a pen is kept ground), and the camp's
+        // ring - its fence - clear of every one, built or a site.
         let ring = r as f32 + 5.0;
-        if pens.iter().any(|&((px, py), pr)| (px - centre.0).hypot(py - centre.1) < ring + pr) {
+        if self.buildings.iter().flatten().filter_map(|b| b.pose.pen_gap(centre.0, centre.1)).any(|d| d < ring) {
             return None;
-        }
-        for p in &poses {
-            let mut inside = false;
-            p.pixels(0.0, |x, y, _, _| inside |= pens.iter().any(|&((px, py), pr)| (x as f32 + 0.5 - px).hypot(y as f32 + 0.5 - py) <= pr));
-            if inside {
-                return None;
-            }
         }
         let mut trees = 0;
         for dy in (-r..=r).step_by(2) {

@@ -1886,6 +1886,56 @@ fn shepherds_walk_their_round() {
     }
 }
 
+/// An animal farm's pen and the lane to its gate are kept clear from the
+/// day it is marked out, and no pen goes on another (the owner, 2026-11-22:
+/// its fence went up only when it was finished, so a house could be put in
+/// the pen meanwhile; and two sheep farms side by side had their pens over
+/// each other, a shepherd stuck against the other's fold). Two farms as
+/// close as they may stand: both shepherds walk the whole round.
+#[test]
+fn a_pen_is_kept_from_the_start_and_neighbours_walk_their_round() {
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [110.0, 140.0, 260.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let a = game.place(pose(Kind::SheepFarm, 300.5, 400.5, 0.0, 1.0)).unwrap();
+    let at = game.buildings[a as usize].as_ref().unwrap().pose;
+    let pen = at.pen_box().unwrap();
+    for (u, v, what) in [((pen.u.0 + pen.u.1) / 2.0, (pen.v.0 + pen.v.1) / 2.0, "pen"), (pen.u.0 - 3.0, 0.0, "lane")] {
+        let (x, y) = at.world(u, v);
+        let well = pose(Kind::Well, x.floor() + 0.5, y.floor() + 0.5, 0.0, 1.0);
+        assert_eq!(game.check_place(&well).err(), Some("THAT GROUND IS KEPT CLEAR"), "a well in the site's {what}");
+    }
+    // Back to back, the buildings apart: refused while the pens overlap.
+    let behind = |y: f32| game.check_place(&pose(Kind::SheepFarm, 300.5, y, 0.0, -1.0));
+    assert_eq!(behind(310.5).err(), Some("THAT GROUND IS KEPT CLEAR"), "a pen on the other's");
+    assert!(behind(290.5).is_ok(), "the pens apart, it fits");
+    game.finish(a);
+    let b = (0..80).map(|k| 330.5 + k as f32).find(|&x| game.check_place(&pose(Kind::SheepFarm, x, 400.5, 0.0, 1.0)).is_ok()).expect("room beside");
+    let b = game.place_built(pose(Kind::SheepFarm, b, 400.5, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(14);
+    game.set_stock(Cargo::Food, 3_000);
+    let spots = |i: u16| {
+        let p = game.buildings[i as usize].as_ref().unwrap().pose;
+        p.work_spots().iter().map(|s| p.yard_point(s.stand)).collect::<Vec<_>>()
+    };
+    let farms = [(a, spots(a)), (b, spots(b))];
+    let mut reached = [vec![false; farms[0].1.len()], vec![false; farms[1].1.len()]];
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        for (k, (i, spots)) in farms.iter().enumerate() {
+            for n in game.npcs.iter().filter(|n| n.job == *i && n.state == State::Work) {
+                for (j, s) in spots.iter().enumerate() {
+                    reached[k][j] |= (n.x - s.0).hypot(n.y - s.1) < 3.0;
+                }
+            }
+        }
+    }
+    assert!(reached.iter().flatten().all(|&r| r), "spots reached at each farm: {reached:?}");
+}
+
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
 /// heads) and shields; with no garrison to arm, still ARMS_FLOOR of each
 /// (the owner, 2026-11-20: a smith with iron and coal made nothing).
@@ -7141,7 +7191,7 @@ fn a_camp_goes_to_a_clearing_or_fells_its_trees() {
 
 /// A camp is never pitched in an animal farm's pen (the owner, 2026-11-21):
 /// with a sheep farm's pen just where the camp would go, the camp goes
-/// elsewhere, no piece in the pen and its ring clear of it.
+/// elsewhere, no piece in the pen and its ring clear of the farm's ground.
 #[test]
 fn a_camp_is_never_in_an_animal_pen() {
     let (mut game, _) = posted_company(92, |_| {});
@@ -7149,16 +7199,19 @@ fn a_camp_is_never_in_an_animal_pen() {
     let spot = game.war_camps.first().expect("a camp").centre;
     let (mut game, _) = posted_company(92, |_| {});
     // A sheep farm whose pen's middle is the camp's spot.
-    let probe = pose(Kind::SheepFarm, 0.0, 0.0, 0.0, 1.0);
-    let off = probe.pen().unwrap().0;
-    let farm = game.place_built(pose(Kind::SheepFarm, spot.0 - off.0, spot.1 - off.1, 0.0, 1.0)).expect("the farm stands");
-    let ((px, py), pr) = game.buildings[farm as usize].as_ref().unwrap().pose.pen().unwrap();
-    assert!((px - spot.0).hypot(py - spot.1) < 1.0, "the pen on the camp's spot");
+    // (Its door toward the post, the camp's spot in its pen: a little off
+    // the middle, toward the fold's side, so a 10's camp still finds
+    // room on the other.)
+    let off = pose(Kind::SheepFarm, 0.0, 0.0, 1.0, 0.0).world(12.0, -28.0);
+    let farm = game.place_built(pose(Kind::SheepFarm, spot.0 - off.0, spot.1 - off.1, 1.0, 0.0)).expect("the farm stands");
+    let fold = game.buildings[farm as usize].as_ref().unwrap().pose;
+    let (u, v) = fold.local(spot.0, spot.1);
+    assert!(fold.pen_box().unwrap().holds(u, v, -5.0), "the pen on the camp's spot");
     to_midnight(&mut game);
     let camp = game.war_camps.first().expect("a camp all the same");
-    assert!((camp.centre.0 - px).hypot(camp.centre.1 - py) >= camp.ring + pr, "its ring clear of the pen: {:?}", camp.centre);
+    assert!(fold.pen_gap(camp.centre.0, camp.centre.1).unwrap() >= camp.ring, "its ring clear of the pen: {:?}", camp.centre);
     for p in &camp.pieces {
-        p.pose.pixels(0.0, |x, y, _, _| assert!((x as f32 + 0.5 - px).hypot(y as f32 + 0.5 - py) > pr, "a {:?} in the pen", p.pose.kind));
+        p.pose.pixels(0.0, |x, y, _, _| assert!(!fold.owns(x as f32 + 0.5, y as f32 + 0.5), "a {:?} in the pen", p.pose.kind));
     }
 }
 
@@ -7431,8 +7484,7 @@ fn breeders_go_round_by_the_pen_gate() {
         n.path.clear();
         hands.push(n.id);
     }
-    use final_defense::sim::building::{STABLE_PEN, STABLE_PEN_RADIUS};
-    let pen = pose.world(STABLE_PEN.0, STABLE_PEN.1);
+    let pen = pose.pen_box().unwrap();
     let (mut in_pen, mut out_front) = (false, false);
     let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
     for _ in 0..STABLE_ROUND * 2 {
@@ -7444,8 +7496,8 @@ fn breeders_go_round_by_the_pen_gate() {
             last.insert(n.id, (n.x, n.y));
             let c = game.world.cover[game.world.idx(n.x as usize, n.y as usize)];
             assert!(c != C_FENCE, "a breeder over the fence at {:.0},{:.0}", n.x, n.y);
-            let r = (n.x - pen.0).hypot(n.y - pen.1);
-            in_pen |= r < STABLE_PEN_RADIUS - 3.0;
+            let (u, v) = pose.local(n.x, n.y);
+            in_pen |= pen.holds(u, v, -3.0);
             out_front |= in_pen && (n.x - door.0).hypot(n.y - door.1) < 8.0;
         }
     }
