@@ -1885,20 +1885,41 @@ impl Session {
             }
         }
 
-        // The watched villager's note, at the top left, kept up to date: who
-        // they are, what they do and why, what they carry, from where to
-        // where, their cart, home and work (`Game::explain`).
+        // The watched villager's note, at the top left, kept up to date, laid
+        // out like a building's card (the owner, 2026-11-22): their title,
+        // a rule; what they do and why, their cart, what they wear
+        // (`Game::explain`); what they carry, its icon and figure; a rule,
+        // and how to let them go.
         if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
-            let mut lines: Vec<String> = self.game.explain(n).iter().flat_map(|l| wrap(l, (fw as i32 / 2).max(160))).collect();
-            lines.push("ESC OR A CLICK ELSEWHERE LETS THEM GO".to_string());
-            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
+            let title = self.game.who(n);
+            let lines: Vec<String> = self.game.explain(n).iter().flat_map(|l| wrap(l, (fw as i32 / 2).max(160))).collect();
+            let carry = (n.carry > 0).then(|| (n.cargo, format!("CARRYING {} {}", n.carry, n.cargo.name())));
+            let close = "ESC OR A CLICK ELSEWHERE LETS THEM GO";
+            const RULE_H: i32 = 5;
+            let carry_h = if carry.is_some() { art::ICON + 2 } else { 0 };
+            let w = lines.iter().map(|l| text_width(l)).chain([text_width(&title), text_width(close)]).chain(carry.iter().map(|(_, t)| art::ICON + 3 + text_width(t))).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let h = (lines.len() as i32 + 2) * LINE + 2 * RULE_H + carry_h + 2 * NOTE_PAD - 3;
             // (Right of the left-hand buttons, so as not to cover them.)
             let (x, y) = (beside_side_buttons(), TOP_BAR + 4);
             art::note_box(ui, x, y, w, h);
-            for (k, line) in lines.iter().enumerate() {
-                text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, if k == 0 { INK } else { DIM });
+            let (px, inner) = (x + NOTE_PAD, w - 2 * NOTE_PAD);
+            let mut py = y + NOTE_PAD;
+            text(ui, px + (inner - text_width(&title)) / 2, py, &title, art::pal::ACCENT);
+            py += LINE;
+            ui.rect(px, py + 1, inner, 1, art::pal::TRIM);
+            py += RULE_H;
+            for line in &lines {
+                text(ui, px, py, line, INK);
+                py += LINE;
             }
+            if let Some((cargo, t)) = &carry {
+                art::goods_icon(ui, *cargo as usize, px, py);
+                text(ui, px + art::ICON + 3, py + (art::ICON - CHAR_H) / 2, t, INK);
+                py += carry_h;
+            }
+            ui.rect(px, py + 1, inner, 1, art::pal::WOOD_LIGHT);
+            py += RULE_H;
+            text(ui, px, py, close, DIM);
         }
         if let Some(card) = hover_card {
             let (w, h) = card.size();
