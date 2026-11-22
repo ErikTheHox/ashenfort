@@ -3335,3 +3335,4 @@ pull the latest and build it
 2026-11-22 00:33 UTC  PR #311: Villagers' speed, round 1: lists by kind, the stores' room, the farms - 5.3x, each tested
 2026-11-22 08:01 UTC  PR #312: Token count: the rows the merges of main dropped are back
 2026-11-22 08:47 UTC  PR #313: Villagers' speed, round 2: footsteps laid as one, a way's lists kept, goods at their makers, a spot's check - each tested
+2026-11-22 09:24 UTC  PR #314: All cores, first step: walkers moved ahead of the turns on all cores, footsteps put down in bands
