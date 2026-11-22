@@ -3443,3 +3443,4 @@ lets start with 5 stones instead per day. Preferably we should not pave lightly 
 2026-11-22 18:33 UTC  PR #321: A barn keeps only food and its makings, a yard the rest; horse carts are the haulers' alone; far workshops get a small yard
 2026-11-22 18:39 UTC  PR #322: Stone roads: 5 stone a day to start; only the busiest paths paved
 2026-11-22 18:46 UTC  PR #325: Alehouses go where the houses are thickest, at least 6 near, never within 200 px of another inn
+2026-11-22 19:07 UTC  PR #327: Walls drawn out length after length and built at once; towers and ballistas onto a wall not yet built; a ballista on a tower's structure
