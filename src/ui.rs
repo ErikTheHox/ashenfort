@@ -354,11 +354,11 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
-        Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
+        Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::TradingPost => &["THE TRADER CAMPS BESIDE IT", "WHAT IS FOR SALE GATHERS HERE BEFORE IT COMES"],
-        Kind::Storehouse => &["A THIRD OF A BARN: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR FISHERIES, FORAGERS AND WORKSHOPS"],
-        Kind::SmallYard => &["TWO SQUARES OF A STORAGE YARD: FOR A MINE OR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS CLOSE BY EVERY MINE THAT HAS NO STORE NEAR"],
-        Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
+        Kind::Storehouse => &["A THIRD OF A BARN: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR FISHERIES, FORAGERS AND FARMS"],
+        Kind::SmallYard => &["TWO SQUARES OF A STORAGE YARD: FOR A MINE OR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS CLOSE BY EVERY MINE THAT HAS NO STORE NEAR, AND BY FAR WORKSHOPS"],
+        Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Tavern => &["32 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Alehouse => &["A SMALL TAVERN: 16 SEATS FOR HOUSES WITHIN A 20 SECOND WALK - IN ONE OF THREE SHAPES", "LODGES 4 TRAVELLERS A NIGHT AT 2 COIN EACH"],
@@ -3014,14 +3014,33 @@ impl Session {
                 }
             }
         }
-        // A horse farm's pen and a graveyard's fenced ground come with them:
-        // their fence is shown too, a graveyard's open at the gate. So does
-        // a trading post's ring, the traders' compound (owner, 2026-11-21):
-        // its fence, open by the shed and at the wagon gate, and the ground
-        // within it faintly.
+        // An animal farm's pen comes with it (owner, 2026-11-22): its fence,
+        // open at the gate in its side, and within it, and the lane along
+        // the shed to the gate, faintly - the ground kept clear.
+        if let Some(p) = pose.pen_box() {
+            let r = ((pose.reach_all() + 2.0) / z).ceil() as i32 + 1;
+            let w = 0.5 * z.max(1.0);
+            for fy in cy - r..=cy + r {
+                for fx in cx - r..=cx + r {
+                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                    if pose.contains(wx, wy, 0.0) {
+                        continue;
+                    }
+                    let (u, v) = pose.local(wx, wy);
+                    let gate = u < p.u.0 + w && v > p.gate.0 && v < p.gate.1;
+                    if p.holds(u, v, w) && !p.holds(u, v, -w) && !gate {
+                        frame.blend(fx, fy, color, 170);
+                    } else if p.holds(u, v, 0.0) || p.lane(u, v) {
+                        frame.blend(fx, fy, color, 30);
+                    }
+                }
+            }
+        }
+        // A graveyard's fenced ground comes with it: its fence is shown
+        // too, open at the gate. So does a trading post's ring, the
+        // traders' compound (owner, 2026-11-21): its fence, open by the
+        // shed and at the wagon gate, and the ground within it faintly.
         let pen = match pose.kind {
-            Kind::Stable => Some((crate::sim::building::STABLE_PEN, crate::sim::building::STABLE_PEN_RADIUS)),
-            Kind::SheepFarm | Kind::PigFarm => Some((crate::sim::building::SHEEP_PEN, crate::sim::building::SHEEP_PEN_RADIUS)),
             Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_RADIUS)),
             Kind::TradingPost => Some(((0.0, front + 3.0 + POST_RING), POST_FENCE)),
             _ => None,

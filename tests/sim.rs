@@ -246,9 +246,10 @@ fn trades_bring_in_wood_game_and_stone() {
     // The rock is a node; the mine stands on it.
     let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).expect("the rock should make a node");
     game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
-    let room = game.capacity(Cargo::Stone);
+    // (For food: a barn keeps nothing else since 2026-11-22.)
+    let room = game.capacity(Cargo::Meat);
     game.place_built(pose(Kind::Warehouse, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    assert!(game.capacity(Cargo::Stone) > room, "a warehouse adds storage");
+    assert!(game.capacity(Cargo::Meat) > room, "a warehouse adds storage");
     assert!(game.place(pose(Kind::Mine, 256.0, 420.0, 0.0, -1.0)).is_err(), "a mine must stand on a node");
     assert!(game.place(pose(Kind::Mine, nx + 6.0, ny + 6.0, 0.0, -1.0)).is_err(), "one mine to a node");
     game.add_settlers(6);
@@ -1886,6 +1887,56 @@ fn shepherds_walk_their_round() {
     }
 }
 
+/// An animal farm's pen and the lane to its gate are kept clear from the
+/// day it is marked out, and no pen goes on another (the owner, 2026-11-22:
+/// its fence went up only when it was finished, so a house could be put in
+/// the pen meanwhile; and two sheep farms side by side had their pens over
+/// each other, a shepherd stuck against the other's fold). Two farms as
+/// close as they may stand: both shepherds walk the whole round.
+#[test]
+fn a_pen_is_kept_from_the_start_and_neighbours_walk_their_round() {
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [110.0, 140.0, 260.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let a = game.place(pose(Kind::SheepFarm, 300.5, 400.5, 0.0, 1.0)).unwrap();
+    let at = game.buildings[a as usize].as_ref().unwrap().pose;
+    let pen = at.pen_box().unwrap();
+    for (u, v, what) in [((pen.u.0 + pen.u.1) / 2.0, (pen.v.0 + pen.v.1) / 2.0, "pen"), (pen.u.0 - 3.0, 0.0, "lane")] {
+        let (x, y) = at.world(u, v);
+        let well = pose(Kind::Well, x.floor() + 0.5, y.floor() + 0.5, 0.0, 1.0);
+        assert_eq!(game.check_place(&well).err(), Some("THAT GROUND IS KEPT CLEAR"), "a well in the site's {what}");
+    }
+    // Back to back, the buildings apart: refused while the pens overlap.
+    let behind = |y: f32| game.check_place(&pose(Kind::SheepFarm, 300.5, y, 0.0, -1.0));
+    assert_eq!(behind(310.5).err(), Some("THAT GROUND IS KEPT CLEAR"), "a pen on the other's");
+    assert!(behind(290.5).is_ok(), "the pens apart, it fits");
+    game.finish(a);
+    let b = (0..80).map(|k| 330.5 + k as f32).find(|&x| game.check_place(&pose(Kind::SheepFarm, x, 400.5, 0.0, 1.0)).is_ok()).expect("room beside");
+    let b = game.place_built(pose(Kind::SheepFarm, b, 400.5, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(14);
+    game.set_stock(Cargo::Food, 3_000);
+    let spots = |i: u16| {
+        let p = game.buildings[i as usize].as_ref().unwrap().pose;
+        p.work_spots().iter().map(|s| p.yard_point(s.stand)).collect::<Vec<_>>()
+    };
+    let farms = [(a, spots(a)), (b, spots(b))];
+    let mut reached = [vec![false; farms[0].1.len()], vec![false; farms[1].1.len()]];
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        for (k, (i, spots)) in farms.iter().enumerate() {
+            for n in game.npcs.iter().filter(|n| n.job == *i && n.state == State::Work) {
+                for (j, s) in spots.iter().enumerate() {
+                    reached[k][j] |= (n.x - s.0).hypot(n.y - s.1) < 3.0;
+                }
+            }
+        }
+    }
+    assert!(reached.iter().flatten().all(|&r| r), "spots reached at each farm: {reached:?}");
+}
+
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
 /// heads) and shields; with no garrison to arm, still ARMS_FLOOR of each
 /// (the owner, 2026-11-20: a smith with iron and coal made nothing).
@@ -2894,9 +2945,9 @@ fn the_trader_deals() {
     let mut game = Game::with_world(World::blank(2048), 31);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
-    let barn = game.place_built(pose(Kind::Warehouse, 1024.0, 1110.0, 0.0, -1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 1024.0, 1110.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Food, 3000);
-    assert_eq!(game.put(barn, Cargo::Tools, 20), 20);
+    assert_eq!(game.put(yard, Cargo::Tools, 20), 20);
     game.set_stock(Cargo::Coal, 0);
     game.coin = 200;
     game.trader_day = 0;
@@ -5417,6 +5468,33 @@ fn a_far_mine_gets_a_small_yard_and_a_house() {
     assert!(near(Kind::House, REMOTE_HOME_NEAR), "a house beside the far mine");
 }
 
+/// Far from any store, those who bring in food get a small barn beside
+/// them, and a workshop making anything else a small yard: a barn keeps
+/// only food (the owner, 2026-11-22; a small barn for both before).
+#[test]
+fn far_food_gets_a_small_barn_and_a_far_workshop_a_small_yard() {
+    let near = |maker: Kind, store: Kind| {
+        let mut game = Game::with_world(World::blank(1024), 45);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
+        for y in [420.0, 450.0, 580.0, 610.0] {
+            game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+        }
+        let far = game.place_built(pose(maker, 765.5, 515.5, -1.0, 0.0)).unwrap();
+        game.add_settlers(12);
+        // (Food short of the hall's room: with more than the stores hold a
+        // barn goes up by whoever brings it in, far or not.)
+        game.set_stock(Cargo::Food, 800);
+        game.set_stock(Cargo::Wood, 600);
+        game.autonomy = true;
+        run(&mut game, 4 * DAY_TICKS);
+        let (x, y) = { let b = game.buildings[far as usize].as_ref().unwrap(); (b.pose.x, b.pose.y) };
+        game.buildings.iter().flatten().any(|b| b.kind() == store && (b.pose.x - x).hypot(b.pose.y - y) < 150.0)
+    };
+    assert!(near(Kind::Forager, Kind::Storehouse) && !near(Kind::Forager, Kind::SmallYard), "a small barn by the far forager");
+    assert!(near(Kind::Tannery, Kind::SmallYard) && !near(Kind::Tannery, Kind::Storehouse), "a small yard by the far tannery");
+}
+
 /// A drain mill far out is secondary - its crew is there for a while only -
 /// so it gets neither a house nor a barn beside it.
 #[test]
@@ -5599,6 +5677,8 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
             game.place_built(pose(Kind::Well, x, 172.0, 0.0, 1.0)).unwrap();
         }
         let mill = game.place_built(pose(Kind::Mill, 256.0, 380.0, 0.0, -1.0)).unwrap();
+        // (A barn for the flour: the hall holds a hundred, the yards none.)
+        game.place_built(pose(Kind::Warehouse, 400.0, 330.0, 0.0, -1.0)).unwrap();
         game.npcs.clear();
         game.add_settlers(8);
         // (No newcomers: the homeless pay a cottage's share whatever the
@@ -7141,7 +7221,7 @@ fn a_camp_goes_to_a_clearing_or_fells_its_trees() {
 
 /// A camp is never pitched in an animal farm's pen (the owner, 2026-11-21):
 /// with a sheep farm's pen just where the camp would go, the camp goes
-/// elsewhere, no piece in the pen and its ring clear of it.
+/// elsewhere, no piece in the pen and its ring clear of the farm's ground.
 #[test]
 fn a_camp_is_never_in_an_animal_pen() {
     let (mut game, _) = posted_company(92, |_| {});
@@ -7149,16 +7229,19 @@ fn a_camp_is_never_in_an_animal_pen() {
     let spot = game.war_camps.first().expect("a camp").centre;
     let (mut game, _) = posted_company(92, |_| {});
     // A sheep farm whose pen's middle is the camp's spot.
-    let probe = pose(Kind::SheepFarm, 0.0, 0.0, 0.0, 1.0);
-    let off = probe.pen().unwrap().0;
-    let farm = game.place_built(pose(Kind::SheepFarm, spot.0 - off.0, spot.1 - off.1, 0.0, 1.0)).expect("the farm stands");
-    let ((px, py), pr) = game.buildings[farm as usize].as_ref().unwrap().pose.pen().unwrap();
-    assert!((px - spot.0).hypot(py - spot.1) < 1.0, "the pen on the camp's spot");
+    // (Its door toward the post, the camp's spot in its pen: a little off
+    // the middle, toward the fold's side, so a 10's camp still finds
+    // room on the other.)
+    let off = pose(Kind::SheepFarm, 0.0, 0.0, 1.0, 0.0).world(12.0, -28.0);
+    let farm = game.place_built(pose(Kind::SheepFarm, spot.0 - off.0, spot.1 - off.1, 1.0, 0.0)).expect("the farm stands");
+    let fold = game.buildings[farm as usize].as_ref().unwrap().pose;
+    let (u, v) = fold.local(spot.0, spot.1);
+    assert!(fold.pen_box().unwrap().holds(u, v, -5.0), "the pen on the camp's spot");
     to_midnight(&mut game);
     let camp = game.war_camps.first().expect("a camp all the same");
-    assert!((camp.centre.0 - px).hypot(camp.centre.1 - py) >= camp.ring + pr, "its ring clear of the pen: {:?}", camp.centre);
+    assert!(fold.pen_gap(camp.centre.0, camp.centre.1).unwrap() >= camp.ring, "its ring clear of the pen: {:?}", camp.centre);
     for p in &camp.pieces {
-        p.pose.pixels(0.0, |x, y, _, _| assert!((x as f32 + 0.5 - px).hypot(y as f32 + 0.5 - py) > pr, "a {:?} in the pen", p.pose.kind));
+        p.pose.pixels(0.0, |x, y, _, _| assert!(!fold.owns(x as f32 + 0.5, y as f32 + 0.5), "a {:?} in the pen", p.pose.kind));
     }
 }
 
@@ -7431,8 +7514,7 @@ fn breeders_go_round_by_the_pen_gate() {
         n.path.clear();
         hands.push(n.id);
     }
-    use final_defense::sim::building::{STABLE_PEN, STABLE_PEN_RADIUS};
-    let pen = pose.world(STABLE_PEN.0, STABLE_PEN.1);
+    let pen = pose.pen_box().unwrap();
     let (mut in_pen, mut out_front) = (false, false);
     let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
     for _ in 0..STABLE_ROUND * 2 {
@@ -7444,8 +7526,8 @@ fn breeders_go_round_by_the_pen_gate() {
             last.insert(n.id, (n.x, n.y));
             let c = game.world.cover[game.world.idx(n.x as usize, n.y as usize)];
             assert!(c != C_FENCE, "a breeder over the fence at {:.0},{:.0}", n.x, n.y);
-            let r = (n.x - pen.0).hypot(n.y - pen.1);
-            in_pen |= r < STABLE_PEN_RADIUS - 3.0;
+            let (u, v) = pose.local(n.x, n.y);
+            in_pen |= pen.holds(u, v, -3.0);
             out_front |= in_pen && (n.x - door.0).hypot(n.y - door.1) < 8.0;
         }
     }
@@ -8522,6 +8604,60 @@ fn a_placed_building_keeps_its_blueprints_layout() {
         assert_eq!(b.pose.layout(), 0, "{kind:?} built as its blueprint");
         assert_eq!(b.pose.parts().len(), kind.parts().len());
     }
+}
+
+/// A barn keeps food and its makings - what is eaten and drunk, what that
+/// is made of, hay, and the barrels food is kept in - and nothing else; a
+/// yard whatever a barn does not; no good fits in both, and each has a
+/// place (the owner, 2026-11-22: "it should only store food to make it
+/// distinct from the yard storage"). The hall keeps a little of all a barn
+/// does, so a town with no barn yet has a place for it.
+#[test]
+fn a_barn_keeps_food_and_a_yard_the_rest() {
+    use Cargo::*;
+    for c in Cargo::ALL.into_iter().filter(|&c| !matches!(c, Carts | HorseCarts)) {
+        let food = matches!(c, Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels);
+        for (barn, yard) in [(Kind::Warehouse, Kind::StorageYard), (Kind::Storehouse, Kind::SmallYard)] {
+            assert_eq!((barn.store_room(c as usize) > 0, yard.store_room(c as usize) > 0), (food, !food), "{}", c.name());
+        }
+        assert_eq!(Kind::TownHall.store_room(c as usize) > 0, food, "the hall, {}", c.name());
+    }
+}
+
+/// Horse carts are the haulers': anyone else carrying a load on from a
+/// hauler's center - here the jobless, the center's own places closed -
+/// takes a hand cart, never a horse cart, though horse carts and fed horses
+/// stand there (the owner, 2026-11-22; until then they drove off with one).
+#[test]
+fn only_haulers_take_horse_carts() {
+    let mut game = Game::with_world(World::blank(768), 32);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.5, 384.5, 1.0, 0.0)).unwrap();
+    for y in [250.5, 280.5, 310.5, 460.5, 490.5, 520.5] {
+        game.place_built(pose(Kind::House, 140.5, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 330.5, 480.5, 0.0, -1.0)).unwrap();
+    // A tavern wants hay for its guests' horses; the only hay is the center's.
+    game.place_built(pose(Kind::Tavern, 560.5, 300.5, -1.0, 0.0)).unwrap();
+    game.apply(Command::Staff(center, Some(0))).unwrap();
+    game.npcs.clear();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 300);
+    game.set_stock(Cargo::Hay, 0);
+    game.put(center, Cargo::HorseCarts, 6);
+    game.put(center, Cargo::Carts, 2);
+    game.put(center, Cargo::Hay, 60);
+    game.buildings[center as usize].as_mut().unwrap().horses = 8;
+    let mut carts = [false; 3];
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        for n in game.npcs.iter().filter(|n| n.carry > 0 && n.cargo == Cargo::Hay) {
+            carts[n.cart as usize] = true;
+        }
+    }
+    assert!(carts[1], "hay carried from the center by hand cart");
+    assert!(!carts[2], "and never by horse cart");
 }
 
 /// A yard and a barn hold one total, one to an item, shared by every good

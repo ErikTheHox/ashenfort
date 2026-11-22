@@ -350,7 +350,7 @@ pub const MINE_SPOTS: [Spot; 4] = [
 pub const STABLE_SPOTS: [Spot; 4] = [
     spot((5.5, 12.0), (5.5, 9.5), Labour::Fetch),
     spot((-5.5, -17.0), (-3.5, -19.5), Labour::Pitch),
-    spot((-10.0, -27.0), (-12.5, -27.0), Labour::Groom),
+    spot((-6.0, -27.0), (-3.5, -27.0), Labour::Groom),
     spot((-7.5, 12.0), (-7.5, 9.5), Labour::Fetch),
 ];
 
@@ -459,8 +459,10 @@ const TANNERY_PILES: [Pile; 3] = [
     pile((3.0, 14.0), 5, 2, Count::Stored, 2, Cargo::Leather),
     pile((6.0, 5.0), 2, 2, Count::Goods(Cargo::Wood), 1, Cargo::Wood),
 ];
+/// Where the hay bales in a horse farm's pen are set out from (`BALES`).
 pub const STABLE_PEN: (f32, f32) = (0.0, -33.0);
-pub const STABLE_PEN_RADIUS: f32 = 22.5;
+/// A horse farm's pen: behind the stable and the barn, as wide as both.
+pub const STABLE_PEN_BOX: PenBox = PenBox { u: (-13.0, 29.0), v: (-53.0, -9.0), gate: (-20.0, -10.0), lane_to: 14.0 };
 pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4.0, 13.0)];
 // A graveyard: its middle is the gate in the fence, the standing stone
 // beside it; the fenced ground behind, its middle and radius; and a grave,
@@ -633,14 +635,84 @@ const TANNERY_BARRELS: [((f32, f32), u8); 6] =
     [((-5.5, -10.5), M_LIME), ((-0.5, -10.5), M_LIME), ((-5.5, 0.0), M_BANNER), ((-0.5, 0.0), M_BANNER), ((-5.5, 10.5), M_RUST + 1), ((-0.5, 10.5), M_RUST + 1)];
 /// A sheep farm's shearing shed, and the fold beside it.
 const SHEEP_FARM: [Part; 2] = [rect(0.0, 0.0, 10.0, 7.0), rect(17.5, -2.0, 6.0, 8.0)];
-/// The sheep farm's pen behind the shed: its middle and radius.
+/// Where a sheep farm's hay rack and a pig farm's trough are set out from,
+/// inside the pen's gate.
 pub const SHEEP_PEN: (f32, f32) = (0.0, -30.0);
-pub const SHEEP_PEN_RADIUS: f32 = 20.0;
+/// A sheep or pig farm's pen: behind the shed and the fold, as wide as both.
+pub const SHEEP_PEN_BOX: PenBox = PenBox { u: (-11.0, 24.0), v: (-48.0, -8.0), gate: (-18.0, -9.0), lane_to: 13.0 };
+
+/// An animal farm's pen (square since 2026-11-22, the owner's, filling up
+/// to the farm's buildings; round before), in the farm's own terms: a box
+/// across `u`, from its far end to its near side against the back of the
+/// buildings along `v`, the far corners rounded (PEN_CORNER). Its gate is
+/// in the side at the shed's end (low u), open between `gate`; the lane
+/// along that side of the shed, out to PEN_LANE and from the gate up to
+/// `lane_to` before the door, is the way in, kept clear like the pen.
+#[derive(Clone, Copy, Debug)]
+pub struct PenBox {
+    pub u: (f32, f32),
+    pub v: (f32, f32),
+    pub gate: (f32, f32),
+    pub lane_to: f32,
+}
+
+impl PenBox {
+    /// Is (u, v) inside, grown by `m` (shrunk where it is less than 0)?
+    pub fn holds(&self, u: f32, v: f32, m: f32) -> bool {
+        let (u0, u1, v0, v1) = (self.u.0 - m, self.u.1 + m, self.v.0 - m, self.v.1 + m);
+        if u < u0 || u > u1 || v < v0 || v > v1 {
+            return false;
+        }
+        let r = (PEN_CORNER + m).max(0.0);
+        let cu = if u < u0 + r { u0 + r } else if u > u1 - r { u1 - r } else { return true };
+        let (du, dv) = (u - cu, v - (v0 + r));
+        dv >= 0.0 || du * du + dv * dv <= r * r
+    }
+
+    /// Is (u, v) in the lane beside it, the way in?
+    pub fn lane(&self, u: f32, v: f32) -> bool {
+        u >= self.u.0 - PEN_LANE && u < self.u.0 && v >= self.gate.0 - 1.0 && v <= self.lane_to
+    }
+
+    /// Calls `put(u, v, material)` round its fence, half a pixel apart:
+    /// open at the gate, a post either side of it.
+    fn fence(&self, put: &mut impl FnMut(f32, f32, u8)) {
+        let ((u0, u1), (v0, v1), r) = (self.u, self.v, PEN_CORNER);
+        let run = |a: f32, b: f32| (0..=((b - a) * 2.0) as u32).map(move |k| a + k as f32 * 0.5);
+        for u in run(u0, u1) {
+            put(u, v1, C_FENCE);
+        }
+        for u in run(u0 + r, u1 - r) {
+            put(u, v0, C_FENCE);
+        }
+        for v in run(v0 + r, v1) {
+            put(u1, v, C_FENCE);
+            let (g0, g1) = self.gate;
+            if v < g0 - 1.0 || v > g1 + 1.0 {
+                put(u0, v, C_FENCE);
+            } else if v <= g0 || v >= g1 {
+                put(u0, v, M_FRAME);
+            }
+        }
+        // The far corners, stepped both ways so none is left open.
+        for t in run(0.0, r) {
+            let s = (r * r - t * t).sqrt();
+            for (du, dv) in [(t, s), (s, t)] {
+                put(u0 + r - du, v0 + r - dv, C_FENCE);
+                put(u1 - r + du, v0 + r - dv, C_FENCE);
+            }
+        }
+    }
+}
+/// How round an animal farm's pen's far corners are, and how wide the lane
+/// kept clear beside it.
+pub const PEN_CORNER: f32 = 10.0;
+pub const PEN_LANE: f32 = 6.0;
 /// The shepherd's round: hay from the fold to the rack inside the pen's
 /// gate, a sheep tended out in the pen, water from the trough.
 pub const SHEEP_SPOTS: [Spot; 3] = [
     spot((-5.5, -15.0), (-3.5, -17.5), Labour::Pitch),
-    spot((-9.0, -26.0), (-11.5, -26.0), Labour::Groom),
+    spot((-6.0, -26.0), (-3.5, -26.0), Labour::Groom),
     spot((5.5, 10.0), (5.5, 7.5), Labour::Fetch),
 ];
 /// A weaver's cottage, and the lean-to at its side where the loom stands.
@@ -856,7 +928,7 @@ impl Kind {
 
     /// Keeps ground clear beyond its footprint (`Pose::owns`).
     pub fn keeps_ground(self) -> bool {
-        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::TradingPost)
+        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::TradingPost | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Graveyard)
     }
 
     /// How many travellers an inn lodges a night.
@@ -1201,7 +1273,7 @@ impl Kind {
                 if cargo == super::npc::Cargo::Carts as usize { slots.0 } else { slots.1 }
             }
             // (Its whole room, when it holds nothing else: `holds`.)
-            Kind::Warehouse | Kind::Storehouse => self.holds().unwrap_or(0),
+            Kind::Warehouse | Kind::Storehouse if barn_takes(cargo) => self.holds().unwrap_or(0),
             Kind::StorageYard | Kind::SmallYard if yard_takes(cargo) => self.holds().unwrap_or(0),
             // What the trader deals in, and nothing else.
             Kind::TradingPost if TRADE_SELLS.iter().chain(&TRADE_BUYS).any(|&c| c as usize == cargo) => TRADE_YARD,
@@ -1351,14 +1423,14 @@ impl Pose {
             // Round the last barrels to the tannery's floor.
             (Kind::Tannery, _) => &[(24.0, 21.0)],
             (Kind::Smithy, 1) => &[(24.0, 9.5)],
-            // Out before the door, round the stable's side and behind it to
-            // the gate in the pen's fence, and in.
-            (Kind::Stable, _) => &[(0.0, 13.0), (-14.5, 13.0), (-14.5, -9.5), (0.0, -9.5), (0.0, -14.0)],
-            // Round the shed's side to the pen's gate, and in past a sheep
-            // farm's hay rack. (Clear of its trough before the shed, which
-            // ends at v 10; the rack ends at u -2. A pig farm's spots are
-            // in sight of each other without the last leg.)
-            (Kind::SheepFarm | Kind::PigFarm, _) => &[(0.0, 11.5), (-12.5, 11.5), (-12.5, -8.5), (0.0, -8.5), (0.0, -12.0), (1.0, -21.0)],
+            // Out before the door, down the lane along the stable's side to
+            // the gate in the pen's side, and in.
+            (Kind::Stable, _) => &[(0.0, 13.0), (-16.0, 13.0), (-16.0, -15.0), (-8.0, -15.0)],
+            // Down the lane along the shed's side to the pen's gate, and in
+            // past a sheep farm's hay rack. (Clear of the trough before the
+            // shed, which ends at v 10; the rack ends at u -2. A pig farm's
+            // spots are in sight of each other without the last legs.)
+            (Kind::SheepFarm | Kind::PigFarm, _) => &[(0.0, 11.5), (-14.0, 11.5), (-14.0, -13.5), (-7.0, -13.5), (0.0, -14.0), (1.0, -21.0)],
             _ => &[],
         }
     }
@@ -1488,7 +1560,10 @@ impl Pose {
     /// The ground a building keeps for itself beyond its footprint, that
     /// nothing else may be built on (since 2026-11-20, the owner's): a
     /// tavern's drinking yard, its tables and benches; a trading post's ring
-    /// before it, room for the largest caravan to camp (`post_ring`).
+    /// before it, room for the largest caravan to camp (`post_ring`); an
+    /// animal farm's pen and the lane to its gate, and a graveyard's fenced
+    /// ground, from the day they are marked out (since 2026-11-22, the
+    /// owner's: their fences go up only when they are finished).
     pub fn owns(&self, px: f32, py: f32) -> bool {
         let (u, v) = self.local(px, py);
         let front = self.front();
@@ -1498,6 +1573,11 @@ impl Pose {
             Kind::TradingPost => {
                 let (cx, cy) = self.post_ring();
                 (px - cx).hypot(py - cy) <= POST_FENCE
+            }
+            Kind::SheepFarm | Kind::PigFarm | Kind::Stable => self.pen_box().is_some_and(|p| p.holds(u, v, 0.5) || p.lane(u, v)),
+            Kind::Graveyard => {
+                let (du, dv) = (u - GRAVE_PEN.0, v - GRAVE_PEN.1);
+                du * du + dv * dv <= (GRAVE_PEN_RADIUS + 1.0) * (GRAVE_PEN_RADIUS + 1.0)
             }
             _ => false,
         }
@@ -1515,9 +1595,18 @@ impl Pose {
     }
 
     /// How far from its middle a building's ground reaches: its footprint,
-    /// or for a trading post, the far side of its fence.
+    /// or for a trading post, the far side of its fence; for an animal farm
+    /// or a graveyard, its pen's.
     pub fn reach_all(&self) -> f32 {
-        if self.kind == Kind::TradingPost { self.front() + 3.0 + POST_RING + POST_FENCE } else { self.radius() }
+        if let Some(p) = self.pen_box() {
+            let far = |u: f32| (u * u + p.v.0 * p.v.0).sqrt();
+            return self.radius().max(far(p.u.0 - PEN_LANE)).max(far(p.u.1)) + 1.0;
+        }
+        match self.kind {
+            Kind::TradingPost => self.front() + 3.0 + POST_RING + POST_FENCE,
+            Kind::Graveyard => -GRAVE_PEN.1 + GRAVE_PEN_RADIUS + 1.0,
+            _ => self.radius(),
+        }
     }
 
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
@@ -2534,12 +2623,17 @@ impl Pose {
         let mut wet = false;
         // (Walls, moats and gatehouses are checked along their lines, `wall.rs`.)
         let fort = self.kind.laid();
-        // Whoever else keeps ground clear before it (`owns`): a tavern, an
-        // alehouse, a trading post - the few there are, picked out once.
-        // (The trader's own tents and fire go up in a post's ring.)
+        // Whoever else keeps ground clear (`owns`): a tavern, an alehouse, a
+        // trading post, an animal farm, a graveyard - those near enough,
+        // picked out once. (The trader's own tents and fire go up in a
+        // post's ring.)
         let free = matches!(self.kind, Kind::Tent | Kind::CampFire);
-        let other = |p: &Pose| !(p.x == self.x && p.y == self.y && p.kind == self.kind);
-        let keepers: Vec<&Pose> = if free || plain { Vec::new() } else { buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind.keeps_ground() && other(p)).collect() };
+        let other = |p: &Pose| !(p.x == self.x && p.y == self.y && p.kind == self.kind) && !(free && p.kind == Kind::TradingPost);
+        let near = |p: &Pose| {
+            let d = p.reach_all() + self.reach_all() + 2.0;
+            (p.x - self.x).abs() <= d && (p.y - self.y).abs() <= d
+        };
+        let keepers: Vec<&Pose> = buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind.keeps_ground() && other(p) && near(p)).collect();
         self.pixels(0.0, |x, y, u, v| {
             // (A footprint reaching off the map, however near its middle is.)
             if !world.inside(x, y) {
@@ -2554,9 +2648,9 @@ impl Pose {
             let pier = dock && self.parts()[1..3].iter().any(|p| p.holds(u, v, 0.0)) && !self.parts()[0].holds(u, v, 0.0);
             // (A tower may be set on a wall: the wall under it is cut away.)
             let ours = fort && (is_wall(world.cover[i]) || world.cover[i] == M_MOAT) || self.kind == Kind::Tower && is_wall(world.cover[i]) && world.cover[i] != M_GATE;
-            // (Not on what a tavern or a trading post keeps.)
+            // (Not on ground another keeps, `owns`.)
             let kept = if plain {
-                !free && buildings.iter().flatten().any(|b| b.pose.owns(x as f32 + 0.5, y as f32 + 0.5) && other(&b.pose))
+                buildings.iter().flatten().any(|b| b.pose.owns(x as f32 + 0.5, y as f32 + 0.5) && other(&b.pose))
             } else {
                 keepers.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5))
             };
@@ -2589,18 +2683,25 @@ impl Pose {
                 reason = Some("NO WET AREA HERE TO DRAIN");
             }
         }
-        // A tavern's yard, a trading post's ring: clear of anything built.
-        if reason.is_none() && matches!(self.kind, Kind::Tavern | Kind::Alehouse | Kind::TradingPost) {
+        // A tavern's yard, a trading post's ring, an animal farm's pen and
+        // lane, a graveyard's ground: clear of anything built, and of the
+        // ground any other keeps (no pen on another, the owner's, 2026-11-22).
+        if reason.is_none() && self.kind.keeps_ground() {
             let r = self.reach_all().max(40.0) as i32 + 2;
             'look: for dy in (-r..=r).step_by(2) {
                 for dx in (-r..=r).step_by(2) {
                     let (x, y) = (self.x as i32 + dx, self.y as i32 + dy);
-                    if !world.inside(x, y) || !self.owns(x as f32 + 0.5, y as f32 + 0.5) || self.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    if !world.inside(x, y) || !self.owns(px, py) || self.contains(px, py, 0.0) {
                         continue;
                     }
                     let c = world.cover[world.idx(x as usize, y as usize)];
                     if c >= C_BUILDING || is_bridge(c) {
                         reason = Some("ITS GROUND IS NOT CLEAR");
+                        break 'look;
+                    }
+                    if keepers.iter().any(|p| p.owns(px, py)) {
+                        reason = Some("THAT GROUND IS KEPT CLEAR");
                         break 'look;
                     }
                 }
@@ -3035,7 +3136,7 @@ impl Pose {
                 // The pen behind the sty, fenced, its ground trodden to mud,
                 // a trough inside the gate.
                 let (pu, pv) = SHEEP_PEN;
-                gated_ring(SHEEP_PEN, SHEEP_PEN_RADIUS, 128, &mut put);
+                SHEEP_PEN_BOX.fence(&mut put);
                 for du in 0..6 {
                     put(pu - 3.0 + du as f32, pv + 13.0, M_FRAME);
                     put(pu - 3.0 + du as f32, pv + 14.0, if (1..5).contains(&du) { M_SILO + 1 } else { M_FRAME });
@@ -3045,7 +3146,7 @@ impl Pose {
                 // The pen behind the shed, fenced, a hay rack inside the gate;
                 // a trough before the shed.
                 let (pu, pv) = SHEEP_PEN;
-                gated_ring(SHEEP_PEN, SHEEP_PEN_RADIUS, 128, &mut put);
+                SHEEP_PEN_BOX.fence(&mut put);
                 for du in 0..4 {
                     put(pu - 6.0 + du as f32, pv + 13.0, M_HAY);
                     put(pu - 6.0 + du as f32, pv + 14.0, M_FRAME);
@@ -3059,9 +3160,9 @@ impl Pose {
             }
             Kind::Stable => {
                 // The pen behind the stable, fenced, with hay set out in it.
-                // (A gate in it toward the stable.)
+                // (A gate in its side by the stable.)
                 let (pu, pv) = STABLE_PEN;
-                gated_ring(STABLE_PEN, STABLE_PEN_RADIUS, 144, &mut put);
+                STABLE_PEN_BOX.fence(&mut put);
                 for &(bu, bv) in &BALES {
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
                         put(pu + bu + du, pv + bv + dv, M_HAY);
@@ -3257,31 +3358,54 @@ impl Pose {
     }
 
     /// An animal farm's fenced pen - a horse farm's, a sheep farm's, a pig
-    /// farm's - in the world: its middle and radius.
-    pub fn pen(&self) -> Option<((f32, f32), f32)> {
-        let (at, r) = match self.kind {
-            Kind::Stable => (STABLE_PEN, STABLE_PEN_RADIUS),
-            Kind::SheepFarm | Kind::PigFarm => (SHEEP_PEN, SHEEP_PEN_RADIUS),
-            _ => return None,
-        };
-        Some((self.world(at.0, at.1), r))
+    /// farm's - in its own terms.
+    pub fn pen_box(&self) -> Option<&'static PenBox> {
+        match self.kind {
+            Kind::Stable => Some(&STABLE_PEN_BOX),
+            Kind::SheepFarm | Kind::PigFarm => Some(&SHEEP_PEN_BOX),
+            _ => None,
+        }
+    }
+
+    /// How far (px, py) is from an animal farm's ground - its pen, the lane
+    /// to the gate and the farm itself, taken as one box: 0 within it. None
+    /// for any other building.
+    pub fn pen_gap(&self, px: f32, py: f32) -> Option<f32> {
+        let p = self.pen_box()?;
+        let (u, v) = self.local(px, py);
+        let du = (p.u.0 - PEN_LANE - u).max(u - p.u.1).max(0.0);
+        let dv = (p.v.0 - v).max(v - p.lane_to).max(0.0);
+        Some((du * du + dv * dv).sqrt())
+    }
+
+    /// A spot in an animal farm's pen, in its own terms, picked by `h`: `m`
+    /// clear of its fence and of the buildings' backs (as deep into it as a
+    /// horse farm's barn). For the animals to stand at.
+    pub fn pen_spot(&self, h: u32, m: f32) -> (f32, f32) {
+        let p = self.pen_box().unwrap_or(&SHEEP_PEN_BOX);
+        let (fu, fv) = ((h & 1023) as f32 / 1023.0, ((h >> 10) & 1023) as f32 / 1023.0);
+        let (near, far) = (p.v.1 - 6.0 - m, p.v.0 + m);
+        let u = p.u.0 + m + fu * (p.u.1 - p.u.0 - 2.0 * m);
+        let v = far + fv * (near - far);
+        // (In a rounded corner: the same way along from the near side.)
+        if p.holds(u, v, -m) { (u, v) } else { (u, near - fv * (near - far)) }
     }
 
     /// Is the pen its horses stand in - a horse farm's, or a mine's beside the
     /// horse gin - at least PEN_GRASS grass, for them to graze in spring and
     /// summer? None if the building has no pen.
     pub fn pen_grass(&self, world: &World) -> Option<bool> {
-        let (centre, radius, rect) = match self.kind {
-            Kind::Stable => (STABLE_PEN, STABLE_PEN_RADIUS, None),
-            Kind::SheepFarm | Kind::PigFarm => (SHEEP_PEN, SHEEP_PEN_RADIUS, None),
-            k if k.quarries().is_some() => ((0.0, 0.0), 0.0, Some(((GIN.0 - 5.0, GIN.0 + 5.0), (GIN.1 + 13.0, GIN.1 + 19.0)))),
+        let pen = self.pen_box();
+        let ((u0, u1), (v0, v1)) = match (pen, self.kind.quarries()) {
+            (Some(p), _) => (p.u, p.v),
+            (None, Some(_)) => ((GIN.0 - 5.0, GIN.0 + 5.0), (GIN.1 + 13.0, GIN.1 + 19.0)),
             _ => return None,
         };
-        let ((u0, u1), (v0, v1)) = rect.unwrap_or(((centre.0 - radius, centre.0 + radius), (centre.1 - radius, centre.1 + radius)));
         let (mut grass, mut all) = (0, 0);
         for v in (v0 as i32..=v1 as i32).step_by(2) {
             for u in (u0 as i32..=u1 as i32).step_by(2) {
-                if rect.is_none() && (u as f32 - centre.0).hypot(v as f32 - centre.1) > radius {
+                // (Inside the fence, not under the farm's buildings.)
+                if pen.is_some_and(|p| !p.holds(u as f32, v as f32, -1.0) || self.parts().iter().any(|q| q.holds(u as f32, v as f32, 0.0))) {
                     continue;
                 }
                 let (x, y) = self.world(u as f32, v as f32);
@@ -3295,16 +3419,10 @@ impl Pose {
     /// A tree standing where a mine's horse gin and pen, or a horse farm's
     /// pen, are to be: the ground its people clear before anything else.
     pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
-        let ((u0, u1), (v0, v1), round) = match self.kind {
-            Kind::Stable => {
-                let (pu, pv) = STABLE_PEN;
-                ((pu - STABLE_PEN_RADIUS, pu + STABLE_PEN_RADIUS), (pv - STABLE_PEN_RADIUS, pv + STABLE_PEN_RADIUS), true)
-            }
-            Kind::SheepFarm | Kind::PigFarm => {
-                let (pu, pv) = SHEEP_PEN;
-                ((pu - SHEEP_PEN_RADIUS, pu + SHEEP_PEN_RADIUS), (pv - SHEEP_PEN_RADIUS, pv + SHEEP_PEN_RADIUS), true)
-            }
-            Kind::Graveyard => {
+        let pen = self.pen_box();
+        let ((u0, u1), (v0, v1), round) = match (pen, self.kind) {
+            (Some(p), _) => (p.u, p.v, false),
+            (None, Kind::Graveyard) => {
                 let (pu, pv) = GRAVE_PEN;
                 ((pu - GRAVE_PEN_RADIUS, pu + GRAVE_PEN_RADIUS), (pv - GRAVE_PEN_RADIUS, pv + GRAVE_PEN_RADIUS), true)
             }
@@ -3312,12 +3430,7 @@ impl Pose {
         };
         for v in v0 as i32..=v1 as i32 {
             for u in u0 as i32..=u1 as i32 {
-                let (pen, radius) = match self.kind {
-                    Kind::Graveyard => (GRAVE_PEN, GRAVE_PEN_RADIUS),
-                    Kind::SheepFarm | Kind::PigFarm => (SHEEP_PEN, SHEEP_PEN_RADIUS),
-                    _ => (STABLE_PEN, STABLE_PEN_RADIUS),
-                };
-                if round && (u as f32 - pen.0).hypot(v as f32 - pen.1) > radius {
+                if round && (u as f32 - GRAVE_PEN.0).hypot(v as f32 - GRAVE_PEN.1) > GRAVE_PEN_RADIUS || pen.is_some_and(|p| !p.holds(u as f32, v as f32, 0.0)) {
                     continue;
                 }
                 let (x, y) = self.world(u as f32, v as f32);

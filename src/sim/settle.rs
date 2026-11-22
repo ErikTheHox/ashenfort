@@ -216,8 +216,9 @@ impl Game {
             return;
         }
         // Foresters and charcoal kilns far off get a storage yard beside
-        // them - one does for all that it brings within reach; anything else
-        // far off, a small barn. (Only a mine's own yard is a small one.)
+        // them - one does for all that it brings within reach; those who
+        // bring in food far off, a small barn; whoever makes anything else, a
+        // small yard (a barn keeps only food since 2026-11-22).
         let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
         if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (30.0, 70.0)) {
@@ -225,8 +226,14 @@ impl Game {
         }
         // (A drain mill's crew is there for a while only: it gets neither a
         // barn nor a house beside it.)
-        let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && !matches!(b.kind(), Kind::Market | Kind::DrainMill) && !bulk(b)).map(at).filter(far_off).collect();
+        let food = |b: &&Building| matches!(b.kind(), Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::PigFarm | Kind::HayCutter);
+        let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(food).map(at).filter(far_off).collect();
         if afford(Kind::Storehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(Kind::Storehouse, &remote, &stores) {
+            return;
+        }
+        let makes = |b: &&Building| !bulk(b) && !food(b) && !super::haul::trades(b).1.is_empty();
+        let remote_made: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(makes).map(at).filter(far_off).collect();
+        if afford(Kind::SmallYard) && yards_coming == 0 && !remote_made.is_empty() && self.found_warehouse(Kind::SmallYard, &remote_made, &stores) {
             return;
         }
         // A workplace out beyond the town gets a house beside it for its
