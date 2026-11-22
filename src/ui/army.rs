@@ -375,7 +375,7 @@ impl Session {
         let mut horses = 0;
         for s in self.game.soldiers.iter().filter(|s| c.members.contains(&s.id)) {
             for &(cargo, n) in kit(s.arm) {
-                if cargo != Cargo::Swords || s.arm != crate::sim::war::Arm::Raider || s.sword {
+                if (cargo != Cargo::Swords || s.arm != crate::sim::war::Arm::Raider || s.sword) && !s.kit_due.contains(&cargo) {
                     add(cargo, n);
                 }
             }

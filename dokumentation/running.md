@@ -439,6 +439,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 204. An alehouse goes where the lived-in houses with no inn stand thickest: among eight houses, not by three far off; and with another inn's site among the first houses (theirs not yet counted as served), by the other eight, at least ALEHOUSE_SPACING from it (`an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns`).
 205. A tower and a ballista (on a tower's structure: the same footprint) go onto a wall still to be built as onto one that stands - the trench under them cut away, the wall knowing them - and never onto a moat being dug (`a_tower_and_a_ballista_go_onto_a_wall_not_yet_built`).
 206. A hauler goes by the most industry, away from other haulers: by four workshops rather than two, the second by the other two and 250 px from the first at least, and a third not founded where every spot is nearer.
+207. Recruits fetch their own kit: spears from an armory and a shield straight off the weaponsmith's shelf, only as many enlisted as there is kit for; one whose shield is gone everywhere gives up, hands in the spear at the garrison and is a villager again, the company's place open (`recruits_fetch_their_kit_from_stores_and_smiths`).
 
 ## Measured performance
 

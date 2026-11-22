@@ -74,6 +74,9 @@ pub enum Duty {
     Line,
     /// Out of arrows: off to the store `Soldier::store` for more.
     Refill,
+    /// A recruit off to `Soldier::store`, a store or a smith's, for the
+    /// first piece of kit still due (`Soldier::kit_due`).
+    ToKit,
     /// In camp for the night, asleep in a tent (`sim::camp`).
     Asleep,
 }
@@ -262,6 +265,11 @@ pub struct Soldier {
     pub stay: Option<u32>,
     /// Just enlisted: on the way to the garrison for their arrows and armour.
     pub recruit: bool,
+    /// The kit a recruit has still to fetch, one piece each, from any store
+    /// or the smith who made it, before going to the garrison (the owner,
+    /// 2026-11-22). What a soldier holds is their kit less these.
+    #[serde(default)]
+    pub kit_due: Vec<Cargo>,
     /// A rider's horse had its feed today (else it goes at a walk).
     pub horse_fed: bool,
     /// A raider's sword: raiders ride out with a bow, and are issued a
@@ -306,6 +314,7 @@ impl Soldier {
             merc: false,
             stay: None,
             recruit: true,
+            kit_due: Vec::new(),
             horse_fed: true,
             sword: false,
             up: None,
@@ -497,9 +506,12 @@ impl Game {
     }
 
     /// Every LEVY_TICKS each garrison with a company short of recruits
-    /// enlists one grown villager, while its kit is in its own store. Those who can be
-    /// spared go first - the jobless - then those in the trades last in the
-    /// work order. The recruit walks to the garrison, where the kit is.
+    /// enlists one grown villager, while its kit lies somewhere in the town
+    /// not already claimed by another recruit (`kit_sources`), and its own
+    /// store has their arrows. Those who can be spared go first - the
+    /// jobless - then those in the trades last in the work order. The
+    /// recruit fetches the kit piece by piece (`fetch_kit`), then walks to
+    /// the garrison for arrows and armour.
     pub(super) fn recruit(&mut self) {
         let day = self.clock.day();
         for g in 0..self.buildings.len() {
@@ -518,14 +530,10 @@ impl Game {
             let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
             // A rider needs a horse, standing at the stable.
             let horse = !arm.mounted() || b.horses > 0;
-            if gear.iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || !horse {
+            if !quiver || !horse || gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c)) {
                 continue;
             }
             let Some(i) = self.recruit_from(day) else { continue };
-            for &(c, n) in gear {
-                let got = self.take(g as u16, c, n);
-                self.tally(c, 0, got);
-            }
             let sword = arm == Arm::Raider && self.take(g as u16, Cargo::Swords, 1) == 1;
             if sword {
                 self.tally(Cargo::Swords, 0, 1);
@@ -540,7 +548,9 @@ impl Game {
             let company = self.companies[k].id;
             let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm, company);
             (s.born, s.dies, s.sword) = (n.born, n.dies, sword);
-            self.route_soldier(&mut s, g as u16);
+            s.kit_due = gear.iter().flat_map(|&(c, n)| std::iter::repeat_n(c, n as usize)).collect();
+            // (Found at the levy just now, so a source is there.)
+            self.fetch_kit(&mut s);
             if let Some(b) = self.buildings[g].as_mut() {
                 b.residents += 1;
             }
@@ -570,6 +580,83 @@ impl Game {
         (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).map(|i| (spare(&self.npcs[i]), self.npcs[i].id, i)).max().map(|(.., i)| i)
     }
 
+    /// Where a recruit of garrison `g` can take a piece of kit, and how
+    /// much lies there: any store but another garrison's, or the shelf of
+    /// the weaponsmith or arrowsmith that made it (the owner, 2026-11-22).
+    fn kit_sources(&self, c: Cargo, g: u16) -> impl Iterator<Item = (u16, u32)> + '_ {
+        self.buildings.iter().enumerate().filter_map(move |(i, b)| {
+            let (b, i) = (b.as_ref()?, i as u16);
+            let have = if self.keeps_stock(i) && (!is_garrison(b.kind()) || i == g) {
+                b.goods[c as usize]
+            } else if b.built && matches!(b.kind(), Kind::Weaponsmith | Kind::Arrowsmith) && npc::output_of(b) == Some(c) {
+                b.stored as u32
+            } else {
+                0
+            };
+            (have > 0).then_some((i, have))
+        })
+    }
+
+    /// How much of a good recruits on their way have yet to fetch.
+    fn kit_claimed(&self, c: Cargo) -> u32 {
+        self.soldiers.iter().map(|s| s.kit_due.iter().filter(|&&k| k == c).count() as u32).sum()
+    }
+
+    /// Sends a recruit to the nearest place with the next piece of kit due;
+    /// with none due, to the garrison. False when none is to be had: they
+    /// give up (`give_up`).
+    fn fetch_kit(&mut self, s: &mut Soldier) -> bool {
+        let Some(&c) = s.kit_due.first() else {
+            let g = s.garrison;
+            self.route_soldier(s, g);
+            return true;
+        };
+        let near = |b: u16| self.buildings[b as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - s.x).hypot(b.pose.y - s.y));
+        let Some(at) = self.kit_sources(c, s.garrison).map(|(i, _)| i).min_by(|&a, &b| near(a).total_cmp(&near(b))) else { return false };
+        let Some(door) = self.buildings[at as usize].as_ref().map(|b| b.door_px()) else { return false };
+        let mut path = std::mem::take(&mut s.path);
+        let routed = self.fields.get(at as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));
+        if !routed {
+            path.clear();
+            path.push(door);
+        }
+        (s.path, s.next, s.duty, s.store) = (path, 0, Duty::ToKit, at);
+        true
+    }
+
+    /// Takes one of a good for a recruit's kit at building `at`: from a
+    /// store's stock, or a smith's shelf.
+    fn take_kit(&mut self, at: u16, c: Cargo) -> bool {
+        let got = if self.keeps_stock(at) {
+            self.take(at, c, 1) == 1
+        } else {
+            match self.buildings.get_mut(at as usize).and_then(|b| b.as_mut()).filter(|b| npc::output_of(b) == Some(c) && b.stored > 0) {
+                Some(b) => {
+                    b.stored -= 1;
+                    true
+                }
+                None => false,
+            }
+        };
+        if got {
+            self.tally(c, 0, 1);
+        }
+        got
+    }
+
+    /// A recruit who can find no more of their kit gives up: out of the
+    /// company, whose place opens again, and home to the garrison to hand
+    /// in what they fetched and be a villager again (`dismiss`).
+    fn give_up(&mut self, s: &mut Soldier) {
+        if let Some(c) = self.companies.iter_mut().find(|c| c.id == s.company) {
+            c.members.retain(|&m| m != s.id);
+            c.filling = true;
+        }
+        s.company = NO_COMPANY;
+        let g = s.garrison;
+        self.route_soldier(s, g);
+    }
+
     /// Grown villagers who could be spared for a company: those without work
     /// (a logistics center's temps among them).
     pub fn reserves(&self) -> usize {
@@ -591,7 +678,8 @@ impl Game {
         // All their gear is handed in (owner, 2026-11-21): the kit (a raider's
         // sword only if issued one), the armour worn, and the arrows left in
         // the quiver, by the sheaf.
-        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| c != Cargo::Swords || s.arm != Arm::Raider || s.sword).collect();
+        // (Less what a recruit had still to fetch.)
+        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| (c != Cargo::Swords || s.arm != Arm::Raider || s.sword) && !s.kit_due.contains(&c)).collect();
         match s.armour {
             1 => gear.push((Cargo::LeatherArmour, 1)),
             2 => gear.push((Cargo::Mail, 1)),
@@ -1024,6 +1112,8 @@ impl Game {
                     if s.duty == Duty::ToGarrison {
                         let g = s.garrison;
                         self.route_soldier(s, g);
+                    } else if s.duty == Duty::ToKit && !self.fetch_kit(s) {
+                        self.give_up(s);
                     }
                 }
             }
@@ -1036,8 +1126,11 @@ impl Game {
                             continue;
                         }
                         (s.duty, s.recruit) = (Duty::Garrison, false);
-                        self.fill_quiver(s, s.garrison);
-                        self.don_armour(s);
+                        // (One who gave up is only handing in.)
+                        if s.company != NO_COMPANY {
+                            self.fill_quiver(s, s.garrison);
+                            self.don_armour(s);
+                        }
                     }
                 }
                 Duty::Garrison => {
@@ -1083,6 +1176,27 @@ impl Game {
                 Duty::Asleep => {
                     if self.wakes(s) {
                         s.duty = Duty::Line;
+                    }
+                }
+                // A recruit fetching their kit: at the door, one piece taken,
+                // then on to the next place or the garrison; nothing there
+                // (or the company disbanded), another place or give up.
+                Duty::ToKit => {
+                    if self.company(s.company).is_none() {
+                        let g = s.garrison;
+                        self.route_soldier(s, g);
+                        continue;
+                    }
+                    let door = self.buildings.get(s.store as usize).and_then(|b| b.as_ref()).map(|b| b.door_px());
+                    if let Some(door) = door.filter(|d| (d.0 - s.x).hypot(d.1 - s.y) >= 4.0) {
+                        self.go_to(s, door);
+                        continue;
+                    }
+                    if door.is_some() && self.take_kit(s.store, s.kit_due[0]) {
+                        s.kit_due.remove(0);
+                    }
+                    if !self.fetch_kit(s) {
+                        self.give_up(s);
                     }
                 }
                 Duty::Refill => {

@@ -1548,7 +1548,9 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let fighting = s.fought < 16;
             // At a ballista: winding its windlass while it has an aim, no bow.
             let ballista = game.ballista_at(s.x, s.y);
-            let kit = if ballista.is_some() { Kit::None } else { kit };
+            // (Nor a weapon in hand till a recruit has fetched it.)
+            let unarmed = s.kit_due.iter().any(|c| matches!(c, crate::sim::npc::Cargo::Swords | crate::sim::npc::Cargo::Spears | crate::sim::npc::Cargo::Bows));
+            let kit = if ballista.is_some() || unarmed { Kit::None } else { kit };
             let act = if let Some(b) = ballista {
                 if game.ballista_aim(b).is_some() { Act::Crank } else { Act::Stand }
             } else if fighting || s.drilling {

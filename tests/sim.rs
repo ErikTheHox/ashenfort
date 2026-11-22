@@ -2128,6 +2128,62 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     assert_eq!(held(&game, Cargo::Spears), 20, "their spears back in the garrison");
 }
 
+/// Recruits fetch their own weapons (the owner, 2026-11-22): from any
+/// store, or straight off the smith's shelf, then go to the garrison. A
+/// garrison enlists only as many as there is kit for; one who finds no more
+/// of it gives up, hands in what they fetched, and is a villager again.
+#[test]
+fn recruits_fetch_their_kit_from_stores_and_smiths() {
+    use final_defense::sim::war::Duty;
+    let mut game = bare_game(33);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let barn = game.place_built(pose(Kind::Armory, 120.0, 300.0, 0.0, 1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 400.0, 300.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.put(barn, Cargo::Spears, 2);
+    let shelf = |game: &mut Game, n: u8| {
+        let b = game.buildings[smith as usize].as_mut().unwrap();
+        (b.making, b.stored) = (Cargo::Shields, n);
+    };
+    shelf(&mut game, 2);
+    game.apply(Command::Hire(g, 3)).unwrap();
+    let mut at_smith = false;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        at_smith |= game.soldiers.iter().any(|s| s.duty == Duty::ToKit && s.store == smith);
+    }
+    assert_eq!(game.soldiers.len(), 2, "kit for two: two enlist");
+    assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty() && !s.recruit), "both fetched spear and shield and reached the garrison");
+    assert!(at_smith, "a shield is taken straight from the weaponsmith");
+    assert_eq!(game.stock(Cargo::Spears), 0, "the armory's spears taken");
+    // A third: a spear, but the shield gone before they get it.
+    game.put(barn, Cargo::Spears, 1);
+    shelf(&mut game, 1);
+    let mut gave_up = None;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        if let Some(s) = game.soldiers.iter().find(|s| s.kit_due == [Cargo::Shields]) {
+            gave_up = Some(s.id);
+            // (Wherever it is: on the shelf, or carried on to a store.)
+            shelf(&mut game, 0);
+            game.set_stock(Cargo::Shields, 0);
+        }
+        if gave_up.is_some() && game.soldiers.len() == 2 {
+            break;
+        }
+    }
+    assert!(gave_up.is_some() && game.soldiers.len() == 2, "with no shield anywhere, the third gives up");
+    assert!(game.npcs.iter().any(|n| Some(n.id) == gave_up), "and is a villager again");
+    assert_eq!(game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Spears as usize], 1, "their spear handed in at the garrison");
+    assert!(game.companies[0].filling && game.companies[0].members.len() == 2, "the company's place open again");
+}
+
 /// A company drawn out in a line with the right button (`Command::Form`)
 /// marches there, stands as many across as the line was long, and faces the
 /// way it was drawn - not the way it came.
