@@ -50,10 +50,19 @@ other castle-building games; the rules are our own.
   every 120 ticks:
   - those who can be spared go first: grown villagers without work, never a hall guard; then
     those in the trades last in the work order;
-  - each recruit takes their kit from the garrison's own store (spear and shield, sword and
-    shield, or bow and a quiver of arrows) - soldiers cost no gold (since 2026-11-19); if they are short, the company fills as people and kit come free. The recruit
-    leaves their job and home, walks to the garrison for their arrows and armour, and from there
-    joins the company.
+  - each recruit fetches their own kit (spear and shield, sword and shield, a bow; a raider
+    the bow) - since 2026-11-22, the owner: "Soldiers can pick up their own weapons from any
+    storage, and then run to the garrison". A garrison enlists one only while every piece lies
+    somewhere in the town not already claimed by a recruit on the way: in any store but another
+    garrison (the armory, its own store, the hall), or on the shelf of the weaponsmith or
+    arrowsmith that made it. The recruit leaves their job and home and goes for each piece in
+    turn to the nearest place that has it (`Duty::ToKit`); someone else got there first, they
+    try the next nearest. With none left anywhere they give up: out of the company, whose place
+    opens again, back to the garrison to hand in what they fetched, and a villager again. They
+    carry no weapon until they have it. Soldiers cost no gold (since 2026-11-19); if people or
+    kit are short, the company fills as they come free.
+  - kit in hand, the recruit walks to the garrison for their arrows (a bowman needs a quiver's
+    worth in its store to be enlisted) and armour, and from there joins the company.
   - A company that loses soldiers is not filled again by itself: the player rehires it (`REHIRE`
     on the chamber of war), and it takes recruits till it is back to the size it was raised to.
 - **A garrison is a store** of its soldiers' kit, armour, arrows and food (20 of each piece of
@@ -205,9 +214,14 @@ other castle-building games; the rules are our own.
     Horse archers with an empty quiver ride for arrows to the kitchen tent.
   - **Getting to their place:** soldiers coming out of their garrison walk to the company by the
     way the villagers would go. A soldier whose way to their place is blocked - a house, its
-    garden, their own garrison, a wall - finds a way round it, near or far, even from a corner the
-    ways do not reach (a garden, a gap between two houses). A place in the formation that falls on
-    a building, a garden or water is taken up beside it, on open ground. Soldiers keep to the
+    garden, their own garrison, a wall, a river - finds a way round it, near or far (since
+    2026-11-22 an A* search, which finds a bridge or a gatehouse well off the straight way; before,
+    one further off than about 64 px past their place was never found, and they stood at the bank
+    for good), even from a corner the ways do not reach (a garden, a gap between two houses). A
+    place in the formation that falls on a building, a garden or water is taken up on the
+    company's own side of it, where the straight way out from the company's middle meets it: a
+    company halted on a riverbank stands along the bank, none sent round by the bridge to the far
+    side. Soldiers keep to the
     ground the villagers' ways cross: not houses, their gardens, fences, walls or water - bridges
     and gatehouses are open; one standing where a building has been put up steps off it. (Until
     2026-11-18 soldiers could be stuck for good against a house or in its kitchen garden, and

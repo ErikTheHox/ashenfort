@@ -6,7 +6,7 @@
 //! their own.
 
 use super::building::{Kind, NONE};
-use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, build_field};
+use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, Search, build_field};
 use super::npc::{Cargo, MEALS};
 use super::camp::Work;
 use super::noise::Noise;
@@ -75,6 +75,9 @@ pub enum Duty {
     /// Off to the store `Soldier::store`: out of arrows, for more; or for
     /// better kit (`Game::better_kits`).
     Refill,
+    /// A recruit off to `Soldier::store`, a store or a smith's, for the
+    /// first piece of kit still due (`Soldier::kit_due`).
+    ToKit,
     /// In camp for the night, asleep in a tent (`sim::camp`).
     Asleep,
 }
@@ -263,6 +266,11 @@ pub struct Soldier {
     pub stay: Option<u32>,
     /// Just enlisted: on the way to the garrison for their arrows and armour.
     pub recruit: bool,
+    /// The kit a recruit has still to fetch, one piece each, from any store
+    /// or the smith who made it, before going to the garrison (the owner,
+    /// 2026-11-22). What a soldier holds is their kit less these.
+    #[serde(default)]
+    pub kit_due: Vec<Cargo>,
     /// A rider's horse had its feed today (else it goes at a walk).
     pub horse_fed: bool,
     /// A raider's sword: raiders ride out with a bow, and are issued a
@@ -307,6 +315,7 @@ impl Soldier {
             merc: false,
             stay: None,
             recruit: true,
+            kit_due: Vec::new(),
             horse_fed: true,
             sword: false,
             up: None,
@@ -519,9 +528,12 @@ impl Game {
     }
 
     /// Every LEVY_TICKS each garrison with a company short of recruits
-    /// enlists one grown villager, while its kit is in its own store. Those who can be
-    /// spared go first - the jobless - then those in the trades last in the
-    /// work order. The recruit walks to the garrison, where the kit is.
+    /// enlists one grown villager, while its kit lies somewhere in the town
+    /// not already claimed by another recruit (`kit_sources`), and its own
+    /// store has their arrows. Those who can be spared go first - the
+    /// jobless - then those in the trades last in the work order. The
+    /// recruit fetches the kit piece by piece (`fetch_kit`), then walks to
+    /// the garrison for arrows and armour.
     pub(super) fn recruit(&mut self) {
         let day = self.clock.day();
         for g in 0..self.buildings.len() {
@@ -540,14 +552,10 @@ impl Game {
             let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
             // A rider needs a horse, standing at the stable.
             let horse = !arm.mounted() || b.horses > 0;
-            if gear.iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || !horse {
+            if !quiver || !horse || gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c)) {
                 continue;
             }
             let Some(i) = self.recruit_from(day) else { continue };
-            for &(c, n) in gear {
-                let got = self.take(g as u16, c, n);
-                self.tally(c, 0, got);
-            }
             let sword = arm == Arm::Raider && self.take(g as u16, Cargo::Swords, 1) == 1;
             if sword {
                 self.tally(Cargo::Swords, 0, 1);
@@ -562,7 +570,9 @@ impl Game {
             let company = self.companies[k].id;
             let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm, company);
             (s.born, s.dies, s.sword) = (n.born, n.dies, sword);
-            self.route_soldier(&mut s, g as u16);
+            s.kit_due = gear.iter().flat_map(|&(c, n)| std::iter::repeat_n(c, n as usize)).collect();
+            // (Found at the levy just now, so a source is there.)
+            self.fetch_kit(&mut s);
             if let Some(b) = self.buildings[g].as_mut() {
                 b.residents += 1;
             }
@@ -592,6 +602,83 @@ impl Game {
         (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).map(|i| (spare(&self.npcs[i]), self.npcs[i].id, i)).max().map(|(.., i)| i)
     }
 
+    /// Where a recruit of garrison `g` can take a piece of kit, and how
+    /// much lies there: any store but another garrison's, or the shelf of
+    /// the weaponsmith or arrowsmith that made it (the owner, 2026-11-22).
+    fn kit_sources(&self, c: Cargo, g: u16) -> impl Iterator<Item = (u16, u32)> + '_ {
+        self.buildings.iter().enumerate().filter_map(move |(i, b)| {
+            let (b, i) = (b.as_ref()?, i as u16);
+            let have = if self.keeps_stock(i) && (!is_garrison(b.kind()) || i == g) {
+                b.goods[c as usize]
+            } else if b.built && matches!(b.kind(), Kind::Weaponsmith | Kind::Arrowsmith) && npc::output_of(b) == Some(c) {
+                b.stored as u32
+            } else {
+                0
+            };
+            (have > 0).then_some((i, have))
+        })
+    }
+
+    /// How much of a good recruits on their way have yet to fetch.
+    fn kit_claimed(&self, c: Cargo) -> u32 {
+        self.soldiers.iter().map(|s| s.kit_due.iter().filter(|&&k| k == c).count() as u32).sum()
+    }
+
+    /// Sends a recruit to the nearest place with the next piece of kit due;
+    /// with none due, to the garrison. False when none is to be had: they
+    /// give up (`give_up`).
+    fn fetch_kit(&mut self, s: &mut Soldier) -> bool {
+        let Some(&c) = s.kit_due.first() else {
+            let g = s.garrison;
+            self.route_soldier(s, g);
+            return true;
+        };
+        let near = |b: u16| self.buildings[b as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - s.x).hypot(b.pose.y - s.y));
+        let Some(at) = self.kit_sources(c, s.garrison).map(|(i, _)| i).min_by(|&a, &b| near(a).total_cmp(&near(b))) else { return false };
+        let Some(door) = self.buildings[at as usize].as_ref().map(|b| b.door_px()) else { return false };
+        let mut path = std::mem::take(&mut s.path);
+        let routed = self.fields.get(at as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));
+        if !routed {
+            path.clear();
+            path.push(door);
+        }
+        (s.path, s.next, s.duty, s.store) = (path, 0, Duty::ToKit, at);
+        true
+    }
+
+    /// Takes one of a good for a recruit's kit at building `at`: from a
+    /// store's stock, or a smith's shelf.
+    fn take_kit(&mut self, at: u16, c: Cargo) -> bool {
+        let got = if self.keeps_stock(at) {
+            self.take(at, c, 1) == 1
+        } else {
+            match self.buildings.get_mut(at as usize).and_then(|b| b.as_mut()).filter(|b| npc::output_of(b) == Some(c) && b.stored > 0) {
+                Some(b) => {
+                    b.stored -= 1;
+                    true
+                }
+                None => false,
+            }
+        };
+        if got {
+            self.tally(c, 0, 1);
+        }
+        got
+    }
+
+    /// A recruit who can find no more of their kit gives up: out of the
+    /// company, whose place opens again, and home to the garrison to hand
+    /// in what they fetched and be a villager again (`dismiss`).
+    fn give_up(&mut self, s: &mut Soldier) {
+        if let Some(c) = self.companies.iter_mut().find(|c| c.id == s.company) {
+            c.members.retain(|&m| m != s.id);
+            c.filling = true;
+        }
+        s.company = NO_COMPANY;
+        let g = s.garrison;
+        self.route_soldier(s, g);
+    }
+
     /// Grown villagers who could be spared for a company: those without work
     /// (a logistics center's temps among them).
     pub fn reserves(&self) -> usize {
@@ -613,7 +700,8 @@ impl Game {
         // All their gear is handed in (owner, 2026-11-21): the kit (a raider's
         // sword only if issued one), the armour worn, and the arrows left in
         // the quiver, by the sheaf.
-        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| c != Cargo::Swords || s.arm != Arm::Raider || s.sword).collect();
+        // (Less what a recruit had still to fetch.)
+        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| (c != Cargo::Swords || s.arm != Arm::Raider || s.sword) && !s.kit_due.contains(&c)).collect();
         match s.armour {
             1 => gear.push((Cargo::LeatherArmour, 1)),
             2 => gear.push((Cargo::Mail, 1)),
@@ -825,7 +913,7 @@ impl Game {
         for s in soldiers.iter_mut().filter(|s| !s.merc && s.work.is_none() && s.up.is_none() && matches!(s.duty, Duty::Garrison | Duty::Line)) {
             let home = s.duty == Duty::Garrison;
             if home {
-                self.take_kit(s, s.garrison);
+                self.better_kit(s, s.garrison);
             }
             let crew = self.kind_of(s.garrison).is_some_and(crew_post);
             if home && s.drilling && !crew || self.dead_near(s.x, s.y, GUARD_REACH) {
@@ -855,7 +943,7 @@ impl Game {
 
     /// The soldier betters their kit from `store` (`kit_from`), handing in
     /// what they change it for. (A hired sword keeps to their own.)
-    fn take_kit(&mut self, s: &mut Soldier, store: u16) {
+    fn better_kit(&mut self, s: &mut Soldier, store: u16) {
         let Some(b) = self.buildings.get(store as usize).and_then(|b| b.as_ref()).filter(|b| b.built && !s.merc) else { return };
         for (c, n) in kit_from(s, |c| b.goods[c as usize]) {
             let got = self.take(store, c, n);
@@ -1087,6 +1175,8 @@ impl Game {
                     if s.duty == Duty::ToGarrison {
                         let g = s.garrison;
                         self.route_soldier(s, g);
+                    } else if s.duty == Duty::ToKit && !self.fetch_kit(s) {
+                        self.give_up(s);
                     }
                 }
             }
@@ -1099,8 +1189,11 @@ impl Game {
                             continue;
                         }
                         (s.duty, s.recruit) = (Duty::Garrison, false);
-                        self.fill_quiver(s, s.garrison);
-                        self.take_kit(s, s.garrison);
+                        // (One who gave up is only handing in.)
+                        if s.company != NO_COMPANY {
+                            self.fill_quiver(s, s.garrison);
+                            self.better_kit(s, s.garrison);
+                        }
                     }
                 }
                 Duty::Garrison => {
@@ -1148,6 +1241,27 @@ impl Game {
                         s.duty = Duty::Line;
                     }
                 }
+                // A recruit fetching their kit: at the door, one piece taken,
+                // then on to the next place or the garrison; nothing there
+                // (or the company disbanded), another place or give up.
+                Duty::ToKit => {
+                    if self.company(s.company).is_none() {
+                        let g = s.garrison;
+                        self.route_soldier(s, g);
+                        continue;
+                    }
+                    let door = self.buildings.get(s.store as usize).and_then(|b| b.as_ref()).map(|b| b.door_px());
+                    if let Some(door) = door.filter(|d| (d.0 - s.x).hypot(d.1 - s.y) >= 4.0) {
+                        self.go_to(s, door);
+                        continue;
+                    }
+                    if door.is_some() && self.take_kit(s.store, s.kit_due[0]) {
+                        s.kit_due.remove(0);
+                    }
+                    if !self.fetch_kit(s) {
+                        self.give_up(s);
+                    }
+                }
                 Duty::Refill => {
                     let Some(door) = self.buildings.get(s.store as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else {
                         s.duty = Duty::Line;
@@ -1164,7 +1278,7 @@ impl Game {
                             self.quiver_from(s, |game, c, n| game.take(store, c, n));
                         }
                         if there {
-                            self.take_kit(s, store);
+                            self.better_kit(s, store);
                         }
                         (s.duty, s.next) = (Duty::Line, 0);
                         s.path.clear();
@@ -1924,7 +2038,33 @@ impl Game {
             let in_row = (c.members.len() - front - j / row * row).min(row);
             (rows_from + (j / row) as f32 * 5.0, ((j % row) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
         };
-        self.open_ground((c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
+        self.near_side(c.anchor, (c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
+    }
+
+    /// `to`, or - the straight way there from `from`, a company's middle,
+    /// crossing water, a house, a garden fence, a cell the walking grid has
+    /// shut - the last open ground on that way before it: a place in a formation is taken up on the
+    /// company's own side, never across a river or a row of houses for its
+    /// soldier to go round to (since 2026-11-22, the owner's). From a middle
+    /// not open itself, the open ground nearest `to` (`open_ground`).
+    fn near_side(&self, from: (f32, f32), to: (f32, f32)) -> (f32, f32) {
+        let c = CELL as f32;
+        let open = |x: f32, y: f32| self.open_to_soldiers(x, y) && self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) > 0;
+        if !open(from.0, from.1) {
+            return self.open_ground(to);
+        }
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        let steps = dx.abs().max(dy.abs()).ceil().max(1.0) as u32;
+        let mut last = from;
+        for k in 1..=steps {
+            let t = k as f32 / steps as f32;
+            let p = (from.0 + dx * t, from.1 + dy * t);
+            if !open(p.0, p.1) {
+                return last;
+            }
+            last = p;
+        }
+        to
     }
 
     /// Where the soldier in `place` stands in company `k` posted on a wall,
@@ -2220,10 +2360,15 @@ impl Game {
 
     /// A step toward `at`: along the way found to it while there is one,
     /// else straight. Stuck - sliding along a house, their own garrison, a
-    /// wall - a way round is found (`detour`), near or far.
+    /// wall - a way round is found (`detour`), near or far. (Their place
+    /// moved on far from where the way leads, a new way now and then.)
     pub(super) fn go_to(&self, s: &mut Soldier, at: (f32, f32)) {
         let d = (at.0 - s.x).hypot(at.1 - s.y);
         if d > 2.0 && s.path.get(s.next).is_some() {
+            let end = s.path[s.path.len() - 1];
+            if (end.0 - at.0).hypot(end.1 - at.1) > SOLDIER_REPLAN && (self.clock.tick + s.id as u64).is_multiple_of(20) {
+                self.detour(s, at);
+            }
             walk(s, s.speed());
             return;
         }
@@ -2236,50 +2381,84 @@ impl Game {
         }
     }
 
-    /// A way for a soldier round what stands between them and `to`: the
-    /// cells of a flow field made to it, followed from where they stand - or,
-    /// standing where the field does not reach (in a garden, between two
-    /// houses), from the nearest cell it does.
+    /// A way for a soldier round what stands between them and `to`, near or
+    /// far (since 2026-11-22, the owner's: a flow field reaching only a
+    /// little past `to` left soldiers standing for good where the way round
+    /// was longer - by a bridge, a gatehouse, round a block of houses): the
+    /// cells of the cheapest way (`Nav::search`) from where they stand - or
+    /// the nearest open cell, standing in a garden or between two houses -
+    /// to `to`'s (the nearest open one to it, a spot built over), drawn
+    /// straight wherever the ground between is open, `to` itself at the end
+    /// where it is. No way, and they keep to the straight step.
     fn detour(&self, s: &mut Soldier, to: (f32, f32)) {
-        let (c, n) = (CELL as f32, self.nav.n);
-        let mut goal = ((to.0 / c).clamp(0.0, n as f32 - 1.0) as usize, (to.1 / c).clamp(0.0, n as f32 - 1.0) as usize);
-        // (A spot built over - before a camp fire pitched among houses - is
-        // made for from the nearest open cell to it: a field from a shut
-        // cell goes nowhere, and a soldier stood for ever before the fire to
-        // strike, the company unable to move off; 2026-11-21.)
-        if self.nav.cost_at(goal.0 as i32, goal.1 as i32) == 0 {
-            let (gx, gy) = (goal.0 as i32, goal.1 as i32);
-            let open = (1..=4).find_map(|r: i32| {
-                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
-                ring.filter(|&(dx, dy)| self.nav.cost_at(gx + dx, gy + dy) > 0).min_by_key(|&(dx, dy)| dx * dx + dy * dy)
-            });
-            if let Some((dx, dy)) = open {
-                goal = ((gx + dx) as usize, (gy + dy) as usize);
-            }
-        }
-        let reach = (((to.0 - s.x).hypot(to.1 - s.y) / c) as usize + 16).min(COMPANY_FIELD_CELLS);
-        let field = build_field(&self.nav.cost, n, goal, Some(reach));
-        let (mut cx, mut cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
+        let (c, n) = (CELL as f32, self.nav.n as i32);
         s.path.clear();
         s.next = 0;
-        if field.dir_at(cx, cy) == DIR_NONE {
-            let near = (1..=4).find_map(|r: i32| {
-                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
-                ring.filter(|&(dx, dy)| field.dir_at(cx + dx, cy + dy) != DIR_NONE).min_by_key(|&(dx, dy)| dx * dx + dy * dy)
-            });
-            let Some((dx, dy)) = near else { return };
-            (cx, cy) = (cx + dx, cy + dy);
-            s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
-        }
-        for _ in 0..4 * reach {
-            let d = field.dir_at(cx, cy);
-            if d == DIR_NONE || d == DIR_GOAL {
-                break;
+        let cell = |p: (f32, f32)| (((p.0 / c).floor() as i32).clamp(0, n - 1), ((p.1 / c).floor() as i32).clamp(0, n - 1));
+        let open_near = |(x, y): (i32, i32)| {
+            if self.nav.cost_at(x, y) > 0 {
+                return Some((x, y));
             }
-            let (dx, dy) = DIRS[d as usize];
-            (cx, cy) = (cx + dx, cy + dy);
-            s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
+            (1..=4).find_map(|r: i32| {
+                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
+                ring.filter(|&(dx, dy)| self.nav.cost_at(x + dx, y + dy) > 0).min_by_key(|&(dx, dy)| dx * dx + dy * dy).map(|(dx, dy)| (x + dx, y + dy))
+            })
+        };
+        let (Some(here), Some(goal)) = (open_near(cell((s.x, s.y))), open_near(cell(to))) else { return };
+        // From where they stand; failing that - in a pocket of the grid no
+        // way leads out of - from the nearest open cells round them (a
+        // pocket's search ends at once, having nowhere to look).
+        let (hx, hy) = here;
+        let mut starts = vec![here];
+        for r in 1..=3i32 {
+            let mut ring: Vec<(i32, i32)> = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]).filter(|&(dx, dy)| self.nav.cost_at(hx + dx, hy + dy) > 0).collect();
+            ring.sort_by_key(|&(dx, dy)| (dx * dx + dy * dy, dy, dx));
+            ring.dedup();
+            starts.extend(ring.into_iter().map(|(dx, dy)| (hx + dx, hy + dy)));
         }
+        let mut cells = Vec::new();
+        let mut from = None;
+        for f in starts.into_iter().take(8) {
+            match self.nav.search(f, goal, SOLDIER_SEARCH_CELLS, &mut cells) {
+                Search::Found => {
+                    from = Some(f);
+                    break;
+                }
+                // (Out of reach, not shut in: no use looking again.)
+                Search::TooFar => return,
+                Search::Nowhere => {}
+            }
+        }
+        let Some(from) = from else { return };
+        let middle = |(x, y): (i32, i32)| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0);
+        let mut way: Vec<(f32, f32)> = std::iter::once(middle(from)).chain(cells.iter().map(|&p| middle(p))).collect();
+        if self.open_to_soldiers(to.0, to.1) {
+            way.push(to);
+        }
+        // Straight on from each point to the furthest of the way's points
+        // in sight of it.
+        let mut at = (s.x, s.y);
+        let mut i = 0;
+        while i < way.len() {
+            let mut j = i;
+            while j + 1 < way.len() && self.open_line(at, way[j + 1]) {
+                j += 1;
+            }
+            s.path.push(way[j]);
+            at = way[j];
+            i = j + 1;
+        }
+    }
+
+    /// Is the straight way from `a` to `b` open to soldiers, pixel by
+    /// pixel (`a` itself not asked: one may stand where they should not)?
+    fn open_line(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let steps = dx.abs().max(dy.abs()).ceil().max(1.0) as u32;
+        (1..=steps).all(|k| {
+            let t = k as f32 / steps as f32;
+            self.open_to_soldiers(a.0 + dx * t, a.1 + dy * t)
+        })
     }
 
     /// A soldier looses an arrow from their quiver at the dead at `at`
@@ -2322,7 +2501,14 @@ impl Game {
         // houses, their gardens, fences and water. (One standing where they
         // should not, a building put up over them, steps off it.)
         let stranded = !self.open_to_soldiers(s.x, s.y);
-        let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || self.open_to_soldiers(x, y);
+        // (Nor into a cell the walking grid has shut - a few open pixels
+        // beside a house or a fence, at a river's edge - unless standing in
+        // one: in through such a gap, a soldier stood for good in a pocket
+        // no way on the grid leads out of, 2026-11-22.)
+        let c = CELL as f32;
+        let shut = |x: f32, y: f32| self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0;
+        let in_shut = shut(s.x, s.y);
+        let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || self.open_to_soldiers(x, y) && (in_shut || !shut(x, y));
         for (ox, oy) in [(mx, my), (step * dx.signum(), 0.0), (0.0, step * dy.signum())] {
             if (ox != 0.0 || oy != 0.0) && free(s.x + ox, s.y + oy) {
                 (s.x, s.y) = (s.x + ox, s.y + oy);

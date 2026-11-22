@@ -33,14 +33,13 @@ potter|small potter's workshop under wooden shingles with a potter's wheel, clay
 horse_farm|large brown horse standing in front of a wooden stable, a small fenced paddock beside it
 logistics|wooden depot with a horse-drawn cart and a hand cart loaded with crates before its wide doors
 barn|long planked storage barn with a wide door, crates and barrels stacked by the door
-small_barn|short planked storage shed with one crate and one barrel by its door
 trading_post|small wooden trading post shed with a striped red and white awning over its counter, crates, sacks and a barrel stacked before it
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
-small_yard|two stacks of wooden crates on open ground with a post at each corner
 armory|thick-walled stone armory with a tiled roof, shields and spears on a rack by its iron-bound door
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
 bridge|short wooden plank bridge with railings over a little stream
 graveyard|small graveyard with wooden grave markers inside a low stone wall, a bare dead tree
+fire_brigade|small medieval fire station: a stone cart house with a red tiled roof and wide open doors, a brass bell on a post, and a wooden hand cart carrying a large water barrel with buckets before it
 clear|shovel and pickaxe crossed over a heap of rubble and broken planks
 weaponsmith|shingled weaponsmith's workshop with a stone forge at its side, a grindstone and a rack of swords and spears
 arrowsmith|thatched workshop with a lean-to of drying racks hung with arrow shafts

@@ -644,7 +644,7 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   go - a charcoal burner is founded if no mine can be), and the smiths whose arms are under half
   their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
   villagers with a home for its places and wood (and stone) for it, with the usual founders
-  (`found_lodge`, `found_mine`, `found_at` the iron mines, `found_in_town` the rest).
+  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest).
 - **Nearer hands:** `Game::nearer_hands`, right after `new_day` at midnight: per trade (not the
   hall's watch, not a market's stall), every pair of workers at different workplaces is checked
   and swapped when both walks shrink by `SWAP_GAIN` and each workplace's field reaches the other's
@@ -791,9 +791,17 @@ from the hall toward the middle of the foresters, kilns and mines, 48 px past th
 that line (walked in 16 px steps; a 96 px gap with no house within 40 px ends the houses, so
 farmhouses beyond do not count). A market stall is only marked out where its pair fits beside
 it (`stall_beside_at`). Buildings out where their
-work is (lodges, mines, farms, docks, the graveyard, yards and small barns by far-off work, the
+work is (lodges, mines, farms, docks, the graveyard, yards and barns by far-off work, the
 smelter by its iron mine) and those among the houses (markets, taverns, wells) are placed as
-before.
+before. The workshops that work iron (`works_iron`: smithy, weaponsmith, arrowsmith, since
+2026-11-22) are an exception in `found_in_town`: while there is a smelter, built or a site, they
+are tried about the smelters, 48-120 px out, `PULL_KIN` points off a pixel from the nearest; and
+they are left out of the industry the rest is pulled toward, so a smithy out by a far smelter
+never draws the carpenter's after it. `Game::found_smelter` pairs each built iron mine with the
+nearest built coal mine within `SMELTER_COAL_NEAR` not over water from it (`over_water`; a lone
+iron mine is its own pair), tries spots 40-100 px from each iron mine and each pair's midpoint,
+and takes off `PULL_KIN` points a pixel from the further mine of the nearest pair - so midway
+between a pair, else as near the lone mine as there is room.
 
 ## Loose stones
 
@@ -860,7 +868,7 @@ to its `Building::room` of each: its kind's `Kind::store_room` (a barn what `con
 hay and barrels; a yard whatever a barn does not, `yard_takes`; the hall
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
 yard's or barn's room depends on what it already holds (since 2026-11-21): `Kind::holds` is its
-total - `YARD_HOLDS`, a small yard by its squares, `BARN_HOLDS`, a small barn a third - one to an
+total - `YARD_HOLDS` or `BARN_HOLDS` - one to an
 item, and a good's room is that less what the others take (`Building::held`); carts and horse
 carts are outside it, in `CART_SLOTS`. Its card's CAPACITY is `held` against `holds`. The squares
 are only for the eye: wood, stone, coal and ore (`YARD_BULKY`) drawn in whole squares, the rest in
@@ -1261,6 +1269,26 @@ near the fire (`route_to_line`). In place, each tick adds to the building's `que
 `QUENCH_WORK` per pixel of its radius (more for water further off) `burning` is reset, and the
 line breaks up. The charred roof pixels (`M_ASH`) stay.
 
+**The fire brigade's water cart** (`Kind::FireBrigade`, no jobs). Before any line is called,
+`call_fire_crews` tries `send_water_cart` for a fire nobody is at yet: the nearest built brigade
+within `BRIGADE_REACH` whose cart is home (`Building::cart_away`, as a mine's own cart) and not
+sent for, and for a volunteer the villager nearest its door (`fights_fires`, no cart in hand).
+The volunteer goes into `State::Fire` with the fire in `Npc::dest` and the brigade in
+`Npc::mine_cart` - no cart yet (`Npc::cart` 0) means "sent for it" - and walks to the
+brigade's door (`route_hub`). There `fight_fire` hands over the cart (`cart` 1, `cart_away`
+set, `carts_out` counted as for any own cart) and routes to `cart_stand`: `BRIGADE_STAND` clear
+of the burning building, in the one of eight directions nearest the brigade that is open
+ground. In place, each tick adds `BRIGADE_PUMP` to `quench`, and while a cart is at or coming
+to a fire (`water_cart_at`) no line is called and the water counts as beside it. The fire out,
+the villager's next `decide` takes the cart home by the rule for a workplace's own hand cart
+(`cart_back`, `park_mine_cart`); one called off before taking it has `mine_cart` cleared at
+the top of `decide`. The cart is drawn by `render::water_cart` - behind its puller in
+`carts_pass`, and parked before the cistern while `cart_away` is false. The villagers found
+brigades by `settle::found_brigade`.
+
+`has_work` is false for a burning building and `Game::work` sends its people out of it
+(`rethink`), so nothing is made there while it burns.
+
 ## What the village remembers (`sim/remember.rs`)
 
 Every death pushes a `Body` where it happened (`Game::lay_out`: old age and cold at
@@ -1384,7 +1412,7 @@ while the dead outnumber the living.
 
 **The hauler** (2026-11-20, `Kind::Logistics`, shown as HAULER): first in `TRADES`;
 `LOGISTICS_STAFF` (4) places, `LOGISTICS_TEMPS` 0, so `plan_logistics` always wants the four and
-the temp code finds no room; `settle` founds one for every `LOGISTICS_PEOPLE` (80) people. Each `Haul` carries the `amount` wanted; `claim_errand` takes, within each tier (urgent into a
+the temp code finds no room; `settle` founds one for every `LOGISTICS_PEOPLE` (80) people (`found_logistics`: the most industry jobs within LOGISTICS_GATHER, ruled out within LOGISTICS_SPACING of another hauler). Each `Haul` carries the `amount` wanted; `claim_errand` takes, within each tier (urgent into a
 workplace, then urgent, then the rest), the load with the highest `Game::haul_worth` - what the
 hauler can carry of it over its walk to the store and on, plus `HAUL_WALK` - not the nearest.
 
@@ -1422,15 +1450,25 @@ a company with `hired` set and no size, gone with its last soldier.
 
 Moving a soldier is `Game::go_to`: along their path while they have one (a way out of their
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
-step - a detour (`Game::detour`, every five ticks, near or far): a small flow field to the place,
-followed from their cell or, if the field does not reach it (a kitchen garden, a gap between two
-houses: cells the way-finding counts as shut), from the nearest cell it does. A place on a shut
-cell (the spot before a camp fire pitched among houses) is made for from the nearest open cell to
-it (2026-11-21: a field from a shut cell went nowhere, and a company could not strike its camp). `step_to` lets a
-soldier only onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` -
-open ground, roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water -
-except that one stranded on a shut pixel may step off it. `Game::place_in` moves a place that
-falls on shut ground to the middle of the nearest open cell (`open_ground`). A company's own
+step - a detour (`Game::detour`, every five ticks, near or far). Since 2026-11-22 (the owner's:
+soldiers stood for good by rivers and in towns) a detour is an A* search over the nav grid
+(`Nav::search`: the flow fields' steps and costs, a bridge as dear as grass, guessed as grass all
+the way so it heads for the goal; at most `SOLDIER_SEARCH_CELLS` cells looked at; it says whether
+it found a way, found there is none, or gave up), from their cell - a shut one, the nearest open
+cell - to the place's (likewise), the cells' middles then drawn straight wherever the pixels
+between are open (`open_line`), the place itself last where it is open. Searched from a pocket of
+the grid no way leads out of, it is tried again from the nearest open cells round them (a pocket's
+search ends at once). While following a way, one whose place has moved `SOLDIER_REPLAN` px from
+where it leads looks for a new one every 20th tick. (Before, a flow field reaching only 64 px
+past the place: a way round by a bridge 270 px off was never found.) `step_to` lets a soldier only
+onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` - open ground,
+roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water - and, since
+2026-11-22, not into a cell the grid has shut (its few open pixels beside a house or at a river's
+edge led into pockets), except that one stranded on a shut pixel or cell may step off it.
+`Game::place_in` takes a place up on the company's side (`near_side`): where the straight way out
+to it from the company's middle crosses shut ground - a river, a house, a fence, a shut cell - at
+the last open ground before it, so nobody is sent round a river or a block of houses to stand
+25 px from the rest (before, the nearest open cell to it, which could be across the water). A company's own
 field (`advance`) reaches as far as it is going (`COMPANY_FIELD_CELLS` to `COMPANY_FIELD_MAX`
 cells either way) and is made afresh when the dead have moved an eighth of the way, or four cells.
 
@@ -1545,7 +1583,12 @@ furthest worker's `work` counter over their own period, sharing `shop_ticks` and
 `process` and `dig` so the ring comes round as a unit is made - a mine's over its batch, the units
 dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE_BATCH a ring), and the widgets: `slider`, `toggle`,
 `checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
-`warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
+`warning` and `ok_sign` signs, and `green_button` (the start message's OK). A panel's X is
+`Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
+what it closes (`Close`) in `Session::closers`; the next frame's press on one closes that panel and
+is taken out of the input, so nothing under it reacts. Dragged panels (`Panel`: the town screen,
+the war panel, the hall's card, the town plan) keep where they were put in `town_at`, `war_at`,
+`hall_at` and `plan_at`. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
 menu's two ways out ask first (`menu::Confirm`, `Page::Confirm`); the notices under the top bar
 are toasts (the card wood, a sign, the words, an X on a `button_box` at `ui::note_close`, halfway down the right side); badges are `art::badge_box` (the `ok_sign`, `danger_sign` and `info_sign`), `count_badge` (the

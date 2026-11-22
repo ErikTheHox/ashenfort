@@ -882,7 +882,7 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         // (What a square holds: one to an item.)
         const YARD_SQUARE: u32 = YARD_HOLDS / YARD_SQUARES as u32;
         let squares = b.kind().squares();
-        // (A small yard's two squares side by side, a big one's in two rows of three.)
+        // (The trader's two squares side by side, a storage yard's in two rows of three.)
         let at = |square: usize| if squares == 2 { (-7.0 + square as f32 * 8.0, -3.0) } else { (-11.0 + (square % 3) as f32 * 8.0, -7.0 + (square / 3) as f32 * 8.0) };
         let mut crates: Vec<(usize, i32, Cargo)> = Vec::new();
         // Coal and ore tipped out in a heap, one to a square, spreading out
@@ -1548,7 +1548,9 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let fighting = s.fought < 16;
             // At a ballista: winding its windlass while it has an aim, no bow.
             let ballista = game.ballista_at(s.x, s.y);
-            let kit = if ballista.is_some() { Kit::None } else { kit };
+            // (Nor a weapon in hand till a recruit has fetched it.)
+            let unarmed = s.kit_due.iter().any(|c| matches!(c, crate::sim::npc::Cargo::Swords | crate::sim::npc::Cargo::Spears | crate::sim::npc::Cargo::Bows));
+            let kit = if ballista.is_some() || unarmed { Kit::None } else { kit };
             let act = if let Some(b) = ballista {
                 if game.ballista_aim(b).is_some() { Act::Crank } else { Act::Stand }
             } else if fighting || s.drilling {
@@ -2228,6 +2230,12 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (ax, ay) = b.pose.world(-13.0, b.kind().front() + 5.0);
         sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, |u, v| hand_cart(u, v, false, None));
     }
+    // A fire brigade's water cart, before its cistern while it is home.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind() == Kind::FireBrigade) {
+        let (cx, cy) = b.pose.world(-14.5, b.kind().front() + 3.0);
+        let (ax, ay) = b.pose.world(-15.5, b.kind().front() + 3.0);
+        sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, water_cart);
+    }
     // A mine's own horse cart, parked at its side with its horse hitched,
     // while it is home.
     for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
@@ -2525,6 +2533,21 @@ pub(crate) fn hand_cart(u: f32, v: f32, cloth: bool, load: Option<Cargo>) -> Opt
     }
 }
 
+/// A fire brigade's water cart: a hand cart with a barrel lying along it -
+/// dark staves, two iron hoops, the water showing at the filling hole.
+pub(crate) fn water_cart(u: f32, v: f32) -> Option<Rgb> {
+    let cart = hand_cart(u, v, false, None)?;
+    Some(if u.abs() > 1.4 || v.abs() > 1.4 {
+        cart
+    } else if u.abs() < 0.5 && v.abs() < 0.5 {
+        [70, 112, 152]
+    } else if (u.abs() - 1.0).abs() < 0.3 {
+        [74, 76, 82]
+    } else {
+        [98, 68, 40]
+    })
+}
+
 /// A horse cart or a settlers' wagon without its horse: a bed nine long and
 /// five wide on four wheels, shafts ahead; a wagon's load under canvas, as
 /// are the dead in their shrouds.
@@ -2553,7 +2576,8 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let cloth = n.wagon || n.corpses > 0;
         if n.cart == 1 && !n.wagon {
             let (x, y, a) = trail(n, 5.5);
-            sprite(frame, cam, x, y, a, 4.5, |u, v| hand_cart(u, v, cloth, load));
+            let water = game.with_water_cart(n);
+            sprite(frame, cam, x, y, a, 4.5, |u, v| if water { water_cart(u, v) } else { hand_cart(u, v, cloth, load) });
             continue;
         }
         let (hx, hy, ha) = trail(n, 0.0);

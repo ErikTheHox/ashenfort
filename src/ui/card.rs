@@ -787,10 +787,17 @@ impl Session {
     }
 
     /// Where the pinned card is drawn: at the right, under the top bar.
-    pub(super) fn pinned_card(&self, fw: i32) -> Option<(i32, i32, Card)> {
+    pub(super) fn pinned_card(&self, fw: i32, fh: i32) -> Option<(i32, i32, Card)> {
         let card = self.card(self.pinned?, true)?;
-        let (w, _) = card.size();
-        Some((fw - w - 2, TOP_BAR + 2, card))
+        let (w, h) = card.size();
+        // (The town hall's where it was dragged to.)
+        match self.hall_at.filter(|_| self.pinned == self.game.hall) {
+            Some(at) => {
+                let (x, y) = super::on_screen(at, w, h, fw, fh);
+                Some((x, y, card))
+            }
+            None => Some((fw - w - 2, TOP_BAR + 2, card)),
+        }
     }
 
     /// Draws a card with its top left at (x, y); `over` is the good the

@@ -395,7 +395,8 @@ fn hunters_and_foragers_share_their_woods() {
 fn town_buildings_go_to_their_quarter() {
     let town = |industry: bool| {
         let mut game = bare_game(61);
-        // (A smithy without a smelter: locks are not what is tested.)
+        // (A tannery and a smithy with nothing to work: locks are not what is
+        // tested.)
         game.locks_off = true;
         game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
         for (x, y) in [(220.0, 200.0), (256.0, 200.0), (292.0, 200.0), (220.0, 320.0), (256.0, 320.0), (292.0, 320.0)] {
@@ -406,7 +407,8 @@ fn town_buildings_go_to_their_quarter() {
         game.place_built(pose(Kind::StorageYard, 470.0, 300.0, 0.0, -1.0)).unwrap();
         game.place_built(pose(Kind::Farm, 256.0, 70.0, 0.0, 1.0)).unwrap();
         if industry {
-            game.place_built(pose(Kind::Smithy, 160.0, 256.0, 1.0, 0.0)).unwrap();
+            // (A tannery: the smiths go by a smelter and draw no industry.)
+            game.place_built(pose(Kind::Tannery, 160.0, 256.0, 1.0, 0.0)).unwrap();
         }
         // (Till the hall's way to everywhere is known: only ground it
         // reaches is built on.)
@@ -415,12 +417,12 @@ fn town_buildings_go_to_their_quarter() {
     };
     let site = |game: &Game| game.buildings.iter().flatten().filter(|b| !b.built).map(|b| (b.pose.x, b.pose.y)).last().unwrap();
     let d = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
-    let (smithy, yard) = ((160.0, 256.0), (470.0, 300.0));
+    let (tannery, yard) = ((160.0, 256.0), (470.0, 300.0));
     for kind in [Kind::Carpenter, Kind::Armory] {
         let mut game = town(true);
         assert!(game.found_in_town(kind, (256.0, 256.0), (48.0, 120.0)), "a {} should be marked out", kind.name());
         let at = site(&game);
-        assert!(d(at, smithy) < 130.0 && d(at, smithy) < d(at, yard) / 2.0, "a {} by the smithy, not out by the yard: {at:?}", kind.name());
+        assert!(d(at, tannery) < 130.0 && d(at, tannery) < d(at, yard) / 2.0, "a {} by the tannery, not out by the yard: {at:?}", kind.name());
     }
     // The first industry: at the town's edge toward the woodcutter.
     let mut game = town(false);
@@ -1582,13 +1584,13 @@ fn a_finished_store_counts_its_leftover_wood() {
     let mut game = bare_game(5);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     let before = game.wood;
-    let barn = game.place(pose(Kind::Storehouse, 256.0, 360.0, 0.0, -1.0)).unwrap();
+    let barn = game.place(pose(Kind::Warehouse, 256.0, 370.0, 0.0, -1.0)).unwrap();
     game.buildings[barn as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = 8;
     game.finish(barn);
     assert_eq!(game.wood, before + 8, "the leftover wood is counted");
     let held = |game: &Game| (0..game.buildings.len()).filter_map(|i| game.buildings[i].as_ref().filter(|b| b.kind().is_store() && (b.built || game.hall == Some(i as u16)))).map(|b| b.goods[Cargo::Wood as usize]).sum::<u32>();
     assert_eq!(game.wood, held(&game));
-    game.bulldoze(256.0, 360.0).unwrap();
+    game.bulldoze(256.0, 370.0).unwrap();
     assert_eq!(game.wood, before, "pulled down, its wood goes with it and the count is where it was");
 }
 
@@ -1892,6 +1894,39 @@ fn an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns() {
     assert!(all.iter().all(|p| *p == ale || (p.0 - ale.0).hypot(p.1 - ale.1) >= ALEHOUSE_SPACING), "away from the other inn");
 }
 
+/// A smelter goes midway between an iron mine and a coal mine within
+/// SMELTER_COAL_NEAR of it, else beside the iron mine; a smithy,
+/// weaponsmith and arrowsmith beside the smelter, not in the town (the
+/// owner, 2026-11-22).
+#[test]
+fn a_smelter_goes_between_its_mines_and_the_smiths_beside_it() {
+    let d = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
+    let (hall, iron) = ((150.5, 512.5), (600.5, 400.5));
+    for coal in [(600.5, 640.5), (600.5, 800.5)] {
+        let mut game = Game::with_world(World::blank(1024), 48);
+        game.autonomy = false;
+        game.locks_off = true;
+        game.place_built(pose(Kind::TownHall, hall.0, hall.1, 1.0, 0.0)).unwrap();
+        game.world.nodes = vec![(iron.0, iron.1, G_IRON), (coal.0, coal.1, G_COAL)];
+        game.place_built(pose(Kind::IronMine, iron.0, iron.1, 1.0, 0.0)).unwrap();
+        game.place_built(pose(Kind::CoalMine, coal.0, coal.1, 1.0, 0.0)).unwrap();
+        // (The ground the villagers can reach, worked out.)
+        run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+        assert!(game.found_smelter(), "a smelter founded");
+        let at = |game: &Game, kind: Kind| game.buildings.iter().flatten().find(|b| b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).unwrap();
+        let smelter = at(&game, Kind::Smelter);
+        if d(iron, coal) < SMELTER_COAL_NEAR {
+            assert!(d(smelter, iron).max(d(smelter, coal)) < 150.0, "between the mines: {smelter:?}");
+        } else {
+            assert!(d(smelter, iron) <= 101.0, "beside the iron mine: {smelter:?}");
+        }
+        for kind in [Kind::Smithy, Kind::Weaponsmith, Kind::Arrowsmith] {
+            assert!(game.found_in_town(kind, hall, (48.0, 120.0)), "{} founded", kind.name());
+            assert!(d(at(&game, kind), smelter) <= 121.0, "{} beside the smelter: {:?}", kind.name(), at(&game, kind));
+        }
+    }
+}
+
 /// A shepherd walks the whole round - the hay rack at the pen's gate, a
 /// sheep out in the pen, the trough before the shed - at a sheep farm and a
 /// pig farm turned every which way. (Before 2026-11-21 they stood at the
@@ -2126,6 +2161,62 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     assert!(game.soldiers.is_empty() && game.companies.is_empty(), "all let go");
     assert_eq!(game.npcs.len(), villagers, "the soldiers are villagers again");
     assert_eq!(held(&game, Cargo::Spears), 20, "their spears back in the garrison");
+}
+
+/// Recruits fetch their own weapons (the owner, 2026-11-22): from any
+/// store, or straight off the smith's shelf, then go to the garrison. A
+/// garrison enlists only as many as there is kit for; one who finds no more
+/// of it gives up, hands in what they fetched, and is a villager again.
+#[test]
+fn recruits_fetch_their_kit_from_stores_and_smiths() {
+    use final_defense::sim::war::Duty;
+    let mut game = bare_game(33);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let barn = game.place_built(pose(Kind::Armory, 120.0, 300.0, 0.0, 1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 400.0, 300.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.put(barn, Cargo::Spears, 2);
+    let shelf = |game: &mut Game, n: u8| {
+        let b = game.buildings[smith as usize].as_mut().unwrap();
+        (b.making, b.stored) = (Cargo::Shields, n);
+    };
+    shelf(&mut game, 2);
+    game.apply(Command::Hire(g, 3)).unwrap();
+    let mut at_smith = false;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        at_smith |= game.soldiers.iter().any(|s| s.duty == Duty::ToKit && s.store == smith);
+    }
+    assert_eq!(game.soldiers.len(), 2, "kit for two: two enlist");
+    assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty() && !s.recruit), "both fetched spear and shield and reached the garrison");
+    assert!(at_smith, "a shield is taken straight from the weaponsmith");
+    assert_eq!(game.stock(Cargo::Spears), 0, "the armory's spears taken");
+    // A third: a spear, but the shield gone before they get it.
+    game.put(barn, Cargo::Spears, 1);
+    shelf(&mut game, 1);
+    let mut gave_up = None;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        if let Some(s) = game.soldiers.iter().find(|s| s.kit_due == [Cargo::Shields]) {
+            gave_up = Some(s.id);
+            // (Wherever it is: on the shelf, or carried on to a store.)
+            shelf(&mut game, 0);
+            game.set_stock(Cargo::Shields, 0);
+        }
+        if gave_up.is_some() && game.soldiers.len() == 2 {
+            break;
+        }
+    }
+    assert!(gave_up.is_some() && game.soldiers.len() == 2, "with no shield anywhere, the third gives up");
+    assert!(game.npcs.iter().any(|n| Some(n.id) == gave_up), "and is a villager again");
+    assert_eq!(game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Spears as usize], 1, "their spear handed in at the garrison");
+    assert!(game.companies[0].filling && game.companies[0].members.len() == 2, "the company's place open again");
 }
 
 /// A company drawn out in a line with the right button (`Command::Form`)
@@ -5254,6 +5345,111 @@ fn a_bucket_line_puts_out_a_fire_near_water() {
     assert!(lost.is_none(), "with no water in reach it burns down");
 }
 
+/// A fire brigade's water cart puts a fire out with no water near and no
+/// bucket line: one volunteer goes to the brigade for the cart, pulls it to
+/// the burning house and pumps; the house stands, and the cart is taken
+/// home. With two houses alight the one cart puts out one after the other.
+#[test]
+fn a_fire_brigades_water_cart_puts_out_a_fire() {
+    let mut game = bare_game(34);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let houses: Vec<u16> = [200.0, 256.0, 312.0].into_iter().map(|x| game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap()).collect();
+    let brigade = game.place_built(pose(Kind::FireBrigade, 150.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Water, 1_000);
+    run(&mut game, DAY_TICKS / 8);
+    let at = |game: &Game, h: u16| game.buildings[h as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
+    let burning = |game: &Game, h: u16| game.buildings[h as usize].as_ref().map(|b| b.burning);
+    let away = |game: &Game| game.buildings[brigade as usize].as_ref().unwrap().cart_away;
+    let carts = |game: &Game| game.npcs.iter().filter(|n| n.cart > 0 && game.with_water_cart(n)).count();
+    assert!(game.fire_line(houses[1]).is_none(), "no water in reach of the house");
+    let (x, y) = at(&game, houses[1]);
+    game.strike_at(x, y);
+    let (mut crew, mut out, mut pumping) = (0, 0, false);
+    for k in 0..DAY_TICKS / 40 {
+        run(&mut game, 20);
+        crew = crew.max(game.npcs.iter().filter(|n| n.state == State::Fire).count());
+        pumping |= game.water_cart_at(houses[1]) == Some(true);
+        assert!(carts(&game) <= 1 && (carts(&game) == 0 || away(&game)), "one cart, and it is not at the brigade while it is out");
+        if out == 0 && burning(&game, houses[1]) == Some(0) {
+            out = (k + 1) * 20;
+        }
+    }
+    assert_eq!(crew, 1, "one volunteer with the cart, no bucket line");
+    assert!(pumping, "the cart should be drawn up at the house, pumping");
+    assert!(out > 0 && out < DAY_TICKS / 4, "the house should be saved within hours (after {out} ticks)");
+    assert!(!away(&game) && carts(&game) == 0, "the cart should be home again");
+    // Two at once: the one cart, one fire after the other.
+    for h in [houses[0], houses[2]] {
+        let (x, y) = at(&game, h);
+        game.strike_at(x, y);
+    }
+    run(&mut game, 60);
+    assert_eq!(game.npcs.iter().filter(|n| n.state == State::Fire).count(), 1, "one cart: one volunteer, the other fire waits");
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!((burning(&game, houses[0]), burning(&game, houses[2])), (Some(0), Some(0)), "both should be saved, one after the other");
+    assert!(!away(&game) && carts(&game) == 0, "the cart should be home again");
+}
+
+/// The villagers found a fire brigade among houses that stand out of reach
+/// of every other, and no second one while those houses are in its reach.
+#[test]
+fn villagers_found_a_fire_brigade_among_houses_out_of_reach() {
+    let mut game = bare_game(34);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for k in 0..BRIGADE_HOUSES {
+        game.place_built(pose(Kind::House, 150.0 + 35.0 * k as f32, 340.0, 0.0, -1.0)).unwrap();
+    }
+    // (Until the ways about are known nothing is founded.)
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    assert!(game.found_brigade(), "a brigade should be marked out among the houses");
+    let site = game.buildings.iter().flatten().find(|b| b.kind() == Kind::FireBrigade).expect("the site").pose;
+    let reached = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House && (b.pose.x - site.x).hypot(b.pose.y - site.y) < BRIGADE_REACH).count();
+    assert_eq!(reached, BRIGADE_HOUSES, "every house within its reach");
+    assert!(!game.found_brigade(), "no second one: no house is out of reach");
+}
+
+/// Nobody works in a burning building: a mine's crew leaves it when it
+/// catches fire, and nothing more is dug while it burns.
+#[test]
+fn nobody_works_in_a_burning_building() {
+    let mut world = World::blank(512);
+    for y in 200..320 {
+        for x in 330..450 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 16);
+    game.autonomy = false;
+    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 100_000);
+    let at_work = |game: &Game| game.npcs.iter().filter(|n| n.job == mine && n.state == State::Work).count();
+    let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
+    let mut ticks = 0;
+    while at_work(&game) == 0 && ticks < DAY_TICKS {
+        game.tick();
+        ticks += 1;
+    }
+    assert!(at_work(&game) > 0, "the miners should be at work to begin with");
+    game.strike_at(390.5, 260.5);
+    assert!(game.buildings[mine as usize].as_ref().is_some_and(|b| b.burning > 0), "the mine should catch fire");
+    assert!(!game.has_work(mine), "a burning building has no work");
+    game.tick();
+    let dug = made(&game);
+    for _ in 0..DAY_TICKS / 4 {
+        game.tick();
+        assert_eq!(at_work(&game), 0, "nobody works in it while it burns");
+    }
+    assert_eq!(made(&game), dug, "nothing is dug while it burns");
+}
+
 /// Lightning in a wood starts a forest fire that burns a small patch round
 /// the tree it struck, and dies out.
 #[test]
@@ -5477,10 +5673,11 @@ fn a_mines_ring_comes_round_as_it_digs() {
     assert!(batches >= 2, "the miner dug {batches} batches");
 }
 
-/// A mine with no store near gets a small yard close by; and a workplace far
-/// out beyond the town gets a house beside it for its people.
+/// A mine far from any store gets a storage yard close by; and a workplace
+/// far out beyond the town gets a house beside it for its people. (A small
+/// yard until 2026-11-22, the owner: taken out, not worth having.)
 #[test]
-fn a_far_mine_gets_a_small_yard_and_a_house() {
+fn a_far_mine_gets_a_yard_and_a_house() {
     let mut world = World::blank(1024);
     for y in 450..580 {
         for x in 700..830 {
@@ -5503,19 +5700,22 @@ fn a_far_mine_gets_a_small_yard_and_a_house() {
     run(&mut game, 4 * DAY_TICKS);
     let (mx, my) = { let m = game.buildings[mine as usize].as_ref().unwrap(); (m.pose.x, m.pose.y) };
     let near = |k: Kind, reach: f32| game.buildings.iter().flatten().any(|b| b.kind() == k && (b.pose.x - mx).hypot(b.pose.y - my) < reach);
-    assert!(near(Kind::SmallYard, MINE_YARD_REACH), "a small yard close by the mine");
+    assert!(near(Kind::StorageYard, 100.0), "a storage yard close by the mine");
     assert!(near(Kind::House, REMOTE_HOME_NEAR), "a house beside the far mine");
 }
 
-/// Far from any store, those who bring in food get a small barn beside
-/// them, and a workshop making anything else a small yard: a barn keeps
-/// only food (the owner, 2026-11-22; a small barn for both before).
+/// Far from any store, those who bring in food get a barn beside them, and
+/// a workshop making anything else a storage yard: a barn keeps only food
+/// (the owner, 2026-11-22; the small barn and small yard, taken out the same
+/// day, before).
 #[test]
-fn far_food_gets_a_small_barn_and_a_far_workshop_a_small_yard() {
+fn far_food_gets_a_barn_and_a_far_workshop_a_yard() {
     let near = |maker: Kind, store: Kind| {
         let mut game = Game::with_world(World::blank(1024), 45);
         game.autonomy = false;
         game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
+        // (A yard by the hall, which keeps no wood, for the wood to build with.)
+        game.place_built(pose(Kind::StorageYard, 150.0, 460.0, 0.0, 1.0)).unwrap();
         for y in [420.0, 450.0, 580.0, 610.0] {
             game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
         }
@@ -5530,8 +5730,8 @@ fn far_food_gets_a_small_barn_and_a_far_workshop_a_small_yard() {
         let (x, y) = { let b = game.buildings[far as usize].as_ref().unwrap(); (b.pose.x, b.pose.y) };
         game.buildings.iter().flatten().any(|b| b.kind() == store && (b.pose.x - x).hypot(b.pose.y - y) < 150.0)
     };
-    assert!(near(Kind::Forager, Kind::Storehouse) && !near(Kind::Forager, Kind::SmallYard), "a small barn by the far forager");
-    assert!(near(Kind::Tannery, Kind::SmallYard) && !near(Kind::Tannery, Kind::Storehouse), "a small yard by the far tannery");
+    assert!(near(Kind::Forager, Kind::Warehouse) && !near(Kind::Forager, Kind::StorageYard), "a barn by the far forager");
+    assert!(near(Kind::Tannery, Kind::StorageYard) && !near(Kind::Tannery, Kind::Warehouse), "a yard by the far tannery");
 }
 
 /// A drain mill far out is secondary - its crew is there for a while only -
@@ -5572,7 +5772,7 @@ fn a_far_drain_mill_gets_no_house_or_barn() {
     assert!(crewed, "the mill had its crew");
     let near = |k: Kind| game.buildings.iter().flatten().any(|b| b.kind() == k && (b.pose.x - mx).hypot(b.pose.y - my) < 250.0);
     assert!(!near(Kind::House), "no house by the drain mill");
-    assert!(!near(Kind::Storehouse), "no barn by the drain mill");
+    assert!(!near(Kind::Warehouse), "no barn by the drain mill");
 }
 
 /// The war map flags what wants the commander's hand: a broken wall
@@ -6586,7 +6786,7 @@ fn a_miner_drives_the_mines_own_horse_cart() {
         game.place_built(pose(Kind::House, 70.0, y, 1.0, 0.0)).unwrap();
     }
     let mine = game.place_built(pose(Kind::Mine, 370.5, 370.5, -1.0, 0.0)).unwrap();
-    let yard = game.place_built(pose(Kind::SmallYard, 300.0, 250.0, 0.0, 1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 300.0, 250.0, 0.0, 1.0)).unwrap();
     {
         let b = game.buildings[mine as usize].as_mut().unwrap();
         (b.horsed, b.horses, b.yard_clear, b.stored) = (true, (HORSES_PER_MINE + MINE_CART_HORSES) as u8, true, 12);
@@ -7281,6 +7481,70 @@ fn posted_company(seed: u64, ground: impl Fn(&mut World)) -> (Game, u32) {
     (game, id)
 }
 
+/// Soldiers find their way round, near or far, and take up their places on
+/// their company's own side (the owner, 2026-11-22: by a river, a soldier
+/// whose place fell across the water stood at the bank for good, the bridge
+/// out of reach of the short search for a way round). A company halted on
+/// the bank, half its line over the water, every soldier in their place on
+/// this side; across by the bridge, every one with it; and one put back on
+/// this bank, round by the bridge 270 px off to their place.
+#[test]
+fn soldiers_find_their_way_round_and_keep_to_their_side() {
+    use final_defense::sim::war::Duty;
+    let mut world = World::blank(1024);
+    for y in 0..1024 {
+        for x in 640..662 {
+            world.ground[y * 1024 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 7);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 150.5, 512.5, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Bridge, 651.0, 250.5, 1.0, 0.0)).unwrap();
+    let g = game.place_built(pose(Kind::Barracks, 200.5, 650.5, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 3_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((230.0, 512.0)))).unwrap();
+    game.apply(Command::Hire(g, 10)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    let id = game.companies[0].id;
+    // (Each step begun in the morning: no camp in the way.)
+    let morning = |game: &mut Game| game.clock.tick = (game.clock.tick / DAY_TICKS as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 * 3 / 10;
+    let order = |game: &mut Game, to: (f32, f32), ticks: u32| {
+        morning(game);
+        game.apply(Command::Move(id, to)).unwrap();
+        run(game, ticks);
+    };
+    let off = |game: &Game| -> Vec<(u32, f32, f32)> {
+        let k = game.companies.iter().position(|c| c.id == id).unwrap();
+        let line = game.soldiers.iter().filter(|s| s.company == id && s.duty == Duty::Line);
+        line.filter_map(|s| {
+            let at = game.place_in(k, game.companies[k].members.iter().position(|&m| m == s.id).unwrap());
+            ((s.x - at.0).hypot(s.y - at.1) > 3.0).then_some((s.id, s.x, s.y))
+        })
+        .collect()
+    };
+    order(&mut game, (634.0, 520.0), 1_500);
+    assert_eq!(game.soldiers.iter().filter(|s| s.company == id && s.duty == Duty::Line).count(), 10, "all ten out");
+    assert!(off(&game).is_empty(), "halted on the bank, each in their place: off {:?}", off(&game));
+    assert!(game.soldiers.iter().filter(|s| s.company == id).all(|s| s.x < 640.0), "none across the water");
+    order(&mut game, (690.0, 520.0), 3_000);
+    assert!(off(&game).is_empty(), "across by the bridge, each in their place: off {:?}", off(&game));
+    morning(&mut game);
+    let one = game.soldiers.iter().position(|s| s.company == id).unwrap();
+    let s = &mut game.soldiers[one];
+    (s.x, s.y, s.next) = (620.0, 520.0, 0);
+    s.path.clear();
+    run(&mut game, 2_000);
+    assert!(off(&game).is_empty(), "round by the bridge to their place: off {:?}", off(&game));
+}
+
 /// On to the middle of the coming night.
 fn to_midnight(game: &mut Game) {
     let day = game.clock.day();
@@ -7607,7 +7871,7 @@ fn piles_show_the_stock() {
     b.goods[Cargo::Grain as usize] = BARN_HOLDS / 2;
     let p = b.pose.piles()[0];
     assert_eq!(b.pile_cells(&p), (p.cols as usize * p.rows as usize) / 2, "a half-full warehouse, half its crates");
-    for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Tannery, Kind::Well, Kind::Warehouse, Kind::Storehouse, Kind::Dock, Kind::Logistics, Kind::Market] {
+    for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Tannery, Kind::Well, Kind::Warehouse, Kind::Dock, Kind::Logistics, Kind::Market] {
         for span in 0..kind.layouts() {
             for mirror in [false, true] {
                 for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
@@ -8752,9 +9016,7 @@ fn a_barn_keeps_food_and_a_yard_the_rest() {
     use Cargo::*;
     for c in Cargo::ALL.into_iter().filter(|&c| !matches!(c, Carts | HorseCarts)) {
         let food = matches!(c, Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels);
-        for (barn, yard) in [(Kind::Warehouse, Kind::StorageYard), (Kind::Storehouse, Kind::SmallYard)] {
-            assert_eq!((barn.store_room(c as usize) > 0, yard.store_room(c as usize) > 0), (food, !food), "{}", c.name());
-        }
+        assert_eq!((Kind::Warehouse.store_room(c as usize) > 0, Kind::StorageYard.store_room(c as usize) > 0), (food, !food), "{}", c.name());
         assert_eq!(Kind::TownHall.store_room(c as usize) > 0, food, "the hall, {}", c.name());
     }
 }
@@ -8798,22 +9060,19 @@ fn only_haulers_take_horse_carts() {
 /// A yard and a barn hold one total, one to an item, shared by every good
 /// in them (the owner, 2026-11-21: a yard's capacity read 75/15,320): a
 /// yard YARD_HOLDS - all of it wood if it holds nothing else, half for each
-/// of two goods - a small yard a third, a barn BARN_HOLDS, a small barn a
-/// third of that; carts in a few slots of their own, outside the total.
+/// of two goods - a barn BARN_HOLDS; carts in a few slots of their own,
+/// outside the total.
 #[test]
 fn yards_and_barns_hold_one_total_shared_by_their_goods() {
     let mut game = bare_game(4);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     let yard = game.place_built(pose(Kind::StorageYard, 330.0, 330.0, 0.0, 1.0)).unwrap();
-    let small = game.place_built(pose(Kind::SmallYard, 380.0, 330.0, 0.0, 1.0)).unwrap();
     let barn = game.place_built(pose(Kind::Warehouse, 330.0, 180.0, 0.0, 1.0)).unwrap();
     let room = |game: &Game, i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().room(c as usize);
     assert_eq!(room(&game, yard, Cargo::Wood), YARD_HOLDS, "all wood, when it holds nothing else");
-    assert_eq!(room(&game, small, Cargo::Coal), YARD_HOLDS / 3);
     assert_eq!(room(&game, barn, Cargo::Food), BARN_HOLDS);
-    assert_eq!(Kind::Storehouse.holds(), Some(BARN_HOLDS.div_ceil(3)));
     assert_eq!((room(&game, yard, Cargo::Carts), room(&game, yard, Cargo::HorseCarts)), CART_SLOTS[0]);
-    assert_eq!((room(&game, barn, Cargo::Carts), room(&game, barn, Cargo::HorseCarts)), CART_SLOTS[2]);
+    assert_eq!((room(&game, barn, Cargo::Carts), room(&game, barn, Cargo::HorseCarts)), CART_SLOTS[1]);
     game.put(yard, Cargo::Carts, 2);
     // Half wood and half stone: the stone has the half the wood leaves.
     assert_eq!(game.put(yard, Cargo::Wood, YARD_HOLDS / 2), YARD_HOLDS / 2);
@@ -9170,4 +9429,35 @@ fn soldiers_better_their_kit_from_a_store_close_by() {
     game.soldiers.iter_mut().filter(|s| s.company == id).for_each(|s| s.armour = 0);
     run(&mut game, 2 * RECRUIT_TICKS as u32);
     assert_eq!(spearmen(&game), [0; 10], "none walks 600 px for mail");
+}
+
+/// Villagers found a hauler where the most industry jobs are, never within
+/// LOGISTICS_SPACING of another hauler, and none at all where every spot
+/// is that close (the owner, 2026-11-22: six went up a building apart).
+#[test]
+fn a_hauler_goes_by_the_most_industry_away_from_other_haulers() {
+    let hall = (256.0, 470.0);
+    let town = |clusters: &[((f32, f32), usize)]| {
+        let mut game = bare_game(47);
+        game.locks_off = true;
+        game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+        for &((x, y), n) in clusters {
+            for k in 0..n {
+                game.place_built(pose(Kind::Carpenter, x - 45.0 + (k % 2) as f32 * 60.0, y - 25.0 + (k / 2) as f32 * 50.0, 0.0, 1.0)).unwrap();
+            }
+        }
+        run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+        game
+    };
+    let haulers = |game: &Game| game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Logistics).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let (big, small) = ((125.0, 110.0), (400.0, 330.0));
+    let mut game = town(&[(big, 4), (small, 2)]);
+    assert!(game.found_logistics(hall), "a hauler founded");
+    let first = haulers(&game)[0];
+    assert!((first.0 - big.0).hypot(first.1 - big.1) < LOGISTICS_GATHER, "by the four workshops, not the two: {first:?}");
+    assert!(game.found_logistics(hall), "a second hauler founded");
+    let second = *haulers(&game).iter().find(|&&p| p != first).unwrap();
+    assert!((second.0 - first.0).hypot(second.1 - first.1) >= LOGISTICS_SPACING, "away from the first: {first:?} {second:?}");
+    assert!((second.0 - small.0).hypot(second.1 - small.1) < LOGISTICS_GATHER, "by the other workshops: {second:?}");
+    assert!(!game.found_logistics(hall), "no spot far enough from both: none founded");
 }

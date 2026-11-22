@@ -597,6 +597,11 @@ pub const LOGISTICS_STAFF: u8 = 4;
 pub const WAR_WARNING_DAYS: u32 = 1;
 pub const LOGISTICS_TEMPS: u8 = 0;
 pub const LOGISTICS_PEOPLE: usize = 80;
+/// Where villagers found a hauler (the owner, 2026-11-22): where the most
+/// industry jobs are within LOGISTICS_GATHER px, and never within
+/// LOGISTICS_SPACING px of another hauler.
+pub const LOGISTICS_GATHER: f32 = 200.0;
+pub const LOGISTICS_SPACING: f32 = 250.0;
 /// A logistics center upgraded (on its card, for LOGISTICS_UPGRADE_GOLD)
 /// takes twice LOGISTICS_STAFF haulers of its own (owner, 2026-11-21).
 pub const LOGISTICS_UPGRADE_GOLD: u32 = 100;
@@ -1015,6 +1020,14 @@ pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
 /// cells either way (beyond, it goes straight on till it is in reach).
 pub const COMPANY_FIELD_MAX: usize = 600;
+/// A soldier whose straight way is blocked looks for a way round (A*,
+/// `Nav::search`) over at most SOLDIER_SEARCH_CELLS cells - goal-directed,
+/// so a way round a river by a bridge 270 px off looks at a few thousand
+/// (0.4 ms on the agents' VM); one that finds none costs about 2.5 ms.
+/// Following one, a new way is looked for (every 20th tick) once their
+/// place has moved SOLDIER_REPLAN px from where it leads.
+pub const SOLDIER_SEARCH_CELLS: usize = 20_000;
+pub const SOLDIER_REPLAN: f32 = 16.0;
 /// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
 /// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every
 /// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where
@@ -1218,6 +1231,10 @@ pub const PEOPLE_PER_CHARCOAL: usize = 80;
 /// iron, which is scarce, within IRON_SEARCH.
 pub const MINE_SEARCH: f32 = 900.0;
 pub const IRON_SEARCH: f32 = 1600.0;
+/// Villagers put a smelter midway between an iron mine and a coal mine on
+/// its bank within SMELTER_COAL_NEAR of it; with none that near, beside the
+/// iron mine (the owner, 2026-11-22).
+pub const SMELTER_COAL_NEAR: f32 = 300.0;
 
 // --- Guards and evenings -------------------------------------------------------
 /// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least
@@ -1305,8 +1322,7 @@ pub const GOODS: usize = 41;
 pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
-/// CART_SLOTS); a small barn a STOREHOUSE_SHARE of that (the owner,
-/// 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
+/// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
 /// stone, ... - all at once, 5,066 in all; and 2026-11-22: only food, "to
 /// make it distinct from the yard" - until then every good).
 pub const BARN_HOLDS: u32 = 1000;
@@ -1314,26 +1330,24 @@ pub const BARN_HOLDS: u32 = 1000;
 /// whatever it keeps: anything a barn does not (`yard_takes`) - carts
 /// aside, in CART_SLOTS of their own (the owner, 2026-11-21: until then each good
 /// had room of its own in squares of space, a log 4, coal 2, a cart 20 - and
-/// the yard's capacity read 15,320). A small yard holds its share by squares.
+/// the yard's capacity read 15,320).
 pub const YARD_HOLDS: u32 = 600;
 /// The carts a yard or a barn keeps besides, outside its total (hand carts,
 /// horse carts): the loose hand carts any hauler fetching there takes, and
-/// newcomers' wagons. A storage yard, a small yard, a barn, a small barn.
-pub const CART_SLOTS: [(u32, u32); 4] = [(2, 1), (1, 0), (4, 2), (2, 1)];
+/// newcomers' wagons. A storage yard, a barn, the trader's yard. (The small
+/// yard and small barn were taken out on 2026-11-22, the owner: not worth
+/// having.)
+pub const CART_SLOTS: [(u32, u32); 3] = [(2, 1), (4, 2), (1, 0)];
 /// Its squares, for the eye: wood, stone, coal and ore in whole squares of
 /// their own, everything else in crates in the squares left
 /// (`render::world`), YARD_HOLDS / YARD_SQUARES to a square.
 pub const YARD_SQUARES: usize = 6;
-/// A small yard, for a mine or a workplace far out: two squares.
-pub const SMALL_YARD_SQUARES: usize = 2;
-/// A mine with no store within MINE_YARD_REACH gets a small yard beside it.
-pub const MINE_YARD_REACH: f32 = 90.0;
+/// The trader's yard in its camp: two squares.
+pub const TRADER_YARD_SQUARES: usize = 2;
 /// A workplace this far beyond the town, with no home within REMOTE_HOME_NEAR,
 /// gets a house built beside it for its people.
 pub const REMOTE_HOME: f32 = 200.0;
 pub const REMOTE_HOME_NEAR: f32 = 120.0;
-/// A small barn holds a third of what a barn does (rounded up).
-pub const STOREHOUSE_SHARE: u32 = 3;
 /// A hand cart or a horse cart.
 pub const fn is_cart(cargo: usize) -> bool {
     cargo == crate::sim::npc::Cargo::Carts as usize || cargo == crate::sim::npc::Cargo::HorseCarts as usize
@@ -1505,6 +1519,20 @@ pub const BUCKET_SPACING: f32 = 6.0;
 pub const FIRE_CREW: usize = 12;
 pub const FIRE_CALL: f32 = 200.0;
 pub const QUENCH_WORK: u32 = 400;
+/// A fire brigade keeps one water cart, for a building that burns within
+/// BRIGADE_REACH of it: the grown villager nearest the brigade (within
+/// BRIGADE_REACH of its door) pulls the cart there, and it puts the fire
+/// out alone - no bucket line, no water near needed. Drawn up BRIGADE_STAND
+/// px from the building, its pump throws as much water as BRIGADE_PUMP
+/// hands in a line with the water beside them. The villagers found one in
+/// a town of BRIGADE_PEOPLE, where BRIGADE_HOUSES houses or more stand
+/// outside every brigade's reach. (The reach is also written out in the
+/// build menu and the brigade's status line: `ui.rs`.)
+pub const BRIGADE_REACH: f32 = 400.0;
+pub const BRIGADE_STAND: f32 = 8.0;
+pub const BRIGADE_PUMP: u32 = 12;
+pub const BRIGADE_PEOPLE: usize = 100;
+pub const BRIGADE_HOUSES: usize = 6;
 /// The town hall's well stands this far to the side of the hall's middle and
 /// this far toward its front: in the corner of the cross, a pixel or so from
 /// both walls.

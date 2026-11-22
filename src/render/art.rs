@@ -439,7 +439,7 @@ impl Sprite {
 /// `tools/building_icons.txt`), in the menu's order (`ui::MENU`, read
 /// through, then the town hall's), painted at 56x56: `BUILDING_ICON` pixels of the layout, one
 /// finer pixel to a painted one.
-const BUILDINGS: [&[u8]; 57] = [
+const BUILDINGS: [&[u8]; 56] = [
     include_bytes!("../../assets/ui/buildings/house.png"),
     include_bytes!("../../assets/ui/buildings/town_house.png"),
     include_bytes!("../../assets/ui/buildings/fire_pit.png"),
@@ -473,14 +473,13 @@ const BUILDINGS: [&[u8]; 57] = [
     include_bytes!("../../assets/ui/buildings/horse_farm.png"),
     include_bytes!("../../assets/ui/buildings/logistics.png"),
     include_bytes!("../../assets/ui/buildings/barn.png"),
-    include_bytes!("../../assets/ui/buildings/small_barn.png"),
     include_bytes!("../../assets/ui/buildings/trading_post.png"),
     include_bytes!("../../assets/ui/buildings/yard.png"),
-    include_bytes!("../../assets/ui/buildings/small_yard.png"),
     include_bytes!("../../assets/ui/buildings/armory.png"),
     include_bytes!("../../assets/ui/buildings/arrow_supply.png"),
     include_bytes!("../../assets/ui/buildings/bridge.png"),
     include_bytes!("../../assets/ui/buildings/graveyard.png"),
+    include_bytes!("../../assets/ui/buildings/fire_brigade.png"),
     include_bytes!("../../assets/ui/buildings/clear.png"),
     include_bytes!("../../assets/ui/buildings/weaponsmith.png"),
     include_bytes!("../../assets/ui/buildings/arrowsmith.png"),
@@ -759,6 +758,20 @@ const BADGE_GREEN: pal::Rgb = [0x3C, 0x8A, 0x3C];
 const BADGE_RED: pal::Rgb = [0xB8, 0x3A, 0x2A];
 const BADGE_BLUE: pal::Rgb = [0x2E, 0x78, 0xC8];
 const INFO_I: [&str; 6] = ["#", ".", "#", "#", "#", "#"];
+
+/// A green plank button (OK): green wood, a lit top edge and a shaded
+/// bottom, an outline and a bronze rim - gold when lit.
+pub fn green_button(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, lit: bool) {
+    let base: pal::Rgb = if lit { [0x4E, 0xA2, 0x4E] } else { BADGE_GREEN };
+    for v in 0..h {
+        for u in 0..w {
+            let edge = u == 0 || v == 0 || u == w - 1 || v == h - 1;
+            let rim = u == 1 || v == 1 || u == w - 2 || v == h - 2;
+            let c = if edge { rgb(pal::EDGE) } else if rim { rgb(if lit { pal::TRIM_LIGHT } else { pal::TRIM }) } else if v == 2 { add(base, 30) } else if v == h - 3 { add(base, -24) } else { rgb(base) };
+            put(frame, x + u, y + v, c);
+        }
+    }
+}
 
 /// The check on a green badge, 10 x 10 (a notice that went well, "OK").
 pub fn ok_sign(frame: &mut Frame, x: i32, y: i32) {
