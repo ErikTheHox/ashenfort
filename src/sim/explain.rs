@@ -42,6 +42,8 @@ pub enum Reason {
     Forage,
     Mow,
     Stones,
+    /// Paving a busy path with the day's road stone (`roads.rs`).
+    Pave,
     // Of an evening.
     /// Fuel, food or pottery in hand going home.
     HomeLoad,
@@ -249,6 +251,8 @@ impl Game {
             Reason::NothingToDo => (s("STANDING ABOUT"), self.idle_why(n)),
             Reason::Fell if n.state == State::ToStore => (format!("WALKING TO {}, TO FELL TREES IN REACH OF IT", place(n.dest)), self.odd_job(n, format!("WOOD {wood} OF {target} - NO TREE IN REACH OF WHERE THEY STOOD"))),
             Reason::Stones if n.state == State::ToStore => (format!("WALKING TO {}, TO PICK UP STONES IN REACH OF IT", place(n.dest)), self.odd_job(n, s("NO LOOSE STONES IN REACH OF WHERE THEY STOOD"))),
+            Reason::Pave if n.state == State::ToStore => (format!("WALKING TO {} FOR STONE, TO PAVE A ROAD", place(n.dest)), self.odd_job(n, format!("ROAD STONE TODAY: {} OF {} TAKEN", self.paved_today, self.road_budget))),
+            Reason::Pave => (s("PAVING A ROAD"), self.odd_job(n, format!("ROAD STONE TODAY: {} OF {} TAKEN, THE BUSIEST PATHS FIRST", self.paved_today, self.road_budget))),
             Reason::Fell => (s("FELLING TREES"), self.odd_job(n, format!("THE STORES HAVE ROOM FOR WOOD: {wood} OF {target} GATHERED"))),
             Reason::Forage => (s("FORAGING IN THE WOODS"), self.odd_job(n, s("FOOD IS SHORT"))),
             Reason::Mow => (s("MOWING GRASS FOR HAY"), self.odd_job(n, s("THE HORSES WANT MORE HAY"))),

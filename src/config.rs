@@ -356,6 +356,22 @@ pub const OLD_DETOUR_MARGIN: f32 = 640.0;
 /// Walking speed on an old road, relative to grass.
 pub const OLD_ROAD_PACE: f32 = 1.6;
 
+// --- Stone roads -------------------------------------------------------------
+/// Walking speed on a stone road, relative to grass (the owner, 2026-11-22).
+pub const PAVED_PACE: f32 = 2.0;
+/// Stone a day the town spends on stone roads (the town plan's ROADS
+/// slider): at most ROAD_BUDGET_MAX, ROAD_BUDGET to start with.
+pub const ROAD_BUDGET_MAX: u8 = 50;
+pub const ROAD_BUDGET: u8 = 10;
+/// Pixels of road one stone paves.
+pub const PAVE_PX: u32 = 4;
+/// Ticks to lay one pixel of stone road.
+pub const PAVE_TICKS: u32 = 20;
+/// Only a path worn to this much is paved: the busiest ways first.
+pub const PAVE_WEAR: u8 = WEAR_PACKED;
+/// After a look for a path to pave found none, ticks before the next.
+pub const PAVE_RETRY: u64 = 600;
+
 // --- Taverns and travellers --------------------------------------------------
 /// Villagers found a tavern for every this many people (the player may build
 /// one sooner).

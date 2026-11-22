@@ -24,30 +24,37 @@ pub const G_SEA: u8 = 13; // the open sea: deep, and it never freezes
 pub const G_DITCH: u8 = 14; // a drain mill's ditch: a thin stream, waded slowly, never built on
 pub const G_POLDER: u8 = 15; // drained marsh: the richest farmland, for farms alone
 pub const G_DIKE: u8 = 16; // the earth bank a drain mill's crew throws up round a marsh
-pub const GROUND_KINDS: usize = 17;
-pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road", "mountain", "sea", "ditch", "polder", "dike"];
+pub const G_PAVED: u8 = 17; // a stone road the free hands laid: the fastest going, for good
+pub const GROUND_KINDS: usize = 18;
+pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road", "mountain", "sea", "ditch", "polder", "dike", "paved"];
 
 /// How well crops do on this ground, 0..=100. Zero: nothing grows.
 #[inline]
 pub fn fertility(g: u8) -> u32 {
-    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 125, 0][g as usize]
+    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 125, 0, 0][g as usize]
 }
 
 /// Walking speed on this ground relative to grass.
 #[inline]
 pub fn pace(g: u8) -> f32 {
-    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE, 0.0, 0.0, 0.5, 1.0, 0.9][g as usize]
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE, 0.0, 0.0, 0.5, 1.0, 0.9, PAVED_PACE][g as usize]
 }
 
 #[inline]
 pub fn can_build(g: u8) -> bool {
-    g < G_MARSH
+    g < G_MARSH || g == G_PAVED
 }
 
-/// Packed road, whether worn in by feet or an old road.
+/// A road laid for good, whatever its wear: an old road or a stone road.
+#[inline]
+pub fn is_laid(g: u8) -> bool {
+    g == G_ROAD || g == G_PAVED
+}
+
+/// Packed road, whether worn in by feet, an old road or a stone road.
 #[inline]
 pub fn is_road(g: u8, wear: u8) -> bool {
-    g == G_ROAD || wear >= WEAR_DIRT
+    is_laid(g) || wear >= WEAR_DIRT
 }
 
 /// Ground anyone can walk on: not water, not a mountain.
@@ -183,7 +190,7 @@ fn wear_px(wear: &mut u8, cover: &mut u8, canopy: &mut u8, ground: u8, amount: u
     }
     let (mut w, part) = (*wear, amount.div_ceil(OFF_ROAD_WEAR));
     for _ in 0..count {
-        w = w.saturating_add(if w < WEAR_DIRT && ground != G_ROAD { part } else { amount });
+        w = w.saturating_add(if w < WEAR_DIRT && !is_laid(ground) { part } else { amount });
     }
     *wear = w;
     if w > WEAR_KILLS_CROP && is_field(*cover) {
@@ -743,7 +750,7 @@ fn land_gates(size: usize, s: u32, west: bool) -> Vec<(f32, f32)> {
 pub const RELIEF_CELL: usize = 16;
 
 /// How readily trees grow on each ground type.
-const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 #[inline]
 pub fn is_water(g: u8) -> bool {
@@ -1848,6 +1855,8 @@ impl World {
         let wear = self.wear[i];
         if is_bridge(self.cover[i]) {
             ROAD_PACE
+        } else if self.ground[i] == G_PAVED {
+            PAVED_PACE
         } else if self.ground[i] == G_ROAD {
             OLD_ROAD_PACE
         } else if wear >= WEAR_TRAMPLED {

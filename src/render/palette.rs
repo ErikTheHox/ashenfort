@@ -145,6 +145,9 @@ impl Pal {
                 ground[g][lvl] = scale(ground[g][lvl], soak);
             }
             ground[G_ROAD as usize][lvl] = scale(ground[G_ROAD as usize][lvl], soak);
+            // A stone road: from the dark of the joints (0) to its palest
+            // cobbles (15) - `world_pixel` picks the shade cobble by cobble.
+            ground[G_PAVED as usize][lvl] = scale(mix([84, 80, 76], [164, 158, 148], lvl as f32 / 15.0), soak);
             // A ditch: water running thin over a muddy bed.
             ground[G_DITCH as usize][lvl] = mix(water, [150, 178, 190], 0.3);
         }

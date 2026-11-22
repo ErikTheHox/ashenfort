@@ -383,7 +383,7 @@ impl Sweep {
             if cover >= C_PORCH || is_water(ground) || !passable(ground) || pasture {
                 continue;
             }
-            if ground == G_ROAD || world.wear[i] >= WEAR_NO_SOW {
+            if is_laid(ground) || world.wear[i] >= WEAR_NO_SOW {
                 self.spread(cx, cy, x, y, world);
                 continue;
             }
