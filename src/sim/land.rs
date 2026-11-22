@@ -42,6 +42,17 @@ pub fn water_bonus(distance: f32) -> i32 {
     }
 }
 
+/// `Game::farm_land` among the farms given (each but the asking one, in
+/// the order the buildings stand in): the ones near enough to share its
+/// land, and how far its land reaches.
+pub fn farm_land_among(farms: impl Iterator<Item = (f32, f32)>, x: f32, y: f32) -> (Vec<(f32, f32)>, i32) {
+    let near = |o: &(f32, f32), r: f32| (o.0 - x).powi(2) + (o.1 - y).powi(2) < r * r;
+    let others: Vec<(f32, f32)> = farms.filter(|o| near(o, (FIELD_RADIUS_MAX * 2) as f32)).collect();
+    let close = others.iter().filter(|o| near(o, FIELD_RADIUS as f32)).count();
+    let radius = ((FIELD_RADIUS as f32 * (1.0 + close as f32).sqrt()) as i32).min(FIELD_RADIUS_MAX);
+    (others, radius)
+}
+
 impl Game {
     /// About how far it is from a point to open water (a lake or the river),
     /// up to `most` pixels: the nearest square ring around it that touches some.
@@ -97,11 +108,13 @@ impl Game {
     /// (x, y), and how far that farm's land reaches: a farm with neighbours
     /// within FIELD_RADIUS reaches further, so it still has room for a full field.
     pub fn farm_land(&self, x: f32, y: f32, except: Option<u16>) -> (Vec<(f32, f32)>, i32) {
-        let near = |o: &(f32, f32), r: f32| (o.0 - x).powi(2) + (o.1 - y).powi(2) < r * r;
-        let others: Vec<(f32, f32)> = self.other_farms(except).into_iter().filter(|o| near(o, (FIELD_RADIUS_MAX * 2) as f32)).collect();
-        let close = others.iter().filter(|o| near(o, FIELD_RADIUS as f32)).count();
-        let radius = ((FIELD_RADIUS as f32 * (1.0 + close as f32).sqrt()) as i32).min(FIELD_RADIUS_MAX);
-        (others, radius)
+        farm_land_among(self.other_farms(except).into_iter(), x, y)
+    }
+
+    /// Every farm, sites too, with its index: listed once by what then asks
+    /// after each farm's land in turn (`update_farms`, `farm_land_among`).
+    pub fn all_farms(&self) -> Vec<(u16, f32, f32)> {
+        self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.kind() == Kind::Farm).map(|b| (i as u16, b.pose.x, b.pose.y))).collect()
     }
 
     pub fn farm_potential(&self, x: f32, y: f32, except: Option<u16>) -> Potential {

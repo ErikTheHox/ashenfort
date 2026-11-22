@@ -2145,11 +2145,15 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
 }
 
-/// A town of about ten thousand: measures how long ticks and frames take.
-fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
+/// A ready-made town round a town hall on the nearest ground to the map's
+/// middle where it can stand: rings of `houses` houses, a fire pit every so
+/// often, farms beyond, every bed filled. With `work`, stores and workplaces
+/// stand among the houses and the stores hold what they work on, so most
+/// grown-ups have work (without: farms only, nearly everyone idle - the
+/// first bench's town). Where the hall stands and how far out the houses
+/// reach; None if the hall has nowhere to stand.
+pub fn ready_town(game: &mut Game, houses: u32, work: bool) -> Option<((f32, f32), f32)> {
     let mid = game.world.size as f32 / 2.0;
-    // The town's middle: the hall on the nearest ground to the map's middle
-    // where it can stand (the middle itself may be a lake).
     let hall_at = |game: &mut Game, (x, y): (f32, f32)| game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x, y, dx: 1.0, dy: 0.0 }).is_ok();
     let mut rings = (0..80).flat_map(|ring| {
         let (r, n) = (ring as f32 * 24.0, (ring * 6).max(1));
@@ -2158,43 +2162,56 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
             ((mid + co * r).floor() + 0.5, (mid + s * r).floor() + 0.5)
         })
     });
-    let Some((cx, cy)) = rings.find(|&at| hall_at(game, at)) else {
-        println!("no ground for a town hall within 1,900 px of the map's middle");
-        return;
-    };
+    let (cx, cy) = rings.find(|&at| hall_at(game, at))?;
     let place = |game: &mut Game, kind: Kind, angle: f32, radius: f32| {
         let (s, co) = angle.sin_cos();
         game.place_built(Pose { mirror: false, span: 0, kind, x: cx + co * radius, y: cy + s * radius, dx: -co, dy: -s }).is_ok()
     };
-    let (mut houses, mut farms, mut pits) = (0, 0, 0);
-    // Rings of houses, a fire pit every so often, farms beyond.
+    // With work: every WORK_EVERY rings one of stores and workplaces, in turn.
+    const WORK_EVERY: u32 = 2;
+    const WORKPLACES: [Kind; 20] = [
+        Kind::Warehouse, Kind::StorageYard, Kind::Logistics, Kind::Market, Kind::Bakery, Kind::Mill, Kind::Smithy, Kind::Carpenter, Kind::Brewery, Kind::Tavern,
+        Kind::Weaver, Kind::Tannery, Kind::Warehouse, Kind::StorageYard, Kind::Leatherworker, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodcutter, Kind::Forager, Kind::Hunter,
+    ];
+    let (mut count, mut farms, mut pits, mut works, mut ring, mut tried) = (0, 0, 0, 0usize, 0u32, 0u32);
     let mut radius = 50.0;
-    // (FD_HOUSES sets the town's size: 2,000 houses, about 10,000 people, by default.)
-    let want: u32 = std::env::var("FD_HOUSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
-    while houses < want && radius < 4000.0 {
-        let count = (std::f32::consts::TAU * radius / 22.0) as u32;
-        for k in 0..count {
-            let angle = k as f32 / count as f32 * std::f32::consts::TAU + radius * 0.37;
-            if k % 24 == 11 {
-                pits += place(game, Kind::FirePit, angle, radius) as u32;
-            } else {
-                houses += place(game, Kind::House, angle, radius) as u32;
+    while count < houses && radius < 4000.0 {
+        if work && ring % WORK_EVERY == WORK_EVERY - 1 {
+            // (Further apart: a workplace is larger than a house.)
+            let n = (std::f32::consts::TAU * (radius + 30.0) / 85.0) as u32;
+            for k in 0..n {
+                let angle = k as f32 / n as f32 * std::f32::consts::TAU + radius * 0.37;
+                // (The next kind only once this one stands.)
+                tried += 1;
+                works += place(game, WORKPLACES[works % WORKPLACES.len()], angle, radius + 30.0) as usize;
             }
+            radius += 75.0;
+        } else {
+            let n = (std::f32::consts::TAU * radius / 22.0) as u32;
+            for k in 0..n {
+                let angle = k as f32 / n as f32 * std::f32::consts::TAU + radius * 0.37;
+                if k % 24 == 11 {
+                    pits += place(game, Kind::FirePit, angle, radius) as u32;
+                } else {
+                    count += place(game, Kind::House, angle, radius) as u32;
+                }
+            }
+            radius += 21.0;
         }
-        radius += 21.0;
+        ring += 1;
     }
     let mut farm_radius = radius + 90.0;
-    while farms < 250 && farm_radius < mid - 100.0 {
-        let count = (std::f32::consts::TAU * farm_radius / 150.0) as u32;
-        for k in 0..count {
-            farms += place(game, Kind::Farm, k as f32 / count as f32 * std::f32::consts::TAU, farm_radius) as u32;
+    while farms < 250.min(houses / 8) && farm_radius < mid - 100.0 {
+        let n = (std::f32::consts::TAU * farm_radius / 150.0) as u32;
+        for k in 0..n {
+            farms += place(game, Kind::Farm, k as f32 / n as f32 * std::f32::consts::TAU, farm_radius) as u32;
         }
         farm_radius += 150.0;
     }
     // A ready-made town: nothing left for the villagers to found themselves.
     game.autonomy = false;
     game.npcs.clear();
-    game.add_settlers(houses * HOUSE_ADULTS as u32);
+    game.add_settlers(count * HOUSE_ADULTS as u32);
     for i in 0..game.buildings.len() {
         if game.buildings[i].as_ref().is_some_and(|b| b.kind() == Kind::House) {
             for _ in HOUSE_ADULTS..HOUSE_CAPACITY {
@@ -2203,8 +2220,32 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
         }
     }
     game.set_stock(Cargo::Food, 1_000_000);
-    game.set_stock(Cargo::Wood, 1_000_000);
-    println!("town at {cx:.0},{cy:.0}: {houses} houses, {pits} fire pits, {farms} farms, {} villagers, radius {radius:.0} px", game.npcs.len());
+    if work {
+        // What the workshops work on, in the barns and yards as far as they have room.
+        if let Some(hall) = game.hall {
+            let people = game.npcs.len() as u32;
+            for (cargo, share) in [(Cargo::Wood, 24), (Cargo::Stone, 4), (Cargo::Grain, 2), (Cargo::Flour, 1), (Cargo::Barley, 1), (Cargo::Hops, 1), (Cargo::Iron, 1), (Cargo::Coal, 1), (Cargo::Hides, 1), (Cargo::Hemp, 1), (Cargo::Barrels, 1), (Cargo::Leather, 1), (Cargo::Carts, 1)] {
+                game.put_near(hall, cargo, people * share / 4);
+            }
+        }
+    } else {
+        game.set_stock(Cargo::Wood, 1_000_000);
+    }
+    println!("town at {cx:.0},{cy:.0}: {count} houses, {pits} fire pits, {farms} farms, {works} stores and workplaces (of {tried} tried), {} villagers, radius {radius:.0} px", game.npcs.len());
+    Some(((cx, cy), radius))
+}
+
+/// A town of about ten thousand: measures how long ticks and frames take.
+/// (FD_HOUSES sets the town's size: 2,000 houses, about 10,000 people, by
+/// default; FD_WORK=1 gives its people work, `ready_town`.)
+fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
+    let want: u32 = std::env::var("FD_HOUSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
+    let work = std::env::var("FD_WORK").is_ok_and(|v| v != "0");
+    let Some(((cx, cy), radius)) = ready_town(game, want, work) else {
+        println!("no ground for a town hall within 1,900 px of the map's middle");
+        return;
+    };
+    let _ = radius;
 
     // Paced like real play at the top speed, so background work has the same
     // time to finish as it would in the game.
