@@ -454,7 +454,8 @@ impl Game {
             if s.kind.flies() {
                 continue;
             }
-            self.leave_remains(s.x, s.y, true);
+            // (Lying till a mass grave takes them; a necromancer may raise them.)
+            self.fall(s.x, s.y);
             // (A giant's bones lie in a great heap.)
             if s.giant() {
                 self.leave_remains(s.x + 3.0, s.y + 1.0, true);
@@ -624,7 +625,10 @@ impl Game {
             s.look = (mx, my);
             return true;
         }
-        let body = self.bodies.iter().enumerate().map(|(k, b)| (k, (b.x, b.y))).filter(|&(_, p)| !self.brought(p)).map(|(k, p)| (k, p, (p.0 - s.x).hypot(p.1 - s.y))).filter(|b| b.2 < NECRO_SEEK).min_by(|a, b| a.2.total_cmp(&b.2));
+        // (Of the town's dead, or of the fallen dead not yet in a mass grave:
+        // k past the town's dead is one of those.)
+        let lying = self.bodies.iter().map(|b| (b.x, b.y)).enumerate().filter(|&(_, p)| !self.brought(p)).chain(self.foes.iter().map(|b| (b.x, b.y)).enumerate().map(|(k, p)| (k + self.bodies.len(), p)));
+        let body = lying.map(|(k, p)| (k, p, (p.0 - s.x).hypot(p.1 - s.y))).filter(|b| b.2 < NECRO_SEEK).min_by(|a, b| a.2.total_cmp(&b.2));
         let Some((k, at, d)) = body else { return false };
         s.look = at;
         if d > NECRO_REACH {
@@ -633,7 +637,14 @@ impl Game {
         }
         if s.wait == 0 {
             s.wait = NECRO_RAISE;
-            self.bodies.swap_remove(k);
+            match k.checked_sub(self.bodies.len()) {
+                Some(f) => {
+                    self.foes.swap_remove(f);
+                }
+                None => {
+                    self.bodies.swap_remove(k);
+                }
+            }
             let id = self.next_skeleton;
             self.next_skeleton += 1;
             let mut risen = Skeleton::new(id, at.0, at.1, DeadKind::Skeleton);

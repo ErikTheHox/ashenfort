@@ -1313,6 +1313,24 @@ called away while carrying the dead lays them down where they are (`decide`).
 `Game::graveyards` lists the graveyards and their gates each tick. Villagers found one
 (`found_graveyard`) when the dead wait and no graveyard has room.
 
+The graveyard's fenced ground is square (`GRAVE_PEN_HALF`, since 2026-11-22): `Pose::plots` lays
+three rows of seven inside it, `in_ground` and `reach_all` test the square, the fence is drawn
+side by side in `decor`.
+
+A destroyed skeleton (not a crow, not a bloated one) is pushed onto `Game::foes` (`Game::fall`),
+where it lies, drawn as bones (`render::life`), till a mass grave takes it; a necromancer's
+`conjure` looks over `bodies` and `foes` together (an index past `bodies.len()` is a foe). A mass
+grave (`Kind::MassGrave`, its pit `MASS_GRAVE`, 16 x 22 px) keeps its pit's state on the building
+(`pit_dug`, `pit_dead`, `pit_fill`). Its two diggers (`Game::mass_bury`) each stand at their own
+place on the pit's long sides (by their id): digging adds to `pit_dug` up to `MASS_GRAVE_DIG`;
+then each fetches the nearest foe in the field's reach and throws them in (`pit_dead`, and
+`made[0]`); at `MASS_GRAVE_HOLDS` they shovel `pit_fill` up to `MASS_GRAVE_FILL`, and the pit is
+reset to be dug again (`made[1]` counts pits covered). A digger called away with a foe lays it
+down as a foe again. `render::life::mass_grave` draws, over the pit's `M_TRENCH` floor, the earth
+not dug yet, the bones by `pit_dead` in rows of three from the far end, and the earth shovelled
+back. Villagers found one by `found_graveyard_kind` when `MASS_GRAVE_FOUND` foes lie out and
+there is none, another for every `MASS_GRAVE_MORE` more.
+
 Bones and blood (`Game::remains`) are pushed where a skeleton is destroyed, a villager is struck
 down or a soldier falls; burned buildings' poses go into `Game::ruins` before they are
 bulldozed. Both are only drawn, and dropped after `REMAINS_DAYS` and `RUIN_DAYS`.

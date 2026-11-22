@@ -118,6 +118,10 @@ pub enum Kind {
     /// it and one water cart, which a volunteer pulls to a fire near by.
     /// Nobody works there.
     FireBrigade,
+    /// A barn-sized pit for the fallen dead (the enemy): dug out, filled
+    /// with MASS_GRAVE_HOLDS of them, covered with earth, dug again. None
+    /// put in it rises again.
+    MassGrave,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -146,7 +150,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 63;
+pub const KINDS: usize = 64;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -458,6 +462,10 @@ pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4
 // beside it; the fenced ground behind, its middle and radius; and a grave,
 // a cross at its head and the mound, three across and seven long.
 const GRAVEYARD: [Part; 1] = [disc(9.0, 0.0, 3.0)];
+/// A mass grave's pit, the size of a stable's barn (16 x 22 px), its long
+/// sides where the diggers stand.
+pub const MASS_GRAVE: [Part; 1] = [rect(0.0, -MASS_GRAVE_HALF.1, MASS_GRAVE_HALF.0, MASS_GRAVE_HALF.1)];
+pub const MASS_GRAVE_HALF: (f32, f32) = (8.0, 11.0);
 pub const GRAVE_PEN: (f32, f32) = (0.0, -24.0);
 /// Half the side of a graveyard's square fenced ground (square since
 /// 2026-11-22, the owner; round before).
@@ -832,6 +840,7 @@ impl Kind {
             Kind::Moat => "MOAT",
             Kind::FieldCamp => "KITCHEN TENT",
             Kind::Graveyard => "GRAVEYARD",
+            Kind::MassGrave => "MASS GRAVE",
         }
     }
 
@@ -901,6 +910,7 @@ impl Kind {
             Kind::WarStable => &WAR_STABLE,
             Kind::Moat => &MOAT,
             Kind::Graveyard => &GRAVEYARD,
+            Kind::MassGrave => &MASS_GRAVE,
         }
     }
 
@@ -978,7 +988,7 @@ impl Kind {
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::Wall => 2560,
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::Storehouse => 4800,
             Kind::TradingPost => 18000,
             Kind::Moat => 1600,
@@ -1007,7 +1017,7 @@ impl Kind {
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 0,
             Kind::FirePit => 5,
             Kind::Wall => 10,
-            Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
+            Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard | Kind::MassGrave => 8,
             Kind::SmallYard => 4,
             Kind::Storehouse => 12,
             Kind::TradingPost => 60,
@@ -1096,6 +1106,7 @@ impl Kind {
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
+            Kind::MassGrave => 2,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
         }
@@ -1136,7 +1147,7 @@ impl Kind {
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEPHERD",
             Kind::PigFarm => "SWINEHERD",
-            Kind::Graveyard => "GRAVEDIGGER",
+            Kind::Graveyard | Kind::MassGrave => "GRAVEDIGGER",
             _ => "WORKER",
         }
     }
@@ -1347,7 +1358,7 @@ impl Kind {
             Kind::TownHall => HALL_RADIUS,
             // The gravedigger fetches the dead from all over the town. (A
             // charcoal burner is sited as a lodge is, at the forest's edge.)
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::CharcoalBurner => LODGE_RADIUS,
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::MassGrave | Kind::CharcoalBurner => LODGE_RADIUS,
             // Houses up to TAVERN_WALK_SECS away along the roads drink here.
             Kind::Tavern | Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
@@ -1693,6 +1704,11 @@ impl Pose {
         let parts = self.parts();
         let mine = self.kind.quarries().is_some();
         // A standing stone, its outline dark, the face toward the light pale.
+        // A mass grave: a dark pit, its rim of thrown-up earth (what is in
+        // it is drawn over it, `render::life`).
+        if self.kind == Kind::MassGrave {
+            return if parts[0].holds(u, v, -1.0) { M_TRENCH } else { M_SPOIL };
+        }
         if self.kind == Kind::Graveyard {
             let (su, sv) = (u - parts[0].u, v - parts[0].v);
             return if !parts[0].holds(u, v, -1.0) { M_EDGE } else if su + sv < 0.0 { M_SPOIL } else { M_STONE };
@@ -2230,6 +2246,7 @@ impl Pose {
             (Kind::Wall | Kind::StoneWall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
+            (Kind::MassGrave, _) => M_TRENCH,
             // The tower's platform: planks within a parapet of stakes, a
             // post at each corner, the ladder's hatch in the middle.
             // (A ballista's is the same; the bolt-thrower on it is drawn
@@ -3794,6 +3811,15 @@ pub struct Building {
     /// any good.
     #[serde(default)]
     pub trade: bool,
+    /// A mass grave's pit: the digging done on it (of MASS_GRAVE_DIG), the
+    /// dead thrown in (of MASS_GRAVE_HOLDS), the covering done (of
+    /// MASS_GRAVE_FILL). All back to 0 when it is covered.
+    #[serde(default)]
+    pub pit_dug: u32,
+    #[serde(default)]
+    pub pit_dead: u8,
+    #[serde(default)]
+    pub pit_fill: u32,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.

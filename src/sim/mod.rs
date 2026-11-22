@@ -196,13 +196,14 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 30] = [
+pub const TRADES: [Kind; 31] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
     Kind::Farm,
     // One hand each, who does other work while nobody waits to be buried.
     Kind::Graveyard,
+    Kind::MassGrave,
     Kind::Forager,
     Kind::Hunter,
     Kind::HayCutter,
@@ -532,6 +533,10 @@ pub struct Game {
     /// gravedigger; the graves dug - the graveyard, the plot and the day;
     /// remains where someone fell; buildings burned down, and when.
     pub bodies: Vec<remember::Body>,
+    /// The fallen dead (the enemy) lying where they were cut down, till a
+    /// mass grave's diggers throw them in - or a necromancer raises them.
+    #[serde(default)]
+    pub foes: Vec<remember::Body>,
     pub graves: Vec<(Pose, (f32, f32), u32)>,
     pub remains: Vec<remember::Remains>,
     /// Logs left lying where a group felled the trees to camp.
@@ -787,6 +792,7 @@ impl Game {
             wildfires: Vec::new(),
             strikes: Vec::new(),
             bodies: Vec::new(),
+            foes: Vec::new(),
             graves: Vec::new(),
             remains: Vec::new(),
             logs_lying: Vec::new(),
@@ -2085,6 +2091,9 @@ impl Game {
             line: piece,
             deck: Vec::new(),
             trade: false,
+            pit_dug: 0,
+            pit_dead: 0,
+            pit_fill: 0,
             seat_next: 0,
             rally: None,
             troop: war::Arm::Raider,

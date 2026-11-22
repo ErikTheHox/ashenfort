@@ -324,7 +324,8 @@ other castle-building games; the rules are our own.
 - **Necromancers** (since 2026-11-19) walk at the back of every raid from the eighth on: one, one
   more every sixth raid, up to three. A necromancer walks at a skeleton's pace toward the fallen
   lying within 400 px - the villagers and soldiers the dead have cut down, before the gravedigger
-  fetches them (those at a graveyard's gate are safe) - and from within 120 px raises one as a
+  fetches them (those at a graveyard's gate are safe), and the dead's own fallen, whose bones lie
+  where they were cut down till a mass grave's diggers throw them in (since 2026-11-22) - and from within 120 px raises one as a
   skeleton every 300 ticks, its staff's green light flaring (and lighting the dark). It steps
   away from any soldier within 70 px, fights no one and burns nothing, and takes 10 blows.
   Raiders on guard ride for a necromancer near the town before any other of the dead.

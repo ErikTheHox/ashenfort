@@ -9406,3 +9406,40 @@ fn a_hauler_goes_by_the_most_industry_away_from_other_haulers() {
     assert!((second.0 - small.0).hypot(second.1 - small.1) < LOGISTICS_GATHER, "by the other workshops: {second:?}");
     assert!(!game.found_logistics(hall), "no spot far enough from both: none founded");
 }
+
+/// A mass grave (the owner, 2026-11-22): its two diggers dig the pit out,
+/// fetch the fallen dead lying round and throw them in; at twenty the pit
+/// is covered with earth and dug again for the next. Those thrown in are
+/// gone from the fallen - no necromancer can raise them.
+#[test]
+fn a_mass_grave_takes_the_fallen_twenty_at_a_time() {
+    let mut game = bare_game(33);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [200.0, 312.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    let pit = game.place_built(pose(Kind::MassGrave, 380.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    let day = game.clock.day();
+    for k in 0..23 {
+        let (x, y) = (330.0 + (k % 6) as f32 * 9.0, 430.0 + (k / 6) as f32 * 9.0);
+        game.foes.push(final_defense::sim::remember::Body { x, y, day });
+    }
+    let mut most = 0;
+    let mut covered = false;
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        let b = game.buildings[pit as usize].as_ref().unwrap();
+        most = most.max(b.pit_dead);
+        covered |= b.made[1] > 0;
+        if covered && game.foes.is_empty() && game.npcs.iter().all(|n| n.corpses == 0) && b.pit_dead == 3 {
+            break;
+        }
+    }
+    let b = game.buildings[pit as usize].as_ref().unwrap();
+    assert_eq!(most, MASS_GRAVE_HOLDS, "the pit filled to {MASS_GRAVE_HOLDS}");
+    assert_eq!(b.made[1], 1, "the full pit covered");
+    assert!(game.foes.is_empty(), "every one of the fallen fetched ({} left)", game.foes.len());
+    assert_eq!((b.made[0], b.pit_dead), (23, 3), "all 23 thrown in, the last 3 into the pit dug again");
+}

@@ -151,6 +151,12 @@ impl Game {
         if afford(Kind::Graveyard) && !self.bodies.is_empty() && !room_to_bury && self.found_graveyard(centre, town) {
             return;
         }
+        // The fallen dead (the enemy) go into a mass grave: one when a few
+        // lie out, another for every MASS_GRAVE_MORE more.
+        let pits = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::MassGrave).count();
+        if afford(Kind::MassGrave) && self.foes.len() >= MASS_GRAVE_FOUND && self.foes.len() > pits * MASS_GRAVE_MORE && self.found_graveyard_kind(Kind::MassGrave, centre, town) {
+            return;
+        }
         // Then food. When the stores will not last to the harvest, the woods
         // feed people now, a new field only next year: a hunter's lodge where
         // there is game, or a forager's hut - whichever there are fewer of,
@@ -1007,6 +1013,12 @@ impl Game {
     /// toward the town and its fenced ground behind: on open land, off the
     /// roads and fields, with as few trees to clear as can be found.
     fn found_graveyard(&mut self, centre: (f32, f32), town: f32) -> bool {
+        self.found_graveyard_kind(Kind::Graveyard, centre, town)
+    }
+
+    /// A graveyard, or a mass grave, well out of the town (see
+    /// `found_graveyard`): a mass grave needs only its own ground free.
+    fn found_graveyard_kind(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
         let mut best: Option<(f32, Pose)> = None;
         for k in 0..60 {
             // Further out if there is no room nearer.
@@ -1017,11 +1029,16 @@ impl Game {
             let (ux, uy) = self.unit();
             let r = self.rng.range(town + GRAVEYARD_OUT + near, town + GRAVEYARD_OUT + far);
             let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
-            let pose = Pose { mirror: false, span: 0, kind: Kind::Graveyard, x, y, dx: -ux, dy: -uy };
+            let pose = Pose { mirror: false, span: 0, kind, x, y, dx: -ux, dy: -uy };
             if !self.free_ground(&pose) {
                 continue;
             }
-            let Some(trees) = self.open_pen(&pose) else { continue };
+            let trees = if kind == Kind::Graveyard {
+                let Some(trees) = self.open_pen(&pose) else { continue };
+                trees
+            } else {
+                0
+            };
             let cost = trees as f32 + r;
             if best.as_ref().is_none_or(|(least, _)| cost < *least) {
                 best = Some((cost, pose));

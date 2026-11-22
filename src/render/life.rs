@@ -7,9 +7,9 @@
 
 use super::palette::{Pal, Rgb};
 use super::{figure, hand_cart, horse, sprite, wagon, Camera, Frame};
-use crate::config::{DAY_TICKS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS};
+use crate::config::{DAY_TICKS, MASS_GRAVE_DIG, MASS_GRAVE_FILL, MASS_GRAVE_HOLDS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS};
 use crate::rng::hash2;
-use crate::sim::building::{Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, GRAVE_PEN, RAIL_OUT};
+use crate::sim::building::{Building, Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, GRAVE_PEN, MASS_GRAVE_HALF, RAIL_OUT};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
@@ -76,6 +76,50 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
 
 /// Marks on the ground, woodpiles, carts standing at the stores, the
 /// stocks; the shells of burned buildings; bones and blood.
+/// What lies in a mass grave's pit, over its dark floor: earth not dug
+/// out yet (from the gate end back, as it is dug the far end opens first);
+/// the dead thrown in, bones in rows from the far end; earth shovelled back
+/// over them, from the far end, once it is full.
+fn mass_grave(frame: &mut Frame, cam: &Camera, b: &Building) {
+    const EARTH: [Rgb; 2] = [[104, 80, 56], [90, 68, 48]];
+    const BONE: [Rgb; 2] = [[224, 218, 200], [190, 184, 166]];
+    let p = &b.pose;
+    let (hu, hv) = (MASS_GRAVE_HALF.0 - 1.0, MASS_GRAVE_HALF.1 - 1.0);
+    let len = 2.0 * hv;
+    // How far from the far end (v = -2 MASS_GRAVE_HALF.1) the pit is open,
+    // and how far the earth is back over it.
+    let dug = len * b.pit_dug.min(MASS_GRAVE_DIG) as f32 / MASS_GRAVE_DIG as f32;
+    let covered = len * b.pit_fill.min(MASS_GRAVE_FILL) as f32 / MASS_GRAVE_FILL as f32;
+    let (fw, fh) = (frame.w, frame.h);
+    let (cx, cy) = cam.to_frame(fw, fh, p.x, p.y);
+    let r = ((2.0 * MASS_GRAVE_HALF.1 + 2.0) / cam.zoom as f32).ceil() as i32 + 1;
+    if cx < -r || cy < -r || cx > fw as i32 + r || cy > fh as i32 + r {
+        return;
+    }
+    for py in cy - r..=cy + r {
+        for px in cx - r..=cx + r {
+            let (wx, wy) = cam.to_world(fw, fh, px, py);
+            let (u, v) = p.local(wx, wy);
+            let from_far = v + 2.0 * MASS_GRAVE_HALF.1 - 1.0;
+            if u.abs() >= hu || from_far < 0.0 || from_far >= len {
+                continue;
+            }
+            let h = hash2(wx as u32, wy as u32, 0x6A) as usize;
+            if from_far >= dug || from_far < covered {
+                frame.put(px, py, EARTH[h % 2]);
+                continue;
+            }
+            // The dead: three across, a row of them every 3 px, each a
+            // skull and a few bones, the far rows first.
+            let (col, row) = (((u + hu) / (2.0 * hu / 3.0)).floor() as i32, (from_far / 3.0).floor() as i32);
+            let k = row * 3 + col;
+            if k < b.pit_dead as i32 && k < MASS_GRAVE_HOLDS as i32 && (h % 3 != 0) {
+                frame.put(px, py, BONE[(h / 3) % 2]);
+            }
+        }
+    }
+}
+
 pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
@@ -88,6 +132,9 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
         let reach = p.radius() + 30.0;
         if seen(cam, frame, p.x, p.y, (reach / cam.zoom as f32) as i32).is_none() {
             continue;
+        }
+        if b.built && b.kind() == Kind::MassGrave {
+            mass_grave(frame, cam, b);
         }
         // A site being built: chips and offcuts all round it.
         let spec = if b.built { marks(b.kind(), p.front()) } else { Some(((0.0, 0.0), (p.radius() + 1.0, p.radius() + 7.0), 40, CHIPS)) };
@@ -298,6 +345,13 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             }
         }
     }
+    // The fallen dead, lying till a mass grave takes them: bones.
+    for f in &game.foes {
+        let Some((fx, fy)) = seen(cam, frame, f.x, f.y, 6) else { continue };
+        for (dx, dy, c) in [(0, 0, [232, 228, 212]), (1, 0, [232, 228, 212]), (0, 1, [196, 190, 172]), (1, 1, [40, 36, 34]), (3, 1, [210, 204, 186]), (4, 2, [210, 204, 186]), (-2, 2, [210, 204, 186]), (-1, 3, [210, 204, 186])] {
+            frame.put(fx + dx, fy + dy, c);
+        }
+    }
     // Bones of the dead, cut down; blood where the living fell, redder on snow.
     for (k, r) in game.remains.iter().enumerate() {
         let Some((fx, fy)) = seen(cam, frame, r.x, r.y, 6) else { continue };
@@ -460,6 +514,8 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
     // were fought.
     let mut over: Vec<(f32, f32)> = game.remains.iter().map(|r| (r.x, r.y)).collect();
     over.extend(game.bodies.iter().map(|b| (b.x, b.y)));
+    // (Over one in four of the fallen dead: they may lie long.)
+    over.extend(game.foes.iter().step_by(4).map(|b| (b.x, b.y)));
     over.extend(game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Graveyard).map(|b| b.pose.world(GRAVE_PEN.0, GRAVE_PEN.1)));
     for (k, &(x, y)) in over.iter().enumerate() {
         for j in 0..3u32 {
