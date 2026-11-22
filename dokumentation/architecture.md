@@ -1261,6 +1261,26 @@ near the fire (`route_to_line`). In place, each tick adds to the building's `que
 `QUENCH_WORK` per pixel of its radius (more for water further off) `burning` is reset, and the
 line breaks up. The charred roof pixels (`M_ASH`) stay.
 
+**The fire brigade's water cart** (`Kind::FireBrigade`, no jobs). Before any line is called,
+`call_fire_crews` tries `send_water_cart` for a fire nobody is at yet: the nearest built brigade
+within `BRIGADE_REACH` whose cart is home (`Building::cart_away`, as a mine's own cart) and not
+sent for, and for a volunteer the villager nearest its door (`fights_fires`, no cart in hand).
+The volunteer goes into `State::Fire` with the fire in `Npc::dest` and the brigade in
+`Npc::mine_cart` - no cart yet (`Npc::cart` 0) means "sent for it" - and walks to the
+brigade's door (`route_hub`). There `fight_fire` hands over the cart (`cart` 1, `cart_away`
+set, `carts_out` counted as for any own cart) and routes to `cart_stand`: `BRIGADE_STAND` clear
+of the burning building, in the one of eight directions nearest the brigade that is open
+ground. In place, each tick adds `BRIGADE_PUMP` to `quench`, and while a cart is at or coming
+to a fire (`water_cart_at`) no line is called and the water counts as beside it. The fire out,
+the villager's next `decide` takes the cart home by the rule for a workplace's own hand cart
+(`cart_back`, `park_mine_cart`); one called off before taking it has `mine_cart` cleared at
+the top of `decide`. The cart is drawn by `render::water_cart` - behind its puller in
+`carts_pass`, and parked before the cistern while `cart_away` is false. The villagers found
+brigades by `settle::found_brigade`.
+
+`has_work` is false for a burning building and `Game::work` sends its people out of it
+(`rethink`), so nothing is made there while it burns.
+
 ## What the village remembers (`sim/remember.rs`)
 
 Every death pushes a `Body` where it happened (`Game::lay_out`: old age and cold at

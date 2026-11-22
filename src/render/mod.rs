@@ -2230,6 +2230,12 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (ax, ay) = b.pose.world(-13.0, b.kind().front() + 5.0);
         sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, |u, v| hand_cart(u, v, false, None));
     }
+    // A fire brigade's water cart, before its cistern while it is home.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind() == Kind::FireBrigade) {
+        let (cx, cy) = b.pose.world(-14.5, b.kind().front() + 3.0);
+        let (ax, ay) = b.pose.world(-15.5, b.kind().front() + 3.0);
+        sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, water_cart);
+    }
     // A mine's own horse cart, parked at its side with its horse hitched,
     // while it is home.
     for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
@@ -2527,6 +2533,21 @@ pub(crate) fn hand_cart(u: f32, v: f32, cloth: bool, load: Option<Cargo>) -> Opt
     }
 }
 
+/// A fire brigade's water cart: a hand cart with a barrel lying along it -
+/// dark staves, two iron hoops, the water showing at the filling hole.
+pub(crate) fn water_cart(u: f32, v: f32) -> Option<Rgb> {
+    let cart = hand_cart(u, v, false, None)?;
+    Some(if u.abs() > 1.4 || v.abs() > 1.4 {
+        cart
+    } else if u.abs() < 0.5 && v.abs() < 0.5 {
+        [70, 112, 152]
+    } else if (u.abs() - 1.0).abs() < 0.3 {
+        [74, 76, 82]
+    } else {
+        [98, 68, 40]
+    })
+}
+
 /// A horse cart or a settlers' wagon without its horse: a bed nine long and
 /// five wide on four wheels, shafts ahead; a wagon's load under canvas, as
 /// are the dead in their shrouds.
@@ -2555,7 +2576,8 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let cloth = n.wagon || n.corpses > 0;
         if n.cart == 1 && !n.wagon {
             let (x, y, a) = trail(n, 5.5);
-            sprite(frame, cam, x, y, a, 4.5, |u, v| hand_cart(u, v, cloth, load));
+            let water = game.with_water_cart(n);
+            sprite(frame, cam, x, y, a, 4.5, |u, v| if water { water_cart(u, v) } else { hand_cart(u, v, cloth, load) });
             continue;
         }
         let (hx, hy, ha) = trail(n, 0.0);

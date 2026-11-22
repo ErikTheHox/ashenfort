@@ -114,6 +114,10 @@ pub enum Kind {
     /// A small tavern on a town house's plot, in one of three shapes: half
     /// the tavern's drinkers, and beds for ALEHOUSE_BEDS travellers.
     Alehouse,
+    /// The fire brigade (`sim::fire`): a cart house with a cistern beside
+    /// it and one water cart, which a volunteer pulls to a fire near by.
+    /// Nobody works there.
+    FireBrigade,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -142,7 +146,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 62;
+pub const KINDS: usize = 63;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -581,6 +585,10 @@ const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
 const SMALL_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
 // A short shed: a third of a warehouse.
 const STOREHOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 6.5)];
+// The fire brigade: the cart house, and at its side the round cistern the
+// water cart is filled from. (The cart stands before the cistern while it
+// is home: drawn by `render`, not part of the footprint.)
+const FIRE_BRIGADE: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), disc(-14.5, 0.0, 5.0)];
 // The trading post: a shed a little longer than a small barn.
 const TRADING_POST: [Part; 1] = [rect(0.0, 0.0, 12.5, 6.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
@@ -789,6 +797,7 @@ impl Kind {
             Kind::Warehouse => "BARN",
             Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
+            Kind::FireBrigade => "FIRE BRIGADE",
             Kind::Mill => "MILL",
             Kind::DrainMill => "DRAIN MILL",
             Kind::Bakery => "BAKERY",
@@ -861,6 +870,7 @@ impl Kind {
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
             Kind::Alehouse => &ALEHOUSE_TOWER,
+            Kind::FireBrigade => &FIRE_BRIGADE,
             Kind::Mill | Kind::DrainMill => &MILL,
             Kind::Bakery => &BAKERY,
             Kind::Market => &MARKET,
@@ -989,7 +999,7 @@ impl Kind {
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
-            Kind::Alehouse => 6400,
+            Kind::Alehouse | Kind::FireBrigade => 6400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
@@ -1016,7 +1026,7 @@ impl Kind {
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
-            Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse => 20,
+            Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
@@ -2513,6 +2523,12 @@ impl Pose {
             // The workshop, and its open lean-to: a plank floor, a sawhorse
             // with a log across it.
             // The cart shed under planks, and the stable behind it.
+            // The cart house under clay tiles, a wide door for the cart; the
+            // cistern a ring of coursed stone round the water.
+            (Kind::FireBrigade, 0) => gable_u(2),
+            (Kind::FireBrigade, _) => {
+                if pu * pu + pv * pv >= 7.0 { masonry } else { M_WELL }
+            }
             (Kind::Logistics, 2) => M_YARD,
             (Kind::Logistics, _) => gable_u(3),
             (Kind::Carpenter, 0) => gable_u(3),

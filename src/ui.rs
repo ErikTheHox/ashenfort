@@ -209,6 +209,7 @@ const MENU: [(&str, &[Tool]); 8] = [
         &[
             Tool::Build(Kind::Bridge),
             Tool::Build(Kind::Graveyard),
+            Tool::Build(Kind::FireBrigade),
             Tool::Bulldoze,
         ],
     ),
@@ -370,6 +371,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Alehouse => &["A SMALL TAVERN: 16 SEATS FOR HOUSES WITHIN A 20 SECOND WALK - IN ONE OF THREE SHAPES", "LODGES 4 TRAVELLERS A NIGHT AT 2 COIN EACH"],
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
+        Kind::FireBrigade => &["ONE WATER CART: A VOLUNTEER PULLS IT TO ANY FIRE WITHIN 400 PX AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - A SECOND FIRE WHILE THE CART IS OUT GETS A BUCKET LINE"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
@@ -2157,7 +2159,12 @@ impl Session {
         match kind {
             _ if b.burning > 0 => {
                 let crew = index.map_or(0, |i| g.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Fire && n.dest == i).count());
-                let line = if index.and_then(|i| g.fire_line(i)).is_none() { "NO WATER IN REACH TO PUT IT OUT".to_string() } else { format!("{crew} IN THE BUCKET LINE") };
+                let line = match index.and_then(|i| g.water_cart_at(i)) {
+                    Some(true) => "THE FIRE BRIGADE'S WATER CART IS PUMPING".to_string(),
+                    Some(false) => "THE FIRE BRIGADE'S WATER CART IS COMING".to_string(),
+                    None if index.and_then(|i| g.fire_line(i)).is_none() => "NO WATER IN REACH TO PUT IT OUT".to_string(),
+                    None => format!("{crew} IN THE BUCKET LINE"),
+                };
                 format!("{} - ON FIRE - {line}", kind.name())
             }
             k if k.is_home() && b.residents == 0 => format!("{} - EMPTY", k.name()),
@@ -2249,6 +2256,7 @@ impl Session {
                 Some(d) => format!("{workers} - {:.0}% OF THE WET AREA DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
             },
             Kind::WarStable => format!("WAR STABLE - {} OF {GARRISON_SIZE} {} - {} HORSES WAITING{held}", b.residents, b.troop.name(), b.horses),
+            Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
         }
     }
 
@@ -2320,6 +2328,7 @@ impl Session {
                 Kind::Dock => Some(DOCK_REACH),
                 Kind::Market => Some(MARKET_REACH),
                 Kind::DrainMill => Some(DRAIN_REACH),
+                Kind::FireBrigade => Some(BRIGADE_REACH),
                 Kind::Tower => Some(BOW_RANGE * TOWER_REACH),
                 Kind::Ballista => Some(BALLISTA_RANGE),
                 k if crate::sim::war::is_garrison(k) => Some(GUARD_REACH),
@@ -2379,6 +2388,7 @@ impl Session {
         let (reach, middle): (f32, fn(&crate::sim::building::Building) -> (f32, f32)) = match kind {
             Kind::Hunter | Kind::Forager => (WOODS_REACH, |b| (b.pose.x, b.pose.y)),
             Kind::Dock => (DOCK_REACH, |b| b.pose.pier_tip()),
+            Kind::FireBrigade => (BRIGADE_REACH, |b| (b.pose.x, b.pose.y)),
             _ => return,
         };
         // (A dock's reach is from its pier's tip; for the one being placed,

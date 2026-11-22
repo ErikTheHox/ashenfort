@@ -2,9 +2,11 @@
 //! a building, which catches fire, or a tree, which starts a forest fire
 //! that burns a small patch and dies out. Villagers near a burning building
 //! form a bucket line from the nearest water and put it out, if there are
-//! hands enough; a building the line cannot save burns down.
+//! hands enough; a building the line cannot save burns down. Where a fire
+//! brigade stands near, a volunteer pulls its water cart to the fire and
+//! pumps: no line, and no water near needed.
 
-use super::building::NONE;
+use super::building::{Kind, NONE};
 use super::npc::{Npc, State};
 use super::Game;
 use crate::config::*;
@@ -159,27 +161,116 @@ impl Game {
         (((water.0 - fire.0).hypot(water.1 - fire.1) / BUCKET_SPACING) as usize + 1).clamp(2, FIRE_CREW)
     }
 
-    /// Every 20 ticks: villagers near each burning building that has water
-    /// in reach are called to its bucket line, the nearest first, till it is
-    /// full - grown villagers out and about or at home, not children, nor
-    /// whoever is running from the dead or carrying them; nobody comes
-    /// while the dead are at the building.
+    /// Whether a villager has a fire brigade's water cart in hand, or is
+    /// sent for one (`Npc::mine_cart` the brigade; no cart yet).
+    pub fn with_water_cart(&self, n: &Npc) -> bool {
+        n.mine_cart != NONE && self.kind_of(n.mine_cart) == Some(Kind::FireBrigade)
+    }
+
+    /// A burning building's water cart: None if none is coming, else
+    /// whether it is there, drawn up and pumping.
+    pub fn water_cart_at(&self, b: u16) -> Option<bool> {
+        self.npcs.iter().find(|n| n.state == State::Fire && n.dest == b && self.with_water_cart(n)).map(|n| n.cart > 0 && n.next >= n.path.len() && (n.tx - n.x).hypot(n.ty - n.y) <= 1.0)
+    }
+
+    /// Where a water cart is drawn up at a burning building: BRIGADE_STAND
+    /// clear of it on open ground, on the side nearest `from` that has any.
+    fn cart_stand(&self, b: u16, from: (f32, f32)) -> Option<(f32, f32)> {
+        const D: f32 = std::f32::consts::FRAC_1_SQRT_2;
+        let pose = self.buildings.get(b as usize)?.as_ref()?.pose;
+        let (r, w) = (pose.radius() + BRIGADE_STAND, &self.world);
+        let at = |(ux, uy): (f32, f32)| (pose.x + ux * r, pose.y + uy * r);
+        let open = |&d: &(f32, f32)| {
+            let (x, y) = at(d);
+            w.inside(x as i32, y as i32) && {
+                let i = w.idx(x as usize, y as usize);
+                !is_water(w.ground[i]) && w.cover[i] < C_BUILDING
+            }
+        };
+        let toward = |d: &(f32, f32)| d.0 * (from.0 - pose.x) + d.1 * (from.1 - pose.y);
+        [(1.0, 0.0), (D, D), (0.0, 1.0), (-D, D), (-1.0, 0.0), (-D, -D), (0.0, -1.0), (D, -D)].into_iter().filter(open).max_by(|a, b| toward(a).total_cmp(&toward(b))).map(at)
+    }
+
+    /// Who may be called to a fire: grown villagers out and about or at
+    /// home, not guests, nor whoever is running from the dead or carrying
+    /// them, in camp or on the road in or out.
+    fn fights_fires(n: &Npc, day: u32) -> bool {
+        n.adult(day) && !n.guest && n.corpses == 0 && !matches!(n.state, State::Fire | State::Flee | State::Hide | State::Gone | State::Arrive | State::Leave | State::Camp | State::Cart)
+    }
+
+    /// Sends for a water cart to a burning building: the nearest fire
+    /// brigade within BRIGADE_REACH whose cart is home and not sent for,
+    /// and for a volunteer the villager nearest its door (within
+    /// BRIGADE_REACH of it, with no cart of their own in hand), who goes to
+    /// the brigade for the cart first. False if there is no such brigade,
+    /// nobody to pull, or no open ground by the fire to draw up on.
+    fn send_water_cart(&mut self, b: u16) -> bool {
+        let Some((x, y)) = self.buildings.get(b as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return false };
+        let sent: Vec<u16> = self.npcs.iter().filter(|n| n.state == State::Fire && n.cart == 0 && self.with_water_cart(n)).map(|n| n.mine_cart).collect();
+        let far = |s: &super::building::Building| (s.pose.x - x).hypot(s.pose.y - y);
+        let Some((brigade, door)) = self.built_of(Kind::FireBrigade).filter(|(i, s)| !s.cart_away && !sent.contains(i) && far(s) < BRIGADE_REACH).min_by(|a, b| far(a.1).total_cmp(&far(b.1)).then(a.0.cmp(&b.0))).map(|(i, s)| (i, s.door_px())) else { return false };
+        if self.cart_stand(b, door).is_none() {
+            return false;
+        }
+        let day = self.clock.day();
+        let Some((_, k)) = self
+            .npcs
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| Game::fights_fires(n, day) && n.cart == 0 && n.mine_cart == NONE && !n.wagon)
+            .map(|(k, n)| ((n.x - door.0).hypot(n.y - door.1), k))
+            .filter(|&(d, k)| d < BRIGADE_REACH && !self.dead_near(self.npcs[k].x, self.npcs[k].y, FEAR_RADIUS))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+        else {
+            return false;
+        };
+        let mut npcs = std::mem::take(&mut self.npcs);
+        let n = &mut npcs[k];
+        self.leave_errand(n);
+        if n.state == State::Home
+            && let Some(Some(home)) = self.buildings.get(n.home as usize)
+        {
+            (n.x, n.y) = home.door_px();
+        }
+        if !self.route_hub(n, brigade) {
+            self.route_to_line(n, door);
+        }
+        let end = n.path.last().copied().unwrap_or(door);
+        (n.state, n.dest, n.at, n.tx, n.ty, n.work, n.look, n.mine_cart) = (State::Fire, b, NONE, end.0, end.1, 0, (x, y), brigade);
+        self.npcs = npcs;
+        true
+    }
+
+    /// Every 20 ticks, for each burning building: a fire brigade's water
+    /// cart is sent for, if one can come (`send_water_cart`) and nobody is
+    /// at the fire yet. Else villagers near it, if it has water in reach,
+    /// are called to its bucket line, the nearest first, till it is full
+    /// (`fights_fires`). Nobody comes while the dead are at the building.
     pub(super) fn call_fire_crews(&mut self) {
         for b in 0..self.buildings.len() {
             let Some((x, y)) = self.buildings[b].as_ref().filter(|b| b.burning > 0).map(|b| (b.pose.x, b.pose.y)) else { continue };
-            let Some((water, fire)) = self.fire_line(b as u16) else { continue };
+            let carted = self.water_cart_at(b as u16).is_some();
+            let line = self.fire_line(b as u16);
             if self.dead_near(x, y, FEAR_RADIUS) {
                 continue;
             }
             // Out, once enough water has been thrown on it: more for a bigger
-            // building, and the further the water.
-            let needed = self.buildings[b].as_ref().map_or(0, |b| (b.pose.radius() * QUENCH_WORK as f32 * (1.0 + (water.0 - fire.0).hypot(water.1 - fire.1) / 150.0)) as u32);
+            // building, and the further the water (a cart's is beside it).
+            let far = line.filter(|_| !carted).map_or(0.0, |(water, fire)| (water.0 - fire.0).hypot(water.1 - fire.1));
+            let needed = self.buildings[b].as_ref().map_or(0, |b| (b.pose.radius() * QUENCH_WORK as f32 * (1.0 + far / 150.0)) as u32);
             if let Some(bd) = self.buildings[b].as_mut().filter(|bd| bd.quench >= needed) {
                 (bd.burning, bd.quench) = (0, 0);
                 continue;
             }
-            let places = Game::line_places(water, fire);
+            if carted {
+                continue;
+            }
             let crew = self.npcs.iter().filter(|n| n.state == State::Fire && n.dest == b as u16).count();
+            if crew == 0 && self.send_water_cart(b as u16) {
+                continue;
+            }
+            let Some((water, fire)) = line else { continue };
+            let places = Game::line_places(water, fire);
             if crew >= places {
                 continue;
             }
@@ -188,7 +279,7 @@ impl Game {
                 .npcs
                 .iter()
                 .enumerate()
-                .filter(|(_, n)| n.adult(day) && !n.guest && n.corpses == 0 && !matches!(n.state, State::Fire | State::Flee | State::Hide | State::Gone | State::Arrive | State::Leave | State::Camp | State::Cart))
+                .filter(|(_, n)| Game::fights_fires(n, day))
                 .map(|(k, n)| ((n.x - x).hypot(n.y - y), k))
                 .filter(|&(d, _)| d < FIRE_CALL)
                 .collect();
@@ -220,7 +311,9 @@ impl Game {
     /// One tick in a bucket line: getting to one's place in it, then passing
     /// the buckets on, which counts toward putting the fire out
     /// (`call_fire_crews` says when it is). The line breaks up once the fire
-    /// is out or the building is gone.
+    /// is out or the building is gone. Whoever was sent for a fire
+    /// brigade's water cart goes to the brigade, takes the cart there, pulls
+    /// it to the fire and pumps (BRIGADE_PUMP hands' worth).
     pub(super) fn fight_fire(&mut self, n: &mut Npc) -> bool {
         if !self.buildings.get(n.dest as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.burning > 0) {
             return false;
@@ -234,8 +327,26 @@ impl Game {
             self.drift(n, NPC_SPEED);
             return true;
         }
+        let carted = self.with_water_cart(n);
+        // At the brigade's door: out with its cart, and to the fire.
+        if carted && n.cart == 0 {
+            let brigade = n.mine_cart;
+            let home = self.buildings.get(brigade as usize).and_then(|s| s.as_ref()).filter(|s| s.built && !s.cart_away).map(|s| s.door_px());
+            let Some(stand) = home.and_then(|door| self.cart_stand(n.dest, door)) else {
+                n.mine_cart = NONE;
+                return false;
+            };
+            if let Some(Some(s)) = self.buildings.get_mut(brigade as usize) {
+                s.cart_away = true;
+            }
+            self.carts_out[0] += 1;
+            n.cart = 1;
+            self.route_to_line(n, stand);
+            (n.tx, n.ty) = stand;
+            return true;
+        }
         if let Some(Some(b)) = self.buildings.get_mut(n.dest as usize) {
-            b.quench += 1;
+            b.quench += if carted { BRIGADE_PUMP } else { 1 };
         }
         true
     }

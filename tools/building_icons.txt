@@ -41,6 +41,7 @@ armory|thick-walled stone armory with a tiled roof, shields and spears on a rack
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
 bridge|short wooden plank bridge with railings over a little stream
 graveyard|small graveyard with wooden grave markers inside a low stone wall, a bare dead tree
+fire_brigade|small medieval fire station: a stone cart house with a red tiled roof and wide open doors, a brass bell on a post, and a wooden hand cart carrying a large water barrel with buckets before it
 clear|shovel and pickaxe crossed over a heap of rubble and broken planks
 weaponsmith|shingled weaponsmith's workshop with a stone forge at its side, a grindstone and a rack of swords and spears
 arrowsmith|thatched workshop with a lean-to of drying racks hung with arrow shafts

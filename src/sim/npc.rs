@@ -1591,7 +1591,8 @@ impl Game {
 
     pub fn has_work(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
-        if !b.built {
+        // (Nobody works in a burning building: the owner, 2026-11-22.)
+        if !b.built || b.burning > 0 {
             return false;
         }
         let digging = b.sweep.as_ref().is_some_and(|s| s.task != Task::Idle);
@@ -1688,6 +1689,10 @@ impl Game {
             (n.guest, n.leave_day, n.exit) = (true, 0, exit);
             self.moved_away += 1;
             return self.decide_guest(n, phase, day, hall);
+        }
+        // Sent for a fire brigade's water cart and called off before taking it.
+        if n.cart == 0 && n.mine_cart != NONE {
+            n.mine_cart = NONE;
         }
         // Whoever was carrying the dead and was called away lays them down.
         if n.corpses > 0 && !matches!(n.state, State::Work | State::Cart) {
@@ -3739,6 +3744,10 @@ impl Game {
     /// One tick of work on a farm or in a mine - or at a workshop, a dock or
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        // Out of a burning building, till the fire is out.
+        if self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.burning > 0) {
+            return self.rethink(n, phase, day);
+        }
         match self.kind_of(n.job) {
             Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
