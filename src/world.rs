@@ -1882,6 +1882,51 @@ impl World {
         }
     }
 
+    /// `count` footsteps of `times` each on one spot, one after another: to
+    /// the pixel what `footstep_times` that many times over leaves, each
+    /// pixel visited once.
+    pub fn footsteps(&mut self, x: i32, y: i32, times: u8, count: u32) {
+        if count == 0 || x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
+            return;
+        }
+        let (x, y) = (x as usize - 1, y as usize - 1);
+        let (step, spill) = (WEAR_STEP.saturating_mul(times), WEAR_SPILL.saturating_mul(times));
+        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            self.add_wear_times(x + dx, y + dy, step, count);
+        }
+        for k in 0..2 {
+            self.add_wear_times(x - 1, y + k, spill, count);
+            self.add_wear_times(x + 2, y + k, spill, count);
+            self.add_wear_times(x + k, y - 1, spill, count);
+            self.add_wear_times(x + k, y + 2, spill, count);
+        }
+    }
+
+    /// `add_wear` `count` times over (once or more), the pixel visited once:
+    /// each of them worn by what the ground had come to by then - less off
+    /// the roads, in full once it is worn to dirt.
+    #[inline]
+    fn add_wear_times(&mut self, x: usize, y: usize, amount: u8, count: u32) {
+        let i = y * self.size + x;
+        if self.cover[i] >= C_BUILDING {
+            return;
+        }
+        let (mut w, road, part) = (self.wear[i], self.ground[i] == G_ROAD, amount.div_ceil(OFF_ROAD_WEAR));
+        for _ in 0..count {
+            w = w.saturating_add(if w < WEAR_DIRT && !road { part } else { amount });
+        }
+        self.wear[i] = w;
+        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+        self.chunk_worn[c] = true;
+        self.chunk_dirty[c] = true;
+        if w > WEAR_KILLS_CROP && is_field(self.cover[i]) {
+            self.cover[i] = C_NONE;
+        }
+        if w > WEAR_KILLS_CANOPY && self.canopy[i] != 0 {
+            self.canopy[i] = 0;
+        }
+    }
+
     pub fn footstep(&mut self, x: i32, y: i32) {
         if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
             return;

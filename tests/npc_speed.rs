@@ -9,14 +9,21 @@
 
 use final_defense::config::*;
 use final_defense::headless::ready_town;
-use final_defense::sim::building::Kind;
-use final_defense::sim::npc::Cargo;
+use final_defense::sim::building::{Kind, Pose};
+use final_defense::sim::npc::{Cargo, Npc};
 use final_defense::sim::land::farm_land_among;
-use final_defense::sim::{Game, PLAIN_FARMS, PLAIN_KINDS, PLAIN_ROOM, PLAIN_STOCK};
+use final_defense::sim::{Game, PLAIN_FARMS, PLAIN_KINDS, PLAIN_ROOM, PLAIN_ROUTE, PLAIN_STEPS, PLAIN_STOCK};
 use std::time::Instant;
 
 /// Every switch, with its name.
-const SWITCHES: [(u32, &str); 4] = [(PLAIN_KINDS, "buildings by kind"), (PLAIN_ROOM, "the stores' room"), (PLAIN_FARMS, "the farms' neighbours"), (PLAIN_STOCK, "the stocktake's room")];
+const SWITCHES: [(u32, &str); 6] = [
+    (PLAIN_KINDS, "buildings by kind"),
+    (PLAIN_ROOM, "the stores' room"),
+    (PLAIN_FARMS, "the farms' neighbours"),
+    (PLAIN_STOCK, "the stocktake's room"),
+    (PLAIN_ROUTE, "a way's lists"),
+    (PLAIN_STEPS, "a step's footsteps"),
+];
 
 /// A ready-made town of `houses` houses whose people have work, on a
 /// generated map, a garrison of each kind in it so the smiths have wants;
@@ -37,7 +44,8 @@ fn town(size: usize, houses: u32, plain: u32) -> Game {
 fn stand(game: &mut Game, kind: Kind) -> u16 {
     let hall = game.buildings[game.hall.unwrap() as usize].as_ref().unwrap().pose;
     let spot = (0..1600)
-        .map(|k| final_defense::sim::building::Pose { mirror: false, span: 0, kind, x: hall.x - 400.0 + (k % 40) as f32 * 20.0, y: hall.y - 400.0 + (k / 40) as f32 * 20.0, dx: 0.0, dy: 1.0 })
+        .map(|k| Pose { mirror: false, span: 0, kind, x: hall.x - 400.0 + (k % 40) as f32 * 20.0, y: hall.y - 400.0 + (k / 40) as f32 * 20.0, dx: 0.0, dy: 1.0 })
+        .chain((0..6400).map(|k| Pose { mirror: false, span: 0, kind, x: hall.x - 1000.0 + (k % 80) as f32 * 25.0, y: hall.y - 1000.0 + (k / 80) as f32 * 25.0, dx: 0.0, dy: 1.0 }))
         .find(|p| game.check_place(p).is_ok())
         .expect("room for it");
     game.place_built(spot).unwrap()
@@ -238,32 +246,182 @@ fn a_stores_room_for_every_good_is_added_up_once() {
     assert!(fast * 2.0 < plain, "at once {fast:.3} ms against {plain:.3} ms good by good");
 }
 
+/// Whether a building fits a spot asks only the few buildings that keep
+/// ground clear before them - taverns, alehouses, trading posts, picked
+/// out once - whether the spot is theirs, not every building for every
+/// pixel of the footprint: the same answer for every spot tried across a
+/// town, at least ten times as fast.
+#[test]
+fn a_spot_is_checked_against_the_few_that_keep_ground() {
+    let mut game = town(2048, 500, 0);
+    stand(&mut game, Kind::Tavern);
+    stand(&mut game, Kind::TradingPost);
+    let hall = game.buildings[game.hall.unwrap() as usize].as_ref().unwrap().pose;
+    let spots: Vec<Pose> = (0..900)
+        .map(|k| Pose { mirror: false, span: 0, kind: [Kind::House, Kind::Farm, Kind::Tavern, Kind::Tent][k % 4], x: hall.x - 600.0 + (k % 30) as f32 * 40.0 + 3.0, y: hall.y - 600.0 + (k / 30) as f32 * 40.0 + 5.0, dx: 0.0, dy: 1.0 })
+        .collect();
+    let check = |plain: bool| spots.iter().map(|p| p.can_place_by(&game.world, &game.buildings, plain)).collect::<Vec<_>>();
+    let (few, every) = (check(false), check(true));
+    assert!(few == every, "the same answer for every spot");
+    let count = |what: &str| few.iter().filter(|r| r.err() == Some(what)).count();
+    assert!(few.iter().filter(|r| r.is_ok()).count() > 50 && count("SOMETHING IS IN THE WAY") > 50 && count("THAT GROUND IS KEPT CLEAR") > 0, "spots free, taken and kept clear");
+    let (mut plain, mut fast) = (f64::MAX, f64::MAX);
+    for _ in 0..3 {
+        plain = plain.min(fastest(1, || { std::hint::black_box(check(true)); }));
+        fast = fast.min(fastest(1, || { std::hint::black_box(check(false)); }));
+    }
+    println!("checking {} spots: every building asked {plain:.1} ms, the few {fast:.2} ms ({:.0}x)", spots.len(), plain / fast);
+    assert!(fast * 10.0 < plain, "the few {fast:.2} ms against {plain:.1} ms asking every building");
+}
+
+/// A way is traced into the thread's own lists, kept from one way to the
+/// next, and not into lists made anew for each: the same ways, to the
+/// pixel, and faster (a twentieth at the least) over a town's errands - everyone's way
+/// to a store of theirs and to the hall.
+#[test]
+fn a_way_is_traced_into_lists_kept_between_ways() {
+    let mut game = town(2048, 500, 0);
+    for _ in 0..40 {
+        game.tick();
+    }
+    let hall = game.hall.unwrap();
+    let stores: Vec<u16> = game.built_of(Kind::StorageYard).chain(game.built_of(Kind::Warehouse)).map(|(i, _)| i).collect();
+    let errands: Vec<((f32, f32), u16)> = game.npcs.iter().flat_map(|n| [((n.x, n.y), stores[n.id as usize % stores.len()]), ((n.x, n.y), hall)]).filter(|e| game.fields[e.1 as usize].is_some()).collect();
+    assert!(errands.len() > 2000, "a town's errands: {}", errands.len());
+    let plan = |game: &Game, keep: &mut Vec<Vec<(f32, f32)>>| {
+        let mut way = Vec::new();
+        let mut found = 0;
+        for (k, &(from, hub)) in errands.iter().enumerate() {
+            let door = game.buildings[hub as usize].as_ref().unwrap().door_px();
+            found += game.nav.route(game.fields[hub as usize].as_ref().unwrap(), from, door, k % 3 == 0, k as u32, 1.5, &mut way) as u32;
+            if keep.len() < errands.len() {
+                keep.push(way.clone());
+            }
+        }
+        found
+    };
+    let (mut kept, mut anew) = (Vec::new(), Vec::new());
+    game.nav.plain = false;
+    let found = plan(&game, &mut kept);
+    game.nav.plain = true;
+    assert_eq!(plan(&game, &mut anew), found);
+    assert!(found > 1500 && kept.iter().map(Vec::len).sum::<usize>() > 3 * found as usize, "ways found, of some length: {found}");
+    assert!(kept == anew, "the same ways either way");
+    let (mut plain, mut fast) = (f64::MAX, f64::MAX);
+    let mut full = vec![Vec::new(); errands.len()];
+    // (Many turns, the fastest of each: a small gain, and other tests run alongside.)
+    for _ in 0..60 {
+        game.nav.plain = true;
+        plain = plain.min(fastest(1, || { std::hint::black_box(plan(&game, &mut full)); }));
+        game.nav.plain = false;
+        fast = fast.min(fastest(1, || { std::hint::black_box(plan(&game, &mut full)); }));
+    }
+    println!("tracing {} ways: lists made anew {plain:.2} ms, kept {fast:.2} ms ({:.2}x)", errands.len(), plain / fast);
+    assert!(fast * 1.05 < plain, "kept {fast:.2} ms against {plain:.2} ms made anew");
+}
+
+/// Walkers cross a map off screen - eight ticks to a step - over ground
+/// worn to `worn` already: the ground they leave, and the time it took.
+fn crossings(plain: u32, worn: u8) -> ((Vec<u8>, u64), f64) {
+    let mut game = Game::new(1024, 7);
+    game.plain = plain;
+    game.world.wear.iter_mut().for_each(|w| *w = worn);
+    let mut seed = 12345u32;
+    let mut at = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        16.0 + (seed >> 8) as f32 % 992.0
+    };
+    let mut walkers: Vec<Npc> = (0..1500)
+        .map(|i| {
+            let mut n = Npc::new(i, at(), at(), 0, 100);
+            n.path = vec![(at(), at()), (at(), at())];
+            n.lod = 8;
+            n
+        })
+        .collect();
+    let t = Instant::now();
+    for _ in 0..2500 {
+        let mut all = true;
+        for n in walkers.iter_mut() {
+            all &= game.walk(n, false);
+        }
+        if all {
+            break;
+        }
+    }
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    assert!(walkers.iter().all(|n| n.next == 2), "everyone across");
+    // (The wear, and the whole of the ground: crops trampled, trees worn away.)
+    ((game.world.wear.clone(), game.world.checksum()), ms)
+}
+
+/// Off screen a step stands for several ticks, and its footsteps all fall
+/// on one spot: laid as one, each pixel underfoot visited once, they leave
+/// the ground worn the same to the pixel as laid one by one - fresh ground,
+/// where each wears by what the ones before left, and a road - and the
+/// walking is at least a fifth faster.
+#[test]
+fn a_steps_footsteps_are_laid_as_one() {
+    for (worn, ground) in [(0, "fresh ground"), (70, "ground nearly a road"), (100, "a road")] {
+        let (one_by_one, as_one) = (crossings(PLAIN_STEPS, worn).0, crossings(0, worn).0);
+        assert!(one_by_one.0.iter().any(|&w| w > worn.max(WEAR_DIRT)), "{ground}: walked on");
+        assert!(one_by_one == as_one, "{ground}: worn the same either way");
+    }
+    // (Turn and turn about, the fastest of each: other tests run alongside.)
+    let (mut plain, mut fast) = (f64::MAX, f64::MAX);
+    for _ in 0..7 {
+        plain = plain.min(crossings(PLAIN_STEPS, 100).1);
+        fast = fast.min(crossings(0, 100).1);
+    }
+    println!("walking off screen: footsteps one by one {plain:.1} ms, as one {fast:.1} ms ({:.2}x)", plain / fast);
+    assert!(fast * 1.2 < plain, "as one {fast:.1} ms against {plain:.1} ms one by one");
+}
+
 /// The figures on a town of about 10,000 with work, each switch thrown in
-/// turn, over an hour of mid-morning with everyone at work: by hand, for
-/// the record in `dokumentation/performance-plan.md`.
+/// turn, over a day - the whole of it, and its hour of mid-morning with
+/// everyone at work: by hand, for the record in
+/// `dokumentation/performance-plan.md`. (FD_ONLY=16,32 measures those
+/// switches alone; FD_VIEW=1 as in play, the screen on the town's middle
+/// and those off it stepped every few ticks.)
 #[test]
 #[ignore]
 fn the_figures() {
+    let view = std::env::var("FD_VIEW").is_ok_and(|v| v != "0");
+    let only: Option<Vec<u32>> = std::env::var("FD_ONLY").ok().map(|v| v.split(',').filter_map(|b| b.parse().ok()).collect());
     let measure = |plain: u32| {
         let mut game = town(4096, 2000, plain);
-        // (To mid-morning.)
-        for _ in 0..DAY_TICKS * 9 / 24 {
-            game.tick();
+        if view {
+            let hall = game.buildings[game.hall.unwrap() as usize].as_ref().unwrap().pose;
+            game.lod = true;
+            game.view = Some(final_defense::sim::View::of(hall.x, hall.y, 480.0, 270.0, 1));
         }
-        let t = Instant::now();
         let hour = DAY_TICKS / 24;
-        for _ in 0..hour {
-            game.tick();
-        }
-        (game.checksum(), t.elapsed().as_secs_f64() * 1000.0 / hour as f64)
+        let hours: Vec<f64> = (0..24)
+            .map(|_| {
+                let t = Instant::now();
+                for _ in 0..hour {
+                    game.tick();
+                }
+                t.elapsed().as_secs_f64() * 1000.0 / hour as f64
+            })
+            .collect();
+        (game.checksum(), hours.iter().sum::<f64>() / 24.0, hours[9])
     };
-    let (all, t_all) = measure(0);
-    println!("all fast: {t_all:.3} ms a tick");
-    for (switch, name) in SWITCHES {
-        let (sum, t) = measure(switch);
-        println!("{name} the plain way: {t:.3} ms a tick ({:.2}x){}", t / t_all, if sum == all { "" } else { " - ANOTHER GAME" });
+    let (all, day_all, morning_all) = measure(0);
+    println!("all fast: {day_all:.3} ms a tick over the day, {morning_all:.3} at mid-morning");
+    let mut every = 0;
+    for (switch, name) in SWITCHES.iter() {
+        every |= switch;
+        if only.as_ref().is_some_and(|o| !o.contains(switch)) {
+            continue;
+        }
+        let (sum, day, morning) = measure(*switch);
+        let same = if sum == all { "" } else { " - ANOTHER GAME" };
+        println!("{name} the plain way: {day:.3} ms over the day ({:.2}x), {morning:.3} at mid-morning ({:.2}x){same}", day / day_all, morning / morning_all);
     }
-    let every = SWITCHES.iter().fold(0, |a, s| a | s.0);
-    let (sum, t) = measure(every);
-    println!("everything the plain way: {t:.3} ms a tick ({:.2}x){}", t / t_all, if sum == all { "" } else { " - ANOTHER GAME" });
+    if only.is_none() {
+        let (sum, day, morning) = measure(every);
+        let same = if sum == all { "" } else { " - ANOTHER GAME" };
+        println!("everything the plain way: {day:.3} ms over the day ({:.2}x), {morning:.3} at mid-morning ({:.2}x){same}", day / day_all, morning / morning_all);
+    }
 }

@@ -2700,7 +2700,7 @@ impl Game {
 
     /// Advances along the path, wearing the ground. Roads are quick, rough
     /// ground and forest slow, and deep snow slower still. Returns true on arrival.
-    pub(super) fn walk(&mut self, n: &mut Npc, deep_snow: bool) -> bool {
+    pub fn walk(&mut self, n: &mut Npc, deep_snow: bool) -> bool {
         let Some(&(tx, ty)) = n.path.get(n.next) else { return true };
         let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
         let wear = self.world.wear[i];
@@ -2734,9 +2734,17 @@ impl Game {
                 }
                 left -= go;
                 since += go;
-                while since >= 2.0 {
-                    since -= 2.0;
-                    self.world.footstep_times(n.x as i32, n.y as i32, 2);
+                if self.plain & super::PLAIN_STEPS != 0 {
+                    while since >= 2.0 {
+                        since -= 2.0;
+                        self.world.footstep_times(n.x as i32, n.y as i32, 2);
+                    }
+                } else if since >= 2.0 {
+                    // (The stretch's footsteps all fall where it ends: laid
+                    // as one, each pixel visited once.)
+                    let steps = (since / 2.0) as u32;
+                    since -= steps as f32 * 2.0;
+                    self.world.footsteps(n.x as i32, n.y as i32, 2, steps);
                 }
                 if d <= 0.0 {
                     break;

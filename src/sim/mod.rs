@@ -814,6 +814,7 @@ impl Game {
     /// Advances the simulation by one tick (1/20 s of game time).
     pub fn tick(&mut self) {
         let tick = self.clock.tick;
+        self.nav.plain = self.plain & PLAIN_ROUTE != 0;
         self.take_stock();
         if tick.is_multiple_of(LATE_FEED_TICKS) {
             self.feed_late();
@@ -3889,6 +3890,11 @@ pub const PLAIN_ROOM: u32 = 2;
 pub const PLAIN_FARMS: u32 = 4;
 /// The stocktake asks each store after its room good by good.
 pub const PLAIN_STOCK: u32 = 8;
+/// A step standing for several ticks lays its footsteps one by one, each
+/// a visit to every pixel underfoot.
+pub const PLAIN_STEPS: u32 = 16;
+/// A way is traced into lists made anew for each (`Nav::plain`).
+pub const PLAIN_ROUTE: u32 = 32;
 
 /// The nearest building in `list` whose flow field reaches `from`.
 /// With `via` (the hall's map-wide field and the hall's door), a place

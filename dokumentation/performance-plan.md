@@ -223,3 +223,28 @@ four layers a step.
 - **All cores** (phase 4 above) is still the large one: the tick runs on one core. Measured here
   on 4 cores only; the owner's machine has 16 with hyper-threading.
 
+## The villagers' speed, round 2 (2026-11-22)
+
+The same rule: a test for each, the plain way kept behind a switch. Measured as the game is
+played - the screen on the town's middle, those off it stepped every 8th tick (`FD_VIEW=1`) -
+since that is where nearly everyone is: off screen. `the_figures` now times a whole day and its
+mid-morning hour, and takes `FD_ONLY=16,32` to measure a few switches alone.
+
+| What | The plain way | Now | Alone |
+|---|---|---|---|
+| An off-screen step's footsteps (`World::footsteps`, `PLAIN_STEPS`) | a step standing for 8 ticks laid its 5-9 footsteps one by one on the spot where it ends: 60-108 visits to a pixel | laid as one, each of the 12 pixels underfoot visited once, worn by what the footsteps before it left (`add_wear_times`): the same ground to the pixel | walking off screen 1.9x |
+| Tracing a way (`Nav::route`, `PLAIN_ROUTE`) | two lists made anew for every way, growing as they fill | the thread's own lists, kept between ways (`TRACE`) | 1.12x |
+| Whether a building fits a spot (`Pose::can_place_by`) | every building asked, for every pixel of the footprint, whether it keeps that ground | the few that keep any (taverns, alehouses, trading posts) picked out once | 66x: 1.9 ms -> 0.03 ms a spot in a town of some 900 buildings |
+
+The last is not in the tick's every-turn work but in what the villagers found (`settle`) and in
+the ghost under the pointer; it also takes the 10,000 town's setting up from 27 s to 4 s, so
+every figure below is quicker to take.
+
+**Asked for and not done: fewer, heavier footsteps for everyone** (a footstep every 4 px at four
+times the wear, on screen as off). Tried: walking on screen 1.57x faster, but the wear comes in
+lumps - 7, 7, 2, 2 along the line where it was 4.3 at every pixel - and a pixel past WEAR_DIRT
+wears in full, so new paths take hold at some 60% of the traffic: in
+`people_keep_to_the_road_round_a_corner` those cutting the corner went from 2% to 4.3% (the
+test allows 4%; at every 2 or 3 px, 6%). It failed a test, so it is out. Nothing is lost by
+it: on screen there are a few hundred walkers at most, and off screen - everyone else - the
+footsteps were heavy already, and are now laid as one, exactly.

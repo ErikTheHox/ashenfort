@@ -569,7 +569,7 @@ knows the part of the map on screen (`Game::view`, a `View` with a margin). A vi
 walking, playing, idling, at home or chatting who is off it is stepped every `LOD_OFF_SCREEN`
 ticks - zoomed out from 1:4, on screen too, every 2 to 8 - and that step stands for the ticks
 between (`Npc::lod`): it walks that far along its path, drifts that far, counts its timers and
-turns through them; its footsteps fall every 2 px at twice the wear. Anyone at work is stepped
+turns through them; its footsteps fall every 2 px at twice the wear, a stretch's all where it ends - laid as one, each pixel underfoot visited once (`World::footsteps`), to the pixel what laying them one by one leaves. Anyone at work is stepped
 every tick. A villager asleep, chatting or waiting dozes (`Npc::doze`): passed over until the
 tick it wakes, or until something changes its state. Off in tests (`Game::lod` false).
 
