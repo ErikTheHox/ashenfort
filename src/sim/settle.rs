@@ -1035,13 +1035,10 @@ impl Game {
     /// are under trees.
     fn open_pen(&self, pose: &Pose) -> Option<u32> {
         let (pu, pv) = GRAVE_PEN;
-        let r = GRAVE_PEN_RADIUS + 2.0;
+        let r = GRAVE_PEN_HALF + 2.0;
         let mut trees = 0;
         for v in (pv - r) as i32..=(pv + r) as i32 {
             for u in (pu - r) as i32..=(pu + r) as i32 {
-                if (u as f32 - pu).hypot(v as f32 - pv) > r {
-                    continue;
-                }
                 let (x, y) = pose.world(u as f32, v as f32);
                 if !self.world.inside(x as i32, y as i32) {
                     return None;

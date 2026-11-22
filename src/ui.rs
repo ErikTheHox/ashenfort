@@ -3233,13 +3233,14 @@ impl Session {
         // traders' compound (owner, 2026-11-21): its fence, open by the
         // shed and at the wagon gate, and the ground within it faintly.
         let pen = match pose.kind {
-            Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_RADIUS)),
+            Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_HALF)),
             Kind::TradingPost => Some(((0.0, front + 3.0 + POST_RING), POST_FENCE)),
             _ => None,
         };
         if let Some(((pu, pv), radius)) = pen {
             let (cx, cy) = self.cam.to_frame(fw, fh, pose.world(pu, pv).0, pose.world(pu, pv).1);
-            let r = (radius / z).ceil() as i32 + 2;
+            // (A graveyard's is square: its corners further out.)
+            let r = (radius * 1.5 / z).ceil() as i32 + 2;
             for fy in cy - r..=cy + r {
                 for fx in cx - r..=cx + r {
                     let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
@@ -3249,7 +3250,7 @@ impl Session {
                         Kind::TradingPost => (v > pv && u.abs() < POST_GATE) || v < front + 3.0,
                         _ => false,
                     };
-                    let d = (u - pu).hypot(v - pv);
+                    let d = if pose.kind == Kind::Graveyard { (u - pu).abs().max((v - pv).abs()) } else { (u - pu).hypot(v - pv) };
                     if (d - radius).abs() < 0.5 * z.max(1.0) && !gate {
                         frame.blend(fx, fy, color, 170);
                     } else if pose.kind == Kind::TradingPost && d < radius && v >= front + 3.0 {

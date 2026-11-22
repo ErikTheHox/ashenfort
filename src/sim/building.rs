@@ -324,20 +324,6 @@ pub const BREWERY_SPOTS: [Spot; 6] = [
 ];
 /// The arrowsmith's: shafts from the drying racks, fletched at the bench.
 pub const ARROW_SPOTS: [Spot; 3] = [spot((-1.0, -3.0), (-1.0, -6.0), Labour::Fetch), spot((-1.0, 1.0), (-3.0, 1.0), Labour::Whittle), spot((-1.0, 3.5), (-3.0, 3.5), Labour::Whittle)];
-/// A round fence of `n` posts' worth about `(pu, pv)`, open at a gate on
-/// the side toward the building (+v), a post either side of it.
-fn gated_ring((pu, pv): (f32, f32), r: f32, n: u32, put: &mut impl FnMut(f32, f32, u8)) {
-    for k in 0..n {
-        let a = k as f32 / n as f32 * std::f32::consts::TAU;
-        let (u, v) = (pu + a.cos() * r, pv + a.sin() * r);
-        if v > pv && u.abs() < GATE_HALF {
-            continue;
-        }
-        let post = v > pv && u.abs() < GATE_HALF + 1.5;
-        put(u, v, if post { M_FRAME } else { C_FENCE });
-    }
-}
-
 /// A miner's: down the shaft (out of sight), the ore cart pushed along the
 /// track and tipped into the ore yard, down again, and a turn with the pick
 /// at the spoil heap.
@@ -473,7 +459,9 @@ pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4
 // a cross at its head and the mound, three across and seven long.
 const GRAVEYARD: [Part; 1] = [disc(9.0, 0.0, 3.0)];
 pub const GRAVE_PEN: (f32, f32) = (0.0, -24.0);
-pub const GRAVE_PEN_RADIUS: f32 = 22.5;
+/// Half the side of a graveyard's square fenced ground (square since
+/// 2026-11-22, the owner; round before).
+pub const GRAVE_PEN_HALF: f32 = 20.0;
 pub const GRAVE: (f32, f32) = (3.0, 7.0);
 /// Graves side by side, and rows, this far apart; the gate this wide either side.
 pub const GRAVE_PITCH: (f32, f32) = (5.0, 9.0);
@@ -1592,8 +1580,7 @@ impl Pose {
             }
             Kind::SheepFarm | Kind::PigFarm | Kind::Stable => self.pen_box().is_some_and(|p| p.holds(u, v, 0.5) || p.lane(u, v)),
             Kind::Graveyard => {
-                let (du, dv) = (u - GRAVE_PEN.0, v - GRAVE_PEN.1);
-                du * du + dv * dv <= (GRAVE_PEN_RADIUS + 1.0) * (GRAVE_PEN_RADIUS + 1.0)
+                (u - GRAVE_PEN.0).abs() <= GRAVE_PEN_HALF + 1.0 && (v - GRAVE_PEN.1).abs() <= GRAVE_PEN_HALF + 1.0
             }
             _ => false,
         }
@@ -1620,7 +1607,7 @@ impl Pose {
         }
         match self.kind {
             Kind::TradingPost => self.front() + 3.0 + POST_RING + POST_FENCE,
-            Kind::Graveyard => -GRAVE_PEN.1 + GRAVE_PEN_RADIUS + 1.0,
+            Kind::Graveyard => GRAVE_PEN_HALF.hypot(-GRAVE_PEN.1 + GRAVE_PEN_HALF) + 1.0,
             _ => self.radius(),
         }
     }
@@ -3206,9 +3193,20 @@ impl Pose {
                 }
             }
             Kind::Graveyard => {
-                // A round fence behind the stone, open at the gate, a post
-                // either side of it.
-                gated_ring(GRAVE_PEN, GRAVE_PEN_RADIUS, 160, &mut put);
+                // A square fence behind the stone, open at the gate, a post
+                // either side of it and at each corner.
+                let (pu, pv, h) = (GRAVE_PEN.0, GRAVE_PEN.1, GRAVE_PEN_HALF);
+                for k in -(h as i32)..=h as i32 {
+                    let k = k as f32;
+                    let corner = k.abs() == h;
+                    for (u, v) in [(pu + k, pv - h), (pu - h, pv + k), (pu + h, pv + k)] {
+                        put(u, v, if corner { M_FRAME } else { C_FENCE });
+                    }
+                    let gate = k.abs() < GATE_HALF;
+                    if !gate {
+                        put(pu + k, pv + h, if corner || k.abs() < GATE_HALF + 1.5 { M_FRAME } else { C_FENCE });
+                    }
+                }
             }
             Kind::Logistics => {
                 // The hitching rail, on posts, with a gap at the door; and hay
@@ -3432,17 +3430,17 @@ impl Pose {
     /// pen, are to be: the ground its people clear before anything else.
     pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
         let pen = self.pen_box();
-        let ((u0, u1), (v0, v1), round) = match (pen, self.kind) {
-            (Some(p), _) => (p.u, p.v, false),
+        let ((u0, u1), (v0, v1)) = match (pen, self.kind) {
+            (Some(p), _) => (p.u, p.v),
             (None, Kind::Graveyard) => {
                 let (pu, pv) = GRAVE_PEN;
-                ((pu - GRAVE_PEN_RADIUS, pu + GRAVE_PEN_RADIUS), (pv - GRAVE_PEN_RADIUS, pv + GRAVE_PEN_RADIUS), true)
+                ((pu - GRAVE_PEN_HALF, pu + GRAVE_PEN_HALF), (pv - GRAVE_PEN_HALF, pv + GRAVE_PEN_HALF))
             }
-            _ => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0), false),
+            _ => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0)),
         };
         for v in v0 as i32..=v1 as i32 {
             for u in u0 as i32..=u1 as i32 {
-                if round && (u as f32 - GRAVE_PEN.0).hypot(v as f32 - GRAVE_PEN.1) > GRAVE_PEN_RADIUS || pen.is_some_and(|p| !p.holds(u as f32, v as f32, 0.0)) {
+                if pen.is_some_and(|p| !p.holds(u as f32, v as f32, 0.0)) {
                     continue;
                 }
                 let (x, y) = self.world(u as f32, v as f32);
@@ -3467,12 +3465,12 @@ impl Pose {
     /// next - each row from the middle out. The graves lie head to the back.
     pub fn plots(&self) -> Vec<(f32, f32)> {
         let (pu, pv) = GRAVE_PEN;
-        let inner = GRAVE_PEN_RADIUS - 2.5;
+        let inner = GRAVE_PEN_HALF - 2.5;
         let mut plots = Vec::new();
-        let mut v = pv - inner + 2.0;
+        let mut v = pv - inner + 1.0;
         while v + GRAVE.1 < pv + inner {
             let mut row: Vec<(f32, f32)> = (-5..=5).map(|k| (pu + k as f32 * GRAVE_PITCH.0 - GRAVE.0 / 2.0, v)).collect();
-            row.retain(|&(u, v)| [(u, v), (u + GRAVE.0, v), (u, v + GRAVE.1), (u + GRAVE.0, v + GRAVE.1)].iter().all(|c| (c.0 - pu).hypot(c.1 - pv) < inner));
+            row.retain(|&(u, _)| u >= pu - inner && u + GRAVE.0 <= pu + inner);
             row.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
             plots.extend(row);
             v += GRAVE_PITCH.1;
