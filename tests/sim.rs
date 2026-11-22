@@ -9115,3 +9115,34 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
     run(&mut game, 2 * DAY_TICKS);
     assert!(paved(&game) <= day_one + 2 * PAVE_PX * STONE_CARRY as u32, "with no road stone, paving stops ({} px)", paved(&game));
 }
+
+/// Villagers found a hauler where the most industry jobs are, never within
+/// LOGISTICS_SPACING of another hauler, and none at all where every spot
+/// is that close (the owner, 2026-11-22: six went up a building apart).
+#[test]
+fn a_hauler_goes_by_the_most_industry_away_from_other_haulers() {
+    let hall = (256.0, 470.0);
+    let town = |clusters: &[((f32, f32), usize)]| {
+        let mut game = bare_game(47);
+        game.locks_off = true;
+        game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+        for &((x, y), n) in clusters {
+            for k in 0..n {
+                game.place_built(pose(Kind::Carpenter, x - 45.0 + (k % 2) as f32 * 60.0, y - 25.0 + (k / 2) as f32 * 50.0, 0.0, 1.0)).unwrap();
+            }
+        }
+        run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+        game
+    };
+    let haulers = |game: &Game| game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Logistics).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let (big, small) = ((125.0, 110.0), (400.0, 330.0));
+    let mut game = town(&[(big, 4), (small, 2)]);
+    assert!(game.found_logistics(hall), "a hauler founded");
+    let first = haulers(&game)[0];
+    assert!((first.0 - big.0).hypot(first.1 - big.1) < LOGISTICS_GATHER, "by the four workshops, not the two: {first:?}");
+    assert!(game.found_logistics(hall), "a second hauler founded");
+    let second = *haulers(&game).iter().find(|&&p| p != first).unwrap();
+    assert!((second.0 - first.0).hypot(second.1 - first.1) >= LOGISTICS_SPACING, "away from the first: {first:?} {second:?}");
+    assert!((second.0 - small.0).hypot(second.1 - small.1) < LOGISTICS_GATHER, "by the other workshops: {second:?}");
+    assert!(!game.found_logistics(hall), "no spot far enough from both: none founded");
+}

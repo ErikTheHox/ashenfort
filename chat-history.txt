@@ -3139,6 +3139,15 @@ Answered:
 2026-11-22 18:10 UTC
 lets start with 5 stones instead per day. Preferably we should not pave lightly follow roads
 
+2026-11-22 18:50 UTC
+We definetly want to spread out the haluers, closer to high industry zones first, but pushed away from other haulers building right now i have a city where all haulers are a hauling building in leght apart and there is like 6 of them there now
+
+Answered:
+  Spacing: Hard 250 px (Recommended)
+  Industry: Jobs nearby (Recommended)
+  No room: Don't build one (Recommended)
+  Existing: Leave them (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
