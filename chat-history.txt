@@ -2616,6 +2616,21 @@ Answered:
 2026-11-21 23:29 UTC
 thats the issue to close spawn position
 
+2026-11-22 17:35 UTC
+Animals pen should be part of the construction phase as well for buildings with pens. so  the user does not build over it during the construction of the say the sheep farm
+
+2026-11-22 17:37 UTC
+Sheep farm people also have a tendency to get stuck on building, specially of 2 sheep farms are closely built. make all animal pens more square but not totaly, i want it to fill up to the farm houses that its built with
+
+Answered:
+  Pen shape: Flat to house (Recommended)
+  Way in: Side gate + kept lane (Recommended)
+  Reserved: Animal pens + graveyard (Recommended)
+  Walls: Walls still allowed (Recommended)
+
+2026-11-22 17:42 UTC
+Also make sure animals pen cant be built on top of other animal pens
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
