@@ -428,6 +428,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 193. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
 194. Mercenaries make camp, a kitchen tent pitched, but it asks for no food and nothing is carried to it.
 195. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
+196. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.
+197. A disbanded company hands in all its gear: shields and mail into its garrison, spears it has no room for to an armory; with no armory, into the garrison over its room.
 
 ## Measured performance
 

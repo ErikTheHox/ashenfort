@@ -3020,6 +3020,14 @@ make the x button on the trader card a real x button place it so it does not ove
 2026-11-21 23:07 UTC
 Mercinaric will also hit camp, but not take resources.
 
+2026-11-21 23:16 UTC
+There is no limit on how many "garisons" that can be hired through any military building!
+
+2026-11-21 23:18 UTC
+And when disbandad make sure they leave all there gear at the garison building. if full place in any armory. else overflwo the garison building, this will be an accepted bug
+
+Answer: keep the 60 cap (it is right).
+
 2026-11-21 23:25 UTC
 The war horse garison should also be able to hire 60 soldiers
 

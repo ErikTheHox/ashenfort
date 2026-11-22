@@ -1,8 +1,8 @@
 # Token usage
 
-Counted 2026-11-21 23:54 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
-sessions that worked in a `fd-dead-route` folder, on every machine that has run the script,
-covering 2026-11-18T10:27:00.587Z to 2026-11-21T23:53:59.699Z (UTC).
+Counted 2026-11-21 23:55 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+sessions that worked in a `final-defense` folder, on every machine that has run the script,
+covering 2026-11-18T10:27:00.587Z to 2026-11-21T23:55:21.659Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.
 
@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 1,981 |
-| Input, uncached | 4,128 |
-| Input, written to cache | 5,679,945 |
-| Input, read from cache | 890,561,877 |
-| **Input, all** | **896,245,950** |
-| **Output** (including thinking) | **1,530,552** |
-| of which thinking | 601,147 |
-| **Input + output** | **897,776,502** |
+| Model requests | 2,894 |
+| Input, uncached | 6,014 |
+| Input, written to cache | 6,979,484 |
+| Input, read from cache | 1,115,512,858 |
+| **Input, all** | **1,122,498,356** |
+| **Output** (including thinking) | **2,044,684** |
+| of which thinking | 731,175 |
+| **Input + output** | **1,124,543,040** |
 
 ## By day
 
@@ -25,23 +25,24 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 |---|---:|---:|---:|
 | 2026-11-18 | 826 | 387,395,783 | 682,993 |
 | 2026-11-19 | 565 | 317,591,132 | 481,869 |
-| 2026-11-20 | 150 | 50,502,143 | 87,413 |
-| 2026-11-21 | 440 | 140,756,892 | 278,277 |
+| 2026-11-20 | 492 | 144,614,854 | 304,389 |
+| 2026-11-21 | 1,011 | 272,896,587 | 575,433 |
 
 ## By agent
 
 | Agent | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| main | 1,981 | 896,245,950 | 1,530,552 |
+| main | 2,894 | 1,122,498,356 | 2,044,684 |
 
 ## By model
 
 | Model | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| claude-opus-5-5 | 1,981 | 896,245,950 | 1,530,552 |
+| claude-opus-5-5 | 2,894 | 1,122,498,356 | 2,044,684 |
 
 ## By transcript
 
 | Transcript | Requests | Input, all | Output |
 |---|---:|---:|---:|
 | `-home-claude-dev/34d41504-07fc-4576-af3e-ba2970f662c9.jsonl` | 1,981 | 896,245,950 | 1,530,552 |
+| `-home-claude-dev/cceac610-e9ce-4e65-a339-e5d21403468c.jsonl` | 913 | 226,252,406 | 514,132 |
