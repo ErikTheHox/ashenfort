@@ -307,3 +307,82 @@ below. A town of 31,590 at 2.2 ms a tick is 70 ns a villager; 100,000 would be a
 the pass over everyone (12%). The plan's split of each of those into a read-only part and a
 short part in turn is the rest of phase 4; walking was a third of the tick and is the only part
 that needed no change to what the others do.
+
+## The owner's machine measured: the walkers do not scale (2026-11-22)
+
+Everything above was measured on the agents' 4-core VM. The same tests on the machine the game
+is played on - a Ryzen 9 3900X (12 cores, 24 threads; rayon's pool is 24), 2 x 16 GB of DDR4 at
+2400 MHz - under WSL (`cargo test --release`) and **natively on Windows**, as the game is played
+(`cargo xwin test --release --target x86_64-pc-windows-msvc --test npc_speed --no-run`, the exe
+run from WSL with the `FD_*` names in `WSLENV`).
+
+**8,000 walking, 300 ticks** (`walkers_are_moved_ahead_on_all_cores`):
+
+| | each in turn | moved ahead | |
+|---|---|---|---|
+| The VM, 4 cores | 224 ms | 69-76 ms | 3.0-3.4x |
+| Windows, 24 threads | 454 ms | 304 ms | 1.49x |
+| WSL, 24 threads | 984-1,028 ms | 967-975 ms | 1.02-1.06x - **the test fails here** (it asks 1.25x) |
+
+By the number of threads (the same walk, the pool made that size; each in turn 465 ms on
+Windows, about 1,000 under WSL):
+
+| Threads | 1 | 2 | 4 | 8 | 12 | 24 |
+|---|---|---|---|---|---|---|
+| Windows, moved ahead | 668 ms | 387 | **268** | 290 | 286 | 304 |
+| WSL, moved ahead | 934 ms | 518 | **447** | 556 | 697 | 982 |
+
+**The town of 31,590, as played, a day** (`FD_SIZE=8192 FD_HOUSES=6000 FD_VIEW=1 FD_ONLY=128`,
+`the_figures`):
+
+| | each in turn | moved ahead | |
+|---|---|---|---|
+| The VM, 4 cores | 2.37 ms a tick | 2.21 | 1.07x |
+| Windows, 24 threads | 4.55 | 4.45 | 1.02x |
+| WSL, 24 threads | 6.86 | 9.39 | 0.73x - slower |
+
+What it says:
+
+- **Little or nothing is gained past 4 threads.** On the test's 2,048 px map walking is 1.7x
+  faster at 4 threads on Windows and no faster at 8, 12 or 24; under WSL every thread past 4
+  makes it slower, until 24 are no faster than one. On the town as it is played, moving the
+  walkers ahead gains nothing on Windows and loses a quarter under WSL.
+- **There is a floor of about 1 ms a tick under 8,000 walkers** that no number of threads gets
+  below (300 ms the 300 ticks, on any map from 2,048 px up). Timed apart on Windows, 4 against
+  24 threads: the villagers' own steps 55 against 85 ms, the footsteps in bands 176 against 160,
+  the bands' lists (made on one core) 25 against 40. The work is handed out in shares of
+  40-70 us, twice a tick; a profile under WSL on 24 threads has a third of all CPU time in the
+  kernel and 15% in rayon's own bookkeeping (looking for work to steal), against a quarter in
+  the walking itself.
+- **This machine's tick is half as fast as the VM's** (4.5 ms against 2.4 for the same town,
+  each in turn; a third as fast under WSL), and walking, at least, is bound by memory: the same
+  8,000 walkers, each in turn, on one core, take 337 ms on a 1,024 px map, 474 on 2,048, 990 on
+  4,096 and 1,115 on 8,192 - 3.3 times slower once the ground no longer fits the cache. Where
+  the memory is cold the cores help more - on the 8,192 px map moved ahead is 3.0x faster at 4
+  threads and 3.6x at 24 - but that is walkers spread evenly over the map; a town's walk its
+  roads, and the town gained 1.02x.
+- **100,000 villagers at this rate are about 14 ms a tick here**, not 7: the 2.5 ms of the
+  target is 5.6 times away.
+- Where the tick goes on this machine (a profile of the same town with one thread for the
+  walkers, under WSL; the fields and the cost refresh left out): walking 41% (the footsteps in
+  bands 17%, the steps moved ahead 15%, those walked in their turn 9%), deciding 18% (tracing
+  ways is 12% of the tick), the tick's own loops 14%, the stores' room 7%, children picking
+  where to play 5%.
+
+**So the rest of phase 4 is not begun** (the brief's own condition: not if walking does not
+scale past 4 cores). Walking was the part that split cleanly and the largest; the four parts
+left (deciding 14%, work 17%, play 8%, the pass 12% on the VM) are each smaller, each needs a
+half applied in turn on one core, and each would hand out less work a tick than the walkers do.
+Were all four made to cost nothing, the tick would be twice as fast; the target needs 5.6x.
+
+**The pool at 4 threads** (`RAYON_NUM_THREADS=4`, the same town): under WSL 6.23 ms a tick moved
+ahead against 6.31 each in turn - the quarter lost on 24 threads is back, and each in turn is
+itself faster than on 24 (6.31 against 6.86: the cost refresh and the farms' sweeps are handed
+out on the same pool). On Windows 4.79 against 5.02 (1.05x), both slower than on 24 threads
+(4.45, 4.55). So a share of 4 threads for the walkers alone would mend the test and the loss
+under WSL and change nothing on Windows; it is not built - the owner's call.
+
+**What would reach the target instead** is less work, not more cores: as it is played nearly
+everyone is off screen, and walking is two fifths of the tick and bound by memory. The plan's
+own next step for that (villagers off screen kept as rows in a table: a way walked as a timer,
+its footsteps laid along it in one go) is not measured yet and is the owner's call.
