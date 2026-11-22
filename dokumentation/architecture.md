@@ -811,7 +811,7 @@ slider, `Command::Roads`) and `paved_today` (reset at dawn) cap the stone taken 
 takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling) and paves in
 `State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
 chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to
-WEAR_DIRT. A look that finds nothing is not made again for PAVE_RETRY ticks (`pave_miss`).
+PAVE_EDGE (packed road), so lightly walked paths stay unpaved. A look that finds nothing is not made again for PAVE_RETRY ticks (`pave_miss`).
 
 ## Horses
 
@@ -856,7 +856,8 @@ tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. The s
 table made of `store_room_plain`, the rules, the first time a kind is asked after.
 
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
-to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, the hall
+to its `Building::room` of each: its kind's `Kind::store_room` (a barn what `config::barn_takes` lists - food and its makings,
+hay and barrels; a yard whatever a barn does not, `yard_takes`; the hall
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
 yard's or barn's room depends on what it already holds (since 2026-11-21): `Kind::holds` is its
 total - `YARD_HOLDS`, a small yard by its squares, `BARN_HOLDS`, a small barn a third - one to an

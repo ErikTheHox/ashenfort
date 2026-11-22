@@ -362,13 +362,17 @@ pub const PAVED_PACE: f32 = 2.0;
 /// Stone a day the town spends on stone roads (the town plan's ROADS
 /// slider): at most ROAD_BUDGET_MAX, ROAD_BUDGET to start with.
 pub const ROAD_BUDGET_MAX: u8 = 50;
-pub const ROAD_BUDGET: u8 = 10;
+pub const ROAD_BUDGET: u8 = 5;
 /// Pixels of road one stone paves.
 pub const PAVE_PX: u32 = 4;
 /// Ticks to lay one pixel of stone road.
 pub const PAVE_TICKS: u32 = 20;
-/// Only a path worn to this much is paved: the busiest ways first.
-pub const PAVE_WEAR: u8 = WEAR_PACKED;
+/// Only the busiest ways are paved (the owner, 2026-11-22): a stretch is
+/// begun on a path worn to PAVE_WEAR, near as worn as a path gets, and
+/// followed out as far as the path is worn to PAVE_EDGE - packed road, not
+/// a lightly walked one.
+pub const PAVE_WEAR: u8 = 240;
+pub const PAVE_EDGE: u8 = WEAR_PACKED;
 /// After a look for a path to pave found none, ticks before the next.
 pub const PAVE_RETRY: u64 = 600;
 
@@ -1292,16 +1296,20 @@ pub const STROLL_REACH: f32 = 260.0;
 pub const GOODS: usize = 41;
 /// What the town hall can hold of each good: only food (forage, fish,
 /// potatoes, grain, flour, bread, meat), barley, water, and the barrels the
-/// food is kept in - materials go to the yards and barns.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 0, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/// food is kept in - and a little hops, honey, ale and hay (a hundred each,
+/// since 2026-11-22: the yards keep them no longer, and a town with no barn
+/// yet had nowhere to put them). Materials go to the yards.
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
-/// item, of every good (carts aside: CART_SLOTS); a small barn a STOREHOUSE_SHARE of that (the owner,
+/// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
+/// CART_SLOTS); a small barn a STOREHOUSE_SHARE of that (the owner,
 /// 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
-/// stone, ... - all at once, 5,066 in all).
+/// stone, ... - all at once, 5,066 in all; and 2026-11-22: only food, "to
+/// make it distinct from the yard" - until then every good).
 pub const BARN_HOLDS: u32 = 1000;
 /// A storage yard holds YARD_HOLDS items in all, one to an item, shared by
-/// whatever it keeps: anything but what spoils (forage, meat, bread, fish)
-/// and water - carts aside, in CART_SLOTS of their own (the owner, 2026-11-21: until then each good
+/// whatever it keeps: anything a barn does not (`yard_takes`) - carts
+/// aside, in CART_SLOTS of their own (the owner, 2026-11-21: until then each good
 /// had room of its own in squares of space, a log 4, coal 2, a cart 20 - and
 /// the yard's capacity read 15,320). A small yard holds its share by squares.
 pub const YARD_HOLDS: u32 = 600;
@@ -1328,11 +1336,17 @@ pub const fn is_cart(cargo: usize) -> bool {
     cargo == crate::sim::npc::Cargo::Carts as usize || cargo == crate::sim::npc::Cargo::HorseCarts as usize
 }
 
-/// What a yard keeps in its total: not what spoils, water, or carts (which
-/// have CART_SLOTS of their own).
-pub const fn yard_takes(cargo: usize) -> bool {
+/// What a barn keeps in its total: what is eaten and drunk, what that is
+/// made of, the barrels it is kept in, and hay.
+pub const fn barn_takes(cargo: usize) -> bool {
     use crate::sim::npc::Cargo::*;
-    !(cargo == Food as usize || cargo == Meat as usize || cargo == Bread as usize || cargo == Fish as usize || cargo == Water as usize || cargo == Carts as usize || cargo == HorseCarts as usize)
+    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels)
+}
+
+/// What a yard keeps in its total: whatever a barn does not - carts aside
+/// (which have CART_SLOTS of their own).
+pub const fn yard_takes(cargo: usize) -> bool {
+    !barn_takes(cargo) && !is_cart(cargo)
 }
 
 /// Goods drawn in whole squares of a yard to themselves: wood, stone,
