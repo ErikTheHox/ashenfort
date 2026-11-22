@@ -715,25 +715,24 @@ pub fn run(args: &Args) {
             }
         }
         "yard_goods" => {
-            // A storage yard and a small yard holding coal, iron ore, stone,
-            // wood and iron, close up: how each good lies in its squares.
+            // A storage yard holding coal, iron ore, stone, wood and iron,
+            // close up: how each good lies in its squares.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
             game.trader_day = u32::MAX;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 });
             let yard = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 300.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
-            let small = game.place_built(Pose { mirror: false, span: 0, kind: Kind::SmallYard, x: 330.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
             game.npcs.clear();
-            // (A square full of coal, one half full, a little ore; in the
-            // small yard a little coal beside iron in crates.)
-            for (at, cargo, n) in [(yard, Cargo::Coal, 150), (yard, Cargo::IronOre, 22), (yard, Cargo::Stone, 12), (yard, Cargo::Wood, 6), (small, Cargo::Coal, 8), (small, Cargo::Iron, 6)] {
-                game.put(at, cargo, n);
+            // (A square full of coal, one half full, a little ore, and iron
+            // in crates.)
+            for (cargo, n) in [(Cargo::Coal, 150), (Cargo::IronOre, 22), (Cargo::Stone, 12), (Cargo::Wood, 6), (Cargo::Iron, 6)] {
+                game.put(yard, cargo, n);
             }
             let mut frame = Frame::new(100, 56);
-            renderer.render(&game, &Camera { x: 314.0, y: 256.0, zoom: 1 }, &mut frame, 0.0);
+            renderer.render(&game, &Camera { x: 300.0, y: 256.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("yard_goods.png"), 8);
             let goods = |i: u16| game.buildings[i as usize].as_ref().map(|b| [Cargo::Coal, Cargo::IronOre, Cargo::Stone, Cargo::Wood, Cargo::Iron].map(|c| b.goods[c as usize]));
-            println!("yard {:?}, small yard {:?} (coal, ore, stone, wood, iron)", goods(yard), goods(small));
+            println!("yard {:?} (coal, ore, stone, wood, iron)", goods(yard));
         }
         "carts" => {
             // Haulers on the way with a hand cart and a horse cart, from a

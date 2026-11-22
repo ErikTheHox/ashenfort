@@ -496,7 +496,7 @@ impl Game {
             b.policy = [Flow::Empty; GOODS];
         }
         // (With a trading post, that is its yard.)
-        let yard = Pose { mirror: false, span: 0, kind: Kind::SmallYard, x: centre.0, y: centre.1 - 8.0, dx: 0.0, dy: 1.0 };
+        let yard = Pose { mirror: false, span: 0, kind: Kind::TraderYard, x: centre.0, y: centre.1 - 8.0, dx: 0.0, dy: 1.0 };
         if let Some(y) = self.trading_post().is_none().then(|| self.place_built(yard).ok()).flatten() {
             if let Some(b) = self.buildings[y as usize].as_mut() {
                 b.trade = true;
