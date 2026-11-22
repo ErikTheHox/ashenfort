@@ -429,7 +429,7 @@ the town may have open. In order of urgency:
 | 70 people and a mine | A horse farm with the industry |
 | 60 people (one more for every 60 more), and under 30 wool in store (since 2026-11-19) | A sheep farm on open ground outside the town |
 | 40 people | A carpenter's with the industry |
-| 80 people (another for every 80 more) | A hauler (since 2026-11-20; before, a logistics center at 120 people once there was a cart) |
+| 80 people (another for every 80 more) | A hauler (since 2026-11-20; before, a logistics center at 120 people once there was a cart): where the most industry jobs are within 200 px (workshops, mines, foresters, charcoal burners, smelters), never within 250 px of another hauler, built or a site; none while no spot is that far (the owner's, 2026-11-22: before, they bunched a building apart). With no industry yet, by the houses |
 | 10 yarn in store, and someone with nothing warm to wear by spring (since 2026-11-19) | A weaver with the industry |
 | A house at tier 2 (shingles), and 15 stone (since 2026-11-19) | A tile kiln with the industry |
 | A house at tier 2 (since 2026-11-19) | A potter with the industry |

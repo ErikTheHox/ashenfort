@@ -437,6 +437,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 202. Far from any store, a forager gets a small barn beside it and a tannery a small yard (`far_food_gets_a_small_barn_and_a_far_workshop_a_small_yard`).
 203. An animal farm's pen and the lane to its gate are kept from the day the site is marked out (a well refused in either), no pen goes on another's (a sheep farm back to back refused till the pens are apart), and two sheep farms as close side by side as they may stand both have their shepherds walk the whole round within a day (`a_pen_is_kept_from_the_start_and_neighbours_walk_their_round`).
 204. An alehouse goes where the lived-in houses with no inn stand thickest: among eight houses, not by three far off; and with another inn's site among the first houses (theirs not yet counted as served), by the other eight, at least ALEHOUSE_SPACING from it (`an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns`).
+205. A hauler goes by the most industry, away from other haulers: by four workshops rather than two, the second by the other two and 250 px from the first at least, and a third not founded where every spot is nearer.
 
 ## Measured performance
 
