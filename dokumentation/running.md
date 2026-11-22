@@ -444,7 +444,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 209. A fire brigade's water cart puts out a fire with no water near: one volunteer and no bucket line, the cart drawn up at the house and pumping, the house saved within hours and the cart home again; two houses alight, the one cart puts out one after the other.
 210. The villagers found a fire brigade among houses out of every brigade's reach, every one of them within its reach, and no second one after.
 211. Nobody works in a burning building: a mine's crew leaves it when it catches fire, and nothing is dug while it burns.
-212. A smelter goes midway between an iron mine and a coal mine 240 px from it, and beside the iron mine when the coal mine is 400 px off; a smithy, weaponsmith and arrowsmith each within 120 px of the smelter, not in the town (`a_smelter_goes_between_its_mines_and_the_smiths_beside_it`).
+212. The start message closes on its green OK; the town plan's X closes only the plan, the town hall card's X closes the card; the card dragged by its frame moves with its X (`tests/menus.rs`).
+213. A smelter goes midway between an iron mine and a coal mine 240 px from it, and beside the iron mine when the coal mine is 400 px off; a smithy, weaponsmith and arrowsmith each within 120 px of the smelter, not in the town (`a_smelter_goes_between_its_mines_and_the_smiths_beside_it`).
 
 ## Measured performance
 

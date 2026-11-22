@@ -89,7 +89,7 @@ pub enum Key {
 }
 
 /// What the player did this frame.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Input {
     /// The mouse, in the UI layer's pixels.
     pub mx: i32,
@@ -267,6 +267,40 @@ fn menu_key(keys: &[(Key, String)], button: Button) -> &str {
 enum Panel {
     Town,
     War,
+    /// The town hall's card, and the town plan.
+    Hall,
+    Plan,
+}
+
+/// What a panel's X closes (`Session::close_x`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Close {
+    /// The pinned card (and with it a garrison's panel or the town plan).
+    Pinned,
+    Plan,
+    Picked,
+    Trade,
+    War,
+    Town,
+    Stats,
+    Help,
+    Watched,
+    Detail,
+    Welcome,
+}
+
+/// The start message's OK button: its size, and where it stands - centred
+/// at the foot of the message (x, y, w, h).
+const WELCOME_OK: (i32, i32) = (44, 15);
+fn welcome_ok((x, y, w, h): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    (x + (w - WELCOME_OK.0) / 2, y + h - PANEL_PAD - WELCOME_OK.1, WELCOME_OK.0, WELCOME_OK.1)
+}
+
+/// A panel's X: a small plank button in its top right corner, inside the
+/// frame's brass corner (the owner, 2026-11-22).
+fn close_spot(x: i32, y: i32, w: i32) -> (i32, i32, i32, i32) {
+    const SIZE: i32 = 11;
+    (x + w - SIZE - 8, y + 6, SIZE, SIZE)
 }
 
 /// A panel `w` x `h` wanted at `at`, kept on the screen and under the top bar.
@@ -754,6 +788,17 @@ pub struct Session {
     town_at: Option<(i32, i32)>,
     war_at: Option<(i32, i32)>,
     moving: Option<(Panel, i32, i32)>,
+    /// Where the town hall's card and the town plan were dragged to.
+    hall_at: Option<(i32, i32)>,
+    plan_at: Option<(i32, i32)>,
+    /// The town plan closed by its X while the hall's card stays open (open
+    /// again the next time the card is).
+    plan_shut: bool,
+    /// The panels' Xs drawn last frame, and what each closes: a press on
+    /// one closes that panel and goes no further.
+    closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
+    /// The start message, until OK (or its X) or the town hall stands.
+    pub welcome: bool,
     /// Deaths already reported: starved, frozen.
     seen: (u32, u32),
 }
@@ -841,7 +886,8 @@ fn list_layout(items: &[(&str, Button)], keys: &[(Key, String)], tabs: &Layout, 
 impl Session {
     pub fn new(size: usize, seed: u64) -> Session {
         let centre = size as f32 / 2.0;
-        Session::with_game(Game::new(size, seed), Camera { x: centre, y: centre, zoom: 1 })
+        // (The start message on a new game only, not on a loaded one.)
+        Session { welcome: true, ..Session::with_game(Game::new(size, seed), Camera { x: centre, y: centre, zoom: 1 }) }
     }
 
     /// A session on a game made or loaded, the camera where given.
@@ -911,12 +957,74 @@ impl Session {
             mods: (false, false),
             town_at: None,
             war_at: None,
+            hall_at: None,
+            plan_at: None,
+            plan_shut: false,
+            closers: Default::default(),
+            welcome: false,
             moving: None,
             seen: (0, 0),
         }
     }
 
     /// A new notice, the oldest let go past NOTES_MOST.
+    /// The start message's lines (and whether each is dim).
+    fn welcome_lines(&self) -> Vec<(String, bool)> {
+        let g = &self.game;
+        vec![
+            ("THE LAST PEOPLE NEED A HOME".to_string(), false),
+            ("PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
+            (String::new(), true),
+            ("F1 FOR HELP".to_string(), true),
+            (format!("MAP {}: {}", g.world.seed, g.world.kind.to_uppercase()), true),
+        ]
+    }
+
+    /// Where the start message stands, in the middle, while it is showing:
+    /// a new game with no town hall yet, nothing in hand, help shut.
+    fn welcome_rect(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
+        if !self.welcome || self.game.hall.is_some() || self.tool != Tool::None || self.help {
+            return None;
+        }
+        let lines = self.welcome_lines();
+        let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 2 * PANEL_PAD + 40;
+        let h = lines.len() as i32 * LINE + 2 * PANEL_PAD + WELCOME_OK.1 + 8;
+        Some(((fw - w) / 2, (fh - h) / 2 - 2 * LINE, w, h))
+    }
+
+    /// Where the panels' Xs (and the start message's OK) were drawn last
+    /// frame (x, y, w, h), in the order drawn (for tests).
+    pub fn close_spots(&self) -> Vec<(i32, i32, i32, i32)> {
+        self.closers.borrow().iter().map(|r| r.0).collect()
+    }
+
+    /// Closes what a panel's X closes.
+    fn close(&mut self, c: Close) {
+        match c {
+            Close::Pinned => self.pinned = None,
+            Close::Plan => self.plan_shut = true,
+            Close::Picked => self.picked = None,
+            Close::Trade => self.trading = false,
+            Close::War => self.war = false,
+            Close::Town => self.people = false,
+            Close::Stats => self.stats = false,
+            Close::Help => self.help = false,
+            Close::Watched => (self.watched, self.linked) = (None, None),
+            Close::Detail => self.detail = None,
+            Close::Welcome => self.welcome = false,
+        }
+    }
+
+    /// Draws a panel's X in the top right corner of the panel at (x, y), `w`
+    /// wide, lit under the mouse, and keeps it for next frame's press.
+    fn close_x(&self, frame: &mut Frame, x: i32, y: i32, w: i32, c: Close) {
+        let r @ (cx, cy, cw, ch) = close_spot(x, y, w);
+        let lit = (cx..cx + cw).contains(&self.mouse.0) && (cy..cy + ch).contains(&self.mouse.1);
+        art::button_box(frame, cx, cy, cw, ch, if lit { art::Tone::Lit } else { art::Tone::Plain });
+        art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, art::pal::TEXT);
+        self.closers.borrow_mut().push((r, c));
+    }
+
     fn note(&mut self, note: Note) {
         self.notes.push(note);
         if self.notes.len() > NOTES_MOST {
@@ -977,6 +1085,24 @@ impl Session {
         let (wmx, wmy) = input.world_mouse.unwrap_or((input.mx * vw as i32 / fw.max(1) as i32, input.my * vh as i32 / fh.max(1) as i32));
         self.mouse = (input.mx, input.my);
         self.mods = (input.ctrl, input.shift);
+        // A panel's X pressed: that panel closed, and the press goes no further.
+        let closed = input.left_pressed.then(|| self.closers.borrow().iter().find(|((x, y, w, h), _)| (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)).map(|r| r.1)).flatten();
+        self.closers.borrow_mut().clear();
+        let held;
+        let input = match closed {
+            Some(c) => {
+                self.close(c);
+                held = Input { left_pressed: false, ..input.clone() };
+                &held
+            }
+            None => input,
+        };
+        if self.game.hall.is_some() {
+            self.welcome = false;
+        }
+        if self.pinned.is_none() || self.pinned != self.game.hall {
+            self.plan_shut = false;
+        }
         // A figure being typed takes the keys: digits, Backspace, Enter to
         // set it, Escape to leave it - and nothing else reacts to them.
         let mut keys = input.keys.clone();
@@ -1072,6 +1198,8 @@ impl Session {
             match panel {
                 Panel::Town => self.town_at = at,
                 Panel::War => self.war_at = at,
+                Panel::Hall => self.hall_at = at,
+                Panel::Plan => self.plan_at = at,
             }
         }
         let town = self.town_panel(fw as i32, fh as i32);
@@ -1079,11 +1207,11 @@ impl Session {
         let town_row = town.as_ref().map_or(-1, |&(_, y, ..)| (input.my - y - PANEL_PAD).div_euclid(LINE));
         let order_row = town_row - ORDER_LINE;
         // A store's panel: a click on a good's line moves it on to the next setting.
-        if self.pinned.is_some() && self.pinned_card(fw as i32).is_none() {
+        if self.pinned.is_some() && self.pinned_card(fw as i32, fh as i32).is_none() {
             self.pinned = None;
         }
         // The pinned card: the good under the mouse, and whether it is over the card.
-        let pinned = self.pinned_card(fw as i32);
+        let pinned = self.pinned_card(fw as i32, fh as i32);
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, input.mx, input.my).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, input.mx, input.my));
         // A mine's or a hauler's upgrade pressed (`Command::Upgrade`).
@@ -1202,7 +1330,8 @@ impl Session {
         }
         // (The status overlay's strip of counts, under the top bar.)
         let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_counts || on_people || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
+        let over_ui = on_welcome || hover.is_some() || input.my < TOP_BAR || on_counts || on_people || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -1243,6 +1372,14 @@ impl Session {
                 self.moving = Some((Panel::War, input.mx - x, input.my - y));
             } else if let (true, false, Some((x, y, ..))) = (on_people && town_row != WAR_LINE, order_hit, town.as_ref()) {
                 self.moving = Some((Panel::Town, input.mx - x, input.my - y));
+            } else if let Some(p) = army_panels.iter().find(|p| p.close == Some(Close::Plan) && p.contains(input.mx, input.my)).filter(|_| army_hit.is_none()) {
+                self.moving = Some((Panel::Plan, input.mx - p.x, input.my - p.y));
+            } else if let (true, Some((x, y, card))) = (on_card && self.pinned == self.game.hall, pinned.as_ref()) {
+                // (Not where a click does something on the card.)
+                let busy = card_hit.is_some() || star_hit || card.button_at(*x, *y, input.mx, input.my) || card.toggle_at(*x, *y, input.mx, input.my) || card.step_at(*x, *y, input.mx, input.my).is_some() || card.order_at(*x, *y, input.mx, input.my).is_some();
+                if !busy {
+                    self.moving = Some((Panel::Hall, input.mx - x, input.my - y));
+                }
             }
             // A site's star clicked: starred - built first - or not.
             if let (true, Some(site)) = (star_hit, self.pinned) {
@@ -1910,7 +2047,7 @@ impl Session {
             let close = "ESC OR A CLICK ELSEWHERE LETS THEM GO";
             const RULE_H: i32 = 5;
             let carry_h = if carry.is_some() { art::ICON + 2 } else { 0 };
-            let w = lines.iter().map(|l| text_width(l)).chain([text_width(&title), text_width(close)]).chain(carry.iter().map(|(_, t)| art::ICON + 3 + text_width(t))).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let w = lines.iter().map(|l| text_width(l)).chain([text_width(&title), text_width(close)]).chain(carry.iter().map(|(_, t)| art::ICON + 3 + text_width(t))).chain([text_width(&title) + 40]).max().unwrap_or(0) + 2 * NOTE_PAD;
             let h = (lines.len() as i32 + 2) * LINE + 2 * RULE_H + carry_h + 2 * NOTE_PAD - 3;
             // (Right of the left-hand buttons, so as not to cover them.)
             let (x, y) = (beside_side_buttons(), TOP_BAR + 4);
@@ -1933,6 +2070,7 @@ impl Session {
             ui.rect(px, py + 1, inner, 1, art::pal::WOOD_LIGHT);
             py += RULE_H;
             text(ui, px, py, close, DIM);
+            self.close_x(ui, x, y, w, Close::Watched);
         }
         if let Some(card) = hover_card {
             let (w, h) = card.size();
@@ -1945,10 +2083,14 @@ impl Session {
         self.draw_hud(ui, &rows, layouts, hover, speed_hover);
         if let Some((x, y, card)) = &pinned {
             self.draw_card(ui, card, *x, *y, card_hit);
+            self.close_x(ui, *x, *y, card.size().0, Close::Pinned);
         }
         self.draw_war(ui, war_hit);
         for p in &army_panels {
             p.draw(ui, army_hit);
+            if let Some(c) = p.close {
+                self.close_x(ui, p.x, p.y, p.w, c);
+            }
         }
         if self.detail.is_none() {
             self.detail_rows.borrow_mut().clear();
@@ -2547,7 +2689,8 @@ impl Session {
             return None;
         }
         let rows = self.town_rows();
-        let w = (table_width(&rows) + 2 * PANEL_PAD).max(PEOPLE_W);
+        // (Room at the right for the X.)
+        let w = (table_width(&rows) + 2 * PANEL_PAD).max(PEOPLE_W) + 14;
         let h = rows.len() as i32 * LINE + 2 * PANEL_PAD - 3;
         let (x, y) = on_screen(self.town_at.unwrap_or((beside_side_buttons(), TOP_BAR + 2)), w, h, fw, fh);
         Some((x, y, w, h, rows))
@@ -2669,7 +2812,8 @@ impl Session {
         }
         let rows: Vec<(Cargo, u32, u32, u32)> = Cargo::ALL.iter().map(|&c| (c, g.stock(c), made[c as usize].0, made[c as usize].1)).filter(|&(c, have, a, b)| (have > 0 || a > 0 || b > 0) && c != Cargo::Water).collect();
         let cols = [CHAR_W * 14, CHAR_W * 10, CHAR_W * 11, CHAR_W * 10];
-        let w = cols.iter().sum::<i32>() + 2 * PANEL_PAD;
+        // (Room at the right for the X.)
+        let w = cols.iter().sum::<i32>() + 2 * PANEL_PAD + 14;
         let h = (rows.len() as i32 + 2) * LINE + 2 * PANEL_PAD;
         art::panel_box(frame, x, y, w, h);
         let (mut cx, top) = (x + PANEL_PAD, y + PANEL_PAD);
@@ -2677,6 +2821,7 @@ impl Session {
             text(frame, cx, top, head, INK);
             cx += cols[k];
         }
+        self.close_x(frame, x, y, w, Close::Stats);
         for (r, &(c, have, a, b)) in rows.iter().enumerate() {
             let ry = top + (r as i32 + 1) * LINE + 3;
             let mut cx = x + PANEL_PAD;
@@ -2692,7 +2837,8 @@ impl Session {
     fn draw_people(&self, frame: &mut Frame) {
         let Some((x, y, w, h, rows)) = self.town_panel(frame.w as i32, frame.h as i32) else { return };
         art::panel_box(frame, x, y, w, h);
-        draw_table(frame, x + PANEL_PAD, y + PANEL_PAD, x + w - PANEL_PAD, &rows);
+        draw_table(frame, x + PANEL_PAD, y + PANEL_PAD, x + w - PANEL_PAD - 14, &rows);
+        self.close_x(frame, x, y, w, Close::Town);
     }
 
     /// The war panel's rows: each a label, its figure, a colour, and the
@@ -2880,6 +3026,7 @@ impl Session {
         let Some((x, y, w, h)) = self.war_panel(frame.w as i32, frame.h as i32) else { return };
         let pad = PANEL_PAD - 3;
         art::panel_box(frame, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
+        self.close_x(frame, x - pad, y - pad, w + 2 * pad, Close::War);
         for (row, (line, value, colour, acts)) in self.war_lines().iter().enumerate() {
             let ly = y + 2 + row as i32 * LINE;
             if !value.is_empty() && row % 2 == 1 {
@@ -3253,11 +3400,12 @@ impl Session {
             };
             format!("{name} - {made} - {way}")
         }).collect();
-        let w = lines.iter().map(|l| text_width(l)).chain([text_width(&head), text_width("ESC CLOSES - CLICK A ROW TO SEE IT")]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
+        let w = lines.iter().map(|l| text_width(l)).chain([text_width(&head), text_width("ESC CLOSES - CLICK A ROW TO SEE IT")]).chain([text_width(&head) + 24]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
         let h = (lines.len() as i32 + 2 + rows.is_empty() as i32) * LINE + 2 * NOTE_PAD;
         let (x, y) = (4, TOP_BAR + 4);
         art::note_box(frame, x, y, w, h);
         text(frame, x + NOTE_PAD, y + NOTE_PAD, &head, INK);
+        self.close_x(frame, x, y, w, Close::Detail);
         let mut hits = Vec::new();
         for (k, line) in lines.iter().enumerate() {
             let ly = y + NOTE_PAD + LINE * (k as i32 + 1);
@@ -3654,11 +3802,19 @@ impl Session {
         }
         // (No countdown to the town building on its own: the owner found it
         // strange, 2026-11-20.)
-        if g.hall.is_none() && self.tool == Tool::None && !self.help {
-            centred(frame, fh / 2 - 3 * LINE, "THE LAST PEOPLE NEED A HOME", INK);
-            centred(frame, fh / 2 - 2 * LINE, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);
-            centred(frame, fh / 2 - LINE, "F1 FOR HELP", DIM);
-            centred(frame, fh / 2, &format!("MAP {}: {}", g.world.seed, g.world.kind.to_uppercase()), DIM);
+        // The start message: a window with an X and a green OK.
+        if let Some((x, y, w, h)) = self.welcome_rect(fw, fh) {
+            art::panel_box(frame, x, y, w, h);
+            for (k, (line, dim)) in self.welcome_lines().iter().enumerate() {
+                let c = if *dim { DIM } else { INK };
+                text(frame, x + (w - text_width(line)) / 2, y + PANEL_PAD + 2 + k as i32 * LINE, line, c);
+            }
+            self.close_x(frame, x, y, w, Close::Welcome);
+            let ok @ (bx, by, bw, bh) = welcome_ok((x, y, w, h));
+            let lit = (bx..bx + bw).contains(&self.mouse.0) && (by..by + bh).contains(&self.mouse.1);
+            art::green_button(frame, bx, by, bw, bh, lit);
+            text(frame, bx + (bw - text_width("OK")) / 2, by + (bh - CHAR_H) / 2, "OK", art::pal::TEXT);
+            self.closers.borrow_mut().push((ok, Close::Welcome));
         }
 
         if self.help {
@@ -3669,6 +3825,7 @@ impl Session {
             for (i, line) in HELP.iter().enumerate() {
                 text(frame, hx + PANEL_PAD + 2, hy + PANEL_PAD + 2 + i as i32 * LINE, line, INK);
             }
+            self.close_x(frame, hx, hy, w, Close::Help);
         }
     }
 }

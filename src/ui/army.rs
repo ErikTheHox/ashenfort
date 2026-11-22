@@ -92,6 +92,8 @@ pub(super) struct ArmyPanel {
     pub w: i32,
     pub h: i32,
     pieces: Vec<Piece>,
+    /// What its X closes (`Session::close_x`).
+    pub close: Option<Close>,
 }
 
 /// A plank button's height, and the room between buttons.
@@ -103,7 +105,7 @@ const PLAN_W: i32 = 186;
 
 impl ArmyPanel {
     fn new(w: i32) -> ArmyPanel {
-        ArmyPanel { x: 0, y: 0, w, h: 0, pieces: Vec::new() }
+        ArmyPanel { x: 0, y: 0, w, h: 0, pieces: Vec::new(), close: None }
     }
 
     /// The width inside the frame.
@@ -349,6 +351,7 @@ impl Session {
         }
         p.h = y + PANEL_PAD - GAP;
         (p.x, p.y) = (2, TOP_BAR + 2);
+        p.close = Some(Close::Pinned);
         Some(p)
     }
 
@@ -412,6 +415,7 @@ impl Session {
         p.w = p.w.max(p.pieces.iter().map(|q| q.w).max().unwrap_or(0) + 2 * PANEL_PAD);
         p.h = y + PANEL_PAD - GAP;
         (p.x, p.y) = (2, bottom - p.h);
+        p.close = Some(Close::Picked);
         Some(p)
     }
 
@@ -436,7 +440,7 @@ impl Session {
     /// places it wants and the hands the plan would give it.
     pub(super) fn plan_panel(&self, fw: i32, fh: i32) -> Option<ArmyPanel> {
         let game = &self.game;
-        if self.pinned.is_none() || self.pinned != game.hall {
+        if self.pinned.is_none() || self.pinned != game.hall || self.plan_shut {
             return None;
         }
         let mut p = ArmyPanel::new(PLAN_W);
@@ -481,8 +485,10 @@ impl Session {
         p.h = y + PANEL_PAD - GAP;
         // At the top left (beside the left-hand buttons), or under the town
         // screen when it is open.
+        // (Or where it was dragged to.)
         let y = self.town_panel(fw, fh).map_or(TOP_BAR + 2, |(_, y, _, h, _)| y + h + 4);
-        (p.x, p.y) = on_screen((super::beside_side_buttons(), y), p.w, p.h, fw, fh);
+        (p.x, p.y) = on_screen(self.plan_at.unwrap_or((super::beside_side_buttons(), y)), p.w, p.h, fw, fh);
+        p.close = Some(Close::Plan);
         Some(p)
     }
 
@@ -683,6 +689,7 @@ impl Session {
         }
         p.h = y + PANEL_PAD - 3;
         (p.x, p.y) = on_screen((fw - p.w - 2, TOP_BAR + 2), p.w, p.h, fw, fh);
+        p.close = Some(Close::Trade);
         Some(p)
     }
 
