@@ -268,7 +268,7 @@ impl Game {
         pose.pixels(0.0, |x, y, _, _| {
             clear &= w.inside(x, y) && {
                 let i = w.idx(x as usize, y as usize);
-                w.cover[i] == C_NONE && w.canopy[i] == 0 && w.ground[i] != G_ROAD && w.wear[i] < 2 * WEAR_TRAMPLED
+                w.cover[i] == C_NONE && w.canopy[i] == 0 && !is_laid(w.ground[i]) && w.wear[i] < 2 * WEAR_TRAMPLED
             };
         });
         clear

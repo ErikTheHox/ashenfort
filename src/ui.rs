@@ -1196,7 +1196,7 @@ impl Session {
         let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
         let over_ui = hover.is_some() || input.my < TOP_BAR || on_counts || on_people || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
-        if let (true, false, Some(act @ army::ArmyAct::Share(..))) = (input.left_down, input.left_pressed, army_hit) {
+        if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
         }
         if input.left_pressed {

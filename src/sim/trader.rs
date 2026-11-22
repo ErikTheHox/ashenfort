@@ -474,7 +474,7 @@ impl Game {
                 if w.cover[i] != C_NONE {
                     return false;
                 }
-                if d2 <= r * r && (w.ground[i] == G_ROAD || w.wear[i] >= 2 * WEAR_TRAMPLED || !self.open_px(x as f32 + 0.5, y as f32 + 0.5)) {
+                if d2 <= r * r && (is_laid(w.ground[i]) || w.wear[i] >= 2 * WEAR_TRAMPLED || !self.open_px(x as f32 + 0.5, y as f32 + 0.5)) {
                     return false;
                 }
             }

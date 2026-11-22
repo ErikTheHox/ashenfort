@@ -29,6 +29,7 @@ pub mod score;
 mod wild;
 pub mod why;
 pub mod explain;
+mod roads;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -179,6 +180,8 @@ pub enum Command {
     Staff(u16, Option<u8>),
     /// The town plan's shares, one per group, adding up to 100.
     Plan([u8; plan::GROUPS]),
+    /// Stone a day for stone roads.
+    Roads(u8),
     /// Stars a building site - free hands build it, and bring it what it
     /// lacks, before anything else - or takes its star away.
     Star(u16),
@@ -441,6 +444,12 @@ pub struct Game {
     /// The town plan: each group of goods' share, in percent, adding up to
     /// 100 (`plan::Group`); its focus (`Game::focus`) follows from it.
     pub plan: [u8; plan::GROUPS],
+    /// Stone a day for stone roads (the town plan's ROADS slider, 0 to
+    /// ROAD_BUDGET_MAX), how much of it was taken today, and the tick a
+    /// look for a path to pave last found none (`roads.rs`).
+    pub road_budget: u8,
+    pub paved_today: u32,
+    pub pave_miss: u64,
     /// More to aim for of each planned good (`plan::AIMS`): what the arms
     /// the garrisons still want would take. Worked out by `plan_places`.
     pub(crate) plan_extra: [u32; plan::AIMS.len()],
@@ -736,6 +745,9 @@ impl Game {
             cheer: 0.0,
             order: TRADES.to_vec(),
             plan: plan::EVEN,
+            road_budget: ROAD_BUDGET,
+            paved_today: 0,
+            pave_miss: 0,
             plan_extra: [0; plan::AIMS.len()],
             tool_pace: 1.0,
             tool_demand: 0,
@@ -1784,6 +1796,10 @@ impl Game {
                     return Err("THE PLAN'S SHARES MUST ADD UP TO 100");
                 }
                 self.plan = shares;
+                Ok(())
+            }
+            Command::Roads(stone) => {
+                self.road_budget = stone.min(ROAD_BUDGET_MAX);
                 Ok(())
             }
             Command::Star(site) => {
@@ -3119,6 +3135,7 @@ impl Game {
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
         self.flow_days.insert(0, self.flow_yesterday.to_vec());
         self.flow_days.truncate(FLOW_DAYS);
+        self.paved_today = 0;
         // Yesterday's gain or loss in gold and in people (before today's taxes).
         let people = self.villagers() as u32;
         let d = &mut self.daily;

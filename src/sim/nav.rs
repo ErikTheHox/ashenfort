@@ -76,7 +76,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 water += 1;
             } else if g == G_MARSH || g == G_DITCH {
                 marsh += 1;
-            } else if g == G_ROAD {
+            } else if is_laid(g) {
                 road += 1;
             } else if is_rocky(g) || g == G_SAND || g == G_GRAVEL {
                 rough += 1;

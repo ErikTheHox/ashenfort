@@ -27,6 +27,8 @@ pub(super) enum ArmyAct {
     /// The town plan: a group's share set (group, percent), or a ready-made plan.
     Share(u8, u8),
     Preset(u8),
+    /// The town plan's stone a day for stone roads set.
+    Roads(u8),
     /// The trade panel's deal in the making (`Session::trade_draft`): of a good
     /// (its place in `Cargo::ALL`), sell one fewer or more; buy one fewer or
     /// more; of a rarer thing (`trader::RARES`), one fewer or more.
@@ -156,6 +158,7 @@ impl ArmyPanel {
         // (A slider says where along it: the share the mouse is at.)
         self.pieces.iter().filter(|p| (p.x..p.x + p.w).contains(&u) && (p.y..p.y + p.h).contains(&v)).find_map(|p| match (p.act, p.look) {
             (Some(ArmyAct::Share(g, _)), Look::Slider(_)) => Some(ArmyAct::Share(g, ((u - p.x) * 100 / (p.w - 1).max(1)).clamp(0, 100) as u8)),
+            (Some(ArmyAct::Roads(_)), Look::Slider(_)) => Some(ArmyAct::Roads(((u - p.x) * ROAD_BUDGET_MAX as i32 / (p.w - 1).max(1)).clamp(0, ROAD_BUDGET_MAX as i32) as u8)),
             (act, _) => act,
         })
     }
@@ -426,6 +429,13 @@ impl Session {
             p.put(x + text_width(&change) + CHAR_W, y, text_width(&work), LINE, work, colour, None, Look::Text);
             y += LINE;
         }
+        p.rule(&mut y);
+        // Stone a day for stone roads, and how much of it went today.
+        let roads = game.road_budget;
+        p.put(PANEL_PAD, y, label_w, LINE, format!("ROADS {roads}"), INK, None, Look::Text);
+        p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Roads(roads)), Look::Slider((roads as u32 * 100 / ROAD_BUDGET_MAX as u32) as u8));
+        y += LINE + 1;
+        p.line(&mut y, format!("ROAD STONE TODAY: {} OF {roads}", game.paved_today.min(roads as u32)), DIM);
         p.rule(&mut y);
         p.line(&mut y, format!("FREE HANDS: {}", game.free_hands()), DIM);
         p.h = y + PANEL_PAD - GAP;
@@ -702,6 +712,7 @@ impl Session {
             }),
             ArmyAct::Share(g, to) => self.game.apply(Command::Plan(reshare(self.game.plan, g as usize, to))),
             ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
+            ArmyAct::Roads(stone) => self.game.apply(Command::Roads(stone)),
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == Some(c) { None } else { Some(c) };
                 Ok(())
