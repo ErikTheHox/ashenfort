@@ -3407,3 +3407,4 @@ Answered:
 2026-11-22 09:24 UTC  PR #314: All cores, first step: walkers moved ahead of the turns on all cores, footsteps put down in bands
 2026-11-22 10:09 UTC  PR #315: The owner's machine measured: walkers on all cores do not scale past 4 threads; the rest of phase 4 not begun
 2026-11-22 18:03 UTC  PR #317: Stone roads: free hands pave the busiest paths, walked at 2x; ROADS slider in the town plan
+2026-11-22 18:10 UTC  PR #319: Animal pens: square to the farm, kept from the site's first day; no pen on another, shepherds no longer stuck
