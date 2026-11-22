@@ -1575,7 +1575,12 @@ furthest worker's `work` counter over their own period, sharing `shop_ticks` and
 `process` and `dig` so the ring comes round as a unit is made - a mine's over its batch, the units
 dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE_BATCH a ring), and the widgets: `slider`, `toggle`,
 `checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
-`warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
+`warning` and `ok_sign` signs, and `green_button` (the start message's OK). A panel's X is
+`Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
+what it closes (`Close`) in `Session::closers`; the next frame's press on one closes that panel and
+is taken out of the input, so nothing under it reacts. Dragged panels (`Panel`: the town screen,
+the war panel, the hall's card, the town plan) keep where they were put in `town_at`, `war_at`,
+`hall_at` and `plan_at`. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
 menu's two ways out ask first (`menu::Confirm`, `Page::Confirm`); the notices under the top bar
 are toasts (the card wood, a sign, the words, an X on a `button_box` at `ui::note_close`, halfway down the right side); badges are `art::badge_box` (the `ok_sign`, `danger_sign` and `info_sign`), `count_badge` (the
