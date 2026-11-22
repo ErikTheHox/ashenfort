@@ -2839,6 +2839,16 @@ Answered:
   Equipment: Company panel (Recommended)
   No-job title: Free hand / Child (Recommended)
 
+2026-11-22 18:56 UTC
+Soldiers can pick up there own wepons from any storage, and then run to the garrison building to then join the group. If he fails to pick up the wepon he can try again if there is some other storage with it, ability to pick wepon directly from smithys are required for this.
+
+2026-11-22 19:05 UTC
+Answered:
+  What gear: Weapons + shield (Recommended)
+  Enlist when: Kit anywhere in town (Recommended)
+  Fails: Back to villager (Recommended)
+  Saves: Yes, old saves may go (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -2991,6 +3001,12 @@ type out a command that i can put into another claude agent so he can continue
 2026-11-22 17:56 UTC
 Why does the barn store resources, it should only store food to make it distinct from the yard storage. Fishers dont need to have a horse driven cart
 
+2026-11-22 18:47 UTC
+The wall construction once a wall been picked, make a square around the cursor so the player now that he can build walls. he then clicks or drag to place the first sequnce. when a wall been placed an wall will be drawn to the cursor, indicating he clan continue clicking to generate more walls, he can drag the small squares to move and bend like now. Towers should be placedable on the wall, right now there is a snap feature but it is imposible to place a tower on a wall, before it is constructed.
+
+2026-11-22 18:48 UTC
+Also make Balista the same tower structure as a the arrow tower
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -3138,6 +3154,15 @@ Answered:
 
 2026-11-22 18:10 UTC
 lets start with 5 stones instead per day. Preferably we should not pave lightly follow roads
+
+2026-11-22 18:50 UTC
+We definetly want to spread out the haluers, closer to high industry zones first, but pushed away from other haulers building right now i have a city where all haulers are a hauling building in leght apart and there is like 6 of them there now
+
+Answered:
+  Spacing: Hard 250 px (Recommended)
+  Industry: Jobs nearby (Recommended)
+  No room: Don't build one (Recommended)
+  Existing: Leave them (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -3442,4 +3467,7 @@ lets start with 5 stones instead per day. Preferably we should not pave lightly 
 2026-11-22 18:10 UTC  PR #319: Animal pens: square to the farm, kept from the site's first day; no pen on another, shepherds no longer stuck
 2026-11-22 18:33 UTC  PR #321: A barn keeps only food and its makings, a yard the rest; horse carts are the haulers' alone; far workshops get a small yard
 2026-11-22 18:39 UTC  PR #322: Stone roads: 5 stone a day to start; only the busiest paths paved
+2026-11-22 18:43 UTC  PR #323: Villager note: a title by trade, rules, the load with its icon, equipment; a company's gear on its order menu
 2026-11-22 18:46 UTC  PR #325: Alehouses go where the houses are thickest, at least 6 near, never within 200 px of another inn
+2026-11-22 19:07 UTC  PR #327: Walls drawn out length after length and built at once; towers and ballistas onto a wall not yet built; a ballista on a tower's structure
+2026-11-22 19:14 UTC  PR #328: Haulers spread out: by the most industry, never within 250 px of another

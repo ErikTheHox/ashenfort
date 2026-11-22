@@ -764,7 +764,6 @@ const TOWER: [Part; 8] = [
     rect(12.5, 0.0, 2.0, 3.0),
     rect(-12.5, 0.0, 2.0, 3.0),
 ];
-const BALLISTA: [Part; 1] = [rect(0.0, 0.0, 6.5, 6.5)];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
 // A long stable of stalls, and the riding ground fenced behind it.
 const WAR_STABLE: [Part; 2] = [rect(0.0, 0.0, 18.5, 8.5), rect(0.0, -21.5, 19.5, 12.0)];
@@ -856,7 +855,8 @@ impl Kind {
             Kind::Forager => &FORAGER,
             Kind::Hunter => &HUNTER,
             Kind::Tannery => &TANNERY,
-            Kind::Ballista => &BALLISTA,
+            // (A ballista stands on a tower's structure: the owner, 2026-11-22.)
+            Kind::Ballista => &TOWER,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
@@ -1155,6 +1155,12 @@ impl Kind {
     }
 
     /// Trades whose work goes faster with tools.
+    /// A tower or a ballista: set down by a wall, it goes onto it
+    /// (`Game::fit_tower`), the wall under it cut away.
+    pub fn sits_on_wall(self) -> bool {
+        matches!(self, Kind::Tower | Kind::Ballista)
+    }
+
     pub fn uses_tools(self) -> bool {
         matches!(self, Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine)
     }
@@ -2229,26 +2235,14 @@ impl Pose {
             (Kind::Graveyard, _) => M_STONE,
             // The tower's platform: planks within a parapet of stakes, a
             // post at each corner, the ladder's hatch in the middle.
-            // A low platform of planks inside a rail of stakes, a post at each
-            // corner; the bolt-thrower on it is drawn turning to its aim.
-            (Kind::Ballista, _) => {
-                let (au, av) = (pu.abs(), pv.abs());
-                if au > 5.0 && av > 5.0 {
-                    M_LOGS
-                } else if au > 5.0 || av > 5.0 {
-                    if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
-                } else if (pu.round() as i32).rem_euclid(3) == 0 {
-                    M_STAKE
-                } else {
-                    M_WALK
-                }
-            }
+            // (A ballista's is the same; the bolt-thrower on it is drawn
+            // turning to its aim.)
             // The bastions and the boxes: logs laid in courses, every other
             // one catching the light.
-            (Kind::Tower, 1..) => {
+            (Kind::Tower | Kind::Ballista, 1..) => {
                 if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_LOGS } else { M_STAKE_LIT }
             }
-            (Kind::Tower, _) => {
+            (Kind::Tower | Kind::Ballista, _) => {
                 let (au, av) = (pu.abs(), pv.abs());
                 if au > 9.0 && av > 9.0 {
                     M_LOGS
@@ -2646,8 +2640,10 @@ impl Pose {
             // everything else on dry land.
             // (Its deck and pier, not its hut nor its smokehouse.)
             let pier = dock && self.parts()[1..3].iter().any(|p| p.holds(u, v, 0.0)) && !self.parts()[0].holds(u, v, 0.0);
-            // (A tower may be set on a wall: the wall under it is cut away.)
-            let ours = fort && (is_wall(world.cover[i]) || world.cover[i] == M_MOAT) || self.kind == Kind::Tower && is_wall(world.cover[i]) && world.cover[i] != M_GATE;
+            // (A tower may be set on a wall: the wall under it is cut away -
+            // a wall still to be built too, its trench.)
+            let wall_site = || world.cover[i] == M_TRENCH && buildings.iter().flatten().any(|b| b.kind().wall_line() && b.line.as_ref().is_some_and(|p| p.holds(x, y)));
+            let ours = fort && (is_wall(world.cover[i]) || world.cover[i] == M_MOAT) || self.kind.sits_on_wall() && (is_wall(world.cover[i]) && world.cover[i] != M_GATE || wall_site());
             // (Not on ground another keeps, `owns`.)
             let kept = if plain {
                 buildings.iter().flatten().any(|b| b.pose.owns(x as f32 + 0.5, y as f32 + 0.5) && other(&b.pose))
@@ -2758,7 +2754,7 @@ impl Pose {
         let c = CELL as i32;
         for b in buildings.iter().flatten() {
             // (A wall's "door" is only where its builders stand.)
-            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind == Kind::Tower && b.kind().wall_line()) {
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind.sits_on_wall() && b.kind().wall_line()) {
                 continue;
             }
             let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);

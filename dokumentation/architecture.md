@@ -1384,7 +1384,7 @@ while the dead outnumber the living.
 
 **The hauler** (2026-11-20, `Kind::Logistics`, shown as HAULER): first in `TRADES`;
 `LOGISTICS_STAFF` (4) places, `LOGISTICS_TEMPS` 0, so `plan_logistics` always wants the four and
-the temp code finds no room; `settle` founds one for every `LOGISTICS_PEOPLE` (80) people. Each `Haul` carries the `amount` wanted; `claim_errand` takes, within each tier (urgent into a
+the temp code finds no room; `settle` founds one for every `LOGISTICS_PEOPLE` (80) people (`found_logistics`: the most industry jobs within LOGISTICS_GATHER, ruled out within LOGISTICS_SPACING of another hauler). Each `Haul` carries the `amount` wanted; `claim_errand` takes, within each tier (urgent into a
 workplace, then urgent, then the rest), the load with the highest `Game::haul_worth` - what the
 hauler can carry of it over its walk to the store and on, plus `HAUL_WALK` - not the nearest.
 

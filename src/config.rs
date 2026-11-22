@@ -597,6 +597,11 @@ pub const LOGISTICS_STAFF: u8 = 4;
 pub const WAR_WARNING_DAYS: u32 = 1;
 pub const LOGISTICS_TEMPS: u8 = 0;
 pub const LOGISTICS_PEOPLE: usize = 80;
+/// Where villagers found a hauler (the owner, 2026-11-22): where the most
+/// industry jobs are within LOGISTICS_GATHER px, and never within
+/// LOGISTICS_SPACING px of another hauler.
+pub const LOGISTICS_GATHER: f32 = 200.0;
+pub const LOGISTICS_SPACING: f32 = 250.0;
 /// A logistics center upgraded (on its card, for LOGISTICS_UPGRADE_GOLD)
 /// takes twice LOGISTICS_STAFF haulers of its own (owner, 2026-11-21).
 pub const LOGISTICS_UPGRADE_GOLD: u32 = 100;

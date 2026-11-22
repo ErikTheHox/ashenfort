@@ -118,17 +118,23 @@ pub struct Input {
     pub typed: Vec<char>,
 }
 
-/// A wall or moat being drawn out: where it starts, where it ends (None
-/// while that is still being chosen), the point it is bent through (None:
-/// straight), which marker is being dragged (0 start, 1 end, 2 bend), and
-/// whether the press that started it is still held.
-#[derive(Clone, Copy)]
+/// A wall or moat being drawn out, length after length, end to end: the
+/// points it runs through (the first where it starts, each next the end of
+/// a length), each length's bend (None: straight), which marker is being
+/// dragged (a length's bend, or a point), and whether the press that
+/// started it is still held. Nothing is laid until all of it is built.
 struct Draft {
-    a: (f32, f32),
-    b: Option<(f32, f32)>,
-    handle: Option<(f32, f32)>,
-    grabbed: Option<u8>,
+    pts: Vec<(f32, f32)>,
+    bends: Vec<Option<(f32, f32)>>,
+    grabbed: Option<(bool, usize)>,
     held: bool,
+}
+
+impl Draft {
+    /// Where length `k`'s middle marker is: its bend, else halfway along.
+    fn mid(&self, k: usize) -> (f32, f32) {
+        self.bends[k].unwrap_or(((self.pts[k].0 + self.pts[k + 1].0) / 2.0, (self.pts[k].1 + self.pts[k + 1].1) / 2.0))
+    }
 }
 
 /// The build menu: a row of categories, and above it the buildings of the
@@ -380,13 +386,13 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Barracks => &["RAISES COMPANIES OF SPEARMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
-        Kind::Wall => &["AN EARTHWORK WITH A PALISADE: PRESS WHERE IT STARTS, DRAG TO WHERE IT ENDS, DRAG ITS MIDDLE MARKER TO BEND IT - ENTER BUILDS", "THE DEAD CLIMB ITS SLOPE - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 10 WOOD A SECTION"],
+        Kind::Wall => &["AN EARTHWORK WITH A PALISADE: CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - RIGHT CLICK BUILDS", "THE DEAD CLIMB ITS SLOPE - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 10 WOOD A SECTION"],
         Kind::StoneWall => &["LAID AS A WOODEN WALL: THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN", "ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::DrainMill => &["BY THE RIVER, AT A WET AREA: ITS CREW THROWS UP A DIKE AND DIGS THE DITCHES, THEN THE WET AREA DRIES - ABOUT A YEAR", "DRAINED, IT IS POLDER: THE RICHEST FARMLAND, FOR FARMS ALONE"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["MANNED BY ITS OWN CREW (STAFF TOWER), BOWMEN POSTED BY IT, OR THE GUARDS", "4 BOWS ON TOP, HALF AS FAR AGAIN - SET BY A WALL, IT GOES ONTO IT"],
-        Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, TWICE A BOW'S REACH: 10 (A GIANT TAKES 40)"],
+        Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, TWICE A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON A TOWER'S PLATFORM - SET BY A WALL, IT GOES ONTO IT"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -1323,20 +1329,22 @@ impl Session {
             self.form_from = None;
         }
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
-        // A wall or a moat in hand: the very pixels it would lay.
-        let mut line_plan: Option<crate::sim::wall::Plan> = None;
+        // A wall or a moat in hand: the very pixels each of its lengths
+        // would lay; the next length, on to the cursor; and the square round
+        // the cursor where a click starts or carries on the wall.
+        let mut line_plans: Vec<crate::sim::wall::Plan> = Vec::new();
+        let mut next_plan: Option<crate::sim::wall::Plan> = None;
+        let mut wall_cursor: Option<(f32, f32)> = None;
         match self.tool {
-            // A wall goes from click to click, each click starting the next
-            // length from the last; dragging on the click that ends a length
-            // bends it through the mouse; a right click ends the wall.
-            // A moat is drawn the same way; or, started on a wall, it is dug
-            // along the whole of that wall at one click.
-            // A wall or a moat: press where it starts, then drag (or click)
-            // to where it ends; then the markers at its ends and the one
-            // halfway along can be dragged - the last bends it through the
-            // marker. Enter, or a click on it away from the markers, builds
-            // it; a right click or Esc drops it. Started on a wall, a moat is
-            // dug along the whole of that wall at one click.
+            // A wall or a moat: a square round the cursor shows where it
+            // would start. Press there, then drag (or click) to where its
+            // first length ends; from then on the next length is drawn on to
+            // the cursor, and each click ends one there. Every point and the
+            // marker halfway along each length can be dragged - the last
+            // bends the length through the marker. Nothing is laid until
+            // Enter or a right click builds all of it; Esc drops it.
+            // Started on a wall, a moat is dug along the whole of that wall
+            // at one click.
             Tool::Build(kind @ (Kind::Wall | Kind::StoneWall | Kind::Moat)) => {
                 let on_wall = (kind == Kind::Moat && self.draft.is_none())
                     .then(|| self.game.building_at(wx, wy))
@@ -1348,57 +1356,58 @@ impl Session {
                 // The cursor snaps to a remembered end of a wall near it.
                 let (px, py) = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab)).unwrap_or((wx, wy));
                 if let Some(l) = on_wall {
-                    line_plan = self.game.plan_moat_along(l);
+                    line_plans.extend(self.game.plan_moat_along(l));
                     if input.left_pressed && !over_ui {
                         if let Err(why) = self.game.apply(Command::MoatAlong(l)) {
                             self.say(why);
                         }
                     }
-                } else if let Some(mut d) = self.draft {
-                    let mut place = false;
-                    match d.b {
-                        // The second point: where a drag from the first is let go,
-                        // else where the next click comes.
-                        None => {
-                            let moved = (wx - d.a.0).hypot(wy - d.a.1) > 6.0;
-                            if (d.held && !input.left_down && moved) || (input.left_pressed && !over_ui && !d.held) {
-                                d.b = Some((px, py));
-                            }
-                            if !input.left_down {
-                                d.held = false;
-                            }
+                } else if let Some(mut d) = self.draft.take() {
+                    // The marker under the cursor: a bend's before a point's.
+                    let near = |p: (f32, f32)| (p.0 - wx).hypot(p.1 - wy) <= grab;
+                    let over = (0..d.bends.len()).find(|&k| near(d.mid(k))).map(|k| (true, k)).or_else(|| (0..d.pts.len()).filter(|_| !d.bends.is_empty()).find(|&k| near(d.pts[k])).map(|k| (false, k)));
+                    let click = input.left_pressed && !over_ui;
+                    if d.bends.is_empty() {
+                        // The first length: it ends where a drag from the
+                        // start is let go, else where the next click comes.
+                        let moved = (wx - d.pts[0].0).hypot(wy - d.pts[0].1) > 6.0;
+                        if (d.held && !input.left_down && moved) || (click && !d.held) {
+                            d.pts.push((px, py));
+                            d.bends.push(None);
                         }
-                        Some(b) => {
-                            let mid = d.handle.unwrap_or(((d.a.0 + b.0) / 2.0, (d.a.1 + b.1) / 2.0));
-                            if input.left_pressed && !over_ui {
-                                let near = |p: (f32, f32)| (p.0 - wx).hypot(p.1 - wy) <= grab;
-                                d.grabbed = if near(mid) { Some(2) } else if near(d.a) { Some(0) } else if near(b) { Some(1) } else { None };
-                                place = d.grabbed.is_none();
-                            }
-                            match d.grabbed.filter(|_| input.left_down) {
-                                Some(0) => d.a = (px, py),
-                                Some(1) => d.b = Some((px, py)),
-                                Some(_) => d.handle = Some((wx, wy)),
-                                None => d.grabbed = None,
-                            }
+                    } else if click {
+                        // A press on a marker takes hold of it; anywhere
+                        // else, the next length ends there.
+                        d.grabbed = over;
+                        if over.is_none() {
+                            d.pts.push((px, py));
+                            d.bends.push(None);
                         }
                     }
-                    let to = d.b.unwrap_or((px, py));
-                    let plan = self.game.plan_line(kind, d.a, d.handle, to, self.mirror);
-                    if (place || confirm) && d.b.is_some() {
-                        match self.game.apply(Command::PlaceLine(kind, d.a, d.handle, to, self.mirror)) {
-                            Ok(()) => self.draft = None,
-                            Err(why) => {
-                                self.say(why);
-                                self.draft = Some(d);
-                            }
-                        }
-                    } else {
-                        self.draft = Some(d);
+                    if !input.left_down {
+                        d.held = false;
                     }
-                    line_plan = Some(plan);
-                } else if input.left_pressed && !over_ui {
-                    self.draft = Some(Draft { a: (px, py), b: None, handle: None, grabbed: None, held: true });
+                    match d.grabbed.filter(|_| input.left_down) {
+                        Some((false, k)) => d.pts[k] = (px, py),
+                        Some((true, k)) => d.bends[k] = Some((wx, wy)),
+                        None => d.grabbed = None,
+                    }
+                    line_plans = (0..d.bends.len()).map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror)).collect();
+                    // The next length, on to the cursor - while a click
+                    // would end one there (no marker under it, none in hand).
+                    let last = d.pts[d.pts.len() - 1];
+                    if over.is_none() && d.grabbed.is_none() && !over_ui {
+                        wall_cursor = Some((px, py));
+                        if (px - last.0).hypot(py - last.1) > 6.0 {
+                            next_plan = Some(self.game.plan_line(kind, last, None, (px, py), self.mirror));
+                        }
+                    }
+                    self.draft = if confirm && !d.bends.is_empty() { self.lay(kind, d) } else { Some(d) };
+                } else {
+                    wall_cursor = (!over_ui).then_some((px, py));
+                    if input.left_pressed && !over_ui {
+                        self.draft = Some(Draft { pts: vec![(px, py)], bends: Vec::new(), grabbed: None, held: true });
+                    }
                 }
             }
             // A gatehouse is cut into a wall where it is clicked.
@@ -1458,7 +1467,7 @@ impl Session {
                 // A tower near a wall is set on it.
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
-                    Kind::Tower => self.game.fit_tower(free),
+                    Kind::Tower | Kind::Ballista => self.game.fit_tower(free),
                     // A fishery turns its pier to the water - in its first
                     // layout, as every blueprint (the owner, 2026-11-21: a
                     // brewery's changed size as it was moved about, its
@@ -1658,20 +1667,21 @@ impl Session {
                     }
                 }
             }
-            if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Tower)) {
+            if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista)) {
                 self.draw_dead_route(target);
             }
             for (pose, problem) in ghost.iter().skip(1) {
                 self.draw_ghost(pose, problem.is_none(), target);
             }
-            if let Some(plan) = &line_plan {
+            // (The next length, on to the cursor, fainter than those drawn out.)
+            for (plan, faint) in line_plans.iter().map(|p| (p, false)).chain(next_plan.iter().map(|p| (p, true))) {
                 let ok = plan.error.is_none();
                 // (Red all over only when the fault is the whole line's; else
                 // only the pixels in the way.)
                 let colour = if ok || !plan.bad.is_empty() { [120, 220, 120] } else { [230, 80, 70] };
                 for (x, y) in plan.pixels() {
                     let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32 + 0.5, y as f32 + 0.5);
-                    target.blend(fx, fy, colour, 120);
+                    target.blend(fx, fy, colour, if faint { 70 } else { 120 });
                 }
                 for &(x, y) in &plan.bad {
                     let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32 + 0.5, y as f32 + 0.5);
@@ -1680,10 +1690,11 @@ impl Session {
                 for (pose, _) in &plan.gates {
                     self.draw_ghost(pose, ok, target);
                 }
-                // Why it cannot be built, if it cannot (no tooltip otherwise).
-                if let Some(why) = plan.error {
-                    note = Some((why.to_string(), WARN));
-                }
+            }
+            // Why it cannot be built, if it cannot (no tooltip otherwise):
+            // a length drawn out before the one following the cursor.
+            if let Some(why) = line_plans.iter().chain(&next_plan).find_map(|p| p.error) {
+                note = Some((why.to_string(), WARN));
             }
             // In wall mode, the remembered ends of walls, to snap to: a small
             // square on each, the one the cursor snaps to filled.
@@ -1702,22 +1713,22 @@ impl Session {
                     }
                 }
             }
-            // The markers of a wall being drawn out: its ends, and the one
-            // halfway that bends it.
-            if let Some(d) = self.draft.filter(|d| d.b.is_some()) {
-                let b = d.b.unwrap();
-                let mid = d.handle.unwrap_or(((d.a.0 + b.0) / 2.0, (d.a.1 + b.1) / 2.0));
-                for (p, diamond) in [(d.a, false), (b, false), (mid, true)] {
-                    let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
-                    for dy in -2i32..=2 {
-                        for dx in -2i32..=2 {
-                            let on = if diamond { dx.abs() + dy.abs() == 2 } else { dx.abs().max(dy.abs()) == 2 };
-                            if on {
-                                self.mark(target, at, (dx, dy), [250, 230, 150], 256);
-                            }
-                        }
-                    }
-                }
+            // The markers of a wall being drawn out: a square on each point
+            // it runs through, a diamond halfway along each length (or where
+            // it was bent); and a larger square round the cursor where a
+            // click would start the wall or end its next length.
+            let outline = |p: (f32, f32), r: i32, diamond: bool| {
+                let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
+                (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy))).filter(move |&(dx, dy): &(i32, i32)| if diamond { dx.abs() + dy.abs() == r } else { dx.abs().max(dy.abs()) == r }).map(move |d| (at, d))
+            };
+            let mut marks: Vec<((i32, i32), (i32, i32))> = Vec::new();
+            if let Some(d) = self.draft.as_ref().filter(|d| !d.bends.is_empty()) {
+                marks.extend(d.pts.iter().flat_map(|&p| outline(p, 2, false)));
+                marks.extend((0..d.bends.len()).flat_map(|k| outline(d.mid(k), 2, true)));
+            }
+            marks.extend(wall_cursor.into_iter().flat_map(|p| outline(p, 3, false)));
+            for (at, d) in marks {
+                self.mark(target, at, d, [250, 230, 150], 256);
             }
             if let Some((pose, problem)) = ghost.first() {
                 if pose.kind == Kind::Farm {
@@ -2040,6 +2051,26 @@ impl Session {
     /// fy)` in pixels of the setting's size: a block of `fine()` frame
     /// pixels, so markers keep their size on screen when the world is drawn
     /// finer. (`a` 256: opaque.)
+    /// Builds the wall or moat drawn out, length by length from its start.
+    /// Nothing is laid while any length cannot be (no half a wall); what
+    /// could not be built stays drawn out (None: all of it built - or only
+    /// its start was marked).
+    fn lay(&mut self, kind: Kind, mut d: Draft) -> Option<Draft> {
+        if let Some(why) = (0..d.bends.len()).find_map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror).error) {
+            self.say(why);
+            return Some(d);
+        }
+        while !d.bends.is_empty() {
+            if let Err(why) = self.game.apply(Command::PlaceLine(kind, d.pts[0], d.bends[0], d.pts[1], self.mirror)) {
+                self.say(why);
+                return Some(d);
+            }
+            d.pts.remove(0);
+            d.bends.remove(0);
+        }
+        None
+    }
+
     pub(crate) fn mark(&self, frame: &mut Frame, (fx, fy): (i32, i32), (dx, dy): (i32, i32), c: [u8; 3], a: u32) {
         let k = self.fine();
         frame.rect_blend(fx + dx * k - k / 2, fy + dy * k - k / 2, k, k, c, a);
@@ -2068,9 +2099,13 @@ impl Session {
             }
             self.drag = Some((mx, my));
         } else {
-            // (While laying a wall, it ends the wall.)
-            if self.right_was_down && !self.dragged && self.form_from.is_none() && self.draft.take().is_none() {
-                self.tool = Tool::None;
+            // (While laying a wall, it builds what is drawn out and ends the
+            // wall; with only its start marked, that is dropped.)
+            if self.right_was_down && !self.dragged && self.form_from.is_none() {
+                match (self.draft.take(), self.tool) {
+                    (Some(d), Tool::Build(kind)) => self.draft = self.lay(kind, d),
+                    _ => self.tool = Tool::None,
+                }
             }
             self.drag = None;
             self.dragged = false;
@@ -3595,10 +3630,10 @@ impl Session {
             }
         } else if matches!(self.tool, Tool::Build(_)) {
             let hint = if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Moat)) {
-                match self.draft {
+                match &self.draft {
                     None => "PRESS WHERE IT STARTS - A MOAT: OR CLICK A WALL",
-                    Some(d) if d.b.is_none() => "DRAG, OR CLICK, WHERE IT ENDS",
-                    Some(_) => "DRAG THE MARKERS - ENTER OR A CLICK ON IT BUILDS - F: ITS OUTSIDE",
+                    Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, WHERE IT ENDS",
+                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - RIGHT CLICK OR ENTER BUILDS - ESC DROPS - F: OUTSIDE",
                 }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
