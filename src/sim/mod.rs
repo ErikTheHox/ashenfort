@@ -562,6 +562,12 @@ pub struct Game {
     /// for is added up over these (`capacity`).
     #[serde(skip)]
     roomy: Vec<u16>,
+    /// The marks of the walker being moved (`walk`): kept between walkers.
+    #[serde(skip)]
+    marks: Vec<crate::world::Mark>,
+    /// How many marks the walkers moved ahead left last tick (`walk_ahead`).
+    #[serde(skip)]
+    walkers: usize,
     #[serde(skip)]
     kinds_ready: bool,
     /// The speed tests' switches (`PLAIN_*`): each set bit works something
@@ -570,7 +576,7 @@ pub struct Game {
     #[serde(skip)]
     pub plain: u32,
     /// In the window: the part of the map on screen, and whether villagers
-    /// out of it are stepped less often (`Game::lod_period`). Off in tests.
+    /// out of it are stepped less often (`npc::lod_of`). Off in tests.
     #[serde(skip)]
     pub view: Option<View>,
     #[serde(skip)]
@@ -784,6 +790,8 @@ impl Game {
             never_wait: false,
             kinds: vec![Vec::new(); KINDS],
             roomy: Vec::new(),
+            marks: Vec::new(),
+            walkers: 0,
             kinds_ready: true,
             plain: 0,
             view: None,
@@ -3897,6 +3905,9 @@ pub const PLAIN_STEPS: u32 = 16;
 pub const PLAIN_ROUTE: u32 = 32;
 /// A good waiting where it was made is looked for through every building.
 pub const PLAIN_MADE: u32 = 64;
+/// Every walker moved in their own turn, one after another, not ahead of
+/// the turns on all cores (`Game::walk_ahead`): another game.
+pub const PLAIN_CORES: u32 = 128;
 
 /// The nearest building in `list` whose flow field reaches `from`.
 /// With `via` (the hall's map-wide field and the hall's door), a place

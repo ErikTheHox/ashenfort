@@ -570,7 +570,13 @@ walking, playing, idling, at home or chatting who is off it is stepped every `LO
 ticks - zoomed out from 1:4, on screen too, every 2 to 8 - and that step stands for the ticks
 between (`Npc::lod`): it walks that far along its path, drifts that far, counts its timers and
 turns through them; its footsteps fall every 2 px at twice the wear, a stretch's all where it ends - laid as one, each pixel underfoot visited once (`World::footsteps`), to the pixel what laying them one by one leaves. Anyone at work is stepped
-every tick. A villager asleep, chatting or waiting dozes (`Npc::doze`): passed over until the
+every tick. Whose turn it is this tick is settled once for everyone (`turn_of` into `Npc::lod`,
+0 for not theirs), in the pass that moves the walkers ahead of the turns (`Game::walk_ahead`):
+those only walking a way are moved on all cores at once from the ground as it stands (`walk_on`
+over a `Footing` - the ground, the season), their marks (`world::Mark`) gathered in order and
+put down together (`World::mark_all`, the map in bands of chunks, a thread to a band, each
+pixel worn in the villagers' order); their turn then finds them walked (`Npc::walked`). The
+same game on any number of cores; `PLAIN_CORES` walks each in their turn as before. A villager asleep, chatting or waiting dozes (`Npc::doze`): passed over until the
 tick it wakes, or until something changes its state. Off in tests (`Game::lod` false).
 
 Houses have no field. The walk home from a hub is that hub's field traced from the house door

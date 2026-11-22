@@ -2608,11 +2608,20 @@ fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
         ticks += 1;
     }
     assert!(ticks < 300, "unseen, in the town's reach in {ticks} ticks");
-    let alight = (0..DAY_TICKS).any(|_| {
+    // And on to the town: at the hall within the day, and setting the town
+    // alight - when, hangs on who steps out past a house for them to chase
+    // (some 6,500 ticks on with each walker moved in turn, 15,300 with the
+    // walkers moved ahead, 2026-11-22), so within three days.
+    let mut at_hall = None;
+    let alight = (0..3 * DAY_TICKS).any(|t| {
         game.tick();
+        if at_hall.is_none() && nearest(&game) < 60.0 {
+            at_hall = Some(t);
+        }
         game.buildings.iter().flatten().any(|b| b.burning > 0)
     });
-    assert!(alight, "and on to the town, setting it alight");
+    assert!(at_hall.is_some_and(|t| t < DAY_TICKS), "on to the town hall within the day: {at_hall:?}");
+    assert!(alight, "and setting the town alight");
 }
 
 /// When the dead come near, companies on guard go out and put them down,
