@@ -2004,7 +2004,7 @@ impl Game {
         // ground that grows: behind it, or beside it.
         let pose = if pose.kind == Kind::House { self.garden_side(pose) } else { pose };
         // A tower set on a wall: the wall under it is cut away first.
-        let on_wall = if pose.kind == Kind::Tower { self.wall_under(&pose) } else { None };
+        let on_wall = if pose.kind.sits_on_wall() { self.wall_under(&pose) } else { None };
         if let Some(line) = on_wall {
             self.cut_wall(line, &pose);
         }
