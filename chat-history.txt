@@ -2942,6 +2942,9 @@ Answered:
 2026-11-22 00:10 UTC
 Lets start lookinto optimization for the npc. check out wher we can optimzie. what can be improved. only testing allows things to continue, test verif it is beter then it is accepted. no new optimization whtout a test that verifies it is better. think out what can be done better, lists, things that dont need to be attended for like x seconds, lists that can wai, anything that can improve performance, thingk dream and then try. but always test. test and verify each idee you have improve the performance, up to 16 code machine we are gonna run with hyper threading!
 
+2026-11-22 08:05 UTC
+yes do the footsteps, then 2-6, then all cores
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -3290,6 +3293,7 @@ pull the latest and build it
 2026-11-21 18:59 UTC  PR #256: Drain mill texts: wet area instead of marsh
 2026-11-21 19:10 UTC  PR #257: Build locks: industry needs a forester; armory, arrow supply and pig farm need their makers
 2026-11-21 19:11 UTC  PR #259: Rain bands at the wind's pace in real time, a third as fast
+2026-11-21 19:21 UTC  PR #260: Build menu: Resources tab after Food; logistics first in Storage
 2026-11-21 19:22 UTC  PR #261: Workplace card: one page under headings instead of three tabs
 2026-11-21 19:31 UTC  PR #263: One name per building: menu, help and lock messages take Kind::name
 2026-11-21 19:36 UTC  PR #264: Town hall button at the top of the left-hand buttons
@@ -3298,11 +3302,16 @@ pull the latest and build it
 2026-11-21 20:11 UTC  PR #267: Stuck villagers starve: days without a supper count wherever they are
 2026-11-21 20:14 UTC  PR #269: Buildings on the minimap, faint; the town hall a gold ring
 2026-11-21 20:19 UTC  PR #271: Save says so: a "GAME SAVED" box with an OK button
+2026-11-21 20:20 UTC  PR #270: Mines before foresters; PRIORITY switch on a workplace's card
+2026-11-21 20:22 UTC  PR #272: Available workers in the top bar open the work order
 2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
+2026-11-21 20:32 UTC  PR #275: Food: days it lasts at winter's rate, against the days till spring
 2026-11-21 21:21 UTC  PR #276: Forester costs 20 wood
 2026-11-21 21:29 UTC  PR #277: Thunder after a storm's flashes, a crack and boom when lightning strikes
+2026-11-21 21:36 UTC  PR #279: Blueprints are static: one layout in hand, built as shown
 2026-11-21 21:43 UTC  PR #278: Start with 300 wood (100 more)
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
+2026-11-21 21:58 UTC  PR #283: Coal and iron ore in round heaps in a yard; ore grey; ore takes whole squares
 2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
 2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
 2026-11-21 22:13 UTC  PR #288: Mines produce in batches of five
@@ -3310,13 +3319,19 @@ pull the latest and build it
 2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
 2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
 2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound
+2026-11-21 22:42 UTC  PR #294: Yards and barns hold one total, one to an item, shared by their goods
+2026-11-21 22:52 UTC  PR #295: A camp is never in an animal farm's pen
 2026-11-21 22:57 UTC  PR #297: Inns within a 20 s walk; the alehouse, a small tavern in three shapes
 2026-11-21 23:04 UTC  PR #298: Weaponsmith and arrowsmith take orders, a row per item
+2026-11-21 23:10 UTC  PR #300: Trader camps at a post off its road; seed first in Buy; Send the trader off
 2026-11-21 23:14 UTC  PR #296: Horse carts reach the logistics centers; hauler card: workers, upgrade, the town's hauling; store cards under headings
 2026-11-21 23:19 UTC  PR #302: Camps: a tent for every two, rings round fires in a honeycomb, tents in the hollows
 2026-11-21 23:25 UTC  PR #303: The notice's X is a button, clear of the frame's corners
+2026-11-21 23:35 UTC  PR #305: The first raid half as big again; the war stable first in the Military tab
 2026-11-21 23:39 UTC  PR #306: A war stable houses 60 riders of any troop, raiders too
 2026-11-21 23:54 UTC  PR #308: The dead rise at the map's edge, and hurry while far and out of sight
 2026-11-21 23:31 UTC  PR #304: Mercenaries make camp, taking nothing from the town
 2026-11-22 00:00 UTC  PR #309: Disbanded soldiers hand in all their gear; a test of the 60 cap
+2026-11-22 00:33 UTC  PR #311: Villagers' speed, round 1: lists by kind, the stores' room, the farms - 5.3x, each tested
 2026-11-22 08:01 UTC  PR #312: Token count: the rows the merges of main dropped are back
+2026-11-22 08:47 UTC  PR #313: Villagers' speed, round 2: footsteps laid as one, a way's lists kept, goods at their makers, a spot's check - each tested

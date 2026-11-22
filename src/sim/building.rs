@@ -854,6 +854,11 @@ impl Kind {
         matches!(self, Kind::Tavern | Kind::Alehouse)
     }
 
+    /// Keeps ground clear beyond its footprint (`Pose::owns`).
+    pub fn keeps_ground(self) -> bool {
+        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::TradingPost)
+    }
+
     /// How many travellers an inn lodges a night.
     pub fn inn_beds(self) -> u8 {
         match self {
@@ -2471,6 +2476,14 @@ impl Pose {
 
     /// Checks that the building fits here; returns its door point.
     pub fn can_place(&self, world: &World, buildings: &[Option<Building>]) -> Result<(u16, u16), &'static str> {
+        self.can_place_by(world, buildings, false)
+    }
+
+    /// `can_place`; with `plain` the way it was done before (the speed
+    /// tests'): every building asked, for every pixel of the footprint,
+    /// whether it keeps that ground - not only the few that keep any,
+    /// picked out once.
+    pub fn can_place_by(&self, world: &World, buildings: &[Option<Building>], plain: bool) -> Result<(u16, u16), &'static str> {
         let edge = 32.0;
         let s = world.size as f32;
         if self.x < edge || self.y < edge || self.x > s - edge || self.y > s - edge {
@@ -2482,6 +2495,12 @@ impl Pose {
         let mut wet = false;
         // (Walls, moats and gatehouses are checked along their lines, `wall.rs`.)
         let fort = self.kind.laid();
+        // Whoever else keeps ground clear before it (`owns`): a tavern, an
+        // alehouse, a trading post - the few there are, picked out once.
+        // (The trader's own tents and fire go up in a post's ring.)
+        let free = matches!(self.kind, Kind::Tent | Kind::CampFire);
+        let other = |p: &Pose| !(p.x == self.x && p.y == self.y && p.kind == self.kind);
+        let keepers: Vec<&Pose> = if free || plain { Vec::new() } else { buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind.keeps_ground() && other(p)).collect() };
         self.pixels(0.0, |x, y, u, v| {
             // (A footprint reaching off the map, however near its middle is.)
             if !world.inside(x, y) {
@@ -2496,9 +2515,12 @@ impl Pose {
             let pier = dock && self.parts()[1..3].iter().any(|p| p.holds(u, v, 0.0)) && !self.parts()[0].holds(u, v, 0.0);
             // (A tower may be set on a wall: the wall under it is cut away.)
             let ours = fort && (is_wall(world.cover[i]) || world.cover[i] == M_MOAT) || self.kind == Kind::Tower && is_wall(world.cover[i]) && world.cover[i] != M_GATE;
-            // (Not on what a tavern or a trading post keeps - but the
-            // trader's own tents and fire go up in its ring.)
-            let kept = !matches!(self.kind, Kind::Tent | Kind::CampFire) && buildings.iter().flatten().any(|b| b.pose.owns(x as f32 + 0.5, y as f32 + 0.5) && !(b.pose.x == self.x && b.pose.y == self.y && b.pose.kind == self.kind));
+            // (Not on what a tavern or a trading post keeps.)
+            let kept = if plain {
+                !free && buildings.iter().flatten().any(|b| b.pose.owns(x as f32 + 0.5, y as f32 + 0.5) && other(&b.pose))
+            } else {
+                keepers.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5))
+            };
             if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) || kept {
                 reason = Some(if kept { "THAT GROUND IS KEPT CLEAR" } else { "SOMETHING IS IN THE WAY" });
             } else if pier || bridge {

@@ -28,6 +28,15 @@ pub struct Nav {
     pub cost: Vec<u8>,
     base: Vec<u8>,
     wear: Vec<u8>,
+    /// The speed tests' switch (`PLAIN_ROUTE`): a way is traced into lists
+    /// made anew for it, not into the thread's own kept between ways.
+    pub plain: bool,
+}
+
+thread_local! {
+    /// The cells of the way being traced and the cost run up along them
+    /// (`Nav::route`): kept between ways, so tracing one asks for no memory.
+    static TRACE: std::cell::RefCell<(Vec<(i32, i32)>, Vec<f32>)> = const { std::cell::RefCell::new((Vec::new(), Vec::new())) };
 }
 
 /// One cell's base cost (0 = blocked) and average wear.
@@ -161,7 +170,7 @@ fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
 impl Nav {
     pub fn new(world: &World) -> Nav {
         let n = world.size / CELL;
-        let mut nav = Nav { n, cost: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n] };
+        let mut nav = Nav { n, cost: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], plain: false };
         nav.rebuild(world);
         nav
     }
@@ -270,6 +279,15 @@ impl Nav {
     /// other way, from the goal back to `start`. The last waypoint is `end`.
     /// Returns false if there is no way, or the field is out of date.
     pub fn route(&self, field: &Field, start: (f32, f32), end: (f32, f32), reverse: bool, seed: u32, stray: f32, out: &mut Vec<(f32, f32)>) -> bool {
+        if self.plain {
+            return self.route_in(&mut Vec::new(), &mut Vec::new(), field, start, end, reverse, seed, stray, out);
+        }
+        TRACE.with_borrow_mut(|(cells, cum)| self.route_in(cells, cum, field, start, end, reverse, seed, stray, out))
+    }
+
+    /// `route`, the way traced into `cells` and `cum`.
+    #[allow(clippy::too_many_arguments)]
+    fn route_in(&self, cells: &mut Vec<(i32, i32)>, cum: &mut Vec<f32>, field: &Field, start: (f32, f32), end: (f32, f32), reverse: bool, seed: u32, stray: f32, out: &mut Vec<(f32, f32)>) -> bool {
         out.clear();
         let c = CELL as f32;
         let (mut cx, mut cy) = ((start.0 / c).floor() as i32, (start.1 / c).floor() as i32);
@@ -288,8 +306,10 @@ impl Nav {
         }
 
         // Trace the cell path and its running cost.
-        let mut cells: Vec<(i32, i32)> = vec![(cx, cy)];
-        let mut cum: Vec<f32> = vec![0.0];
+        cells.clear();
+        cells.push((cx, cy));
+        cum.clear();
+        cum.push(0.0);
         let limit = (field.w + field.h) * 4;
         loop {
             let d = field.dir_at(cx, cy);
@@ -313,7 +333,8 @@ impl Nav {
         if reverse {
             cells.reverse();
             let total = cum[cum.len() - 1];
-            cum = cum.iter().rev().map(|v| total - v).collect();
+            cum.reverse();
+            cum.iter_mut().for_each(|v| *v = total - *v);
         }
 
         // String pulling: jump as far ahead as a straight chord stays no dearer

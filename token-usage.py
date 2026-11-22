@@ -13,8 +13,8 @@ is built from the whole file. Run on every machine that works on the project.
 Agents working side by side: each row carries the agent that counted it
 (`--agent NAME`, `main` if not given). Run from inside a Claude Code session
 (CLAUDE_CODE_SESSION_ID set), a run counts only that session's transcripts -
-its own and its subagents' - so two agents on one machine never both write
-each other's requests. The rows are kept in one block per agent (`main` last),
+its own and its subagents', whatever folder the session was started in - so
+two agents on one machine never both write each other's requests. The rows are kept in one block per agent (`main` last),
 each in time order, so two agents' commits add lines in different places.
 Run: python3 token-usage.py [--agent NAME]
 """
@@ -60,7 +60,8 @@ if os.path.exists(LEDGER):
             requests[row["id"]] = {k: int(row[k]) if k in NUMBERS else row.get(k) or "main" for k in FIELDS}
 
 for path in files:
-    if session(path) not in ours or MINE and not session(path).endswith("/" + MINE):
+    # (Inside a session: that session, whatever folder it was started in.)
+    if not session(path).endswith("/" + MINE) if MINE else session(path) not in ours:
         continue
     name = os.path.relpath(path, ROOT)
     with open(path, encoding="utf-8", errors="replace") as f:

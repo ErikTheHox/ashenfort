@@ -1506,15 +1506,31 @@ impl Game {
 
     /// A workplace (mine, kiln, forester) with some of a good it made
     /// waiting at it, which can be taken from there as from a store.
-    pub(super) fn producer_with(&self, cargo: Cargo) -> Option<u16> {
-        self.buildings.iter().position(|b| b.as_ref().is_some_and(|b| producer(b) && output_of(b) == Some(cargo) && b.stored > 0)).map(|i| i as u16)
+    pub fn producer_with(&self, cargo: Cargo) -> Option<u16> {
+        if self.plain & super::PLAIN_MADE != 0 {
+            return self.buildings.iter().position(|b| b.as_ref().is_some_and(|b| producer(b) && output_of(b) == Some(cargo) && b.stored > 0)).map(|i| i as u16);
+        }
+        // (The first of them as the buildings stand, as looking through them all finds.)
+        self.made(cargo).map(|(i, _)| i).min()
+    }
+
+    /// The workplaces with some of a good they made waiting at them, from
+    /// the lists of their kinds (`built_of`): in no order.
+    fn made(&self, cargo: Cargo) -> impl Iterator<Item = (u16, &Building)> + '_ {
+        PRODUCERS.iter().flat_map(|&k| self.built_of(k)).filter(move |(_, b)| output_of(b) == Some(cargo) && b.stored > 0)
     }
 
     /// The nearest place holding a good: a store, or a workplace it waits at.
-    pub(super) fn nearest_source(&self, n: &Npc, cargo: Cargo) -> Option<u16> {
+    pub fn nearest_source(&self, n: &Npc, cargo: Cargo) -> Option<u16> {
         let d = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         let stores = self.stores.iter().filter_map(|&s| self.buildings[s as usize].as_ref().filter(|b| b.goods[cargo as usize] > 0).map(|b| (s, d(b))));
-        let made = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| producer(b) && output_of(b) == Some(cargo) && b.stored > 0).map(|b| (i as u16, d(b))));
+        if self.plain & super::PLAIN_MADE != 0 {
+            let made = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| producer(b) && output_of(b) == Some(cargo) && b.stored > 0).map(|b| (i as u16, d(b))));
+            return stores.chain(made).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i);
+        }
+        // (Of two as near, a store before a workplace, and the workplace
+        // standing first in the buildings: as looking through them all finds.)
+        let made = self.made(cargo).map(|(i, b)| (i, d(b))).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
         stores.chain(made).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i)
     }
 
@@ -2700,7 +2716,7 @@ impl Game {
 
     /// Advances along the path, wearing the ground. Roads are quick, rough
     /// ground and forest slow, and deep snow slower still. Returns true on arrival.
-    pub(super) fn walk(&mut self, n: &mut Npc, deep_snow: bool) -> bool {
+    pub fn walk(&mut self, n: &mut Npc, deep_snow: bool) -> bool {
         let Some(&(tx, ty)) = n.path.get(n.next) else { return true };
         let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
         let wear = self.world.wear[i];
@@ -2734,9 +2750,17 @@ impl Game {
                 }
                 left -= go;
                 since += go;
-                while since >= 2.0 {
-                    since -= 2.0;
-                    self.world.footstep_times(n.x as i32, n.y as i32, 2);
+                if self.plain & super::PLAIN_STEPS != 0 {
+                    while since >= 2.0 {
+                        since -= 2.0;
+                        self.world.footstep_times(n.x as i32, n.y as i32, 2);
+                    }
+                } else if since >= 2.0 {
+                    // (The stretch's footsteps all fall where it ends: laid
+                    // as one, each pixel visited once.)
+                    let steps = (since / 2.0) as u32;
+                    since -= steps as f32 * 2.0;
+                    self.world.footsteps(n.x as i32, n.y as i32, 2, steps);
                 }
                 if d <= 0.0 {
                     break;
@@ -4666,8 +4690,11 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
 
 /// A workplace whose own output can be fetched from it as from a store.
 fn producer(b: &Building) -> bool {
-    b.built && matches!(b.kind(), Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner | Kind::Woodcutter)
+    b.built && PRODUCERS.contains(&b.kind())
 }
+
+/// The kinds of workplace whose output is fetched from them (`producer`).
+const PRODUCERS: [Kind; 5] = [Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::CharcoalBurner, Kind::Woodcutter];
 
 /// Ticks from day fraction `t` to the next time the day reaches `at`.
 fn ticks_to(t: f32, at: f32) -> u64 {

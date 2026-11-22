@@ -569,7 +569,7 @@ knows the part of the map on screen (`Game::view`, a `View` with a margin). A vi
 walking, playing, idling, at home or chatting who is off it is stepped every `LOD_OFF_SCREEN`
 ticks - zoomed out from 1:4, on screen too, every 2 to 8 - and that step stands for the ticks
 between (`Npc::lod`): it walks that far along its path, drifts that far, counts its timers and
-turns through them; its footsteps fall every 2 px at twice the wear. Anyone at work is stepped
+turns through them; its footsteps fall every 2 px at twice the wear, a stretch's all where it ends - laid as one, each pixel underfoot visited once (`World::footsteps`), to the pixel what laying them one by one leaves. Anyone at work is stepped
 every tick. A villager asleep, chatting or waiting dozes (`Npc::doze`): passed over until the
 tick it wakes, or until something changes its state. Off in tests (`Game::lod` false).
 
@@ -822,7 +822,7 @@ entry still stands (one taken down since is passed over) - in no set order, so o
 counts and "is there any". What asks after every garrison, smith, brewery or store each tick
 (`arm_wants`, `arming`, `carpentry_but`, `capacity`) reads these, not every building. After a
 load the lists are not made till the first tick (`kinds_ready`): until then, and with the speed
-tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. `Kind::store_room` is a
+tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. The same lists answer where a good waits at its maker (`producer_with`, `nearest_source`: the five kinds in `PRODUCERS`). `Kind::store_room` is a
 table made of `store_room_plain`, the rules, the first time a kind is asked after.
 
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
