@@ -3114,6 +3114,9 @@ Answered:
   Cost: 1 stone = 4 px (Recommended)
   Workers: After building (Recommended)
 
+2026-11-22 18:10 UTC
+lets start with 5 stones instead per day. Preferably we should not pave lightly follow roads
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

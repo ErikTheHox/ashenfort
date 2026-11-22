@@ -84,13 +84,13 @@ impl Game {
 
     /// The next pixel to pave close by (x, y): the most worn within two
     /// pixels, the nearest of those - so a paver follows the road, out to
-    /// its whole worn width (WEAR_DIRT).
+    /// its packed width (PAVE_EDGE).
     fn pave_next(&self, x: i32, y: i32) -> Option<(f32, f32)> {
         let mut best: Option<((u8, i32), (i32, i32))> = None;
         for dy in -2..=2 {
             for dx in -2..=2 {
                 let (px, py) = (x + dx, y + dy);
-                if !self.pave_ok(px, py, WEAR_DIRT) {
+                if !self.pave_ok(px, py, PAVE_EDGE) {
                     continue;
                 }
                 let key = (self.world.wear[self.world.idx(px as usize, py as usize)], -(dx * dx + dy * dy));
@@ -117,7 +117,7 @@ impl Game {
             return;
         }
         let (x, y) = (n.tx as i32, n.ty as i32);
-        if self.pave_ok(x, y, WEAR_DIRT) {
+        if self.pave_ok(x, y, PAVE_EDGE) {
             let i = self.world.idx(x as usize, y as usize);
             self.world.ground[i] = G_PAVED;
             self.world.touch(x as usize, y as usize);
