@@ -106,7 +106,8 @@ other castle-building games; the rules are our own.
       where they stand. A company whose stretch of wall loses its last stair holds where it stands.
     - Each length of wall has its own stairs: soldiers do not walk from one length to a joined one
       along the top.
-  - `DISBAND` - its soldiers go home and are villagers again, their kit back in the store.
+  - `DISBAND` - its soldiers go home and are villagers again, all their gear handed in (see
+    *Dismissal*).
   - `JOIN` - then click another company: that company's soldiers join this one, which keeps its
     name, post and order and is raised to both sizes. Each soldier still lives in, and is armed
     from, their own garrison.
@@ -245,7 +246,14 @@ other castle-building games; the rules are our own.
   KIT - NO FOOD - LOW ARROWS (`render::war_alerts`).
 - **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
   soldiers walk home and are let go there: villagers again, at the age they were, coming out of
-  the door; their kit goes back into its store.
+  the door. All their gear is handed in (since 2026-11-21, the owner's; before, only the weapons,
+  and those lost when the store was full): the weapons, the armour worn and the arrows left in
+  the quiver (by the sheaf of 20). It goes into the garrison's store; what that has no room for
+  into the nearest armory (arrows an arrow supply) with room; and what none has room for into the
+  garrison all the same, over its room - an accepted overflow rather than gear lost.
+- **How many:** a garrison raises no more than it houses, 60 (`GARRISON_SIZE`; a raiders'
+  stable too since 2026-11-21), in as many companies as the player likes; a company more is refused
+  with THE GARRISON IS FULL once those hired and on their way make 60.
 - **Upkeep:** soldiers eat like villagers, use up arrows and kit, and keep the haulers busy; since
   2026-11-19 they cost no gold (the owner's choice). Gold buys from the trader and pays
   mercenaries.
@@ -341,8 +349,10 @@ other castle-building games; the rules are our own.
    meal a day from the stores (unpaid since 2026-11-19), and by day the first 16 drill in the yard (`sim::war`).
 3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
    (`sim::dead`):
-   - **Raids:** (since 2026-11-19 growing, see The dead) come from one place 1500 px out from the town hall (nearer on a
-     small map), on the morning of mid-autumn in the first year (day 20), 3 days after that, and every 2 days after the second.
+   - **Raids:** (since 2026-11-19 growing, see The dead) come from one place at the edge of the map
+     (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px they
+     hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
+     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, and every 2 days after the second.
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a

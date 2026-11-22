@@ -224,7 +224,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 232 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 233 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -427,7 +427,10 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 192. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
 193. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
 194. Mercenaries make camp, a kitchen tent pitched, but it asks for no food and nothing is carried to it.
-195. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture`.
+195. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
+196. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.
+197. A disbanded company hands in all its gear: shields and mail into its garrison, spears it has no room for to an armory; with no armory, into the garrison over its room.
+198. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture`.
 
 ## Measured performance
 

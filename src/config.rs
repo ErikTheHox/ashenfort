@@ -1020,6 +1020,13 @@ pub const RAID_GROWTH: f32 = 1.05;
 /// 2026-11-21: half as big again).
 pub const FIRST_RAID: f32 = 1.5;
 pub const RAID_DISTANCE: f32 = 1500.0;
+/// Since 2026-11-21 (the owner) a raid rises at the edge of the map,
+/// RAID_EDGE short of it, the way it comes from; beyond RAID_DISTANCE of
+/// the town hall, out of sight, the dead come on DEAD_FAR_CELLS cells (of
+/// 4 px) a tick along their way - so they come about when they did, and
+/// the way they come, the whole of it, can be walled.
+pub const RAID_EDGE: f32 = 32.0;
+pub const DEAD_FAR_CELLS: u32 = 8;
 pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 2;

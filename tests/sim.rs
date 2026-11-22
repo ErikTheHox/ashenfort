@@ -2567,6 +2567,54 @@ fn the_dead_come_and_houses_burn() {
     assert!(game.burnt > 0 && game.buildings.iter().flatten().count() < standing, "a building on fire burns down");
 }
 
+/// The dead rise at the edge of the map (owner, 2026-11-21), the way the
+/// raid comes from - far beyond RAID_DISTANCE - and, far out and out of
+/// sight, hurry along their way, so they are in the town's reach about
+/// when they were before; in sight they walk at their pace. Then on to the
+/// town as ever.
+#[test]
+fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
+    let mut game = Game::with_world(World::blank(4096), 36);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    let (hx, hy) = (2048.0, 2048.0);
+    game.place_built(pose(Kind::TownHall, hx, hy, 0.0, 1.0)).unwrap();
+    for x in [1950.0, 1980.0, 2110.0, 2140.0] {
+        game.place_built(pose(Kind::House, x, 2140.0, 0.0, -1.0)).unwrap();
+    }
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.raids = true;
+    run(&mut game, DAY_TICKS / 2);
+    game.clock.tick = (game.first_raid() as u64 - 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+    while game.raids_sent == 0 {
+        game.tick();
+    }
+    let from = game.raid_from.expect("where the raid rose");
+    let out = (from.0 - hx).hypot(from.1 - hy);
+    assert!(out > 1900.0, "risen by the map's edge, {out:.0} out");
+    let nearest = |g: &Game| g.skeletons.iter().map(|s| (s.x - hx).hypot(s.y - hy)).fold(f32::MAX, f32::min);
+    // In sight, at their pace.
+    game.lod = true;
+    game.view = Some(final_defense::sim::View::of(from.0, from.1, 600.0, 600.0, 1));
+    let was = nearest(&game);
+    run(&mut game, 100);
+    assert!(was - nearest(&game) < 100.0 * SKELETON_SPEED * 1.5, "seen, they walk: {:.0} px in 100 ticks", was - nearest(&game));
+    // Out of sight, they hurry - to RAID_DISTANCE, where they rose before.
+    game.view = None;
+    let mut ticks = 0;
+    while nearest(&game) > RAID_DISTANCE + 10.0 && ticks < 1_000 {
+        game.tick();
+        ticks += 1;
+    }
+    assert!(ticks < 300, "unseen, in the town's reach in {ticks} ticks");
+    let alight = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        game.buildings.iter().flatten().any(|b| b.burning > 0)
+    });
+    assert!(alight, "and on to the town, setting it alight");
+}
+
 /// When the dead come near, companies on guard go out and put them down,
 /// and then go back to their posts. Nobody jumps.
 #[test]
@@ -8658,4 +8706,82 @@ fn mercenaries_camp_but_take_nothing() {
     let food: u32 = pieces.iter().map(|&b| final_defense::sim::npc::MEALS.iter().map(|&c| game.buildings[b as usize].as_ref().unwrap().goods[c as usize]).sum::<u32>()).sum();
     assert_eq!(food, 0, "no food carried to the mercenaries' camp");
     assert!(game.npcs.iter().all(|n| !pieces.contains(&n.drop)), "nobody on the way to it with a load");
+}
+
+/// A garrison raises no more than it houses (GARRISON_SIZE), however many
+/// companies it is asked for (owner, 2026-11-21: 60 is right): twelve
+/// companies of five fill it, a thirteenth is refused, and still is once
+/// all sixty have come.
+#[test]
+fn a_garrison_raises_no_more_than_it_houses() {
+    let mut game = bare_game(77);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Barracks, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.coin = 10_000;
+    let per = GARRISON_SIZE / 5;
+    for k in 0..per {
+        assert!(game.apply(Command::Hire(g, 5)).is_ok(), "company {k} hired");
+    }
+    assert!(game.apply(Command::Hire(g, 5)).is_err(), "a company more is refused");
+    assert_eq!(game.room_in(g), 0);
+    // All sixty come (the villagers and their kit there).
+    game.add_settlers(GARRISON_SIZE + 20);
+    game.set_stock(Cargo::Food, 20_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.buildings[g as usize].as_mut().unwrap().goods[c as usize] = GARRISON_SIZE;
+    }
+    run(&mut game, 4 * DAY_TICKS);
+    let residents = game.buildings[g as usize].as_ref().unwrap().residents as u32;
+    assert!(residents <= GARRISON_SIZE, "no more housed than it holds: {residents}");
+    assert!(game.soldiers.len() as u32 <= GARRISON_SIZE, "nor raised: {}", game.soldiers.len());
+    assert!(game.apply(Command::Hire(g, 5)).is_err(), "full, a company more is still refused");
+}
+
+/// A disbanded company hands in all its gear (owner, 2026-11-21): the kit
+/// and the armour worn into its garrison; what that has no room for into
+/// an armory; with none, into the garrison all the same, over its room.
+#[test]
+fn a_disbanded_company_hands_in_all_its_gear() {
+    use final_defense::sim::war::Duty;
+    let setup = |armory: bool| {
+        let mut game = bare_game(78);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, x, 120.0, 0.0, 1.0)).unwrap();
+        }
+        let g = game.place_built(pose(Kind::Barracks, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        let a = armory.then(|| game.place_built(pose(Kind::Armory, 400.0, 330.0, 0.0, -1.0)).unwrap());
+        game.add_settlers(16);
+        game.set_stock(Cargo::Food, 3_000);
+        for (c, n) in [(Cargo::Spears, 4), (Cargo::Shields, 4), (Cargo::Mail, 4)] {
+            game.put(g, c, n);
+        }
+        game.coin = 1_000;
+        game.apply(Command::Hire(g, 4)).unwrap();
+        let c = game.companies[0].id;
+        run(&mut game, DAY_TICKS / 2);
+        game.apply(Command::Home(c)).unwrap();
+        for _ in 0..4_000 {
+            game.tick();
+            if game.soldiers.len() == 4 && game.soldiers.iter().all(|s| s.duty == Duty::Garrison && s.armour == 2) {
+                break;
+            }
+        }
+        assert!(game.soldiers.len() == 4 && game.soldiers.iter().all(|s| s.armour == 2), "four in mail at home");
+        // The garrison's spears full to its room: no room for theirs.
+        let room = game.buildings[g as usize].as_ref().unwrap().room(Cargo::Spears as usize);
+        let have = game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Spears as usize];
+        game.put(g, Cargo::Spears, room - have);
+        game.apply(Command::Disband(c)).unwrap();
+        run(&mut game, 400);
+        assert!(game.soldiers.is_empty(), "all let go");
+        (game, g, a, room)
+    };
+    let held = |game: &Game, b: u16, c: Cargo| game.buildings[b as usize].as_ref().unwrap().goods[c as usize];
+    let (game, g, a, room) = setup(true);
+    assert_eq!((held(&game, g, Cargo::Shields), held(&game, g, Cargo::Mail)), (4, 4), "shields and mail back in the garrison");
+    assert_eq!(held(&game, a.unwrap(), Cargo::Spears), 4, "the spears to the armory");
+    assert_eq!(held(&game, g, Cargo::Spears), room, "the garrison's spears as they were");
+    let (game, g, _, room) = setup(false);
+    assert_eq!(held(&game, g, Cargo::Spears), room + 4, "no armory: the garrison over its room");
 }
