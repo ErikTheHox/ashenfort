@@ -330,10 +330,10 @@ impl Game {
                 return;
             }
         }
-        // With iron ore dug, a smelter by the iron mine - and a storage yard
-        // beside it at the same time, for its ore, coal and iron.
-        let iron_mines: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::IronMine).map(at).collect();
-        if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && !iron_mines.is_empty() && self.found_at(Kind::Smelter, &iron_mines, (40.0, 100.0)) {
+        // With iron ore dug, a smelter by the iron mine (`found_smelter`) -
+        // and a storage yard beside it at the same time, for its ore, coal
+        // and iron.
+        if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && self.found_smelter() {
             if let Some(s) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Smelter).map(at) {
                 self.found_at(Kind::StorageYard, &[s], (30.0, 60.0));
             }
@@ -386,7 +386,7 @@ impl Game {
                 Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => self.found_lodge(kind, centre, town),
                 Kind::IronMine => of(Kind::CoalMine) > 0 && self.found_mine(kind, centre),
                 Kind::Mine | Kind::CoalMine => self.found_mine(kind, centre),
-                Kind::Smelter => !iron_mines.is_empty() && self.found_at(kind, &iron_mines, (40.0, 100.0)),
+                Kind::Smelter => self.found_smelter(),
                 _ => self.found_in_town(kind, centre, (48.0, 120.0)),
             };
             if founded {
@@ -482,11 +482,20 @@ impl Game {
     /// the side toward the woodcutters and mines its goods come from;
     /// the armory goes by the industry; the food trades and barns by the
     /// farms, the houses and each other; any other building among the houses.
+    /// A workshop that works iron (`works_iron`) goes beside the nearest
+    /// smelter instead, built or a site, while there is one (the owner,
+    /// 2026-11-22; before, with the industry, 500 px and more from the
+    /// smelters) - and is no anchor for the rest of the industry.
     pub fn found_in_town(&mut self, kind: Kind, centre: (f32, f32), reach: (f32, f32)) -> bool {
         let at = |b: &Building| (b.pose.x, b.pose.y);
         let all = |test: &dyn Fn(Kind) -> bool| -> Vec<(f32, f32)> { self.buildings.iter().flatten().filter(|b| test(b.kind())).map(at).collect() };
+        let smelters = all(&|k| k == Kind::Smelter);
+        if works_iron(kind) && !smelters.is_empty() {
+            let pull = |x: f32, y: f32| -PULL_KIN * smelters.iter().map(|p| ((p.0 - x).powi(2) + (p.1 - y).powi(2)).sqrt()).fold(f32::MAX, f32::min);
+            return self.found_scored(kind, &smelters, reach, &pull);
+        }
         let homes = all(&|k| k.is_home() || k == Kind::TownHall);
-        let industry = all(&|k| quarter(k) == Some(Quarter::Industry));
+        let industry = all(&|k| quarter(k) == Some(Quarter::Industry) && !works_iron(k));
         let from_hall = |p: &(f32, f32)| ((p.0 - centre.0).powi(2) + (p.1 - centre.1).powi(2)).sqrt();
         let kin = match quarter(kind) {
             Some(Quarter::Industry) if industry.is_empty() => {
@@ -592,6 +601,29 @@ impl Game {
             n => n as f32 * 100_000.0,
         };
         self.found_scored(Kind::FireBrigade, &bare, (30.0, 90.0), &pull)
+    }
+
+    /// A smelter by an iron mine: midway to the nearest coal mine on its
+    /// bank within SMELTER_COAL_NEAR of it, else beside the iron mine alone
+    /// (the owner, 2026-11-22; before, anywhere 40-100 px from an iron mine).
+    /// False with no iron mine built, or nowhere to put it.
+    pub fn found_smelter(&mut self) -> bool {
+        let mines = |k: Kind| -> Vec<(f32, f32)> { self.buildings.iter().flatten().filter(|b| b.built && b.kind() == k).map(|b| (b.pose.x, b.pose.y)).collect() };
+        let (iron, coal) = (mines(Kind::IronMine), mines(Kind::CoalMine));
+        let d = |a: (f32, f32), b: (f32, f32)| ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt();
+        // Each iron mine with its coal mine - a lone one with itself.
+        let pairs: Vec<((f32, f32), (f32, f32))> = iron
+            .iter()
+            .map(|&i| {
+                let near = coal.iter().copied().filter(|&c| d(i, c) < SMELTER_COAL_NEAR && !self.over_water(i, c));
+                (i, near.min_by(|&a, &b| d(i, a).total_cmp(&d(i, b))).unwrap_or(i))
+            })
+            .collect();
+        // Looked for about each iron mine and each pair's midpoint, nearest
+        // the further mine of a pair.
+        let anchors: Vec<(f32, f32)> = pairs.iter().flat_map(|&(i, c)| [i, ((i.0 + c.0) / 2.0, (i.1 + c.1) / 2.0)]).collect();
+        let pull = |x: f32, y: f32| -PULL_KIN * pairs.iter().map(|&(i, c)| d(i, (x, y)).max(d(c, (x, y)))).fold(f32::MAX, f32::min);
+        !anchors.is_empty() && self.found_scored(Kind::Smelter, &anchors, (40.0, 100.0), &pull)
     }
 
     /// `found_at`, with `pull` added to how busy a place is (a spot it puts
@@ -1368,6 +1400,11 @@ fn quarter(kind: Kind) -> Option<Quarter> {
         Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
         _ => None,
     }
+}
+
+/// The workshops that work iron, put beside a smelter (`found_in_town`).
+fn works_iron(kind: Kind) -> bool {
+    matches!(kind, Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith)
 }
 
 /// Where a market stall's pair stands: side by side with it, to one side

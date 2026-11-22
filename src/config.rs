@@ -1228,6 +1228,10 @@ pub const PEOPLE_PER_CHARCOAL: usize = 80;
 /// iron, which is scarce, within IRON_SEARCH.
 pub const MINE_SEARCH: f32 = 900.0;
 pub const IRON_SEARCH: f32 = 1600.0;
+/// Villagers put a smelter midway between an iron mine and a coal mine on
+/// its bank within SMELTER_COAL_NEAR of it; with none that near, beside the
+/// iron mine (the owner, 2026-11-22).
+pub const SMELTER_COAL_NEAR: f32 = 300.0;
 
 // --- Guards and evenings -------------------------------------------------------
 /// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least

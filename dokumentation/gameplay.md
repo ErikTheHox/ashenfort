@@ -422,9 +422,9 @@ the town may have open. In order of urgency:
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
 | 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No iron mine until a coal mine is marked, by the villagers or the player (since 2026-11-20) - for the plan's iron too |
-| Iron ore in store and an iron mine | A smelter 40-100 px from the iron mine, and a storage yard beside it at the same time |
+| Iron ore in store and an iron mine | A smelter by the iron mine, and a storage yard beside it at the same time. With a coal mine on the same bank within 300 px of the iron mine, midway between the two; else 40-100 px from the iron mine, as near it as there is room (since 2026-11-22, the owner's; before, anywhere 40-100 px from it) |
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |
-| Iron ingots in store | A smithy with the industry; one for every 150 people |
+| Iron ingots in store | A smithy 48-120 px from the nearest smelter, built or a site, as near it as there is room (since 2026-11-22, the owner's; before, with the industry, 500 px and more from the smelters); one for every 150 people |
 | 60 people, and barley, honey or potatoes to brew | A brewery by the farms, houses and food trades |
 | 80 people | A stone mine on a stone node |
 | 70 people and a mine | A horse farm with the industry |
@@ -454,15 +454,17 @@ Farms, foresters, hunters and foragers are founded outside the town - beyond how
 so the ground between is left for the town to grow into.
 
 Town buildings go to their part of the town (since 2026-11-18). The industry keeps together - the
-smithy, carpenter, weaponsmith, arrowsmith, leatherworker, tannery, logistics center and horse
-farm, and the armory by them: the first of it goes just past the last houses on the side toward
+carpenter, leatherworker, tannery, logistics center and horse farm, and the armory by them: the first of it goes just past the last houses on the side toward
 the foresters and mines its goods come from, and the rest beside it. The food trades
 and barns - mill, bakery, brewery - go by the farms, the houses and each other. Each pull is soft:
 a site counts for more the nearer it is to its own kind and to the town hall, weighed with how
 busy the ground is, so a very busy road can still win. What has a reason to be out stays out:
 lodges and mines, farms, docks and the graveyard; the yards and small barns by far-off work; the
 smelter by its iron mine. Villagers build storage yards only by far-off work, so in the town only
-the armory joins the industry.
+the armory joins the industry. The workshops that work iron - smithy, weaponsmith and arrowsmith -
+go 48-120 px from the nearest smelter, built or a site, as near it as there is room (since
+2026-11-22, the owner's); with no smelter yet they go with the industry, but the rest of it never
+gathers round them. A war stable's smiths still go beside the stable.
 
 **Stone roads** (since 2026-11-22, the owner's): the town plan's ROADS slider sets how much stone
 a day (0 to 50, 5 to start with) goes to paving. With no site to build and no load to carry, a

@@ -395,7 +395,8 @@ fn hunters_and_foragers_share_their_woods() {
 fn town_buildings_go_to_their_quarter() {
     let town = |industry: bool| {
         let mut game = bare_game(61);
-        // (A smithy without a smelter: locks are not what is tested.)
+        // (A tannery and a smithy with nothing to work: locks are not what is
+        // tested.)
         game.locks_off = true;
         game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
         for (x, y) in [(220.0, 200.0), (256.0, 200.0), (292.0, 200.0), (220.0, 320.0), (256.0, 320.0), (292.0, 320.0)] {
@@ -406,7 +407,8 @@ fn town_buildings_go_to_their_quarter() {
         game.place_built(pose(Kind::StorageYard, 470.0, 300.0, 0.0, -1.0)).unwrap();
         game.place_built(pose(Kind::Farm, 256.0, 70.0, 0.0, 1.0)).unwrap();
         if industry {
-            game.place_built(pose(Kind::Smithy, 160.0, 256.0, 1.0, 0.0)).unwrap();
+            // (A tannery: the smiths go by a smelter and draw no industry.)
+            game.place_built(pose(Kind::Tannery, 160.0, 256.0, 1.0, 0.0)).unwrap();
         }
         // (Till the hall's way to everywhere is known: only ground it
         // reaches is built on.)
@@ -415,12 +417,12 @@ fn town_buildings_go_to_their_quarter() {
     };
     let site = |game: &Game| game.buildings.iter().flatten().filter(|b| !b.built).map(|b| (b.pose.x, b.pose.y)).last().unwrap();
     let d = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
-    let (smithy, yard) = ((160.0, 256.0), (470.0, 300.0));
+    let (tannery, yard) = ((160.0, 256.0), (470.0, 300.0));
     for kind in [Kind::Carpenter, Kind::Armory] {
         let mut game = town(true);
         assert!(game.found_in_town(kind, (256.0, 256.0), (48.0, 120.0)), "a {} should be marked out", kind.name());
         let at = site(&game);
-        assert!(d(at, smithy) < 130.0 && d(at, smithy) < d(at, yard) / 2.0, "a {} by the smithy, not out by the yard: {at:?}", kind.name());
+        assert!(d(at, tannery) < 130.0 && d(at, tannery) < d(at, yard) / 2.0, "a {} by the tannery, not out by the yard: {at:?}", kind.name());
     }
     // The first industry: at the town's edge toward the woodcutter.
     let mut game = town(false);
@@ -1890,6 +1892,39 @@ fn an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns() {
     let ale = all.iter().find(|p| (p.0 - thick.0).hypot(p.1 - thick.1 - 50.0) > 1.0).copied().unwrap();
     assert!((ale.0 - other.0).hypot(ale.1 - other.1) < ALEHOUSE_GATHER, "by the houses with no inn near: {ale:?}");
     assert!(all.iter().all(|p| *p == ale || (p.0 - ale.0).hypot(p.1 - ale.1) >= ALEHOUSE_SPACING), "away from the other inn");
+}
+
+/// A smelter goes midway between an iron mine and a coal mine within
+/// SMELTER_COAL_NEAR of it, else beside the iron mine; a smithy,
+/// weaponsmith and arrowsmith beside the smelter, not in the town (the
+/// owner, 2026-11-22).
+#[test]
+fn a_smelter_goes_between_its_mines_and_the_smiths_beside_it() {
+    let d = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
+    let (hall, iron) = ((150.5, 512.5), (600.5, 400.5));
+    for coal in [(600.5, 640.5), (600.5, 800.5)] {
+        let mut game = Game::with_world(World::blank(1024), 48);
+        game.autonomy = false;
+        game.locks_off = true;
+        game.place_built(pose(Kind::TownHall, hall.0, hall.1, 1.0, 0.0)).unwrap();
+        game.world.nodes = vec![(iron.0, iron.1, G_IRON), (coal.0, coal.1, G_COAL)];
+        game.place_built(pose(Kind::IronMine, iron.0, iron.1, 1.0, 0.0)).unwrap();
+        game.place_built(pose(Kind::CoalMine, coal.0, coal.1, 1.0, 0.0)).unwrap();
+        // (The ground the villagers can reach, worked out.)
+        run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+        assert!(game.found_smelter(), "a smelter founded");
+        let at = |game: &Game, kind: Kind| game.buildings.iter().flatten().find(|b| b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).unwrap();
+        let smelter = at(&game, Kind::Smelter);
+        if d(iron, coal) < SMELTER_COAL_NEAR {
+            assert!(d(smelter, iron).max(d(smelter, coal)) < 150.0, "between the mines: {smelter:?}");
+        } else {
+            assert!(d(smelter, iron) <= 101.0, "beside the iron mine: {smelter:?}");
+        }
+        for kind in [Kind::Smithy, Kind::Weaponsmith, Kind::Arrowsmith] {
+            assert!(game.found_in_town(kind, hall, (48.0, 120.0)), "{} founded", kind.name());
+            assert!(d(at(&game, kind), smelter) <= 121.0, "{} beside the smelter: {:?}", kind.name(), at(&game, kind));
+        }
+    }
 }
 
 /// A shepherd walks the whole round - the hay rack at the pen's gate, a
