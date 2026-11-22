@@ -2948,6 +2948,12 @@ Lets start lookinto optimization for the npc. check out wher we can optimzie. wh
 2026-11-22 08:05 UTC
 yes do the footsteps, then 2-6, then all cores
 
+2026-11-22 09:35 UTC
+type out a command that i can put into another claude agent so he can continue
+
+2026-11-22 17:56 UTC
+Why does the barn store resources, it should only store food to make it distinct from the yard storage. Fishers dont need to have a horse driven cart
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC

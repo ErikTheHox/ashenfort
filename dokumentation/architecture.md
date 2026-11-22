@@ -843,7 +843,8 @@ tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. The s
 table made of `store_room_plain`, the rules, the first time a kind is asked after.
 
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
-to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, the hall
+to its `Building::room` of each: its kind's `Kind::store_room` (a barn what `config::barn_takes` lists - food and its makings,
+hay and barrels; a yard whatever a barn does not, `yard_takes`; the hall
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
 yard's or barn's room depends on what it already holds (since 2026-11-21): `Kind::holds` is its
 total - `YARD_HOLDS`, a small yard by its squares, `BARN_HOLDS`, a small barn a third - one to an

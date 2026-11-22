@@ -1162,7 +1162,7 @@ impl Kind {
                 if cargo == super::npc::Cargo::Carts as usize { slots.0 } else { slots.1 }
             }
             // (Its whole room, when it holds nothing else: `holds`.)
-            Kind::Warehouse | Kind::Storehouse => self.holds().unwrap_or(0),
+            Kind::Warehouse | Kind::Storehouse if barn_takes(cargo) => self.holds().unwrap_or(0),
             Kind::StorageYard | Kind::SmallYard if yard_takes(cargo) => self.holds().unwrap_or(0),
             // What the trader deals in, and nothing else.
             Kind::TradingPost if TRADE_SELLS.iter().chain(&TRADE_BUYS).any(|&c| c as usize == cargo) => TRADE_YARD,
