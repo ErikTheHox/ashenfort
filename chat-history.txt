@@ -3471,3 +3471,4 @@ Answered:
 2026-11-22 18:46 UTC  PR #325: Alehouses go where the houses are thickest, at least 6 near, never within 200 px of another inn
 2026-11-22 19:07 UTC  PR #327: Walls drawn out length after length and built at once; towers and ballistas onto a wall not yet built; a ballista on a tower's structure
 2026-11-22 19:14 UTC  PR #328: Haulers spread out: by the most industry, never within 250 px of another
+2026-11-22 19:37 UTC  PR #331: Soldiers find ways round by A*, near or far; formation places on the company's side of water and houses
