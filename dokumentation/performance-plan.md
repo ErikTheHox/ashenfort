@@ -141,7 +141,7 @@ rows in a table (lie 1 carried further) are next.
 - Workmates numbered every 20 ticks, not every tick (it sorted everyone each tick).
 - **Off screen and zoomed out (phase 3):** a villager only walking, playing, idling, at home or
   chatting is stepped every `LOD_OFF_SCREEN` (8) ticks off screen, every 2-8 on screen zoomed
-  out from 1:4, standing for the ticks between (`Npc::lod`, `Game::lod_period`, `View`): walking
+  out from 1:4, standing for the ticks between (`Npc::lod`, `npc::lod_of`, `View`): walking
   that far along the path, drifting that far, timers and turns counted through. Anyone at work
   is stepped every tick, so nothing is made slower. Their footsteps every 2 px at twice the wear.
   Children unseen re-aim for their gang every 120 ticks only. On in the window and the bench
@@ -266,3 +266,44 @@ wears in full, so new paths take hold at some 60% of the traffic: in
 test allows 4%; at every 2 or 3 px, 6%). It failed a test, so it is out. Nothing is lost by
 it: on screen there are a few hundred walkers at most, and off screen - everyone else - the
 footsteps were heavy already, and are now laid as one, exactly.
+
+## All cores, first step: the walkers (2026-11-22)
+
+Phase 4 begun, with the part that splits cleanly: **walking**. Each tick, before anyone's turn,
+whoever is only walking a way and due a step (`walks_ahead`: on the way to work, a store, home,
+a spot - not with a cart, not coming in or leaving) is moved, each by itself, reading only the
+ground and writing only itself (`walk_on` over a `Footing`); the marks they leave (`Mark`:
+footsteps piled on a spot) are gathered in the villagers' order and put on the ground together
+(`World::mark_all`): the map in bands of chunks, each band's pixels worn by its own thread in
+that order, so the ground comes out the same to the pixel as one by one. Then the turns, as
+before; a walker's turn finds it walked (`Npc::walked`) and goes on to what arriving means.
+
+- **The same game whatever the number of cores** (tested on 1, 2, 3 and 4 threads: a crowd of
+  8,000 walkers, and a town's morning). Few walkers (under 256 marks last tick) are moved by one
+  thread in the pass over everyone that was made anyway - the same result, no threads woken.
+- **Another game than before** (`PLAIN_CORES` walks each in their turn, as it was): a walker's
+  pace is now that of the ground before this tick's footsteps, where it was the ground the
+  walkers ahead of it in the list had just trodden. Seen by nobody; the owner allowed "the same
+  on average" (2026-11-18). The suite is its check: all of it passes on the new way, with one
+  test restated - the dead reach the hall at the same tick either way, but when the first house
+  burns hangs on who steps out past them (6,500 ticks on the old way, 15,300 the new), so
+  `the_dead_rise_at_the_map_edge_and_hurry_unseen` now asks for the hall within the day and a
+  fire within three.
+
+Measured, 4 cores (the VM; the owner's 16 not measured):
+
+| | each in turn | moved ahead | |
+|---|---|---|---|
+| 8,000 walking, every tick (`walkers_are_moved_ahead_on_all_cores`) | 224 ms | 69-76 ms | 3.0-3.4x |
+| Town of 10,635, as played, a day | 0.90 ms a tick | 0.91 | the same (too few walk at once to wake the threads) |
+| Town of 10,635, everyone stepped | 1.22-1.23 | 1.15 | 1.06x |
+| Town of 31,590, as played (`FD_SIZE=8192 FD_HOUSES=6000`) | 2.37 | 2.21 | 1.07x |
+
+So it pays from some 20,000-30,000 villagers up, as the plan's target needs, and costs nothing
+below. A town of 31,590 at 2.2 ms a tick is 70 ns a villager; 100,000 would be about 7 ms.
+
+**What is left on one core** is everything that changes shared things in its turn: deciding
+(with its way-finding, 14%), work and the workshops' questions (17%), children at play (8%),
+the pass over everyone (12%). The plan's split of each of those into a read-only part and a
+short part in turn is the rest of phase 4; walking was a third of the tick and is the only part
+that needed no change to what the others do.

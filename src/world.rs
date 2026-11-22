@@ -137,6 +137,64 @@ pub const M_HIVE: u8 = 88;
 pub const M_WELL: u8 = 90;
 /// A brewery's copper vats.
 pub const M_VAT: u8 = 91;
+/// A mark a walker leaves on the ground: footsteps piled on a spot
+/// (`World::footsteps`), or a cart wheel's rut.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mark {
+    Steps { x: i32, y: i32, times: u8, count: u32 },
+    Rut { x: i32, y: i32 },
+}
+
+/// From this many marks on, they are put on the ground on all cores at once
+/// (`World::mark_all`); fewer are not worth waking the threads for.
+const MARKS_AT_ONCE: usize = 256;
+
+/// The pixels a footstep at (x, y) wears, and by how much each time: the
+/// two-by-two under the foot, then the ring round them.
+#[inline]
+fn footprint(x: i32, y: i32, times: u8) -> [(usize, usize, u8); 12] {
+    let (x, y) = (x as usize - 1, y as usize - 1);
+    let (step, spill) = (WEAR_STEP.saturating_mul(times), WEAR_SPILL.saturating_mul(times));
+    [
+        (x, y, step),
+        (x + 1, y, step),
+        (x, y + 1, step),
+        (x + 1, y + 1, step),
+        (x - 1, y, spill),
+        (x + 2, y, spill),
+        (x, y - 1, spill),
+        (x, y + 2, spill),
+        (x - 1, y + 1, spill),
+        (x + 2, y + 1, spill),
+        (x + 1, y - 1, spill),
+        (x + 1, y + 2, spill),
+    ]
+}
+
+/// One pixel worn `amount`, `count` times over (as `World::add_wear` that
+/// many times): each time by what the ground had come to by then - less
+/// off the roads, in full once it is worn to dirt; crops trampled and
+/// canopy worn away past their marks. False under a building, which
+/// footsteps do not wear.
+#[inline]
+fn wear_px(wear: &mut u8, cover: &mut u8, canopy: &mut u8, ground: u8, amount: u8, count: u32) -> bool {
+    if *cover >= C_BUILDING {
+        return false;
+    }
+    let (mut w, part) = (*wear, amount.div_ceil(OFF_ROAD_WEAR));
+    for _ in 0..count {
+        w = w.saturating_add(if w < WEAR_DIRT && ground != G_ROAD { part } else { amount });
+    }
+    *wear = w;
+    if w > WEAR_KILLS_CROP && is_field(*cover) {
+        *cover = C_NONE;
+    }
+    if w > WEAR_KILLS_CANOPY && *canopy != 0 {
+        *canopy = 0;
+    }
+    true
+}
+
 /// A horse paddock's trodden earth.
 pub const M_PADDOCK: u8 = 92;
 /// A roof window: dark glass by day, lit from within at night.
@@ -1784,29 +1842,35 @@ impl World {
         }
     }
 
+    /// How quick walking is on the pixel `i`, against plain ground (no snow).
+    #[inline]
+    pub fn pace_at(&self, i: usize) -> f32 {
+        let wear = self.wear[i];
+        if is_bridge(self.cover[i]) {
+            ROAD_PACE
+        } else if self.ground[i] == G_ROAD {
+            OLD_ROAD_PACE
+        } else if wear >= WEAR_TRAMPLED {
+            // The more a path has been walked, the faster it is.
+            1.0 + (ROAD_PACE - 1.0) * wear as f32 / 255.0
+        } else {
+            pace(self.ground[i]) * if self.canopy[i] != 0 { 0.85 } else { 1.0 }
+        }
+    }
+
     /// Adds wear to one pixel, with its side effects: crops are trampled and
     /// canopy over a busy trail is worn away.
     #[inline]
     pub fn add_wear(&mut self, x: usize, y: usize, amount: u8) {
         let i = y * self.size + x;
-        if self.cover[i] >= C_BUILDING {
-            // Under a building the wear layer holds its warmth instead.
-            return;
-        }
+        // (Under a building the wear layer holds its warmth instead.)
         // Off the roads - ground not yet worn to dirt - feet wear it at
         // OFF_ROAD_WEAR of the rate: only lasting traffic makes a new road,
         // and a few cutting a corner leave nothing (the owner, 2026-11-20).
-        let amount = if self.wear[i] < WEAR_DIRT && self.ground[i] != G_ROAD { amount.div_ceil(OFF_ROAD_WEAR) } else { amount };
-        let w = self.wear[i].saturating_add(amount);
-        self.wear[i] = w;
-        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
-        self.chunk_worn[c] = true;
-        self.chunk_dirty[c] = true;
-        if w > WEAR_KILLS_CROP && is_field(self.cover[i]) {
-            self.cover[i] = C_NONE;
-        }
-        if w > WEAR_KILLS_CANOPY && self.canopy[i] != 0 {
-            self.canopy[i] = 0;
+        if wear_px(&mut self.wear[i], &mut self.cover[i], &mut self.canopy[i], self.ground[i], amount, 1) {
+            let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+            self.chunk_worn[c] = true;
+            self.chunk_dirty[c] = true;
         }
     }
 
@@ -1863,84 +1927,84 @@ impl World {
         }
     }
 
-    /// Wear left by one footstep: the two-by-two pixels under the foot, and a
-    /// little on the ring of pixels round them.
-    /// `times` footsteps at once, as one (a step standing for several, off screen).
-    pub fn footstep_times(&mut self, x: i32, y: i32, times: u8) {
-        if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
-            return;
-        }
-        let (x, y) = (x as usize - 1, y as usize - 1);
-        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-            self.add_wear(x + dx, y + dy, WEAR_STEP.saturating_mul(times));
-        }
-        for k in 0..2 {
-            self.add_wear(x - 1, y + k, WEAR_SPILL.saturating_mul(times));
-            self.add_wear(x + 2, y + k, WEAR_SPILL.saturating_mul(times));
-            self.add_wear(x + k, y - 1, WEAR_SPILL.saturating_mul(times));
-            self.add_wear(x + k, y + 2, WEAR_SPILL.saturating_mul(times));
-        }
-    }
-
-    /// `count` footsteps of `times` each on one spot, one after another: to
-    /// the pixel what `footstep_times` that many times over leaves, each
-    /// pixel visited once.
+    /// `count` footsteps on one spot, one after another, each worth `times`
+    /// (a step standing for several ticks, off screen, lays its footsteps
+    /// where it ends): the two-by-two pixels under the foot worn, and a
+    /// little the ring of pixels round them - each pixel visited once, and
+    /// worn by what the footsteps before had left it.
     pub fn footsteps(&mut self, x: i32, y: i32, times: u8, count: u32) {
-        if count == 0 || x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
+        if count == 0 || !self.trodden(x, y) {
             return;
         }
-        let (x, y) = (x as usize - 1, y as usize - 1);
-        let (step, spill) = (WEAR_STEP.saturating_mul(times), WEAR_SPILL.saturating_mul(times));
-        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-            self.add_wear_times(x + dx, y + dy, step, count);
-        }
-        for k in 0..2 {
-            self.add_wear_times(x - 1, y + k, spill, count);
-            self.add_wear_times(x + 2, y + k, spill, count);
-            self.add_wear_times(x + k, y - 1, spill, count);
-            self.add_wear_times(x + k, y + 2, spill, count);
+        for (px, py, amount) in footprint(x, y, times) {
+            let i = py * self.size + px;
+            if wear_px(&mut self.wear[i], &mut self.cover[i], &mut self.canopy[i], self.ground[i], amount, count) {
+                let c = (py / CHUNK) * (self.size / CHUNK) + px / CHUNK;
+                self.chunk_worn[c] = true;
+                self.chunk_dirty[c] = true;
+            }
         }
     }
 
-    /// `add_wear` `count` times over (once or more), the pixel visited once:
-    /// each of them worn by what the ground had come to by then - less off
-    /// the roads, in full once it is worn to dirt.
+    /// Whether a footstep at a pixel wears the ground: not at the map's very edge.
     #[inline]
-    fn add_wear_times(&mut self, x: usize, y: usize, amount: u8, count: u32) {
-        let i = y * self.size + x;
-        if self.cover[i] >= C_BUILDING {
-            return;
-        }
-        let (mut w, road, part) = (self.wear[i], self.ground[i] == G_ROAD, amount.div_ceil(OFF_ROAD_WEAR));
-        for _ in 0..count {
-            w = w.saturating_add(if w < WEAR_DIRT && !road { part } else { amount });
-        }
-        self.wear[i] = w;
-        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
-        self.chunk_worn[c] = true;
-        self.chunk_dirty[c] = true;
-        if w > WEAR_KILLS_CROP && is_field(self.cover[i]) {
-            self.cover[i] = C_NONE;
-        }
-        if w > WEAR_KILLS_CANOPY && self.canopy[i] != 0 {
-            self.canopy[i] = 0;
+    fn trodden(&self, x: i32, y: i32) -> bool {
+        x >= 2 && y >= 2 && (x as usize) < self.size - 1 && (y as usize) < self.size - 1
+    }
+
+    /// A mark a walker left (`Mark`), put on the ground.
+    pub fn mark(&mut self, mark: Mark) {
+        match mark {
+            Mark::Steps { x, y, times, count } => self.footsteps(x, y, times, count),
+            Mark::Rut { x, y } => self.rut(x, y),
         }
     }
 
-    pub fn footstep(&mut self, x: i32, y: i32) {
-        if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
+    /// Many walkers' marks, in the order given (the walkers', list after
+    /// list): on all cores at once when there are enough of them - the map
+    /// in bands of chunks, each band's pixels worn by its own thread in
+    /// that same order - and the ground comes out the same to the pixel as
+    /// marking them one by one, whatever the number of cores.
+    pub fn mark_all(&mut self, marks: &[Vec<Mark>]) {
+        if marks.iter().map(Vec::len).sum::<usize>() < MARKS_AT_ONCE {
+            marks.iter().flatten().for_each(|&m| self.mark(m));
             return;
         }
-        let (x, y) = (x as usize - 1, y as usize - 1);
-        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-            self.add_wear(x + dx, y + dy, WEAR_STEP);
+        let (size, per_row) = (self.size, self.size / CHUNK);
+        // Each band its own list; a pile lying across two bands is in both.
+        let mut bands: Vec<Vec<(i32, i32, u8, u32)>> = vec![Vec::new(); per_row];
+        for &mark in marks.iter().flatten() {
+            match mark {
+                Mark::Steps { x, y, times, count } if count > 0 && self.trodden(x, y) => {
+                    let (top, foot) = ((y as usize - 2) / CHUNK, (y as usize + 1) / CHUNK);
+                    bands[top].push((x, y, times, count));
+                    if foot != top {
+                        bands[foot].push((x, y, times, count));
+                    }
+                }
+                Mark::Steps { .. } => {}
+                Mark::Rut { x, y } => self.rut(x, y),
+            }
         }
-        for k in 0..2 {
-            self.add_wear(x - 1, y + k, WEAR_SPILL);
-            self.add_wear(x + 2, y + k, WEAR_SPILL);
-            self.add_wear(x + k, y - 1, WEAR_SPILL);
-            self.add_wear(x + k, y + 2, WEAR_SPILL);
-        }
+        let ground = &self.ground;
+        let rows = size * CHUNK;
+        (self.wear.par_chunks_mut(rows), self.cover.par_chunks_mut(rows), self.canopy.par_chunks_mut(rows), self.chunk_worn.par_chunks_mut(per_row), self.chunk_dirty.par_chunks_mut(per_row), bands.par_iter())
+            .into_par_iter()
+            .enumerate()
+            .for_each(|(band, (wear, cover, canopy, worn, dirty, piles))| {
+                for &(x, y, times, count) in piles {
+                    for (px, py, amount) in footprint(x, y, times) {
+                        if py / CHUNK != band {
+                            continue;
+                        }
+                        let i = (py - band * CHUNK) * size + px;
+                        if wear_px(&mut wear[i], &mut cover[i], &mut canopy[i], ground[py * size + px], amount, count) {
+                            worn[px / CHUNK] = true;
+                            dirty[px / CHUNK] = true;
+                        }
+                    }
+                }
+            });
     }
 
     /// A cart wheel rolls over a pixel and wears its rut a little deeper.

@@ -10,9 +10,10 @@
 use final_defense::config::*;
 use final_defense::headless::ready_town;
 use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::npc::{Cargo, Npc};
+use final_defense::sim::npc::{Cargo, Npc, State};
 use final_defense::sim::land::farm_land_among;
-use final_defense::sim::{Game, PLAIN_FARMS, PLAIN_KINDS, PLAIN_MADE, PLAIN_ROOM, PLAIN_ROUTE, PLAIN_STEPS, PLAIN_STOCK};
+use final_defense::world::Mark;
+use final_defense::sim::{Game, PLAIN_CORES, PLAIN_FARMS, PLAIN_KINDS, PLAIN_MADE, PLAIN_ROOM, PLAIN_ROUTE, PLAIN_STEPS, PLAIN_STOCK};
 use std::time::Instant;
 
 /// Every switch, with its name.
@@ -25,6 +26,10 @@ const SWITCHES: [(u32, &str); 7] = [
     (PLAIN_STEPS, "a step's footsteps"),
     (PLAIN_MADE, "goods where they were made"),
 ];
+
+/// The switches that play another game: what was made faster by letting
+/// the game come out a little otherwise, each with a test of its own.
+const OTHER_GAMES: [(u32, &str); 1] = [(PLAIN_CORES, "walkers moved ahead on all cores")];
 
 /// A ready-made town of `houses` houses whose people have work, on a
 /// generated map, a garrison of each kind in it so the smiths have wants;
@@ -410,6 +415,83 @@ fn a_steps_footsteps_are_laid_as_one() {
     assert!(fast * 1.2 < plain, "as one {fast:.1} ms against {plain:.1} ms one by one");
 }
 
+/// Walkers cross a map for `ticks` ticks, every one of them stepped every
+/// tick: each in turn, or (`ahead`) all moved ahead of their turns on the
+/// cores of `threads` threads. The ground they leave and where they got
+/// to, and the time it took.
+fn commute(ahead: bool, threads: usize, ticks: u64) -> (u64, f64) {
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+    let mut game = Game::new(2048, 7);
+    game.world.wear.iter_mut().for_each(|w| *w = 100);
+    let mut seed = 4321u32;
+    let mut at = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        16.0 + (seed >> 8) as f32 % 2016.0
+    };
+    let mut walkers: Vec<Npc> = (0..8000)
+        .map(|i| {
+            let mut n = Npc::new(i, at(), at(), 0, 100);
+            n.path = vec![(at(), at()), (at(), at()), (at(), at())];
+            n.state = State::ToWork;
+            n
+        })
+        .collect();
+    let t = Instant::now();
+    pool.install(|| {
+        for tick in 0..ticks {
+            if ahead {
+                game.walk_ahead(&mut walkers, tick, false);
+            }
+            for n in walkers.iter_mut() {
+                game.walk(n, false);
+            }
+        }
+    });
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    let place = walkers.iter().fold(0u64, |h, n| (h ^ n.x.to_bits() as u64 ^ ((n.y.to_bits() as u64) << 32)).wrapping_mul(0x0100_0000_01B3));
+    (game.world.checksum() ^ place, ms)
+}
+
+/// The walkers are moved ahead of everyone's turn on all cores at once,
+/// and their footsteps put on the ground on all cores, the map in bands:
+/// the same ground and the same places whatever the number of cores - one,
+/// two, three, four - in a crowd of walkers and in a town's morning; and on
+/// four cores or more, the walking at least a quarter faster than each in
+/// turn.
+#[test]
+fn walkers_are_moved_ahead_on_all_cores() {
+    let one = commute(true, 1, 300).0;
+    for threads in [2, 3, 4] {
+        assert_eq!(commute(true, threads, 300).0, one, "on {threads} threads, another ground than on one");
+    }
+    assert_ne!(commute(false, 1, 300).0, one, "moved ahead, a walker's pace is of ground not yet trodden this tick: another game than each in turn");
+    // The marks alone: many at once, the map in bands, leave the ground as
+    // one by one in the same order does - piles at the bands' edges too.
+    let marks: Vec<Mark> = (0..6000u32).map(|k| Mark::Steps { x: 20 + (k * 37 % 980) as i32, y: if k % 3 == 0 { 60 + (k % 15) as i32 * 64 + (k % 7) as i32 } else { 20 + (k * 101 % 980) as i32 }, times: 1 + (k % 2) as u8, count: 1 + k % 9 }).collect();
+    let (mut banded, mut in_turn) = (Game::new(1024, 7), Game::new(1024, 7));
+    banded.world.mark_all(&[marks[..2500].to_vec(), marks[2500..].to_vec()]);
+    marks.iter().for_each(|&m| in_turn.world.mark(m));
+    assert!(banded.world.wear == in_turn.world.wear && banded.world.checksum() == in_turn.world.checksum(), "the marks in bands, another ground than one by one");
+    assert!(banded.world.chunk_worn == in_turn.world.chunk_worn && banded.world.chunk_dirty == in_turn.world.chunk_dirty, "the same chunks marked worn");
+    // A town, from before dawn through the morning's walk to work.
+    let morning = |threads: usize| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| run(&mut town(2048, 500, 0), DAY_TICKS * 9 / 24).0)
+    };
+    let (alone, four) = (morning(1), morning(4));
+    assert_eq!(alone, four, "a town's morning on four threads, another game than on one");
+    let cores = std::thread::available_parallelism().map_or(1, |c| c.get());
+    let (mut turn, mut fast) = (f64::MAX, f64::MAX);
+    for _ in 0..5 {
+        turn = turn.min(commute(false, cores, 300).1);
+        fast = fast.min(commute(true, cores, 300).1);
+    }
+    println!("8,000 walking, 300 ticks: each in turn {turn:.0} ms, moved ahead on {cores} cores {fast:.0} ms ({:.2}x)", turn / fast);
+    if cores >= 4 {
+        assert!(fast * 1.25 < turn, "moved ahead {fast:.0} ms against {turn:.0} ms each in turn");
+    }
+}
+
 /// The figures on a town of about 10,000 with work, each switch thrown in
 /// turn, over a day - the whole of it, and its hour of mid-morning with
 /// everyone at work: by hand, for the record in
@@ -421,8 +503,11 @@ fn a_steps_footsteps_are_laid_as_one() {
 fn the_figures() {
     let view = std::env::var("FD_VIEW").is_ok_and(|v| v != "0");
     let only: Option<Vec<u32>> = std::env::var("FD_ONLY").ok().map(|v| v.split(',').filter_map(|b| b.parse().ok()).collect());
+    // (FD_HOUSES=6000 FD_SIZE=8192: a town of 30,000.)
+    let env = |name: &str, or: usize| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    let (size, houses) = (env("FD_SIZE", 4096), env("FD_HOUSES", 2000) as u32);
     let measure = |plain: u32| {
-        let mut game = town(4096, 2000, plain);
+        let mut game = town(size, houses, plain);
         if view {
             let hall = game.buildings[game.hall.unwrap() as usize].as_ref().unwrap().pose;
             game.lod = true;
@@ -443,18 +528,23 @@ fn the_figures() {
     let (all, day_all, morning_all) = measure(0);
     println!("all fast: {day_all:.3} ms a tick over the day, {morning_all:.3} at mid-morning");
     let mut every = 0;
-    for (switch, name) in SWITCHES.iter() {
+    for (switch, name) in SWITCHES.iter().chain(&OTHER_GAMES) {
         every |= switch;
         if only.as_ref().is_some_and(|o| !o.contains(switch)) {
             continue;
         }
         let (sum, day, morning) = measure(*switch);
-        let same = if sum == all { "" } else { " - ANOTHER GAME" };
+        let same = if OTHER_GAMES.iter().any(|o| o.0 == *switch) {
+            " - another game, as meant"
+        } else if sum == all {
+            ""
+        } else {
+            " - ANOTHER GAME"
+        };
         println!("{name} the plain way: {day:.3} ms over the day ({:.2}x), {morning:.3} at mid-morning ({:.2}x){same}", day / day_all, morning / morning_all);
     }
     if only.is_none() {
-        let (sum, day, morning) = measure(every);
-        let same = if sum == all { "" } else { " - ANOTHER GAME" };
-        println!("everything the plain way: {day:.3} ms over the day ({:.2}x), {morning:.3} at mid-morning ({:.2}x){same}", day / day_all, morning / morning_all);
+        let (_, day, morning) = measure(every);
+        println!("everything the plain way: {day:.3} ms over the day ({:.2}x), {morning:.3} at mid-morning ({:.2}x)", day / day_all, morning / morning_all);
     }
 }

@@ -14,6 +14,7 @@ use crate::config::*;
 use crate::rng::hash2;
 use crate::time::{AUTUMN, SUMMER, WINTER};
 use crate::world::*;
+use rayon::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum State {
@@ -347,11 +348,16 @@ pub struct Npc {
     /// changes their state wakes them.
     #[serde(skip)]
     pub doze: Option<(u64, State)>,
-    /// How many ticks this step stands for (`Game::lod_period`): off screen,
+    /// How many ticks this step stands for (`lod_of`): off screen,
     /// or too small to see zoomed out, a villager only walking, playing or
     /// idling is stepped every few ticks, that many ticks' worth at once.
+    /// (0: this tick is not their turn.)
     #[serde(skip)]
     pub lod: u8,
+    /// Moved ahead of their turn this tick (`Game::walk_ahead`): 1 walked,
+    /// 2 walked and there; 0 once their turn has taken it (`Game::walk`).
+    #[serde(skip)]
+    pub walked: u8,
     /// Moving into a house just built, with a bundle of belongings.
     pub bundle: bool,
     /// What a hauler pulls: 0 nothing, 1 a cart, 2 a horse cart.
@@ -431,6 +437,7 @@ impl Npc {
             look: (x, y),
             doze: None,
             lod: 1,
+            walked: 0,
             bundle: false,
             cart: 0,
             mine_cart: NONE,
@@ -604,7 +611,7 @@ pub const PIG_FEED: [Cargo; 6] = [Cargo::Grain, Cargo::Potatoes, Cargo::Food, Ca
 impl Game {
     pub(super) fn step_npcs(&mut self) {
         let (wake, evening, sleep) = self.clock.schedule();
-        let now = Now {
+        let mut now = Now {
             t: self.clock.day_frac(),
             day: self.clock.day(),
             tick: self.clock.tick,
@@ -613,7 +620,7 @@ impl Game {
             sleep,
             bed: (sleep + PORCH_TIME).min(0.97),
             deep_snow: self.clock.snow() > 0.5,
-            road: self.npcs.iter().filter(|m| m.party > 0 && matches!(m.state, State::Arrive | State::Leave) && self.far_from_town(m)).map(|m| (m.party, m.x, m.y)).collect(),
+            road: Vec::new(),
         };
         // (The soldiers count too: they eat from the stores, and before
         // households - 2026-11-21.)
@@ -633,16 +640,34 @@ impl Game {
             }
         }
         let mut npcs = std::mem::take(&mut self.npcs);
+        // Who is on the road far from the town (`Now::road`) - looked for in
+        // the same pass over everyone that moves the walkers ahead.
+        let (centre, mut road) = (self.centre(), Vec::new());
+        let on_road = |m: &Npc| {
+            if m.party > 0 && matches!(m.state, State::Arrive | State::Leave) && (m.x - centre.0).hypot(m.y - centre.1) > CAMP_FAR {
+                road.push((m.party, m.x, m.y));
+            }
+        };
+        let plain = self.plain & super::PLAIN_CORES != 0;
+        if plain {
+            npcs.iter().for_each(on_road);
+        } else {
+            self.walk_ahead_and(&mut npcs, now.tick, now.deep_snow, on_road);
+        }
+        now.road = road;
+        let view = self.view.filter(|_| self.lod);
         let mut i = 0;
         while i < npcs.len() {
             // Off screen, or too small to see: only on their turn, standing
-            // for the ticks between (`lod_period`).
-            let k = self.lod_period(&npcs[i]);
-            if k > 1 && !(now.tick + npcs[i].id as u64).is_multiple_of(k) {
+            // for the ticks between (`turn_of`; moved ahead, the pass over
+            // everyone has settled it).
+            if plain {
+                npcs[i].lod = turn_of(view.as_ref(), &npcs[i], now.tick);
+            }
+            if npcs[i].lod == 0 {
                 i += 1;
                 continue;
             }
-            npcs[i].lod = k as u8;
             if self.step_npc(&mut npcs[i], &now) {
                 i += 1;
             } else {
@@ -2678,17 +2703,7 @@ impl Game {
 
     /// How quick walking is on the world pixel `i`, against plain ground (no snow).
     pub(super) fn pace_at(&self, i: usize) -> f32 {
-        let wear = self.world.wear[i];
-        if is_bridge(self.world.cover[i]) {
-            ROAD_PACE
-        } else if self.world.ground[i] == G_ROAD {
-            OLD_ROAD_PACE
-        } else if wear >= WEAR_TRAMPLED {
-            // The more a path has been walked, the faster it is.
-            1.0 + (ROAD_PACE - 1.0) * wear as f32 / 255.0
-        } else {
-            pace(self.world.ground[i]) * if self.world.canopy[i] != 0 { 0.85 } else { 1.0 }
-        }
+        self.world.pace_at(i)
     }
 
     /// Seconds' walk from `from` to building `to`'s door, the way its flow
@@ -2716,89 +2731,70 @@ impl Game {
 
     /// Advances along the path, wearing the ground. Roads are quick, rough
     /// ground and forest slow, and deep snow slower still. Returns true on arrival.
+    /// (One moved ahead of their turn this tick, `walk_ahead`, has walked.)
     pub fn walk(&mut self, n: &mut Npc, deep_snow: bool) -> bool {
-        let Some(&(tx, ty)) = n.path.get(n.next) else { return true };
-        let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
-        let wear = self.world.wear[i];
-        let mut speed = NPC_SPEED * self.pace_at(i);
-        if deep_snow && wear < WEAR_TRAMPLED {
-            speed *= SNOW_PACE;
+        if n.walked != 0 {
+            let there = n.walked == 2;
+            n.walked = 0;
+            return there;
         }
-        // Cold, in winter with nothing warm to wear.
-        if self.clock.season() == WINTER && !n.guest && !n.dressed(self.clock.day()) {
-            speed *= COLD_PACE;
-        }
-        if n.cart == 2 {
-            speed *= HORSE_CART_PACE;
-        }
-        // A step standing for several ticks (`Npc::lod`, off screen): that
-        // many steps' worth at once along the way, past waypoints; the
-        // footsteps every 2 px at twice the wear, which wears the same road.
-        if n.lod > 1 && n.cart == 0 && !n.wagon {
-            let mut left = speed * n.lod as f32;
-            let mut since = 0.0f32;
-            while left > 0.0 {
-                let Some(&(tx, ty)) = n.path.get(n.next) else { break };
-                let (dx, dy) = (tx - n.x, ty - n.y);
-                let d = (dx * dx + dy * dy).sqrt();
-                let go = d.min(left);
-                if d <= left {
-                    n.next += 1;
-                    (n.x, n.y) = (tx, ty);
-                } else {
-                    (n.x, n.y) = (n.x + dx / d * go, n.y + dy / d * go);
-                }
-                left -= go;
-                since += go;
-                if self.plain & super::PLAIN_STEPS != 0 {
-                    while since >= 2.0 {
-                        since -= 2.0;
-                        self.world.footstep_times(n.x as i32, n.y as i32, 2);
-                    }
-                } else if since >= 2.0 {
-                    // (The stretch's footsteps all fall where it ends: laid
-                    // as one, each pixel visited once.)
-                    let steps = (since / 2.0) as u32;
-                    since -= steps as f32 * 2.0;
-                    self.world.footsteps(n.x as i32, n.y as i32, 2, steps);
-                }
-                if d <= 0.0 {
-                    break;
-                }
+        let mut marks = std::mem::take(&mut self.marks);
+        let there = walk_on(&self.footing(), n, deep_snow, &mut marks);
+        marks.drain(..).for_each(|m| self.world.mark(m));
+        self.marks = marks;
+        there
+    }
+
+    fn footing(&self) -> Footing<'_> {
+        Footing { world: &self.world, winter: self.clock.season() == WINTER, day: self.clock.day(), one_by_one: self.plain & super::PLAIN_STEPS != 0 }
+    }
+
+    /// The walkers moved ahead of everyone's turn this tick, on all cores
+    /// at once: whoever is only walking a way (`walks_ahead`) and due a step
+    /// takes it now, from the ground as it stands - each by itself, reading
+    /// only the ground and writing only itself - and the marks they leave
+    /// are gathered in their order and put on the ground together
+    /// (`World::mark_all`). Their turn, when it comes, finds them walked
+    /// (`Npc::walked`). The same game whatever the number of cores; another
+    /// than walking each in turn (`PLAIN_CORES`), where a walker's pace
+    /// was that of ground the walkers before it had already trodden this
+    /// tick.
+    pub fn walk_ahead(&mut self, npcs: &mut [Npc], tick: u64, deep_snow: bool) {
+        self.walk_ahead_and(npcs, tick, deep_snow, |_| ());
+    }
+
+    /// `walk_ahead`, and `each` villager looked at before they are moved:
+    /// in the same pass, while the walkers are few.
+    fn walk_ahead_and(&mut self, npcs: &mut [Npc], tick: u64, deep_snow: bool, mut each: impl FnMut(&Npc)) {
+        let g = self.footing();
+        let view = self.view.filter(|_| self.lod);
+        let ahead = |n: &mut Npc, marks: &mut Vec<Mark>| {
+            // (Whose turn it is this tick is settled here for everyone, once.)
+            n.lod = turn_of(view.as_ref(), n, tick);
+            if n.lod > 0 && walks_ahead(n) {
+                n.walked = 1 + walk_on(&g, n, deep_snow, marks) as u8;
             }
-            return n.next >= n.path.len();
-        }
-        let (dx, dy) = (tx - n.x, ty - n.y);
-        let d = (dx * dx + dy * dy).sqrt();
-        let (nx, ny) = if d <= speed {
-            n.next += 1;
-            (tx, ty)
-        } else {
-            (n.x + dx / d * speed, n.y + dy / d * speed)
         };
-        let before = (n.x as i32, n.y as i32);
-        if n.cart > 0 || n.wagon {
-            // The wheels run either side of the way walked, wearing ruts.
-            let gauge = if n.cart == 1 && !n.wagon { HAND_CART_GAUGE } else { WAGON_GAUGE };
-            let (mx, my) = (nx - n.x, ny - n.y);
-            let d = mx.hypot(my);
-            if d > 0.01 {
-                let (px, py) = (-my / d * gauge, mx / d * gauge);
-                let steps = d.ceil() as i32;
-                for k in 1..=steps {
-                    let t = k as f32 / steps as f32;
-                    let (x, y) = (n.x + mx * t, n.y + my * t);
-                    self.world.rut((x + px) as i32, (y + py) as i32);
-                    self.world.rut((x - px) as i32, (y - py) as i32);
-                }
+        // (A few walkers are not worth waking the threads for: as many as
+        // walked last tick say whether there are enough. Either way the same.)
+        let marks: Vec<Vec<Mark>> = if self.walkers < AHEAD_FROM {
+            let mut marks = Vec::new();
+            for n in npcs.iter_mut() {
+                each(n);
+                ahead(n, &mut marks);
             }
-        }
-        n.x = nx;
-        n.y = ny;
-        if (nx as i32, ny as i32) != before {
-            self.world.footstep(nx as i32, ny as i32);
-        }
-        n.next >= n.path.len()
+            vec![marks]
+        } else {
+            npcs.iter().for_each(each);
+            let all = |some: &mut [Npc]| {
+                let mut marks = Vec::new();
+                some.iter_mut().for_each(|n| ahead(n, &mut marks));
+                marks
+            };
+            npcs.par_chunks_mut(AHEAD_SHARE).map(all).collect()
+        };
+        self.walkers = marks.iter().map(Vec::len).sum();
+        self.world.mark_all(&marks);
     }
 
     fn arrive(&mut self, n: &mut Npc, phase: Phase, day: u32) {
@@ -4688,6 +4684,121 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     }
 }
 
+/// What walking reads of the game: the ground, and the season and the day
+/// for those with nothing warm to wear.
+struct Footing<'a> {
+    world: &'a World,
+    winter: bool,
+    day: u32,
+    /// (The speed tests': a step's footsteps marked one by one, `PLAIN_STEPS`.)
+    one_by_one: bool,
+}
+
+/// From this many walkers' marks a tick on, the walkers are moved on all
+/// cores at once (`Game::walk_ahead`), this many of the villagers to a
+/// share of the work.
+const AHEAD_FROM: usize = 256;
+const AHEAD_SHARE: usize = 512;
+
+/// Only walking a way, with nothing to settle before the walk that the
+/// others' turns could change (`step_npc`): moved ahead of their turn. (Not
+/// those with a cart or wagon, whose ruts are dug in turn; nor those coming
+/// in or leaving, who may make camp first.)
+fn walks_ahead(n: &Npc) -> bool {
+    matches!(n.state, State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToMow | State::ToStore | State::ToFetch | State::ToTent | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild)
+        && n.doze.is_none()
+        && n.cart == 0
+        && !n.wagon
+}
+
+/// `Game::walk`, by what it reads (`Footing`): the villager moved, the marks
+/// left on the ground gathered in `marks`, not yet made.
+fn walk_on(g: &Footing, n: &mut Npc, deep_snow: bool, marks: &mut Vec<Mark>) -> bool {
+    let Some(&(tx, ty)) = n.path.get(n.next) else { return true };
+    let i = g.world.idx((n.x as usize).min(g.world.size - 1), (n.y as usize).min(g.world.size - 1));
+    let wear = g.world.wear[i];
+    let mut speed = NPC_SPEED * g.world.pace_at(i);
+    if deep_snow && wear < WEAR_TRAMPLED {
+        speed *= SNOW_PACE;
+    }
+    // Cold, in winter with nothing warm to wear.
+    if g.winter && !n.guest && !n.dressed(g.day) {
+        speed *= COLD_PACE;
+    }
+    if n.cart == 2 {
+        speed *= HORSE_CART_PACE;
+    }
+    // A step standing for several ticks (`Npc::lod`, off screen): that
+    // many steps' worth at once along the way, past waypoints; the
+    // footsteps every 2 px at twice the wear, which wears the same road.
+    if n.lod > 1 && n.cart == 0 && !n.wagon {
+        let mut left = speed * n.lod as f32;
+        let mut since = 0.0f32;
+        while left > 0.0 {
+            let Some(&(tx, ty)) = n.path.get(n.next) else { break };
+            let (dx, dy) = (tx - n.x, ty - n.y);
+            let d = (dx * dx + dy * dy).sqrt();
+            let go = d.min(left);
+            if d <= left {
+                n.next += 1;
+                (n.x, n.y) = (tx, ty);
+            } else {
+                (n.x, n.y) = (n.x + dx / d * go, n.y + dy / d * go);
+            }
+            left -= go;
+            since += go;
+            if since >= 2.0 {
+                // (The stretch's footsteps all fall where it ends: laid
+                // as one, each pixel visited once - or, the plain way,
+                // one by one.)
+                let steps = (since / 2.0) as u32;
+                since -= steps as f32 * 2.0;
+                let (x, y) = (n.x as i32, n.y as i32);
+                if g.one_by_one {
+                    marks.extend((0..steps).map(|_| Mark::Steps { x, y, times: 2, count: 1 }));
+                } else {
+                    marks.push(Mark::Steps { x, y, times: 2, count: steps });
+                }
+            }
+            if d <= 0.0 {
+                break;
+            }
+        }
+        return n.next >= n.path.len();
+    }
+    let (dx, dy) = (tx - n.x, ty - n.y);
+    let d = (dx * dx + dy * dy).sqrt();
+    let (nx, ny) = if d <= speed {
+        n.next += 1;
+        (tx, ty)
+    } else {
+        (n.x + dx / d * speed, n.y + dy / d * speed)
+    };
+    let before = (n.x as i32, n.y as i32);
+    if n.cart > 0 || n.wagon {
+        // The wheels run either side of the way walked, wearing ruts.
+        let gauge = if n.cart == 1 && !n.wagon { HAND_CART_GAUGE } else { WAGON_GAUGE };
+        let (mx, my) = (nx - n.x, ny - n.y);
+        let d = mx.hypot(my);
+        if d > 0.01 {
+            let (px, py) = (-my / d * gauge, mx / d * gauge);
+            let steps = d.ceil() as i32;
+            for k in 1..=steps {
+                let t = k as f32 / steps as f32;
+                let (x, y) = (n.x + mx * t, n.y + my * t);
+                marks.push(Mark::Rut { x: (x + px) as i32, y: (y + py) as i32 });
+                marks.push(Mark::Rut { x: (x - px) as i32, y: (y - py) as i32 });
+            }
+        }
+    }
+    n.x = nx;
+    n.y = ny;
+    if (nx as i32, ny as i32) != before {
+        marks.push(Mark::Steps { x: nx as i32, y: ny as i32, times: 1, count: 1 });
+    }
+    n.next >= n.path.len()
+}
+
 /// A workplace whose own output can be fetched from it as from a store.
 fn producer(b: &Building) -> bool {
     b.built && PRODUCERS.contains(&b.kind())
@@ -4701,22 +4812,27 @@ fn ticks_to(t: f32, at: f32) -> u64 {
     (((at - t).rem_euclid(1.0)) * DAY_TICKS as f32).max(1.0) as u64
 }
 
-impl Game {
-    /// Every how many ticks a villager is stepped: 1 on screen, or for
-    /// anyone at work of any kind (whose output counts every tick); more for
-    /// one only walking, playing, idling or at rest who cannot be seen - off
-    /// screen (`LOD_OFF_SCREEN`), or on screen but too small to see move,
-    /// zoomed out (`View::period`). 1 when there is no view (tests).
-    pub(super) fn lod_period(&self, n: &Npc) -> u64 {
-        let Some(v) = self.view.as_ref().filter(|_| self.lod) else { return 1 };
-        let idle = matches!(
-            n.state,
-            State::Play | State::Loiter | State::Porch | State::Rest | State::Home | State::Tent | State::Chat | State::Cheer | State::ToHome | State::ToLoiter | State::ToWork | State::ToStore | State::ToFetch | State::ToBuild | State::ToSpot | State::ToStones | State::ToTent
-        );
-        if !idle || n.cart > 0 || n.wagon {
-            return 1;
-        }
-        let on = n.x >= v.x0 && n.x < v.x1 && n.y >= v.y0 && n.y < v.y1;
-        if on { v.period } else { LOD_OFF_SCREEN }
+/// How many ticks a villager's step stands for this tick (`lod_of`), or 0
+/// if this tick is not their turn.
+fn turn_of(view: Option<&super::View>, n: &Npc, tick: u64) -> u8 {
+    let k = lod_of(view, n);
+    if k > 1 && !(tick + n.id as u64).is_multiple_of(k) { 0 } else { k as u8 }
+}
+
+/// Every how many ticks a villager is stepped: 1 on screen, or for
+/// anyone at work of any kind (whose output counts every tick); more for
+/// one only walking, playing, idling or at rest who cannot be seen - off
+/// screen (`LOD_OFF_SCREEN`), or on screen but too small to see move,
+/// zoomed out (`View::period`). 1 when there is no view (tests).
+fn lod_of(view: Option<&super::View>, n: &Npc) -> u64 {
+    let Some(v) = view else { return 1 };
+    let idle = matches!(
+        n.state,
+        State::Play | State::Loiter | State::Porch | State::Rest | State::Home | State::Tent | State::Chat | State::Cheer | State::ToHome | State::ToLoiter | State::ToWork | State::ToStore | State::ToFetch | State::ToBuild | State::ToSpot | State::ToStones | State::ToTent
+    );
+    if !idle || n.cart > 0 || n.wagon {
+        return 1;
     }
+    let on = n.x >= v.x0 && n.x < v.x1 && n.y >= v.y0 && n.y < v.y1;
+    if on { v.period } else { LOD_OFF_SCREEN }
 }
