@@ -2568,7 +2568,7 @@ fn ui_shots(game: Game, args: &Args) {
         }
         session.game.tick();
     }
-    if let Some(n) = session.game.npcs.iter().find(|n| n.cart > 0) {
+    if let Some(n) = session.game.npcs.iter().find(|n| n.cart > 0 && n.carry > 0).or_else(|| session.game.npcs.iter().find(|n| n.cart > 0)) {
         (session.watched, session.cam.x, session.cam.y) = (Some(n.id), n.x, n.y);
         snap(&mut session, Input { mx: 400, my: 200, ..Default::default() }, "carter");
         (session.watched, session.cam.x, session.cam.y) = (None, c, c);
