@@ -2799,6 +2799,9 @@ Answered:
 2026-11-21 23:05 UTC
 Attack mode when clicked on any garison, they instantly swap to Hold mode
 
+2026-11-22 17:29 UTC
+in the top bar we have wepon and resources just as icons, and hoverin list it. just add a total sum to the side of them so they look like the other fields
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3379,6 +3382,7 @@ Answered:
 2026-11-21 23:25 UTC  PR #303: The notice's X is a button, clear of the frame's corners
 2026-11-21 23:35 UTC  PR #305: The first raid half as big again; the war stable first in the Military tab
 2026-11-21 23:39 UTC  PR #306: A war stable houses 60 riders of any troop, raiders too
+2026-11-21 23:39 UTC  PR #301: ATTACK stays ATTACK with no dead about, instead of turning to HOLD at once
 2026-11-21 23:54 UTC  PR #308: The dead rise at the map's edge, and hurry while far and out of sight
 2026-11-21 23:31 UTC  PR #304: Mercenaries make camp, taking nothing from the town
 2026-11-22 00:00 UTC  PR #309: Disbanded soldiers hand in all their gear; a test of the 60 cap

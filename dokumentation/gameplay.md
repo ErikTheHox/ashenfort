@@ -1398,8 +1398,9 @@ if it rose yesterday and red if it fell** (people, contentment, gold, food, wood
 iron), amber still meaning a store nearly full; the date shows the season in three letters.)
 stores, sorted (since 2026-11-18, the owner: "basic resources show like wood/coal/iron but rest
 we should hide behind its own menu like food"): all the food as one figure; the arms (a shield)
-and the other goods (a barrel), each a group shown by its icon alone, with an amber "!" when one
-of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
+and the other goods (a barrel), each a group shown by its icon and the total of its goods (since
+2026-11-22, the owner: "add a total sum to the side of them so they look like the other fields"),
+green or red by yesterday's change like the others, amber when one of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
 figure or a group shows a table: each good, how much is AVAILABLE, how that changed YESTERDAY
 - green up, red down - and its PRODUCTION and CONSUMPTION: what came into the stores and what was
 used a day, on average over the last four days (`FLOW_DAYS`), each with a small arrow when the
