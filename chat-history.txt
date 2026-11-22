@@ -3040,6 +3040,43 @@ The war horse garison should also be able to hire 60 soldiers
 2026-11-22 07:58 UTC
 pull the latest and build it
 
+2026-11-22 09:36 UTC
+(pasted, a brief written by the other agent)
+Continue the villager performance work in this repo (final-defense). Read CLAUDE.md first and follow it (feature branch -> PR -> merge yourself -> delete branch; token-usage.py and chat-history.txt on every commit; docs in dokumentation/ in the same commit).
+
+Then read dokumentation/performance-plan.md from "The villagers' speed, round 1" to the end. It records what was done, what was measured, and what was tried and rejected. Do not redo it.
+
+THE OWNER'S RULE: no optimisation is accepted without a test that shows it is faster. Each one keeps a switch back to the old way (Game::plain, the PLAIN_* bits in src/sim/mod.rs) and a test in tests/npc_speed.rs that runs both ways and checks (1) the same result, by Game::checksum, and (2) a faster time by a set margin. Anything that fails either is taken out and written down as rejected. A change that is deliberately not the same game goes in OTHER_GAMES in that file with its own test.
+
+STATE (main, after PR #314):
+- Town of 10,635 villagers, play mode: about 0.9 ms a tick. Town of 31,590: 2.2 ms.
+- Exact single-core work is done; what is left is flat (nothing over a tenth of the tick except footstep wear, which is memory-bound).
+- All cores, step 1 is in: villagers who are only walking are moved before the turns on all cores (Game::walk_ahead, walk_on over a Footing, in src/sim/npc.rs), and their footsteps are applied in parallel by map bands (World::mark_all in src/world.rs). Same game on any thread count; switch PLAIN_CORES restores the old order. 3.0-3.4x on walking alone on 4 cores, 1.07x on the 31,590 town, break-even at 10,635.
+- Rejected, do not retry: footsteps laid row by row (9% slower); fewer and heavier footsteps for everyone (broke people_keep_to_the_road_round_a_corner, corner-cutting 2% -> 4.3%).
+- Looked at and left: take_stock's per-tick lists (2% of the tick), a cached stores'-room figure (would change the game), children at play (already re-aim every 120 ticks off screen).
+
+TASK 1 - measure on this machine and report the numbers before anything else:
+  cargo test --release --test npc_speed walkers_are -- --nocapture
+  FD_SIZE=8192 FD_HOUSES=6000 FD_VIEW=1 FD_ONLY=128 cargo test --release --test npc_speed the_figures -- --ignored --nocapture
+Say how many cores it ran on. Everything so far was measured on a 4-core VM; the target machine has 12 cores with hyper-threading. Add the figures to dokumentation/performance-plan.md.
+
+TASK 2 - the rest of "all cores" (phase 4 in the plan; target 100,000 villagers at x8, 60 fps, 12 cores). Everything else in a villager's turn (step_npc in src/sim/npc.rs: decide and its way-finding ~14% of the tick, work and the workshops' questions ~17%, children at play ~8%, the pass over everyone ~12%) changes shared state and uses one shared random stream, so it runs on one core. The plan is to split each into a read-only part run on all cores that produces an intent, and a short part applied in villager order. Requirements:
+- The result must be the same whatever the number of cores (test on 1, 2, 3, 4+ threads with rayon::ThreadPoolBuilder, as walkers_are_moved_ahead_on_all_cores does).
+- "The same on average" against the old game is allowed (owner, 2026-11-18), but then the full suite is the behaviour check and must pass.
+- Small towns must not get slower: go parallel only when there is enough work (see AHEAD_FROM, MARKS_AT_ONCE).
+- This is a large change. Before writing code, profile first (sudo perf record -e cpu-clock --call-graph fp -p PID on a build with RUSTFLAGS="-C force-frame-pointers=yes", bench scenario with FD_WORK=1), propose which part to split first with its expected gain, and ask the owner to confirm. Then one part per PR, each measured.
+If Task 1 shows walking does not scale past 4 cores, say so plainly and recommend against the rewrite instead of starting it.
+
+CAUTIONS:
+- cargo test --release takes about 5 minutes; run it before every PR.
+- Timing tests run alongside other tests: interleave old and new, take the fastest of several rounds, and set margins well under what you measure.
+- Never print or write tokens or keys. Never commit on main. Never merge or delete another agent's branch or PR; check gh pr list --state open first.
+- On a merge conflict in token-usage.csv, join both sides' rows by id (do not take one side); in chat-history.txt keep both sides in time order.
+- Be direct and brief in replies; ask before large changes with a recommended answer first.
+
+extra instructions from the bot
+Two things to adjust before pasting: if you gave the agent a name, add --agent NAME to its token-usage.py runs (CLAUDE.md explains), and drop Task 1 if it won't run on the 12-core machine.
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3336,3 +3373,4 @@ pull the latest and build it
 2026-11-22 08:01 UTC  PR #312: Token count: the rows the merges of main dropped are back
 2026-11-22 08:47 UTC  PR #313: Villagers' speed, round 2: footsteps laid as one, a way's lists kept, goods at their makers, a spot's check - each tested
 2026-11-22 09:24 UTC  PR #314: All cores, first step: walkers moved ahead of the turns on all cores, footsteps put down in bands
+2026-11-22 10:09 UTC  PR #315: The owner's machine measured: walkers on all cores do not scale past 4 threads; the rest of phase 4 not begun
