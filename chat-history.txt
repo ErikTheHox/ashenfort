@@ -3498,3 +3498,4 @@ Answers: X scope - "All in-game panels (Recommended)"; start message - "Once per
 2026-11-22 19:14 UTC  PR #328: Haulers spread out: by the most industry, never within 250 px of another
 2026-11-22 19:37 UTC  PR #331: Soldiers find ways round by A*, near or far; formation places on the company's side of water and houses
 2026-11-22 21:05 UTC  PR #333: Fire brigade: one water cart a volunteer pulls to a fire and pumps, no bucket line needed; villagers found them; nobody works in a burning building
+2026-11-22 21:50 UTC  PR #334: Every panel gets an X; the start message is a window with a green OK; the town hall card and town plan drag
