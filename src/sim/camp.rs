@@ -349,7 +349,7 @@ impl Game {
         for p in &poses {
             ok &= p.can_place(w, &self.buildings).is_ok();
             p.pixels(0.0, |x, y, _, _| {
-                ok &= w.inside(x, y) && w.ground[w.idx(x as usize, y as usize)] != G_ROAD && taken.insert((x, y));
+                ok &= w.inside(x, y) && !is_laid(w.ground[w.idx(x as usize, y as usize)]) && taken.insert((x, y));
             });
             if !ok {
                 return None;

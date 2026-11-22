@@ -39,6 +39,9 @@ pub enum State {
     /// On the way to loose stones lying on the ground, and picking them up.
     ToStones,
     Stones,
+    /// On the way to a busy path with stone, and paving it (`roads.rs`).
+    ToPave,
+    Pave,
     /// On the way to grass near the town to mow for hay, and mowing it.
     ToMow,
     Mow,
@@ -1239,6 +1242,7 @@ impl Game {
             }
             State::Forage => self.forage(n, phase, now.day),
             State::Stones => self.pick_stones(n, phase, now.day),
+            State::Pave => self.pave(n, phase, now.day),
             State::Mow => self.mow(n, phase, now.day),
             State::Build => self.build(n, phase, now.day, my_turn),
             State::Loiter => {
@@ -1911,6 +1915,21 @@ impl Game {
             // about: wood and stone while the stores have room for them, up
             // to twice what the plan wants (`odd_job_aim`). No cap on how
             // many fell (owner, 2026-11-20): sites and loads came first.
+            // Stone roads first, while today's road stone lasts: a load
+            // taken at a store with stone, or else to the nearest such.
+            if self.paving_wanted() {
+                if self.start_paving(n, at_store) {
+                    return;
+                }
+                if let Some(store) = self.stone_store(from)
+                    && store != n.at
+                    && self.route_hub(n, store)
+                {
+                    n.state = State::ToStore;
+                    n.reason = super::explain::Reason::Pave;
+                    return;
+                }
+            }
             let wood_wanted = self.wood < self.odd_job_aim(Cargo::Wood);
             let stone_wanted = self.stone < self.odd_job_aim(Cargo::Stone);
             let mut pick = None;
@@ -2687,7 +2706,7 @@ impl Game {
 
     /// Plans the walk from a hub out to a spot in the wild: the way from that
     /// spot to the hub, walked backwards.
-    fn route_spot(&mut self, n: &mut Npc, hub: u16, spot: (f32, f32)) -> bool {
+    pub(super) fn route_spot(&mut self, n: &mut Npc, hub: u16, spot: (f32, f32)) -> bool {
         let Some(Some(f)) = self.fields.get(hub as usize) else { return false };
         let seed = hash2(n.id, self.clock.tick as u32, 7);
         if !self.nav.route(f, spot, spot, true, seed, STRAY, &mut n.path) {
@@ -2973,6 +2992,10 @@ impl Game {
                 n.state = State::Stones;
                 n.timer = STONE_TICKS;
             }
+            State::ToPave => {
+                n.state = State::Pave;
+                n.timer = PAVE_TICKS;
+            }
             State::ToMow => {
                 n.state = State::Mow;
                 n.timer = SOW_TICKS;
@@ -3077,7 +3100,7 @@ impl Game {
     }
 
     /// Stops what the villager was doing out in the open and thinks again.
-    fn rethink(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+    pub(super) fn rethink(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         n.at = NONE;
         n.state = State::Wait;
         n.timer = 0;
@@ -4705,7 +4728,7 @@ const AHEAD_SHARE: usize = 512;
 /// those with a cart or wagon, whose ruts are dug in turn; nor those coming
 /// in or leaving, who may make camp first.)
 fn walks_ahead(n: &Npc) -> bool {
-    matches!(n.state, State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToMow | State::ToStore | State::ToFetch | State::ToTent | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild)
+    matches!(n.state, State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToPave | State::ToMow | State::ToStore | State::ToFetch | State::ToTent | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild)
         && n.doze.is_none()
         && n.cart == 0
         && !n.wagon
@@ -4828,7 +4851,7 @@ fn lod_of(view: Option<&super::View>, n: &Npc) -> u64 {
     let Some(v) = view else { return 1 };
     let idle = matches!(
         n.state,
-        State::Play | State::Loiter | State::Porch | State::Rest | State::Home | State::Tent | State::Chat | State::Cheer | State::ToHome | State::ToLoiter | State::ToWork | State::ToStore | State::ToFetch | State::ToBuild | State::ToSpot | State::ToStones | State::ToTent
+        State::Play | State::Loiter | State::Porch | State::Rest | State::Home | State::Tent | State::Chat | State::Cheer | State::ToHome | State::ToLoiter | State::ToWork | State::ToStore | State::ToFetch | State::ToBuild | State::ToSpot | State::ToStones | State::ToPave | State::ToTent
     );
     if !idle || n.cart > 0 || n.wagon {
         return 1;

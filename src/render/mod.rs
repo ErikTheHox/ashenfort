@@ -435,6 +435,19 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             }
         } else if w.ground[i] == G_MOUNTAIN {
             mountain_pixel(scene, x, y, &mut f, snow, snow_roll)
+        } else if w.ground[i] == G_PAVED {
+            // A stone road: cobbles of 2 x 2 in rows, each row set over by
+            // one, between dark joints; each cobble its own shade, lit along
+            // its top. Snow lies in the joints.
+            let (row, by) = (y / 3, y % 3);
+            let (col, bx) = ((x + (row & 1)) / 3, (x + (row & 1)) % 3);
+            let shades = &pal.ground[G_PAVED as usize];
+            if bx == 2 || by == 2 {
+                if snow_roll < pal.snow_road { pal.snow_trodden } else { shades[2] }
+            } else {
+                let shade = 7 + (hash2(col as u32, row as u32, 91) % 6) as usize;
+                shades[if by == 0 { shade + 3 } else { shade }]
+            }
         } else {
             let g = w.ground[i];
             // An old road looks as worn as roads get, whatever the traffic;
@@ -698,7 +711,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                     let r = yy as usize * w.size + x0..yy as usize * w.size + x1;
                     for (&wear, &ground) in w.wear[r.clone()].iter().zip(&w.ground[r]) {
                         m = m.max(wear);
-                        road |= ground == G_ROAD;
+                        road |= is_laid(ground);
                     }
                 }
                 if road { m.max(crate::config::WEAR_PACKED) } else { m }
@@ -1920,7 +1933,7 @@ fn face_toward(dx: f32, dy: f32) -> Option<u8> {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToMow | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToPave | State::ToMow | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
     )
 }
 

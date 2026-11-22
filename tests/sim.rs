@@ -1086,6 +1086,8 @@ fn loose_stones_are_gathered_once() {
         }
     }
     assert_eq!(game.world.stones_left, 160);
+    // (No stone roads: every stone stays in store.)
+    game.apply(Command::Roads(0)).unwrap();
     run(&mut game, 2 * DAY_TICKS);
     assert_eq!(game.world.stones_left, 0, "every stone should have been picked up");
     assert!(game.stone >= 35, "the stones should be in store ({})", game.stone);
@@ -8845,4 +8847,46 @@ fn a_disbanded_company_hands_in_all_its_gear() {
     assert_eq!(held(&game, g, Cargo::Spears), room, "the garrison's spears as they were");
     let (game, g, _, room) = setup(false);
     assert_eq!(held(&game, g, Cargo::Spears), room + 4, "no armory: the garrison over its room");
+}
+
+/// Free hands pave the busiest worn path with the day's road stone, PAVE_PX
+/// pixels a stone, no more stone a day than the plan sets; a stone road is
+/// walked at PAVED_PACE, and a budget of 0 lays none.
+#[test]
+fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
+    let mut game = bare_game(13);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.place_built(pose(Kind::StorageYard, 260.0, 230.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Stone, 200);
+    // A well-worn path east of the hall, three pixels wide.
+    for y in 278..281 {
+        for x in 230..400 {
+            let i = game.world.idx(x, y);
+            game.world.wear[i] = 255;
+            game.world.chunk_worn[(y / CHUNK) * (512 / CHUNK) + x / CHUNK] = true;
+        }
+    }
+    assert!(game.apply(Command::Roads(80)).is_ok());
+    assert_eq!(game.road_budget, ROAD_BUDGET_MAX, "the budget goes no higher than its most");
+    game.apply(Command::Roads(10)).unwrap();
+    let paved = |g: &Game| g.world.ground.iter().filter(|&&g| g == G_PAVED).count() as u32;
+    run(&mut game, DAY_TICKS);
+    let day_one = paved(&game);
+    assert!(day_one > 0, "the path should be paved");
+    // (The day's run spans a dawn: two days' road stone.)
+    let used = 200 - game.stone;
+    assert!(used <= 2 * 10, "no more than the day's road stone is taken ({used})");
+    assert!(day_one <= used * PAVE_PX, "a stone paves PAVE_PX pixels ({day_one} px of {used} stone)");
+    let i = game.world.ground.iter().position(|&g| g == G_PAVED).unwrap();
+    assert_eq!(game.world.pace_at(i), PAVED_PACE);
+    // No road stone: nothing more is paved.
+    game.apply(Command::Roads(0)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(paved(&game) <= day_one + 2 * PAVE_PX * STONE_CARRY as u32, "with no road stone, paving stops ({} px)", paved(&game));
 }

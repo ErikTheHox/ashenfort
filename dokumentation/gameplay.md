@@ -461,6 +461,16 @@ lodges and mines, farms, docks and the graveyard; the yards and small barns by f
 smelter by its iron mine. Villagers build storage yards only by far-off work, so in the town only
 the armory joins the industry.
 
+**Stone roads** (since 2026-11-22, the owner's): the town plan's ROADS slider sets how much stone
+a day (0 to 50, 10 to start with) goes to paving. With no site to build and no load to carry, a
+free hand paves before any other odd job: at a store with stone it takes a load (up to 5, no more
+than is left of the day's road stone) and walks to the busiest worn path in reach - the nearest
+pixel worn to packed road - then follows the road from there, out to its whole worn width, a
+stone for every 4 pixels; with no stone where they stand they walk to the nearest store that has
+some. A stone road is walked at twice the pace of grass (faster than any worn path, 1.7x, or old
+road, 1.6x), counts as a road for everything else, and never wears away. Buildings may still go
+up on it. The panel shows how much of the day's road stone was taken.
+
 Nobody with free hands sits idle: with no site to build and no load to carry, they fell the
 nearest trees while the stores have room for wood (up to twice the plan's aim for it), with less
 than ten days of food per head they go foraging, and failing both they pick up loose stones (up
@@ -616,6 +626,8 @@ the hall on the map.
   its share against an even one (a fifth): 40% doubles them, 10% halves them (never under a
   quarter nor over three times, and never under the floor). The war group's aim is what the
   garrisons want, so a larger share of war keeps the smiths at it longer.
+- **Roads:** under its own line, the stone a day for stone roads (0 to 50) and how much of it was
+  taken today (see *Stone roads*).
 - **Ready-made plans:** Peace (food 30, wood 25, stone 20, metal 15, war 10), Growth (25, 30, 25,
   15, 5) and At war (20, 15, 10, 20, 35). The town starts with a fifth each.
 - **For each group:** what the town holds against its aim and yesterday's change, then how many
@@ -1396,8 +1408,9 @@ if it rose yesterday and red if it fell** (people, contentment, gold, food, wood
 iron), amber still meaning a store nearly full; the date shows the season in three letters.)
 stores, sorted (since 2026-11-18, the owner: "basic resources show like wood/coal/iron but rest
 we should hide behind its own menu like food"): all the food as one figure; the arms (a shield)
-and the other goods (a barrel), each a group shown by its icon alone, with an amber "!" when one
-of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
+and the other goods (a barrel), each a group shown by its icon and the total of its goods (since
+2026-11-22, the owner: "add a total sum to the side of them so they look like the other fields"),
+green or red by yesterday's change like the others, amber when one of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
 figure or a group shows a table: each good, how much is AVAILABLE, how that changed YESTERDAY
 - green up, red down - and its PRODUCTION and CONSUMPTION: what came into the stores and what was
 used a day, on average over the last four days (`FLOW_DAYS`), each with a small arrow when the

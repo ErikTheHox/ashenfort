@@ -796,6 +796,17 @@ its stone pixels (`World::chunk_stones`, and `stones_left` for the map), so a vi
 (`Game::find_stones`) looks chunk by chunk outward only into chunks that have some, and none at all
 once the map is picked clean; a chunk whose stones were built over is found out and marked empty.
 
+## Stone roads
+
+A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
+(an old road or a stone road) stands where an old road used to be checked by name, and
+`World::pace_at` gives it `PAVED_PACE`. `sim/roads.rs`: `Game::road_budget` (the plan's ROADS
+slider, `Command::Roads`) and `paved_today` (reset at dawn) cap the stone taken a day; a free hand
+takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling) and paves in
+`State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
+chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to
+WEAR_DIRT. A look that finds nothing is not made again for PAVE_RETRY ticks (`pave_miss`).
+
 ## Horses
 
 **Own carts** (`Kind::own_cart`: a mine, with its gin's pair; a woodcutter's hut, with none):

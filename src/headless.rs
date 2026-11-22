@@ -1967,6 +1967,8 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     until(game, 3, 0.45);
     shot(game, renderer, c, c, 1, "life_village", &args.out);
+    game.road_budget = ROAD_BUDGET_MAX;
+    game.set_stock(Cargo::Stone, 300);
     // Carts on the way, wherever they are.
     let mut k = 0;
     for _ in 0..40 {
@@ -1983,6 +1985,14 @@ fn life(renderer: &mut Renderer, args: &Args) {
     until(game, 7, 0.5);
     for (k, f) in [0.25, 0.5, 0.75].iter().enumerate() {
         close(game, renderer, c + 150.0 + 180.0 * f, c + 10.0 + 230.0 * f, &format!("life_ruts_{k}"), &args.out);
+    }
+    // The stone roads paved by then (at the most road stone a day since the
+    // village shot), close up where the most lie.
+    let paved: Vec<usize> = (0..game.world.ground.len()).filter(|&i| game.world.ground[i] == crate::world::G_PAVED).collect();
+    println!("paved: {} px, stone {}", paved.len(), game.stone);
+    if let Some(&i) = paved.get(paved.len() / 2) {
+        let size = game.world.size;
+        close(game, renderer, (i % size) as f32, (i / size) as f32, "life_paved", &args.out);
     }
     let deepest = (0..game.world.ruts.len()).filter_map(|i| game.world.ruts[i].as_ref().map(|r| *r.iter().max().unwrap_or(&0))).max();
     println!("ruts: {} chunks, deepest {deepest:?}", game.world.ruts.iter().flatten().count());

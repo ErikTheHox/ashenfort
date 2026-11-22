@@ -929,7 +929,7 @@ impl Game {
                 }
                 let i = self.world.idx(x as usize, y as usize);
                 let g = self.world.ground[i];
-                if self.world.cover[i] != C_NONE || !can_build(g) || g == G_ROAD || self.world.wear[i] >= WEAR_DIRT {
+                if self.world.cover[i] != C_NONE || !can_build(g) || is_laid(g) || self.world.wear[i] >= WEAR_DIRT {
                     return None;
                 }
                 trees += (self.world.canopy[i] != 0) as u32;
