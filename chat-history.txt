@@ -2638,6 +2638,12 @@ Answered:
   Spacing: 200 px
   Placement: Densest, 6 near (Recommended)
 
+2026-11-22 18:44 UTC
+Soldiers are gonna need a more advanced path finding. they get stuck on things sometimes, when pathing thrue cities or water areas.
+
+Answered:
+  Approach: A* + near-side places (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC

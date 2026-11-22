@@ -6,7 +6,7 @@
 //! their own.
 
 use super::building::{Kind, NONE};
-use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, build_field};
+use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, Search, build_field};
 use super::npc::{Cargo, MEALS};
 use super::camp::Work;
 use super::noise::Noise;
@@ -1846,7 +1846,33 @@ impl Game {
             let in_row = (c.members.len() - front - j / row * row).min(row);
             (rows_from + (j / row) as f32 * 5.0, ((j % row) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
         };
-        self.open_ground((c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
+        self.near_side(c.anchor, (c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
+    }
+
+    /// `to`, or - the straight way there from `from`, a company's middle,
+    /// crossing water, a house, a garden fence, a cell the walking grid has
+    /// shut - the last open ground on that way before it: a place in a formation is taken up on the
+    /// company's own side, never across a river or a row of houses for its
+    /// soldier to go round to (since 2026-11-22, the owner's). From a middle
+    /// not open itself, the open ground nearest `to` (`open_ground`).
+    fn near_side(&self, from: (f32, f32), to: (f32, f32)) -> (f32, f32) {
+        let c = CELL as f32;
+        let open = |x: f32, y: f32| self.open_to_soldiers(x, y) && self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) > 0;
+        if !open(from.0, from.1) {
+            return self.open_ground(to);
+        }
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        let steps = dx.abs().max(dy.abs()).ceil().max(1.0) as u32;
+        let mut last = from;
+        for k in 1..=steps {
+            let t = k as f32 / steps as f32;
+            let p = (from.0 + dx * t, from.1 + dy * t);
+            if !open(p.0, p.1) {
+                return last;
+            }
+            last = p;
+        }
+        to
     }
 
     /// Where the soldier in `place` stands in company `k` posted on a wall,
@@ -2142,10 +2168,15 @@ impl Game {
 
     /// A step toward `at`: along the way found to it while there is one,
     /// else straight. Stuck - sliding along a house, their own garrison, a
-    /// wall - a way round is found (`detour`), near or far.
+    /// wall - a way round is found (`detour`), near or far. (Their place
+    /// moved on far from where the way leads, a new way now and then.)
     pub(super) fn go_to(&self, s: &mut Soldier, at: (f32, f32)) {
         let d = (at.0 - s.x).hypot(at.1 - s.y);
         if d > 2.0 && s.path.get(s.next).is_some() {
+            let end = s.path[s.path.len() - 1];
+            if (end.0 - at.0).hypot(end.1 - at.1) > SOLDIER_REPLAN && (self.clock.tick + s.id as u64).is_multiple_of(20) {
+                self.detour(s, at);
+            }
             walk(s, s.speed());
             return;
         }
@@ -2158,50 +2189,84 @@ impl Game {
         }
     }
 
-    /// A way for a soldier round what stands between them and `to`: the
-    /// cells of a flow field made to it, followed from where they stand - or,
-    /// standing where the field does not reach (in a garden, between two
-    /// houses), from the nearest cell it does.
+    /// A way for a soldier round what stands between them and `to`, near or
+    /// far (since 2026-11-22, the owner's: a flow field reaching only a
+    /// little past `to` left soldiers standing for good where the way round
+    /// was longer - by a bridge, a gatehouse, round a block of houses): the
+    /// cells of the cheapest way (`Nav::search`) from where they stand - or
+    /// the nearest open cell, standing in a garden or between two houses -
+    /// to `to`'s (the nearest open one to it, a spot built over), drawn
+    /// straight wherever the ground between is open, `to` itself at the end
+    /// where it is. No way, and they keep to the straight step.
     fn detour(&self, s: &mut Soldier, to: (f32, f32)) {
-        let (c, n) = (CELL as f32, self.nav.n);
-        let mut goal = ((to.0 / c).clamp(0.0, n as f32 - 1.0) as usize, (to.1 / c).clamp(0.0, n as f32 - 1.0) as usize);
-        // (A spot built over - before a camp fire pitched among houses - is
-        // made for from the nearest open cell to it: a field from a shut
-        // cell goes nowhere, and a soldier stood for ever before the fire to
-        // strike, the company unable to move off; 2026-11-21.)
-        if self.nav.cost_at(goal.0 as i32, goal.1 as i32) == 0 {
-            let (gx, gy) = (goal.0 as i32, goal.1 as i32);
-            let open = (1..=4).find_map(|r: i32| {
-                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
-                ring.filter(|&(dx, dy)| self.nav.cost_at(gx + dx, gy + dy) > 0).min_by_key(|&(dx, dy)| dx * dx + dy * dy)
-            });
-            if let Some((dx, dy)) = open {
-                goal = ((gx + dx) as usize, (gy + dy) as usize);
-            }
-        }
-        let reach = (((to.0 - s.x).hypot(to.1 - s.y) / c) as usize + 16).min(COMPANY_FIELD_CELLS);
-        let field = build_field(&self.nav.cost, n, goal, Some(reach));
-        let (mut cx, mut cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
+        let (c, n) = (CELL as f32, self.nav.n as i32);
         s.path.clear();
         s.next = 0;
-        if field.dir_at(cx, cy) == DIR_NONE {
-            let near = (1..=4).find_map(|r: i32| {
-                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
-                ring.filter(|&(dx, dy)| field.dir_at(cx + dx, cy + dy) != DIR_NONE).min_by_key(|&(dx, dy)| dx * dx + dy * dy)
-            });
-            let Some((dx, dy)) = near else { return };
-            (cx, cy) = (cx + dx, cy + dy);
-            s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
-        }
-        for _ in 0..4 * reach {
-            let d = field.dir_at(cx, cy);
-            if d == DIR_NONE || d == DIR_GOAL {
-                break;
+        let cell = |p: (f32, f32)| (((p.0 / c).floor() as i32).clamp(0, n - 1), ((p.1 / c).floor() as i32).clamp(0, n - 1));
+        let open_near = |(x, y): (i32, i32)| {
+            if self.nav.cost_at(x, y) > 0 {
+                return Some((x, y));
             }
-            let (dx, dy) = DIRS[d as usize];
-            (cx, cy) = (cx + dx, cy + dy);
-            s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
+            (1..=4).find_map(|r: i32| {
+                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
+                ring.filter(|&(dx, dy)| self.nav.cost_at(x + dx, y + dy) > 0).min_by_key(|&(dx, dy)| dx * dx + dy * dy).map(|(dx, dy)| (x + dx, y + dy))
+            })
+        };
+        let (Some(here), Some(goal)) = (open_near(cell((s.x, s.y))), open_near(cell(to))) else { return };
+        // From where they stand; failing that - in a pocket of the grid no
+        // way leads out of - from the nearest open cells round them (a
+        // pocket's search ends at once, having nowhere to look).
+        let (hx, hy) = here;
+        let mut starts = vec![here];
+        for r in 1..=3i32 {
+            let mut ring: Vec<(i32, i32)> = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]).filter(|&(dx, dy)| self.nav.cost_at(hx + dx, hy + dy) > 0).collect();
+            ring.sort_by_key(|&(dx, dy)| (dx * dx + dy * dy, dy, dx));
+            ring.dedup();
+            starts.extend(ring.into_iter().map(|(dx, dy)| (hx + dx, hy + dy)));
         }
+        let mut cells = Vec::new();
+        let mut from = None;
+        for f in starts.into_iter().take(8) {
+            match self.nav.search(f, goal, SOLDIER_SEARCH_CELLS, &mut cells) {
+                Search::Found => {
+                    from = Some(f);
+                    break;
+                }
+                // (Out of reach, not shut in: no use looking again.)
+                Search::TooFar => return,
+                Search::Nowhere => {}
+            }
+        }
+        let Some(from) = from else { return };
+        let middle = |(x, y): (i32, i32)| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0);
+        let mut way: Vec<(f32, f32)> = std::iter::once(middle(from)).chain(cells.iter().map(|&p| middle(p))).collect();
+        if self.open_to_soldiers(to.0, to.1) {
+            way.push(to);
+        }
+        // Straight on from each point to the furthest of the way's points
+        // in sight of it.
+        let mut at = (s.x, s.y);
+        let mut i = 0;
+        while i < way.len() {
+            let mut j = i;
+            while j + 1 < way.len() && self.open_line(at, way[j + 1]) {
+                j += 1;
+            }
+            s.path.push(way[j]);
+            at = way[j];
+            i = j + 1;
+        }
+    }
+
+    /// Is the straight way from `a` to `b` open to soldiers, pixel by
+    /// pixel (`a` itself not asked: one may stand where they should not)?
+    fn open_line(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let steps = dx.abs().max(dy.abs()).ceil().max(1.0) as u32;
+        (1..=steps).all(|k| {
+            let t = k as f32 / steps as f32;
+            self.open_to_soldiers(a.0 + dx * t, a.1 + dy * t)
+        })
     }
 
     /// A soldier looses an arrow from their quiver at the dead at `at`
@@ -2244,7 +2309,14 @@ impl Game {
         // houses, their gardens, fences and water. (One standing where they
         // should not, a building put up over them, steps off it.)
         let stranded = !self.open_to_soldiers(s.x, s.y);
-        let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || self.open_to_soldiers(x, y);
+        // (Nor into a cell the walking grid has shut - a few open pixels
+        // beside a house or a fence, at a river's edge - unless standing in
+        // one: in through such a gap, a soldier stood for good in a pocket
+        // no way on the grid leads out of, 2026-11-22.)
+        let c = CELL as f32;
+        let shut = |x: f32, y: f32| self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0;
+        let in_shut = shut(s.x, s.y);
+        let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || self.open_to_soldiers(x, y) && (in_shut || !shut(x, y));
         for (ox, oy) in [(mx, my), (step * dx.signum(), 0.0), (0.0, step * dy.signum())] {
             if (ox != 0.0 || oy != 0.0) && free(s.x + ox, s.y + oy) {
                 (s.x, s.y) = (s.x + ox, s.y + oy);

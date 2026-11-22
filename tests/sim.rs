@@ -7214,6 +7214,70 @@ fn posted_company(seed: u64, ground: impl Fn(&mut World)) -> (Game, u32) {
     (game, id)
 }
 
+/// Soldiers find their way round, near or far, and take up their places on
+/// their company's own side (the owner, 2026-11-22: by a river, a soldier
+/// whose place fell across the water stood at the bank for good, the bridge
+/// out of reach of the short search for a way round). A company halted on
+/// the bank, half its line over the water, every soldier in their place on
+/// this side; across by the bridge, every one with it; and one put back on
+/// this bank, round by the bridge 270 px off to their place.
+#[test]
+fn soldiers_find_their_way_round_and_keep_to_their_side() {
+    use final_defense::sim::war::Duty;
+    let mut world = World::blank(1024);
+    for y in 0..1024 {
+        for x in 640..662 {
+            world.ground[y * 1024 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 7);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 150.5, 512.5, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Bridge, 651.0, 250.5, 1.0, 0.0)).unwrap();
+    let g = game.place_built(pose(Kind::Barracks, 200.5, 650.5, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 3_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((230.0, 512.0)))).unwrap();
+    game.apply(Command::Hire(g, 10)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    let id = game.companies[0].id;
+    // (Each step begun in the morning: no camp in the way.)
+    let morning = |game: &mut Game| game.clock.tick = (game.clock.tick / DAY_TICKS as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 * 3 / 10;
+    let order = |game: &mut Game, to: (f32, f32), ticks: u32| {
+        morning(game);
+        game.apply(Command::Move(id, to)).unwrap();
+        run(game, ticks);
+    };
+    let off = |game: &Game| -> Vec<(u32, f32, f32)> {
+        let k = game.companies.iter().position(|c| c.id == id).unwrap();
+        let line = game.soldiers.iter().filter(|s| s.company == id && s.duty == Duty::Line);
+        line.filter_map(|s| {
+            let at = game.place_in(k, game.companies[k].members.iter().position(|&m| m == s.id).unwrap());
+            ((s.x - at.0).hypot(s.y - at.1) > 3.0).then_some((s.id, s.x, s.y))
+        })
+        .collect()
+    };
+    order(&mut game, (634.0, 520.0), 1_500);
+    assert_eq!(game.soldiers.iter().filter(|s| s.company == id && s.duty == Duty::Line).count(), 10, "all ten out");
+    assert!(off(&game).is_empty(), "halted on the bank, each in their place: off {:?}", off(&game));
+    assert!(game.soldiers.iter().filter(|s| s.company == id).all(|s| s.x < 640.0), "none across the water");
+    order(&mut game, (690.0, 520.0), 3_000);
+    assert!(off(&game).is_empty(), "across by the bridge, each in their place: off {:?}", off(&game));
+    morning(&mut game);
+    let one = game.soldiers.iter().position(|s| s.company == id).unwrap();
+    let s = &mut game.soldiers[one];
+    (s.x, s.y, s.next) = (620.0, 520.0, 0);
+    s.path.clear();
+    run(&mut game, 2_000);
+    assert!(off(&game).is_empty(), "round by the bridge to their place: off {:?}", off(&game));
+}
+
 /// On to the middle of the coming night.
 fn to_midnight(game: &mut Game) {
     let day = game.clock.day();

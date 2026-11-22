@@ -224,7 +224,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 241 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 242 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -437,6 +437,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 202. Far from any store, a forager gets a small barn beside it and a tannery a small yard (`far_food_gets_a_small_barn_and_a_far_workshop_a_small_yard`).
 203. An animal farm's pen and the lane to its gate are kept from the day the site is marked out (a well refused in either), no pen goes on another's (a sheep farm back to back refused till the pens are apart), and two sheep farms as close side by side as they may stand both have their shepherds walk the whole round within a day (`a_pen_is_kept_from_the_start_and_neighbours_walk_their_round`).
 204. An alehouse goes where the lived-in houses with no inn stand thickest: among eight houses, not by three far off; and with another inn's site among the first houses (theirs not yet counted as served), by the other eight, at least ALEHOUSE_SPACING from it (`an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns`).
+205. Soldiers find their way round and keep to their side: a company halted on a riverbank, half its line over the water, every soldier in their place on this side; across by the bridge, every one with it; one put back on the near bank, round by the bridge 270 px off to their place (`soldiers_find_their_way_round_and_keep_to_their_side`).
 
 ## Measured performance
 
