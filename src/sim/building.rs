@@ -68,10 +68,10 @@ pub enum Kind {
     /// A hut by a charcoal kiln: a stack of wood, covered over and burned
     /// slowly into coal.
     CharcoalBurner,
-    /// A storage yard of two squares, for a mine or a workplace far out.
-    SmallYard,
-    /// A warehouse a third the size, for a workplace far out.
-    Storehouse,
+    /// The trader's yard: two squares of crates set out in its camp's ring
+    /// when the town has no trading post. Nobody builds one (the small yard,
+    /// buildable until 2026-11-22: the owner took it out, not worth having).
+    TraderYard,
     // A company's camp (`sim::camp`): a tent for four soldiers, a ring of
     // stones for a fire, and a pile of firewood. (Its kitchen tent is the
     // `FieldCamp`.)
@@ -413,9 +413,8 @@ const DOCK_PILES: [Pile; 1] = [pile((-8.0, 9.0), 5, 2, Count::Made, 20, Cargo::F
 const LOGISTICS_PILES: [Pile; 1] = [pile((40.0, -10.0), 4, 3, Count::Goods(Cargo::Hay), 5, Cargo::Hay)];
 /// A market stall's counter.
 const MARKET_PILES: [Pile; 1] = [pile((-3.0, 5.0), 6, 1, Count::Wares, 1, Cargo::Food)];
-/// A warehouse's and a storehouse's crates before the door, as full as it is.
+/// A warehouse's crates before the door, as full as it is.
 const WAREHOUSE_PILES: [Pile; 1] = [pile((-7.0, 13.0), 6, 2, Count::Fill, 1, Cargo::Food)];
-const STOREHOUSE_PILES: [Pile; 1] = [pile((-6.0, 8.5), 4, 2, Count::Fill, 1, Cargo::Food)];
 
 /// The brewer's with three vats.
 pub const BREWERY3_SPOTS: [Spot; 8] = [
@@ -581,15 +580,13 @@ const SMELTER: [Part; 3] = [rect(0.0, 0.0, 9.5, 7.5), disc(15.5, 0.0, 6.0), rect
 const CHARCOAL_BURNER: [Part; 2] = [rect(0.0, 0.0, 5.5, 5.5), disc(0.0, -17.0, 10.0)];
 // An open yard of trodden earth within a low rail, its gate in front.
 const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
-// Two squares of crates side by side.
-const SMALL_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
-// A short shed: a third of a warehouse.
-const STOREHOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 6.5)];
+// The trader's: two squares of crates side by side.
+const TRADER_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
 // The fire brigade: the cart house, and at its side the round cistern the
 // water cart is filled from. (The cart stands before the cistern while it
 // is home: drawn by `render`, not part of the footprint.)
 const FIRE_BRIGADE: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), disc(-14.5, 0.0, 5.0)];
-// The trading post: a shed a little longer than a small barn.
+// The trading post: a planked shed.
 const TRADING_POST: [Part; 1] = [rect(0.0, 0.0, 12.5, 6.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
 // stable behind, and at its side the cart yard - open ground where the horse
@@ -809,8 +806,7 @@ impl Kind {
             Kind::Brewery => "BREWERY",
             Kind::Stable => "HORSE FARM",
             Kind::StorageYard => "STORAGE YARD",
-            Kind::SmallYard => "SMALL YARD",
-            Kind::Storehouse => "SMALL BARN",
+            Kind::TraderYard => "TRADER'S YARD",
             Kind::TradingPost => "TRADING POST",
             Kind::Tent => "TENT",
             Kind::CampFire => "CAMP FIRE",
@@ -881,8 +877,7 @@ impl Kind {
             Kind::Brewery => &BREWERY,
             Kind::Stable => &STABLE,
             Kind::StorageYard => &STORAGE_YARD,
-            Kind::SmallYard => &SMALL_YARD,
-            Kind::Storehouse => &STOREHOUSE,
+            Kind::TraderYard => &TRADER_YARD,
             Kind::TradingPost => &TRADING_POST,
             Kind::Tent => &TENT,
             Kind::CampFire => &CAMP_FIRE,
@@ -990,8 +985,7 @@ impl Kind {
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::Wall => 2560,
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
-            Kind::Storehouse => 4800,
+            Kind::FirePit | Kind::StorageYard | Kind::TraderYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::TradingPost => 18000,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
@@ -1020,8 +1014,7 @@ impl Kind {
             Kind::FirePit => 5,
             Kind::Wall => 10,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
-            Kind::SmallYard => 4,
-            Kind::Storehouse => 12,
+            Kind::TraderYard => 4,
             Kind::TradingPost => 60,
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
@@ -1051,14 +1044,14 @@ impl Kind {
         matches!(self, Kind::Wall | Kind::StoneWall)
     }
 
-    /// A storage yard, of either size: open all round, crates in squares.
+    /// A storage yard or the trader's: open all round, crates in squares.
     pub fn is_yard(self) -> bool {
-        matches!(self, Kind::StorageYard | Kind::SmallYard)
+        matches!(self, Kind::StorageYard | Kind::TraderYard)
     }
 
     /// How many squares of crates a yard has.
     pub fn squares(self) -> usize {
-        if self == Kind::SmallYard { SMALL_YARD_SQUARES } else { YARD_SQUARES }
+        if self == Kind::TraderYard { TRADER_YARD_SQUARES } else { YARD_SQUARES }
     }
 
     /// What a yard or a barn holds in all, one to an item, shared by every
@@ -1066,9 +1059,8 @@ impl Kind {
     /// goods each have room of their own.
     pub fn holds(self) -> Option<u32> {
         match self {
-            Kind::StorageYard | Kind::SmallYard => Some(YARD_HOLDS * self.squares() as u32 / YARD_SQUARES as u32),
+            Kind::StorageYard | Kind::TraderYard => Some(YARD_HOLDS * self.squares() as u32 / YARD_SQUARES as u32),
             Kind::Warehouse => Some(BARN_HOLDS),
-            Kind::Storehouse => Some(BARN_HOLDS.div_ceil(STOREHOUSE_SHARE)),
             _ => None,
         }
     }
@@ -1258,7 +1250,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::TraderYard | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
     }
 
     /// The soldiers' buildings and their stores: loads into them go before
@@ -1284,13 +1276,13 @@ impl Kind {
         match self {
             Kind::TownHall => HALL_STORE[cargo],
             // (Carts in slots of their own, outside its total.)
-            Kind::StorageYard | Kind::SmallYard | Kind::Warehouse | Kind::Storehouse if is_cart(cargo) => {
-                let slots = CART_SLOTS[[Kind::StorageYard, Kind::SmallYard, Kind::Warehouse, Kind::Storehouse].iter().position(|&k| k == self).unwrap_or(0)];
+            Kind::StorageYard | Kind::Warehouse | Kind::TraderYard if is_cart(cargo) => {
+                let slots = CART_SLOTS[[Kind::StorageYard, Kind::Warehouse, Kind::TraderYard].iter().position(|&k| k == self).unwrap_or(0)];
                 if cargo == super::npc::Cargo::Carts as usize { slots.0 } else { slots.1 }
             }
             // (Its whole room, when it holds nothing else: `holds`.)
-            Kind::Warehouse | Kind::Storehouse if barn_takes(cargo) => self.holds().unwrap_or(0),
-            Kind::StorageYard | Kind::SmallYard if yard_takes(cargo) => self.holds().unwrap_or(0),
+            Kind::Warehouse if barn_takes(cargo) => self.holds().unwrap_or(0),
+            Kind::StorageYard | Kind::TraderYard if yard_takes(cargo) => self.holds().unwrap_or(0),
             // What the trader deals in, and nothing else.
             Kind::TradingPost if TRADE_SELLS.iter().chain(&TRADE_BUYS).any(|&c| c as usize == cargo) => TRADE_YARD,
             Kind::Logistics => match cargo {
@@ -1533,7 +1525,6 @@ impl Pose {
             (Kind::Tannery, _) => &TANNERY_PILES,
             (Kind::Well, _) => &WELL_PILES,
             (Kind::Warehouse, _) => &WAREHOUSE_PILES,
-            (Kind::Storehouse, _) => &STOREHOUSE_PILES,
             (Kind::Dock, _) => &DOCK_PILES,
             (Kind::Logistics, _) => &LOGISTICS_PILES,
             (Kind::Market, _) => &MARKET_PILES,
@@ -2238,7 +2229,7 @@ impl Pose {
                 }
             }
             // Trodden earth; what is stored there is drawn over it.
-            (Kind::StorageYard | Kind::SmallYard, _) => M_YARD,
+            (Kind::StorageYard | Kind::TraderYard, _) => M_YARD,
             // (Drawn above, before the outline.)
             (Kind::Wall | Kind::StoneWall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
@@ -2555,7 +2546,7 @@ impl Pose {
             // fishers go out along them to their boats.
             (Kind::Dock, _) => C_BRIDGE,
             // A long shed: a plank roof crossed by beams.
-            (Kind::Warehouse | Kind::Storehouse | Kind::TradingPost, _) => {
+            (Kind::Warehouse | Kind::TradingPost, _) => {
                 if (pu.round() as i32).rem_euclid(8) < 2 {
                     M_RIDGE
                 } else {
@@ -3032,14 +3023,6 @@ impl Pose {
                             put(u + du, v + dv, m);
                         }
                     }
-                }
-            }
-            Kind::Storehouse => {
-                for (du, dv, m) in CRATE {
-                    put(4.0 + du, front + dv, m);
-                }
-                for (du, dv, m) in BARREL {
-                    put(-6.0 + du, front + dv, m);
                 }
             }
             // Crates either side of its door, and a barrel; and round its

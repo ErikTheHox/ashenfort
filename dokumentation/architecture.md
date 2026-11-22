@@ -791,7 +791,7 @@ from the hall toward the middle of the foresters, kilns and mines, 48 px past th
 that line (walked in 16 px steps; a 96 px gap with no house within 40 px ends the houses, so
 farmhouses beyond do not count). A market stall is only marked out where its pair fits beside
 it (`stall_beside_at`). Buildings out where their
-work is (lodges, mines, farms, docks, the graveyard, yards and small barns by far-off work, the
+work is (lodges, mines, farms, docks, the graveyard, yards and barns by far-off work, the
 smelter by its iron mine) and those among the houses (markets, taverns, wells) are placed as
 before. The workshops that work iron (`works_iron`: smithy, weaponsmith, arrowsmith, since
 2026-11-22) are an exception in `found_in_town`: while there is a smelter, built or a site, they
@@ -868,7 +868,7 @@ to its `Building::room` of each: its kind's `Kind::store_room` (a barn what `con
 hay and barrels; a yard whatever a barn does not, `yard_takes`; the hall
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
 yard's or barn's room depends on what it already holds (since 2026-11-21): `Kind::holds` is its
-total - `YARD_HOLDS`, a small yard by its squares, `BARN_HOLDS`, a small barn a third - one to an
+total - `YARD_HOLDS` or `BARN_HOLDS` - one to an
 item, and a good's room is that less what the others take (`Building::held`); carts and horse
 carts are outside it, in `CART_SLOTS`. Its card's CAPACITY is `held` against `holds`. The squares
 are only for the eye: wood, stone, coal and ore (`YARD_BULKY`) drawn in whole squares, the rest in

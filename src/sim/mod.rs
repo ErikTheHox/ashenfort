@@ -1465,7 +1465,7 @@ impl Game {
 /// What a carpenter's should make next, if anything: of barrels, carts and
     /// horse carts, whichever falls furthest short. Each grows with the people,
     /// but no further than they are used: barrels the first BARRELS_COUNTED in
-    /// each main store - the hall, storehouses and warehouses, not a barn, a
+    /// each main store - the hall and the barns, not a
     /// garrison or a kitchen tent - and four for each brewery; carts one for
     /// each logistics hauler and CARTS_LOOSE more; horse carts as many as the
     /// logistics centers' rails hold horses.
@@ -1525,7 +1525,7 @@ impl Game {
     pub fn carpentry_but(&self, off: u64) -> Option<Cargo> {
         let breweries = self.built_of(Kind::Brewery).count() as u32;
         let built = |kinds: &[Kind]| kinds.iter().map(|&k| self.built_of(k).count() as u32).sum::<u32>();
-        let (stores, centers) = (built(&[Kind::TownHall, Kind::Storehouse, Kind::Warehouse]), built(&[Kind::Logistics]));
+        let (stores, centers) = (built(&[Kind::TownHall, Kind::Warehouse]), built(&[Kind::Logistics]));
         let pop = self.pop as u32;
         [
             (Cargo::Barrels, self.barrels, (pop / BARREL_PEOPLE).min(stores * BARRELS_COUNTED) + breweries * 4),

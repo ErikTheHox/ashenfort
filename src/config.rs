@@ -1319,8 +1319,7 @@ pub const GOODS: usize = 41;
 pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
-/// CART_SLOTS); a small barn a STOREHOUSE_SHARE of that (the owner,
-/// 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
+/// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
 /// stone, ... - all at once, 5,066 in all; and 2026-11-22: only food, "to
 /// make it distinct from the yard" - until then every good).
 pub const BARN_HOLDS: u32 = 1000;
@@ -1328,26 +1327,24 @@ pub const BARN_HOLDS: u32 = 1000;
 /// whatever it keeps: anything a barn does not (`yard_takes`) - carts
 /// aside, in CART_SLOTS of their own (the owner, 2026-11-21: until then each good
 /// had room of its own in squares of space, a log 4, coal 2, a cart 20 - and
-/// the yard's capacity read 15,320). A small yard holds its share by squares.
+/// the yard's capacity read 15,320).
 pub const YARD_HOLDS: u32 = 600;
 /// The carts a yard or a barn keeps besides, outside its total (hand carts,
 /// horse carts): the loose hand carts any hauler fetching there takes, and
-/// newcomers' wagons. A storage yard, a small yard, a barn, a small barn.
-pub const CART_SLOTS: [(u32, u32); 4] = [(2, 1), (1, 0), (4, 2), (2, 1)];
+/// newcomers' wagons. A storage yard, a barn, the trader's yard. (The small
+/// yard and small barn were taken out on 2026-11-22, the owner: not worth
+/// having.)
+pub const CART_SLOTS: [(u32, u32); 3] = [(2, 1), (4, 2), (1, 0)];
 /// Its squares, for the eye: wood, stone, coal and ore in whole squares of
 /// their own, everything else in crates in the squares left
 /// (`render::world`), YARD_HOLDS / YARD_SQUARES to a square.
 pub const YARD_SQUARES: usize = 6;
-/// A small yard, for a mine or a workplace far out: two squares.
-pub const SMALL_YARD_SQUARES: usize = 2;
-/// A mine with no store within MINE_YARD_REACH gets a small yard beside it.
-pub const MINE_YARD_REACH: f32 = 90.0;
+/// The trader's yard in its camp: two squares.
+pub const TRADER_YARD_SQUARES: usize = 2;
 /// A workplace this far beyond the town, with no home within REMOTE_HOME_NEAR,
 /// gets a house built beside it for its people.
 pub const REMOTE_HOME: f32 = 200.0;
 pub const REMOTE_HOME_NEAR: f32 = 120.0;
-/// A small barn holds a third of what a barn does (rounded up).
-pub const STOREHOUSE_SHARE: u32 = 3;
 /// A hand cart or a horse cart.
 pub const fn is_cart(cargo: usize) -> bool {
     cargo == crate::sim::npc::Cargo::Carts as usize || cargo == crate::sim::npc::Cargo::HorseCarts as usize
