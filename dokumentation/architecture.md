@@ -644,7 +644,7 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   go - a charcoal burner is founded if no mine can be), and the smiths whose arms are under half
   their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
   villagers with a home for its places and wood (and stone) for it, with the usual founders
-  (`found_lodge`, `found_mine`, `found_at` the iron mines, `found_in_town` the rest).
+  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest).
 - **Nearer hands:** `Game::nearer_hands`, right after `new_day` at midnight: per trade (not the
   hall's watch, not a market's stall), every pair of workers at different workplaces is checked
   and swapped when both walks shrink by `SWAP_GAIN` and each workplace's field reaches the other's
@@ -793,7 +793,15 @@ farmhouses beyond do not count). A market stall is only marked out where its pai
 it (`stall_beside_at`). Buildings out where their
 work is (lodges, mines, farms, docks, the graveyard, yards and small barns by far-off work, the
 smelter by its iron mine) and those among the houses (markets, taverns, wells) are placed as
-before.
+before. The workshops that work iron (`works_iron`: smithy, weaponsmith, arrowsmith, since
+2026-11-22) are an exception in `found_in_town`: while there is a smelter, built or a site, they
+are tried about the smelters, 48-120 px out, `PULL_KIN` points off a pixel from the nearest; and
+they are left out of the industry the rest is pulled toward, so a smithy out by a far smelter
+never draws the carpenter's after it. `Game::found_smelter` pairs each built iron mine with the
+nearest built coal mine within `SMELTER_COAL_NEAR` not over water from it (`over_water`; a lone
+iron mine is its own pair), tries spots 40-100 px from each iron mine and each pair's midpoint,
+and takes off `PULL_KIN` points a pixel from the further mine of the nearest pair - so midway
+between a pair, else as near the lone mine as there is room.
 
 ## Loose stones
 

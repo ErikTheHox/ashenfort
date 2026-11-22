@@ -224,7 +224,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 249 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 250 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -445,6 +445,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 210. The villagers found a fire brigade among houses out of every brigade's reach, every one of them within its reach, and no second one after.
 211. Nobody works in a burning building: a mine's crew leaves it when it catches fire, and nothing is dug while it burns.
 212. The start message closes on its green OK; the town plan's X closes only the plan, the town hall card's X closes the card; the card dragged by its frame moves with its X (`tests/menus.rs`).
+213. A smelter goes midway between an iron mine and a coal mine 240 px from it, and beside the iron mine when the coal mine is 400 px off; a smithy, weaponsmith and arrowsmith each within 120 px of the smelter, not in the town (`a_smelter_goes_between_its_mines_and_the_smiths_beside_it`).
 
 ## Measured performance
 
