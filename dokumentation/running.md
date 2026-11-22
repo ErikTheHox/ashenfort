@@ -224,7 +224,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 233 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 237 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -419,7 +419,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 184. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 185. A carpenter's order is made one of each ordered good in turn, each order counting down, and then it goes back to what the town wants (`a_carpenter_makes_its_order_then_goes_back_to_the_town`).
 186. The goods table's production and consumption are what came in and was used a day over the last four days, the arrows the latest two against the two before (`Game::flow_per_day`).
-187. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the pen and no piece in it (`a_camp_is_never_in_an_animal_pen`).
+187. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the farm's ground and no piece in its pen or lane (`a_camp_is_never_in_an_animal_pen`).
 188. An inn serves the houses within a 20 second walk of it, not those beyond; their drinkers go to it of an evening - an alehouse, with 4 beds and half a tavern's seats (`an_inn_serves_the_houses_a_walk_away`).
 189. A weaponsmith's and an arrowsmith's make their orders, though the garrisons want nothing: spears, a shield and bows ordered are made; a barrel cannot be ordered there.
 190. A trading post off the trader's road, no straight drive to its gate, is still its ground: it drives into town and on to the gate, camps in the ring and leaves again (`a_trader_drives_through_town_to_a_post_off_its_road`).
@@ -432,6 +432,13 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 197. A disbanded company hands in all its gear: shields and mail into its garrison, spears it has no room for to an armory; with no armory, into the garrison over its room.
 198. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`FD_VIEW=1` as in play, `FD_ONLY=16,32` a few switches alone, `FD_SIZE=8192 FD_HOUSES=6000` a town of 30,000).
 199. Free hands pave the busiest path with the day's road stone: a worn path by the hall is paved, no more stone taken than the day's budget, a stone to 4 pixels, walked at twice the pace; at 0 a day no more is paved, and the budget goes no higher than 50.
+<<<<<<< HEAD
+200. A barn keeps food and its makings and nothing else, a yard whatever a barn does not, the hall a little of all a barn does: every good has a place and none fits in both a barn and a yard (`a_barn_keeps_food_and_a_yard_the_rest`).
+201. Horse carts are the haulers': the jobless carrying hay on from a hauler's center with fed horses and horse carts take a hand cart, never a horse cart (`only_haulers_take_horse_carts`).
+202. Far from any store, a forager gets a small barn beside it and a tannery a small yard (`far_food_gets_a_small_barn_and_a_far_workshop_a_small_yard`).
+=======
+200. An animal farm's pen and the lane to its gate are kept from the day the site is marked out (a well refused in either), no pen goes on another's (a sheep farm back to back refused till the pens are apart), and two sheep farms as close side by side as they may stand both have their shepherds walk the whole round within a day (`a_pen_is_kept_from_the_start_and_neighbours_walk_their_round`).
+>>>>>>> origin/main
 
 ## Measured performance
 

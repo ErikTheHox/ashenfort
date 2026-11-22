@@ -316,8 +316,15 @@ some, else coats (2 leather, 1 wool as an `extras` lining brought by `supplies`)
 `COAT_DAYS`); the nightly cold takes `COAT_WARMTH` off for one in a coat.
 
 The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when
-placed). Its shepherds clear the pen (`yard_clear`, `tree_in_gin`, `SHEEP_PEN`) and then walk
-`SHEEP_SPOTS` (`shepherd`). `Game::tend_flocks` (daily, at farms with a shepherd and the pen
+placed). Its shepherds clear the pen (`yard_clear`, `tree_in_gin`, `SHEEP_PEN_BOX`) and then walk
+`SHEEP_SPOTS` (`shepherd`). A sheep, pig or horse farm's pen is a `PenBox` (since 2026-11-22; a
+circle before) in the farm's own terms: across `u`, from its far end to its near side against the
+buildings' backs along `v`, the far corners rounded `PEN_CORNER` (`PenBox::holds`, plain
+arithmetic), the gate in the low-u side between `gate`, and the lane beside it (`PenBox::lane`,
+`PEN_LANE` wide, up to `lane_to` before the door). `PenBox::fence` stamps it with the yard things;
+`Pose::pen_box`, `pen_spot` (where the renderer puts the animals), `pen_gap` (how far a point is
+from the farm, its pen and lane as one box), `pen_grass` and `tree_in_gin` read it. The pen and
+the lane are kept ground (`Pose::owns`, `keeps_ground`) from the day the site is marked out. `Game::tend_flocks` (daily, at farms with a shepherd and the pen
 clear) adds a lamb for every three head in spring up to `FLOCK_SIZE`; from the first day of
 summer shears `WOOL_PER_HEAD` a head into `stored` as room allows, `made[0]` (reset each spring)
 counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and hides into
@@ -461,9 +468,9 @@ hold the tents with the hollows, `hive_gaps`), a ring of tents round each facing
 or cos), a tent in each hollow amid three rings first, looking out between two, and the rest
 shared evenly over the rings, and
 lays a horse pen (`Kind::HorsePen`) beside the kitchen tent for every `PEN_HORSES` riders, and
-checks each footprint (`can_place`, no old road, no overlap) and refuses one whose ring meets an
-animal farm's pen (`Pose::pen`: a horse, sheep or pig farm's, built or a site) or with a piece
-inside one; the fewest tree pixels round it,
+checks each footprint (`can_place`, no old road, no overlap, none on kept ground - an animal
+farm's pen is) and refuses one whose ring comes within an animal farm's ground (`Pose::pen_gap`:
+a horse, sheep or pig farm, its pen and lane, built or a site); the fewest tree pixels round it,
 then the nearest, wins. The pieces (`Pitch`) are not buildings till pitched. A company grown past its camp's tents
 strikes it in the evening (`plan_camps`) and plans a bigger one. The wood pile keeps
 `CARRY_MAX`: haulers do not bring less than a load to a store with less room. In `war.rs` `fight`
@@ -704,7 +711,7 @@ the spot `n.work` points at - one round per batch, never quicker than `WORK_ROUN
 drifts there at 0.6 px a tick - and when the straight walk there is blocked (`World::clear_line`:
 open ground or a work floor, no fence, no squeezing between two pixels touching at a corner),
 `Pose::way_to` picks the next point: along the pose's route (`Pose::route`, a corridor of points
-round the building - to a floor beside it, or a horse farm's pen gate) toward the end nearest the
+round the building - to a floor beside it, or down the lane to an animal farm's pen gate) toward the end nearest the
 target, of its points in sight the one furthest that way; else the latest earlier spot of the
 round in sight; the second worker (`Npc::rank` 1) is half a round behind and at
 the anvil takes the striker's place. The walking is for the eye: the work counts every tick
@@ -843,7 +850,8 @@ tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. The s
 table made of `store_room_plain`, the rules, the first time a kind is asked after.
 
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
-to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, the hall
+to its `Building::room` of each: its kind's `Kind::store_room` (a barn what `config::barn_takes` lists - food and its makings,
+hay and barrels; a yard whatever a barn does not, `yard_takes`; the hall
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
 yard's or barn's room depends on what it already holds (since 2026-11-21): `Kind::holds` is its
 total - `YARD_HOLDS`, a small yard by its squares, `BARN_HOLDS`, a small barn a third - one to an
@@ -1049,7 +1057,10 @@ Its ring (`Pose::post_ring`, `POST_RING`, room for the largest caravan) is its o
 (`Pose::owns` out to `POST_FENCE`), fenced by yard things (`Pose::yard`: `C_FENCE`, which
 walkers and `clear_line` do not cross) all round but the wagon gate (`POST_GATE` either side of
 the far side's middle) and beside the shed, where people on foot go in. `Pose::reach_all` is its
-reach to the far side of the fence, for `rebuild_nav_around` and `can_place`. On `finish` the trees
+reach to the far side of the fence (an animal farm's or a graveyard's to its pen's), for
+`rebuild_nav_around` and `can_place`. `can_place` refuses any footprint on another's kept
+ground (`owns`; only the trader's own tents and fire go up in a post's ring), and a keeper whose
+own ground is built on or on another's kept ground (since 2026-11-22: no pen on a pen). On `finish` the trees
 left in the ring are felled and `pitch_post_camp` sets the trader's fire and two tents in it for good
 (`trader::camp_poses`, where `pitch_trader_camp` would pitch them, so a caravan pitches no more;
 it lights the fire, and `break_trader_camp` lets it go out). `post_ground` takes the ring first if a
