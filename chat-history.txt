@@ -2985,6 +2985,12 @@ type out a command that i can put into another claude agent so he can continue
 2026-11-22 17:56 UTC
 Why does the barn store resources, it should only store food to make it distinct from the yard storage. Fishers dont need to have a horse driven cart
 
+2026-11-22 18:47 UTC
+The wall construction once a wall been picked, make a square around the cursor so the player now that he can build walls. he then clicks or drag to place the first sequnce. when a wall been placed an wall will be drawn to the cursor, indicating he clan continue clicking to generate more walls, he can drag the small squares to move and bend like now. Towers should be placedable on the wall, right now there is a snap feature but it is imposible to place a tower on a wall, before it is constructed.
+
+2026-11-22 18:48 UTC
+Also make Balista the same tower structure as a the arrow tower
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -3437,3 +3443,4 @@ lets start with 5 stones instead per day. Preferably we should not pave lightly 
 2026-11-22 18:33 UTC  PR #321: A barn keeps only food and its makings, a yard the rest; horse carts are the haulers' alone; far workshops get a small yard
 2026-11-22 18:39 UTC  PR #322: Stone roads: 5 stone a day to start; only the busiest paths paved
 2026-11-22 18:46 UTC  PR #325: Alehouses go where the houses are thickest, at least 6 near, never within 200 px of another inn
+2026-11-22 19:07 UTC  PR #327: Walls drawn out length after length and built at once; towers and ballistas onto a wall not yet built; a ballista on a tower's structure
