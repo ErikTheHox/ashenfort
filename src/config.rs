@@ -892,6 +892,9 @@ pub const LEVY_TICKS: u64 = 120;
 pub const HIRE_STEP: u8 = 5;
 pub const HIRE_SIZE: u8 = 10;
 pub const GARRISON_KIT: u32 = 20;
+/// A soldier goes for better kit to a store whose door is within KIT_REACH
+/// of where they stand (`Game::better_kits`): as far as a workplace's store.
+pub const KIT_REACH: f32 = STORE_REACH;
 pub const GARRISON_FOOD: u32 = 40;
 /// The dead come from the east the first RAIDS_EAST times, then from the
 /// south or the north until RAIDS_SIDES, then from any side.
