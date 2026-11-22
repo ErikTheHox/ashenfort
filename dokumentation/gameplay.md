@@ -416,7 +416,7 @@ the town may have open. In order of urgency:
 | Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
 | A good's stores nine tenths full, or a load of it waiting at its maker with no room for it (since 2026-11-20) | The store that holds the most of it - a storage yard (stone, coal, ore) or a barn (wood, food, the rest) - beside its makers, else in town; one of a kind at a time |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
-| 100 people, and 6 lived-in houses with no tavern or alehouse within a 20 s walk (since 2026-11-21) | An alehouse 30-90 px from one of those houses; one site at a time |
+| 100 people, and 6 lived-in houses with no tavern or alehouse within a 20 s walk (since 2026-11-21) | An alehouse where those houses stand thickest (since 2026-11-22, the owner's): of spots 30-90 px from one of them, the one with the most within 100 px, at least 6 within 150 px (so never by a lone few), the most worn ground breaking ties; never within 200 px of another tavern or alehouse, built or a site; one site at a time |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
 | 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No iron mine until a coal mine is marked, by the villagers or the player (since 2026-11-20) - for the plan's iron too |

@@ -265,10 +265,9 @@ impl Game {
         if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (48.0, 120.0)) {
             return;
         }
-        // An alehouse among the houses with no inn within a walk, once there
-        // are ALEHOUSE_HOUSES of them in a town of ALEHOUSE_PEOPLE.
-        let dry: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.needs & super::content::TAVERN_BIT == 0).map(at).collect();
-        if afford(Kind::Alehouse) && pop >= ALEHOUSE_PEOPLE && dry.len() >= ALEHOUSE_HOUSES && self.found_at(Kind::Alehouse, &dry, (30.0, 90.0)) {
+        // An alehouse among the houses with no inn within a walk, in a town
+        // of ALEHOUSE_PEOPLE.
+        if afford(Kind::Alehouse) && pop >= ALEHOUSE_PEOPLE && self.found_alehouse() {
             return;
         }
         // A market for every so many people, in a neighbourhood that has none.
@@ -512,7 +511,34 @@ impl Game {
         !anchors.is_empty() && self.found_scored(kind, anchors, reach, &pull)
     }
 
-    /// `found_at`, with `pull` added to how busy a place is.
+    /// An alehouse where the lived-in houses with no inn within a walk
+    /// stand thickest - the most of them within ALEHOUSE_GATHER, and
+    /// ALEHOUSE_HOUSES at least within ALEHOUSE_NEAR - and never within
+    /// ALEHOUSE_SPACING of another tavern or alehouse, built or a site (the
+    /// owner, 2026-11-22; before, beside any such house, where the ground
+    /// was most worn). False if nowhere fits.
+    pub fn found_alehouse(&mut self) -> bool {
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let dry: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.needs & super::content::TAVERN_BIT == 0).map(at).collect();
+        if dry.len() < ALEHOUSE_HOUSES {
+            return false;
+        }
+        let inns: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_inn()).map(at).collect();
+        let within = |pts: &[(f32, f32)], x: f32, y: f32, r: f32| pts.iter().filter(|p| (p.0 - x).powi(2) + (p.1 - y).powi(2) < r * r).count();
+        // (A house's worth outweighs any path's wear: the wear decides only
+        // between spots as thick with houses.)
+        let pull = |x: f32, y: f32| {
+            if within(&inns, x, y, ALEHOUSE_SPACING) > 0 || within(&dry, x, y, ALEHOUSE_NEAR) < ALEHOUSE_HOUSES {
+                f32::NEG_INFINITY
+            } else {
+                within(&dry, x, y, ALEHOUSE_GATHER) as f32 * 100_000.0
+            }
+        };
+        self.found_scored(Kind::Alehouse, &dry, (30.0, 90.0), &pull)
+    }
+
+    /// `found_at`, with `pull` added to how busy a place is (a spot it puts
+    /// at minus infinity is not taken).
     fn found_scored(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32), pull: &dyn Fn(f32, f32) -> f32) -> bool {
         let mut best: Option<(f32, Pose)> = None;
         for _ in 0..48.min(anchors.len() * 48) {
@@ -546,7 +572,11 @@ impl Game {
             if kind == Kind::Market && ![1.0, -1.0].iter().any(|&side| self.free_ground(&stall_beside_at(&pose, side))) {
                 continue;
             }
+            // (A spot the pull rules out is no choice at all.)
             let worth = busy as f32 + pull(pose.x, pose.y);
+            if worth == f32::NEG_INFINITY {
+                continue;
+            }
             if best.as_ref().is_none_or(|(most, _)| worth > *most) {
                 best = Some((worth, pose));
             }

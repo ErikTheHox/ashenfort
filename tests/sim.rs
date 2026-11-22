@@ -1852,6 +1852,45 @@ fn a_sheep_farm_keeps_a_flock_for_wool() {
     assert!(game.yarn > 0, "yarn spun from wool, carried in");
 }
 
+/// Villagers found an alehouse where the lived-in houses with no inn stand
+/// thickest - never by a lone few - and never within ALEHOUSE_SPACING of
+/// another inn, even one whose houses do not yet count as served (the
+/// owner, 2026-11-22: they went up 86 px apart, and by two houses far out).
+#[test]
+fn an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns() {
+    // Two rows of four houses about `at`, or a row of three; all lived in.
+    let town = |clusters: &[((f32, f32), usize)]| {
+        let mut game = bare_game(47);
+        // (An alehouse needs a brewery standing: not the point here.)
+        game.locks_off = true;
+        game.place_built(pose(Kind::TownHall, 256.0, 470.0, 0.0, -1.0)).unwrap();
+        for &((x, y), n) in clusters {
+            for k in 0..n {
+                let h = game.place_built(pose(Kind::House, x - 45.0 + (k % 4) as f32 * 30.0, y - 20.0 + (k / 4) as f32 * 40.0, 0.0, 1.0)).unwrap();
+                game.buildings[h as usize].as_mut().unwrap().residents = 2;
+            }
+        }
+        // (The ground the villagers can reach, worked out.)
+        run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+        game
+    };
+    let inns = |game: &Game| game.buildings.iter().flatten().filter(|b| b.kind().is_inn()).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let (thick, few) = ((125.0, 110.0), (410.0, 300.0));
+    let mut game = town(&[(thick, 8), (few, 3)]);
+    assert!(game.found_alehouse(), "an alehouse founded");
+    let ale = inns(&game)[0];
+    assert!((ale.0 - thick.0).hypot(ale.1 - thick.1) < ALEHOUSE_GATHER, "among the eight houses, not the three: {ale:?}");
+    // Another inn among the first houses (a site: theirs not yet served).
+    let other = (395.0, 340.0);
+    let mut game = town(&[(thick, 8), (other, 8)]);
+    game.place(pose(Kind::Alehouse, thick.0, thick.1 + 50.0, 0.0, 1.0)).unwrap();
+    assert!(game.found_alehouse(), "an alehouse founded");
+    let all = inns(&game);
+    let ale = all.iter().find(|p| (p.0 - thick.0).hypot(p.1 - thick.1 - 50.0) > 1.0).copied().unwrap();
+    assert!((ale.0 - other.0).hypot(ale.1 - other.1) < ALEHOUSE_GATHER, "by the houses with no inn near: {ale:?}");
+    assert!(all.iter().all(|p| *p == ale || (p.0 - ale.0).hypot(p.1 - ale.1) >= ALEHOUSE_SPACING), "away from the other inn");
+}
+
 /// A shepherd walks the whole round - the hay rack at the pen's gate, a
 /// sheep out in the pen, the trough before the shed - at a sheep farm and a
 /// pig farm turned every which way. (Before 2026-11-21 they stood at the
