@@ -392,6 +392,13 @@ pub const ALEHOUSE_BEDS: u8 = 4;
 /// is ALEHOUSE_PEOPLE.
 pub const ALEHOUSE_HOUSES: usize = 6;
 pub const ALEHOUSE_PEOPLE: usize = 100;
+/// Where the houses with no inn stand thickest (the owner, 2026-11-22): the
+/// spot with the most of them within ALEHOUSE_GATHER px, ALEHOUSE_HOUSES of
+/// them at least within ALEHOUSE_NEAR; never within ALEHOUSE_SPACING px of
+/// another tavern or alehouse, built or a site.
+pub const ALEHOUSE_GATHER: f32 = 100.0;
+pub const ALEHOUSE_NEAR: f32 = 150.0;
+pub const ALEHOUSE_SPACING: f32 = 200.0;
 /// How far (cells) an inn's flow field reaches: room for a walk of
 /// TAVERN_WALK_SECS along the roads.
 pub const INN_RADIUS: usize = 240;

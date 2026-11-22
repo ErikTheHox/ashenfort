@@ -780,7 +780,13 @@ sites are tried about its own kind (industry: the industry; storage: the industr
 farms, houses and food trades), each scored by `found_scored` as `found_at` scores them - the
 busiest ground, tight against a neighbour for workshops - less `PULL_TOWN` points a pixel from
 the town hall and `PULL_KIN` a pixel from the nearest of its kind (both counted to `PULL_FAR`):
-soft pulls, so a very busy path can still win. The first industry is looked for on the way out
+soft pulls, so a very busy path can still win. A pull of minus infinity rules a spot out.
+`Game::found_alehouse` (since 2026-11-22) scores its spots, 30-90 px from the lived-in houses
+whose `needs` lack `TAVERN_BIT`, by how many of those houses stand within `ALEHOUSE_GATHER`
+(100,000 points each, so the houses outweigh any wear), and rules out a spot with fewer than
+`ALEHOUSE_HOUSES` of them within `ALEHOUSE_NEAR` or any inn, built or a site, within
+`ALEHOUSE_SPACING` (the houses' inn flags are reckoned once a day, so a new inn's houses still
+look unserved for a while: the spacing keeps the next alehouse off them). The first industry is looked for on the way out
 from the hall toward the middle of the foresters, kilns and mines, 48 px past the last house on
 that line (walked in 16 px steps; a 96 px gap with no house within 40 px ends the houses, so
 farmhouses beyond do not count). A market stall is only marked out where its pair fits beside
