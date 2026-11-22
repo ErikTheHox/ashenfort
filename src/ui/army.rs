@@ -363,6 +363,46 @@ impl Session {
         p.line(&mut y, c.name(), INK);
         p.line(&mut y, format!("{} OF {}{}", c.members.len(), c.size, if c.filling { " - HIRING" } else { "" }), DIM);
         p.line(&mut y, company_state(c), DIM);
+        // What its soldiers carry between them (the owner, 2026-11-22): the
+        // kit (a raider's sword once issued), armour, the arrows in their
+        // quivers - iron-headed and wooden - and their horses.
+        let mut gear: Vec<(Cargo, u32)> = Vec::new();
+        let mut add = |cargo: Cargo, n: u32| match gear.iter_mut().find(|(c, _)| *c == cargo) {
+            Some((_, have)) => *have += n,
+            None if n > 0 => gear.push((cargo, n)),
+            None => {}
+        };
+        let mut horses = 0;
+        for s in self.game.soldiers.iter().filter(|s| c.members.contains(&s.id)) {
+            for &(cargo, n) in kit(s.arm) {
+                if cargo != Cargo::Swords || s.arm != crate::sim::war::Arm::Raider || s.sword {
+                    add(cargo, n);
+                }
+            }
+            match s.armour {
+                1 => add(Cargo::LeatherArmour, 1),
+                2 => add(Cargo::Mail, 1),
+                _ => {}
+            }
+            add(Cargo::Arrows, s.iron_arrows as u32);
+            add(Cargo::WoodArrows, s.arrows.saturating_sub(s.iron_arrows) as u32);
+            horses += s.arm.mounted() as u32;
+        }
+        if !gear.is_empty() {
+            y += 2;
+            p.line(&mut y, format!("EQUIPMENT{}", if horses > 0 { format!(" - {horses} HORSES") } else { String::new() }), DIM);
+            let mut x = PANEL_PAD;
+            for (cargo, n) in gear {
+                let figure = n.to_string();
+                let w = art::ICON + 2 + text_width(&figure) + 8;
+                if x > PANEL_PAD && x + w > PANEL_PAD + p.inner() {
+                    (x, y) = (PANEL_PAD, y + art::ICON + 2);
+                }
+                p.put(x, y, w, art::ICON, figure, INK, None, Look::Icon(cargo));
+                x += w;
+            }
+            y += art::ICON + 2;
+        }
         y += 3;
         let under = |o: Order| c.formed && c.out && c.order == o;
         let orders = [Order::Hold, Order::Guard, Order::Attack].map(|o| (o.name().to_string(), w, ArmyAct::Order(c.id, o), under(o)));

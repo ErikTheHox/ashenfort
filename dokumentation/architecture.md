@@ -1703,7 +1703,8 @@ pickup, an urgent or plain haul). Neither is saved: a loaded game fills them in 
 choice. `Game::explain(npc)` puts them into lines - interruptions (fleeing, the bucket line,
 talk, a break, no way found) by their state, a trade's own work by state and job, the rest by the
 reason, with names and figures from the game; `idle_why` lists why a free hand has nothing to
-do. The UI's watched villager (`Session::watched`, any villager clicked) shows them as a note.
+do. The UI's watched villager (`Session::watched`, any villager clicked) shows them as a note,
+titled by `Game::who` (`Kind::worker` for a trade), with their load drawn from `Npc::carry`.
 
 ## Free hands and full stores (2026-11-20)
 

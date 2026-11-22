@@ -106,27 +106,19 @@ use super::Game;
 use crate::config::*;
 
 impl Game {
-    /// What a villager is doing and why, in lines for their note: who they
-    /// are, what they do, why, what they carry and between where, their cart
-    /// and why they have it, their home and work.
+    /// What a villager is doing and why, in lines for their note under its
+    /// title (`Game::who`): what they do, why, where they go on to, their
+    /// cart and why they have it, what they wear. (Their home and their next
+    /// stop were dropped from it on 2026-11-22, the owner's; what they carry
+    /// is drawn with its icon, `Npc::carry`.)
     pub fn explain(&self, n: &Npc) -> Vec<String> {
         let day = self.clock.day();
         let place = |i: u16| self.kind_of(i).map_or("NOWHERE".to_string(), |k| format!("THE {}", k.name()));
         let job = self.kind_of(n.job);
-        let mut lines = vec![self.who(n, job)];
         let (doing, why) = self.doing_and_why(n, job);
-        lines.push(format!("DOING: {doing}"));
+        let mut lines = vec![format!("DOING: {doing}")];
         for (k, w) in why.into_iter().enumerate() {
             lines.push(if k == 0 { format!("WHY: {w}") } else { format!("     {w}") });
-        }
-        if n.carry > 0 {
-            lines.push(format!("CARRYING {} {}", n.carry, n.cargo.name()));
-        }
-        // Walking somewhere: the next stop on the way (by the hall, when no
-        // straighter way is known).
-        if n.dest != NONE && matches!(n.state, State::ToWork | State::ToStore | State::ToFetch | State::ToBuild | State::ToHome | State::ToLoiter | State::Flee) {
-            let from = if n.from != NONE && n.from != n.dest { format!(" - FROM {}", place(n.from)) } else { String::new() };
-            lines.push(format!("NEXT STOP: {}{from}", place(n.dest)));
         }
         if n.drop != NONE && n.drop != n.dest {
             lines.push(format!("THEN ON TO {}", place(n.drop)));
@@ -134,29 +126,35 @@ impl Game {
         if n.cart > 0 {
             lines.push(self.cart_why(n));
         }
-        let home = if n.home != NONE { place(n.home) } else if n.tent != NONE { "A TENT".to_string() } else { "NONE - HOMELESS".to_string() };
-        let work = job.map_or("NONE".to_string(), |k| k.name().to_string());
-        lines.push(format!("HOME: {home} - WORK: {work}"));
+        // What they have with them: their cart, and what they wear.
+        let mut kit = Vec::new();
+        if n.cart > 0 {
+            kit.push(if n.cart == 2 { "HORSE CART" } else { "HAND CART" });
+        }
+        if n.worn_out > day as i32 {
+            kit.push(if n.coat { "COAT" } else { "CLOTHES" });
+        }
+        if n.adult(day) {
+            lines.push(format!("EQUIPMENT: {}", if kit.is_empty() { "NONE - NOTHING WARM TO WEAR".to_string() } else { kit.join(", ") }));
+        }
         if n.adult(day) && n.hunger > 0 {
             lines.push(format!("HUNGRY {} DAYS", n.hunger));
         }
         lines
     }
 
-    fn who(&self, n: &Npc, job: Option<Kind>) -> String {
-        let day = self.clock.day();
+    /// A villager's title: their trade (`Kind::worker`), or what else they are.
+    pub fn who(&self, n: &Npc) -> String {
         if n.guest {
-            return "A TRAVELLER, PASSING THROUGH".to_string();
+            return "TRAVELLER".to_string();
         }
-        if !n.adult(day) {
-            return "A CHILD".to_string();
+        if !n.adult(self.clock.day()) {
+            return "CHILD".to_string();
         }
-        match job {
-            Some(Kind::Logistics) if n.temp => "A TEMPORARY HAULER - NO OTHER WORK FOR THEM".to_string(),
-            Some(Kind::Logistics) => "A HAULER AT A LOGISTICS CENTER".to_string(),
-            Some(Kind::TownHall) => "A GUARD AT THE TOWN HALL".to_string(),
-            Some(k) => format!("WORKS AT THE {}", k.name()),
-            None => "NO JOB - A FREE HAND".to_string(),
+        match self.kind_of(n.job) {
+            Some(Kind::Logistics) if n.temp => "TEMPORARY HAULER".to_string(),
+            Some(k) => k.worker().to_string(),
+            None => "FREE HAND".to_string(),
         }
     }
 
