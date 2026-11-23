@@ -63,7 +63,9 @@ on the start screen; the headless scenarios use map 1), `--size PIXELS` the map 
 the map takes several seconds to generate and up to about 1.1 GB of memory at that size),
 `--map fjord|highlands|lakes|plains` a kind of map: the first seed from `--seed` (or the new
 one) that makes that kind, `--layout valley|passes|open` how its mountains stand (open land
-unless asked for; *Map layouts* in [gameplay.md](gameplay.md)). The kind and the seed are printed on start (`map: Lake land (seed 1)`).
+unless asked for; *Map layouts* in [gameplay.md](gameplay.md)), `--difficulty
+easy|normal|hard` how hard the dead press (easy unless asked for; *The dead* in
+[military.md](military.md)). The kind and the seed are printed on start (`map: Lake land (seed 1)`).
 
 ### Build output location
 
@@ -165,7 +167,7 @@ goods), and wood, stone, coal and iron; at the right the speed buttons and the d
 
 ## Headless scenarios
 
-`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
+`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT] [--difficulty LEVEL]`
 runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
@@ -373,7 +375,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 138. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, while a skeleton climbs over.
 139. The trader's rarer things, in a deal (no hemp seed: the town has it): two horses led off toward a stable; mercenaries, which every caravan brings - five swordsmen in leather as a company of their own (MERCENARIES, no garrison though the barracks has room), paid at once, at their post before the town hall, putting down four of the dead, unfed and costing nothing a day, and after MERCENARY_DAYS walking off the map (no jumps; gone only at a gate) - and hops seed, which the town lacks to begin with.
 140. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
-141. Raids grow with the town and with every raid, about twice a year on, without end; a day's newcomers are 15.6 and 13% of the town (12 and a tenth before 2026-11-21).
+141. Raids grow with the town and with every raid, about twice a year on, without end - on normal half as many again and on hard twice as many from the first raid, and growing faster; a day's newcomers are 15.6 and 13% of the town (12 and a tenth before 2026-11-21).
 142. Households with a cottage's needs met grow happy day by day; without water and warmth in winter, unhappy; a tavern a short walk away lifts one.
 143. A town of happy households grinds more at its mill than one of unhappy ones, draws more newcomers, and tiled houses pay more taxes.
 144. With no one left alive in a real game the town has fallen: the day kept, no more newcomers, its score its record; the table keeps the ten longest-held towns, longest first.

@@ -7,7 +7,7 @@ use final_defense::sim::building::{Flow, Kind, Pose, NONE};
 use final_defense::sim::land::{owns, Soil};
 use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::nav::build_field;
-use final_defense::sim::{Command, Game, Setup};
+use final_defense::sim::{Command, Difficulty, Game, Setup};
 use final_defense::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
@@ -2675,11 +2675,19 @@ fn raids_and_newcomers_grow_with_the_town() {
     let people = (small.npcs.len() + small.soldiers.len()) as u32;
     let rule = RAID_GROUP + people / RAID_PEOPLE;
     assert_eq!(small.raid_size(1), (rule as f32 * FIRST_RAID).round() as u32, "the first raid, half as big again: {people} people");
-    assert_eq!(small.raid_size(2), (rule as f32 * RAID_GROWTH).round() as u32, "the second by the rule");
+    assert_eq!(small.raid_size(2), (rule as f32 * RAID_GROWTH[0]).round() as u32, "the second by the rule");
     assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
     let year = YEAR_DAYS / RAID_DAYS_LATER;
     assert!(small.raid_size(1 + year) >= rule * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
     assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
+    // Normal and hard: half as many again and twice as many from the first
+    // raid on, and growing faster - a year on, clearly more than that.
+    let (mut normal, mut hard) = (town(20), town(20));
+    (normal.difficulty, hard.difficulty) = (Difficulty::Normal, Difficulty::Hard);
+    assert_eq!(normal.raid_size(1), (rule as f32 * 1.5 * FIRST_RAID).round() as u32, "normal: half as many again");
+    assert_eq!(hard.raid_size(1), (rule as f32 * 2.0 * FIRST_RAID).round() as u32, "hard: twice as many");
+    let (easy, normal, hard) = (small.raid_size(1 + year) as f32, normal.raid_size(1 + year) as f32, hard.raid_size(1 + year) as f32);
+    assert!(normal > easy * 1.5 && hard > normal * 1.4, "a year on: easy {easy}, normal {normal}, hard {hard}");
     // A day's newcomers making up their minds (none set out: neither town
     // has a roof for anyone, so all wait).
     let due = |mut game: Game| {
@@ -4707,7 +4715,7 @@ fn raids_come_from_the_east_first() {
 #[test]
 fn on_a_walled_map_the_dead_come_by_its_ways_in() {
     for layout in [Layout::Valley, Layout::Passes] {
-        let mut game = Game::start(&Setup { layout, size: 2048, seed: 5 });
+        let mut game = Game::start(&Setup { layout, ..Setup::plain(2048, 5) });
         game.autonomy = false;
         game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
         while game.far.is_none() {

@@ -884,7 +884,7 @@ fn list_layout(items: &[(&str, Button)], keys: &[(Key, String)], tabs: &Layout, 
 impl Session {
     /// A new game on open land.
     pub fn new(size: usize, seed: u64) -> Session {
-        Session::start(&Setup { layout: crate::world::Layout::Open, size, seed })
+        Session::start(&Setup::plain(size, seed))
     }
 
     /// A new game as set up.
