@@ -330,6 +330,9 @@ enum Close {
     Welcome,
 }
 
+/// What the start message tells of a valley's town (the owner, 2026-11-23).
+const VALLEY_STORY: [&str; 4] = ["THIS TOWN IS THE LAST DEFENSE OF THE SAFE LAND TO THE WEST", "THE DEAD COME ONLY FROM THE EAST, TO ATTACK THE NATION", "HOLD AT ANY COST", ""];
+
 /// The start message's OK button: its size, and where it stands - centred
 /// at the foot of the message (x, y, w, h).
 const WELCOME_OK: (i32, i32) = (44, 15);
@@ -1028,14 +1031,18 @@ impl Session {
     /// The start message's lines (and whether each is dim).
     fn welcome_lines(&self) -> Vec<(String, bool)> {
         let g = &self.game;
-        vec![
-            ("THE LAST PEOPLE NEED A HOME".to_string(), false),
+        // In the valley, what the town is for (the owner, 2026-11-23): the
+        // dead never come from the west there (`Layout::ways`).
+        let story: &[&str] = if g.world.layout == crate::world::Layout::Valley { &VALLEY_STORY } else { &["THE LAST PEOPLE NEED A HOME"] };
+        let mut lines: Vec<(String, bool)> = story.iter().map(|l| (l.to_string(), false)).collect();
+        lines.extend([
             ("PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
             (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
             (format!("THE DEAD: {}", g.difficulty.name().to_uppercase()), true),
-        ]
+        ]);
+        lines
     }
 
     /// Where the start message stands, in the middle, while it is showing:
