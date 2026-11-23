@@ -596,7 +596,11 @@ impl Game {
             return plan;
         }
         let walled = |x: i32, y: i32| w.inside(x, y) && { let c = w.cover[w.idx(x as usize, y as usize)]; laid(c) || c == M_TRENCH };
-        // The centre line may not cross rock or water between its ends.
+        // The centre line may not cross the mountains between its ends, nor
+        // water - but a wall may cross a river up to WALL_WATER_SPAN wide,
+        // standing in it (the owner, 2026-11-23): its fords, from and to.
+        let mut fords: Vec<(f32, f32)> = Vec::new();
+        let mut wet: Option<f32> = None;
         for p in &samples {
             let (x, y) = (p.x.floor() as i32, p.y.floor() as i32);
             let edge = 32;
@@ -605,7 +609,18 @@ impl Game {
                 break;
             }
             let g = w.ground[w.idx(x as usize, y as usize)];
-            if !passable(g) && p.s > 2.0 && p.s < len - 2.0 {
+            let within = p.s > 2.0 && p.s < len - 2.0;
+            if within && kind.wall_line() && is_water(g) && g != G_SEA {
+                if p.s - *wet.get_or_insert(p.s) > WALL_WATER_SPAN {
+                    plan.error = Some("THE WATER IS TOO WIDE");
+                    break;
+                }
+                continue;
+            }
+            if let Some(from) = wet.take() {
+                fords.push((from, p.s));
+            }
+            if !passable(g) && within {
                 plan.error = Some(if is_water(g) { "CANNOT CROSS WATER" } else { "CANNOT CROSS THE MOUNTAINS" });
                 break;
             }
@@ -623,9 +638,11 @@ impl Game {
                     if let Some(tail) = seal(w, (e.x, e.y), t, wid, &walled) {
                         extend(&mut samples, front, tail, 0.5);
                         ends[k] = End::Ground;
-                    } else if let Some(to) = nearest_wall_of_rock(w, (e.x, e.y), &walled) {
+                    } else if let Some(to) = nearest_wall_of_rock(w, (e.x, e.y), &walled).filter(|to| to.0 * t.0 + to.1 * t.1 > -0.5) {
                         // Heading past it at a slant: a short spur turned
-                        // toward the nearest rock or water within reach.
+                        // toward the nearest rock or water within reach -
+                        // never back along the wall itself (to the river
+                        // it crosses, say).
                         if let Some(tail) = seal(w, (e.x, e.y), to, wid, &walled) {
                             extend_toward(&mut samples, front, to, tail, 0.5);
                             ends[k] = End::Ground;
@@ -668,7 +685,9 @@ impl Game {
             let (g, c) = (w.ground[i], w.cover[i]);
             // (A wall still going up - its trench - is a wall already: a new
             // length joins it there, as it would a finished one.)
-            if !passable(g) || laid(c) || c == M_GATE || c == M_TRENCH {
+            // (In a ford, the river under it too.)
+            let ford = is_water(g) && g != G_SEA && fords.iter().any(|&(a, b)| s >= a - wid && s <= b + wid);
+            if (!passable(g) && !ford) || laid(c) || c == M_GATE || c == M_TRENCH {
                 return;
             }
             if gaps.iter().any(|&g| (s - g).abs() < GATEHOUSE_LEN / 2.0 + 4.0) && kind == Kind::Moat {

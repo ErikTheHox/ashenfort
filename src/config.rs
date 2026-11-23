@@ -1331,6 +1331,9 @@ pub const WALL_SNAP: f32 = 12.0;
 pub const WALL_NODE_SNAP: f32 = 12.0;
 pub const WALL_MIN_LEN: f32 = 24.0;
 pub const WALL_MAX_LEN: f32 = 640.0;
+/// A wall may cross water up to WALL_WATER_SPAN wide - a river, as far as
+/// the longest bridge spans - standing in it; wider water and the sea not.
+pub const WALL_WATER_SPAN: f32 = 60.0;
 pub const WALL_MIN_RADIUS: f32 = 12.0;
 pub const GATEHOUSE_LEN: f32 = 24.0;
 pub const GATEHOUSE_MERGE: f32 = 48.0;
