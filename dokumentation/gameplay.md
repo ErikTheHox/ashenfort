@@ -834,6 +834,20 @@ Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes 
 again: a miller carries a sack of grain from a store to the mill and brings back flour; a baker
 does the same with flour and bread.
 
+Workshops fetch their own (since 2026-11-23, the owner). The mill, bakery, smithy, smelter,
+weaver, tannery, tile kiln, potter, leatherworker, brewery, carpenter's, weaponsmith and
+arrowsmith each keep a day's work of what they work on and of their supplies (for the full crew,
+45% of a day each: a bakery about 108 flour, a smithy 14 iron; never under a load), where one
+load was kept before. When a batch is done with the stock down to half, one of its workers sets
+off for more from the nearest store - with the workshop's own hand cart if it stands there, three
+loads at once - and brings the cart back to stand at the workshop. What they make goes out the
+same way, a cart's worth at a time, and only to a store with room for it: with none, it waits on
+the shelf and the work stops (before, a load with nowhere to go was taken to the hall and what
+did not fit was lost). Each such workshop wants a hand cart from the carpenter's, carried there
+like any supply ("OUT OF CARTS" on its card only once there is a carpenter's); the carpenter's
+makes one for each besides the town's own. Haulers still bring the stock, but only once it is
+down to a quarter, and such a load weighs half in their choice unless the workshop is out.
+
 Tools make farmers, foresters and miners work up to half as fast again. Each farm, forester's
 and mine keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for
 the whole town and one in sixteen vanished from the store each day): up to two for every place

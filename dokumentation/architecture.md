@@ -940,7 +940,13 @@ bench went from 2 ms a tick to 250 ms and back). Every change to a store goes th
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for the village's tools wearing out, which no longer happens there: tools wear where they are used (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
-sites, and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there; it is used
+sites, and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
+the main input, `Game::input_target`, and of the supplies; haulers top them up at a quarter,
+`FILL_HAUL_WEIGHT` in `haul_worth` unless urgent; the crew at half - `running_low` at the end of
+a batch, the `input_short`/`supply_short` checks in `decide` - taking the workshop's own hand
+cart, `take_own_cart`, parked again by `park_mine_cart` as a forester's is, `cart_away` while out;
+a pick-up never takes more than `room_at`; finished goods leave only while `room_somewhere`; the
+carpenter's counts a cart for each such workshop, `carpentry_but`); it is used
 with `Game::take_here` (a store's own stock, or that supply). Goods outside the stores - a
 supply, a market's stalls, a house's pantry, a load in hand - are not in the village's
 totals. Wood felled at a building lies in `Building::felled` until fetched like a mine's output. A

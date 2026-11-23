@@ -1205,6 +1205,10 @@ pub const TOOL_BOOST: f32 = 0.5;
 pub const TOOL_LIFE: u32 = 16;
 pub const TOOLS_PER_JOB: u32 = 2;
 pub const TOOL_HAUL_WEIGHT: f32 = 2.0;
+/// A hauler's load into a workshop that is not out of it weighs this much
+/// of its size: the workshop's own workers fetch for it too (the owner,
+/// 2026-11-23).
+pub const FILL_HAUL_WEIGHT: f32 = 0.5;
 pub const SMITHY_MIN_IRON: u32 = 10;
 pub const PEOPLE_PER_SMITHY: usize = 150;
 pub const COAL_MINE_PEOPLE: usize = 40;

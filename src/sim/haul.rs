@@ -57,16 +57,21 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::FirePit => vec![(Wood, 6)],
         Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
         Kind::Alehouse => vec![(Ale, load)],
-        Kind::Brewery => vec![(Barrels, 4)],
-        // (Coal for the forge once there is iron to forge, so the furnaces
-        // are not left without.)
-        Kind::Weaponsmith if b.goods[Iron as usize] >= 2 => vec![(Iron, 6), (Coal, 3)],
-        Kind::Weaponsmith => vec![(Iron, 6)],
-        Kind::Arrowsmith => vec![(Iron, 6)],
+        Kind::Brewery => vec![(Barrels, b.day_units(1, BREW_TICKS))],
+        // A day's work of each (`Building::day_units`, the owner,
+        // 2026-11-23): a smith's at its hungriest - swords for the
+        // weaponsmith's iron and coal, arrows for the arrowsmith's. (Coal
+        // for the forge once there is iron to forge, so the furnaces are not
+        // left without.)
+        Kind::Weaponsmith if b.goods[Iron as usize] >= 2 => vec![(Iron, b.day_units(2, SWORD_TICKS)), (Coal, b.day_units(1, SWORD_TICKS))],
+        Kind::Weaponsmith => vec![(Iron, b.day_units(2, SWORD_TICKS))],
+        Kind::Arrowsmith => vec![(Iron, b.day_units(1, ARROW_TICKS))],
         // Wool to line its coats.
-        Kind::Leatherworker => vec![(Wool, 4)],
-        Kind::Smelter => vec![(Coal, 6)],
-        Kind::Tannery | Kind::TileKiln | Kind::Potter => vec![(Wood, 3)],
+        Kind::Leatherworker => vec![(Wool, b.day_units(1, COAT_TICKS))],
+        Kind::Smelter => vec![(Coal, b.day_units(SMELT_BATCH as u32, SMELT_TICKS * SMELT_BATCH as u32))],
+        Kind::Tannery => vec![(Wood, b.day_units(1, TAN_TICKS))],
+        Kind::TileKiln => vec![(Wood, b.day_units(1, TILE_TICKS))],
+        Kind::Potter => vec![(Wood, b.day_units(1, POT_TICKS))],
         Kind::Stable => horses(b.horses as u32),
         k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
         Kind::Farm => {
@@ -84,6 +89,11 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     // so there are spares when one wears out.
     if b.kind().uses_tools() {
         v.push((Tools, TOOLS_PER_JOB * b.jobs() as u32));
+    }
+    // A workshop's hand cart, from the carpenter's, while it has none (one
+    // out with a worker is still its own).
+    if b.kind().fetches() && !b.cart_away {
+        v.push((Carts, 1));
     }
     v
 }
@@ -160,7 +170,16 @@ impl Game {
         let pos = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).map_or(at, |b| (b.pose.x, b.pose.y));
         let (f, t) = (pos(h.from), pos(h.to));
         let walk = (f.0 - at.0).hypot(f.1 - at.1) + (t.0 - f.0).hypot(t.1 - f.1);
-        let weight = if h.cargo == Cargo::Tools { TOOL_HAUL_WEIGHT } else { 1.0 };
+        // Tools weigh more; a workshop's stock, which its own workers fetch
+        // too, less until it runs out (the owner, 2026-11-23).
+        let fill = !h.urgent && self.buildings.get(h.to as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.kind().fetches());
+        let weight = if h.cargo == Cargo::Tools {
+            TOOL_HAUL_WEIGHT
+        } else if fill {
+            FILL_HAUL_WEIGHT
+        } else {
+            1.0
+        };
         weight * h.amount.clamp(1, capacity) as f32 / (walk + HAUL_WALK)
     }
 
@@ -464,7 +483,10 @@ impl Game {
             for (c, keep) in supplies(b) {
                 let felled = if c == Cargo::Wood && !b.built { b.felled as u32 } else { 0 };
                 let have = b.goods[c as usize] + felled + coming(i as u16, c);
-                if have >= keep || (have * 2 > keep && !full) {
+                // (A workshop's stock once down to a quarter: from half its
+                // own workers go for it - but tools and its cart as any.)
+                let part = if b.built && b.kind().fetches() && !matches!(c, Cargo::Tools | Cargo::Carts) { 4 } else { 2 };
+                if have >= keep || (have * part > keep && !full) {
                     continue;
                 }
                 let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0;
@@ -472,19 +494,25 @@ impl Game {
                     let loads = (keep - have).div_ceil(load).clamp(1, 3);
                     // (Tools while it has fewer than one a place.)
                     let tools_short = c == Cargo::Tools && b.goods[c as usize] < b.jobs() as u32;
-                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || tools_short || b.goods[c as usize] + felled == 0, amount: (keep - have).min(free(s, sb, c)) });
+                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || tools_short || (b.goods[c as usize] + felled == 0 && c != Cargo::Carts), amount: (keep - have).min(free(s, sb, c)) });
                 }
             }
         }
         for (i, shop) in self.buildings.iter().enumerate() {
             let Some(shop) = shop.as_ref().filter(|b| b.built && b.workers > 0 && !b.kind().is_store()) else { continue };
             let Some((from, _, need, ..)) = self.recipe_of(i as u16).filter(|r| r.2 > 0) else { continue };
-            if shop.input as u32 + coming(i as u16, from) >= load || !self.has_work(i as u16) {
+            // (A day's work of it: `input_target`.)
+            let target = self.input_target(i as u16);
+            let have = shop.input as u32 + coming(i as u16, from);
+            // (Topped up once down to a quarter: from half its own workers
+            // go for it, the owner, 2026-11-23.)
+            if have * 4 >= target || !self.has_work(i as u16) {
                 continue;
             }
             let holds = |&&(s, b): &&(u16, &Building)| free(s, b, from) > 0;
             if let Some(&(s, sb)) = stores.iter().filter(holds).min_by(|a, b| apart(a.1, shop).total_cmp(&apart(b.1, shop))) {
-                hauls.push(Haul { from: s, to: i as u16, cargo: from, loads: 1, urgent: shop.input < need, amount: (load - shop.input as u32).min(free(s, sb, from)) });
+                let loads = (target - have).div_ceil(load).clamp(1, 3);
+                hauls.push(Haul { from: s, to: i as u16, cargo: from, loads: loads as u8, urgent: shop.input < need, amount: (target - have).min(free(s, sb, from)) });
             }
         }
         self.hauls = hauls;
