@@ -4925,7 +4925,8 @@ fn companies_join_and_are_rehired() {
 /// A company standing out at its post pitches a field camp at nightfall;
 /// haulers keep it in food and water, which the soldiers live on - with
 /// none there, nor food at their garrison, they eat and drink from the
-/// town's stores; sent home, the camp is struck.
+/// town's stores; sent home, the camp is struck - its kitchen tent kept for
+/// some days for a company to move into, then taken down.
 #[test]
 fn stationed_soldiers_camp_and_are_supplied() {
     let mut game = Game::with_world(World::blank(1024), 48);
@@ -4976,9 +4977,12 @@ fn stationed_soldiers_camp_and_are_supplied() {
     }
     assert!(game.soldiers.len() == 5 && game.soldiers.iter().all(|s| s.hunger == 0), "nothing at the camp, still fed: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
     game.apply(Command::Home(game.companies[0].id)).unwrap();
-    run(&mut game, DAY_TICKS * CAMP_LEFT_DAYS + 10);
+    run(&mut game, DAY_TICKS);
+    let tents = game.war_camps.iter().any(|k| k.standing());
+    assert!(!tents && camp(&game).is_some(), "sent home, the tents struck; the kitchen tent kept for a company to move into");
+    run(&mut game, DAY_TICKS * (CAMP_ROT_DAYS + CAMP_LEFT_DAYS));
     let standing = game.war_camps.iter().any(|k| k.pieces.iter().any(|p| p.built.is_some()));
-    assert!(camp(&game).is_none() && !standing, "sent home, the camp is struck, its kitchen tent emptied and taken down");
+    assert!(camp(&game).is_none() && !standing, "and once it has rotted, emptied and taken down");
 }
 
 /// With the stand-in for the player on, a village nobody plays raises a
@@ -9684,4 +9688,41 @@ fn made_goods_wait_on_the_shelf_while_no_store_has_room() {
     assert_eq!(game.buildings[smith as usize].as_ref().unwrap().stored, 15, "the swords wait on the shelf");
     assert_eq!(game.stock(Cargo::Swords), full, "none lost or squeezed in");
     assert!(game.npcs.iter().all(|n| n.cargo != Cargo::Swords || n.carry == 0), "nobody carries them about");
+}
+
+/// A company that comes back near a camp it left moves into it again (the
+/// owner, 2026-11-23): the same kitchen tent, what it held still in it, the
+/// tents pitched again where they stood. Left for a camp elsewhere, the old
+/// kitchen tent's goods go to the new camp's.
+#[test]
+fn a_company_moves_back_into_its_old_camp() {
+    let (mut game, c) = posted_company(98, |_| {});
+    to_midnight(&mut game);
+    let centre = game.war_camps[0].centre;
+    let kitchen = game.war_camps[0].built(Kind::FieldCamp).next().expect("a kitchen tent");
+    game.put(kitchen, Cargo::Arrows, CAMP_ARROWS);
+    // Called home, then out to the same post again.
+    game.apply(Command::Home(c)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.camp_of(c).is_none(), "left behind");
+    assert!(game.buildings[kitchen as usize].is_some(), "its kitchen tent still stands");
+    let held = game.buildings[kitchen as usize].as_ref().unwrap().goods[Cargo::Arrows as usize];
+    assert_eq!(held, CAMP_ARROWS, "with what it held");
+    game.apply(Command::Move(c, (900.0, 1024.0))).unwrap();
+    to_midnight(&mut game);
+    let ci = game.camp_of(c).expect("in camp again");
+    assert_eq!(game.war_camps[ci].centre, centre, "the old camp, not a new one");
+    assert_eq!(game.war_camps.len(), 1, "no second camp");
+    assert_eq!(game.war_camps[ci].built(Kind::FieldCamp).next(), Some(kitchen), "the same kitchen tent");
+    assert!(game.war_camps[ci].pitched() && game.war_camps[ci].standing(), "its tents up again");
+    // Off to a post far away: a new camp there, the old one's arrows carried to it.
+    game.apply(Command::Move(c, (900.0, 1500.0))).unwrap();
+    for _ in 0..4 {
+        to_midnight(&mut game);
+    }
+    let ci = game.camp_of(c).expect("a camp at the new post");
+    assert!(game.war_camps[ci].centre != centre, "a new camp");
+    assert_eq!(game.buildings[kitchen as usize].as_ref().map_or(0, |b| b.goods[Cargo::Arrows as usize]), 0, "the old kitchen tent's arrows gone from it");
+    let new = game.war_camps[ci].built(Kind::FieldCamp).next().expect("its kitchen tent");
+    assert!(game.buildings[new as usize].as_ref().unwrap().goods[Cargo::Arrows as usize] > 0, "the arrows carried to the new camp");
 }

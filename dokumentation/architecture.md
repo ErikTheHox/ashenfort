@@ -493,9 +493,15 @@ not drawn). `wakes` brings them out at dawn, on an alarm or when the camp comes 
 `advance` (the only thing that moves a company's anchor), `call_home` and standing down all go
 through `strike_camp`: with tents or fires standing the camp is marked striking and the company
 waits. `keep_camps` lights the fires from the wood pile at night (`set_heat`, so the embers
-glow), and handles camps left behind (`leave_camp`: their stores' policies set to `Empty`, so
-haulers carry the goods off - `haul.rs` empties a camp store to the last unit - and taken
-down when empty or after `CAMP_LEFT_DAYS`). What grows round a camp that stays - its fence,
+glow), and handles camps left behind (`leave_camp`: their stores' policies set to `Keep`, which
+`haul.rs` never sends off for being nearly full; `keep_camps` turns them to `Empty` once
+another company's camp has a kitchen tent or after `CAMP_ROT_DAYS`, and the emptying in
+`plan_hauls` sends a camp store's goods to the nearest pulling camp store first - to the last
+unit - taking the pieces down when empty or after `CAMP_ROT_DAYS + CAMP_LEFT_DAYS`). A left
+camp is remembered while `rot < 1`; `plan_camps` asks `camp_to_reuse` (no company, within
+`CAMP_REACH` of the post, tents enough) before `plan_camp`, and `reuse_camp` gives it to the
+company: unbuilt pieces' `done` cleared to be pitched again, the standing ones' policies back
+to `Auto`, `rot` back to 0. What grows round a camp that stays - its fence,
 watchtowers and clutter - is only drawn: `keep_camps` sets `Camp::fence`, `towers` and `clutter`
 by the days since it was pitched, and once it is left raises `rot` from 0 to 1 over
 `CAMP_ROT_DAYS`; `render::life::war_camp_pass` draws them round `Camp::centre` at `ring` (a gap

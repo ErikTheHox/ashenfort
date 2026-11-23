@@ -376,7 +376,16 @@ impl Game {
                     let takes = |&t: &usize| t != s && stores[t].1.flow[g] == flow && due[t] + load <= stores[t].1.room(g) && (flow == Flow::Pull || out(stores[t].1) < out(sb));
                     (0..stores.len()).filter(takes).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb)))
                 };
-                let Some(t) = nearest(Flow::Pull).or_else(|| nearest(Flow::Keep)) else { continue };
+                // (A camp left behind sends what it held to another camp's
+                // kitchen tent, wood pile or pens first, if one wants it: the
+                // owner, 2026-11-23.)
+                let camp = |k: Kind| matches!(k, Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen);
+                let to_camp = || {
+                    let takes = |&t: &usize| t != s && camp(stores[t].1.kind()) && stores[t].1.flow[g] == Flow::Pull && due[t] + load <= stores[t].1.room(g);
+                    (0..stores.len()).filter(takes).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb)))
+                };
+                let first = if camp(sb.kind()) { to_camp() } else { None };
+                let Some(t) = first.or_else(|| nearest(Flow::Pull)).or_else(|| nearest(Flow::Keep)) else { continue };
                 let loads = (left[s] / load).max(1).min((stores[t].1.room(g) - due[t]) / load).min(HAUL_LOADS);
                 let amount = (loads * load).min(left[s]);
                 left[s] = left[s].saturating_sub(loads * load);
@@ -385,7 +394,10 @@ impl Game {
             }
             for s in 0..stores.len() {
                 let (si, sb) = stores[s];
-                if sb.flow[g] != Flow::Keep || left[s] < load || sb.goods[g] * 10 < sb.room(g) * 9 {
+                // (A camp left behind keeps what it holds, full or not, for a
+                // company to move into.)
+                let camp = matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen);
+                if sb.flow[g] != Flow::Keep || camp || left[s] < load || sb.goods[g] * 10 < sb.room(g) * 9 {
                     continue;
                 }
                 let spare = |&t: &usize| t != s && stores[t].1.flow[g] != Flow::Empty && (due[t] + load) * 10 <= stores[t].1.room(g) * 8;

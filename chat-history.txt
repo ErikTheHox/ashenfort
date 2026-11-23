@@ -3297,6 +3297,11 @@ Now new feature, or rework of one. When we want to auto place buildings. right n
 
 Answers: block shape - "Back to back (Recommended)"; tightness - "1 px wall, 6 px door lane (Recommended)"; angle - "Per block, 2-5 deg (Recommended)"; scope - "All town buildings (Recommended)".
 
+2026-11-23
+Soldiers should try to reuse there war camps even if they leave and reues if the yreturn to a close by camp, or that move abandoned kitechenc and storages for previous camps.
+
+Answers: reuse when - "Old camp within reach (Recommended)"; keep for - "Until its fence rots, 6 days (Recommended)"; old goods - "Carried to the new camp (Recommended)"; tents - "Struck, re-pitched on return (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
