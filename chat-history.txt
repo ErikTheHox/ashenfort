@@ -3395,6 +3395,11 @@ Answers: building sites - "Looping worksite bed (Recommended)"; blade - "Move to
 2026-11-23 18:25 UTC
 Bow sounds i dont know what these are. but a sound of a bow string release instead. falls_2 just remove. mine_2 is strange, mine_1 with the repetive stone hits sounds good. spade_1 is just strange, more dirt sound i think. and add some fire/ fire cracks sounds if a building is burning
 
+2026-11-23 18:50 UTC
+A timer for when the next wave will spawn in the top right, in how many days.
+
+Answers: placement - "Own plaque under the clock (Recommended)"; format - "Days, then hours (Recommended)"; before the first wave - "Count from the start (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
