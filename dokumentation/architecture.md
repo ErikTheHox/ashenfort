@@ -1851,9 +1851,13 @@ shown.
 Building cards (`ui/card.rs`): `Session::card(i, pinned)` builds a `Card` for any building but the
 laid ones and bridges - a store, a house, a site (`site_card`) or any other (`work_card`, from
 `Game::recipe_of`, `Game::held`, `haul::supplies`, `Game::has_work`, `describe` and `details`)
-- each with a title, coloured tags, lines, `Cell`s of good, amount, room and flow, a closing line;
+- each with a title, coloured tags, lines, `Cell`s of good, amount, room and flow;
 `Card::size` and `Card::cell_at` lay it out, `draw_card` draws it in the thin frame (hover) or
-the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's cells send
+the panel (pinned, `Session::pinned`, at the right). Since 2026-11-23 a pinned card has no
+closing line: `Session::card_tip` gives the words for what is under the mouse - a good (as the
+closing line did, with what it makes a day) or a row drawn as a picture (`Row::tip`: the
+recipe, the workers, a capacity bar, an order's good) - and `ui::draw_tip` draws them in a note
+box beside the mouse, kept on the screen (`icon-cards-plan.md`). Clicks on a pinned store's cells send
 `Command::Flow` with the next setting. They replaced the store panel.
 A pinned store's card is one page under `Row::Heading`s (STORAGE, LOGISTICS: its cells, every
 good it has room for); a logistics center's starts with `hauler_rows` (WORK: `Row::Workers` and

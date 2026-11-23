@@ -2632,6 +2632,8 @@ fn ui_shots(game: Game, args: &Args) {
         }
         session.pinned = Some(mill);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop");
+        // Pointed at its recipe: the words the picture leaves out, as a tip.
+        snap(&mut session, Input { mx: 420, my: 100, ..Default::default() }, "card_tip");
         // The most allowed set to one.
         let _ = session.game.apply(crate::sim::Command::Staff(mill, Some(1)));
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop_staff");

@@ -1,8 +1,9 @@
 # Cards and windows: icons instead of text (plan)
 
 Status: plan, 2026-11-23. The owner asked to "check for cards/windows with a lot of text, plan how
-to replace those cards with icons and faster to overview data". Nothing is built yet. The open
-questions are at the end, each with a recommended answer.
+to replace those cards with icons and faster to overview data". The owner's answers are at the
+end; all phases are to be built, a PR each. Built: phase 0 (hover tips on pinned cards, the
+food table's fix).
 
 ## Survey (the `ui` scenario, `main` at e222a7f)
 
@@ -25,18 +26,19 @@ Store cards (town hall, storage yard, garrison storage) are already the target s
 in groups with a figure and a small bar. Hover notes (`House / Grown-ups 1/2 / No food`) and the
 top bar's tables are short and fine.
 
-**Two bugs seen on the way** (fix in phase 0):
-- The food table (`top_food`) draws its footer left of its box: `asts 9 days - spring in 28`,
-  `97 to eat ...`, `lick: Where it is made`.
-- `trade_deal`: an empty plank shows above the trade panel.
+**A bug seen on the way** (fixed in phase 0): the food table (`top_food`) lost the start of its
+last lines (`asts 9 days - spring in 28`, `lick: Where it is made`). It was centred under the
+mouse and the left-hand side buttons were drawn over it; it now stays clear of them. (The
+plank above the trade panel in `trade_deal` is not a bug: it is the "a trader has come" notice,
+under the panel since the panels at the right open below the wave timer.)
 
 ## The rule
 
 **A card shows pictures, figures and bars; the words go in hover tips.** Nothing is lost: every
 icon, pip and bar carries the line it replaces, shown on hover. Red and amber keep their meaning
-(a problem, nearly full). Section headings (`WORK`, `STATISTICS`, `PRODUCTION`, `NEEDS`) go; a thin
-rule separates the parts, and the parts are always in the same order, so the eye learns where to
-look.
+(a problem, nearly full). Section headings (`WORK`, `STATISTICS`, `PRODUCTION`, `NEEDS`) stay,
+as the owner chose, with the rules between the parts; the parts are always in the same order, so
+the eye learns where to look.
 
 ## The pieces (phase 0, shared by all)
 
@@ -57,11 +59,12 @@ look.
      and `X PAST YEAR`.
    - `IconFigures(Vec<(Icon, String, colour, tip)>)`: icon + figure pairs in a row, as the top
      bar's. Used for the town plan's wants, the overview, the war panel's losses.
-3. **Priority as a small flag** in the card's title bar (gold when on, a click toggles), not a
-   full-width bar. The star there already pins the card (`star_at`), so priority needs another
-   mark.
+3. **Priority as the star** in the card's title bar (gold when on, a click toggles), not a
+   full-width bar. A pinned site already has this star for "built first" (`star_at`,
+   `Command::Star`); a workplace's priority ("first, always full") means the same, so it gets
+   the same star (`Command::Prioritise`).
 4. **Small icons drawn in code** (as `art::CHECK` and `CROSS` are): a figure (grown-up, child,
-   hollow), a flag, a sun (yesterday), a planner's ring (the plan wants), a hand (you allow), roof
+   hollow), a sun (yesterday), a planner's ring (the plan wants), a hand (you allow), roof
    tiers (thatch, shingles, tiles), three faces (happy, content, unhappy), a compass arrow, the war
    map's four alert glyphs (taken from `render::war_alerts`), fallen, burnt and smashed. Bigger or
    finer pictures can come from PixelLab later, as the build menu's did.
@@ -71,13 +74,13 @@ look.
 Each phase is one PR with screenshots before and after (the `ui` scenario), and the hover tips
 checked with the mouse placed on each piece.
 
-1. **Workplace cards** (about 30 kinds share the code). New order: title, pin star and priority flag; workers as pips
+1. **Workplace cards** (about 30 kinds share the code). New order: title and priority star; workers as pips
    with - and +; the `Flow` row; the signs strip (only when there is a problem); the `Days` chart;
    the plan's wants as `planner-ring 2/2` and `hand 1`. Orders (carpenter, smiths) keep their rows,
    which are already icon rows, without the heading. Expected: the mill's card goes from about 15
    rows to about 6.
 2. **Construction and house cards, and the hover notes.** Site: a progress ring with the %,
-   builders as pips, materials as icons with bars, the priority flag, `waiting for` as a crossed-out good.
+   builders as pips, materials as icons with bars, the star, `waiting for` as a crossed-out good.
    House: grown-ups and children as pips, the roof tier icon, a face and the figure, wants as
    goods icons in red, problems as signs. The hover note shows the same pip row as its card.
 3. **Town overview.** Six blocks of icons and bars instead of 25 rows:
@@ -119,10 +122,18 @@ small boxes.
 2. **Section headings (`WORK`, `STATISTICS`, `PRODUCTION`, `NEEDS`): drop them?** Recommended:
    drop them, keep thin rules, fixed order.
 3. **Small icons drawn in code, or PixelLab?** Recommended: in code for the 6-10 px glyphs
-   (faces, pips, flag, arrows). They need to be crisp at that size, and PixelLab does poorly
+   (faces, pips, arrows). They need to be crisp at that size, and PixelLab does poorly
    below 16 px. PixelLab only if a glyph reads badly.
 4. **Order: workplace cards first?** Recommended: yes. They are the most opened, and 30 kinds
    share one code path.
 5. **Statistics: keep the table, or move to per-good day charts?** Recommended: day charts (the
    data is there for buildings; per-good town history needs a new daily store record - one
    `[u32; YEAR_DAYS]` per good, small).
+
+## The owner's answers (2026-11-23)
+
+1. Words in hover tips on every icon, pip and bar: **yes**.
+2. Section headings: **kept** (`WORK`, `STATISTICS`, `PRODUCTION`, `NEEDS` stay above the new
+   rows; the rules too).
+3. Small icons: **drawn in code**.
+4. Order: **all phases in one go**, a PR each, merged as they finish.
