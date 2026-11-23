@@ -157,7 +157,7 @@ pub const TRUNK_SLACK: f32 = 32.0;
 pub const TRUNK_OWN: f32 = 160.0;
 /// How often a logistics center's or the hall's horses not fed at dawn are fed, once hay is there.
 pub const LATE_FEED_TICKS: u64 = 150;
-/// Of each weapon (spears, shields, swords, bows) the town always wants at least this many,
+/// Of each weapon (shields, swords, bows) the town always wants at least this many,
 /// garrisons or not: the smiths make them whenever there are fewer.
 pub const ARMS_FLOOR: u32 = 10;
 /// Villagers found a hay cutter while the horses want more hay, and another for every so many horses.
@@ -437,20 +437,20 @@ pub const CARAVAN_CLEAR: f32 = 16.0;
 /// What the trader buys from the town (the town sells), and what it sells to
 /// the town. It pays PRICE for what it buys, and asks PRICE and half again
 /// (at least one more) for what it sells.
-pub const TRADE_SELLS: [crate::sim::npc::Cargo; 16] = {
+pub const TRADE_SELLS: [crate::sim::npc::Cargo; 15] = {
     use crate::sim::npc::Cargo::*;
-    [Swords, Spears, Bows, Shields, LeatherArmour, Mail, Arrows, WoodArrows, Bolts, Clothes, Barrels, Carts, HorseCarts, Tools, Ale, Yarn]
+    [Swords, Bows, Shields, LeatherArmour, Mail, Arrows, WoodArrows, Bolts, Clothes, Barrels, Carts, HorseCarts, Tools, Ale, Yarn]
 };
-pub const TRADE_BUYS: [crate::sim::npc::Cargo; 11] = {
+pub const TRADE_BUYS: [crate::sim::npc::Cargo; 10] = {
     use crate::sim::npc::Cargo::*;
-    [Leather, Iron, Stone, Coal, Swords, Spears, Bows, Shields, Arrows, Mail, Bolts]
+    [Leather, Iron, Stone, Coal, Swords, Bows, Shields, Arrows, Mail, Bolts]
 };
 /// What each pair of its carts brings to sell, in `TRADE_BUYS` order, on
 /// average: each kind comes with its WARE_CHANCE, half to half again as
 /// much - iron armour and bolts more rarely. CARAVAN_SETTLERS a pair come
 /// along with it to settle.
-pub const CARAVAN_WARES: [u32; 11] = [10, 10, 20, 20, 3, 3, 3, 3, 30, 2, 10];
-pub const WARE_CHANCE: [f32; 11] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.3, 0.3];
+pub const CARAVAN_WARES: [u32; 10] = [10, 10, 20, 20, 3, 3, 3, 30, 2, 10];
+pub const WARE_CHANCE: [f32; 10] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.3, 0.3];
 /// The rarer things it may bring (`trader::RARES`: horses, mercenaries, and
 /// seed of hemp, hops and barley): each with RARE_CHANCE; horses and
 /// mercenaries RARE_LOAD a pair, seed one of each; at RARE_PRICE apiece.
@@ -498,7 +498,7 @@ pub const MARKET_SPACING: f32 = 250.0;
 pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8, 1, 3, 3];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8, 1, 3, 3];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -832,12 +832,12 @@ pub const KILN_DAYS: u32 = 4;
 
 // --- Arms ---------------------------------------------------------------------
 /// Every military building is the player's to place: the villagers never
-/// found one. A weaponsmith makes a spear from a unit of wood and one of
-/// iron, a shield from two of wood; an arrowsmith a bow from two of wood, a
+/// found one. A weaponsmith makes a shield from two units of wood (and
+/// swords and iron armour, below); an arrowsmith a bow from two of wood, a
 /// sheaf of ARROW_SHEAF arrows from a unit of wood and one of iron. Each
 /// makes whatever the garrisons are furthest short of: a kit for every place
 /// free in them, up to KIT_STOCK each, and arrows for the bowmen to refill.
-pub const SPEAR_TICKS: u32 = 600;
+/// (No spears since 2026-11-23, the owner's: swordsmen do for the front line.)
 pub const SHIELD_TICKS: u32 = 480;
 pub const BOW_TICKS: u32 = 600;
 pub const ARROW_TICKS: u32 = 480;
@@ -851,12 +851,11 @@ pub const ARROW_SHEAF: u32 = 20;
 /// A weaponsmith also makes iron armour from two units of iron and one of
 /// coal, drawn from the stores; a leatherworker leather armour from two
 /// hides. Soldiers put it on at their garrison - bowmen leather first,
-/// spearmen iron - and fall to LEATHER_WOUNDS or IRON_WOUNDS more blows.
+/// the front line iron - and fall to LEATHER_WOUNDS or IRON_WOUNDS more blows.
 pub const MAIL_TICKS: u32 = 900;
 /// A sword, from two units of iron and one of coal, takes SWORD_TICKS.
-/// Swordsmen stand in the front line with the spearmen: they strike within
-/// SWORD_REACH, for SWORD_HIT blows every SWORD_SWING ticks - closer in than
-/// a spear, but quicker.
+/// Swordsmen are the front line: they strike within SWORD_REACH, for
+/// SWORD_HIT blows every SWORD_SWING ticks.
 pub const SWORD_TICKS: u32 = 900;
 pub const SWORD_REACH: f32 = 5.0;
 pub const SWORD_HIT: u8 = 2;
@@ -870,7 +869,7 @@ pub const LEATHER_WOUNDS: u8 = 1;
 pub const IRON_WOUNDS: u8 = 3;
 pub const KIT_STOCK: u32 = 20;
 /// No armour (mail, leather armour) is made till the stores hold this many
-/// weapons - spears, swords and bows together - unless there are soldiers
+/// weapons - swords and bows together - unless there are soldiers
 /// already and more than one workshop making weapons (since 2026-11-18).
 pub const ARMOUR_AFTER_WEAPONS: u32 = 10;
 /// A garrison houses and recruits up to GARRISON_SIZE soldiers; a bowman
@@ -1007,7 +1006,7 @@ pub const COMPANY_PACE: f32 = 0.8;
 /// 2026-11-21; raiders were held to 10 before). Each rider needs a horse,
 /// brought to the stable, and goes RIDE_PACE times a soldier's pace while
 /// the horse is fed (a bale of hay, or grain, a day); horse and rider take
-/// RIDER_WOUNDS more blows; a cavalryman's lance strikes for CHARGE_HIT.
+/// RIDER_WOUNDS more blows; a cavalryman's sword strikes for CHARGE_HIT.
 pub const RIDE_PACE: f32 = 2.0;
 pub const RIDER_WOUNDS: u8 = 2;
 pub const CHARGE_HIT: u8 = 3;
@@ -1032,15 +1031,13 @@ pub const COMPANY_FIELD_MAX: usize = 600;
 /// place has moved SOLDIER_REPLAN px from where it leads.
 pub const SOLDIER_SEARCH_CELLS: usize = 20_000;
 pub const SOLDIER_REPLAN: f32 = 16.0;
-/// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
-/// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every
+/// The front line closes with the dead to FRONT_HOLD of them (a swordsman's
+/// strokes are under *Arms*). A bowman looses an arrow at the dead within BOW_RANGE every
 /// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where
 /// it was aimed, and strikes if one of the dead is within ARROW_HIT of where
 /// it lands. With an empty quiver a bowman out with the company gets more
 /// at its camp's kitchen tent, and nowhere else.
-pub const SPEAR_REACH: f32 = 7.0;
-pub const SPEAR_HIT: u8 = 2;
-pub const THRUST_TICKS: u16 = 40;
+pub const FRONT_HOLD: f32 = 10.0;
 pub const BOW_RANGE: f32 = 90.0;
 pub const SHOOT_TICKS: u16 = 50;
 pub const ARROW_SPEED: f32 = 4.0;
@@ -1080,7 +1077,7 @@ pub const RAID_DAYS_LATER: u32 = 2;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
-/// SKELETON_HP blows (an arrow is one, a spear two) to put it down.
+/// SKELETON_HP blows (an arrow is one, a sword two) to put it down.
 pub const SKELETON_SPEED: f32 = 0.35;
 pub const SKELETON_SIGHT: f32 = 48.0;
 pub const STRIKE_REACH: f32 = 4.0;
@@ -1119,7 +1116,7 @@ pub const HOUND_PACK_MOST: u32 = 8;
 /// up, and peck at the living out of doors - soldiers on the walls too -
 /// seen from CROW_SIGHT, every CROW_PECK ticks; with no one to peck they
 /// wheel round the town CROW_CIRCLE px out. One arrow brings one down;
-/// spears and swords cannot reach them. A flock comes with raid CROWS_FROM:
+/// swords cannot reach them. A flock comes with raid CROWS_FROM:
 /// CROW_FLOCK of them, one more every CROW_FLOCK_EVERY raids, up to
 /// CROW_FLOCK_MOST.
 pub const CROW_SPEED: f32 = 1.2;
@@ -1250,13 +1247,12 @@ pub const SMELTER_COAL_NEAR: f32 = 300.0;
 /// day. By day they walk the streets; by night, with a lamp, they walk between the
 /// taverns and the fire pits.
 pub const GUARD_PER_PEOPLE: usize = 25;
-/// Villagers raise a spearmen's and a bowmen's garrison from GARRISON_PEOPLE
+/// Villagers raise a swordsmen's and a bowmen's garrison from GARRISON_PEOPLE
 /// people, the workshops that arm them once a garrison wants kit, and an
 /// armory from ARMORY_PEOPLE. Walls, towers and arrow supplies are the
 /// player's alone.
 pub const GARRISON_PEOPLE: usize = 60;
 pub const ARMORY_PEOPLE: usize = 100;
-pub const SWORDSMEN_PEOPLE: usize = 100;
 
 // --- Fortifications ---------------------------------------------------------
 /// A moat is MOAT_DEPTH across, dug MOAT_GAP out from the face of the wall
@@ -1319,13 +1315,13 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 41;
+pub const GOODS: usize = 40;
 /// What the town hall can hold of each good: only food (forage, fish,
 /// potatoes, grain, flour, bread, meat), barley, water, and the barrels the
 /// food is kept in - and a little hops, honey, ale and hay (a hundred each,
 /// since 2026-11-22: the yards keep them no longer, and a town with no barn
 /// yet had nowhere to put them). Materials go to the yards.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -1381,7 +1377,7 @@ pub const YARD_BULKY: [usize; 4] = {
 };
 
 /// The armory keeps only arms and armour, and plenty of them: bows, sheaves
-/// of arrows, spears, shields, leather armour, iron armour, swords, sheaves of
+/// of arrows, shields, leather armour, iron armour, swords, sheaves of
 /// wooden arrows. An arrow supply
 /// keeps only arrows, a few sheaves where the bowmen will want them.
 pub const ARMORY_STORE: [u32; 9] = [200, 600, 200, 200, 200, 200, 200, 600, 100];

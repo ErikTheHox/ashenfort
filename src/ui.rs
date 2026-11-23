@@ -227,7 +227,6 @@ const MENU: [(&str, &[Tool]); 8] = [
             // (The riders first: the owner, 2026-11-21.)
             Tool::Build(Kind::WarStable),
             Tool::Build(Kind::Archery),
-            Tool::Build(Kind::Barracks),
             Tool::Build(Kind::Swordsmen),
             Tool::Build(Kind::Wall),
             Tool::Build(Kind::StoneWall),
@@ -413,14 +412,13 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
-        Kind::Weaponsmith => &["A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
+        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SWORDSMEN'S GARRISONS AND THE WAR STABLES ARE SHORT OF"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ChamberOfWar => &["EVERY COMPANY LISTED: FIND IT, REHIRE IT, DISBAND IT", "CLICK IT TO OPEN THE WAR PANEL - NOT NEEDED TO HIRE"],
         Kind::WarStable => &["TRAINS UP TO 60 RIDERS AT A TIME: RAIDERS, CAVALRY OR HORSE ARCHERS", "CLICK IT TO HIRE A COMPANY - EACH NEEDS A HORSE BROUGHT HERE, AND HAY", "RAIDERS RIDE OUT WITH A BOW, SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS - THE SWORD COMES WHEN ONE IS MADE"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
-        Kind::Barracks => &["RAISES COMPANIES OF SPEARMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
         Kind::Wall => &["AN EARTHWORK WITH A PALISADE: CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - RIGHT CLICK BUILDS", "THE DEAD CLIMB ITS SLOPE - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 10 WOOD A SECTION"],
         Kind::StoneWall => &["LAID AS A WOODEN WALL: THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN", "ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
@@ -527,7 +525,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// the order their tables list them: weapons, armour, then what is shot;
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
+pub const TOP_ARMS: [Cargo; 8] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
 pub const TOP_OTHERS: [Cargo; 20] = [
     Cargo::Hemp,
     Cargo::Hops,
@@ -2401,7 +2399,7 @@ impl Session {
             // A tent in one of the homeless's tent cities, not a company's.
             Kind::Tent if index.is_some_and(|i| g.tent_cities.iter().any(|c| c.places.iter().any(|p| p.tent == Some(i)))) => "HOMELESS TENT".to_string(),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::Archery | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::DrainMill => match b.drain.as_deref() {
                 None => "DRAIN MILL - ABOUT TO START".to_string(),
                 // (With about how long the step still takes: the owner, 2026-11-21.)
@@ -2893,7 +2891,7 @@ impl Session {
         lines.push(row("THE DEAD ON THE MAP", g.skeletons.len().to_string(), if g.skeletons.is_empty() { DIM } else { WARN }));
         lines.push(row("OURS OUT - COMPANIES OUT", format!("{out} - {}", g.companies.iter().filter(|c| c.formed).count()), DIM));
         use crate::sim::war::Arm;
-        let arms: Vec<String> = [Arm::Spear, Arm::Sword, Arm::Bow, Arm::Raider, Arm::Cavalry, Arm::HorseArcher]
+        let arms: Vec<String> = [Arm::Sword, Arm::Bow, Arm::Raider, Arm::Cavalry, Arm::HorseArcher]
             .into_iter()
             .map(|a| (a, g.soldiers.iter().filter(|s| s.arm == a).count()))
             .filter(|&(_, n)| n > 0)

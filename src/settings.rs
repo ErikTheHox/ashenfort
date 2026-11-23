@@ -110,7 +110,6 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (build(Kind::Armory), "F6"),
         (build(Kind::ArrowSupply), "F9"),
         (build(Kind::Archery), "F7"),
-        (build(Kind::Barracks), "F8"),
         (build(Kind::Swordsmen), "F12"),
     ];
     list.iter()

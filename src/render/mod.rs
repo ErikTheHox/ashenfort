@@ -1116,7 +1116,7 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
             continue;
         }
         match b.kind() {
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => {
+            Kind::Archery | Kind::Swordsmen | Kind::WarStable => {
                 if game.to_raise(i as u16) > 0 && war::kit(war::arm_of(b)).iter().any(|&(c, n)| b.goods[c as usize] < n) {
                     alerts.push((at.0, at.1, WarAlert::NoKit));
                 }
@@ -1504,8 +1504,8 @@ fn flames_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-/// The soldiers out of doors: spearmen in iron caps and blue-grey, with
-/// spear and shield; bowmen hooded in green, with the bow.
+/// The soldiers out of doors: swordsmen in iron caps and red, with
+/// sword and shield; bowmen hooded in green, with the bow.
 fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     use crate::sim::war::Arm;
     let w = &game.world;
@@ -1520,14 +1520,13 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         }
         let tint = (hash2(s.id, 0, 17) & 7) as u8;
         let (mut head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
-            Arm::Spear => ([150, 152, 160], [70 + tint, 80 + tint, 120], Kit::Spear),
             Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
             Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
             // Riders: raiders in a brown jerkin and bare-headed, cavalry in
             // iron and deep blue, horse archers hooded in green.
             // (A raider not yet issued a sword carries the bow.)
             Arm::Raider => ([104, 70, 42], [124 + tint, 92 + tint, 56], if s.sword { Kit::Sword } else { Kit::Bow }),
-            Arm::Cavalry => ([150, 152, 160], [52 + tint, 62 + tint, 116], Kit::Spear),
+            Arm::Cavalry => ([150, 152, 160], [52 + tint, 62 + tint, 116], Kit::Sword),
             Arm::HorseArcher => ([70, 96, 58], [140 + tint, 118 + tint, 80], Kit::Bow),
         };
         // Armour over it: mail grey, leather brown. A hired sword keeps the
@@ -1549,15 +1548,14 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             // At a ballista: winding its windlass while it has an aim, no bow.
             let ballista = game.ballista_at(s.x, s.y);
             // (Nor a weapon in hand till a recruit has fetched it.)
-            let unarmed = s.kit_due.iter().any(|c| matches!(c, crate::sim::npc::Cargo::Swords | crate::sim::npc::Cargo::Spears | crate::sim::npc::Cargo::Bows));
+            let unarmed = s.kit_due.iter().any(|c| matches!(c, crate::sim::npc::Cargo::Swords | crate::sim::npc::Cargo::Bows));
             let kit = if ballista.is_some() || unarmed { Kit::None } else { kit };
             let act = if let Some(b) = ballista {
                 if game.ballista_aim(b).is_some() { Act::Crank } else { Act::Stand }
             } else if fighting || s.drilling {
                 match kit {
                     Kit::Bow => Act::Shoot,
-                    Kit::Sword => Act::Slash,
-                    _ => Act::Thrust,
+                    _ => Act::Slash,
                 }
             } else if walking.is_some() || s.up.is_some_and(|u| u.moving) {
                 Act::Walk
@@ -1747,9 +1745,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
-            // The watch carry spears; up on a tower, the tower's bows.
+            // The watch carry swords; up on a tower, the tower's bows.
             let up = game.on_tower(n).is_some();
-            let kit = if up { Kit::Bow } else if watch && n.adult(day) { Kit::Spear } else { Kit::None };
+            let kit = if up { Kit::Bow } else if watch && n.adult(day) { Kit::Sword } else { Kit::None };
             let act = if up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH) { Act::Shoot } else { act };
             let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };

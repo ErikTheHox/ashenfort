@@ -15,9 +15,9 @@ impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
     /// A stand-in for the player's defence, for the headless scenarios that
     /// leave everything to the villagers: as the villagers once did, raise a
-    /// spearmen's and a bowmen's garrison by the stores from GARRISON_PEOPLE,
-    /// a swordsmen's from SWORDSMEN_PEOPLE, and hire in them companies of a
-    /// third of the villagers in all, on guard where they meet. The game itself
+    /// swordsmen's and a bowmen's garrison by the stores from GARRISON_PEOPLE,
+    /// and hire in them companies of a third of the villagers in all, on
+    /// guard where they meet. The game itself
     /// never does this: garrisons and companies are the player's.
     pub fn stand_in_defence(&mut self) {
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
@@ -29,7 +29,7 @@ impl Game {
         }
         let stores: Vec<(f32, f32)> = self.store_list().iter().filter_map(|&s| self.buildings[s as usize].as_ref().map(|b| (b.pose.x, b.pose.y))).collect();
         let stores = if stores.is_empty() { vec![centre] } else { stores };
-        for (kind, people) in [(Kind::Barracks, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE), (Kind::Swordsmen, SWORDSMEN_PEOPLE)] {
+        for (kind, people) in [(Kind::Swordsmen, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE)] {
             if have[kind as usize] == 0 && pop >= people && self.wood >= kind.wood_cost() && self.stone >= kind.stone_cost() && self.found_at(kind, &stores, (60.0, 180.0)) {
                 return;
             }
@@ -351,14 +351,14 @@ impl Game {
         // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
+        for (kind, garrison) in [(Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
             let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.found_in_town(kind, centre, (48.0, 120.0)) {
                 return;
             }
         }
         // A war stable raising riders gets its smiths at once - a raider
-        // needs a bow and a sword, cavalry a spear and a shield - so that
+        // needs a bow and a sword, cavalry a sword and a shield - so that
         // they stand ready when the iron comes: beside it, where its kit
         // goes and within reach of the town's hands (not out by a far
         // smelter).
@@ -434,7 +434,7 @@ impl Game {
         if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (self.wool > 0 && self.undressed > 0)) && self.hides > 0 && self.found_in_town(Kind::Tannery, centre, (48.0, 120.0)) {
             return;
         }
-        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_in_town(Kind::Armory, centre, (48.0, 120.0)) {
+        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_in_town(Kind::Armory, centre, (48.0, 120.0)) {
             return;
         }
         // A carpenter's, once there are people for carts and stores for barrels.

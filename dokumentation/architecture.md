@@ -30,7 +30,7 @@ still and dimmed (`menu::dim`) under the menu. The load list, the settings and t
 
 The sim notes what there is to hear as it happens: `Game::hear(noise, x, y)` or `hear_all`
 (a raid's horn) push a `Heard` onto `Game::sounds` - a blow, a club, a bow loosed, an arrow or a
-bolt striking, a ballista loosed, a sword or spear on bone, the dead or a giant falling, a soldier
+bolt striking, a ballista loosed, a sword on bone, the dead or a giant falling, a soldier
 or villager falling, a wall section clubbed down, a building smashed or catching fire, a building
 finished. Not saved; with no window to empty it only the latest 512 are kept. The window
 (`app.rs`) hands them to `Audio::hear` after each frame and clears them while a menu is open.

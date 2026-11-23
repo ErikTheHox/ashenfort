@@ -339,7 +339,7 @@ impl Game {
             for (c, want) in self.arm_wants(smith) {
                 let short = want.saturating_sub(self.arm_held(c));
                 let (w, i, k) = match c {
-                    Cargo::Spears | Cargo::Arrows | Cargo::Bolts => (1, 1, 0),
+                    Cargo::Arrows | Cargo::Bolts => (1, 1, 0),
                     Cargo::Shields | Cargo::Bows => (2, 0, 0),
                     Cargo::Mail | Cargo::Swords => (0, 2, 1),
                     Cargo::WoodArrows => (1, 0, 0),

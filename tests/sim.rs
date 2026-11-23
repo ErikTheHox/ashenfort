@@ -2011,9 +2011,11 @@ fn a_pen_is_kept_from_the_start_and_neighbours_walk_their_round() {
     assert!(reached.iter().flatten().all(|&r| r), "spots reached at each farm: {reached:?}");
 }
 
-/// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
-/// heads) and shields; with no garrison to arm, still ARMS_FLOOR of each
-/// (the owner, 2026-11-20: a smith with iron and coal made nothing).
+/// A weaponsmith's arms a swordsmen's garrison: swords (of iron and coal)
+/// and shields; with no garrison to arm, still ARMS_FLOOR of each it has
+/// the metal for (the owner, 2026-11-20: a smith with iron and coal made
+/// nothing) - with no coal, shields alone. (Spears, of wood and iron, till
+/// 2026-11-23: the owner took them out.)
 #[test]
 fn weaponsmith_arms_the_garrison() {
     let mut game = bare_game(31);
@@ -2027,17 +2029,17 @@ fn weaponsmith_arms_the_garrison() {
     game.set_stock(Cargo::Wood, 200);
     game.set_stock(Cargo::Iron, 40);
     run(&mut game, 2 * DAY_TICKS);
-    assert!(game.spears > 0 && game.spears <= ARMS_FLOOR, "no garrison: spears still made, up to the floor ({})", game.spears);
-    game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    game.place_built(pose(Kind::Swordsmen, 380.0, 400.0, 0.0, -1.0)).unwrap();
+    assert!(game.shields > 0 && game.shields <= ARMS_FLOOR, "no garrison: shields still made, up to the floor ({})", game.shields);
+    assert_eq!(game.swords, 0, "no sword without coal");
+    game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Coal, 20);
     run(&mut game, 6 * DAY_TICKS);
-    assert!(game.spears > 0 && game.shields > 0 && game.swords > 0, "spears {}, shields {} and swords {} should have been made", game.spears, game.shields, game.swords);
-    assert!(game.iron < 40 && game.coal < 20, "spearheads and blades take iron and coal");
+    assert!(game.swords > 0 && game.shields > ARMS_FLOOR, "swords {} and shields {} should have been made", game.swords, game.shields);
+    assert!(game.iron < 40 && game.coal < 20, "blades take iron and coal");
 }
 
-/// Weapons before armour: for a spearmen's garrison alone, a weaponsmith's
-/// makes spears first, then shields, and no mail at all till the stores
+/// Weapons before armour: for a swordsmen's garrison alone, a weaponsmith's
+/// makes swords first, then shields, and no mail at all till the stores
 /// hold ARMOUR_AFTER_WEAPONS weapons.
 #[test]
 fn weapons_are_made_before_armour() {
@@ -2047,7 +2049,7 @@ fn weapons_are_made_before_armour() {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
     game.place_built(pose(Kind::Weaponsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
-    game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 300);
@@ -2055,17 +2057,17 @@ fn weapons_are_made_before_armour() {
     game.set_stock(Cargo::Coal, 40);
     // (The stores' room is worked out as the game runs.)
     game.tick();
-    assert_eq!(game.armament(Kind::Weaponsmith), Some(Cargo::Spears), "a spear first");
+    assert_eq!(game.armament(Kind::Weaponsmith), Some(Cargo::Swords), "a sword first");
     let mut first = None;
     for _ in 0..8 * DAY_TICKS {
         game.tick();
-        if first.is_none() && game.spears + game.shields + game.mail > 0 {
-            first = Some((game.spears, game.shields, game.mail));
+        if first.is_none() && game.swords + game.shields + game.mail > 0 {
+            first = Some((game.swords, game.shields, game.mail));
         }
-        assert!(game.mail == 0 || game.spears + game.swords + game.bows >= ARMOUR_AFTER_WEAPONS, "mail with {} weapons in store", game.spears);
+        assert!(game.mail == 0 || game.swords + game.bows >= ARMOUR_AFTER_WEAPONS, "mail with {} weapons in store", game.swords);
     }
-    assert!(first.is_some_and(|(spears, shields, mail)| spears > 0 && shields == 0 && mail == 0), "spears come in first: {first:?}");
-    assert!(game.spears >= ARMOUR_AFTER_WEAPONS && game.shields > 0, "spears {} and shields {}", game.spears, game.shields);
+    assert!(first.is_some_and(|(swords, shields, mail)| swords > 0 && shields == 0 && mail == 0), "swords come in first: {first:?}");
+    assert!(game.swords >= ARMOUR_AFTER_WEAPONS && game.shields > 0, "swords {} and shields {}", game.swords, game.shields);
 }
 
 /// With no iron an arrowsmith's makes wooden arrows, and bowmen take them.
@@ -2105,10 +2107,10 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
-    for c in [Cargo::Spears, Cargo::Shields, Cargo::Mail] {
+    for c in [Cargo::Swords, Cargo::Shields, Cargo::Mail] {
         game.put(g, c, 20);
     }
     game.coin = 1_000;
@@ -2142,8 +2144,8 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     assert!(spare < 10 - already || game.reserves() + 10 - already <= spare, "those who could be spared went first ({spare} could)");
     assert!(game.soldiers.iter().all(|s| game.npcs.iter().all(|n| n.id != s.id)), "soldiers leave the villagers");
     let held = |game: &Game, c: Cargo| game.buildings[g as usize].as_ref().unwrap().goods[c as usize];
-    assert_eq!(held(&game, Cargo::Spears), 10, "each took a spear from the garrison's store");
-    assert!(game.soldiers.iter().all(|s| s.armour == 2), "spearmen put on iron armour at the garrison");
+    assert_eq!(held(&game, Cargo::Swords), 10, "each took a sword from the garrison's store");
+    assert!(game.soldiers.iter().all(|s| s.armour == 2), "swordsmen put on iron armour at the garrison");
     // Only as many as it houses.
     assert_eq!(game.room_in(g), GARRISON_SIZE - 10);
     game.apply(Command::Hire(g, 60)).unwrap();
@@ -2160,7 +2162,7 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     }
     assert!(game.soldiers.is_empty() && game.companies.is_empty(), "all let go");
     assert_eq!(game.npcs.len(), villagers, "the soldiers are villagers again");
-    assert_eq!(held(&game, Cargo::Spears), 20, "their spears back in the garrison");
+    assert_eq!(held(&game, Cargo::Swords), 20, "their swords back in the garrison");
 }
 
 /// Recruits fetch their own weapons (the owner, 2026-11-22): from any
@@ -2176,12 +2178,12 @@ fn recruits_fetch_their_kit_from_stores_and_smiths() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     let barn = game.place_built(pose(Kind::Armory, 120.0, 300.0, 0.0, 1.0)).unwrap();
     let smith = game.place_built(pose(Kind::Weaponsmith, 400.0, 300.0, 0.0, 1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
-    game.put(barn, Cargo::Spears, 2);
+    game.put(barn, Cargo::Swords, 2);
     let shelf = |game: &mut Game, n: u8| {
         let b = game.buildings[smith as usize].as_mut().unwrap();
         (b.making, b.stored) = (Cargo::Shields, n);
@@ -2194,11 +2196,11 @@ fn recruits_fetch_their_kit_from_stores_and_smiths() {
         at_smith |= game.soldiers.iter().any(|s| s.duty == Duty::ToKit && s.store == smith);
     }
     assert_eq!(game.soldiers.len(), 2, "kit for two: two enlist");
-    assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty() && !s.recruit), "both fetched spear and shield and reached the garrison");
+    assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty() && !s.recruit), "both fetched sword and shield and reached the garrison");
     assert!(at_smith, "a shield is taken straight from the weaponsmith");
-    assert_eq!(game.stock(Cargo::Spears), 0, "the armory's spears taken");
-    // A third: a spear, but the shield gone before they get it.
-    game.put(barn, Cargo::Spears, 1);
+    assert_eq!(game.stock(Cargo::Swords), 0, "the armory's swords taken");
+    // A third: a sword, but the shield gone before they get it.
+    game.put(barn, Cargo::Swords, 1);
     shelf(&mut game, 1);
     let mut gave_up = None;
     for _ in 0..DAY_TICKS / 2 {
@@ -2215,7 +2217,7 @@ fn recruits_fetch_their_kit_from_stores_and_smiths() {
     }
     assert!(gave_up.is_some() && game.soldiers.len() == 2, "with no shield anywhere, the third gives up");
     assert!(game.npcs.iter().any(|n| Some(n.id) == gave_up), "and is a villager again");
-    assert_eq!(game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Spears as usize], 1, "their spear handed in at the garrison");
+    assert_eq!(game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Swords as usize], 1, "their sword handed in at the garrison");
     assert!(game.companies[0].filling && game.companies[0].members.len() == 2, "the company's place open again");
 }
 
@@ -2229,10 +2231,10 @@ fn a_company_drawn_out_in_a_line() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 100.0, 0.0, 1.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, 20);
     }
     game.coin = 1_000;
@@ -2337,7 +2339,7 @@ fn hounds_run_down_the_living_but_not_over_a_wall() {
 }
 
 /// Carrion crows come from the fifth raid. One flies straight in over the
-/// wall's ditch to the soldiers on it; among a company, spears cannot touch
+/// wall's ditch to the soldiers on it; among a company, swords cannot touch
 /// it, and the bowmen's arrows bring it down.
 #[test]
 fn crows_fly_over_walls_and_fall_only_to_shots() {
@@ -2365,7 +2367,7 @@ fn crows_fly_over_walls_and_fall_only_to_shots() {
     let at = game.companies.iter().find(|c| c.id == company).unwrap().anchor;
     (game.skeletons[0].x, game.skeletons[0].y) = at;
     run(&mut game, 400);
-    assert_eq!(game.skeletons[0].hp, 200, "spears cannot reach a crow");
+    assert_eq!(game.skeletons[0].hp, 200, "swords cannot reach a crow");
     // Their arrows back: shot down.
     for (s, q) in game.soldiers.iter_mut().zip(quivers) {
         (s.arrows, s.iron_arrows) = q;
@@ -2817,11 +2819,11 @@ fn companies_put_down_the_dead() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    let barracks = game.place_built(pose(Kind::Barracks, 180.0, 400.0, 0.0, -1.0)).unwrap();
+    let barracks = game.place_built(pose(Kind::Swordsmen, 180.0, 400.0, 0.0, -1.0)).unwrap();
     let archery = game.place_built(pose(Kind::Archery, 340.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
-    for (g, c, n) in [(barracks, Cargo::Spears, 10), (barracks, Cargo::Shields, 10), (archery, Cargo::Bows, 10), (archery, Cargo::Arrows, 20)] {
+    for (g, c, n) in [(barracks, Cargo::Swords, 10), (barracks, Cargo::Shields, 10), (archery, Cargo::Bows, 10), (archery, Cargo::Arrows, 20)] {
         game.put(g, c, n);
     }
     game.apply(Command::Hire(barracks, 8)).unwrap();
@@ -3211,7 +3213,7 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     let mut game = Game::with_world(World::blank(2048), 31);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
-    game.place_built(pose(Kind::Barracks, 1024.0, 1140.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Swordsmen, 1024.0, 1140.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Food, 3000);
     assert!(game.seeds[WHEAT as usize] && game.seeds[HEMP as usize] && !game.seeds[HOPS as usize], "wheat and hemp seed, no hops, to begin with");
     game.coin = 1_000;
@@ -4713,10 +4715,10 @@ fn a_company_keeps_its_order() {
         for y in [960.0, 990.0, 1060.0, 1090.0] {
             game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
         }
-        let g = game.place_built(pose(Kind::Barracks, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+        let g = game.place_built(pose(Kind::Swordsmen, 700.0, 1024.0, -1.0, 0.0)).unwrap();
         game.add_settlers(16);
         game.set_stock(Cargo::Food, 2_000);
-        for c in [Cargo::Spears, Cargo::Shields] {
+        for c in [Cargo::Swords, Cargo::Shields] {
             game.put(g, c, 20);
         }
         game.coin = 2_000;
@@ -4779,8 +4781,8 @@ fn a_company_keeps_its_order() {
     assert!((anchor(&game).0 - 800.0).hypot(anchor(&game).1 - 1100.0) < 3.0, "moved where they were sent");
 }
 
-/// A spearmen's and a bowmen's company out at two posts, joined: one
-/// company of both, the spearmen in front and the bowmen behind, at the
+/// A swordsmen's and a bowmen's company out at two posts, joined: one
+/// company of both, the swordsmen in front and the bowmen behind, at the
 /// first one's post. A company that has lost soldiers is not filled again
 /// until it is rehired; rehired, it fills back to the size it was raised to.
 #[test]
@@ -4793,17 +4795,17 @@ fn companies_join_and_are_rehired() {
     for y in [450.0, 480.0, 550.0, 580.0] {
         game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
     }
-    let spears = game.place_built(pose(Kind::Barracks, 480.0, 470.0, -1.0, 0.0)).unwrap();
+    let swords = game.place_built(pose(Kind::Swordsmen, 480.0, 470.0, -1.0, 0.0)).unwrap();
     let bows = game.place_built(pose(Kind::Archery, 480.0, 560.0, -1.0, 0.0)).unwrap();
     game.add_settlers(30);
     game.set_stock(Cargo::Food, 3_000);
-    for (g, c, n) in [(spears, Cargo::Spears, 20), (spears, Cargo::Shields, 20), (bows, Cargo::Bows, 20), (bows, Cargo::Arrows, 40)] {
+    for (g, c, n) in [(swords, Cargo::Swords, 20), (swords, Cargo::Shields, 20), (bows, Cargo::Bows, 20), (bows, Cargo::Arrows, 40)] {
         game.put(g, c, n);
     }
     game.coin = 3_000;
-    game.apply(Command::Rally(spears, Some((620.0, 470.0)))).unwrap();
+    game.apply(Command::Rally(swords, Some((620.0, 470.0)))).unwrap();
     game.apply(Command::Rally(bows, Some((620.0, 600.0)))).unwrap();
-    game.apply(Command::Hire(spears, 5)).unwrap();
+    game.apply(Command::Hire(swords, 5)).unwrap();
     game.apply(Command::Hire(bows, 5)).unwrap();
     run(&mut game, DAY_TICKS / 2);
     assert_eq!(game.soldiers.len(), 10);
@@ -4820,7 +4822,7 @@ fn companies_join_and_are_rehired() {
         let s = game.soldiers.iter().find(|s| s.id == *id).unwrap();
         let at = game.place_in(0, p);
         assert!(s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 3.0, "{:?} {id} in its place {at:?}: ({:.0},{:.0})", s.arm, s.x, s.y);
-        assert_eq!(s.arm.front(), p < 5, "the spearmen in front, the bowmen behind");
+        assert_eq!(s.arm.front(), p < 5, "the swordsmen in front, the bowmen behind");
     }
     // Three lost: not filled again till rehired.
     for _ in 0..3 {
@@ -4847,11 +4849,11 @@ fn stationed_soldiers_camp_and_are_supplied() {
     for y in [450.0, 480.0, 550.0, 580.0] {
         game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Barracks, 480.0, 512.0, -1.0, 0.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 480.0, 512.0, -1.0, 0.0)).unwrap();
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Water, 200);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, 20);
     }
     game.coin = 2_000;
@@ -4880,7 +4882,7 @@ fn stationed_soldiers_camp_and_are_supplied() {
         while (game.clock.tick + 1) % DAY_TICKS as u64 != 0 {
             game.tick();
         }
-        for b in game.buildings.iter_mut().flatten().filter(|b| matches!(b.kind(), Kind::FieldCamp | Kind::Barracks)) {
+        for b in game.buildings.iter_mut().flatten().filter(|b| matches!(b.kind(), Kind::FieldCamp | Kind::Swordsmen)) {
             for k in final_defense::sim::npc::MEALS {
                 b.goods[k as usize] = 0;
             }
@@ -4911,7 +4913,7 @@ fn a_stand_in_defends_a_village_nobody_plays() {
     game.set_stock(Cargo::Food, 5_000);
     game.set_stock(Cargo::Wood, 2_000);
     game.set_stock(Cargo::Stone, 200);
-    for c in [Cargo::Spears, Cargo::Shields, Cargo::Bows, Cargo::Arrows] {
+    for c in [Cargo::Swords, Cargo::Shields, Cargo::Bows, Cargo::Arrows] {
         game.set_stock(c, 40);
     }
     game.coin = 2_000;
@@ -6728,7 +6730,7 @@ fn a_carpenter_makes_its_order_then_goes_back_to_the_town() {
     let auto = game.recipe_of(carpenter).map(|r| r.1);
     game.apply(Command::MakeOrder(carpenter, Cargo::Carts, 2)).unwrap();
     game.apply(Command::MakeOrder(carpenter, Cargo::HorseCarts, 1)).unwrap();
-    assert!(game.apply(Command::MakeOrder(carpenter, Cargo::Spears, 1)).is_err(), "a carpenter's makes no spears");
+    assert!(game.apply(Command::MakeOrder(carpenter, Cargo::Swords, 1)).is_err(), "a carpenter's makes no swords");
     // (What is made, in order: each time an order counts down.)
     let (mut made, mut was) = (Vec::new(), [0, 2, 1, 0]);
     for _ in 0..6 * DAY_TICKS {
@@ -6945,7 +6947,7 @@ fn smiths_walk_their_round_of_the_work_yard() {
     assert!(game.buildings[shop as usize].as_ref().unwrap().made[0] > made_before, "tools made");
 }
 
-/// The army's interface, driven as a player would: a click on a spearmen's
+/// The army's interface, driven as a player would: a click on a swordsmen's
 /// garrison opens its panel; `-` and `+` set the size five at a time, never
 /// under five nor over what it houses; `HIRE` raises the company and picks
 /// it out. A click on one of its soldiers picks it out; `HOLD` holds it;
@@ -6963,10 +6965,10 @@ fn companies_are_hired_and_ordered_from_their_panels() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(40);
     game.set_stock(Cargo::Food, 2_000);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, 40);
     }
     game.coin = 3_000;
@@ -7074,10 +7076,10 @@ fn the_chamber_of_war_finds_rehires_and_disbands() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(30);
     game.set_stock(Cargo::Food, 2_000);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, 40);
     }
     game.coin = 3_000;
@@ -7101,7 +7103,7 @@ fn the_chamber_of_war_finds_rehires_and_disbands() {
     };
     let button = |s: &Session, label: &str| s.war_button(w as i32, h as i32, label).unwrap_or_else(|| panic!("no {label} on the war panel"));
     (session.cam.x, session.cam.y, session.war) = (100.0, 100.0, true);
-    let name = button(&session, "1ST SPEARMEN");
+    let name = button(&session, "1ST SWORDSMEN");
     click(&mut session, name);
     let anchor = session.game.companies[0].anchor;
     assert_eq!(session.picked, Some(id), "found and picked out");
@@ -7137,7 +7139,7 @@ fn soldiers_are_not_lost_among_houses() {
     let mut game = Game::with_world(World::blank(1024), 61);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 300.0, 300.0, 0.0, 1.0)).unwrap();
-    let g = game.place_built(pose(Kind::Barracks, 200.0, 512.0, 1.0, 0.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 200.0, 512.0, 1.0, 0.0)).unwrap();
     let a = game.place_built(pose(Kind::Archery, 200.0, 600.0, 1.0, 0.0)).unwrap();
     let mut houses = 0;
     for row in 0..7 {
@@ -7149,7 +7151,7 @@ fn soldiers_are_not_lost_among_houses() {
     assert!(houses > 30, "a crowded village: {houses} houses");
     game.add_settlers(70);
     game.set_stock(Cargo::Food, 4_000);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, 40);
     }
     game.put(a, Cargo::Bows, 30);
@@ -7158,8 +7160,8 @@ fn soldiers_are_not_lost_among_houses() {
     game.apply(Command::Hire(g, 20)).unwrap();
     game.apply(Command::Hire(a, 5)).unwrap();
     run(&mut game, DAY_TICKS);
-    let (spears, bows) = (game.companies[0].id, game.companies[1].id);
-    game.apply(Command::Join(spears, bows)).unwrap();
+    let (swords, bows) = (game.companies[0].id, game.companies[1].id);
+    game.apply(Command::Join(swords, bows)).unwrap();
     let n = game.soldiers.len();
     assert_eq!(n, 25, "a company two ranks deep, and bowmen");
     let on_building = |game: &Game, x: f32, y: f32| {
@@ -7184,7 +7186,7 @@ fn soldiers_are_not_lost_among_houses() {
     let mut seen: std::collections::HashMap<u32, (f32, f32)> = Default::default();
     let mut jumps = Vec::new();
     for (to, name) in [((560.0, 520.0), "beyond the village"), ((395.0, 505.0), "in its midst"), ((250.0, 520.0), "back out")] {
-        game.apply(Command::Move(spears, to)).unwrap();
+        game.apply(Command::Move(swords, to)).unwrap();
         // (Soldiers' loads go first, so a camp pitched on the way is up by
         // nightfall and the company turns in: it is woken by day and given
         // time to take its places again.)
@@ -7233,7 +7235,7 @@ fn a_farms_silo_and_shed_go_where_there_is_room() {
 }
 
 /// A walled town (a wall 500 px long north of the hall, a gatehouse cut in
-/// at its middle) with a company of five spearmen and five bowmen out at
+/// at its middle) with a company of five swordsmen and five bowmen out at
 /// the rally point south of the wall. The wall's line and the company's id.
 fn walled_company(seed: u64) -> (Game, u16, u32) {
     let mut game = Game::with_world(World::blank(1024), seed);
@@ -7243,11 +7245,11 @@ fn walled_company(seed: u64) -> (Game, u16, u32) {
     for y in [540.0, 570.0, 640.0, 670.0] {
         game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
     }
-    let spears = game.place_built(pose(Kind::Barracks, 480.0, 560.0, -1.0, 0.0)).unwrap();
+    let swords = game.place_built(pose(Kind::Swordsmen, 480.0, 560.0, -1.0, 0.0)).unwrap();
     let bows = game.place_built(pose(Kind::Archery, 480.0, 650.0, -1.0, 0.0)).unwrap();
     game.add_settlers(30);
     game.set_stock(Cargo::Food, 3_000);
-    for (g, c, n) in [(spears, Cargo::Spears, 20), (spears, Cargo::Shields, 20), (bows, Cargo::Bows, 20), (bows, Cargo::Arrows, 40)] {
+    for (g, c, n) in [(swords, Cargo::Swords, 20), (swords, Cargo::Shields, 20), (bows, Cargo::Bows, 20), (bows, Cargo::Arrows, 40)] {
         game.put(g, c, n);
     }
     game.coin = 3_000;
@@ -7255,9 +7257,9 @@ fn walled_company(seed: u64) -> (Game, u16, u32) {
     let line = game.place_line(plan, true).unwrap();
     let gate = game.cut_gate(400.0, 300.0).unwrap();
     game.finish(gate);
-    game.apply(Command::Rally(spears, Some((300.0, 420.0)))).unwrap();
+    game.apply(Command::Rally(swords, Some((300.0, 420.0)))).unwrap();
     game.apply(Command::Rally(bows, Some((300.0, 440.0)))).unwrap();
-    game.apply(Command::Hire(spears, 5)).unwrap();
+    game.apply(Command::Hire(swords, 5)).unwrap();
     game.apply(Command::Hire(bows, 5)).unwrap();
     run(&mut game, DAY_TICKS / 2);
     assert_eq!(game.soldiers.len(), 10);
@@ -7267,7 +7269,7 @@ fn walled_company(seed: u64) -> (Game, u16, u32) {
 }
 
 /// A company moved onto a wall goes up it by a stair and stands on the
-/// walkway round where it was sent, the spearmen on the outer half and the
+/// walkway round where it was sent, the swordsmen on the outer half and the
 /// bowmen on the inner: every step a walked one, no longer than their pace,
 /// the faces crossed only at a stair, nobody on the wall but by it.
 #[test]
@@ -7315,7 +7317,7 @@ fn soldiers_take_the_stairs_onto_the_wall() {
 }
 
 /// Up on the wall, the soldiers are out of reach of the dead below: one
-/// held at the foot of the outer face, within a blow of a spearman, strikes
+/// held at the foot of the outer face, within a blow of a swordsman, strikes
 /// nobody in 600 ticks. And a bowman up there shoots further than from the
 /// ground: at the dead WALL_REACH times BOW_RANGE off.
 #[test]
@@ -7327,16 +7329,16 @@ fn up_on_the_wall_out_of_reach() {
     assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| !u.moving)), "all up and in place");
     let l = game.lines[line as usize].as_ref().unwrap();
     let outside = l.outside;
-    let spear = game.soldiers.iter().find(|s| s.arm.front() && s.up.is_some_and(|u| u.d * outside > 0.5)).unwrap();
-    let u = spear.up.unwrap();
-    // Just off the outer face, on the ground, by the spearman.
+    let sword = game.soldiers.iter().find(|s| s.arm.front() && s.up.is_some_and(|u| u.d * outside > 0.5)).unwrap();
+    let u = sword.up.unwrap();
+    // Just off the outer face, on the ground, by the swordsman.
     let at = [8.2f32, 8.4, 8.6]
         .iter()
         .map(|&d| l.point(u.s, outside * d))
         .find(|p| !is_wall(game.world.cover[game.world.idx(p.0 as usize, p.1 as usize)]))
         .unwrap();
     // (Behind the fence, the bank's slope between them: further off than a blow.)
-    assert!((at.0 - spear.x).hypot(at.1 - spear.y) < 12.0, "just below the spearman");
+    assert!((at.0 - sword.x).hypot(at.1 - sword.y) < 12.0, "just below the swordsman");
     let hold = |game: &mut Game, at: (f32, f32), wait: bool| {
         game.skeletons.clear();
         game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: if wait { u16::MAX } else { 0 }, prey: Prey::None, reached: false, aim: u16::MAX, look: at, striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
@@ -7395,10 +7397,10 @@ fn a_company_makes_camp_at_nightfall() {
     for y in [960.0, 990.0, 1060.0, 1090.0] {
         game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Barracks, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 700.0, 1024.0, -1.0, 0.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 2_000);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, 20);
     }
     game.coin = 2_000;
@@ -7454,7 +7456,7 @@ fn a_company_makes_camp_at_nightfall() {
     }
 }
 
-/// A spearmen's company of ten raised in a barracks and out at its post at
+/// A swordsmen's company of ten raised in a garrison and out at its post at
 /// (900, 1024), facing east, by the afternoon; `ground` first makes the
 /// land (trees, say). The company's id.
 fn posted_company(seed: u64, ground: impl Fn(&mut World)) -> (Game, u32) {
@@ -7467,10 +7469,10 @@ fn posted_company(seed: u64, ground: impl Fn(&mut World)) -> (Game, u32) {
     for y in [960.0, 990.0, 1060.0, 1090.0] {
         game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Barracks, 680.0, 1024.0, -1.0, 0.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 680.0, 1024.0, -1.0, 0.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 2_000);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, 20);
     }
     game.coin = 2_000;
@@ -7503,10 +7505,10 @@ fn soldiers_find_their_way_round_and_keep_to_their_side() {
     game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
     game.place_built(pose(Kind::TownHall, 150.5, 512.5, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Bridge, 651.0, 250.5, 1.0, 0.0)).unwrap();
-    let g = game.place_built(pose(Kind::Barracks, 200.5, 650.5, 0.0, -1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 200.5, 650.5, 0.0, -1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 3_000);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, 20);
     }
     game.coin = 2_000;
@@ -8074,7 +8076,9 @@ fn a_war_focus_raises_the_aims_for_what_arms_take() {
     let mut game = bare_game(41);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Warehouse, 256.0, 180.0, 0.0, 1.0)).unwrap();
-    game.place_built(pose(Kind::Barracks, 340.0, 256.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Swordsmen, 340.0, 256.0, -1.0, 0.0)).unwrap();
+    // (And bowmen, whose bows and arrows are the wood: swords take none.)
+    game.place_built(pose(Kind::Archery, 170.0, 256.0, 1.0, 0.0)).unwrap();
     let aims = |g: &Game| [Cargo::Wood, Cargo::Iron, Cargo::Coal, Cargo::IronOre].map(|c| g.target(Aim::Good(c)));
     run(&mut game, 100);
     let even = aims(&game);
@@ -8096,11 +8100,11 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     for (x, y) in [(190.0, 320.0), (225.0, 340.0), (260.0, 350.0), (295.0, 340.0), (330.0, 320.0), (160.0, 290.0)] {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
-    game.place_built(pose(Kind::Barracks, 360.0, 230.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Swordsmen, 360.0, 230.0, -1.0, 0.0)).unwrap();
     // (Two garrisons, so the arms stay short: with yards twice the size since
     // 2026-11-21 wood comes fast, and one smith alone made one garrison's
     // shields before a second was founded.)
-    game.place_built(pose(Kind::Barracks, 360.0, 330.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Swordsmen, 360.0, 330.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
     // A smelter, as a played town has: the weaponsmith's lock (`Kind::requires`).
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
@@ -8200,18 +8204,18 @@ fn giants_come_by_chance_from_the_fourth_raid() {
     assert!(none > 0 && some > 0 && several > 0, "by chance: {none} raids with none, {some} with one, {several} with more");
 }
 
-/// Every weapon hurts a giant: spearmen and bowmen called out against one
+/// Every weapon hurts a giant: swordsmen and bowmen called out against one
 /// bring it down.
 #[test]
-fn spears_and_arrows_bring_a_giant_down() {
+fn swords_and_arrows_bring_a_giant_down() {
     use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
     let mut game = bare_game(17);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    let barracks = game.place_built(pose(Kind::Barracks, 180.0, 400.0, 0.0, -1.0)).unwrap();
+    let barracks = game.place_built(pose(Kind::Swordsmen, 180.0, 400.0, 0.0, -1.0)).unwrap();
     let archery = game.place_built(pose(Kind::Archery, 340.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
-    for (g, c, n) in [(barracks, Cargo::Spears, 10), (barracks, Cargo::Shields, 10), (archery, Cargo::Bows, 10), (archery, Cargo::Arrows, 40)] {
+    for (g, c, n) in [(barracks, Cargo::Swords, 10), (barracks, Cargo::Shields, 10), (archery, Cargo::Bows, 10), (archery, Cargo::Arrows, 40)] {
         game.put(g, c, n);
     }
     game.coin = 1_000;
@@ -8318,7 +8322,7 @@ fn a_staffed_ballista_brings_down_a_giant_from_afar() {
 }
 
 /// A company posted by a ballista with no crew of its own works it - two of
-/// its men, spearmen when it has no bowmen - and brings a giant down.
+/// its men, swordsmen when it has no bowmen - and brings a giant down.
 #[test]
 fn a_company_posted_by_a_ballista_works_it() {
     use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
@@ -8328,11 +8332,11 @@ fn a_company_posted_by_a_ballista_works_it() {
         game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
     }
     let b = game.place_built(pose(Kind::Ballista, 256.0, 260.0, 0.0, 1.0)).unwrap();
-    let barracks = game.place_built(pose(Kind::Barracks, 120.0, 300.0, 0.0, -1.0)).unwrap();
+    let barracks = game.place_built(pose(Kind::Swordsmen, 120.0, 300.0, 0.0, -1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
     game.coin = 1_000;
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.put(barracks, c, 10);
     }
     game.buildings[b as usize].as_mut().unwrap().goods[Cargo::Bolts as usize] = BALLISTA_BOLTS;
@@ -8346,7 +8350,7 @@ fn a_company_posted_by_a_ballista_works_it() {
         game.tick();
         game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
     });
-    assert!(working, "two of the spearmen should work the ballista");
+    assert!(working, "two of the swordsmen should work the ballista");
     game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 260.0 + BALLISTA_RANGE - 4.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0) });
     run(&mut game, DAY_TICKS / 3);
     assert!(game.skeletons.is_empty() && game.slain == 1, "the giant should be brought down");
@@ -8718,20 +8722,20 @@ fn chain_town(seed: u64, settlers: u32) -> Game {
     game
 }
 
-/// Ore and coal -> iron ingots (smelter) -> spears (weaponsmith).
+/// Ore and coal -> iron ingots (smelter) -> swords (weaponsmith).
 #[test]
 fn chain_ore_to_iron_to_weapons() {
     let mut game = chain_town(71, 14);
     let smelter = game.place_built(pose(Kind::Smelter, 300.0, 256.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 300.0, 360.0, -1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::Barracks, 330.0, 150.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Swordsmen, 330.0, 150.0, 0.0, 1.0)).unwrap();
     game.set_stock(Cargo::IronOre, 40);
     game.set_stock(Cargo::Coal, 40);
     game.set_stock(Cargo::Iron, 0);
     game.set_stock(Cargo::Wood, 200);
     run(&mut game, 6 * DAY_TICKS);
     assert!(game.buildings[smelter as usize].as_ref().unwrap().made[0] > 0, "ore smelted into iron");
-    assert!(game.spears > 0, "spears forged from the iron");
+    assert!(game.swords > 0, "swords forged from the iron");
 }
 
 /// Grain -> flour (mill) -> bread (bakery).
@@ -8761,7 +8765,7 @@ fn chain_hides_to_leather_to_armour() {
     game.set_stock(Cargo::Leather, 0);
     game.set_stock(Cargo::Wood, 200);
     // (Armour comes once the stores hold weapons enough: ARMOUR_AFTER_WEAPONS.)
-    game.set_stock(Cargo::Spears, ARMOUR_AFTER_WEAPONS);
+    game.set_stock(Cargo::Swords, ARMOUR_AFTER_WEAPONS);
     run(&mut game, 8 * DAY_TICKS);
     assert!(game.buildings[tannery as usize].as_ref().unwrap().made[0] > 0, "hides tanned into leather");
     assert!(game.stock(Cargo::LeatherArmour) > 0, "leather armour made from the leather");
@@ -9148,7 +9152,8 @@ fn a_smith_makes_its_order() {
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Iron, 40);
-    game.apply(Command::MakeOrder(smith, Cargo::Spears, 2)).unwrap();
+    game.set_stock(Cargo::Coal, 20);
+    game.apply(Command::MakeOrder(smith, Cargo::Swords, 2)).unwrap();
     game.apply(Command::MakeOrder(smith, Cargo::Shields, 1)).unwrap();
     game.apply(Command::MakeOrder(fletcher, Cargo::Bows, 2)).unwrap();
     assert!(game.apply(Command::MakeOrder(smith, Cargo::Barrels, 1)).is_err(), "a weaponsmith's makes no barrels");
@@ -9161,7 +9166,7 @@ fn a_smith_makes_its_order() {
     }
     assert_eq!((orders(&game, smith), orders(&game, fletcher)), ([0; 4], [0; 4]), "both orders made");
     let made = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().made_week.iter().find(|(g, _)| *g == c).map_or(0, |(_, d)| d.iter().sum::<u32>());
-    assert!(made(smith, Cargo::Spears) >= 2 && made(smith, Cargo::Shields) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
+    assert!(made(smith, Cargo::Swords) >= 2 && made(smith, Cargo::Shields) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
 }
 
 /// A trading post off the trader's road - no straight drive from it to the
@@ -9263,7 +9268,7 @@ fn mercenaries_camp_but_take_nothing() {
 fn a_garrison_raises_no_more_than_it_houses() {
     let mut game = bare_game(77);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    let g = game.place_built(pose(Kind::Barracks, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 330.0, 0.0, -1.0)).unwrap();
     game.coin = 10_000;
     let per = GARRISON_SIZE / 5;
     for k in 0..per {
@@ -9274,7 +9279,7 @@ fn a_garrison_raises_no_more_than_it_houses() {
     // All sixty come (the villagers and their kit there).
     game.add_settlers(GARRISON_SIZE + 20);
     game.set_stock(Cargo::Food, 20_000);
-    for c in [Cargo::Spears, Cargo::Shields] {
+    for c in [Cargo::Swords, Cargo::Shields] {
         game.buildings[g as usize].as_mut().unwrap().goods[c as usize] = GARRISON_SIZE;
     }
     run(&mut game, 4 * DAY_TICKS);
@@ -9296,11 +9301,11 @@ fn a_disbanded_company_hands_in_all_its_gear() {
         for x in [150.0, 180.0, 330.0, 360.0] {
             game.place_built(pose(Kind::House, x, 120.0, 0.0, 1.0)).unwrap();
         }
-        let g = game.place_built(pose(Kind::Barracks, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        let g = game.place_built(pose(Kind::Swordsmen, 256.0, 330.0, 0.0, -1.0)).unwrap();
         let a = armory.then(|| game.place_built(pose(Kind::Armory, 400.0, 330.0, 0.0, -1.0)).unwrap());
         game.add_settlers(16);
         game.set_stock(Cargo::Food, 3_000);
-        for (c, n) in [(Cargo::Spears, 4), (Cargo::Shields, 4), (Cargo::Mail, 4)] {
+        for (c, n) in [(Cargo::Swords, 4), (Cargo::Shields, 4), (Cargo::Mail, 4)] {
             game.put(g, c, n);
         }
         game.coin = 1_000;
@@ -9315,10 +9320,10 @@ fn a_disbanded_company_hands_in_all_its_gear() {
             }
         }
         assert!(game.soldiers.len() == 4 && game.soldiers.iter().all(|s| s.armour == 2), "four in mail at home");
-        // The garrison's spears full to its room: no room for theirs.
-        let room = game.buildings[g as usize].as_ref().unwrap().room(Cargo::Spears as usize);
-        let have = game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Spears as usize];
-        game.put(g, Cargo::Spears, room - have);
+        // The garrison's swords full to its room: no room for theirs.
+        let room = game.buildings[g as usize].as_ref().unwrap().room(Cargo::Swords as usize);
+        let have = game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Swords as usize];
+        game.put(g, Cargo::Swords, room - have);
         game.apply(Command::Disband(c)).unwrap();
         run(&mut game, 400);
         assert!(game.soldiers.is_empty(), "all let go");
@@ -9327,10 +9332,10 @@ fn a_disbanded_company_hands_in_all_its_gear() {
     let held = |game: &Game, b: u16, c: Cargo| game.buildings[b as usize].as_ref().unwrap().goods[c as usize];
     let (game, g, a, room) = setup(true);
     assert_eq!((held(&game, g, Cargo::Shields), held(&game, g, Cargo::Mail)), (4, 4), "shields and mail back in the garrison");
-    assert_eq!(held(&game, a.unwrap(), Cargo::Spears), 4, "the spears to the armory");
-    assert_eq!(held(&game, g, Cargo::Spears), room, "the garrison's spears as they were");
+    assert_eq!(held(&game, a.unwrap(), Cargo::Swords), 4, "the swords to the armory");
+    assert_eq!(held(&game, g, Cargo::Swords), room, "the garrison's swords as they were");
     let (game, g, _, room) = setup(false);
-    assert_eq!(held(&game, g, Cargo::Spears), room + 4, "no armory: the garrison over its room");
+    assert_eq!(held(&game, g, Cargo::Swords), room + 4, "no armory: the garrison over its room");
 }
 
 /// Free hands pave the busiest worn path with the day's road stone, PAVE_PX
@@ -9376,7 +9381,7 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
 }
 
 /// Soldiers better their kit from a store close by, while none of the dead
-/// are near (owner, 2026-11-22): spearmen posted by an armory walk over for
+/// are near (owner, 2026-11-22): swordsmen posted by an armory walk over for
 /// its mail - one in leather hands that in - and a tower's crew for leather
 /// and for iron-headed arrows in place of their wooden ones. Not with the
 /// dead in sight, and not from a store further off than KIT_REACH.
@@ -9395,7 +9400,7 @@ fn soldiers_better_their_kit_from_a_store_close_by() {
     game.apply(Command::Move(id, post)).unwrap();
     // One of the dead stands in sight of the post, out of reach (held there).
     game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 690.0, hp: 200, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
-    let spearmen = |game: &Game| game.soldiers.iter().filter(|s| s.company == id).map(|s| s.armour).collect::<Vec<u8>>();
+    let swordsmen = |game: &Game| game.soldiers.iter().filter(|s| s.company == id).map(|s| s.armour).collect::<Vec<u8>>();
     let at_post = |game: &Game, post: (f32, f32)| game.soldiers.iter().filter(|s| s.company == id).all(|s| (s.x - post.0).hypot(s.y - post.1) < 60.0);
     assert!((0..2 * DAY_TICKS).any(|_| {
         game.tick();
@@ -9408,14 +9413,14 @@ fn soldiers_better_their_kit_from_a_store_close_by() {
         game.tick();
         (game.skeletons[0].x, game.skeletons[0].y) = (1700.0, 690.0);
     }
-    assert_eq!(spearmen(&game), [0; 10], "nobody goes for mail with the dead in sight");
+    assert_eq!(swordsmen(&game), [0; 10], "nobody goes for mail with the dead in sight");
     assert!(game.soldiers.iter().filter(|s| s.garrison == tower).all(|s| (s.arrows, s.iron_arrows) == (60, 0)), "the crew's quivers full of wooden arrows");
     // The dead gone: over to the armory, and back.
     game.skeletons.clear();
     game.put(armory, Cargo::Arrows, 40);
     game.soldiers.iter_mut().find(|s| s.company == id).unwrap().armour = 1;
     run(&mut game, 2 * RECRUIT_TICKS as u32);
-    assert_eq!(spearmen(&game), [2; 10], "all in mail from the armory beside their post");
+    assert_eq!(swordsmen(&game), [2; 10], "all in mail from the armory beside their post");
     assert!(game.soldiers.iter().filter(|s| s.garrison == tower).all(|s| (s.armour, s.arrows, s.iron_arrows, s.duty) == (1, 60, 60, Duty::Garrison)), "the crew in leather, with iron-headed arrows, back on the tower");
     assert_eq!(game.stock(Cargo::LeatherArmour), 10 - 4 + 1, "four pieces of leather worn, one handed in");
     assert!(game.soldiers.iter().all(|s| s.duty != Duty::Refill), "and everyone back in their place");
@@ -9428,7 +9433,7 @@ fn soldiers_better_their_kit_from_a_store_close_by() {
     }));
     game.soldiers.iter_mut().filter(|s| s.company == id).for_each(|s| s.armour = 0);
     run(&mut game, 2 * RECRUIT_TICKS as u32);
-    assert_eq!(spearmen(&game), [0; 10], "none walks 600 px for mail");
+    assert_eq!(swordsmen(&game), [0; 10], "none walks 600 px for mail");
 }
 
 /// Villagers found a hauler where the most industry jobs are, never within
