@@ -1669,8 +1669,6 @@ impl Game {
             Kind::Potter => self.pottery < self.pots_wanted + POTTERY_KEEP && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
-            // A drain mill's crew has its dike, its ditches and the trees on the drying marsh.
-            Kind::DrainMill => b.drain.as_ref().is_some_and(|d| d.work_left()),
             // A brewery needs a barrel, brought to it, for every batch.
             Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
@@ -1906,7 +1904,7 @@ impl Game {
             && phase == Phase::Day
             && n.rank >= 1
             && !keeper
-            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::Well | Kind::Graveyard | Kind::MassGrave | Kind::DrainMill | Kind::HayCutter | Kind::Market | Kind::TownHall));
+            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::Well | Kind::Graveyard | Kind::MassGrave | Kind::HayCutter | Kind::Market | Kind::TownHall));
         let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
@@ -3491,82 +3489,6 @@ impl Game {
         true
     }
 
-    /// One tick of a drain mill's crew: walk to the pixel claimed, work it
-    /// for EARTH_TICKS (a tree a while longer), and then it is done - a pixel
-    /// of dike thrown up, of ditch dug, or a tree felled for the village's
-    /// wood - and on to the next. `n.reaped` holds what is being done there.
-    fn earthwork(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if phase != Phase::Day || !self.has_work(n.job) {
-            return self.rethink(n, phase, day);
-        }
-        if !self.drift(n, 0.8) {
-            return;
-        }
-        if n.timer > 0 {
-            n.timer -= 1;
-            return;
-        }
-        // (The spot claimed is kept in `look`: a worker who could not walk all
-        // the way digs it from where they stand if it is within a spade's
-        // reach and more, else it is given up.)
-        let (x, y) = (n.look.0 as i32, n.look.1 as i32);
-        if n.reaped > 0 && (n.look.0 - n.x).hypot(n.look.1 - n.y) > 8.0 {
-            let p = self.world.idx(x as usize, y as usize) as u32;
-            if let Some(d) = self.buildings.get_mut(n.job as usize).and_then(|b| b.as_mut()).and_then(|b| b.drain.as_mut()) {
-                d.given_up.push(p);
-            }
-            n.reaped = 0;
-        }
-        if n.reaped > 0 && self.world.inside(x, y) {
-            let i = self.world.idx(x as usize, y as usize);
-            match n.reaped {
-                1 => self.world.ground[i] = G_DIKE,
-                2 => self.world.ground[i] = G_DITCH,
-                _ => {
-                    // A patch of trees, which lie at the mill to be fetched.
-                    let mut felled = 0;
-                    for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)] {
-                        if self.world.inside(x + dx, y + dy) {
-                            let j = self.world.idx((x + dx) as usize, (y + dy) as usize);
-                            felled += (self.world.canopy[j] != 0) as u32;
-                            self.world.canopy[j] = 0;
-                        }
-                    }
-                    n.work += felled;
-                    if n.work >= CANOPY_PER_WOOD
-                        && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
-                    {
-                        n.work -= CANOPY_PER_WOOD;
-                        b.felled = b.felled.saturating_add(1);
-                        self.tally(Cargo::Wood, 1, 0);
-                    }
-                }
-            }
-            self.world.canopy[i] = 0;
-            self.world.touch(x as usize, y as usize);
-            n.reaped = 0;
-        }
-        let tick = self.clock.tick;
-        let claim = {
-            let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
-            let Some(d) = b.drain.as_mut() else { return self.rethink(n, phase, day) };
-            d.claim(&self.world, tick)
-        };
-        match claim {
-            Some((p, dig)) => {
-                let size = self.world.size as u32;
-                (n.tx, n.ty) = ((p % size) as f32 + 0.5, (p / size) as f32 + 0.5);
-                n.look = (n.tx, n.ty);
-                (n.reaped, n.timer) = match dig {
-                    super::drain::Dig::Dike => (1, EARTH_TICKS),
-                    super::drain::Dig::Ditch => (2, EARTH_TICKS),
-                    super::drain::Dig::Fell => (3, CLEARING_WORK * SOW_TICKS),
-                };
-            }
-            None => self.rethink(n, phase, day),
-        }
-    }
-
     /// One tick of a shepherd's day, once the pen is cleared: round the pen
     /// - hay to the rack, a sheep tended, water. (What the flock gives comes
     /// with the seasons: `Game::tend_flocks`.)
@@ -3972,7 +3894,6 @@ impl Game {
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
             Some(Kind::Graveyard) => return self.bury(n, phase, day),
             Some(Kind::MassGrave) => return self.mass_bury(n, phase, day),
-            Some(Kind::DrainMill) => return self.earthwork(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)

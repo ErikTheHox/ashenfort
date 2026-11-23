@@ -16,7 +16,6 @@ pub mod dead;
 pub mod fire;
 pub mod remember;
 pub mod war;
-pub mod drain;
 pub mod wall;
 pub mod walkway;
 pub mod camp;
@@ -200,7 +199,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 32] = [
+pub const TRADES: [Kind; 31] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -218,8 +217,6 @@ pub const TRADES: [Kind; 32] = [
     Kind::CoalMine,
     Kind::IronMine,
     Kind::Woodcutter,
-    // The crew of a drain mill, while it has earthworks to do.
-    Kind::DrainMill,
     Kind::Mill,
     Kind::Bakery,
     Kind::Smelter,
@@ -309,7 +306,6 @@ pub struct Game {
     pub over: Option<u32>,
     #[serde(default)]
     pub peak: u32,
-    /// Marshes drained by drain mills, all told.
     /// Walls and moats as lines (`wall.rs`): each its sections and gatehouses.
     pub lines: Vec<Option<wall::Line>>,
     /// The companies' camps, and those left behind still standing.
@@ -340,7 +336,6 @@ pub struct Game {
     #[serde(default)]
     pub cart_wrecks: Vec<trader::Wreck>,
     pub no_tent_ground: u32,
-    pub drained: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
     pub raids: bool,
@@ -676,7 +671,6 @@ impl Game {
             over: None,
             peak: 0,
             raids_sent: 0,
-            drained: 0,
             lines: Vec::new(),
             war_camps: Vec::new(),
             tent_cities: Vec::new(),
@@ -925,9 +919,6 @@ impl Game {
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
             self.nearer_hands();
-        }
-        if tick % 20 == 13 {
-            self.drain_marshes();
         }
         if tick % LEVY_TICKS == 29 {
             self.recruit();
@@ -2109,7 +2100,6 @@ impl Game {
             first: false,
             zone: building::full_zone(),
             kiln: 0,
-            drain: None,
             line: piece,
             deck: Vec::new(),
             trade: false,
@@ -3916,10 +3906,6 @@ pub(super) fn places(b: &Building) -> u8 {
 fn open_places(b: &Building) -> u8 {
     // A kiln burning, or full of coal, wants nobody: its burner is let go.
     if b.kind() == Kind::CharcoalBurner && (b.kiln > 0 || b.stored > 0 || b.input as u32 >= KILN_WOOD) {
-        return 0;
-    }
-    // A drain mill wants its crew only while there are earthworks or trees.
-    if b.kind() == Kind::DrainMill && b.drain.as_ref().is_none_or(|d| !d.work_left()) {
         return 0;
     }
     let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest));

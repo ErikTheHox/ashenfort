@@ -439,7 +439,7 @@ impl Sprite {
 /// `tools/building_icons.txt`), in the menu's order (`ui::MENU`, read
 /// through, then the town hall's), painted at 56x56: `BUILDING_ICON` pixels of the layout, one
 /// finer pixel to a painted one.
-const BUILDINGS: [&[u8]; 58] = [
+const BUILDINGS: [&[u8]; 57] = [
     include_bytes!("../../assets/ui/buildings/house.png"),
     include_bytes!("../../assets/ui/buildings/town_house.png"),
     include_bytes!("../../assets/ui/buildings/fire_pit.png"),
@@ -454,7 +454,6 @@ const BUILDINGS: [&[u8]; 58] = [
     include_bytes!("../../assets/ui/buildings/pig_farm.png"),
     include_bytes!("../../assets/ui/buildings/fishery.png"),
     include_bytes!("../../assets/ui/buildings/mill.png"),
-    include_bytes!("../../assets/ui/buildings/drain_mill.png"),
     include_bytes!("../../assets/ui/buildings/bakery.png"),
     include_bytes!("../../assets/ui/buildings/brewery.png"),
     include_bytes!("../../assets/ui/buildings/woodcutter.png"),

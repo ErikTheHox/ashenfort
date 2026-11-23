@@ -5169,80 +5169,6 @@ fn the_next_raid_is_foretold() {
     assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
 }
 
-/// A drain mill by the river: its crew throws up a dike round the marsh and
-/// digs the ditches out through it (never across a road), and only then does
-/// the marsh dry - the far edge first, its own ground last - into polder for
-/// good, on which only farms may stand. The mill stays a drain mill. Away
-/// from the river it cannot be built.
-#[test]
-fn a_drain_mill_dries_its_marsh_for_good() {
-    let mut game = bare_game(58);
-    game.place_built(pose(Kind::TownHall, 420.0, 256.0, -1.0, 0.0)).unwrap();
-    // A river at x 190..210, marsh on its east bank, an old road across it at y 300.
-    for y in 0..512 {
-        for x in 190..210 {
-            game.world.ground[y * 512 + x] = G_WATER;
-        }
-        for x in 210..300 {
-            if (170..340).contains(&y) {
-                game.world.ground[y * 512 + x] = G_MARSH;
-            }
-        }
-    }
-    for x in 210..320 {
-        for y in 298..302 {
-            game.world.ground[y * 512 + x] = G_ROAD;
-        }
-    }
-    let marsh = |game: &Game| (0..512 * 512).filter(|&i| game.world.ground[i] == G_MARSH).count();
-    let before = marsh(&game);
-    assert!(game.check_place(&pose(Kind::DrainMill, 280.0, 250.0, 1.0, 0.0)).is_err(), "away from the river: refused");
-    let m = game.place_built(pose(Kind::DrainMill, 222.0, 250.0, 1.0, 0.0)).expect("on the bank, in the marsh");
-    for y in [150.0, 180.0, 330.0, 360.0] {
-        game.place_built(pose(Kind::House, 460.0, y, -1.0, 0.0)).unwrap();
-    }
-    game.add_settlers(10);
-    game.set_stock(Cargo::Food, 5_000);
-    let drain = |game: &Game| game.buildings[m as usize].as_ref().unwrap().drain.as_ref().map(|d| (d.from, d.dike.len(), d.ditch.len()));
-    // Nothing dries before the earthworks are done, and they are dug by hand.
-    run(&mut game, DAY_TICKS / 2);
-    assert_eq!((0..512 * 512).filter(|&i| game.world.ground[i] == G_POLDER).count(), 0, "no drying before the dike and ditches");
-    let mut from = None;
-    for _ in 0..30 * DAY_TICKS / 20 {
-        run(&mut game, 20);
-        if let Some((Some(f), ..)) = drain(&game) {
-            from = Some(f);
-            break;
-        }
-    }
-    let from = from.expect("the crew should finish the dike and the ditches");
-    assert!(from > DAY_TICKS as u64, "earthworks take the crew a while");
-    let dike = (0..512 * 512).filter(|&i| game.world.ground[i] == G_DIKE).count();
-    let ditches: Vec<usize> = (0..512 * 512).filter(|&i| game.world.ground[i] == G_DITCH).collect();
-    let far = |i: &usize| ((i % 512) as f32 - 222.0).hypot((i / 512) as f32 - 250.0);
-    assert!(dike > 150, "a dike round the marsh, but on the river side ({dike} px)");
-    assert!(ditches.iter().any(|i| far(i) > 60.0), "ditches dug well out into the marsh ({} px)", ditches.len());
-    assert!((0..512 * 512).all(|i| game.world.ground[i] != G_DITCH || !(298..302).contains(&(i / 512)) || (i % 512) < 210), "no ditch across the road");
-    // Partway: the far marsh dry, the near not yet.
-    let takes = game.buildings[m as usize].as_ref().unwrap().drain.as_ref().unwrap().takes() as u32;
-    run(&mut game, takes / 2);
-    let left: Vec<usize> = (0..512 * 512).filter(|&i| game.world.ground[i] == G_MARSH).collect();
-    assert!(left.len() < before * 3 / 4 && !left.is_empty(), "drying: {} of {before} left", left.len());
-    let nearest_dry = (0..512 * 512).filter(|&i| game.world.ground[i] == G_POLDER).map(|i| far(&i)).fold(f32::MAX, f32::min);
-    assert!(left.iter().all(|i| far(i) <= nearest_dry + 1.5), "the far edge dries first");
-    // Done: polder for good, and still a drain mill.
-    run(&mut game, takes / 2 + 200);
-    assert_eq!(marsh(&game), 0, "all the marsh drained");
-    assert!((0..512 * 512).filter(|&i| game.world.ground[i] == G_POLDER).count() > before / 2, "into polder");
-    assert_eq!(game.buildings[m as usize].as_ref().unwrap().kind(), Kind::DrainMill, "a drain mill for good");
-    assert!(game.check_place(&pose(Kind::House, 260.0, 230.0, 1.0, 0.0)).is_err(), "no house on polder");
-    // (Somewhere on it clear of the ditches, which stay.)
-    let spots = (0..8).flat_map(|k| (0..4).map(move |j| (230.0 + j as f32 * 18.0, 180.0 + k as f32 * 18.0)));
-    assert!(spots.into_iter().any(|(x, y)| game.check_place(&pose(Kind::Farm, x, y, 1.0, 0.0)).is_ok()), "a farm may stand on it");
-    run(&mut game, DAY_TICKS);
-    assert_eq!(marsh(&game), 0, "and it stays dry");
-}
-
 /// Goods are carried to where they are used, never taken from afar: a fire
 /// pit burns only the logs brought to it, and a site is built only from the
 /// wood carried to it.
@@ -5735,47 +5661,6 @@ fn far_food_gets_a_barn_and_a_far_workshop_a_yard() {
     };
     assert!(near(Kind::Forager, Kind::Warehouse) && !near(Kind::Forager, Kind::StorageYard), "a barn by the far forager");
     assert!(near(Kind::Tannery, Kind::StorageYard) && !near(Kind::Tannery, Kind::Warehouse), "a yard by the far tannery");
-}
-
-/// A drain mill far out is secondary - its crew is there for a while only -
-/// so it gets neither a house nor a barn beside it.
-#[test]
-fn a_far_drain_mill_gets_no_house_or_barn() {
-    let mut world = World::blank(1024);
-    // A stream at x 814..824 (too little water for a fishing dock, which
-    // would get houses of its own), marsh on its west bank.
-    for y in 430..600 {
-        if (480..550).contains(&y) {
-            for x in 814..824 {
-                world.ground[y * 1024 + x] = G_WATER;
-            }
-        }
-        for x in 724..814 {
-            world.ground[y * 1024 + x] = G_MARSH;
-        }
-    }
-    let mut game = Game::with_world(world, 46);
-    game.autonomy = false;
-    game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
-    for y in [420.0, 450.0, 580.0, 610.0] {
-        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
-    }
-    let mill = game.place_built(pose(Kind::DrainMill, 802.0, 515.0, -1.0, 0.0)).expect("on the bank, in the marsh");
-    game.add_settlers(12);
-    game.set_stock(Cargo::Food, 5_000);
-    game.set_stock(Cargo::Wood, 600);
-    game.autonomy = true;
-    // (Its crew comes and goes, as a far workplace's does: it had one at some point.)
-    let mut crewed = false;
-    for _ in 0..4 * DAY_TICKS / 100 {
-        run(&mut game, 100);
-        crewed |= game.npcs.iter().any(|n| n.job == mill);
-    }
-    let (mx, my) = { let m = game.buildings[mill as usize].as_ref().unwrap(); (m.pose.x, m.pose.y) };
-    assert!(crewed, "the mill had its crew");
-    let near = |k: Kind| game.buildings.iter().flatten().any(|b| b.kind() == k && (b.pose.x - mx).hypot(b.pose.y - my) < 250.0);
-    assert!(!near(Kind::House), "no house by the drain mill");
-    assert!(!near(Kind::Warehouse), "no barn by the drain mill");
 }
 
 /// The war map flags what wants the commander's hand: a broken wall
