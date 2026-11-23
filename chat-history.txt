@@ -3402,6 +3402,9 @@ Answers: valley east - "One gap, half as wide (Recommended)"; passes - "Ranges i
 add more mountains, this is more whate i want on vallye [Image #3]
 (The picture: a valley floor winding between thick mountains, broad in the west, a narrow neck in the middle, bays with lakes in the mountains.)
 
+2026-11-23 20:40 UTC
+Check why bad performance in my current save if you can or why the pathing is messed haulers trying reach something impossible or is it something with the wall being in the wrong direction? ar my wall facing east?
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

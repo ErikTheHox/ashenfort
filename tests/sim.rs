@@ -10104,3 +10104,21 @@ fn a_wall_crosses_a_river_but_not_wider_water() {
     assert_eq!(game.plan_line(Kind::StoneWall, (120.0, 250.0), None, (280.0, 250.0), false).error, Some("THE WATER IS TOO WIDE"), "not across 100 px of water");
     assert_eq!(game.plan_line(Kind::StoneWall, (120.0, 390.0), None, (220.0, 390.0), false).error, Some("CANNOT CROSS WATER"), "nor across the sea");
 }
+
+#[test]
+fn one_strayed_onto_a_mountain_walks_off_it() {
+    // A pixel of mountain in open ground, and of the sea: whoever stands
+    // on it walks on, slowly, where at no pace they stood there for good.
+    for ground in [G_MOUNTAIN, G_SEA] {
+        let mut world = World::blank(512);
+        world.ground[200 * 512 + 200] = ground;
+        let mut game = Game::with_world(world, 73);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+        game.add_settlers(1);
+        let mut n = game.npcs.pop().unwrap();
+        (n.x, n.y, n.path, n.next) = (200.5, 200.5, vec![(206.5, 200.5)], 0);
+        let there = (0..60).any(|_| game.walk(&mut n, false));
+        assert!(there, "off the pixel and at the end of the way: at ({:.1}, {:.1})", n.x, n.y);
+    }
+}

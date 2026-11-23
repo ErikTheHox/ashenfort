@@ -31,10 +31,13 @@ pub fn fertility(g: u8) -> u32 {
     [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
 }
 
-/// Walking speed on this ground relative to grass.
+/// Walking speed on this ground relative to grass. Never 0: no way leads
+/// over a mountain or the sea, but a way along their edge crosses a pixel
+/// of them now and then, and whoever stood on one at no pace stood there
+/// for good. They are waded off like water.
 #[inline]
 pub fn pace(g: u8) -> f32 {
-    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.3, 0.3, OLD_ROAD_PACE, 0.0, 0.0, 0.5, PAVED_PACE][g as usize]
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.3, 0.3, OLD_ROAD_PACE, 0.3, 0.3, 0.5, PAVED_PACE][g as usize]
 }
 
 #[inline]
