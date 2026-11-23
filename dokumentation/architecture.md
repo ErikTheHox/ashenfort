@@ -395,6 +395,12 @@ winding (`Act::Crank`, no bow) while it has an aim.
 
 ## Walls as lines
 
+**Only stone since 2026-11-23** (the owner took the wooden wall out). `Kind::Wall`, the wooden
+branch of the band's material (now `stone_material` alone), the stake tips and `M_RAMPART` are
+gone; `Kind::StoneWall` is the wall. The dead's climbing rules below (`climb_pace`, `climbing`,
+the nav grid's `climb`) are left as they were: they still hold for a wall's timber - its stairs,
+a tower set on it - and for the moat and a trench; a stone wall itself stops the dead (`walled`).
+
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
 it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (10) across is laid pixel by pixel (`raster`), each

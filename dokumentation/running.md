@@ -304,7 +304,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 69. A far mine gets a storage yard close by and a house beside it (a small yard until 2026-11-22).
 70. A wall laid straight or bent shuts the way with no gap, each pixel in one section; a bent one passes its bend point; a gatehouse cut in by hand opens the way.
 71. The wall tool, driven as a player would (press, drag, let go; drag the middle marker; Enter), lays the wall drawn, bent through the marker; drawn out in three lengths (a drag, then a click each), nothing is laid until a right click builds all three, a joint dragged taking both its lengths along, and Esc drops it all (`a_wall_is_drawn_out_in_lengths_and_built_at_once`).
-72. A wall sealed into rock at both ends with no gatehouse shuts the way for the living but not the dead, who climb it at a crawl.
+72. (Taken out 2026-11-23 with the wooden wall, which the dead climbed at a crawl: see the stone wall's test, which now also checks the living cannot get past.)
 73. A workshop's product switched off is not made there (a carpenter with barrels off makes something else, or nothing), and on again it is.
 74. Smoke rises from a cottage's own chimney, whatever its shape and mirrored or not.
 75. A miner drives the mine's own horse cart to the store once a load waits, and brings it back; haulers leave that mine alone.
@@ -370,7 +370,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 135. With no garrison wanting armour, a leatherworker makes coats from leather and wool; villagers take coats before clothes; in a house with no fuel a coat keeps a cold off a night.
 136. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
 137. The trading post: the caravan camps beside it, with no yard of its own; the tools sold in a deal are carried to the post and paid for.
-138. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, while a skeleton climbs over.
+138. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, and nor does a skeleton.
 139. The trader's rarer things, in a deal (no hemp seed: the town has it): two horses led off toward a stable; mercenaries, which every caravan brings - five swordsmen in leather as a company of their own (MERCENARIES, no garrison though the barracks has room), paid at once, at their post before the town hall, putting down four of the dead, unfed and costing nothing a day, and after MERCENARY_DAYS walking off the map (no jumps; gone only at a gate) - and hops seed, which the town lacks to begin with.
 140. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
 141. Raids grow with the town and with every raid, about twice a year on, without end; a day's newcomers are 15.6 and 13% of the town (12 and a tenth before 2026-11-21).
