@@ -16,6 +16,7 @@ use kira::sound::streaming::{StreamingSoundData, StreamingSoundHandle};
 use kira::sound::{FromFileError, PlaybackState};
 use final_defense::settings::Settings;
 use final_defense::sim::noise::{Heard, Noise};
+use final_defense::ui::sounds::{Played, Voice};
 use kira::sound::static_sound::StaticSoundData;
 use kira::track::{TrackBuilder, TrackHandle};
 use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Panning, PlaybackRate, Tween};
@@ -163,6 +164,10 @@ pub struct Audio {
     /// Which take of each comes next, and a little randomness.
     turn: u32,
     seed: u32,
+    /// The sounds started since the sound list last took them (`ui::sounds`).
+    pub notes: Vec<Played>,
+    /// The file the sound list is playing, to stop it for the next.
+    audition: Option<(&'static str, StaticSoundHandle)>,
 }
 
 impl Audio {
@@ -184,7 +189,7 @@ impl Audio {
                 }
             }
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, saw_in: 0.0, cart_in: 3.0, door_in: 5.0, indoors: std::collections::HashSet::new(), played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9 };
+        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, saw_in: 0.0, cart_in: 3.0, door_in: 5.0, indoors: std::collections::HashSet::new(), played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9, notes: Vec::new(), audition: None };
         audio.set_volumes(settings);
         audio
     }
@@ -446,14 +451,48 @@ impl Audio {
 
     /// As `play`, on the ambience's track or the effects'.
     fn play_on(&mut self, ambience: bool, name: &str, db: f32, pan: f32) -> bool {
-        let takes: Vec<&StaticSoundData> = self.sounds.iter().filter(|(n, _)| *n == name || n.strip_prefix(name).is_some_and(|r| r.starts_with('_') && r[1..].bytes().all(|b| b.is_ascii_digit()))).map(|(_, s)| s).collect();
+        let takes: Vec<&(&'static str, StaticSoundData)> = self.sounds.iter().filter(|(n, _)| *n == name || n.strip_prefix(name).is_some_and(|r| r.starts_with('_') && r[1..].bytes().all(|b| b.is_ascii_digit()))).collect();
         let track = if ambience { self.ambience.as_mut() } else { self.effects.as_mut() };
         let (Some(track), false) = (track, takes.is_empty()) else { return false };
         self.turn = self.turn.wrapping_add(1);
         self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         let wobble = |k: u32| ((self.seed >> k) & 255) as f32 / 255.0 - 0.5;
-        let sound = takes[self.turn as usize % takes.len()].volume(Decibels(db + 2.0 * wobble(8))).panning(Panning(pan)).playback_rate(PlaybackRate(1.0 + 0.08 * wobble(16) as f64));
-        track.play(sound).is_ok()
+        let (take, data) = takes[self.turn as usize % takes.len()];
+        let rate = 1.0 + 0.08 * wobble(16) as f64;
+        let sound = data.volume(Decibels(db + 2.0 * wobble(8))).panning(Panning(pan)).playback_rate(PlaybackRate(rate));
+        let played = track.play(sound).is_ok();
+        if played {
+            self.notes.push(Played { name: take, voice: if ambience { Voice::Town } else { Voice::Effect }, db, secs: (data.duration().as_secs_f64() / rate) as f32 });
+        }
+        played
+    }
+
+    /// Every sound file, for the sound list: the effects and the beds, then the tunes.
+    pub fn files() -> Vec<(&'static str, Voice)> {
+        let sfx = SFX.iter().map(|&(n, _)| (n, if BEDS.contains(&n) { Voice::Bed } else { Voice::Effect }));
+        sfx.chain(MUSIC.iter().map(|&(n, _)| (n, Voice::Music))).collect()
+    }
+
+    /// What goes on sounding, for the sound list: the beds that are heard,
+    /// each as loud as it is faded to, and the tune.
+    pub fn playing(&self) -> Vec<Played> {
+        let beds = self.beds.iter().zip(BEDS).zip(BED_DB).filter(|(((_, level), _), _)| *level > 0.01).map(|(((_, level), name), db)| Played { name, voice: Voice::Bed, db: -36.0 * (1.0 - level.min(1.0)) + db, secs: 0.0 });
+        beds.chain(self.tune.iter().map(|(k, _)| Played { name: MUSIC[*k].0, voice: Voice::Music, db: 0.0, secs: 0.0 })).collect()
+    }
+
+    /// The sound list's play button: the file `name` as it is - full, in
+    /// the middle, unvaried - instead of the one it played before; pressed
+    /// again while it sounds, it only stops.
+    pub fn audition(&mut self, name: &str) {
+        let again = self.audition.take().is_some_and(|(was, mut h)| {
+            let sounding = h.state() == PlaybackState::Playing;
+            h.stop(Tween::default());
+            sounding && was == name
+        });
+        let (false, Some(track), Some((take, data))) = (again, self.effects.as_mut(), self.sounds.iter().find(|(n, _)| *n == name)) else { return };
+        if let Ok(h) = track.play(data.clone()) {
+            self.audition = Some((take, h));
+        }
     }
 }
 

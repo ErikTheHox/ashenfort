@@ -3311,6 +3311,13 @@ make it so valley never gets enemies from west, make it part of the start, scree
 2026-11-23
 this can be part of the first modal in the game when starting the game telling the user to place a townhall
 
+2026-11-23
+Lets add a new debug windwo in game, for sounds, list what sounds a re beeing played, and keep a history of recently played sound. add a button to lock a sounds, this will keep it in hte top of the list and a play button to play the sound. this way i can find the bad sounds and tell about it, list will pretty much be the play order, think how to do it if there is some improvments and make a plan
+
+2026-11-23
+1: yes. 2: do what you recomend. 3: F3 is good
+(Answers to the plan's questions: 1 - an ALL tab listing every sound file; 2 - beds and music listed as playing and lockable, a play button for the beds, none for a tune; 3 - the key. F3 turned out to be BUILD LOGISTICS already, so the list is on F8, the one function key free.)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

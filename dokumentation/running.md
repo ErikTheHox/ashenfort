@@ -150,6 +150,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F1` | Help |
 | `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
 | `F11` | Fullscreen |
+| `F8` | The sound list on or off (a debug window, 2026-11-23): what is heard, to find the sounds that are wrong. **HEARD**: the sounds locked at the top; then what goes on sounding (the beds heard, the tune); then the sounds started, the newest first - the file's name (`hammer_3`), what it is played as (an effect, the town's life, a bed, music), how loud in decibels, `X3` when the same file played three times on end, and how long ago (`NOW` and in full ink while it still sounds). **ALL**: every sound file, a page at a time (`<`, `>`). Each row has a lock (the sound stays at the top of HEARD however many are heard after) and a play button (the file as it is: full, in the middle, unvaried, at the effects volume; pressed again while it sounds, it stops; a tune has none). The rows hold still while the mouse is over the window; it is dragged by its frame, and what it holds lasts from game to game until the window is closed. |
 
 Every key above but `Esc` can be rebound: `KEY BINDINGS` in the title menu or the game menu
 lists them all. Each action has two keys, a main and a second (since 2026-11-20): `W` `A` `S` `D`
@@ -475,6 +476,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 222. The smiths go where their work is wanted: a smithy by the storage yard four foresters stand about, not by the hall with one; no second one for the one forester left without, but one by the hall once three stand there, 400 px from the first at least; a weaponsmith within 120 px of the swordsmen's garrison, an arrowsmith of the archery range, and the next arrowsmith of a tower (`smiths_go_where_their_work_is`).
 223. No next length is offered on a wall being drawn out: on open ground the next length follows the cursor; on a length already drawn (between its markers, and at its edge) none is offered and a click ends none; just off it, offered again; built, still the lengths drawn.
 224. Scarce iron goes to tools first and the smiths do not multiply on it: of 5 ingots 4 are kept for a forester's eight tools, so no sword; a smith counts the metal on its own shelf, not another's; swords before mail though the mail is further short; no iron is brought for wooden arrows or to a smith with nothing to make; with no iron to spare and no ore neither another weaponsmith nor another smelter is wanted, with them both are (`scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply`).
+225. The sound list keeps what was heard in the order played, the newest first, a file played over and over on one row; a sound locked stays at the top past everything heard after; the play button asks for its file, a tune has none; ALL lists every file; the rows hold still under the mouse, a press on the list goes no further, and its buttons are on a 320 x 180 screen (`tests/menus.rs`).
 
 ## Measured performance
 
