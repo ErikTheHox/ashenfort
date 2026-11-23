@@ -1242,6 +1242,10 @@ pub const FEAR_RADIUS: f32 = 64.0;
 /// shoot (`State::Shoot`) till it is down or gone or the arrows are; then
 /// as before, which may be a run for shelter.
 pub const VILLAGER_ARROWS: u8 = 10;
+/// One of the dead come within VILLAGER_RUN of a villager shooting at it,
+/// they stop and run for shelter (the owner, 2026-11-23: they stood and
+/// shot till it struck them down).
+pub const VILLAGER_RUN: f32 = 24.0;
 pub const HIDE_TICKS: u64 = 600;
 pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;

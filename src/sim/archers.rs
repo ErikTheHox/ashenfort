@@ -3,8 +3,9 @@
 //! than the garrisons' reserve wants - and keeps it, with VILLAGER_ARROWS
 //! arrows, fetched again once all are shot. One of the dead within
 //! BOW_RANGE, they stand and shoot (`State::Shoot`) till it is down, out of
-//! range, or the arrows are gone; then they go on as any villager does -
-//! which, with the dead near, is a run for shelter.
+//! range, or the arrows are gone - or till one comes within VILLAGER_RUN;
+//! then they go on as any villager does - which, with the dead near, is a
+//! run for shelter.
 
 use super::building::NONE;
 use super::noise::Noise;
@@ -131,7 +132,8 @@ impl Game {
         if !self.bowman(n, self.clock.day()) || !n.bow || n.arrows == 0 || matches!(n.state, State::Fire | State::Cart | State::Hide | State::Home | State::Tent) || !n.visible() {
             return false;
         }
-        if self.nearest_dead(n.x, n.y, BOW_RANGE, true).is_none() {
+        // (Not with one too close already: they run.)
+        if self.nearest_dead(n.x, n.y, BOW_RANGE, true).is_none() || self.nearest_dead(n.x, n.y, VILLAGER_RUN, true).is_some() {
             return false;
         }
         (n.state, n.path, n.next, n.timer) = (State::Shoot, Vec::new(), 0, 0);
@@ -140,9 +142,10 @@ impl Game {
 
     /// One tick of a villager standing to shoot: turned to the nearest of
     /// the dead in range, an arrow every SHOOT_TICKS. False once there is
-    /// none in range or no arrow left: they go on as before.
+    /// none in range, no arrow left, or one come within VILLAGER_RUN: they
+    /// go on as before (and so run for shelter, `take_fright`).
     pub(super) fn shoot(&mut self, n: &mut Npc) -> bool {
-        if n.arrows == 0 {
+        if n.arrows == 0 || self.nearest_dead(n.x, n.y, VILLAGER_RUN, true).is_some() {
             return false;
         }
         let Some(k) = self.nearest_dead(n.x, n.y, BOW_RANGE, true) else { return false };
