@@ -3289,6 +3289,14 @@ We are gonna rework map system again and the menu. whe we create a new game the 
 
 Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map types - "Hard = today's maps (Recommended)" (valley and the normal map are mountain walls over the same generator, inland); raid sides on the normal map - "One opening first, then all (Recommended)"; difficulty - "Size and growth (Recommended)" (x1 / x1.5 / x2 raid size, +5 / 6 / 7 % a raid). The plan was approved: four phases - wet land and drain mill out, the map layouts, the difficulty, the new game page.
 
+2026-11-23
+merge it if not done so
+
+2026-11-23
+Now new feature, or rework of one. When we want to auto place buildings. right now the buildings are little to flimsy built in towns. We want to place the wal to wal, align with close buildings, place the a few px apart(this is the tightness) and make sure we dont block pathing for other entrences to building. if wall to wall and there is no entrences on the related buildings then we want a realy tight fit. Buildings should prefer to stay close to others. houses should be built in rows like in 2x6 building blocks, town houses in 2x3 blocks. some small angle between buildings is wanted for a more natural feal. Also lower the threshold for when roads gets paved, and make sure that the stone roads are gray. in my city few to no stone road where built, would be nice if they start appear after like 8 days
+
+Answers: block shape - "Back to back (Recommended)"; tightness - "1 px wall, 6 px door lane (Recommended)"; angle - "Per block, 2-5 deg (Recommended)"; scope - "All town buildings (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

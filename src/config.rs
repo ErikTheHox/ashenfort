@@ -366,16 +366,17 @@ pub const PAVED_PACE: f32 = 2.0;
 /// Stone a day the town spends on stone roads (the town plan's ROADS
 /// slider): at most ROAD_BUDGET_MAX, ROAD_BUDGET to start with.
 pub const ROAD_BUDGET_MAX: u8 = 50;
-pub const ROAD_BUDGET: u8 = 5;
+pub const ROAD_BUDGET: u8 = 10;
 /// Pixels of road one stone paves.
-pub const PAVE_PX: u32 = 4;
+pub const PAVE_PX: u32 = 10;
 /// Ticks to lay one pixel of stone road.
 pub const PAVE_TICKS: u32 = 20;
-/// Only the busiest ways are paved (the owner, 2026-11-22): a stretch is
-/// begun on a path worn to PAVE_WEAR, near as worn as a path gets, and
+/// Only the busy ways are paved (the owner, 2026-11-22): a stretch is
+/// begun on a path worn to PAVE_WEAR (240 until 2026-11-23, when the owner
+/// saw few roads by day 8: then also ROAD_BUDGET 5 and PAVE_PX 4), and
 /// followed out as far as the path is worn to PAVE_EDGE - packed road, not
 /// a lightly walked one.
-pub const PAVE_WEAR: u8 = 240;
+pub const PAVE_WEAR: u8 = 200;
 pub const PAVE_EDGE: u8 = WEAR_PACKED;
 /// After a look for a path to pave found none, ticks before the next.
 pub const PAVE_RETRY: u64 = 600;
