@@ -3706,3 +3706,4 @@ Answers: R - "R stays status overlay"; flip key - "C (Recommended)".
 2026-11-23 12:51 UTC  PR #373: Arrows at the end of the top bar's goods - every arrow and full quivers per bowman, red under one, amber under two, never cut from a narrow bar; the ballistas' bolts on the hover
 2026-11-23 13:15 UTC  PR #375: Villagers take up bows and shoot at the dead in range
 2026-11-23 13:28 UTC  PR #376: Build menu by digits - 1-8 a tab, then 1-9, 0 its building; F the next speed, C flips, T the war map (no longer greyed); no building has a key of its own
+2026-11-23 14:34 UTC  PR #378: Speed arrows close together, about a pixel apart; the pause a little apart from them
