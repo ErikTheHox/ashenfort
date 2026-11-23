@@ -777,6 +777,9 @@ pub struct Session {
     pressed_at: (i32, i32),
     /// A wall or moat being drawn out (`Draft`).
     draft: Option<Draft>,
+    /// A next length of the wall being drawn out was offered this frame,
+    /// on to the cursor (for tests).
+    pub wall_offered: bool,
     /// The goods whose makers are listed (the top bar's goods, clicked), and,
     /// as last drawn, the goods under the mouse in the top bar and the
     /// list's rows (where on the screen, which building).
@@ -981,6 +984,7 @@ impl Session {
             anchor: None,
             pressed_at: (0, 0),
             draft: None,
+            wall_offered: false,
             detail: None,
             top_goods: Default::default(),
             top_trader: Default::default(),
@@ -1541,6 +1545,7 @@ impl Session {
         // the cursor where a click starts or carries on the wall.
         let mut line_plans: Vec<crate::sim::wall::Plan> = Vec::new();
         let mut next_plan: Option<crate::sim::wall::Plan> = None;
+        self.wall_offered = false;
         let mut wall_cursor: Option<(f32, f32)> = None;
         match self.tool {
             // A wall or a moat: a square round the cursor shows where it
@@ -1574,6 +1579,16 @@ impl Session {
                     let near = |p: (f32, f32)| (p.0 - wx).hypot(p.1 - wy) <= grab;
                     let over = (0..d.bends.len()).find(|&k| near(d.mid(k))).map(|k| (true, k)).or_else(|| (0..d.pts.len()).filter(|_| !d.bends.is_empty()).find(|&k| near(d.pts[k])).map(|k| (false, k)));
                     let click = input.left_pressed && !over_ui;
+                    // The lengths drawn so far, as they stand; and whether
+                    // the cursor is on one of them (the owner, 2026-11-23:
+                    // there, as on a marker, no next length is offered and
+                    // a click ends none). (Not worked out with a marker in
+                    // hand: nothing is offered then anyway.)
+                    let lengths = |d: &Draft| (0..d.bends.len()).map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror)).collect::<Vec<_>>();
+                    let drawn = if d.grabbed.is_some() { Vec::new() } else { lengths(&d) };
+                    let half = crate::sim::wall::width(kind) / 2.0;
+                    let on_drawn = drawn.iter().any(|p| p.samples.iter().any(|s| (s.x - wx).hypot(s.y - wy) <= half));
+                    let before = (d.pts.len(), d.grabbed);
                     if d.bends.is_empty() {
                         // The first length: it ends where a drag from the
                         // start is let go, else where the next click comes.
@@ -1586,7 +1601,7 @@ impl Session {
                         // A press on a marker takes hold of it; anywhere
                         // else, the next length ends there.
                         d.grabbed = over;
-                        if over.is_none() {
+                        if over.is_none() && !on_drawn {
                             d.pts.push((px, py));
                             d.bends.push(None);
                         }
@@ -1599,14 +1614,17 @@ impl Session {
                         Some((true, k)) => d.bends[k] = Some((wx, wy)),
                         None => d.grabbed = None,
                     }
-                    line_plans = (0..d.bends.len()).map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror)).collect();
+                    // (Worked out again only if the press changed it.)
+                    line_plans = if before == (d.pts.len(), d.grabbed) && d.grabbed.is_none() { drawn } else { lengths(&d) };
                     // The next length, on to the cursor - while a click
-                    // would end one there (no marker under it, none in hand).
+                    // would end one there (no marker under it, none in
+                    // hand, and not on a length already drawn).
                     let last = d.pts[d.pts.len() - 1];
-                    if over.is_none() && d.grabbed.is_none() && !over_ui {
+                    if over.is_none() && !on_drawn && d.grabbed.is_none() && !over_ui {
                         wall_cursor = Some((px, py));
                         if (px - last.0).hypot(py - last.1) > 6.0 {
                             next_plan = Some(self.game.plan_line(kind, last, None, (px, py), self.mirror));
+                            self.wall_offered = true;
                         }
                     }
                     self.draft = if confirm && !d.bends.is_empty() { self.lay(kind, d) } else { Some(d) };

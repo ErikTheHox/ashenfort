@@ -471,6 +471,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 220. On a walled map the dead come by its ways in: in the valley every raid rises at the east edge; through the passes the first two by the eastmost way, the next two by the second, and every one within 500 px of a way in.
 221. The work order's panel: an arrow pair a trade, all on the screen above the build menu; the top trade has no up arrow; a down arrow moves a trade down a place, an up arrow up again; its X closes it (`tests/menus.rs`).
 222. The smiths go where their work is wanted: a smithy by the storage yard four foresters stand about, not by the hall with one; no second one for the one forester left without, but one by the hall once three stand there, 400 px from the first at least; a weaponsmith within 120 px of the swordsmen's garrison, an arrowsmith of the archery range, and the next arrowsmith of a tower (`smiths_go_where_their_work_is`).
+223. No next length is offered on a wall being drawn out: on open ground the next length follows the cursor; on a length already drawn (between its markers, and at its edge) none is offered and a click ends none; just off it, offered again; built, still the lengths drawn.
 
 ## Measured performance
 
