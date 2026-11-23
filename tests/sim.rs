@@ -1898,6 +1898,42 @@ fn an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns() {
     assert!(all.iter().all(|p| *p == ale || (p.0 - ale.0).hypot(p.1 - ale.1) >= ALEHOUSE_SPACING), "away from the other inn");
 }
 
+/// The top bar's arrows (the owner, 2026-11-23: how close to death the
+/// town is): every arrow, where it lies - sheaves in the stores, a garrison
+/// among them, and the bowmen's quivers - and the ballistas' bolts.
+#[test]
+fn the_top_bar_counts_every_arrow() {
+    let mut game = bare_game(46);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let archery = game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let ballista = game.place_built(pose(Kind::Ballista, 420.0, 400.0, 0.0, -1.0)).unwrap();
+    let none = game.arrow_count();
+    assert_eq!((none.total(), none.bowmen, none.quivers_each_tenths()), (0, 0, None), "nothing, and no bowmen");
+    game.put(archery, Cargo::Arrows, 3);
+    game.put(archery, Cargo::WoodArrows, 2);
+    game.put(ballista, Cargo::Bolts, 7);
+    // (Bows for the recruits to fetch.)
+    game.put(archery, Cargo::Bows, 4);
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.coin = 1_000;
+    game.apply(Command::Hire(archery, 2)).unwrap();
+    run(&mut game, DAY_TICKS);
+    let a = game.arrow_count();
+    let quivers: u32 = game.soldiers.iter().filter(|s| s.arm.bow()).map(|s| s.arrows as u32).sum();
+    let iron = game.stock(Cargo::Arrows) * ARROW_SHEAF;
+    let wood = game.stock(Cargo::WoodArrows) * ARROW_SHEAF;
+    assert!(a.bowmen >= 1, "bowmen hired: {a:?}");
+    assert_eq!((a.stored_iron, a.stored_wood, a.quivers), (iron, wood, quivers), "where they lie: {a:?}");
+    assert_eq!(a.total(), 5 * ARROW_SHEAF, "the five sheaves, in store or in the quivers: {a:?}");
+    assert_eq!(a.at_posts, iron + wood, "what is in store lies at the garrison: {a:?}");
+    assert_eq!(a.quivers_each_tenths(), Some(a.total() * 10 / (a.bowmen * ARROWS_CARRIED)), "full quivers each, in tenths");
+    assert_eq!((a.bolts, a.bolts_at_ballistas, a.ballistas), (7, 7, 1), "the ballista's bolts");
+}
+
 /// A smelter goes midway between an iron mine and a coal mine within
 /// SMELTER_COAL_NEAR of it, else beside the iron mine (the owner,
 /// 2026-11-22).

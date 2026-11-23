@@ -379,3 +379,57 @@ fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
     }
     assert_eq!(page.hit(&ui, 1, 1), None, "nothing off the panel");
 }
+
+/// The sound list (the owner, 2026-11-23): the sounds heard in the order
+/// they were played, the newest first, one played over and over on one row;
+/// a sound locked stays at the top however many are heard after it; a play
+/// button asks for its file, and a tune has none; ALL lists every file. The
+/// rows hold still while the mouse is over the list, a press on it goes no
+/// further, and it fits the smallest screen.
+#[test]
+fn the_sound_list_keeps_what_was_heard_and_what_is_locked() {
+    use final_defense::ui::sounds::{Played, SoundHit, SoundList, Voice};
+    let (fw, fh) = (320, 180);
+    let files = vec![("axe_1", Voice::Effect), ("bow_1", Voice::Effect), ("bow_2", Voice::Effect), ("hammer_1", Voice::Effect), ("horn", Voice::Effect), ("town_day", Voice::Music)];
+    let mut list = SoundList::new(files.clone());
+    list.open = true;
+    let played = |name| Played { name, voice: Voice::Effect, db: -6.0, secs: 1.0 };
+    for (t, name) in ["horn", "bow_1", "hammer_1", "hammer_1", "hammer_1", "axe_1"].into_iter().enumerate() {
+        list.heard(played(name), t as f64);
+    }
+    assert_eq!(list.names(fw, fh, 6.0), ["axe_1", "hammer_1", "bow_1", "horn"], "the newest first, a sound repeated on one row");
+    let press = |list: &mut SoundList, hit: SoundHit, now: f64| {
+        let (mx, my) = list.spot(fw, fh, hit, now).unwrap_or_else(|| panic!("{hit:?} is in the list"));
+        assert!((0..fw).contains(&mx) && (0..fh).contains(&my), "{hit:?} is on the screen: {mx}, {my}");
+        list.take(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, fw, fh, now)
+    };
+    let away = |list: &mut SoundList, now: f64| _ = list.take(&Input { mx: 0, my: 100, ..Default::default() }, fw, fh, now);
+    assert!(!press(&mut list, SoundHit::Lock("horn"), 6.0).left_pressed, "a press on the list goes no further");
+    assert_eq!(list.locked, ["horn"]);
+    // Under the mouse the rows stand as they stood, whatever is heard.
+    list.heard(played("bow_2"), 6.5);
+    assert_eq!(list.names(fw, fh, 7.0), ["axe_1", "hammer_1", "bow_1", "horn"], "the rows hold still under the mouse");
+    away(&mut list, 7.0);
+    assert_eq!(list.names(fw, fh, 7.0), ["horn", "bow_2", "axe_1", "hammer_1", "bow_1"], "the locked sound at the top");
+    // Past what the list keeps, the locked sound is still there.
+    for k in 0..100 {
+        list.heard(played(["bow_1", "bow_2", "axe_1"][k % 3]), 8.0 + k as f64);
+    }
+    assert_eq!(list.names(fw, fh, 200.0)[..2], ["horn", "bow_1"]);
+    press(&mut list, SoundHit::Play("horn"), 200.0);
+    assert_eq!(list.asks, ["horn"], "the play button asks for the file");
+    away(&mut list, 200.0);
+    // The tune playing is listed, with a lock and no play button.
+    list.playing = vec![Played { name: "town_day", voice: Voice::Music, db: 0.0, secs: 0.0 }];
+    assert_eq!(list.names(fw, fh, 200.0)[..2], ["horn", "town_day"]);
+    let (mx, my) = list.spot(fw, fh, SoundHit::Play("town_day"), 200.0).unwrap();
+    assert_eq!(list.hit(fw, fh, mx, my, 200.0), None, "a tune has no play button");
+    press(&mut list, SoundHit::Lock("town_day"), 200.0);
+    assert_eq!(list.locked, ["horn", "town_day"]);
+    press(&mut list, SoundHit::Lock("town_day"), 200.0);
+    assert_eq!(list.locked, ["horn"], "pressed again, the lock is off");
+    press(&mut list, SoundHit::Tab(true), 200.0);
+    assert_eq!(list.names(fw, fh, 200.0), files.iter().map(|f| f.0).collect::<Vec<_>>(), "ALL: every file");
+    press(&mut list, SoundHit::Close, 200.0);
+    assert!(!list.open);
+}

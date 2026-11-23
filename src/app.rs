@@ -14,13 +14,14 @@ use final_defense::save::{self, Header, Slot};
 use final_defense::settings::{Action, Settings};
 use final_defense::sim::Setup;
 use final_defense::ui::menu::*;
+use final_defense::ui::sounds::SoundList;
 use final_defense::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
 use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
 use macroquad::math::vec2;
 use macroquad::shapes::draw_line;
 use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams, FilterMode, Texture2D};
-use macroquad::time::get_frame_time;
+use macroquad::time::{get_frame_time, get_time};
 use macroquad::window::{clear_background, next_frame, screen_dpi_scale, screen_height, screen_width, set_fullscreen, Conf};
 use std::time::{Duration, Instant};
 
@@ -301,6 +302,8 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
     let store = selftest.is_none();
     let mut settings = if store { Settings::load() } else { Settings::default() };
     let mut audio = Audio::new(&settings);
+    // The sound list (F8): what is heard, kept from game to game.
+    let mut sounds = SoundList::new(Audio::files());
     if settings.fullscreen {
         set_fullscreen(true);
     }
@@ -327,6 +330,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
             if store {
                 let _ = settings.store();
             }
+        }
+        if !picking && pressed(&settings, Action::Sounds) {
+            sounds.open = !sounds.open;
         }
         if !picking && pressed(&settings, Action::Fullscreen) {
             settings.fullscreen = !settings.fullscreen;
@@ -435,6 +441,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                 // (In the window a tick never waits for the background work.)
                 session.game.never_wait = true;
                 session.game.lod = true;
+                // (A press on the sound list is the list's.)
+                let now = get_time();
+                let input = sounds.take(&input, ui.w as i32, ui.h as i32, now);
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
                 // Too slow a machine for the finest pixels: they double
                 // (DRAW_SLOW_MS) - judged only while the view is at the
@@ -450,6 +459,15 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                 let view = session.view();
                 audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h, view);
                 audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, view, get_frame_time().min(0.1));
+                // The sound list: what was started, what goes on, and what it asks to hear.
+                for p in audio.notes.drain(..) {
+                    sounds.heard(p, now);
+                }
+                sounds.playing = audio.playing();
+                for name in sounds.asks.drain(..) {
+                    audio.audition(name);
+                }
+                sounds.draw(&mut ui, input.mx, input.my, now);
                 frames += 1;
                 // The town has fallen: its score into the table, and the game
                 // over page, the game paused behind it.

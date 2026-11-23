@@ -2539,6 +2539,59 @@ impl Game {
     pub fn under_arms(&self) -> (usize, usize) {
         (self.soldiers.len(), self.soldiers.iter().filter(|s| s.arm.bow()).count())
     }
+
+    /// Every arrow the town has, for the top bar (the owner, 2026-11-23:
+    /// how close to death the town is): in the stores - towers, arrow
+    /// supplies, garrisons and camps among them - and in the bowmen's
+    /// quivers, each split into iron-headed and wooden; and the ballistas'
+    /// bolts.
+    pub fn arrow_count(&self) -> ArrowCount {
+        let posts = |b: &&super::building::Building| matches!(b.kind(), Kind::Tower | Kind::ArrowSupply | Kind::FieldCamp) || is_garrison(b.kind());
+        let at_posts: u32 = self.buildings.iter().flatten().filter(|b| b.built).filter(posts).map(|b| Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum::<u32>() * ARROW_SHEAF;
+        let bows = self.soldiers.iter().filter(|s| s.arm.bow());
+        ArrowCount {
+            stored_iron: self.stock(Cargo::Arrows) * ARROW_SHEAF,
+            stored_wood: self.stock(Cargo::WoodArrows) * ARROW_SHEAF,
+            at_posts,
+            quivers: bows.clone().map(|s| s.arrows as u32).sum(),
+            quivers_iron: bows.clone().map(|s| s.iron_arrows as u32).sum(),
+            bowmen: bows.count() as u32,
+            bolts: self.stock(Cargo::Bolts),
+            bolts_at_ballistas: self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).map(|b| b.goods[Cargo::Bolts as usize]).sum(),
+            ballistas: self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32,
+        }
+    }
+}
+
+/// The town's arrows (`Game::arrow_count`), one by one (not in sheaves).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ArrowCount {
+    /// In every store, iron-headed and wooden.
+    pub stored_iron: u32,
+    pub stored_wood: u32,
+    /// Of those, at the towers, arrow supplies, garrisons and camps.
+    pub at_posts: u32,
+    /// In the bowmen's quivers, and how many of them iron-headed.
+    pub quivers: u32,
+    pub quivers_iron: u32,
+    pub bowmen: u32,
+    /// Ballista bolts in every store, of them at the ballistas, and how
+    /// many ballistas stand (shown on the hover, the owner, 2026-11-23).
+    pub bolts: u32,
+    pub bolts_at_ballistas: u32,
+    pub ballistas: u32,
+}
+
+impl ArrowCount {
+    pub fn total(&self) -> u32 {
+        self.stored_iron + self.stored_wood + self.quivers
+    }
+
+    /// How many full quivers (ARROWS_CARRIED) that is for each bowman, in
+    /// tenths; None with no bowmen.
+    pub fn quivers_each_tenths(&self) -> Option<u32> {
+        (self.bowmen > 0).then(|| self.total() * 10 / (self.bowmen * ARROWS_CARRIED))
+    }
 }
 
 /// A step straight toward `to`, over the garrison's own yard (which is
