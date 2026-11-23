@@ -481,11 +481,11 @@ go 48-120 px from the nearest smelter, built or a site, as near it as there is r
 gathers round them. A war stable's smiths still go beside the stable.
 
 **Stone roads** (since 2026-11-22, the owner's): the town plan's ROADS slider sets how much stone
-a day (0 to 50, 5 to start with) goes to paving. With no site to build and no load to carry, a
+a day (0 to 50, 10 to start with; 5 until 2026-11-23) goes to paving. With no site to build and no load to carry, a
 free hand paves before any other odd job: at a store with stone it takes a load (up to 5, no more
 than is left of the day's road stone) and walks to the busiest worn path in reach - the nearest
-pixel worn near as far as a path gets (240 of 255) - then follows the road from there as far as it
-is worn to packed road, a stone for every 4 pixels; lightly walked paths are not paved (the
+pixel worn to 200 of 255 (240 until 2026-11-23, when the owner saw few stone roads by day 8) - then follows the road from there as far as it
+is worn to packed road, a stone for every 10 pixels (4 until 2026-11-23), laid in gray cobbles; lightly walked paths are not paved (the
 owner's, 2026-11-22); with no stone where they stand they walk to the nearest store that has
 some. A stone road is walked at twice the pace of grass (faster than any worn path, 1.7x, or old
 road, 1.6x), counts as a road for everything else, and never wears away. Buildings may still go
