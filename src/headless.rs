@@ -522,7 +522,7 @@ pub fn run(args: &Args) {
             // autosave from another version; the load list LOAD opens; the
             // loading screen part way through making the world.
             use crate::save::{Header, LAYOUT};
-            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, title_menu, Confirm, KeyHit, Notice, KeyList, SetHit, SettingsPage, CONTINUE, MUSIC, SAVE, YES};
+            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, title_menu, Confirm, KeyHit, Notice, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, CONTINUE, MUSIC, SAVE, SETUP_FIRST, YES};
             let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
             let saves = [
                 Some(Header { layout: LAYOUT.to_string(), label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2 }),
@@ -535,6 +535,10 @@ pub fn run(args: &Args) {
             ui.clear();
             load_menu(&saves).draw(&mut ui, Some(0));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("load.png"), 1);
+            // The new game page as it opens, the mouse on START.
+            ui.clear();
+            SetupPage { pick: SETUP_FIRST }.draw(&mut ui, Some(SetupHit::Start));
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game.png"), 1);
             ui.clear();
             draw_loading(&mut ui, 0.45, "SHAPING THE GROUND");
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("loading.png"), 1);
@@ -545,8 +549,8 @@ pub fn run(args: &Args) {
             let settings = crate::settings::Settings::default();
             // A town fallen after 2 years and 5 days, the third longest held.
             use crate::sim::score::Score;
-            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "FJORD COAST".to_string() };
-            let mut table: Vec<Score> = [(131, "HIGHLANDS", 77012, 655), (90, "LAKE LAND", 3301, 520), (52, "RIVER PLAINS", 918, 300), (21, "FJORD COAST", 12, 90)]
+            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "VALLEY, NORMAL".to_string() };
+            let mut table: Vec<Score> = [(131, "VALLEY, EASY", 77012, 655), (90, "PASSES, EASY", 3301, 520), (52, "OPEN LAND, NORMAL", 918, 300), (21, "OPEN LAND, HARD", 12, 90)]
                 .into_iter()
                 .map(|(days, map, seed, peak)| Score { days, peak, seed, map: map.to_string(), ..Score::default() })
                 .collect();
@@ -2584,7 +2588,11 @@ fn ui_shots(game: Game, args: &Args) {
     (session.linked, session.cam.x, session.cam.y) = (None, c, c);
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
-    session.people = false;
+    // The work order's panel beside it, the mouse on the second trade's up arrow.
+    session.orders = true;
+    let at = session.work_order_arrows(480, 270).get(1).map_or((200, 100), |a| (a[0].0 + 3, a[0].1 + 3));
+    snap(&mut session, Input { mx: at.0, my: at.1, ..Default::default() }, "work_order");
+    (session.people, session.orders) = (false, false);
     // A store's goods, and what it gathers and sends away: the hall's, and
     // a warehouse's or a storage yard's if the village has one.
     for (kind, name) in [(Kind::TownHall, "store_hall"), (Kind::Warehouse, "store_warehouse"), (Kind::StorageYard, "store_yard")] {

@@ -9,7 +9,11 @@ The rules of the game are in [gameplay.md](gameplay.md); this file is about how 
 ## The window's screens
 
 `app.rs` shows one of three screens (`Screen`): the title menu, the loading screen, or the game.
-NEW GAME makes the `Session` (the world, then the `Game`) on a thread of its own and hands it
+NEW GAME opens the new game page (`Page::NewGame`, on the title only; `menu::SetupPage`: three
+rows of three planks, its `pick`s kept in `main_loop` from game to game; `SetupPage::setup`
+turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `sim::DIFFICULTIES` -
+on a `fresh_seed()`, or the command line's seed when one was asked for). START makes the
+`Session` (`Session::start`: the world, then the `Game`) on a thread of its own and hands it
 back over a channel; until it arrives the loading screen draws `world::PROGRESS`, a share of
 the work done and the stage's name, which `World::generate_as` and `Game::with_world` set as
 they go (`world::progress`). Each stage's share is its share of the time on a 16384 px map;
@@ -1750,6 +1754,14 @@ with the night watch's (rank 0, ahead of every trade) and never draws its people
 `Card::groups` splits a card's goods into named groups
 (a store's by `card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
 `size`, `cell_at` and `draw_card` alike.
+
+**The work order's panel** (2026-11-23; `Session::orders`, `orders_panel`, `order_hit`,
+`draw_orders`). `OrdersBox` lays the trades of `Game::order` out in as many columns as it takes
+to stay above the build menu's tabs; each line ends in two `ARROW_B` buttons, `OrderAct::Up` and
+`Down`, which apply `Command::Promote` and `Command::Demote`. It opens from the town screen's
+`ORDER_LINE` or the available workers on the top bar, beside the town screen where both fit
+and else over it - the town screen under it takes no click (`on_people` is false under the
+panel). `Session::work_order_arrows` gives the arrows' places to the tests.
 
 ## Food cuts (2026-11-19)
 

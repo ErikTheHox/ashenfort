@@ -2902,6 +2902,12 @@ Answered:
   Sword cost: Keep 2 iron + 1 coal (Recommended)
   Stone walls: As they are (Recommended)
 
+2026-11-23 09:49 UTC
+try again
+
+2026-11-23 10:12 UTC
+you can finish the work order panel. And for the walls, when placing wals and there is some walls out and placed, if the users mouse While in wall build mode, hovers an already placed wall in the current build session(current ghost wall), then hide the current sugested drawn wall line, like if you hover a middle point or corner point.
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3605,4 +3611,6 @@ Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map
 2026-11-23 09:38 UTC  PR #349: Spears dropped: no spearmen's garrison or spear; cavalry and the watch carry swords
 2026-11-23 09:40 UTC  PR #351: Map layouts: a valley, passes or open land - mountain walls with ways in, roads and the dead by them; --layout
 2026-11-23 09:44 UTC  PR #350: Workshops keep a day's stock and fetch it with their own hand cart (from the carpenter's); made goods only to a store with room; haulers top up at a quarter
+2026-11-23 10:03 UTC  PR #353: Wooden wall dropped: the stone wall is the only wall
 2026-11-23 10:06 UTC  PR #354: Difficulty: easy, normal or hard - a raid half as big again or twice as big, and growing faster; --difficulty
+2026-11-23 10:19 UTC  PR #356: New game page: the map (valley, passes, open land), its size (small, normal, large) and the dead (easy, normal, hard) picked before a game starts; a new map every game

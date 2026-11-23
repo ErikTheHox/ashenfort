@@ -6,6 +6,7 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 |---|---|
 | `title.png` | The title menu at start-up with a save and an autosave there, the mouse on CONTINUE. SETTINGS and KEY BINDINGS are greyed until the Esc menu is in. |
 | `load.png` | The list LOAD opens: the save, with its day and people; the autosave, made by another version, greyed. |
+| `new_game.png` | The new game page as it opens (2026-11-23): the map, its size and the dead, each a row of three with the one picked rimmed in gold - a valley, normal, easy - what is picked in four lines, and START (the mouse on it) and BACK. |
 | `loading.png` | The loading screen while a world is made: the stage in hand and a bar as full as the work done. |
 | `game_menu.png` | The game menu Esc opens, just after SAVE, the game dimmed and paused behind it. |
 | `saved.png` | The box after SAVE: "GAME SAVED", the day and the people, and OK (since 2026-11-21). |
@@ -16,3 +17,4 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 | `status_hauling.png` | The status overlay's hauling layer (Tab with R held, 2026-11-20): a line for every load waiting from the store to where it is wanted, red for urgent ones; a fill bar over every store; the layer's name and the next at the top right. |
 | `status_contentment.png` | The contentment layer: a mark on every lived-in house, green happy, gold content, red unhappy. |
 | `status_work.png` | The work layer: how many grown-ups without work live in each house (blue), and every workplace short of hands, green if one of them can walk to it, red if none can. |
+| `work_order.png` | The work order's panel (from `--scenario ui`, `ui_work_order.png`): the trades in two columns, each with its hands at work and its up and down arrows, the mouse on the second trade's up arrow; opened over the town screen, which shows below it. |

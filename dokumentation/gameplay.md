@@ -23,8 +23,13 @@ and the garrisons use what is in their own store. Tools too are carried to the f
 
 ## The land
 
-Forest is the land's default state: dense, closed forest covers more than half of the 16384×16384
-pixel map, with open land where it happens to fall - nothing special about the middle, where the
+A new game picks its map (since 2026-11-23): how the mountains stand (*Map layouts* below), its
+size - small 4096, normal 8192 or large 16384 pixels a side, each a quarter of the next - and
+how hard the dead press ([military.md](military.md), *The dead*). It opens on a valley of the
+normal size with easy raids. A small map of open land is too small for a sea.
+
+Forest is the land's default state: dense, closed forest covers more than half of the
+map, with open land where it happens to fall - nothing special about the middle, where the
 old roads cross (since 2026-11-18 there is no glade there, nor a band of thicker forest round
 it): you pick where to settle, and the first houses are built of the trees standing where the
 town will be. Each kind of ground behaves differently.
@@ -1115,7 +1120,8 @@ The game pauses under the **game over** page: how long the town held, and its re
 who lived in it at once, the newcomers, the born, the raids, the dead slain, the buildings burnt
 and smashed, and the deaths by cause (cut down by the dead, soldiers fallen, starved, frozen, of
 old age) - and the ten longest-held towns on this machine, this one in red if it is
-among them, each with its map's kind and number. `NEW GAME`, `KEEP WATCHING` (the game runs on
+among them, each with its map's layout, the difficulty and the map's number (since 2026-11-23;
+its kind before). `NEW GAME`, `KEEP WATCHING` (the game runs on
 among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
 (`dokumentation/menus/game_over.png`)
 
@@ -1499,7 +1505,7 @@ where the dead come (their next raid's side) - the other side of the map: three
 The top bar is three plaques with the world between them, each figure a picture and a number.
 The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
 work, the travellers and who is on the way), those without work (and what they do instead;
-clicked, since 2026-11-21, they open the town screen with its work order, as `Tab` does),
+clicked, since 2026-11-21, they open the work order - its own panel since 2026-11-23),
 free beds, and - only when there are any - the homeless, soldiers and the
 dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
 (Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**
@@ -1588,13 +1594,18 @@ the garrisons. An ordered good with no iron (or coal) for it in the stores or at
 waits. A workshop with an order it can make is given all its places, as one put first
 (PRIORITY), till the order is made.
 
-`Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
+`Tab`, or a click on the town hall, opens the town screen. Its line WORK ORDER opens the **work
+order**, a panel of its own since 2026-11-23 (the owner's, asked 2026-11-21; before, a list on
+the town screen that ran off the bottom of it): the
 trades from the one filled first to the one filled last, each with its hands at work out of the
-places there are. The hauler comes first (since 2026-11-20), then food, then the coal and iron mines (before the
+places there are, in two columns. The hauler comes first (since 2026-11-20), then food, then the coal and iron mines (before the
 foresters since 2026-11-21), then warmth, then the rest; the garrisons'
 smiths and the horse farm come right after the iron chain (they want hands only while there are
-soldiers to arm or horses to raise). A click on a trade
-moves it up one place; people then move to it from the trades below. The screen also shows who
+soldiers to arm or horses to raise). Each trade has an up and a down arrow at the right of its
+line: a click moves it one place (the top trade has no up arrow, the last no down arrow);
+people then move to it from the trades below. The panel also opens by a click on the available
+workers in the top bar; its X, Esc, or the same click closes it; it is dragged by its frame. It
+opens beside the town screen where both fit, else over it. The town screen also shows who
 has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
 and the outlook for the year - people gained less lost, how many days the food will last against
 the days to harvest, and the fuel against what winter needs. It is a table: names at the left,
@@ -1607,7 +1618,8 @@ town plan, a garrison's panel, a company's order menu, the trade panel, the war 
 screen, statistics, help, the list of where a good is made and a watched villager's note. The X
 on the town hall's card closes the town plan with it; the plan's own X closes only the plan, and
 it opens again with the card. A new game opens on the start message as a window - where to put
-the town hall, F1 for help, the map - with an X and a green OK; either closes it for good, and it
+the town hall, F1 for help, the map (its number, layout and kind) and how hard the dead press -
+with an X and a green OK; either closes it for good, and it
 also goes once the town hall stands. It hides while a building is in hand or help is open.
 
 A click on a garrison or a war stable opens its panel at the top left, beside its store's card:

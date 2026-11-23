@@ -3,6 +3,9 @@
 // --- World -----------------------------------------------------------------
 /// World edge length in pixels (default map).
 pub const WORLD_SIZE: usize = 16384;
+/// The map sizes a new game picks from, small, normal and large (the owner,
+/// 2026-11-23): each half the side of the next.
+pub const MAP_SIZES: [usize; 3] = [WORLD_SIZE / 4, WORLD_SIZE / 2, WORLD_SIZE];
 /// Chunk edge in pixels; chunks carry the "has wear" flag.
 pub const CHUNK: usize = 64;
 /// Navigation cell edge in pixels.
