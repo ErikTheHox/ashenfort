@@ -6,7 +6,7 @@ end; all phases are to be built, a PR each. Built: phase 0 (hover tips on pinned
 food table's fix); phase 1 (workplace cards: pips, signs, the 7-day chart, marks, the star for
 priority, goods as icons; the star moved left of the title, clear of the close X); phase 2
 (house and site cards: people pips, roof and face marks, trouble signs, the hammer bar, the
-rank star).
+rank star); phase 3 (the town screen as a card: icon marks, the work bar).
 
 ## Survey (the `ui` scenario, `main` at e222a7f)
 

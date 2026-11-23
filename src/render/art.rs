@@ -555,7 +555,7 @@ pub const TOP_ICON: i32 = 8;
 const TOP_FINE: i32 = TOP_ICON * crate::config::UI_DETAIL as i32;
 
 /// The top bar's own pictures (`assets/ui/top/`, from `tools/top_icons.txt`).
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Pic {
     Gold,
     People,

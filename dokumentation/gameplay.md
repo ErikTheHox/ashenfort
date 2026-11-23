@@ -1659,11 +1659,17 @@ soldiers to arm or horses to raise). Each trade has an up and a down arrow at th
 line: a click moves it one place (the top trade has no up arrow, the last no down arrow);
 people then move to it from the trades below. The panel also opens by a click on the available
 workers in the top bar; its X, Esc, or the same click closes it; it is dragged by its frame. It
-opens beside the town screen where both fit, else over it. The town screen also shows who
+opens beside the town screen where both fit, else over it (under the wave timer if it reaches
+that far right). The town screen also shows who
 has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
 and the outlook for the year - people gained less lost, how many days the food will last against
-the days to harvest, and the fuel against what winter needs. It is a table: names at the left,
-figures at the right, changes as one figure in green or red. It, the war panel, the town hall's
+the days to harvest, and the fuel against what winter needs. Since 2026-11-23 it is a card in
+pictures (a table of names and figures before), each picture's words in a tip on hover: the
+people, children and travellers as icons with their figures; under WORK those with no work, at
+the market and on guard, and one bar split into building (gold), carrying and idle (red); under
+HOUSES a face for happy, content and unhappy houses and those who left, a roof for each tier and
+the clothes for those with nothing warm; under YESTERDAY food and wood; under THIS YEAR people,
+the days food lasts, the days to harvest, and fuel against what winter needs (green or red). It, the war panel, the town hall's
 card and the town plan can be dragged anywhere by any part that is not clicked; where they were
 put is kept until the game is closed.
 
