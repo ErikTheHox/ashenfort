@@ -3772,3 +3772,4 @@ Check for cards/windows with alot of text. plan how to replace those cards with 
 2026-11-23 20:11 UTC  PR #388: Wave timer under the clock - days to the next raid, hours in amber on its last day; the day and side on hover; right-hand panels open under it
 2026-11-23 20:54 UTC  PR #389: Walls: a window to build or drop them, red reasons; across rivers up to 60 px; safe side and ways in; tower range when placing
 2026-11-23 21:32 UTC  PR #390: Nobody is stranded on a mountain's edge: a pixel of mountain or sea is walked at the pace of water, not at none (13 stood so in the owner's save, 15 of 24 haulers after the bodies)
+2026-11-23 21:59 UTC  PR #391: Plan - cards and windows as icons, pips, bars and day charts, the words in hover tips (dokumentation/icon-cards-plan.md)
