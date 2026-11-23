@@ -1036,7 +1036,12 @@ impl World {
     pub fn chunk_bytes(&self, c: usize, layer: usize) -> Vec<u8> {
         let n = self.size / CHUNK;
         let (x0, y0) = (c % n * CHUNK, c / n * CHUNK);
-        (y0..y0 + CHUNK).flat_map(|y| &self.layers()[layer][y * self.size + x0..][..CHUNK]).copied().collect()
+        let from = self.layers()[layer];
+        let mut bytes = Vec::with_capacity(CHUNK * CHUNK);
+        for y in y0..y0 + CHUNK {
+            bytes.extend_from_slice(&from[y * self.size + x0..][..CHUNK]);
+        }
+        bytes
     }
 
     /// Lays `chunk_bytes` back on chunk `c` of a layer.

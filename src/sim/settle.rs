@@ -695,6 +695,13 @@ impl Game {
             if self.over_water((ax, ay), (x, y)) {
                 continue;
             }
+            // (A spot the pull rules out is looked at no closer: fitting a
+            // building in against its neighbour is most of the work, and of
+            // the spots tried for a smithy, an alehouse or a fire brigade
+            // nine in ten are ruled out.)
+            if pull(x, y) == f32::NEG_INFINITY {
+                continue;
+            }
             // A mill, and a well, go on the water if they can.
             let wheel = match kind {
                 Kind::Mill => self.world.river_near(x, y, MILL_WATER),

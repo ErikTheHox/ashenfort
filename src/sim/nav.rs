@@ -127,14 +127,14 @@ const CLIMB_MARK: u8 = 255;
 const STONE_MARK: u8 = 254;
 
 fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
-    let b = base[cy * n + cx] as u32;
+    let b = base[cy * n + cx];
     // Nothing makes a bridge cheaper to cross.
-    if b == 0 || b == COST_BRIDGE || b == COST_YARD {
-        return b as u8;
+    if b == 0 || b == COST_BRIDGE as u8 || b == COST_YARD as u8 {
+        return b;
     }
     // Wear is blurred over the cells four either way, weighted toward the
     // middle, so a trail pulls a parallel one onto it and they merge.
-    let (mut sum, mut weight, mut beside_wall) = (0u32, 0u32, false);
+    let (mut sum, mut weight) = (0u32, 0u32);
     for dy in -4i32..=4 {
         for dx in -4i32..=4 {
             let (x, y) = (cx as i32 + dx, cy as i32 + dy);
@@ -143,7 +143,6 @@ fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
             }
             let j = y as usize * n + x as usize;
             if base[j] == 0 {
-                beside_wall |= dx.abs() + dy.abs() == 1;
                 continue;
             }
             let k = ((5 - dx.abs()) * (5 - dy.abs())) as u32;
@@ -151,6 +150,12 @@ fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
             weight += k;
         }
     }
+    blurred_cost(base, wear, n, cx, cy, sum, weight)
+}
+
+/// `cell_cost` once the wear about the cell is added up (`sum` over `weight`).
+fn blurred_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize, sum: u32, weight: u32) -> u8 {
+    let b = base[cy * n + cx] as u32;
     // (A cell's own wear counts in full: a road is as cheap as it is worn,
     // and the grass beside it does not share in that - so a corner of the
     // road is not cut short. The blur only helps ground near a trail.)
@@ -161,10 +166,53 @@ fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     // (rounded, so a road's low cost is not floored away).
     c = (c * (97 + hash2(cx as u32, cy as u32, 11) % 7) + 50) / 100;
     // Keep people from scraping along walls.
-    if beside_wall {
+    let shut = |x: usize, y: usize| base[y * n + x] == 0;
+    if (cx > 0 && shut(cx - 1, cy)) || (cx + 1 < n && shut(cx + 1, cy)) || (cy > 0 && shut(cx, cy - 1)) || (cy + 1 < n && shut(cx, cy + 1)) {
         c += 5;
     }
     c.clamp(1, 255) as u8
+}
+
+/// `cell_cost` of every cell of a block (x in `xs`, y in `ys`), row by row:
+/// the same costs, the blur added up along the rows first and then down
+/// them - 18 cells looked at for each, not 81.
+fn block_costs(base: &[u8], wear: &[u8], n: usize, xs: std::ops::Range<usize>, ys: std::ops::Range<usize>) -> Vec<u8> {
+    let w = xs.len();
+    let (top, bottom) = (ys.start.saturating_sub(4), (ys.end + 4).min(n));
+    // Each cell's wear and weight along its own row, four either way.
+    let mut along = vec![(0u32, 0u32); (bottom - top) * w];
+    for y in top..bottom {
+        for x in xs.clone() {
+            let (mut sum, mut weight) = (0, 0);
+            for j in x.saturating_sub(4)..(x + 5).min(n) {
+                if base[y * n + j] != 0 {
+                    let k = 5 - j.abs_diff(x) as u32;
+                    sum += wear[y * n + j] as u32 * k;
+                    weight += k;
+                }
+            }
+            along[(y - top) * w + x - xs.start] = (sum, weight);
+        }
+    }
+    let mut out = Vec::with_capacity(ys.len() * w);
+    for y in ys {
+        for x in xs.clone() {
+            let b = base[y * n + x];
+            if b == 0 || b == COST_BRIDGE as u8 || b == COST_YARD as u8 {
+                out.push(b);
+                continue;
+            }
+            let (mut sum, mut weight) = (0, 0);
+            for row in y.saturating_sub(4)..(y + 5).min(n) {
+                let k = 5 - row.abs_diff(y) as u32;
+                let (s, wt) = along[(row - top) * w + x - xs.start];
+                sum += s * k;
+                weight += wt * k;
+            }
+            out.push(blurred_cost(base, wear, n, x, y, sum, weight));
+        }
+    }
+    out
 }
 
 /// How a search for a way (`Nav::search`) ended.
@@ -237,7 +285,7 @@ impl Nav {
             .par_iter()
             .map(|&c| {
                 let (xa, xb, ya, yb) = border(c);
-                (ya..yb).flat_map(|cy| (xa..xb).map(move |cx| cell_cost(base, wear, n, cx, cy))).collect()
+                block_costs(base, wear, n, xa..xb, ya..yb)
             })
             .collect();
         for (&c, chunk) in dirty.iter().zip(&costs) {
@@ -603,4 +651,25 @@ pub fn build_field(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<u
         dir[ly * w..(ly + 1) * w].copy_from_slice(&pdir[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w]);
     }
     Field { x0, y0, w, h, dir }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A block's costs worked out in two passes are those worked out cell
+    /// by cell: on a grid of every kind of ground, shut cells among them,
+    /// out to the map's edges.
+    #[test]
+    fn a_blocks_costs_are_each_cells() {
+        let n = 40;
+        let pick = |i: usize, salt: u32| hash2(i as u32, salt, 0x5A);
+        let base: Vec<u8> = (0..n * n).map(|i| [0, COST_ROAD as u8, COST_GRASS as u8, COST_FOREST as u8, COST_BRIDGE as u8, COST_YARD as u8, COST_GRASS as u8][pick(i, 1) as usize % 7]).collect();
+        let wear: Vec<u8> = (0..n * n).map(|i| pick(i, 2) as u8).collect();
+        for (xs, ys) in [(0..n, 0..n), (3..17, 20..40), (30..40, 0..9)] {
+            let block = block_costs(&base, &wear, n, xs.clone(), ys.clone());
+            let each: Vec<u8> = ys.flat_map(|y| xs.clone().map(move |x| (x, y))).map(|(x, y)| cell_cost(&base, &wear, n, x, y)).collect();
+            assert_eq!(block, each);
+        }
+    }
 }
