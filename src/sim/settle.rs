@@ -702,9 +702,12 @@ impl Game {
                 _ => false,
             };
             let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
-            // Workshops and warehouses are built tight against a neighbour,
-            // side or back to it - most square to it, some a little askew.
-            let tight = !wheel && matches!(kind, Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Carpenter | Kind::Mill | Kind::Warehouse);
+            // Built tight against a neighbour, side or back to it - most
+            // square to it, some a little askew: every town building (the
+            // owner, 2026-11-23; until then the bakery, smithy, brewery,
+            // carpenter's, mill and barn) but a market stall, a well, a fire
+            // pit, a storage yard and a mill on its wheel.
+            let tight = !wheel && !matches!(kind, Kind::Market | Kind::Well | Kind::FirePit | Kind::StorageYard);
             let snug = if tight { self.snug(pose) } else { None };
             let (busy, pose) = match snug {
                 Some(snug) => (busy * 2 + 1, snug),
@@ -1358,8 +1361,9 @@ impl Game {
             .filter(|&(_, d)| d < 70.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))?
             .0;
+        // (A third of them 2 to 5 degrees askew: 5 to 14 until 2026-11-23.)
         let h = crate::rng::hash2(pose.x as u32, pose.y as u32, 0x77);
-        let skew = if h % 3 == 0 { (5.0f32 + ((h >> 8) % 10) as f32).to_radians() * if (h >> 4) & 1 == 1 { 1.0 } else { -1.0 } } else { 0.0 };
+        let skew = if h % 3 == 0 { (2.0f32 + ((h >> 8) % 4) as f32).to_radians() * if (h >> 4) & 1 == 1 { 1.0 } else { -1.0 } } else { 0.0 };
         let base = near.pose.dy.atan2(near.pose.dx);
         let want = pose.dy.atan2(pose.dx);
         let facing = (0..4).map(|k| base + k as f32 * std::f32::consts::FRAC_PI_2).min_by(|a, b| {
@@ -1370,11 +1374,14 @@ impl Game {
         if !self.free_ground_tight(&at) {
             return None;
         }
-        // In toward the neighbour, two pixels at a time, while there is room.
+        // In toward the neighbour, a pixel at a time, while there is room.
         let (tx, ty) = (near.pose.x - at.x, near.pose.y - at.y);
         let d = tx.hypot(ty).max(1.0);
-        for _ in 0..30 {
-            let next = Pose { x: (at.x + tx / d * 2.0).floor() + 0.5, y: (at.y + ty / d * 2.0).floor() + 0.5, ..at };
+        for _ in 0..60 {
+            let next = Pose { x: (at.x + tx / d).floor() + 0.5, y: (at.y + ty / d).floor() + 0.5, ..at };
+            if next.x == at.x && next.y == at.y {
+                break;
+            }
             if !self.free_ground_tight(&next) {
                 break;
             }
@@ -1383,16 +1390,17 @@ impl Game {
         Some(at)
     }
 
-    /// Like `free_ground`, but standing close: two pixels clear round the
-    /// building, and six before its door.
+    /// Like `free_ground`, but standing close: a pixel clear round the
+    /// building (two until 2026-11-23), six before its door - and before
+    /// every other building's door (`blocks_a_door`).
     fn free_ground_tight(&self, pose: &Pose) -> bool {
-        if !self.zoned(pose) || self.check_place(pose).is_err() || !self.far.as_ref().is_some_and(|f| f.reaches(pose.x, pose.y)) {
+        if !self.zoned(pose) || self.check_place(pose).is_err() || !self.far.as_ref().is_some_and(|f| f.reaches(pose.x, pose.y)) || self.blocks_a_door(pose) {
             return false;
         }
         let front = pose.front();
         let mut free = true;
         pose.pixels(6.0, |x, y, u, v| {
-            let near_body = pose.contains(x as f32 + 0.5, y as f32 + 0.5, 2.0);
+            let near_body = pose.contains(x as f32 + 0.5, y as f32 + 0.5, 1.0);
             let before_door = v >= front && v <= front + 6.0 && u.abs() <= 5.0;
             if !(near_body || before_door) {
                 return;
@@ -1480,7 +1488,23 @@ impl Game {
     /// Ground the villagers may build on of their own accord (`zoned`),
     /// free and with room about it (`clear_ground`).
     fn free_ground(&self, pose: &Pose) -> bool {
-        self.zoned(pose) && self.clear_ground(pose)
+        self.zoned(pose) && self.clear_ground(pose) && !self.blocks_a_door(pose)
+    }
+
+    /// Would a building here shut a door: stand on a neighbour's lane - seven
+    /// pixels wide out from its front wall, DOOR_LANE past the cell its door
+    /// opens onto - or have its own lane run into something built (the
+    /// owner, 2026-11-23: built tight, nobody's way in is shut)?
+    pub(super) fn blocks_a_door(&self, pose: &Pose) -> bool {
+        let lane = |p: Pose| {
+            let front = p.front();
+            (1..=(CELL as u32 + DOOR_LANE) as i32).flat_map(move |t| (-3..=3).map(move |s| p.world(s as f32, front + t as f32)))
+        };
+        let reach = pose.kind.radius() + 60.0;
+        let own = !doorless(pose.kind);
+        self.buildings.iter().flatten().filter(|b| (b.pose.x - pose.x).powi(2) + (b.pose.y - pose.y).powi(2) < reach * reach).any(|b| {
+            (!doorless(b.kind()) && lane(b.pose).any(|(x, y)| pose.contains(x, y, 0.5))) || (own && lane(*pose).any(|(x, y)| b.pose.contains(x, y, 0.5)))
+        })
     }
 
     fn clear_ground(&self, pose: &Pose) -> bool {
@@ -1568,6 +1592,12 @@ fn half_width(kind: Kind) -> f32 {
         Shape::Rect(hw, _) => hw,
         Shape::Disc(r) => r,
     }
+}
+
+/// What has no door to keep clear (`Game::blocks_a_door`): walls, bridges,
+/// fires and tents - and a storage yard, walked into from any side.
+fn doorless(kind: Kind) -> bool {
+    matches!(kind, Kind::Bridge | Kind::StoneWall | Kind::Moat | Kind::FirePit | Kind::CampFire | Kind::Tent | Kind::StorageYard)
 }
 
 /// Where in the town villagers put a building (`Game::found_in_town`).

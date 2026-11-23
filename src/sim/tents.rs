@@ -264,7 +264,8 @@ impl Game {
     /// tree, crop, road, busy path or anything built.
     fn pitchable(&self, pose: &Pose) -> bool {
         let w = &self.world;
-        let mut clear = pose.can_place(w, &self.buildings).is_ok();
+        // (Never before a door: `blocks_a_door`.)
+        let mut clear = pose.can_place(w, &self.buildings).is_ok() && !self.blocks_a_door(pose);
         pose.pixels(0.0, |x, y, _, _| {
             clear &= w.inside(x, y) && {
                 let i = w.idx(x as usize, y as usize);

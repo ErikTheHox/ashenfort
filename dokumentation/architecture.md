@@ -878,7 +878,12 @@ house there, so both rows end at the same cross street (`ROW_GAP`); `row_max` is
 for cottages, TOWN_ROW_LENGTH (3) for town houses. `Game::garden_side` keeps a cottage's garden
 behind it unless the ground there mostly does not grow and no home is within 46 px. The town
 house is 39 px wide, so two cottages a pixel apart join into one (`join_partner`, `join_fits`).
-`tests/blocks.rs` runs a town for ten days and checks the rows and the backs. The `settle`
+`found_scored` draws every town building in against its nearest neighbour (`snug`, a pixel a
+step, `free_ground_tight` a pixel round it) but a market, well, fire pit, storage yard or wheeled
+mill. `blocks_a_door` (in `free_ground`, `free_ground_tight` and the tent cities' `pitchable`)
+refuses a pose on any nearby building's door lane (`lane`: from its front wall CELL + DOOR_LANE
+out, seven wide) or one whose own lane runs into a building; `doorless` kinds have none.
+`tests/blocks.rs` runs a town for ten days and checks the rows, the backs and that no door is shut. The `settle`
 scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.
 
 ## Loose stones
