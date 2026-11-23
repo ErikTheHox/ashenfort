@@ -496,6 +496,33 @@ by the days since it was pitched, and once it is left raises `rot` from 0 to 1 o
 toward `gap`), each piece gone once `rot` passes its own hash. Nothing of it is in the world's
 layers, so it stops nobody. `Game::camping` turns it all off for tests of other things.
 
+## Map layouts
+
+`world::Layout` (`Valley`, `Passes`, `Open`; kept in `World::layout`, so in a save) says how the
+mountains stand round the map; `World::generate_laid(size, seed, kind, layout)` makes it, and
+`generate_as` is the same on open land. `Layout::ways` gives a walled map's ways in, the
+eastmost first: each a `Way` - its side of the map, where along it, its half width, whether an
+old road comes in by it and whether the dead do. The valley has two (the whole west side, a
+road; the whole east side, the dead); the passes three or four (a side open `WAY_WIDE` of its
+length, two or three passes `WAY_PASS` wide, a road and the dead by each). What the ways change
+in `generate_laid`:
+
+- no sea (`sea` only on open land);
+- `World::gates` are the road ways and `World::raid_ways` the dead's (both saved);
+- the lines kept clear of ranges, lakes and fjords (`roads`) are every way's line to the middle;
+- `land_height` adds `wall_lift` (taking the higher of it and `range_lift`): a band along each
+  walled side (`Layout::walled`), `WALL_DEEP` of the side deep - swinging slowly along its
+  length, `WALL_RAGGED` of spurs and bays on that - cut within a way's half width of its line
+  to the middle (the cut's sides wander by `WAY_RAGGED`), under the ranges' own crest noise;
+- the land's `tilt` rises away from the ways' mouths (`Way::away`) instead of from every edge,
+  so the water runs out by them and none is caught behind the walls.
+
+All of these figures are shares of the map's side. The river cache (`RIVERS`) is keyed by the
+layout too. `Game::raid_bearing` aims a raid at one of `raid_ways` when there are any (the
+first while `wave < RAIDS_EAST`, the second until `RAIDS_SIDES`, then one by the raid's hash),
+and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed }` is what a
+new game is made as: `Game::start`, `Session::start`; `Game::new(size, seed)` is open land.
+
 ## Map kinds
 
 `world::MapKind` holds the settings a kind of map changes; `MAP_KINDS` lists the four (Fjord coast,
@@ -919,7 +946,13 @@ bench went from 2 ms a tick to 250 ms and back). Every change to a store goes th
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for the village's tools wearing out, which no longer happens there: tools wear where they are used (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
-sites, and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there; it is used
+sites, and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
+the main input, `Game::input_target`, and of the supplies; haulers top them up at a quarter,
+`FILL_HAUL_WEIGHT` in `haul_worth` unless urgent; the crew at half - `running_low` at the end of
+a batch, the `input_short`/`supply_short` checks in `decide` - taking the workshop's own hand
+cart, `take_own_cart`, parked again by `park_mine_cart` as a forester's is, `cart_away` while out;
+a pick-up never takes more than `room_at`; finished goods leave only while `room_somewhere`; the
+carpenter's counts a cart for each such workshop, `carpentry_but`); it is used
 with `Game::take_here` (a store's own stock, or that supply). Goods outside the stores - a
 supply, a market's stalls, a house's pantry, a load in hand - are not in the village's
 totals. Wood felled at a building lies in `Building::felled` until fetched like a mine's output. A

@@ -46,6 +46,23 @@ town will be. Each kind of ground behaves differently.
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
+### Map layouts
+
+Since 2026-11-23 a map is made in one of three layouts: how the mountains stand round it, and so
+where the old roads and the dead come in (`--layout valley|passes|open`; the new game's MAP).
+
+| Layout | Mountains | Old roads | The dead |
+|---|---|---|---|
+| Valley (the easiest) | A range along the whole north side and one along the south, each 11-19% of the map's side deep, with spurs and bays | One, from the west | From the east, every raid |
+| Passes | Ranges along all four sides with three or four ways in: one side open for most of its length, and two or three passes through the others, each 16-26% of the side wide (half again as broad where there are only two). The ranges close 50-70% of the map's edge | One by every way in | By the ways in: the eastmost for the first two raids, the next one for two more, then any of them |
+| Open land (the hardest) | Ranges anywhere (*Mountains* below): the map as it was before | One from every side (three by the sea) | From the east, then the south or the north, then any side |
+
+Inside its walls a valley or passes map is the kind its seed picks (below), but without a sea:
+a fjord coast there has its ranges, rivers and lakes and no coast. Its water runs out by the
+ways in. The walls' depth and the ways' widths are shares of the map's side, so a small map and
+a large one are laid out alike. No range or lake lies on the line from a way in to the middle of
+the map, so every way in can be walked.
+
 ### Kinds of map
 
 Since 2026-11-18 there are four kinds of map, made the same way with other settings. The seed
@@ -815,6 +832,20 @@ leatherworker; hemp is spun into yarn, and yarn woven into clothes.
 Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes half as far
 again: a miller carries a sack of grain from a store to the mill and brings back flour; a baker
 does the same with flour and bread.
+
+Workshops fetch their own (since 2026-11-23, the owner). The mill, bakery, smithy, smelter,
+weaver, tannery, tile kiln, potter, leatherworker, brewery, carpenter's, weaponsmith and
+arrowsmith each keep a day's work of what they work on and of their supplies (for the full crew,
+45% of a day each: a bakery about 108 flour, a smithy 14 iron; never under a load), where one
+load was kept before. When a batch is done with the stock down to half, one of its workers sets
+off for more from the nearest store - with the workshop's own hand cart if it stands there, three
+loads at once - and brings the cart back to stand at the workshop. What they make goes out the
+same way, a cart's worth at a time, and only to a store with room for it: with none, it waits on
+the shelf and the work stops (before, a load with nowhere to go was taken to the hall and what
+did not fit was lost). Each such workshop wants a hand cart from the carpenter's, carried there
+like any supply ("OUT OF CARTS" on its card only once there is a carpenter's); the carpenter's
+makes one for each besides the town's own. Haulers still bring the stock, but only once it is
+down to a quarter, and such a load weighs half in their choice unless the workshop is out.
 
 Tools make farmers, foresters and miners work up to half as fast again. Each farm, forester's
 and mine keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for

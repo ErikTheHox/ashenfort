@@ -16,7 +16,7 @@ use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
 use crate::sim::npc::{recipe, Cargo};
 use crate::sim::war::Order;
-use crate::sim::{Command, Game};
+use crate::sim::{Command, Game, Setup};
 
 /// The town screen: its width for clicks, and the line its work order starts on.
 const PEOPLE_W: i32 = 150;
@@ -880,10 +880,16 @@ fn list_layout(items: &[(&str, Button)], keys: &[(Key, String)], tabs: &Layout, 
 }
 
 impl Session {
+    /// A new game on open land.
     pub fn new(size: usize, seed: u64) -> Session {
-        let centre = size as f32 / 2.0;
+        Session::start(&Setup { layout: crate::world::Layout::Open, size, seed })
+    }
+
+    /// A new game as set up.
+    pub fn start(setup: &Setup) -> Session {
+        let centre = setup.size as f32 / 2.0;
         // (The start message on a new game only, not on a loaded one.)
-        Session { welcome: true, ..Session::with_game(Game::new(size, seed), Camera { x: centre, y: centre, zoom: 1 }) }
+        Session { welcome: true, ..Session::with_game(Game::start(setup), Camera { x: centre, y: centre, zoom: 1 }) }
     }
 
     /// A session on a game made or loaded, the camera where given.

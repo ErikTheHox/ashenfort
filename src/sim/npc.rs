@@ -1519,6 +1519,34 @@ impl Game {
     }
 
     /// What a workshop uses besides its input, for what it makes now.
+    /// How much of what it works on a workshop keeps on hand: a day's work
+    /// for its full crew (the owner, 2026-11-23), never less than a load,
+    /// nor more than its stack holds. 0 where nothing is brought.
+    pub fn input_target(&self, job: u16) -> u32 {
+        let Some(Some(b)) = self.buildings.get(job as usize) else { return 0 };
+        match self.recipe_of(job) {
+            Some((_, _, need, _, ticks)) if need > 0 => b.day_units(need as u32, shop_ticks(b, ticks, &self.clock)).clamp(CARRY_MAX as u32, u8::MAX as u32),
+            _ => 0,
+        }
+    }
+
+    /// How much more of `c` building `i` takes, as a workplace: up to its
+    /// supply's keep (`haul::supplies`), or of what it works on up to
+    /// `input_target`. No limit at a store, a site or a market.
+    pub(super) fn room_at(&self, i: u16, c: Cargo) -> u32 {
+        let Some(Some(b)) = self.buildings.get(i as usize) else { return u32::MAX };
+        if !b.built || b.kind().is_store() {
+            return u32::MAX;
+        }
+        if let Some(&(_, keep)) = super::haul::supplies(b).iter().find(|&&(s, _)| s == c) {
+            return keep.saturating_sub(b.goods[c as usize]);
+        }
+        match self.recipe_of(i) {
+            Some((from, _, need, ..)) if need > 0 && from == c => self.input_target(i).saturating_sub(b.input as u32),
+            _ => u32::MAX,
+        }
+    }
+
     pub(super) fn extras_of(&self, job: u16) -> &'static [(Cargo, u32)] {
         self.recipe_of(job).map_or(&[], |(_, to, ..)| extras(to))
     }
@@ -1530,7 +1558,11 @@ impl Game {
         let supplied = super::haul::supplies(b);
         self.extras_of(job)
             .iter()
-            .find(|&&(c, k)| b.goods[c as usize] < k && supplied.iter().any(|&(s, _)| s == c) && (self.stock(c) > 0 || self.producer_with(c).is_some()))
+            .find(|&&(c, k)| {
+                // (Out of it for a batch, or down to half a day's worth.)
+                let low = supplied.iter().any(|&(s, keep)| s == c && (b.goods[c as usize] < k || b.goods[c as usize] * 2 < keep));
+                low && (self.stock(c) > 0 || self.producer_with(c).is_some())
+            })
             .map(|&(c, _)| c)
     }
 
@@ -1878,15 +1910,22 @@ impl Game {
         // What the workshop is out of besides: coal for the furnace, iron for
         // the smiths, wood for the tannery's liquor.
         let supply = if working { self.supply_short(n.job) } else { None };
-        let input_short = input.is_some_and(|(.., need, _, _)| self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need));
+        // (Out of it for a batch - or down to half a day's worth, while
+        // there is some to be had: the owner, 2026-11-23.)
+        let input_short = input.is_some_and(|(from, _, need, _, _)| {
+            self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need || ((b.input as u32) * 2 < self.input_target(n.job) && (self.stock(from) > 0 || self.producer_with(from).is_some())))
+        });
         let fetch = if input_short { input.map(|(from, ..)| from) } else { supply };
         if let Some(from) = fetch
             && n.state != State::Home
             && n.at != n.job
             && n.carry == 0
         {
-            // From a store, or straight from where it is made.
-            let sack = if at_store { self.take(n.at, from, CARRY_MAX as u32) } else { self.take_made(n.at, from, CARRY_MAX as u32) };
+            // From a store, or straight from where it is made: as much as
+            // they carry (a cart's worth with the workshop's own), up to
+            // what the workshop keeps.
+            let most = n.capacity().min(self.room_at(n.job, from)).max(1);
+            let sack = if at_store { self.take(n.at, from, most) } else { self.take_made(n.at, from, most) };
             self.tally(from, 0, if at_store { sack } else { 0 });
             if sack > 0 {
                 (n.cargo, n.carry) = (from, sack as u8);
@@ -1900,6 +1939,10 @@ impl Game {
         let kiln_wood = trade == Some(Kind::CharcoalBurner) && n.cargo == Cargo::Wood && n.carry > 0 && working;
         let hauling = (n.carry > 0 && input.is_some_and(|(from, ..)| from == n.cargo)) || kiln_wood;
         let short = !hauling && (input_short || supply.is_some());
+        // (Off to fetch it: with the workshop's own cart.)
+        if working && short && n.carry == 0 && phase == Phase::Day {
+            self.take_own_cart(n);
+        }
         // Building and carrying are daytime work for whoever has no job to do.
         let resting = night_duty && n.home != NONE;
         let free = phase == Phase::Day && adult && n.carry == 0 && !working && !guard;
@@ -1993,7 +2036,8 @@ impl Game {
             Some(n.job)
         } else if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) {
             if n.mine_cart != NONE { Some(n.mine_cart) } else { self.cart_shed(n) }
-        } else if n.cart == 1 && n.mine_cart != NONE && n.carry == 0 && n.drop == NONE {
+        } else if n.cart == 1 && n.mine_cart != NONE && n.carry == 0 && n.drop == NONE && !(working && short && n.mine_cart == n.job) {
+            // (A workshop's cart, not while it is taken off to fetch with.)
             Some(n.mine_cart)
         } else {
             None
@@ -2917,11 +2961,9 @@ impl Game {
                     // one - a horse cart only for a logistics hauler (owner,
                     // 2026-11-22: until then anyone helping out took one).
                     self.take_cart(n, n.dest, self.kind_of(n.job) == Some(Kind::Logistics));
-                    // (Tools no more than the workplace keeps: TOOLS_PER_JOB a place.)
-                    let room = match self.buildings.get(n.drop as usize).and_then(|b| b.as_ref()) {
-                        Some(b) if n.cargo == Cargo::Tools && b.kind().uses_tools() => (TOOLS_PER_JOB * b.jobs() as u32).saturating_sub(b.goods[Cargo::Tools as usize]),
-                        _ => u32::MAX,
-                    };
+                    // (No more than the workplace keeps: of a supply, its
+                    // keep; of what a workshop works on, a day's worth.)
+                    let room = self.room_at(n.drop, n.cargo);
                     n.carry = self.take(n.dest, n.cargo, n.capacity().min(room)) as u8;
                     if n.carry == 0 {
                         n.drop = NONE;
@@ -2944,6 +2986,7 @@ impl Game {
                 {
                     b.input = b.input.saturating_add(n.carry);
                     n.carry = 0;
+                    self.park_mine_cart(n);
                 }
                 // Game brought home to the lodge: its meat and hides wait in
                 // the yard to be fetched. Of an evening, that is the day done.
@@ -3131,6 +3174,8 @@ impl Game {
     /// not, the worker takes what is ready to a store - and comes back with
     /// another sack.
     fn process(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        // (The workshop's cart, if still in hand, stands in its place.)
+        self.park_mine_cart(n);
         // (A happy household works faster, an unhappy one slower.)
         let mood = self.mood_pace(n);
         let made = self.recipe_of(n.job);
@@ -3160,8 +3205,23 @@ impl Game {
         };
         let ticks = ((shop_ticks(b, ticks, &self.clock) as f32 / mood).round() as u32).max(1);
         if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL || unwanted {
-            if n.carry == 0 && b.made() > 0 {
-                (n.cargo, n.carry) = (to, b.made().min(CARRY_MAX));
+            let (made_here, full) = (b.made(), b.made() + gives > SLOTS_FULL);
+            // What it made goes to a store only while one has room for it
+            // (none is thrown away at the hall); else it waits on the shelf
+            // and the work with it (the owner, 2026-11-23).
+            if n.carry == 0 && made_here > 0 {
+                if !self.room_somewhere(to) {
+                    if full && phase == Phase::Day {
+                        return self.wait(n);
+                    }
+                    return self.rethink(n, phase, day);
+                }
+                // (By day, with the workshop's own cart.)
+                if phase == Phase::Day {
+                    self.take_own_cart(n);
+                }
+                let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
+                (n.cargo, n.carry) = (to, (b.made() as u32).min(n.capacity()) as u8);
                 *b.made_mut() -= n.carry;
             }
             return self.rethink(n, phase, day);
@@ -3197,8 +3257,23 @@ impl Game {
             if let Some(k) = super::order_goods(kind).iter().position(|&c| c == to) {
                 b.orders[k] = b.orders[k].saturating_sub(gives as u16);
             }
+            // A batch done with the stock down to half a day's: one of the
+            // crew (while nobody is out with the cart) goes for more.
+            if phase == Phase::Day && kind.fetches() && !b.cart_away && self.running_low(shop) {
+                n.at = shop;
+                self.take_own_cart(n);
+                return self.rethink(n, phase, day);
+            }
         }
         self.walk_spots(n, ticks);
+    }
+
+    /// Whether a workshop is down to half a day's worth of what it works on
+    /// (`input_target`) or of a supply, with some of it to be had.
+    fn running_low(&self, job: u16) -> bool {
+        let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
+        let input = self.recipe_of(job).is_some_and(|(from, _, need, ..)| need > 0 && (b.input as u32) * 2 < self.input_target(job) && (self.stock(from) > 0 || self.producer_with(from).is_some()));
+        input || self.supply_short(job).is_some()
     }
 
     /// A worker's round of a work yard: each spot in turn, a share of the
@@ -3330,6 +3405,28 @@ impl Game {
         true
     }
 
+    /// Whether any store - a garrison's among them - has room for some of `c`.
+    fn room_somewhere(&self, c: Cargo) -> bool {
+        self.stores.iter().any(|&s| self.buildings[s as usize].as_ref().is_some_and(|b| b.built && b.goods[c as usize] < b.room(c as usize)))
+    }
+
+    /// A workshop's worker setting off to fetch or deliver takes its hand
+    /// cart, if it stands there (`Kind::fetches`): taken back there empty
+    /// (`park_mine_cart`), as a forester's is.
+    fn take_own_cart(&mut self, n: &mut Npc) {
+        if n.cart != 0 || n.at != n.job {
+            return;
+        }
+        let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
+        if !b.kind().fetches() || b.goods[Cargo::Carts as usize] == 0 {
+            return;
+        }
+        b.goods[Cargo::Carts as usize] -= 1;
+        b.cart_away = true;
+        self.carts_out[0] += 1;
+        (n.cart, n.mine_cart) = (1, n.job);
+    }
+
     /// Back at the mine with its own cart: the horse to the pen, the cart
     /// in its place.
     fn park_mine_cart(&mut self, n: &mut Npc) {
@@ -3339,6 +3436,10 @@ impl Game {
         if let Some(Some(b)) = self.buildings.get_mut(n.mine_cart as usize) {
             b.horses = b.horses.saturating_add((n.cart == 2) as u8);
             b.cart_away = false;
+            // (A workshop's hand cart stands there again.)
+            if b.kind().fetches() {
+                b.goods[Cargo::Carts as usize] += 1;
+            }
         }
         self.carts_out[n.cart.max(1) as usize - 1] -= 1;
         (n.cart, n.mine_cart) = (0, NONE);
