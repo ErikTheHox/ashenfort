@@ -132,7 +132,11 @@ arrays of 35 goods go through `serde-big-array`.
   spoils the one before. Encoding goes into memory first (bincode writes byte by byte), then
   through the deflater: about 0.2 s for a small village, on the main thread.
 - **The autosave** (`app.rs`): written when the day number changes, at midnight; not in a
-  selftest.
+  selftest. Since 2026-11-24 only taking it holds up the frame (`save::take`: the changed
+  chunks and the game as bincode, about 75 ms in a town of 500 on a 4,096 px map - 26 of its
+  31 MB are the flow fields); packing it and writing the file (`Taken::pack`, 150 ms) are done
+  on a thread of its own (`save::write_behind`). A game quit in that moment keeps the autosave
+  from the day before.
 
 ## World
 
@@ -674,6 +678,17 @@ deterministic; in the window (`Game::never_wait`) whatever has finished is insta
 on a later tick, so a tick never stalls. A round rebuilds every field whose ground changed (a
 building placed), and at most `HUB_FIELDS_IN_TURN` others in turn for the roads worn since.
 
+**The cost grid follows the ground every `NAV_REFRESH_TICKS`** (`Nav::refresh`, at the start
+of a round): the chunks worn, grown over or sown since (`World::chunk_dirty`, about 350 of
+4,096 in a town of 500) are scanned again and their costs worked out, on every core. The blur
+of the wear (`cell_cost`: four cells either way, weighted to the middle) is added up along the
+rows and then down them for a whole block (`block_costs`, since 2026-11-24: 18 cells looked at
+for each, not 81, the same costs to the last bit - a unit test holds the two against each
+other), which took the refresh from 7 ms of that tick to 4. (Tried and dropped: each chunk in
+its own turn, a few a tick. No tick then does them all, but the costs change at other ticks
+than before, the town grows another way, and three tests of what a town comes to no longer
+held.)
+
 **Frame budget.** A frame ticks the game only for `TICK_BUDGET_MS`; when more ticks are owed the
 game runs slower instead of the frame rate dropping. **Per-tick figures**: the stores' room for
 each good and the markets' food are counted once a tick (`take_stock`); a children's gang's
@@ -960,7 +975,10 @@ behind it unless the ground there mostly does not grow and no home is within 46 
 house is 39 px wide, so two cottages a pixel apart join into one (`join_partner`, `join_fits`).
 `found_scored` draws every town building in against its nearest neighbour (`snug`, a pixel a
 step, `free_ground_tight` a pixel round it) but a market, well, fire pit, storage yard or wheeled
-mill. `blocks_a_door` (in `free_ground`, `free_ground_tight`, the tent cities' `pitchable` and, since 2026-11-23, a war camp's layout in `camp.rs`: a camp with a piece before a door is not laid out there)
+mill. That fitting is most of a search's time, so a spot the `pull` rules out where it was
+drawn (minus infinity: too near another of its kind, too few houses about) is looked at no
+closer (since 2026-11-24: of the spots tried for a smithy, an alehouse or a fire brigade nine in
+ten are; a search that found nowhere took 8-16 ms of a tick and now takes 0.1-1). `blocks_a_door` (in `free_ground`, `free_ground_tight`, the tent cities' `pitchable` and, since 2026-11-23, a war camp's layout in `camp.rs`: a camp with a piece before a door is not laid out there)
 refuses a pose on any nearby building's door lane (`lane`: from its front wall CELL + DOOR_LANE
 out, seven wide) or one whose own lane runs into a building; `doorless` kinds have none.
 `tests/blocks.rs` runs a town for ten days and checks the rows, the backs and that no door is shut.

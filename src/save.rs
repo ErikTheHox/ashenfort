@@ -106,9 +106,22 @@ struct BodyIn {
     game: Game,
 }
 
+/// A session's save taken, not yet packed: the magic and the header, and
+/// what follows them as bincode. Taking it needs the game, and so the
+/// frame's thread; packing it (`Taken::pack`, most of the work) does not.
+pub struct Taken {
+    head: Vec<u8>,
+    raw: Vec<u8>,
+}
+
 /// The session as a save's bytes. Only a world made from a seed can be
 /// saved (`Game::new`, which works out `World::made`).
 pub fn encode(session: &Session) -> Vec<u8> {
+    take(session).pack()
+}
+
+/// The session's save, taken (`Taken`).
+pub fn take(session: &Session) -> Taken {
     let (game, world) = (&session.game, &session.game.world);
     assert_eq!(world.made.len(), (world.size / CHUNK).pow(2), "only a map made from a seed can be saved");
     let now = world.chunk_hashes();
@@ -126,10 +139,16 @@ pub fn encode(session: &Session) -> Vec<u8> {
     out.extend_from_slice(&(head.len() as u32).to_le_bytes());
     out.extend_from_slice(&head);
     // Into memory first: bincode writes byte by byte, too slow into the deflater.
-    let raw = bincode::serialize(&body).unwrap();
-    let mut deflate = DeflateEncoder::new(out, Compression::fast());
-    deflate.write_all(&raw).unwrap();
-    deflate.finish().unwrap()
+    Taken { head: out, raw: bincode::serialize(&body).unwrap() }
+}
+
+impl Taken {
+    /// The save's bytes: the header, then the rest deflated.
+    pub fn pack(self) -> Vec<u8> {
+        let mut deflate = DeflateEncoder::new(self.head, Compression::fast());
+        deflate.write_all(&self.raw).unwrap();
+        deflate.finish().unwrap()
+    }
 }
 
 /// The header at the start of a save's bytes.
@@ -186,10 +205,26 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
 /// Writes the session to `slot`: to a file beside it first, so a save
 /// cut short never spoils the one before.
 pub fn write(slot: Slot, session: &Session) -> std::io::Result<()> {
+    put(slot, &encode(session))
+}
+
+fn put(slot: Slot, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::create_dir_all(folder())?;
     let (path, part) = (slot.path(), slot.path().with_extension("part"));
-    std::fs::File::create(&part)?.write_all(&encode(session))?;
+    std::fs::File::create(&part)?.write_all(bytes)?;
     std::fs::rename(part, path)
+}
+
+/// `write`, the frame held up only while the save is taken: it is packed
+/// and written on a thread of its own (the autosave, as a day begins - a
+/// quarter of a second in a town of 500, two thirds of it the packing).
+pub fn write_behind(slot: Slot, session: &Session) {
+    let taken = take(session);
+    std::thread::spawn(move || {
+        if let Err(e) = put(slot, &taken.pack()) {
+            eprintln!("could not write the save: {e}");
+        }
+    });
 }
 
 /// The session saved in a file anywhere (the save inspector).

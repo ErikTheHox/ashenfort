@@ -3413,6 +3413,9 @@ add more mountains, this is more whate i want on vallye [Image #3]
 2026-11-23 20:40 UTC
 Check why bad performance in my current save if you can or why the pathing is messed haulers trying reach something impossible or is it something with the wall being in the wrong direction? ar my wall facing east?
 
+2026-11-23 21:49 UTC
+look into performance see if there still is some hitches, or frame spikes when around 500 vilagers, if you find any then lookinto fixing those
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

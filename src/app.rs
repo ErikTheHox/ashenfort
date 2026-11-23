@@ -494,11 +494,8 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                     let day = session.game.clock.day();
                     if day != *saved_day {
                         *saved_day = day;
-                        if store
-                            && settings.autosave
-                            && let Err(e) = save::write(Slot::Autosave, session)
-                        {
-                            eprintln!("autosave failed: {e}");
+                        if store && settings.autosave {
+                            save::write_behind(Slot::Autosave, session);
                         }
                     }
                 }
