@@ -2881,8 +2881,11 @@ impl Pose {
                 self.material(style, slots, u, v)
             } else if self.kind.laid() {
                 // A wall going up: a trench dug along its line, the stakes
-                // set in it one by one - no frame round it.
-                M_TRENCH
+                // set in it one by one - no frame round it. A gatehouse's
+                // passage is open ground meanwhile, for the living to go
+                // through (the owner, 2026-11-23); what of it is raised
+                // stops the dead.
+                if self.kind == Kind::Gate && self.material(style, slots, u, v) == M_GATE { C_PORCH } else { M_TRENCH }
             } else if rim {
                 M_FRAME
             } else {

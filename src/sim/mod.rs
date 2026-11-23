@@ -1998,7 +1998,15 @@ impl Game {
                 }
                 Ok(())
             }
-            Command::Bulldoze(x, y) => self.bulldoze(x, y),
+            Command::Bulldoze(x, y) => {
+                // (A wall's piece pulled down: what is left of its line, `trim_line`.)
+                let line = self.building_at(x, y).and_then(|i| self.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.sections.iter().chain(&l.gates).chain(&l.towers).any(|&j| j == i))));
+                self.bulldoze(x, y)?;
+                if let Some(id) = line {
+                    self.trim_line(id as u16);
+                }
+                Ok(())
+            }
             Command::Promote(kind) => {
                 if let Some(i) = self.order.iter().position(|&k| k == kind).filter(|&i| i > 0) {
                     self.order.swap(i, i - 1);
