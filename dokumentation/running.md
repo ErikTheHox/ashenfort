@@ -150,7 +150,9 @@ rest have a main key only. A `settings.txt` written before 2026-11-23 (no `key l
 its keys left and the game's own come back - its old ones would clash with the digits, `F` and `T`. Click a key and press another; whatever had that key - another
 action, or the same action's other slot - takes the old one (or none, for an empty slot), so no
 key does two things. A right click clears a key; an empty slot shows a dash. `RESET ALL` puts the
-game's own keys back. The build menu
+game's own keys back. When not all the rows fit (in the window as it opens, 1280 x 720, 9 of 28
+show), a scrollbar stands at their right (since 2026-11-23): the wheel scrolls, the thumb is
+dragged, a click on the groove above or below it moves a page. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
 `SETTINGS` holds the pixel size (a dropdown: click it, pick a size), fullscreen (a checkbox), the
 autosave (a toggle), and sliders for the sound effects' volume, the ambience's (the town, forest
@@ -217,7 +219,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `trader` | A village three days old with a trading post, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `FD_HOUSES=n` sets its size; `FD_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
-| `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (see `dokumentation/menus/`) |
+| `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
 
 `final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
@@ -488,6 +490,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 237. A skeleton shut out by a sealed stone wall crowds by a giant held short of it, never onto the wall, and nothing is set alight; with no giant it climbs over (`shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it`).
 238. A road runs on through a gatehouse's site; a skeleton tears a section going up down to its trench; a gatehouse burnt out is a gap, open, and raised again (`a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again`).
 239. A wall pulled down section by section: its remembered end moves to the end of what is left, a shared end stays, an empty wall is forgotten and nothing new joins it (`a_wall_pulled_down_moves_its_ends`).
+240. The key list in the window as it opens (320 x 180 UI pixels) has a scrollbar: its thumb at the top, a press on it moves nothing wherever the list stands, dragged to the bottom it shows the last rows, a press under it goes a page down; with room for every row there is none (`tests/menus.rs`).
 
 ## Measured performance
 
