@@ -616,6 +616,24 @@ new pixel (a footstep a cell along a far-off hop), and for a giant `flatten`: ev
 map still upright whose crown comes within `GIANT_TRAMPLE` is felled to lie the way it went
 (`World::fell_tree` with a fall), and canopy within `GIANT_TRAMPLE` of its feet is cleared.
 
+## Villagers with bows (`sim/archers.rs`, 2026-11-23)
+
+`Npc::bow`, `arrows`, `iron_arrows` (saved, default none); `Game::half_sheaves` the half sheaves
+left at stores; `Game::bowmen` (not saved) the grown villagers without a bow and with one,
+counted every 60 ticks by `count_bowmen` (the smiths ask while `npcs` is taken out, stepping).
+`bowman` says who takes one: grown, not a guest, with a home, not the town's guard.
+`spare_bows` is what `stock(Bows)` holds over the garrisons' bow want (`arm_wants`) and what
+recruits have claimed, no more than `kit_sources(Bows, NONE)` holds (no garrison's store).
+`bow_errand` is an evening errand after clothes (`Reason::Bow`, `Reason::Arrows`): the nearest
+source, a half sheaf's store first for arrows. `arm_villager` runs in `decide` wherever they stand,
+taking only where `kit_sources` allows (`take_kit`). `take_fright` calls `takes_aim` before fear:
+with arrows and one of the dead within `BOW_RANGE`, `State::Shoot`; `shoot` each tick looses an
+`Arrow` every `SHOOT_TICKS` (led by `lead`), false with none in range or no arrow (then
+`rethink`). Production: `armament_of` returns a bow every other batch at an arrowsmith's whose
+last batch was arrows and whose garrisons' choice is arrows, while `villager_bow_due`; once the
+garrisons want nothing, `villager_arms` (bows for those without, half a sheaf a villager over
+the garrisons' arrows) before `ARMS_FLOOR`.
+
 ## Navigation
 
 A cost grid of 4×4-pixel cells. A cell is blocked when 7 or more of its 16 pixels are built on.

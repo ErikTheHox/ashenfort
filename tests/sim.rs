@@ -9947,3 +9947,112 @@ fn a_company_moves_back_into_its_old_camp() {
     let new = game.war_camps[ci].built(Kind::FieldCamp).next().expect("its kitchen tent");
     assert!(game.buildings[new as usize].as_ref().unwrap().goods[Cargo::Arrows as usize] > 0, "the arrows carried to the new camp");
 }
+
+/// A town for the villagers' bows: a hall, houses, an armory with bows and
+/// sheaves of arrows in it, and grown villagers - with a bowmen's garrison
+/// or not.
+fn bow_town(seed: u64, bows: u32, sheaves: u32, garrison: bool) -> (Game, u16) {
+    let mut game = bare_game(seed);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 300.0, 0.0, -1.0)).unwrap();
+    }
+    let armory = game.place_built(pose(Kind::Armory, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    if garrison {
+        game.place_built(pose(Kind::Archery, 420.0, 200.0, -1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 2_000);
+    game.put(armory, Cargo::Bows, bows);
+    game.put(armory, Cargo::Arrows, sheaves);
+    (game, armory)
+}
+
+/// Villagers take up bows (the owner, 2026-11-23): with bows to spare -
+/// more than the garrisons' reserve wants - grown villagers each fetch one
+/// and VILLAGER_ARROWS arrows from the armory, a sheaf arming two; with
+/// none to spare, the garrison's reserve wanting them all, they take none.
+#[test]
+fn villagers_fetch_spare_bows_and_arrows() {
+    let (mut game, _) = bow_town(91, 4, 4, false);
+    assert_eq!(game.spare_bows(), 4, "no garrison: every bow spare");
+    run(&mut game, 2 * DAY_TICKS);
+    let armed: Vec<(u8, u8)> = game.npcs.iter().filter(|n| n.bow).map(|n| (n.arrows, n.iron_arrows)).collect();
+    assert_eq!(armed.len(), 4, "a bow each for four of them: {armed:?}");
+    assert!(armed.iter().all(|&a| a == (VILLAGER_ARROWS, VILLAGER_ARROWS)), "each with ten iron-headed arrows: {armed:?}");
+    assert_eq!(game.stock(Cargo::Bows), 0, "the four bows taken");
+    assert_eq!(game.stock(Cargo::Arrows), 2, "two sheaves opened, each arming two");
+    assert!(game.half_sheaves.is_empty(), "no half sheaf left over");
+    assert!(game.npcs.iter().filter(|n| n.bow).all(|n| n.job != game.hall.unwrap()), "none of the town's guard");
+
+    // A bowmen's garrison wants a reserve of ten: four bows are none to spare.
+    let (mut game, _) = bow_town(92, 4, 4, true);
+    assert_eq!(game.spare_bows(), 0, "the garrison's reserve wants them");
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.npcs.iter().all(|n| !n.bow), "no villager takes one");
+}
+
+/// A villager with a bow stands and shoots at one of the dead within
+/// BOW_RANGE till it is down, then goes on; out of arrows with the dead
+/// still coming, runs for shelter as anyone does.
+#[test]
+fn a_villager_shoots_the_dead_then_goes_on() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::npc::State;
+    // (arrows, the skeleton's blows to fell)
+    for (seed, arrows, hp) in [(93u64, VILLAGER_ARROWS, 1u8), (94, 2, 50)] {
+        let (mut game, _) = bow_town(seed, 0, 0, false);
+        game.clock.tick = DAY_TICKS as u64 * 2 / 5;
+        run(&mut game, 50);
+        let i = game.npcs.iter().position(|n| n.visible() && n.adult(game.clock.day()) && n.job != game.hall.unwrap()).expect("a villager about");
+        let id = game.npcs[i].id;
+        let (x, y) = (game.npcs[i].x, game.npcs[i].y);
+        (game.npcs[i].bow, game.npcs[i].arrows, game.npcs[i].iron_arrows) = (true, arrows, arrows);
+        let mut dead = Skeleton::new(0, x + 80.0, y - 20.0, DeadKind::Skeleton);
+        dead.hp = hp;
+        game.skeletons.push(dead);
+        let me = |game: &Game| game.npcs.iter().find(|n| n.id == id).map(|n| (n.state, n.arrows));
+        let shot = (0..60).any(|_| {
+            game.tick();
+            me(&game).is_some_and(|(s, _)| s == State::Shoot)
+        });
+        assert!(shot, "stands to shoot");
+        let mut fled = false;
+        for _ in 0..1500 {
+            game.tick();
+            let Some((state, _)) = me(&game) else { break };
+            fled |= matches!(state, State::Flee | State::Hide);
+            if game.skeletons.is_empty() || fled {
+                break;
+            }
+        }
+        let (state, left) = me(&game).expect("still alive");
+        if hp == 1 {
+            assert!(game.skeletons.is_empty() && game.slain == 1, "the one brought down");
+            assert!(left < arrows && left > 0, "with some of the arrows: {left} left");
+            game.tick();
+            assert!(me(&game).is_some_and(|(s, _)| s != State::Shoot), "and back to what they were doing: {state:?}");
+        } else {
+            assert_eq!(left, 0, "both arrows shot");
+            assert!(fled && game.skeletons[0].hp < hp, "the dead struck, then off to shelter as it comes on");
+        }
+    }
+}
+
+/// Bows made for the villagers (the owner, 2026-11-23: after the
+/// garrisons): with no garrison wanting any, an arrowsmith's makes a bow for
+/// every grown villager and wooden arrows for them (no iron in store), and
+/// they fetch them from its shelf.
+#[test]
+fn an_arrowsmith_arms_the_villagers() {
+    let (mut game, _) = bow_town(95, 0, 0, false);
+    let fletcher = game.place_built(pose(Kind::Arrowsmith, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Wood, 400);
+    run(&mut game, 6 * DAY_TICKS);
+    let day = game.clock.day();
+    let hall = game.hall.unwrap();
+    let due: Vec<_> = game.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.home != final_defense::sim::building::NONE && n.job != hall).collect();
+    let armed = due.iter().filter(|n| n.bow && n.arrows == VILLAGER_ARROWS).count();
+    assert!(due.len() >= 6 && armed * 4 >= due.len() * 3, "most grown villagers armed: {armed} of {}", due.len());
+    assert!(game.buildings[fletcher as usize].as_ref().unwrap().made[0] > 0, "made at the arrowsmith's");
+}

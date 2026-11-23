@@ -304,6 +304,24 @@ other castle-building games; the rules are our own.
   - Front-line men take up bows for tower and wall duty (later).
 - **Town guards** (the town hall's watch, 1 per 25 people) never join the companies. They carry
   swords. They man the towers and take up bows there.
+- **Villagers with bows** (since 2026-11-23, the owner's):
+  - Every grown villager of the town (not a traveller, not the town's guard) fetches a bow of their
+    own - from a store that keeps arms (the armory) or straight off the arrowsmith's shelf, never
+    from a garrison's - and keeps it; and 10 arrows, iron-headed while there are any. A sheaf is
+    20: half of it is left at that store for the next. Arrows are fetched again once all are shot.
+  - **Soldiers first:** a villager takes a bow only while the town holds more than the garrisons'
+    reserve of bows wants (and those recruits are on their way to fetch). The arrowsmith makes bows
+    for the villagers once the garrisons' bows are all there: every other batch while the
+    garrisons still want arrows (a large aim, seldom met), and all its time once they want
+    nothing; and arrows to refill each villager's quiver once, over what the garrisons want.
+  - **Fighting:** one of the dead within bow range (90 px), a villager with arrows stands and
+    shoots, an arrow every 50 ticks, as a bowman does, till it is down, out of range, or the arrows
+    are gone - even with the dead upon them. Then they go on as any villager: with the dead near,
+    a run for shelter. Not from indoors, the bucket line or a cart of the dead.
+  - Drawn with the bow in hand while walking or standing about, drawn back while shooting. The
+    villager's note lists "BOW, N ARROWS" under EQUIPMENT; shooting, "SHOOTING AT THE DEAD".
+  - In a 40-day town of the villagers' own (`--scenario settle`), the garrisons' bows were met
+    about day 28; 11 villagers had bows on day 30, 58 on day 40.
 
 ## The dead
 
