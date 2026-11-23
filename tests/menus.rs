@@ -6,7 +6,7 @@ use final_defense::config::UI_DETAIL;
 use final_defense::render::{Camera, Frame};
 use final_defense::settings::{Action, Settings};
 use final_defense::sim::building::Kind;
-use final_defense::sim::{Difficulty, Game};
+use final_defense::sim::{Difficulty, Game, Setup};
 use final_defense::ui::menu::{SetupHit, SetupPage, SETUP_FIRST};
 use final_defense::ui::{Input, Key, Session, Tool};
 use final_defense::world::{Layout, World};
@@ -275,6 +275,15 @@ fn panels_close_on_their_x_and_the_hall_card_drags() {
     let (ox, oy) = mid(spots[1]);
     s.frame(&at(ox, oy, true, true), 0.0, &mut world, &mut ui);
     assert!(!s.welcome, "OK closes the start message");
+    // A valley's start message, with what the town is for, fits the
+    // smallest window.
+    let mut valley = Session::start(&Setup { layout: Layout::Valley, ..Setup::plain(1024, 3) });
+    let (mut small, mut small_ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
+    valley.frame(&at(0, 100, false, false), 0.0, &mut small, &mut small_ui);
+    let (x, y, w, h) = valley.close_spots()[0];
+    assert!(x > 160 && x + w <= 320 && y >= 0 && y + h <= 180, "the valley's start message is on the screen: {:?}", (x, y, w, h));
+    let (_, y, _, h) = valley.close_spots()[1];
+    assert!(y + h <= 180, "and its OK");
 
     s.game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
     let open_hall = |s: &mut Session, world: &mut Frame, ui: &mut Frame| {

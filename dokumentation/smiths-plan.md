@@ -51,7 +51,18 @@ Measured after: weaponsmiths 59-120 px and arrowsmiths 42-105 px from their garr
 72 and 365 px from the hall where it stood 870 and 795 px out by the smelter. The smiths still
 multiply, now about the garrison: phase 2.
 
-## Phase 2 - stop the multiplying
+## Phase 2 - stop the multiplying (done, 2026-11-23)
+
+Built as below (`Game::iron_spare`, `tools_iron`, `supplies_at`, `arming` by a smith's own shelf,
+`plan_short`'s `busy`). Measured after, the two towns with iron at day 27: 4 weaponsmiths each
+(7 and 4 after phase 1, 10 at the worst before), 3 and 4 smelters with ore for them (5 with none
+before); every want met - swords 20 of 20 and 30 of 20, mail 21 of 20 and 20 of 20; tools at
+the workplaces 53 for 32 places and 63 for 39, one workplace under a tool a place (in each of
+the two runs before, one of the two towns had next to none: 10 for 47 places, and none for 39);
+103 and 87 iron left in store where there were 0 to 5. The
+arrowsmiths are as many as before (4-5): theirs is wood, never short - phase 3's cap. Iron
+already on a shelf when a smith turns to something else stays there till it is wanted again.
+
 
 - Another workshop only when those that stand are busy, not waiting for what they work on:
   weaponsmiths, arrowsmiths and smelters.

@@ -566,6 +566,8 @@ impl Layout {
         let mut ways = match self {
             Layout::Open => Vec::new(),
             // (The whole of the west and the east side: no range stands there.)
+            // (The dead by the east only, for good: the west is the safe land
+            // the town defends - the owner, 2026-11-23; the start message says so.)
             Layout::Valley => vec![Way { side: 3, along: n * 0.5, half: n, road: false, raid: true }, Way { side: 2, along: n * between((0.4, 0.6), 60), half: n, road: true, raid: false }],
             Layout::Passes => {
                 let open = hash2(s, 61, 0xA1) % 4;
