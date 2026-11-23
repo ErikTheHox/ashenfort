@@ -399,6 +399,8 @@ winding (`Act::Crank`, no bow) while it has an aim.
 
 ## Walls as lines
 
+**Drawing one out** (`ui::Draft`): the lengths drawn so far are planned each frame (`plan_line`); with the cursor within half the line's width of one of their samples, or on a marker, no next length is planned and a click ends none (`on_drawn`; `Session::wall_offered` says whether one was offered, for the tests).
+
 **Only stone since 2026-11-23** (the owner took the wooden wall out). `Kind::Wall`, the wooden
 branch of the band's material (now `stone_material` alone), the stake tips and `M_RAMPART` are
 gone; `Kind::StoneWall` is the wall. The dead's climbing rules below (`climb_pace`, `climbing`,

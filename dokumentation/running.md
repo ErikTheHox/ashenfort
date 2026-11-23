@@ -470,6 +470,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 219. With every store full of swords, a weaponsmith's 15 wait on its shelf for a day: none carried off, none lost (`made_goods_wait_on_the_shelf_while_no_store_has_room`).
 220. On a walled map the dead come by its ways in: in the valley every raid rises at the east edge; through the passes the first two by the eastmost way, the next two by the second, and every one within 500 px of a way in.
 221. The work order's panel: an arrow pair a trade, all on the screen above the build menu; the top trade has no up arrow; a down arrow moves a trade down a place, an up arrow up again; its X closes it (`tests/menus.rs`).
+222. No next length is offered on a wall being drawn out: on open ground the next length follows the cursor; on a length already drawn (between its markers, and at its edge) none is offered and a click ends none; just off it, offered again; built, still the lengths drawn.
 
 ## Measured performance
 

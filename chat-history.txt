@@ -3603,3 +3603,4 @@ Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map
 2026-11-23 10:03 UTC  PR #353: Wooden wall dropped: the stone wall is the only wall
 2026-11-23 10:06 UTC  PR #354: Difficulty: easy, normal or hard - a raid half as big again or twice as big, and growing faster; --difficulty
 2026-11-23 10:19 UTC  PR #356: New game page: the map (valley, passes, open land), its size (small, normal, large) and the dead (easy, normal, hard) picked before a game starts; a new map every game
+2026-11-23 10:24 UTC  PR #357: The work order is a panel of its own, with up and down arrows
