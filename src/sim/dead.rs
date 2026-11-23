@@ -448,10 +448,14 @@ impl Game {
             self.take_fright();
         }
         let mut skeletons = std::mem::take(&mut self.skeletons);
+        // Where each stood as the tick began, by square, for the push apart.
+        let crowd = Crowd::of(&skeletons);
         for s in skeletons.iter_mut() {
             let was = (s.x, s.y);
             self.step_skeleton(s);
+            self.spread(s, was, &crowd);
             s.step = (s.x - was.0, s.y - was.1);
+            self.trample(was, s);
         }
         let before = skeletons.len();
         // (The bloated burst where they fall, or where they came to.)
@@ -606,15 +610,151 @@ impl Game {
         }
         let (dx, dy) = DIRS[dir as usize];
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
-        // The way leads through gates; the dead stop at them, and strike.
-        let d = (tx - s.x).hypot(ty - s.y).max(0.01);
         let pace = self.pace(s);
+        // On open ground, the way the cells round about lead, together: the
+        // field's eight ways smoothed, so a spread-out crowd comes on side by
+        // side and is not drawn in at a slant onto one line of cells.
+        if let Some((ux, uy)) = self.dead_far.as_ref().and_then(|f| smooth_way(f, cx, cy)) {
+            let (nx, ny) = (s.x + ux * pace, s.y + uy * pace);
+            if !self.blocked(s.kind, nx, ny) && !self.blocked(s.kind, nx + ux * c, ny + uy * c) {
+                s.look = (s.x + ux * 8.0, s.y + uy * 8.0);
+                (s.x, s.y) = (nx, ny);
+                return;
+            }
+        }
+        // Near what is in the way, cell by cell: the way leads through
+        // gates; the dead stop at them, and strike.
+        let d = (tx - s.x).hypot(ty - s.y).max(0.01);
         let (nx, ny) = (s.x + (tx - s.x) / d * pace, s.y + (ty - s.y) / d * pace);
         s.look = (tx, ty);
         if !self.blocked(s.kind, nx, ny) {
             (s.x, s.y) = (nx, ny);
         } else if hound {
             self.prowl(s, ((tx - s.x) / d, (ty - s.y) / d));
+        }
+    }
+
+    /// Pushed away from the others close by (`DEAD_SPREAD`, `DEAD_PUSH`),
+    /// so a raid comes on as a spread-out crowd and not in single file -
+    /// but not onto what it may not step on, nor while far off and unseen
+    /// (they go cell by cell there), nor in the air. (Each set against the
+    /// others by where it stood as the tick began, `was`, as they are in
+    /// `crowd`: else all of a crowd walking one way push one another on.)
+    fn spread(&self, s: &mut Skeleton, was: (f32, f32), crowd: &Crowd) {
+        if s.kind.flies() || self.far_off(s.x, s.y) {
+            return;
+        }
+        let (mut px, mut py) = (0.0f32, 0.0f32);
+        for &(id, ox, oy, giant) in crowd.near(was.0, was.1) {
+            let reach = if giant || s.giant() { 2.0 * DEAD_SPREAD } else { DEAD_SPREAD };
+            let (dx, dy) = (was.0 - ox, was.1 - oy);
+            let d = dx.hypot(dy);
+            if id == s.id || d >= reach {
+                continue;
+            }
+            // (Two on the very same spot part by their ids.)
+            let (ux, uy) = if d > 0.01 { (dx / d, dy / d) } else { let a = (s.id as f32) * 2.4; (a.cos(), a.sin()) };
+            let k = 1.0 - d / reach;
+            (px, py) = (px + ux * k, py + uy * k);
+        }
+        let m = px.hypot(py);
+        if m < 0.01 {
+            return;
+        }
+        let step = (m * DEAD_PUSH).min(DEAD_PUSH);
+        // On the move, mostly aside: pushed from before and behind alone a
+        // file would only bunch and stretch, never widen - so the push
+        // across the way it goes counts in full, along it a third, and one
+        // pressed only from before or behind steps out to its own side.
+        let (wx, wy) = (s.x - was.0, s.y - was.1);
+        let w = wx.hypot(wy);
+        let (px, py) = if w > 0.01 {
+            let (hx, hy) = (wx / w, wy / w);
+            let along = px * hx + py * hy;
+            let (mut lx, mut ly) = (px - along * hx, py - along * hy);
+            if lx.hypot(ly) < 0.25 * m {
+                let side = if s.id % 2 == 0 { 1.0 } else { -1.0 };
+                (lx, ly) = (-hy * side * m, hx * side * m);
+            }
+            (lx + along * hx / 3.0, ly + along * hy / 3.0)
+        } else {
+            (px, py)
+        };
+        let m = px.hypot(py).max(0.01);
+        let (ux, uy) = (px / m, py / m);
+        // Straight away - or, with that way shut (crowded against a wall or
+        // a building), along it one way or the other.
+        let side = if s.id % 2 == 0 { 1.0 } else { -1.0 };
+        for (wx, wy) in [(ux, uy), (-uy * side, ux * side), (uy * side, -ux * side)] {
+            let (nx, ny) = (s.x + wx * step, s.y + wy * step);
+            if !self.barred(s.kind, nx, ny) {
+                (s.x, s.y) = (nx, ny);
+                return;
+            }
+        }
+    }
+
+    /// The ground worn where one of the dead walked this tick, DEAD_WEAR
+    /// times a villager's step a pixel - and, coming on cell by cell far
+    /// off, along the cells it passed.
+    fn trample(&mut self, was: (f32, f32), s: &Skeleton) {
+        if s.kind.flies() {
+            return;
+        }
+        let (dx, dy) = (s.x - was.0, s.y - was.1);
+        let d = dx.hypot(dy);
+        if d < 0.01 {
+            return;
+        }
+        let (fx, fy) = ((was.0 as i32, was.1 as i32), (s.x as i32, s.y as i32));
+        if d <= 2.0 {
+            if fx != fy {
+                self.world.mark(crate::world::Mark::Steps { x: fy.0, y: fy.1, times: DEAD_WEAR, count: 1 });
+                if s.giant() {
+                    self.flatten(s.x, s.y, (dx / d, dy / d));
+                }
+            }
+            return;
+        }
+        // (A far-off hop of several cells: a footstep a cell along it.)
+        let steps = (d / CELL as f32).ceil() as i32;
+        for k in 1..=steps {
+            let t = k as f32 / steps as f32;
+            let (x, y) = (was.0 + dx * t, was.1 + dy * t);
+            self.world.mark(crate::world::Mark::Steps { x: x as i32, y: y as i32, times: DEAD_WEAR, count: CELL as u32 / 2 });
+            if s.giant() {
+                self.flatten(x, y, (dx / d, dy / d));
+            }
+        }
+    }
+
+    /// A giant's step at (x, y), going `way`: every tree whose crown comes
+    /// within GIANT_TRAMPLE goes down, its trunk lying the way the giant
+    /// went; and any leaves left under its feet (a crown with no tree in the
+    /// map) are trodden away.
+    fn flatten(&mut self, x: f32, y: f32, way: (f32, f32)) {
+        let fall = if way.0.abs() >= way.1.abs() { if way.0 >= 0.0 { 0 } else { 2 } } else if way.1 >= 0.0 { 1 } else { 3 };
+        let reach = ((7.0 + GIANT_TRAMPLE) / crate::config::TREE_CELL as f32).ceil() as i32;
+        let w = &self.world;
+        // (Every tree of the map still upright, though its crown's middle
+        // may be gone already - trodden away, or under another's.)
+        let up = |c: usize| w.tree(c).filter(|t| t.state == TreeState::Standing);
+        let down: Vec<usize> = w.cells_round(x, y, reach).filter(|&c| up(c).is_some_and(|t| (t.cx() - x).hypot(t.cy() - y) < t.r() + GIANT_TRAMPLE)).collect();
+        for cell in down {
+            self.world.fell_tree(cell, Some(fall));
+        }
+        let r = GIANT_TRAMPLE.ceil() as i32;
+        for py in y as i32 - r..=y as i32 + r {
+            for px in x as i32 - r..=x as i32 + r {
+                if !self.world.inside(px, py) || (px as f32 + 0.5 - x).hypot(py as f32 + 0.5 - y) > GIANT_TRAMPLE {
+                    continue;
+                }
+                let i = self.world.idx(px as usize, py as usize);
+                if self.world.canopy[i] != 0 {
+                    self.world.canopy[i] = 0;
+                    self.world.touch(px as usize, py as usize);
+                }
+            }
         }
     }
 
@@ -1052,4 +1192,53 @@ impl Game {
 /// lies on the ground.
 fn burns(kind: Kind) -> bool {
     !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard)
+}
+
+/// The dead as they stood when the tick began, in squares of DEAD_SPREAD
+/// (`Game::spread`): each its id, place, and whether it is a giant.
+struct Crowd {
+    cells: std::collections::HashMap<(i32, i32), Vec<(u32, f32, f32, bool)>>,
+}
+
+impl Crowd {
+    fn of(dead: &[Skeleton]) -> Crowd {
+        let mut cells: std::collections::HashMap<(i32, i32), Vec<(u32, f32, f32, bool)>> = std::collections::HashMap::new();
+        for s in dead.iter().filter(|s| !s.kind.flies()) {
+            cells.entry(Crowd::cell(s.x, s.y)).or_default().push((s.id, s.x, s.y, s.giant()));
+        }
+        Crowd { cells }
+    }
+
+    fn cell(x: f32, y: f32) -> (i32, i32) {
+        ((x / DEAD_SPREAD).floor() as i32, (y / DEAD_SPREAD).floor() as i32)
+    }
+
+    /// Those in the squares round (x, y): within two squares, for a giant's
+    /// wider berth.
+    fn near(&self, x: f32, y: f32) -> impl Iterator<Item = &(u32, f32, f32, bool)> {
+        let (cx, cy) = Crowd::cell(x, y);
+        (-2..=2).flat_map(move |dy| (-2..=2).map(move |dx| (cx + dx, cy + dy))).filter_map(|c| self.cells.get(&c)).flatten()
+    }
+}
+
+/// The way the dead's field leads about cell (cx, cy), smoothed: the
+/// ways of the cells within two of it added up, as a unit step. None
+/// where any of them is shut, the goal or has no way (near a wall, a gate,
+/// water, the town hall: there the field is followed cell by cell), or
+/// where they cancel out.
+fn smooth_way(field: &super::nav::Field, cx: i32, cy: i32) -> Option<(f32, f32)> {
+    let (mut x, mut y) = (0.0f32, 0.0f32);
+    for oy in -2..=2 {
+        for ox in -2..=2 {
+            let d = field.dir_at(cx + ox, cy + oy);
+            if d == DIR_GOAL || d == DIR_NONE {
+                return None;
+            }
+            let (dx, dy) = DIRS[d as usize];
+            let l = ((dx * dx + dy * dy) as f32).sqrt();
+            (x, y) = (x + dx as f32 / l, y + dy as f32 / l);
+        }
+    }
+    let l = x.hypot(y);
+    (l > 5.0).then(|| (x / l, y / l))
 }

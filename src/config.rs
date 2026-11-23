@@ -1067,6 +1067,20 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// the way they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
 pub const DEAD_FAR_CELLS: u32 = 8;
+/// The dead spread out (the owner, 2026-11-23: so the player sees how many
+/// are coming): each is pushed away from every other within DEAD_SPREAD of
+/// it (twice that from a giant), the nearer the harder, by at most
+/// DEAD_PUSH a tick - on the way in and round what they attack. Their
+/// steps wear the ground DEAD_WEAR times as hard as a villager's, so a way
+/// the raids come by widens, turns to dirt and loses its trees.
+pub const DEAD_SPREAD: f32 = 12.0;
+pub const DEAD_PUSH: f32 = 0.3;
+pub const DEAD_WEAR: u8 = 2;
+/// A giant tramples every tree in its way (the owner, 2026-11-23): one
+/// whose crown comes within GIANT_TRAMPLE of where it steps goes down,
+/// its trunk left lying the way the giant went (for a forester to chop),
+/// and leaves under its feet are gone too.
+pub const GIANT_TRAMPLE: f32 = 4.0;
 pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 2;

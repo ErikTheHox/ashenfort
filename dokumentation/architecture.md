@@ -586,6 +586,19 @@ hall and outside `Game::view` (while `lod`: in a test or headless run nothing is
 is barred, a wall or moat (`climb_pace` under 1), beside a building, or no longer far off; from
 there the ordinary step goes on.
 
+**Spread and trampling (2026-11-23).** `Nav::dead_costs` gives every open cell `COST_GRASS`: the
+dead keep to no road and go round no wood. On open ground the ordinary step goes along
+`smooth_way`, the ways of the 5×5 cells about added up (else, near anything in the way, cell by
+cell as before), so a crowd keeps its width. `step_dead` takes a `Crowd` - the dead by
+`DEAD_SPREAD` square as the tick began - and after each one's step `spread` pushes it from those
+within `DEAD_SPREAD` (twice that about a giant), weighed against where it stood at the tick's
+start, by at most `DEAD_PUSH`: along its way a third, across it in full, one pressed only from
+before or behind stepping out to its own side by its id; never onto what it may not step on (it
+slides along that), never far off or in the air. `trample` lays a footstep of `DEAD_WEAR` on each
+new pixel (a footstep a cell along a far-off hop), and for a giant `flatten`: every tree of the
+map still upright whose crown comes within `GIANT_TRAMPLE` is felled to lie the way it went
+(`World::fell_tree` with a fall), and canopy within `GIANT_TRAMPLE` of its feet is cleared.
+
 ## Navigation
 
 A cost grid of 4×4-pixel cells. A cell is blocked when 7 or more of its 16 pixels are built on.
