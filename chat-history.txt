@@ -3729,3 +3729,4 @@ add more mountains, this is more whate i want on vallye [Image #3]
 2026-11-23 14:34 UTC  PR #378: Speed arrows close together, about a pixel apart; the pause a little apart from them
 2026-11-23 14:53 UTC  PR #380: Build tabs wrap between the left-hand buttons and the minimap, each column as wide as its widest name; the minimap no longer hides STORAGE at 1280x720
 2026-11-23 18:01 UTC  PR #382: More mountain ranges - twice the mountains on open land and inside a map of passes; the valley walled along the east with one gap half its breadth, its start 35% of the side in from the west; saves from before refused
+2026-11-23 18:20 UTC  PR #383: Valley - mountains fill 55-60% of the map, the floor winds between them, broad in the west, one neck to the east, bays in the ranges; the old road runs on east to the gap; saves from before refused
