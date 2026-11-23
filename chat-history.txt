@@ -3794,3 +3794,4 @@ Answers: words - "Hover tips on every piece (Recommended)"; headings - "Keep the
 2026-11-23 21:59 UTC  PR #391: Plan - cards and windows as icons, pips, bars and day charts, the words in hover tips (dokumentation/icon-cards-plan.md)
 2026-11-23 22:11 UTC  PR #392: Country huts stand out of town: a forester's hut and the other country trades never within 48 px of a home
 2026-11-23 22:21 UTC  PR #394: Walls under siege: gatehouse sites passable; skeletons tear down walls going up, crowd before giants or climb when shut out; burnt gatehouses raised again; pulled-down walls move their ends
+2026-11-23 22:43 UTC  PR #395: Icon cards phase 0: hover tips on pinned cards in place of the closing line; the food table clear of the side buttons
