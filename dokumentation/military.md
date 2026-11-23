@@ -317,6 +317,19 @@ other castle-building games; the rules are our own.
   besides. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)
+- **Difficulty** (since 2026-11-23, the owner; `--difficulty easy|normal|hard`, the new game's
+  THE DEAD): it changes how many come, nothing else - the kinds of the dead come on the same
+  raids and are as strong.
+
+  | | Easy | Normal | Hard |
+  |---|---|---|---|
+  | A raid's size (`RAID_TIMES`) | as above | half as many again | twice as many |
+  | Each raid on the one before (`RAID_GROWTH`) | 1.05 | 1.06 | 1.07 |
+  | A year on (16 raids) | 2.2 times | 2.5 times | 3 times |
+  | A town of 100: first raid, a year on, two years on | 9, 13, 29 | 14, 23, 58 | 18, 35, 105 |
+
+  Easy is the game as it was. In a headless `winter` run on a 2048 map the first raid brought
+  15, 23 and 30 of the dead.
 - They walk slowly toward the town hall and turn on whatever they meet on the way:
   - One blow kills an ordinary villager.
   - Soldiers take several, fewer with armour.

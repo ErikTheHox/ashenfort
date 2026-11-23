@@ -3,6 +3,9 @@
 // --- World -----------------------------------------------------------------
 /// World edge length in pixels (default map).
 pub const WORLD_SIZE: usize = 16384;
+/// The map sizes a new game picks from, small, normal and large (the owner,
+/// 2026-11-23): each half the side of the next.
+pub const MAP_SIZES: [usize; 3] = [WORLD_SIZE / 4, WORLD_SIZE / 2, WORLD_SIZE];
 /// Chunk edge in pixels; chunks carry the "has wear" flag.
 pub const CHUNK: usize = 64;
 /// Navigation cell edge in pixels.
@@ -1047,7 +1050,12 @@ pub const RAID_GROUP: u32 = 4;
 /// at first: towns with no defence but ten raiders fell in their first
 /// autumn.)
 pub const RAID_PEOPLE: u32 = 50;
-pub const RAID_GROWTH: f32 = 1.05;
+/// By the game's difficulty (easy, normal, hard: `sim::Difficulty`, the
+/// owner 2026-11-23): a raid is RAID_TIMES as big as that, and RAID_GROWTH
+/// times bigger with each raid since the first. Easy is the game as it was;
+/// a year on (16 raids) a raid is about 2.2, 2.5 and 3 times as big.
+pub const RAID_TIMES: [f32; 3] = [1.0, 1.5, 2.0];
+pub const RAID_GROWTH: [f32; 3] = [1.05, 1.06, 1.07];
 /// The first raid is FIRST_RAID times the size the rule gives (the owner,
 /// 2026-11-21: half as big again).
 pub const FIRST_RAID: f32 = 1.5;

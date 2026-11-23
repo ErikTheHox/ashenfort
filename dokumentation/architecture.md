@@ -9,7 +9,11 @@ The rules of the game are in [gameplay.md](gameplay.md); this file is about how 
 ## The window's screens
 
 `app.rs` shows one of three screens (`Screen`): the title menu, the loading screen, or the game.
-NEW GAME makes the `Session` (the world, then the `Game`) on a thread of its own and hands it
+NEW GAME opens the new game page (`Page::NewGame`, on the title only; `menu::SetupPage`: three
+rows of three planks, its `pick`s kept in `main_loop` from game to game; `SetupPage::setup`
+turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `sim::DIFFICULTIES` -
+on a `fresh_seed()`, or the command line's seed when one was asked for). START makes the
+`Session` (`Session::start`: the world, then the `Game`) on a thread of its own and hands it
 back over a channel; until it arrives the loading screen draws `world::PROGRESS`, a share of
 the work done and the stage's name, which `World::generate_as` and `Game::with_world` set as
 they go (`world::progress`). Each stage's share is its share of the time on a 16384 px map;
@@ -521,7 +525,8 @@ All of these figures are shares of the map's side. The river cache (`RIVERS`) is
 layout too. `Game::raid_bearing` aims a raid at one of `raid_ways` when there are any (the
 first while `wave < RAIDS_EAST`, the second until `RAIDS_SIDES`, then one by the raid's hash),
 and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed }` is what a
-new game is made as: `Game::start`, `Session::start`; `Game::new(size, seed)` is open land.
+new game is made as (with `difficulty` since the same day: `Setup::plain(size, seed)` is open
+land and easy raids): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
 
 ## Map kinds
 
@@ -1463,7 +1468,9 @@ keeps last tick's move (`Skeleton::step`); `Game::lead` aims a shot - a bowman's
 tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the shot lands.
 
 **Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
-`Game::pop`, times `RAID_GROWTH` to the power of the raids before - is how many skeletons
+`Game::pop`, times `RAID_TIMES` and `RAID_GROWTH` to the power of the raids before, both by
+`Game::difficulty` (`sim::Difficulty`: easy, normal, hard; set from `Setup` by `Game::start`,
+easy in a game made any other way; saved) - is how many skeletons
 `raise_dead` brings, spread on a spiral round the raid's start. `gather_settlers` adds
 `IMMIGRANTS_PER_DAY` plus `IMMIGRANT_SHARE` of `pop` a morning, capped at `IMMIGRANT_DAYS` days'
 worth; `immigrate` allows `GROUPS_PER_DAY` and one per `GROUP_PEOPLE` groups a day, each taking

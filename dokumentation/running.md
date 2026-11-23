@@ -41,8 +41,19 @@ The Windows `.exe` lands in the cargo target directory under
 `x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
 from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 
-The game opens on a title menu: NEW GAME makes a world behind a loading screen (about 13 s at
-the full size; the bar moves with the work and names the stage in hand), CONTINUE loads the
+The game opens on a title menu. NEW GAME opens the new game page (since 2026-11-23): three rows
+of three, the one picked rimmed in gold, with a few lines on what is picked -
+
+| Row | Picks | Opens on |
+|---|---|---|
+| MAP | VALLEY, PASSES, OPEN LAND (*Map layouts* in [gameplay.md](gameplay.md)) | VALLEY |
+| SIZE | SMALL 4096, NORMAL 8192, LARGE 16384 px a side | NORMAL |
+| THE DEAD | EASY, NORMAL, HARD (*The dead* in [military.md](military.md)) | EASY |
+
+- and START and BACK (`Esc` is BACK). START makes the world behind a loading screen (under 1 s,
+about 4 s and about 13 s by size; the bar moves with the work and names the stage in hand), on
+a new map every time. The page keeps its picks while the window is open; the game over page's
+NEW GAME opens it too. CONTINUE loads the
 newer of the save and the autosave, LOAD lists both with their day and people, QUIT closes it.
 Loading a save takes about as long as a new game: the map is made again from its seed. SETTINGS
 and KEY BINDINGS open the same pages as in the game menu (below, under Controls).
@@ -58,12 +69,15 @@ saved types differ is listed as ANOTHER VERSION and cannot be loaded.
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
-Options: `--seed N` picks the map (without it, a new map every game; its number and kind show
-on the start screen; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
+Options: `--seed N` picks the map (without it, a new map every game; its number, layout and kind, and the
+difficulty, show on the start message; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
 the map takes several seconds to generate and up to about 1.1 GB of memory at that size),
 `--map fjord|highlands|lakes|plains` a kind of map: the first seed from `--seed` (or the new
-one) that makes that kind, `--layout valley|passes|open` how its mountains stand (open land
-unless asked for; *Map layouts* in [gameplay.md](gameplay.md)). The kind and the seed are printed on start (`map: Lake land (seed 1)`).
+one) that makes that kind (with either, every new game in the window is on that seed), `--layout valley|passes|open` how its mountains stand (open land
+unless asked for; *Map layouts* in [gameplay.md](gameplay.md)), `--difficulty
+easy|normal|hard` how hard the dead press (easy unless asked for; *The dead* in
+[military.md](military.md)). `--size`, `--layout` and `--difficulty` are for the headless
+scenarios and `--selftest`: in the window the new game page picks them. The kind and the seed are printed on start (`map: Lake land (seed 1)`).
 
 ### Build output location
 
@@ -165,7 +179,7 @@ goods), and wood, stone, coal and iron; at the right the speed buttons and the d
 
 ## Headless scenarios
 
-`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
+`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT] [--difficulty LEVEL]`
 runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
@@ -224,14 +238,16 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 256 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 255 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
 build list away one at a time before it asks for the game menu; two keys an action, X and Delete
 removing a building, W and the up arrow moving the view; a rebound key swaps with what had it, a
 right click clears one, and all of it is written to and read back from `settings.txt`'s text, an
-old one-key line keeping the game's second), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/field_speed.rs` (a flow field the same, cell for cell, as the plain Dijkstra kept in the test; by hand, `-- --ignored --nocapture` times a map-wide field on a 4,096-cell grid: 0.65 s plain, 0.45 s since 2026-11-21), `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 34 s; the walled maps, valley and passes on 4096 and 8192 maps: no sea, every old road's gate and every way of the dead can be walked to from the start, under 5% of the land cut off, the valley's ranges along the north and the south with its road from the west and the dead from the east, the passes with three or four ways in and ranges along 50-70% of the map's edge; and on 8192 maps of open land: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
+old one-key line keeping the game's second; the new game page opens on a valley of the normal
+size with easy raids, each plank and both buttons are found where they are drawn on a window of
+1280 x 720, and what is picked is the game it sets up), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/field_speed.rs` (a flow field the same, cell for cell, as the plain Dijkstra kept in the test; by hand, `-- --ignored --nocapture` times a map-wide field on a 4,096-cell grid: 0.65 s plain, 0.45 s since 2026-11-21), `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 34 s; the walled maps, valley and passes on 4096 and 8192 maps: no sea, every old road's gate and every way of the dead can be walked to from the start, under 5% of the land cut off, the valley's ranges along the north and the south with its road from the west and the dead from the east, the passes with three or four ways in and ranges along 50-70% of the map's edge; and on 8192 maps of open land: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -373,7 +389,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 138. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, and nor does a skeleton.
 139. The trader's rarer things, in a deal (no hemp seed: the town has it): two horses led off toward a stable; mercenaries, which every caravan brings - five swordsmen in leather as a company of their own (MERCENARIES, no garrison though the barracks has room), paid at once, at their post before the town hall, putting down four of the dead, unfed and costing nothing a day, and after MERCENARY_DAYS walking off the map (no jumps; gone only at a gate) - and hops seed, which the town lacks to begin with.
 140. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
-141. Raids grow with the town and with every raid, about twice a year on, without end; a day's newcomers are 15.6 and 13% of the town (12 and a tenth before 2026-11-21).
+141. Raids grow with the town and with every raid, about twice a year on, without end - on normal half as many again and on hard twice as many from the first raid, and growing faster; a day's newcomers are 15.6 and 13% of the town (12 and a tenth before 2026-11-21).
 142. Households with a cottage's needs met grow happy day by day; without water and warmth in winter, unhappy; a tavern a short walk away lifts one.
 143. A town of happy households grinds more at its mill than one of unhappy ones, draws more newcomers, and tiled houses pay more taxes.
 144. With no one left alive in a real game the town has fallen: the day kept, no more newcomers, its score its record; the table keeps the ten longest-held towns, longest first.
