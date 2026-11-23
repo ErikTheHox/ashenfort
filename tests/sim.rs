@@ -2367,8 +2367,8 @@ fn travellers_are_hired_when_it_is_dire() {
 
 /// Hounds come from the second raid on, more as the raids go by. One runs
 /// down a villager out in the woods, quicker than they can run there; a
-/// wall stops it - it runs along it - and a skeleton too, which does not
-/// climb it (it climbed a wooden wall, till 2026-11-23).
+/// wall stops it - it runs along it. (A skeleton shut out climbs it: see
+/// `shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it`.)
 #[test]
 fn hounds_run_down_the_living_but_not_over_a_wall() {
     use final_defense::sim::dead::{DeadKind, Skeleton};
@@ -2404,19 +2404,16 @@ fn hounds_run_down_the_living_but_not_over_a_wall() {
     lay(&mut game, Kind::StoneWall, (90.0, 250.0), None, (422.0, 250.0));
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
     game.skeletons.push(Skeleton::new(0, 256.0, 150.0, DeadKind::Hound));
-    game.skeletons.push(Skeleton::new(1, 266.0, 150.0, DeadKind::Skeleton));
-    let (mut deepest, mut along, mut over) = (0.0f32, 0.0f32, false);
+    let (mut deepest, mut along) = (0.0f32, 0.0f32);
     for _ in 0..2_500 {
         game.tick();
         if let Some(h) = game.skeletons.iter().find(|s| s.kind == DeadKind::Hound) {
             deepest = deepest.max(h.y);
             along = along.max((h.x - 256.0).abs());
         }
-        over |= game.skeletons.iter().any(|s| s.kind == DeadKind::Skeleton && s.y > 262.0);
     }
     assert!(deepest < 250.0, "the hound never got past the wall: {deepest:.0}");
     assert!(along > 20.0, "it ran along the wall: {along:.0} px");
-    assert!(!over, "nor did the skeleton get over");
 }
 
 /// Carrion crows come from the fifth raid. One flies straight in over the
@@ -6684,13 +6681,13 @@ fn wall_ends_are_remembered_for_snapping() {
     assert_eq!(game.wall_node_near((200.0, 260.0), WALL_NODE_SNAP), None, "and none far from them");
 }
 
-/// A wall is not climbed: sealed into the rock at both ends with no
-/// gatehouse, it shuts the way for the living and keeps one of the dead out
-/// for good - though the dead still have a way to it, for a giant to club
-/// it down. It costs stone, not wood. (A wooden wall, which the dead
-/// climbed at a crawl, till 2026-11-23: the owner took it out.)
+/// A stone wall sealed into the rock at both ends with no gatehouse shuts
+/// the way for the living; the dead still have a way to it. Shut out there,
+/// a skeleton goes to the nearest giant and crowds in front of it, never
+/// onto the wall; with no giant it climbs over at a crawl. It never sets
+/// the stone alight (the owner, 2026-11-23). It costs stone, not wood.
 #[test]
-fn the_dead_do_not_climb_a_wall() {
+fn shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it() {
     use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
     assert_eq!((Kind::StoneWall.stone_cost(), Kind::StoneWall.wood_cost()), (20, 0));
     let mut world = World::blank(512);
@@ -6706,16 +6703,122 @@ fn the_dead_do_not_climb_a_wall() {
     assert_eq!(game.lines[line as usize].as_ref().unwrap().ends, [final_defense::sim::wall::End::Ground; 2], "sealed at both ends");
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
     assert!(!game.far.as_ref().unwrap().reaches(256.0, 80.0), "the living cannot get past the wall");
-    assert!(game.dead_far.as_ref().unwrap().reaches(256.0, 80.0), "the dead still have a way to it, for a giant");
-    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 100.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 100.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    assert!(game.dead_far.as_ref().unwrap().reaches(256.0, 80.0), "the dead still have a way to it");
+    let dead = |x: f32, y: f32, kind: DeadKind| Skeleton { id: kind as u32, x, y, hp: if kind == DeadKind::Giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind, step: (0.0, 0.0) };
+    // A giant held short of the wall, out of its club's reach of it.
+    let giant = (150.0, 138.0);
+    game.skeletons = vec![dead(256.0, 100.0, DeadKind::Skeleton), dead(giant.0, giant.1, DeadKind::Giant)];
     let mut deepest = 0.0f32;
     for _ in 0..3000 {
         game.tick();
-        if let Some(s) = game.skeletons.first() {
-            deepest = deepest.max(s.y);
+        let g = game.skeletons.iter_mut().find(|s| s.giant()).unwrap();
+        (g.x, g.y) = giant;
+        deepest = deepest.max(game.skeletons[0].y);
+    }
+    let s = &game.skeletons[0];
+    assert!(deepest < 152.5, "with a giant there, never on or over the wall (got to y {deepest:.1})");
+    assert!((s.x - giant.0).hypot(s.y - giant.1) < GIANT_GUARD + DEAD_SPREAD, "but by the giant: at ({:.0},{:.0})", s.x, s.y);
+    assert!(game.buildings.iter().flatten().all(|b| b.burning == 0) && game.burnt == 0, "stone is never set alight");
+    // No giant: over the wall.
+    game.skeletons.retain(|s| !s.giant());
+    for _ in 0..4000 {
+        game.tick();
+        deepest = deepest.max(game.skeletons[0].y);
+    }
+    assert!(deepest > 175.0, "with none, it climbs over (got to y {deepest:.1})");
+}
+
+/// A wall going up: the road runs on through its gatehouse's site from
+/// the first; a skeleton tears a section down that is still going up, a
+/// blow a quarter of a giant's; a gatehouse burnt out is a gap, open, and
+/// the builders raise it again (the owner, 2026-11-23).
+#[test]
+fn a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again() {
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    let mut game = bare_game(49);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    // (Nothing else to burn: the skeleton stays at the wall.)
+    for y in hall_yards(&game, hall) {
+        let p = game.buildings[y as usize].as_ref().unwrap().pose;
+        game.bulldoze(p.x, p.y).unwrap();
+    }
+    for y in 0..512 {
+        for x in 397..404 {
+            game.world.ground[y * 512 + x] = G_ROAD;
         }
     }
-    assert!(deepest < 152.5 + 1.0, "stopped at the stone face, never on or over it (got to y {deepest:.1})");
+    let plan = game.plan_line(Kind::StoneWall, (300.0, 200.0), None, (470.0, 230.0), false);
+    let line = game.place_line(plan, false).unwrap();
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let (gate, section) = (l.gates[0], l.sections[0]);
+    game.nav.rebuild(&game.world);
+    assert!(crossing_open(&game, 400.0), "the road runs through the gatehouse's site");
+    // A section nearly up, a skeleton outside it.
+    let work = Kind::StoneWall.build_work();
+    let b = game.buildings[section as usize].as_mut().unwrap();
+    b.progress = work - 1;
+    b.line.as_ref().unwrap().stamp(&mut game.world, (work - 1) as f32 / work as f32);
+    // (By the end it rose from, the last of it to stand.)
+    let first: Vec<(f32, f32)> = b.line.as_ref().unwrap().px.iter().filter(|p| p.3 < 6).map(|p| (p.0 as f32, p.1 as f32)).collect();
+    let (mx, my) = (first.iter().map(|p| p.0).sum::<f32>() / first.len() as f32, first.iter().map(|p| p.1).sum::<f32>() / first.len() as f32);
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let p = *l.samples.iter().min_by(|a, b| (a.x - mx).hypot(a.y - my).total_cmp(&(b.x - mx).hypot(b.y - my))).unwrap();
+    let (nx, ny) = p.normal();
+    let out = WALL_WIDTH / 2.0 + 2.0;
+    let (sx, sy) = (p.x + nx * l.outside * out, p.y + ny * l.outside * out);
+    game.skeletons.push(Skeleton { id: 0, x: sx, y: sy, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (p.x, p.y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    for _ in 0..40 * STRIKE_TICKS as u32 {
+        game.tick();
+    }
+    let b = game.buildings[section as usize].as_ref().unwrap();
+    assert!(!b.built && b.progress == 0, "torn down to its trench: {} of {work}", b.progress);
+    game.skeletons.clear();
+    // The gatehouse finished, then burnt out.
+    game.finish(gate);
+    game.buildings[gate as usize].as_mut().unwrap().burning = BURN_TICKS - 1;
+    run(&mut game, 2 * BURN_STEP as u32);
+    let g = game.buildings[gate as usize].as_ref().expect("the gatehouse is still there, as a site");
+    assert!(!g.built && g.broken, "a gap to raise again");
+    game.nav.rebuild(&game.world);
+    assert!(crossing_open(&game, 400.0), "and open meanwhile");
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 500);
+    game.set_stock(Cargo::Stone, 500);
+    run(&mut game, 2 * DAY_TICKS);
+    let g = game.buildings[gate as usize].as_ref().unwrap();
+    assert!(g.built && !g.broken, "raised again ({} of {})", g.progress, Kind::Gate.build_work());
+}
+
+/// A wall pulled down section by section: the remembered point at its end
+/// moves to the end of what is left, a shared point stays while the other
+/// wall stands there, and a wall with nothing left is forgotten - a new one
+/// drawn there does not join it.
+#[test]
+fn a_wall_pulled_down_moves_its_ends() {
+    use final_defense::sim::wall::End;
+    let mut game = bare_game(12);
+    game.place_built(pose(Kind::TownHall, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.apply(Command::PlaceLine(Kind::StoneWall, (100.0, 200.0), None, (250.0, 200.0), false)).unwrap();
+    game.apply(Command::PlaceLine(Kind::StoneWall, (250.0, 200.0), None, (400.0, 200.0), false)).unwrap();
+    let second = game.lines.iter().rposition(|l| l.is_some()).unwrap();
+    let sections = game.lines[second].as_ref().unwrap().sections.clone();
+    let at = |game: &Game, i: u16| { let p = game.buildings[i as usize].as_ref().unwrap().line.as_ref().unwrap(); let q = p.px[p.px.len() / 2]; (q.0 as f32, q.1 as f32) };
+    let last = *sections.iter().max_by(|&&a, &&b| at(&game, a).0.total_cmp(&at(&game, b).0)).unwrap();
+    let (x, y) = at(&game, last);
+    game.apply(Command::Bulldoze(x, y)).unwrap();
+    assert!(game.wall_node_near((400.0, 200.0), WALL_SNAP).is_none(), "the end pulled down is not snapped to: {:?}", game.wall_nodes);
+    assert!(game.wall_nodes.iter().any(|n| n.0 > 330.0 && n.0 < 390.0 && (n.1 - 200.0).abs() < 3.0), "the end moved to what is left: {:?}", game.wall_nodes);
+    for &i in &sections {
+        if game.buildings[i as usize].is_some() {
+            let (x, y) = at(&game, i);
+            game.apply(Command::Bulldoze(x, y)).unwrap();
+        }
+    }
+    assert!(game.lines[second].is_none(), "nothing left: forgotten");
+    assert_eq!(game.wall_nodes, vec![(100.0, 200.0), (250.0, 200.0)], "the first wall's ends stay");
+    let plan = game.plan_line(Kind::StoneWall, (330.0, 205.0), None, (330.0, 300.0), false);
+    assert_eq!(plan.ends[0], End::Free, "nothing to join where it stood");
 }
 
 /// A workshop's product switched off on its card is not made there: a

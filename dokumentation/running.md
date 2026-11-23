@@ -384,7 +384,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 135. With no garrison wanting armour, a leatherworker makes coats from leather and wool; villagers take coats before clothes; in a house with no fuel a coat keeps a cold off a night.
 136. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
 137. The trading post: the caravan camps beside it, with no yard of its own; the tools sold in a deal are carried to the post and paid for.
-138. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, and nor does a skeleton.
+138. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past.
 139. The trader's rarer things, in a deal (no hemp seed: the town has it): two horses led off toward a stable; mercenaries, which every caravan brings - five swordsmen in leather as a company of their own (MERCENARIES, no garrison though the barracks has room), paid at once, at their post before the town hall, putting down four of the dead, unfed and costing nothing a day, and after MERCENARY_DAYS walking off the map (no jumps; gone only at a gate) - and hops seed, which the town lacks to begin with.
 140. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
 141. Raids grow with the town and with every raid, about twice a year on, without end - on normal half as many again and on hard twice as many from the first raid, and growing faster; a day's newcomers are 15.6 and 13% of the town (12 and a tenth before 2026-11-21).
@@ -484,6 +484,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 233. The build tabs stay clear of the minimap and the left-hand buttons at 320 to 640 UI pixels wide (`src/ui.rs`, unit test).
 234. A wall crosses a river 40 px wide, standing in it; across 100 px of water it is refused (THE WATER IS TOO WIDE), and across the sea (`a_wall_crosses_a_river_but_not_wider_water`).
 235. One who has strayed onto a pixel of mountain, or of the sea, walks off it: slowly, as through water, where at no pace they stood there for good.
+236. A skeleton shut out by a sealed stone wall crowds by a giant held short of it, never onto the wall, and nothing is set alight; with no giant it climbs over (`shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it`).
+237. A road runs on through a gatehouse's site; a skeleton tears a section going up down to its trench; a gatehouse burnt out is a gap, open, and raised again (`a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again`).
+238. A wall pulled down section by section: its remembered end moves to the end of what is left, a shared end stays, an empty wall is forgotten and nothing new joins it (`a_wall_pulled_down_moves_its_ends`).
 
 ## Measured performance
 

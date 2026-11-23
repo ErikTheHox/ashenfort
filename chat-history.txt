@@ -3128,6 +3128,15 @@ When placing a tower i want to see it attck range. also be clear on what side is
 2026-11-23 20:35 UTC
 Also when building a wall close the menu like all other buidlings, then open a modal to accept the wall, type out in red why it can be build if not possible
 
+2026-11-23 21:50 UTC
+One more change, allow the gatehouse to allways be passable, evenif under construction. ALlow skeleton to attack none finished wall, and allow them to tear those down. but finished, they shall swarn on the wall if there is no path thruew, or even better stay infron of the giants that can bring down the walls
+
+2026-11-23 21:55 UTC
+Alo make sure destroyed walls can be repeared after
+
+2026-11-23 21:55 UTC
+check what if yo bild then delete the wall. make sure that start/end point moves appropriatly
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
