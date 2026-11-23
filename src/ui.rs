@@ -912,7 +912,7 @@ struct Layout {
     per_row: i32,
     x: i32,
     y: i32,
-    /// One row of buttons each as wide as given here (else all `w` wide).
+    /// Each column as wide as given here (else all `w` wide).
     widths: Vec<i32>,
 }
 
@@ -923,11 +923,13 @@ impl Layout {
         Layout { w, h, per_row, x: (fw - (per_row * (w + 2) - 2)) / 2, y: bottom - rows * (h + 2), widths: Vec::new() }
     }
 
-    /// The build menu's categories, on one row: all of a width while they
-    /// fit so, else each as wide as its picture and name need (wrapped, as
-    /// a last resort, if even that is too wide for the screen).
-    /// All of a width - the widest name's - centred on one row, each its
-    /// picture above its name; wrapped if the screen is too narrow.
+    /// The build menu's categories, each its picture above its name, on one
+    /// row left of the minimap: all of a width while they fit so, else each
+    /// as wide as its picture and name need. On a narrower screen they wrap
+    /// between the left-hand buttons and the minimap, each column as wide as
+    /// its widest name (till 2026-11-23 they wrapped across the whole width
+    /// and the minimap hid a tab); across the whole width only as a last
+    /// resort.
     fn tabs(tabs: &[(&str, Button)], fw: i32, bottom: i32) -> Layout {
         let need: Vec<i32> = tabs.iter().map(|(label, _)| (text_width(label) + 16).max(art::TAB_ICON + 14)).collect();
         let w = need.iter().copied().max().unwrap_or(0);
@@ -942,18 +944,26 @@ impl Layout {
         if total <= room {
             return Layout { w, h: TAB_H, per_row: n, x: (room - total) / 2, y: bottom - TAB_H - 4, widths: need };
         }
+        let (left, right) = (beside_side_buttons(), minimap_rect(fw, bottom).0 - 2);
+        for per_row in (1..n).rev() {
+            let widths: Vec<i32> = (0..per_row as usize).map(|c| need.iter().skip(c).step_by(per_row as usize).copied().max().unwrap_or(0)).collect();
+            let total = widths.iter().sum::<i32>() + 2 * (per_row - 1);
+            if total <= right - left {
+                let rows = (n + per_row - 1) / per_row;
+                return Layout { w, h: TAB_H, per_row, x: left + (right - left - total) / 2, y: bottom - 2 - rows * (TAB_H + 2), widths };
+            }
+        }
         Layout::new(tabs.len(), fw, bottom - 2, (w, TAB_H))
     }
 
     fn width(&self, i: usize) -> i32 {
-        self.widths.get(i).copied().unwrap_or(self.w)
+        self.widths.get(i % self.per_row as usize).copied().unwrap_or(self.w)
     }
 
     fn button(&self, i: usize) -> (i32, i32) {
-        if !self.widths.is_empty() {
-            return (self.x + self.widths[..i].iter().sum::<i32>() + 2 * i as i32, self.y);
-        }
-        (self.x + (i as i32 % self.per_row) * (self.w + 2), self.y + (i as i32 / self.per_row) * (self.h + 2))
+        let (col, row) = (i % self.per_row as usize, (i / self.per_row as usize) as i32);
+        let before = if self.widths.is_empty() { col as i32 * self.w } else { self.widths[..col].iter().sum() };
+        (self.x + before + 2 * col as i32, self.y + row * (self.h + 2))
     }
 
     fn hit(&self, i: usize, mx: i32, my: i32) -> bool {
@@ -4164,6 +4174,31 @@ fn draw_trend(frame: &mut Frame, x: i32, y: i32, up: bool, colour: [u8; 3]) {
         let half = if up { r } else { 2 - r };
         for dx in -half..=half {
             frame.put(x + 2 + dx, y + r, colour);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// No build menu tab under the minimap or the left-hand buttons, from a
+    /// 1280-wide window (320 UI pixels) up: the minimap once hid STORAGE.
+    #[test]
+    fn the_tabs_stay_clear_of_the_minimap_and_the_side_buttons() {
+        let tabs: Vec<(&str, Button)> = MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect();
+        for fw in [320, 341, 360, 400, 427, 480, 640] {
+            let fh = fw * 9 / 16;
+            let t = Layout::tabs(&tabs, fw, fh);
+            let mini = minimap_rect(fw, fh).0;
+            let side = side_buttons(fh);
+            let (side_right, side_top, side_bottom) = (side[0].0 + side[0].2, side[0].1, side[4].1 + side[4].3);
+            for i in 0..tabs.len() {
+                let (x, y) = t.button(i);
+                assert!(x + t.width(i) <= mini, "tab {i} under the minimap at {fw} wide");
+                let beside = y < side_bottom && y + t.h > side_top;
+                assert!(!beside || x >= side_right, "tab {i} under the left-hand buttons at {fw} wide");
+            }
         }
     }
 }
