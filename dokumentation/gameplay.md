@@ -1500,7 +1500,7 @@ where the dead come (their next raid's side) - the other side of the map: three
 The top bar is three plaques with the world between them, each figure a picture and a number.
 The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
 work, the travellers and who is on the way), those without work (and what they do instead;
-clicked, since 2026-11-21, they open the town screen with its work order, as `Tab` does),
+clicked, since 2026-11-21, they open the work order - its own panel since 2026-11-23),
 free beds, and - only when there are any - the homeless, soldiers and the
 dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
 (Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**
@@ -1589,13 +1589,18 @@ the garrisons. An ordered good with no iron (or coal) for it in the stores or at
 waits. A workshop with an order it can make is given all its places, as one put first
 (PRIORITY), till the order is made.
 
-`Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
+`Tab`, or a click on the town hall, opens the town screen. Its line WORK ORDER opens the **work
+order**, a panel of its own since 2026-11-23 (the owner's, asked 2026-11-21; before, a list on
+the town screen that ran off the bottom of it): the
 trades from the one filled first to the one filled last, each with its hands at work out of the
-places there are. The hauler comes first (since 2026-11-20), then food, then the coal and iron mines (before the
+places there are, in two columns. The hauler comes first (since 2026-11-20), then food, then the coal and iron mines (before the
 foresters since 2026-11-21), then warmth, then the rest; the garrisons'
 smiths and the horse farm come right after the iron chain (they want hands only while there are
-soldiers to arm or horses to raise). A click on a trade
-moves it up one place; people then move to it from the trades below. The screen also shows who
+soldiers to arm or horses to raise). Each trade has an up and a down arrow at the right of its
+line: a click moves it one place (the top trade has no up arrow, the last no down arrow);
+people then move to it from the trades below. The panel also opens by a click on the available
+workers in the top bar; its X, Esc, or the same click closes it; it is dragged by its frame. It
+opens beside the town screen where both fit, else over it. The town screen also shows who
 has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
 and the outlook for the year - people gained less lost, how many days the food will last against
 the days to harvest, and the fuel against what winter needs. It is a table: names at the left,

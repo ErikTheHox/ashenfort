@@ -718,6 +718,7 @@ pub fn glyph(frame: &mut Frame, rows: &[&str], x: i32, y: i32, c: pal::Rgb) {
 pub const CHECK: [&str; 6] = ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."];
 pub const CROSS: [&str; 5] = ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"];
 pub const ARROW_DOWN: [&str; 3] = ["#####", ".###.", "..#.."];
+pub const ARROW_UP: [&str; 3] = ["..#..", ".###.", "#####"];
 pub const PLUS: [&str; 5] = ["..#..", "..#..", "#####", "..#..", "..#.."];
 pub const MINUS: [&str; 1] = ["#####"];
 /// A warning: a gold triangle with a dark mark in it (`warning`).
