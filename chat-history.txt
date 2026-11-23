@@ -2914,6 +2914,20 @@ try again
 2026-11-23 10:12 UTC
 you can finish the work order panel. And for the walls, when placing wals and there is some walls out and placed, if the users mouse While in wall build mode, hovers an already placed wall in the current build session(current ghost wall), then hide the current sugested drawn wall line, like if you hover a middle point or corner point.
 
+2026-11-23 11:48 UTC
+We want enemies to spread out before they attack and even during the pathing to town phase. it can be a simple pull force away from others, we want them to spread out and when walking they will walk over treas and widgen the path. the spreading is important so the user can see how many are realy attacking them. the widening of roads will also make it looks like dirt and worn down from the enemy army over time.
+Also we want to arm the civilians with bows. civilians will take up a bow and 10 arrows, if it is bow cap for the town is close, arrows will just be picked up if they have a bow. if an enemy is close to an civilian with a bow, the civilian will attack untill arrows runs out, or the enemy is dead or gets out of range, then he is back following unarmed civilian behaviour.
+
+2026-11-23 11:55 UTC
+Answered:
+  Bow rule: Spare bows only (Recommended)
+  Who arms: Grown-ups, kept for good (Recommended)
+  Fight: Shoot, then flee (Recommended)
+  Wear: Like 2 villagers (Recommended)
+
+2026-11-23 11:55 UTC
+Make the giant trample all the trees in his path
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3642,6 +3656,7 @@ this can be part of the first modal in the game when starting the game telling t
 2026-11-23 10:24 UTC  PR #357: The work order is a panel of its own, with up and down arrows
 2026-11-23 10:27 UTC  PR #355: Smiths go where their work is wanted: a smithy by the store among the farms, foresters and mines with none near; a weaponsmith by the swordsmen's garrison, an arrowsmith by the archery range, then by the towers; the smiths plan (phase 1)
 2026-11-23 10:30 UTC  PR #358: Stone roads sooner and gray: paved from wear 200, 10 px a stone, 10 stone a day
+2026-11-23 10:32 UTC  PR #360: No next length is offered on a wall being drawn out
 2026-11-23 10:52 UTC  PR #361: Houses in blocks: two rows back to back, 6 cottages or 3 town houses a row, a pixel apart
 2026-11-23 11:05 UTC  PR #362: Town buildings built tight, a pixel apart, never on a door's lane
 2026-11-23 11:48 UTC  PR #364: Scarce iron goes to tools first, then swords, mail, arrowheads; a smith counts its own shelf and the stores; iron brought only for what is made; no more smiths or smelters while those that stand wait for metal or ore (the smiths plan, phase 2)
