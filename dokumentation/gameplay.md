@@ -1068,7 +1068,10 @@ each other, a shepherd stuck against the other's fold) a sheep, pig or horse far
 the lane along its shed to the pen's gate, and a graveyard its fenced ground, from the day the site
 is marked out. No pen goes on another's, nor on a tavern's yard or a trading post's ring; two
 sheep farms side by side stand about 41 px apart, middle to middle. The ghost shows the pen's fence
-and, faintly, the pen and the lane. Walls may still be drawn through any of it: a wall across a pen
+and, faintly, the pen and the lane. While the site is built, the fence line to come is staked out
+on the ground (since 2026-11-23, the owner's): a stake every 4 px with pale twine between, open at
+the gate - the graveyard's too. Zoomed out further than 2, only the twine shows. The fence goes
+up in its place when the building is finished. Walls may still be drawn through any of it: a wall across a pen
 becomes part of its fence. Tents and camp fires keep off it too; a company's camp keeps its ring
 clear of an animal farm's whole ground (the farm, its pen and the lane).
 
