@@ -56,6 +56,9 @@ pub enum Reason {
     Fuel,
     Clothes,
     Pottery,
+    /// A bow of their own, or arrows for it (`archers.rs`).
+    Bow,
+    Arrows,
     /// Food for the pantry.
     Pantry,
     /// The evening at the fire or the tavern.
@@ -127,12 +130,16 @@ impl Game {
             lines.push(self.cart_why(n));
         }
         // What they have with them: their cart, and what they wear.
+        let bow = format!("BOW, {} ARROWS", n.arrows);
         let mut kit = Vec::new();
         if n.cart > 0 {
             kit.push(if n.cart == 2 { "HORSE CART" } else if self.with_water_cart(n) { "WATER CART" } else { "HAND CART" });
         }
         if n.worn_out > day as i32 {
             kit.push(if n.coat { "COAT" } else { "CLOTHES" });
+        }
+        if n.bow {
+            kit.push(&bow);
         }
         if n.adult(day) {
             lines.push(format!("EQUIPMENT: {}", if kit.is_empty() { "NONE - NOTHING WARM TO WEAR".to_string() } else { kit.join(", ") }));
@@ -185,6 +192,7 @@ impl Game {
         match n.state {
             State::Flee => return (format!("RUNNING TO {}", place(n.dest)), v("THE DEAD ARE NEAR: TO SHELTER")),
             State::Hide => return (format!("HIDING IN {}", place(n.dest)), v("THE DEAD ARE NEAR, TILL THEY HAVE GONE BY")),
+            State::Shoot => return (s("SHOOTING AT THE DEAD"), vec![format!("{} ARROWS LEFT - THEN BACK TO WHAT THEY WERE DOING", n.arrows)]),
             State::Fire if self.with_water_cart(n) && n.cart == 0 => return (format!("FETCHING THE WATER CART FOR {}", place(n.dest)), v("IT IS ON FIRE: THE NEAREST TO THE FIRE BRIGADE PULLS ITS CART THERE")),
             State::Fire if self.with_water_cart(n) => return (format!("AT THE WATER CART'S PUMP AT {}", place(n.dest)), v("IT IS ON FIRE: THE FIRE BRIGADE'S CART PUTS IT OUT, NO BUCKET LINE NEEDED")),
             State::Fire => return (format!("IN THE BUCKET LINE AT {}", place(n.dest)), v("IT IS ON FIRE: EVERYONE NEAR HELPS PUT IT OUT")),
@@ -267,6 +275,8 @@ impl Game {
             Reason::Fuel => (format!("GOING TO {} FOR FUEL", place(n.dest)), v("THE HOUSE IS LOW ON FIREWOOD")),
             Reason::Clothes => (format!("GOING TO {} FOR CLOTHES", place(n.dest)), v("NOTHING WARM TO WEAR BEFORE WINTER")),
             Reason::Pottery => (format!("GOING TO {} FOR POTTERY", place(n.dest)), v("THE HOUSE HAS NONE LEFT")),
+            Reason::Bow => (format!("GOING TO {} FOR A BOW", place(n.dest)), v("THE TOWN HAS BOWS TO SPARE: ONE FOR EVERY GROWN-UP")),
+            Reason::Arrows => (format!("GOING TO {} FOR ARROWS", place(n.dest)), v("THEIR BOW HAS NO ARROWS LEFT")),
             Reason::Pantry => (format!("GOING TO {} FOR FOOD FOR THE PANTRY", place(n.dest)), v("THE PANTRY HAS ROOM AND THE STORES FOOD TO SPARE")),
             Reason::EveningFire => (s("SPENDING THE EVENING AT THE FIRE"), v("WORK IS DONE FOR THE DAY")),
             Reason::ChildHome => (s("GOING HOME"), v("A CHILD: BACK TO PLAY BY THE HOUSE")),

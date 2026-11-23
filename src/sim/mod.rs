@@ -29,6 +29,7 @@ mod wild;
 pub mod why;
 pub mod explain;
 mod roads;
+mod archers;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -292,6 +293,15 @@ pub struct Game {
     pub next_company: u32,
     pub numbers: [u16; 6],
     pub arrows_flying: Vec<war::Arrow>,
+    /// Half sheaves of arrows left at a store when a villager took ten of
+    /// a sheaf (`archers.rs`): the store, and whether they are iron-headed.
+    #[serde(default)]
+    pub half_sheaves: Vec<(u16, bool)>,
+    /// The grown villagers who take up a bow: those without one yet, and
+    /// those with one (`Game::count_bowmen`, every 60 ticks: the smiths ask
+    /// while the villagers are out of `npcs`, stepping).
+    #[serde(skip)]
+    pub bowmen: (u32, u32),
     /// What the taxes brought in last midnight.
     pub taxed: u32,
     /// The dead put down, and travellers hired to fight them.
@@ -717,6 +727,8 @@ impl Game {
             next_company: 0,
             numbers: [0; 6],
             arrows_flying: Vec::new(),
+            half_sheaves: Vec::new(),
+            bowmen: (0, 0),
             slain: 0,
             hired: 0,
             taxed: 0,
@@ -985,6 +997,9 @@ impl Game {
         }
         if tick % 60 == 37 {
             self.keep_score();
+        }
+        if tick % 60 == 41 {
+            self.count_bowmen();
         }
         if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 2 {
             self.keep_tent_cities();
@@ -1653,10 +1668,23 @@ impl Game {
     /// smith's kept every smith's crew standing by). For the kind as a whole
     /// (None), with the metal at all of them.
     fn armament_of(&self, smith: Kind, shelf: Option<&Building>, off: u64) -> Option<Cargo> {
-        // What the garrisons want first; with nothing wanted, the town still
+        // What the garrisons want first; then bows and arrows for the
+        // villagers (`archers.rs`); with nothing wanted, the town still
         // keeps ARMS_FLOOR of each of the smith's weapons - a smith with the
         // metal is never idle while there are none.
-        self.arming(smith, shelf, off, self.arm_wants(smith)).or_else(|| {
+        let first = self.arming(smith, shelf, off, self.arm_wants(smith));
+        // (The garrisons' arrows - a large aim, seldom met - share an
+        // arrowsmith's with the villagers' bows once the garrisons' bows are
+        // all there: every other batch.)
+        if let (Some(c), Some(b)) = (first, shelf)
+            && Cargo::QUIVER.contains(&c)
+            && Cargo::QUIVER.contains(&b.making)
+            && off & (1 << Cargo::Bows as u64) == 0
+            && self.villager_bow_due()
+        {
+            return Some(Cargo::Bows);
+        }
+        first.or_else(|| self.arming(smith, shelf, off, self.villager_arms(smith))).or_else(|| {
             let floor = |c: Cargo| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Bows);
             self.arming(smith, shelf, off, self.arm_wants(smith).into_iter().filter(|&(c, _)| floor(c)).map(|(c, _)| (c, ARMS_FLOOR)).collect())
         })

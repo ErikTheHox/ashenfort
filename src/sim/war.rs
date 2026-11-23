@@ -601,7 +601,7 @@ impl Game {
     /// Where a recruit of garrison `g` can take a piece of kit, and how
     /// much lies there: any store but another garrison's, or the shelf of
     /// the weaponsmith or arrowsmith that made it (the owner, 2026-11-22).
-    fn kit_sources(&self, c: Cargo, g: u16) -> impl Iterator<Item = (u16, u32)> + '_ {
+    pub(super) fn kit_sources(&self, c: Cargo, g: u16) -> impl Iterator<Item = (u16, u32)> + '_ {
         self.buildings.iter().enumerate().filter_map(move |(i, b)| {
             let (b, i) = (b.as_ref()?, i as u16);
             let have = if self.keeps_stock(i) && (!is_garrison(b.kind()) || i == g) {
@@ -616,7 +616,7 @@ impl Game {
     }
 
     /// How much of a good recruits on their way have yet to fetch.
-    fn kit_claimed(&self, c: Cargo) -> u32 {
+    pub(super) fn kit_claimed(&self, c: Cargo) -> u32 {
         self.soldiers.iter().map(|s| s.kit_due.iter().filter(|&&k| k == c).count() as u32).sum()
     }
 
@@ -644,7 +644,7 @@ impl Game {
 
     /// Takes one of a good for a recruit's kit at building `at`: from a
     /// store's stock, or a smith's shelf.
-    fn take_kit(&mut self, at: u16, c: Cargo) -> bool {
+    pub(super) fn take_kit(&mut self, at: u16, c: Cargo) -> bool {
         let got = if self.keeps_stock(at) {
             self.take(at, c, 1) == 1
         } else {
@@ -2467,7 +2467,7 @@ impl Game {
 
     /// The nearest of the dead within `r` - those in the air only with
     /// `fliers` (for a shot).
-    fn nearest_dead(&self, x: f32, y: f32, r: f32, fliers: bool) -> Option<usize> {
+    pub(super) fn nearest_dead(&self, x: f32, y: f32, r: f32, fliers: bool) -> Option<usize> {
         (0..self.skeletons.len())
             .filter(|&k| fliers || !self.skeletons[k].kind.flies())
             .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))

@@ -1740,11 +1740,14 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
-            // The watch carry swords; up on a tower, the tower's bows.
+            // The watch carry swords; up on a tower, the tower's bows. A
+            // villager's own bow in hand walking or standing about, drawn
+            // while shooting.
             let up = game.on_tower(n).is_some();
-            let kit = if up { Kit::Bow } else if watch && n.adult(day) { Kit::Sword } else { Kit::None };
-            let act = if up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH) { Act::Shoot } else { act };
-            let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
+            let shooting = n.state == State::Shoot;
+            let kit = if up || shooting || (n.bow && matches!(act, Act::Walk | Act::Stand)) { Kit::Bow } else if watch && n.adult(day) { Kit::Sword } else { Kit::None };
+            let act = if shooting || (up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH)) { Act::Shoot } else { act };
+            let face = if up || shooting { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
             // A miner on the way to tip the ore cart pushes it ahead along the track.

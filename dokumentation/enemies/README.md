@@ -22,3 +22,6 @@ spread out, none on top of another, the giant behind them and the way they trod.
 
 `horde_trail.png`: the same ground after: the trodden band they came by and the giant's cut
 through the forest, its trees lying.
+
+`archers_shooting.png` (from `--scenario archers --size 512`, 2026-11-23): villagers with bows of their own
+standing by their houses to shoot at six skeletons coming in.
