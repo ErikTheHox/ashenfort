@@ -3870,6 +3870,9 @@ pub struct Building {
     pub pit_dead: u8,
     #[serde(default)]
     pub pit_fill: u32,
+    /// Work done with its tools toward the next one worn out (`npc::wear_tools`).
+    #[serde(default)]
+    pub tool_wear: u32,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.
@@ -4038,6 +4041,17 @@ impl Building {
     /// upgraded (`Command::Upgrade`).
     pub fn jobs(&self) -> u8 {
         self.kind().jobs() * if self.upgraded { 2 } else { 1 }
+    }
+
+    /// How much faster its workers go for the tools kept there: TOOL_BOOST
+    /// with one for every place, less in proportion with fewer; 1.0 where
+    /// tools are not used.
+    pub fn tool_pace(&self) -> f32 {
+        if !self.kind().uses_tools() {
+            return 1.0;
+        }
+        let share = self.goods[Cargo::Tools as usize] as f32 / self.jobs().max(1) as f32;
+        1.0 + TOOL_BOOST * share.min(1.0)
     }
 
     /// A logistics center's own haulers' places: LOGISTICS_STAFF, twice that

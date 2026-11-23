@@ -451,6 +451,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 213. A smelter goes midway between an iron mine and a coal mine 240 px from it, and beside the iron mine when the coal mine is 400 px off; a smithy, weaponsmith and arrowsmith each within 120 px of the smelter, not in the town (`a_smelter_goes_between_its_mines_and_the_smiths_beside_it`).
 214. Soldiers better their kit from a store close by while none of the dead are near: a posted company walks over to an armory for mail (one in leather hands that in), a tower's crew for leather and iron-headed arrows for its wooden ones; nobody goes with the dead in sight, nor from a store 600 px off (`soldiers_better_their_kit_from_a_store_close_by`).
 215. A mass grave's two diggers dig the pit, fetch 23 of the fallen dead and throw them in: 20 fill it, it is covered and dug again, and the last 3 go into the new pit (`a_mass_grave_takes_the_fallen_twenty_at_a_time`). The `life` scenario shows its pit being dug, half full and being covered (`life_pit_digging`, `life_pit_filling`, `life_pit_covering`).
+216. Tools are carried from the stores to a forester's, two a place and no more; with one a place it works half as fast again; a little work on a nearly worn tool wears it out there (`tools_are_carried_to_the_forester_and_worn_out_there`).
 
 ## Measured performance
 

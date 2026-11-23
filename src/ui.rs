@@ -3800,7 +3800,7 @@ impl Session {
                 }
                 if kind.uses_tools() {
                     let faster = (TOOL_BOOST * 100.0) as u32;
-                    lines.push((format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE EACH - 1 IN {TOOL_LIFE} WEARS OUT A DAY"), DIM));
+                    lines.push((format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE A WORKER - EACH LASTS {TOOL_LIFE} DAYS OF WORK"), DIM));
                 }
             } else {
                 lines.push(("REMOVES A BUILDING OR SITE".to_string(), DIM));

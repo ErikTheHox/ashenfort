@@ -255,7 +255,7 @@ drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the shar
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
 for the town screen. What it does: `Game::mood_pace` (`HAPPY_PACE`, `UNHAPPY_PACE`) times the
-work - `pace_of` replaces `tool_pace` at the felling, bucking, digging and farm work, and
+work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`) sets the pace at the felling, bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
 multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
@@ -912,9 +912,9 @@ A load with nowhere to go stays off the list - a full town's every house with lo
 clearing, on the list, made each errand look at thousands of them (2026-11-18: a 10,000-villager
 bench went from 2 ms a tick to 250 ms and back). Every change to a store goes through
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
-only for tools wearing out. A building that uses goods keeps a supply in its own `Building::goods`
+only for the village's tools wearing out, which no longer happens there: tools wear where they are used (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
-sites), which `plan_hauls` tops up from the nearest store and haulers set down there; it is used
+sites, and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there; it is used
 with `Game::take_here` (a store's own stock, or that supply). Goods outside the stores - a
 supply, a market's stalls, a house's pantry, a load in hand - are not in the village's
 totals. Wood felled at a building lies in `Building::felled` until fetched like a mine's output. A
@@ -1033,7 +1033,7 @@ before, a round of pixels.
 (`Tree::fall`), is a tree lying on the ground, crown cleared. `Game::fell_to_ground` fells a tree
 of the map that way (the way with the fewest crowns where the trunk will lie, on a tie away from
 the feller); the feller goes from `State::Chop` to `State::Buck` at the stump for another
-`CHOP_TICKS / tool_pace`, then takes `Tree::wood()` and the square is emptied. `World::trunks`
+`CHOP_TICKS / pace_of`, then takes `Tree::wood()` and the square is emptied. `World::trunks`
 lists the squares lying, so `find_tree` finds one left lying (first, before standing trees) and
 the renderer draws them (`render/life.rs`, only on open ground with no crown over it) without a
 search; `World::trunk` is a lying tree not built over or sown since, and `new_day` drops the

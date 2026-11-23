@@ -460,9 +460,10 @@ pub struct Game {
     /// More to aim for of each planned good (`plan::AIMS`): what the arms
     /// the garrisons still want would take. Worked out by `plan_places`.
     pub(crate) plan_extra: [u32; plan::AIMS.len()],
-    /// How much faster farmers, woodcutters and miners work for their tools (1.0 = none).
-    pub(crate) tool_pace: f32,
-    /// How many tools are wanted: one for every farmer, woodcutter and miner.
+    /// How much faster everyone works for the ale (1.0 = none).
+    pub(crate) cheer_pace: f32,
+    /// How many tools the farms, foresters and mines are short of what they
+    /// keep (TOOLS_PER_JOB a place): what the smithies make for.
     pub(crate) tool_demand: u32,
     /// What travellers have paid at the market.
     pub coin: u32,
@@ -760,7 +761,7 @@ impl Game {
             paved_today: 0,
             pave_miss: 0,
             plan_extra: [0; plan::AIMS.len()],
-            tool_pace: 1.0,
+            cheer_pace: 1.0,
             tool_demand: 0,
             coin: 0,
             embers: 0,
@@ -971,7 +972,7 @@ impl Game {
         self.kinds_ready = true;
         self.market = None;
         self.markets.clear();
-        let mut hands = 0;
+        let mut tools_short = 0;
         // The stores' room, once a tick, and what of each good there is.
         // (In one pass over the buildings, not one per good.)
         self.rooms = [0; GOODS];
@@ -1010,7 +1011,7 @@ impl Game {
                 self.roomy.push(i as u16);
             }
             if b.kind().uses_tools() {
-                hands += b.workers as u32;
+                tools_short += (TOOLS_PER_JOB * b.jobs() as u32).saturating_sub(b.goods[Cargo::Tools as usize]);
             }
             self.hearths += (b.kind().is_home() || b.kind() == Kind::FirePit) as usize;
             if b.kind().is_store() {
@@ -1054,13 +1055,8 @@ impl Game {
                 self.pickups.push(i as u16);
             }
         }
-        self.tool_pace = (1.0 + TOOL_BOOST * (self.tools as f32 / hands.max(1) as f32).min(1.0)) * (1.0 + ALE_CHEER * self.cheer);
-        self.tool_demand = hands;
-        // One tool in so many wears out each day (worn out, not moved).
-        if self.clock.tick.is_multiple_of(DAY_TICKS as u64) {
-            let worn = self.take_near(Cargo::Tools, hands.div_ceil(TOOL_LIFE), self.centre());
-            self.tally(Cargo::Tools, 0, worn);
-        }
+        self.cheer_pace = 1.0 + ALE_CHEER * self.cheer;
+        self.tool_demand = tools_short;
     }
 
     /// How much of something is in store.
@@ -2106,6 +2102,7 @@ impl Game {
             pit_dug: 0,
             pit_dead: 0,
             pit_fill: 0,
+            tool_wear: 0,
             seat_next: 0,
             rally: None,
             troop: war::Arm::Raider,
