@@ -371,7 +371,7 @@ impl Game {
     /// for coal a mine, else a charcoal burner (a burning kiln lets its
     /// burner go, so only the mines count); for war the smith whose goods
     /// are short.
-    pub(super) fn plan_short(&self) -> Vec<Kind> {
+    pub fn plan_short(&self) -> Vec<Kind> {
         let full = |kinds: &[Kind]| {
             let mut any = false;
             for b in self.buildings.iter().flatten().filter(|b| kinds.contains(&b.kind())) {
@@ -382,6 +382,9 @@ impl Game {
             }
             any
         };
+        // Every one of them with work to do: something to work on, and
+        // something wanted of it (`has_work`).
+        let busy = |kinds: &[Kind]| self.buildings.iter().enumerate().filter(|(_, b)| b.as_ref().is_some_and(|b| kinds.contains(&b.kind()))).all(|(i, _)| self.has_work(i as u16));
         let mut out = Vec::new();
         for planned in AIMS {
             let (makers, found): (&[Kind], &[Kind]) = match planned {
@@ -392,15 +395,22 @@ impl Game {
                 Aim::Good(Cargo::IronOre) => (&[Kind::IronMine], &[Kind::IronMine]),
                 Aim::Good(_) => (&[Kind::Smelter], &[Kind::Smelter]),
             };
-            if self.holds(planned) * 2 < self.target(planned) && full(makers) {
+            // (A smelter only while every one that stands has ore to smelt:
+            // with the ore short another would only stand by, as four did
+            // on a map with none to spare, 2026-11-23.)
+            if self.holds(planned) * 2 < self.target(planned) && full(makers) && (planned != Aim::Good(Cargo::Iron) || busy(makers)) {
                 out.extend_from_slice(found);
             }
         }
         for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
-            let (want, have) = self.arm_wants(smith).iter().fold((0, 0), |(w, h), &(c, want)| (w + want, h + self.arm_held(c)));
-            // (Not while there is no metal for what is wanted: another smith
-            // would only hold more of it.)
-            if have * 2 < want && full(&[smith]) && self.armament(smith).is_some() {
+            // Short of what the stores hold the metal for: with none of it
+            // to spare the smiths that stand are waiting for it, and another
+            // would only wait with them (ten weaponsmiths on one smelter's
+            // iron, 2026-11-23) - and only while every one of them is at
+            // work.
+            let metal = |c: Cargo| super::npc::extras(c).iter().all(|&(m, k)| if m == Cargo::Iron { self.iron_spare() >= k } else { self.stock(m) >= k });
+            let (want, have) = self.arm_wants(smith).iter().filter(|&&(c, _)| metal(c)).fold((0, 0), |(w, h), &(c, want)| (w + want, h + self.arm_held(c)));
+            if have * 2 < want && full(&[smith]) && busy(&[smith]) && self.armament(smith).is_some() {
                 out.push(smith);
             }
         }

@@ -9656,6 +9656,68 @@ fn a_bakery_fetches_a_days_flour_with_its_own_cart() {
     assert!(b.goods[Cargo::Carts as usize] == 1 || b.cart_away, "the cart is the bakery's still");
 }
 
+/// Scarce iron goes to tools first, and the smiths do not multiply on it
+/// (the owner, 2026-11-23; `dokumentation/smiths-plan.md`, phase 2). Iron
+/// the tools still want is not the weaponsmith's; a smith counts the metal
+/// on its own shelf and in the stores, not another smith's; swords before
+/// mail; an arrowsmith on wooden arrows is brought no iron; and another
+/// weaponsmith or smelter is wanted only while those that stand have metal
+/// or ore to work on.
+#[test]
+fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
+    let mut game = bare_game(23);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    // A forester's four places want eight tools; the smithy has no iron yet.
+    game.place_built(pose(Kind::Woodcutter, 430.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Smithy, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let first = game.place_built(pose(Kind::Weaponsmith, 110.0, 330.0, 0.0, -1.0)).unwrap();
+    let second = game.place_built(pose(Kind::Weaponsmith, 110.0, 430.0, 0.0, -1.0)).unwrap();
+    let fletcher = game.place_built(pose(Kind::Arrowsmith, 400.0, 330.0, 0.0, -1.0)).unwrap();
+    let smelter = game.place_built(pose(Kind::Smelter, 400.0, 440.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Swordsmen, 110.0, 90.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Archery, 400.0, 80.0, 0.0, 1.0)).unwrap();
+    for i in [first, second, smelter] {
+        let b = game.buildings[i as usize].as_mut().unwrap();
+        b.workers = b.jobs();
+    }
+    // (Shields enough, and bows enough for armour to be made at all.)
+    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 20), (Cargo::Bows, 10)] {
+        game.set_stock(c, n);
+    }
+    game.tick();
+    let next = |game: &Game, i: u16| game.smithing_at(game.buildings[i as usize].as_ref().unwrap());
+    // Tools first: of 5 ingots 4 are the smithy's, for the eight tools.
+    game.set_stock(Cargo::Iron, 5);
+    assert_eq!((game.tools_iron(), game.iron_spare()), (4, 1), "the iron kept for tools");
+    assert_eq!(next(&game, first), None, "no sword of the iron kept for tools");
+    game.set_stock(Cargo::Iron, 20);
+    assert_eq!(next(&game, first), Some(Cargo::Swords), "a sword of iron to spare");
+    // A smith's own shelf, not another's.
+    game.set_stock(Cargo::Iron, 0);
+    {
+        let b = game.buildings[first as usize].as_mut().unwrap();
+        (b.goods[Cargo::Iron as usize], b.goods[Cargo::Coal as usize]) = (4, 2);
+    }
+    assert_eq!((next(&game, first), next(&game, second)), (Some(Cargo::Swords), None), "only the smith with the iron has a sword to make");
+    // Swords before mail, though the mail is further short.
+    game.set_stock(Cargo::Swords, 15);
+    assert_eq!(next(&game, first), Some(Cargo::Swords), "swords before mail");
+    game.set_stock(Cargo::Swords, 0);
+    // Iron is brought only for what is made.
+    let brought = |game: &Game, i: u16| game.supplies_at(i, game.buildings[i as usize].as_ref().unwrap()).iter().any(|&(c, _)| c == Cargo::Iron);
+    assert!(matches!(next(&game, fletcher), Some(Cargo::Bows | Cargo::WoodArrows)), "bows or wooden arrows with no iron to spare");
+    assert!(brought(&game, first) && !brought(&game, fletcher) && !brought(&game, second), "iron for the swords, none for wooden arrows or a smith with nothing to make");
+    // No iron to spare, no ore: neither another weaponsmith nor another smelter.
+    let plan = game.plan_short();
+    assert!(!plan.contains(&Kind::Weaponsmith) && !plan.contains(&Kind::Smelter), "none founded to stand by: {:?}", plan.iter().map(|k| k.name()).collect::<Vec<_>>());
+    // Ore to smelt, and iron to spare: another of each.
+    game.set_stock(Cargo::IronOre, 40);
+    assert!(game.plan_short().contains(&Kind::Smelter), "another smelter with ore for all");
+    game.set_stock(Cargo::Iron, 30);
+    assert!(game.plan_short().contains(&Kind::Weaponsmith), "another weaponsmith with iron for all");
+}
+
 /// With every store full of what a workshop made, it waits on the shelf -
 /// none is carried to the hall and lost (the owner, 2026-11-23).
 #[test]

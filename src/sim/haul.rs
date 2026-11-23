@@ -480,7 +480,12 @@ impl Game {
             let Some(b) = b.as_ref().filter(|b| !(b.kind().is_store() && (b.built || self.hall == Some(i as u16)))) else { continue };
             let starred = self.starred.contains(&(i as u16));
             let full = starred || (b.roofing && b.kind().is_home());
-            for (c, keep) in supplies(b) {
+            for (c, keep) in self.supplies_at(i as u16, b) {
+                // (Iron for a weaponsmith's or arrowsmith's only of what is
+                // not kept for tools: `iron_spare`.)
+                if c == Cargo::Iron && b.built && super::npc::arms_smith(b.kind()) && self.iron_spare() == 0 {
+                    continue;
+                }
                 let felled = if c == Cargo::Wood && !b.built { b.felled as u32 } else { 0 };
                 let have = b.goods[c as usize] + felled + coming(i as u16, c);
                 // (A workshop's stock once down to a quarter: from half its

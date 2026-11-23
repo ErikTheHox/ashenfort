@@ -1535,7 +1535,30 @@ impl Game {
     /// what the player ordered first (`ordered_next`), else what the
     /// garrisons want (`armament_but`).
     pub fn smithing_at(&self, b: &building::Building) -> Option<Cargo> {
-        self.ordered_next(b).or_else(|| self.armament_but(b.kind(), b.off))
+        self.ordered_next(b).or_else(|| self.armament_of(b.kind(), Some(b), b.off))
+    }
+
+    /// The iron in the stores kept back for tools (the owner, 2026-11-23:
+    /// tools before arms, as they speed the mines that dig the ore): what
+    /// the tools the farms, foresters and mines are short of take - two
+    /// from an ingot - less what the smithies hold already; and, till a
+    /// smithy is marked out, what its founding waits for (SMITHY_MIN_IRON).
+    /// None with nowhere that uses tools.
+    pub fn tools_iron(&self) -> u32 {
+        if !self.buildings.iter().flatten().any(|b| b.built && b.kind().uses_tools()) {
+            return 0;
+        }
+        let mut smithies = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Smithy).peekable();
+        if smithies.peek().is_none() {
+            return SMITHY_MIN_IRON;
+        }
+        self.tool_demand.saturating_sub(self.tools).div_ceil(2).saturating_sub(smithies.map(|b| b.input as u32).sum())
+    }
+
+    /// The iron in the stores the weaponsmiths and arrowsmiths may draw on:
+    /// all but what is kept back for tools (`tools_iron`).
+    pub fn iron_spare(&self) -> u32 {
+        self.iron.saturating_sub(self.tools_iron())
     }
 
     /// Of what the player ordered at `b` (`Building::orders`), the one made
@@ -1621,28 +1644,39 @@ impl Game {
 
     /// As `armament`, leaving out the goods switched off (`Building::off`).
     pub fn armament_but(&self, smith: Kind, off: u64) -> Option<Cargo> {
+        self.armament_of(smith, None, off)
+    }
+
+    /// As `armament_but`, for one smith's (`shelf`): with the metal on its
+    /// own shelf and in the stores alone - not what lies at the other
+    /// smiths', which it cannot have (2026-11-23; before, an ingot at any
+    /// smith's kept every smith's crew standing by). For the kind as a whole
+    /// (None), with the metal at all of them.
+    fn armament_of(&self, smith: Kind, shelf: Option<&Building>, off: u64) -> Option<Cargo> {
         // What the garrisons want first; with nothing wanted, the town still
         // keeps ARMS_FLOOR of each of the smith's weapons - a smith with the
         // metal is never idle while there are none.
-        self.arming(smith, off, self.arm_wants(smith)).or_else(|| {
+        self.arming(smith, shelf, off, self.arm_wants(smith)).or_else(|| {
             let floor = |c: Cargo| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Bows);
-            self.arming(smith, off, self.arm_wants(smith).into_iter().filter(|&(c, _)| floor(c)).map(|(c, _)| (c, ARMS_FLOOR)).collect())
+            self.arming(smith, shelf, off, self.arm_wants(smith).into_iter().filter(|&(c, _)| floor(c)).map(|(c, _)| (c, ARMS_FLOOR)).collect())
         })
     }
 
     /// Of `wants`, the one a smith makes next: the furthest short, that it
-    /// has the metal for and the stores have room for.
-    fn arming(&self, smith: Kind, off: u64, wants: Vec<(Cargo, u32)>) -> Option<Cargo> {
-        // The metal in the stores and what has been carried to the smith's.
-        let at_smiths = |c: Cargo| self.built_of(smith).map(|(_, b)| b.goods[c as usize]).sum::<u32>();
-        let (iron, coal) = (self.iron + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal));
+    /// has the metal for and the stores have room for. Swords before mail:
+    /// no mail while a sword can be made (the owner, 2026-11-23).
+    fn arming(&self, smith: Kind, shelf: Option<&Building>, off: u64, wants: Vec<(Cargo, u32)>) -> Option<Cargo> {
+        // The metal in the stores - the iron less what is kept for tools
+        // (`iron_spare`) - and what has been carried to the smith's.
+        let at_smiths = |c: Cargo| shelf.map_or_else(|| self.built_of(smith).map(|(_, b)| b.goods[c as usize]).sum::<u32>(), |b| b.goods[c as usize]);
+        let (iron, coal) = (self.iron_spare() + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal));
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
         let rank = |c: Cargo| if armour(c) { 0 } else if c == Cargo::Shields { 1 } else { 2 };
         let weapons: u32 = [Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
         let makers = self.built_of(Kind::Weaponsmith).count() + self.built_of(Kind::Arrowsmith).count();
         let armour_now = weapons >= ARMOUR_AFTER_WEAPONS || (!self.soldiers.is_empty() && makers > 1);
-        wants
+        let can: Vec<(Cargo, u32)> = wants
             .into_iter()
             .filter(|&(c, want)| {
                 let metal = match c {
@@ -1652,6 +1686,10 @@ impl Game {
                 };
                 self.arm_held(c) < want && self.stock(c) < self.rooms[c as usize] && metal && off & (1 << c as u64) == 0 && (armour_now || !armour(c))
             })
+            .collect();
+        let swords = can.iter().any(|&(c, _)| c == Cargo::Swords);
+        can.into_iter()
+            .filter(|&(c, _)| !(swords && c == Cargo::Mail))
             .max_by(|a, b| short(a).total_cmp(&short(b)).then(rank(a.0).cmp(&rank(b.0))))
             .map(|(c, _)| c)
     }
@@ -1679,10 +1717,10 @@ impl Game {
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
-                // Iron-headed arrows while there is iron the swords do not
-                // want, else wooden ones.
-                let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Swords) && self.arm_held(c) < want);
-                let arrows = if self.iron > 0 && !iron_kit { Cargo::Arrows } else { Cargo::WoodArrows };
+                // Iron-headed arrows while there is iron the tools, swords
+                // and mail do not want, else wooden ones.
+                let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Swords | Cargo::Mail) && self.arm_held(c) < want);
+                let arrows = if self.iron_spare() > 0 && !iron_kit { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]

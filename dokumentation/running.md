@@ -238,7 +238,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 255 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 258 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -473,6 +473,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 221. The work order's panel: an arrow pair a trade, all on the screen above the build menu; the top trade has no up arrow; a down arrow moves a trade down a place, an up arrow up again; its X closes it (`tests/menus.rs`).
 222. The smiths go where their work is wanted: a smithy by the storage yard four foresters stand about, not by the hall with one; no second one for the one forester left without, but one by the hall once three stand there, 400 px from the first at least; a weaponsmith within 120 px of the swordsmen's garrison, an arrowsmith of the archery range, and the next arrowsmith of a tower (`smiths_go_where_their_work_is`).
 223. No next length is offered on a wall being drawn out: on open ground the next length follows the cursor; on a length already drawn (between its markers, and at its edge) none is offered and a click ends none; just off it, offered again; built, still the lengths drawn.
+224. Scarce iron goes to tools first and the smiths do not multiply on it: of 5 ingots 4 are kept for a forester's eight tools, so no sword; a smith counts the metal on its own shelf, not another's; swords before mail though the mail is further short; no iron is brought for wooden arrows or to a smith with nothing to make; with no iron to spare and no ore neither another weaponsmith nor another smelter is wanted, with them both are (`scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply`).
 
 ## Measured performance
 
