@@ -1898,11 +1898,10 @@ fn an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns() {
 }
 
 /// A smelter goes midway between an iron mine and a coal mine within
-/// SMELTER_COAL_NEAR of it, else beside the iron mine; a smithy,
-/// weaponsmith and arrowsmith beside the smelter, not in the town (the
-/// owner, 2026-11-22).
+/// SMELTER_COAL_NEAR of it, else beside the iron mine (the owner,
+/// 2026-11-22).
 #[test]
-fn a_smelter_goes_between_its_mines_and_the_smiths_beside_it() {
+fn a_smelter_goes_between_its_mines() {
     let d = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
     let (hall, iron) = ((150.5, 512.5), (600.5, 400.5));
     for coal in [(600.5, 640.5), (600.5, 800.5)] {
@@ -1916,18 +1915,58 @@ fn a_smelter_goes_between_its_mines_and_the_smiths_beside_it() {
         // (The ground the villagers can reach, worked out.)
         run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
         assert!(game.found_smelter(), "a smelter founded");
-        let at = |game: &Game, kind: Kind| game.buildings.iter().flatten().find(|b| b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).unwrap();
-        let smelter = at(&game, Kind::Smelter);
+        let smelter = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Smelter).map(|b| (b.pose.x, b.pose.y)).unwrap();
         if d(iron, coal) < SMELTER_COAL_NEAR {
             assert!(d(smelter, iron).max(d(smelter, coal)) < 150.0, "between the mines: {smelter:?}");
         } else {
             assert!(d(smelter, iron) <= 101.0, "beside the iron mine: {smelter:?}");
         }
-        for kind in [Kind::Smithy, Kind::Weaponsmith, Kind::Arrowsmith] {
-            assert!(game.found_in_town(kind, hall, (48.0, 120.0)), "{} founded", kind.name());
-            assert!(d(at(&game, kind), smelter) <= 121.0, "{} beside the smelter: {:?}", kind.name(), at(&game, kind));
-        }
     }
+}
+
+/// The smiths go where their work is wanted (the owner, 2026-11-23; before,
+/// all beside a smelter). A smithy by the store with the most places of
+/// work that use tools about it; no second one for a few such places left
+/// without, but one by them once they are SMITHY_PLACES, SMITHY_SPACING
+/// from the first. A weaponsmith by the swordsmen's garrison, an arrowsmith
+/// by the archery range, and the next arrowsmith by a tower.
+#[test]
+fn smiths_go_where_their_work_is() {
+    let d = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
+    let (hall, yard) = ((150.5, 512.5), (800.5, 500.5));
+    let mut game = Game::with_world(World::blank(1024), 49);
+    game.autonomy = false;
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, hall.0, hall.1, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, yard.0, yard.1, 0.0, 1.0)).unwrap();
+    // Four foresters about the far yard, one by the hall.
+    for at in [(740.5, 400.5), (860.5, 400.5), (740.5, 620.5), (860.5, 620.5), (150.5, 360.5)] {
+        game.place_built(pose(Kind::Woodcutter, at.0, at.1, 0.0, 1.0)).unwrap();
+    }
+    let (swords, range, tower) = ((480.5, 180.5), (480.5, 860.5), (940.5, 880.5));
+    game.place_built(pose(Kind::Swordsmen, swords.0, swords.1, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Archery, range.0, range.1, 0.0, 1.0)).unwrap();
+    // (The ground the villagers can reach, worked out.)
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    let of = |game: &Game, kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    assert!(game.found_smithy(), "a smithy founded");
+    let first = of(&game, Kind::Smithy)[0];
+    assert!(d(first, yard) < 110.0, "by the yard the four foresters stand about: {first:?}");
+    assert!(!game.found_smithy(), "none for the one forester left without");
+    for at in [(260.5, 360.5), (150.5, 660.5)] {
+        game.place_built(pose(Kind::Woodcutter, at.0, at.1, 0.0, 1.0)).unwrap();
+    }
+    assert!(game.found_smithy(), "a second smithy, for three foresters");
+    let second = of(&game, Kind::Smithy)[1];
+    assert!(d(second, hall) < 200.0 && d(second, first) >= SMITHY_SPACING, "by the hall, away from the first: {second:?}");
+    assert!(game.found_smith(Kind::Weaponsmith, hall) && game.found_smith(Kind::Arrowsmith, hall), "a weaponsmith and an arrowsmith founded");
+    let (weapons, arrows) = (of(&game, Kind::Weaponsmith)[0], of(&game, Kind::Arrowsmith)[0]);
+    assert!(d(weapons, swords) <= 121.0, "the weaponsmith by the swordsmen: {weapons:?}");
+    assert!(d(arrows, range) <= 121.0, "the arrowsmith by the archery range: {arrows:?}");
+    game.place_built(pose(Kind::Tower, tower.0, tower.1, 0.0, 1.0)).unwrap();
+    assert!(game.found_smith(Kind::Arrowsmith, hall), "another arrowsmith founded");
+    let next = of(&game, Kind::Arrowsmith)[1];
+    assert!(d(next, tower) <= 121.0, "the next arrowsmith by the tower: {next:?}");
 }
 
 /// A shepherd walks the whole round - the hay rack at the pen's gate, a

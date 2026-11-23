@@ -800,7 +800,7 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// TOOL_LIFE days of work there (the owner, 2026-11-23). A load of tools is
 /// urgent while a workplace has fewer than one a place, and weighs
 /// TOOL_HAUL_WEIGHT times its count in a hauler's choice. Villagers found a smithy once there is this
-/// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
+/// much iron in store, where its tools are wanted (SMITHY_GATHER) - and open a
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
 /// A smelter makes an iron ingot from a unit of ore and one of coal every
@@ -1210,7 +1210,22 @@ pub const TOOL_HAUL_WEIGHT: f32 = 2.0;
 /// 2026-11-23).
 pub const FILL_HAUL_WEIGHT: f32 = 0.5;
 pub const SMITHY_MIN_IRON: u32 = 10;
-pub const PEOPLE_PER_SMITHY: usize = 150;
+/// Villagers put a smithy by a store that takes tools and iron, where the
+/// most places of work that use tools (at farms, foresters and mines) with
+/// no smithy within SMITHY_GATHER of them stand within SMITHY_GATHER of it;
+/// never within SMITHY_SPACING of another smithy, built or a site; and
+/// after the first only where SMITHY_PLACES such places stand together (the
+/// owner, 2026-11-23: where the tools are wanted, and spread out - a smithy
+/// forges for some 400 hands, so more of them only shorten the carry).
+pub const SMITHY_GATHER: f32 = 400.0;
+pub const SMITHY_SPACING: f32 = 400.0;
+pub const SMITHY_PLACES: u32 = 12;
+/// A weaponsmith goes by a swordsmen's garrison and an arrowsmith by an
+/// archery range with none of its kind within SMITH_NEAR; an arrowsmith
+/// then by a tower, ballista or arrow supply with none within
+/// SMITH_NEAR_WALL (the owner, 2026-11-23).
+pub const SMITH_NEAR: f32 = 200.0;
+pub const SMITH_NEAR_WALL: f32 = 300.0;
 pub const COAL_MINE_PEOPLE: usize = 40;
 pub const IRON_MINE_PEOPLE: usize = 40;
 /// Villagers set up a charcoal burner at the forest's edge from

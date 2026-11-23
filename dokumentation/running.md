@@ -223,7 +223,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 250 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 256 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -445,12 +445,13 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 211. The villagers build only inside the build area: with the hall's drawn in to 10% nothing of theirs stands more than 160 px out, with it at 0% they mark out nothing; the player still builds anywhere.
 212. A town planner takes the zones it is given: each spot the nearest planner's, the ground between areas nobody's; turns alike at weights alike, a fifth at a quarter of the other's weight, every turn at the other's 0%; with homes at 0% round the hall the houses go up round the planner (a farm's own house apart); its one clerk; the villagers found no planner.
 213. The town plan's BUILD AREA plank turns it to the hall's sliders; a click on the build area's slider sets it, and held and dragged it follows the mouse; the zones stay as they were (`tests/menus.rs`).
-214. A smelter goes midway between an iron mine and a coal mine 240 px from it, and beside the iron mine when the coal mine is 400 px off; a smithy, weaponsmith and arrowsmith each within 120 px of the smelter, not in the town (`a_smelter_goes_between_its_mines_and_the_smiths_beside_it`).
+214. A smelter goes midway between an iron mine and a coal mine 240 px from it, and beside the iron mine when the coal mine is 400 px off; (`a_smelter_goes_between_its_mines`).
 215. Soldiers better their kit from a store close by while none of the dead are near: a posted company walks over to an armory for mail (one in leather hands that in), a tower's crew for leather and iron-headed arrows for its wooden ones; nobody goes with the dead in sight, nor from a store 600 px off (`soldiers_better_their_kit_from_a_store_close_by`).
 216. A mass grave's two diggers dig the pit, fetch 23 of the fallen dead and throw them in: 20 fill it, it is covered and dug again, and the last 3 go into the new pit (`a_mass_grave_takes_the_fallen_twenty_at_a_time`). The `life` scenario shows its pit being dug, half full and being covered (`life_pit_digging`, `life_pit_filling`, `life_pit_covering`).
 217. Tools are carried from the stores to a forester's, two a place and no more; with one a place it works half as fast again; a little work on a nearly worn tool wears it out there (`tools_are_carried_to_the_forester_and_worn_out_there`).
 218. A bakery keeps a day's flour (108); a baker fetches more than a load at once with the bakery's own hand cart, never above the day's worth, and the cart stays the bakery's (`a_bakery_fetches_a_days_flour_with_its_own_cart`).
 219. With every store full of swords, a weaponsmith's 15 wait on its shelf for a day: none carried off, none lost (`made_goods_wait_on_the_shelf_while_no_store_has_room`).
+220. The smiths go where their work is wanted: a smithy by the storage yard four foresters stand about, not by the hall with one; no second one for the one forester left without, but one by the hall once three stand there, 400 px from the first at least; a weaponsmith within 120 px of the swordsmen's garrison, an arrowsmith of the archery range, and the next arrowsmith of a tower (`smiths_go_where_their_work_is`).
 
 ## Measured performance
 
