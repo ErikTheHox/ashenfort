@@ -20,10 +20,8 @@ use crate::sim::npc::{recipe, Cargo};
 use crate::sim::war::Order;
 use crate::sim::{Command, Game, Setup};
 
-/// The town screen: its width for clicks, and the line that opens the work
-/// order's panel.
-const PEOPLE_W: i32 = 150;
-const ORDER_LINE: i32 = 4;
+/// The town screen's row that opens the work order's panel.
+const ORDER_LINE: i32 = 2;
 /// The work order's panel (the owner, 2026-11-21: a panel of its own, up
 /// and down arrows): the lines above the trades, the side of an arrow
 /// button, the space between its columns, and its heading.
@@ -65,7 +63,7 @@ enum OrderAct {
     Down(Kind),
 }
 /// The town screen's line that opens the war panel.
-const WAR_LINE: i32 = 3;
+const WAR_LINE: i32 = 1;
 /// A store's panel: how many goods to a column, a column's width, and the
 /// lines above the goods.
 use crate::time::SEASON_NAMES;
@@ -372,25 +370,6 @@ fn change(made: u32, used: u32) -> (String, [u8; 3]) {
     } else {
         ("0".to_string(), DIM)
     }
-}
-
-/// A table on parchment: each row a label at the left and its figure set to
-/// the right edge (`right`), every other row with a figure faintly striped.
-/// Rows are `LINE` apart from `y`.
-fn draw_table(frame: &mut Frame, x: i32, y: i32, right: i32, rows: &[(String, [u8; 3], String, [u8; 3])]) {
-    for (i, (label, lc, value, vc)) in rows.iter().enumerate() {
-        let ly = y + i as i32 * LINE;
-        if !value.is_empty() && i % 2 == 0 {
-            frame.rect_blend(x - 2, ly - 2, right - x + 4, LINE, [120, 92, 62], 40);
-        }
-        text(frame, x, ly, label, *lc);
-        text(frame, right - text_width(value), ly, value, *vc);
-    }
-}
-
-/// The widest a table's rows need: label, a gap, figure.
-fn table_width(rows: &[(String, [u8; 3], String, [u8; 3])]) -> i32 {
-    rows.iter().map(|(l, _, v, _)| text_width(l) + if v.is_empty() { 0 } else { 3 * CHAR_W + text_width(v) }).max().unwrap_or(0)
 }
 
 /// What a button in the build menu does.
@@ -1413,7 +1392,7 @@ impl Session {
         // (The town screen under it is not clicked through it.)
         let town = self.town_panel(fw as i32, fh as i32);
         let on_people = !on_orders && town.as_ref().is_some_and(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let town_row = town.as_ref().map_or(-1, |&(_, y, ..)| (input.my - y - PANEL_PAD).div_euclid(LINE));
+        let town_row = town.as_ref().and_then(|(_, y, _, _, card)| card.row_at(*y, input.my)).map_or(-1, |k| k as i32);
         // A store's panel: a click on a good's line moves it on to the next setting.
         if self.pinned.is_some() && self.pinned_card(fw as i32, fh as i32).is_none() {
             self.pinned = None;
@@ -2940,14 +2919,15 @@ impl Session {
         }
     }
 
-    /// The town screen's rows: who does what, the line that opens the work
-    /// order, and how the year looks.
-    fn town_rows(&self) -> Vec<(String, [u8; 3], String, [u8; 3])> {
+    /// The town screen, as a card (in pictures since 2026-11-23, each with
+    /// its words in a tip): the people, the lines that open the war panel and
+    /// the work order (rows WAR_LINE and ORDER_LINE), who does what, the
+    /// houses, yesterday, and how the year looks.
+    fn town_card(&self) -> card::Card {
+        use card::{Mark, Row};
         let g = &self.game;
         let c = g.census();
         let job = |kind: Kind| c.by_job[kind as usize];
-        let row = |l: &str, lc, v: String, vc| (l.to_string(), lc, v, vc);
-        let head = |l: &str, lc| (l.to_string(), lc, String::new(), INK);
         // Everything edible counts as food here.
         let flow = &g.flow_yesterday;
         let eaten = Cargo::EDIBLE.iter().fold([0, 0], |t, &c| [t[0] + flow[c as usize][0], t[1] + flow[c as usize][1]]);
@@ -2960,59 +2940,86 @@ impl Session {
         // Fuel in logs' worth, and what the houses burn through a winter.
         let fuel = g.wood + g.coal * COAL_HEAT;
         let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3];
-        // (The war line and the work order's line are clicked by their place: WAR_LINE, ORDER_LINE.)
-        let mut rows = vec![
-            row("PEOPLE", INK, g.villagers().to_string(), INK),
-            row(&format!("TRAVELLERS ({} STAYED)", g.stayed), DIM, g.guests().to_string(), DIM),
-            row("CHILDREN", INK, c.children.to_string(), INK),
-            head("WAR - CLICK FOR THE WAR PANEL", WARN),
-            head(if self.orders { "WORK ORDER - CLICK TO HIDE" } else { "WORK ORDER - CLICK TO OPEN" }, DIM),
-        ];
+        let mark = |m: Mark, figure: String, colour: [u8; 3], tip: String| (m, figure, colour, tip);
+        let warn_if = |n: u32| if n > 0 { WARN } else { INK };
+        let idle = c.no_job - c.building - c.carrying;
+        let [happy, content, unhappy] = g.moods();
+        let tier = |t: u8| g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.tier == t).count();
         let (food, food_c) = change(eaten[0], eaten[1]);
         let (logs, logs_c) = change(wood[0], wood[1]);
         let (people, people_c) = change(came, died);
-        rows.extend([
-            row("AT THE MARKET", INK, job(Kind::Market).to_string(), INK),
-            row("GUARDS", INK, job(Kind::TownHall).to_string(), INK),
-            row("AVAILABLE WORKERS", INK, c.no_job.to_string(), if c.no_job > 0 { WARN } else { INK }),
-            row(" BUILDING", DIM, c.building.to_string(), DIM),
-            row(" CARRYING", DIM, c.carrying.to_string(), DIM),
-            row(" IDLE", DIM, (c.no_job - c.building - c.carrying).to_string(), DIM),
-            row("NOTHING WARM BY SPRING", INK, g.undressed.to_string(), if g.undressed > 0 { WARN } else { INK }),
-            {
-                let [happy, content, unhappy] = g.moods();
-                row("HOUSES HAPPY - CONTENT - UNHAPPY", INK, format!("{happy} - {content} - {unhappy}"), if unhappy > 0 { WARN } else { INK })
-            },
-            {
-                let tier = |t: u8| g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.tier == t).count();
-                row("HOUSES BY TIER: THATCH - SHINGLES - TILES", INK, format!("{} - {} - {}", tier(1), tier(2), tier(3)), INK)
-            },
-            row("PEOPLE LEFT, UNHAPPY", INK, g.moved_away.to_string(), if g.moved_away > 0 { WARN } else { INK }),
-            head("YESTERDAY", INK),
-            row(" FOOD", INK, food, food_c),
-            row(" WOOD", INK, logs, logs_c),
-            head("THIS YEAR", INK),
-            row(" PEOPLE", INK, people, people_c),
-            row(" FOOD LASTS", INK, food_days.map_or("MORE MADE THAN EATEN".to_string(), |d| format!("{d} DAYS")), if food_days.is_some_and(|d| d < harvest_in) { WARN } else { GOOD }),
-            row(" HARVEST", INK, if harvest_in == 0 { "NOW".to_string() } else { format!("IN {harvest_in} DAYS") }, DIM),
-            row(" FUEL", INK, fuel.to_string(), if fuel < winter_fuel { WARN } else { GOOD }),
-            row(" WINTER NEEDS", INK, winter_fuel.to_string(), DIM),
-            head("TAB OR TOWN HALL: HIDE - DRAG TO MOVE", DIM),
-        ]);
-        rows
+        let rows = vec![
+            Row::Marks(vec![
+                mark(Mark::Pic(art::Pic::People), g.villagers().to_string(), INK, format!("PEOPLE {}", g.villagers())),
+                mark(Mark::Child, c.children.to_string(), INK, format!("CHILDREN {}", c.children)),
+                mark(Mark::Good(Cargo::HorseCarts), g.guests().to_string(), DIM, format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed)),
+            ]),
+            Row::Line("WAR - CLICK FOR THE WAR PANEL".to_string(), WARN),
+            Row::Line(if self.orders { "WORK ORDER - CLICK TO HIDE" } else { "WORK ORDER - CLICK TO OPEN" }.to_string(), DIM),
+            Row::Rule,
+            Row::Heading("WORK".to_string()),
+            Row::Marks(vec![
+                mark(Mark::Pic(art::Pic::NoWork), c.no_job.to_string(), warn_if(c.no_job as u32), format!("AVAILABLE WORKERS {} - WITH NO WORKPLACE", c.no_job)),
+                mark(Mark::Pic(art::Pic::Gold), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
+                mark(Mark::Good(Cargo::Shields), job(Kind::TownHall).to_string(), INK, format!("GUARDS {}", job(Kind::TownHall))),
+            ]),
+            Row::Stack(vec![
+                (c.building as u32, art::pal::TRIM, format!("BUILDING {}", c.building)),
+                (c.carrying as u32, art::pal::WOOD_LIGHT, format!("CARRYING {}", c.carrying)),
+                (idle as u32, WARN, format!("IDLE {idle}")),
+            ]),
+            Row::Rule,
+            Row::Heading("HOUSES".to_string()),
+            Row::Marks(vec![
+                mark(Mark::Face(0), happy.to_string(), GOOD, format!("HAPPY HOUSES {happy}")),
+                mark(Mark::Face(1), content.to_string(), INK, format!("CONTENT HOUSES {content}")),
+                mark(Mark::Face(2), unhappy.to_string(), warn_if(unhappy as u32), format!("UNHAPPY HOUSES {unhappy}")),
+                mark(Mark::Pic(art::Pic::Homeless), g.moved_away.to_string(), warn_if(g.moved_away as u32), format!("PEOPLE LEFT, UNHAPPY {}", g.moved_away)),
+            ]),
+            Row::Marks(vec![
+                mark(Mark::Roof(1), tier(1).to_string(), INK, format!("THATCH ROOFS {}", tier(1))),
+                mark(Mark::Roof(2), tier(2).to_string(), INK, format!("SHINGLE ROOFS {}", tier(2))),
+                mark(Mark::Roof(3), tier(3).to_string(), INK, format!("TILE ROOFS {}", tier(3))),
+                mark(Mark::Good(Cargo::Clothes), g.undressed.to_string(), warn_if(g.undressed as u32), format!("NOTHING WARM BY SPRING {}", g.undressed)),
+            ]),
+            Row::Rule,
+            Row::Heading("YESTERDAY".to_string()),
+            Row::Marks(vec![
+                mark(Mark::Good(Cargo::Food), food.clone(), food_c, format!("FOOD YESTERDAY {food}")),
+                mark(Mark::Good(Cargo::Wood), logs.clone(), logs_c, format!("WOOD YESTERDAY {logs}")),
+            ]),
+            Row::Heading("THIS YEAR".to_string()),
+            Row::Marks(vec![
+                mark(Mark::Pic(art::Pic::People), people.clone(), people_c, format!("PEOPLE THIS YEAR {people}")),
+                mark(
+                    Mark::Good(Cargo::Food),
+                    food_days.map_or("OK".to_string(), |d| format!("{d}D")),
+                    if food_days.is_some_and(|d| d < harvest_in) { WARN } else { GOOD },
+                    food_days.map_or("FOOD LASTS: MORE MADE THAN EATEN".to_string(), |d| format!("FOOD LASTS {d} DAYS")),
+                ),
+                mark(
+                    Mark::Good(Cargo::Grain),
+                    if harvest_in == 0 { "NOW".to_string() } else { format!("{harvest_in}D") },
+                    DIM,
+                    if harvest_in == 0 { "HARVEST NOW".to_string() } else { format!("HARVEST IN {harvest_in} DAYS") },
+                ),
+            ]),
+            Row::Marks(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
+            Row::Line("TAB OR TOWN HALL: HIDE - DRAG TO MOVE".to_string(), DIM),
+        ];
+        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
     }
 
-    /// Where the town screen is, if it is open: its box, and its rows.
-    fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, Vec<(String, [u8; 3], String, [u8; 3])>)> {
+    /// Where the town screen is, if it is open: its box, and its card.
+    fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, card::Card)> {
         if !self.people || self.game.hall.is_none() {
             return None;
         }
-        let rows = self.town_rows();
+        let card = self.town_card();
         // (Room at the right for the X.)
-        let w = (table_width(&rows) + 2 * PANEL_PAD).max(PEOPLE_W) + 14;
-        let h = rows.len() as i32 * LINE + 2 * PANEL_PAD - 3;
+        let (w, h) = card.size();
         let (x, y) = on_screen(self.town_at.unwrap_or((beside_side_buttons(), TOP_BAR + 2)), w, h, fw, fh);
-        Some((x, y, w, h, rows))
+        Some((x, y, w, h, card))
     }
 
     /// The town screen: who does what, the work order, how the year looks.
@@ -3154,10 +3161,12 @@ impl Session {
     }
 
     fn draw_people(&self, frame: &mut Frame) {
-        let Some((x, y, w, h, rows)) = self.town_panel(frame.w as i32, frame.h as i32) else { return };
-        art::panel_box(frame, x, y, w, h);
-        draw_table(frame, x + PANEL_PAD, y + PANEL_PAD, x + w - PANEL_PAD - 14, &rows);
+        let Some((x, y, w, _, card)) = self.town_panel(frame.w as i32, frame.h as i32) else { return };
+        self.draw_card(frame, &card, x, y, None);
         self.close_x(frame, x, y, w, Close::Town);
+        if let Some(lines) = self.card_tip(&card, x, y, self.mouse.0, self.mouse.1) {
+            draw_tip(frame, self.mouse.0, self.mouse.1, &lines);
+        }
     }
 
     /// The work order's trades in the order their places are filled, each
@@ -3196,6 +3205,8 @@ impl Session {
         let h = (per + ORDER_TOP) * LINE + 2 * PANEL_PAD - 3;
         let home = (beside_side_buttons(), TOP_BAR + 2);
         let beside = self.town_panel(fw, fh).map_or(home, |(tx, ty, tw, ..)| if tx + tw + 2 + w <= fw { (tx + tw + 2, ty) } else { (tx, ty) });
+        // (Under the wave timer, when it reaches that far right.)
+        let beside = if beside.0 + w > wave_plaque(fw).0 { (beside.0, beside.1.max(RIGHT_TOP)) } else { beside };
         let (x, y) = on_screen(self.orders_at.unwrap_or(beside), w, h, fw, fh);
         Some(OrdersBox { x, y, w, h, per, col_w })
     }
@@ -4415,6 +4426,35 @@ mod tests {
         assert!(matches!(glance.rows.first(), Some(card::Row::Pips(..))) && glance.rows.iter().any(|r| matches!(r, card::Row::Line(l, _) if l == "NO FOOD")), "pointed at: the pips and the words");
         let site_card = s.card(site, false).expect("the site's hover card");
         assert!(site_card.rows.iter().any(|r| matches!(r, card::Row::Pips(..))) && site_card.rows.iter().any(|r| matches!(r, card::Row::Built(0))), "builders and how far built");
+    }
+
+    /// The town screen is a card: its war line opens the war panel, its
+    /// work order line the work order, wherever the rows fall; its figures
+    /// have tips.
+    #[test]
+    fn the_town_screen_lines_open_their_panels() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.add_settlers(1);
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.people = true;
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let (x, y, tw, th, card) = s.town_panel(w as i32, h as i32).expect("the town screen");
+        let row_y = |k: usize| (y..y + th).find(|&my| card.row_at(y, my) == Some(k)).expect("the row");
+        let (wy, oy) = (row_y(WAR_LINE as usize), row_y(ORDER_LINE as usize));
+        let click = |s: &mut Session, my: i32, world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx: x + 30, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: x + 30, my, ..Default::default() }, 0.0, world, ui);
+        };
+        click(&mut s, oy, &mut world, &mut ui);
+        assert!(s.orders, "the work order opened");
+        click(&mut s, wy, &mut world, &mut ui);
+        assert!(s.war, "the war panel opened");
+        let tip = (x..x + tw).flat_map(|mx| (y..y + th).map(move |my| (mx, my))).find_map(|(mx, my)| s.card_tip(&card, x, y, mx, my));
+        assert!(tip.is_some_and(|t| t[0].starts_with("PEOPLE")), "the first figure's tip: the people");
     }
 
     /// A pinned card's goods and picture rows say in a hover tip what the

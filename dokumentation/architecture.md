@@ -1895,6 +1895,10 @@ player's most, gold). A pointed-at card (`Card::glance`) turns the signs back in
 Houses and sites (phase 2): `Row::Pips` (grown-ups and children, `Pip::Adult`/`Child`; a site's
 builders), `Row::Built` (a hammer and a bar), `Mark::Roof(tier)`, `Mark::Face(mood)` and
 `Mark::Rank`; the glance keeps the first `Pair` or `Pips` row, `Built` and the troubles.
+The town screen (phase 3) is a `Card` too (`Session::town_card`, drawn by `draw_card`, tips by
+`card_tip`): `Mark::Pic` (a top bar picture), `Mark::Good` (a small goods icon), `Mark::Child`,
+and `Row::Stack` (a bar in parts); its war and work order lines are found by `Card::row_at`
+(`WAR_LINE`, `ORDER_LINE`).
 The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the

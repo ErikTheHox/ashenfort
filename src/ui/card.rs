@@ -65,6 +65,9 @@ pub(super) enum Row {
     Pips(Vec<(Pip, u32, u32)>, Vec<String>),
     /// How far a site is built, in percent: a hammer and a bar.
     Built(u32),
+    /// A whole split in parts: a bar, each part its length and colour and
+    /// the words for its tip (who is building, carrying, idle).
+    Stack(Vec<(u32, [u8; 3], String)>),
     /// A carpenter's, weaponsmith's or arrowsmith's order for one good
     /// (`order_at`): its icon and name
     /// (clicked: made here or not, as the town wants), how many the stores
@@ -86,6 +89,12 @@ pub(super) enum Mark {
     Face(u8),
     /// A starred site's place in the order: a small star.
     Rank,
+    /// A top bar picture (people, no work, a skull ...), eight pixels.
+    Pic(art::Pic),
+    /// A good's small icon, eight pixels.
+    Good(Cargo),
+    /// A child.
+    Child,
 }
 
 /// A person on a `Row::Pips`: grown, or a child (smaller).
@@ -168,7 +177,10 @@ fn pips_w(most: u8) -> i32 {
 }
 
 fn mark_w(m: Mark) -> i32 {
-    mark_glyph(m)[0].len() as i32
+    match m {
+        Mark::Pic(_) | Mark::Good(_) => art::TOP_ICON,
+        m => mark_glyph(m)[0].len() as i32,
+    }
 }
 
 fn mark_glyph(m: Mark) -> &'static [&'static str] {
@@ -178,6 +190,8 @@ fn mark_glyph(m: Mark) -> &'static [&'static str] {
         Mark::Roof(_) => &ROOF_MARK,
         Mark::Face(f) => &FACES[(f as usize).min(2)],
         Mark::Rank => &RANK_MARK,
+        Mark::Child => &CHILD,
+        Mark::Pic(_) | Mark::Good(_) => &[],
     }
 }
 
@@ -198,7 +212,7 @@ impl Row {
             Row::Days { .. } => DAYS_H,
             Row::Marks(_) => LINE + 1,
             Row::Pips(..) => LINE,
-            Row::Built(_) => LINE + 3,
+            Row::Built(_) | Row::Stack(_) => LINE + 3,
             _ => LINE,
         }
     }
@@ -216,7 +230,7 @@ impl Row {
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
             Row::Marks(v) => v.iter().map(|(m, f, ..)| mark_w(*m) + 2 + text_width(f) + 2 * CHAR_W).sum(),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
-            Row::Built(_) => 20 * CHAR_W,
+            Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
     }
@@ -333,6 +347,18 @@ impl Card {
         let (sx, sy) = self.star_spot(x, y);
         let n = STAR.len() as i32;
         self.star.is_some() && (sx - 2..sx + n + 2).contains(&mx) && (sy - 2..sy + n + 2).contains(&my)
+    }
+
+    /// Which row (its index) is at height my, for a card drawn at y.
+    pub fn row_at(&self, y: i32, my: i32) -> Option<usize> {
+        let mut ry = y + self.pad() + LINE + 5;
+        for (k, row) in self.rows.iter().enumerate() {
+            if (ry..ry + row.height()).contains(&my) {
+                return Some(k);
+            }
+            ry += row.height();
+        }
+        None
     }
 
     /// The row's top, for a card drawn at y, of the first row `is` picks.
@@ -1039,6 +1065,17 @@ impl Session {
                         x += most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W;
                     }
                 }
+                Row::Stack(parts) => {
+                    // The parts side by side across the card, as long as their share.
+                    art::slot_box(frame, px, py, inner, LINE + 1, art::Tone::Plain);
+                    let total = parts.iter().map(|p| p.0).sum::<u32>().max(1);
+                    let mut x = px + 1;
+                    for &(n, colour, _) in parts {
+                        let w = (n as i64 * (inner - 2) as i64 / total as i64) as i32;
+                        frame.rect(x, py + 1, w, LINE - 1, colour);
+                        x += w;
+                    }
+                }
                 Row::Built(pct) => {
                     // The hammer, a bar filled as far as it is built, the percent.
                     art::glyph(frame, &HAMMER, px, py + 2, GOLD);
@@ -1072,7 +1109,13 @@ impl Session {
                             Mark::Roof(t) => ROOF_COLOURS[(t.clamp(&1, &3) - 1) as usize],
                             _ => *colour,
                         };
-                        art::glyph(frame, mark_glyph(*m), x, py, tint);
+                        match *m {
+                            Mark::Pic(pic) => art::pic(frame, pic, x, py),
+                            Mark::Good(c) => art::goods_icon_small(frame, c as usize, x, py),
+                            // (A child stands on the line, as a grown-up's mark does.)
+                            Mark::Child => art::glyph(frame, &CHILD, x, py + 3, tint),
+                            m => art::glyph(frame, mark_glyph(m), x, py, tint),
+                        }
                         x += mark_w(*m) + 2;
                         text(frame, x, py, figure, *colour);
                         x += text_width(figure) + 2 * CHAR_W;
@@ -1233,6 +1276,7 @@ impl Row {
             }
             Row::Pips(_, tip) => Some(tip.clone()),
             Row::Built(pct) => Some(vec![format!("UNDER CONSTRUCTION - BUILT {pct}%")]),
+            Row::Stack(parts) => Some(parts.iter().map(|p| p.2.clone()).collect()),
             Row::Workers { have, most, set } => Some(vec![
                 format!("WORKERS: {have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),
                 "- AND +: HOW MANY MAY WORK HERE".to_string(),
