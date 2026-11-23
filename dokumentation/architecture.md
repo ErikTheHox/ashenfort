@@ -1714,7 +1714,12 @@ Per frame:
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
-   shells, bones and blood. Then horses, carts, sails, stalls, boats and flags.
+   shells, bones and blood. `pen_stakes_pass` (since 2026-11-23): on an animal farm's or a
+   graveyard's site, its fence line to come (the `C_FENCE` pixels of `Pose::yard`, and a
+   graveyard's posts) on bare ground - a stake every fourth pixel in the building's own terms
+   (`Pose::local`, so at any angle), pale twine blended between; zoomed out past 2, the twine
+   only. Render only: nothing is written into the world till the fence goes up. Then horses, carts,
+   sails, stalls, boats and flags.
    Carts and horses are drawn with `sprite`, which turns every screen pixel back into the
    thing's own terms, so they are solid at any angle; `trail` places a cart along the way its
    hauler has walked, so it follows the road round a bend. Snowmen before the people.

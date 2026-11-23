@@ -261,6 +261,7 @@ impl Renderer {
         let gust = self.gust;
         world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), frame);
         life::clutter_pass(game, cam, &pal, frame);
+        life::pen_stakes_pass(game, cam, &pal, frame);
         animals_pass(game, cam, self.time, frame);
         horses_pass(game, cam, self.time, dt, &mut self.gin, frame);
         camps_pass(game, cam, flicker, frame);
