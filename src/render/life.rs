@@ -528,6 +528,55 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
     }
 }
 
+/// An animal farm's pen and a graveyard's fenced ground staked out while
+/// the site is built (the owner, 2026-11-23; before, nothing showed of it
+/// till the fence went up): a stake every few pixels along the fence line
+/// to come, twine between, open at the gate. Drawn at every zoom (the
+/// twine alone, zoomed out further than 2), as the fence that replaces it is.
+pub fn pen_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
+    let w = &game.world;
+    let mut line = Vec::new();
+    for b in game.buildings.iter().flatten().filter(|b| !b.built) {
+        let p = &b.pose;
+        // (A graveyard's corner posts are its fence; a farm's other timber
+        // is its troughs and racks.)
+        let posts = match b.kind() {
+            Kind::SheepFarm | Kind::PigFarm | Kind::Stable => false,
+            Kind::Graveyard => true,
+            _ => continue,
+        };
+        if seen(cam, frame, p.x, p.y, (p.reach_all() / cam.zoom as f32) as i32 + 1).is_none() {
+            continue;
+        }
+        line.clear();
+        p.yard(|x, y, m| {
+            if m == C_FENCE || (posts && m == M_FRAME) {
+                line.push((x, y));
+            }
+        });
+        line.sort_unstable();
+        line.dedup();
+        for &(x, y) in &line {
+            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+            if !bare(w, cx, cy) {
+                continue;
+            }
+            let Some((fx, fy)) = seen(cam, frame, cx, cy, 0) else { continue };
+            // (Every fourth pixel along the line, in the farm's own terms,
+            // whichever way it faces; zoomed out further than 2, too close
+            // together to tell apart: twine only.)
+            let (u, v) = p.local(cx, cy);
+            if cam.zoom <= 2 && (u.floor() as i32 + v.floor() as i32).rem_euclid(4) == 0 {
+                // (Dark against the twine: the fence's posts' timber, in shade.)
+                let [r, g, b] = pal.mat[M_FRAME as usize];
+                frame.put(fx, fy, [(r as u32 * 3 / 5) as u8, (g as u32 * 3 / 5) as u8, (b as u32 * 3 / 5) as u8]);
+            } else {
+                frame.blend(fx, fy, [206, 194, 158], 110);
+            }
+        }
+    }
+}
+
 /// What grows up round a company's camp that stays (`sim::camp`), only for
 /// the look: a fence of stakes round it with a gap toward the post, a little
 /// watchtower at each watch post, crates and barrels among the tents - and,
