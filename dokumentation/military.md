@@ -316,8 +316,9 @@ other castle-building games; the rules are our own.
     nothing; and arrows to refill each villager's quiver once, over what the garrisons want.
   - **Fighting:** one of the dead within bow range (90 px), a villager with arrows stands and
     shoots, an arrow every 50 ticks, as a bowman does, till it is down, out of range, or the arrows
-    are gone - even with the dead upon them. Then they go on as any villager: with the dead near,
-    a run for shelter. Not from indoors, the bucket line or a cart of the dead.
+    are gone - or till one of the dead comes within 24 px (`VILLAGER_RUN`, since 2026-11-23, the
+    owner's: before, they shot on till struck down). Then they go on as any villager: with the dead
+    near, a run for shelter; they do not stand to shoot again with one that close. Not from indoors, the bucket line or a cart of the dead.
   - Drawn with the bow in hand while walking or standing about, drawn back while shooting. The
     villager's note lists "BOW, N ARROWS" under EQUIPMENT; shooting, "SHOOTING AT THE DEAD".
   - In a 40-day town of the villagers' own (`--scenario settle`), the garrisons' bows were met
