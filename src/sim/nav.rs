@@ -284,8 +284,11 @@ impl Nav {
         }
     }
 
-    /// The costs the dead go by: as everyone's, but a cell shut only by a
-    /// wall or a moat costs COST_CLIMB - they climb a wall and wade a moat.
+    /// The costs the dead go by: every open cell alike (since 2026-11-23:
+    /// they keep to no road and go round no wood - the way they come is
+    /// the straight one, and they trample it themselves, `Game::trample`);
+    /// a cell shut only by a moat or a wall's timber costs COST_CLIMB, one
+    /// shut by a stone wall COST_STONE.
     pub fn dead_costs(&self) -> Vec<u8> {
         self.cost
             .iter()
@@ -293,7 +296,8 @@ impl Nav {
             .map(|(&c, (&b, &w))| match (b, w) {
                 (0, CLIMB_MARK) => COST_CLIMB as u8,
                 (0, STONE_MARK) => COST_STONE as u8,
-                _ => c,
+                (0, _) => c,
+                _ => COST_GRASS as u8,
             })
             .collect()
     }

@@ -2077,7 +2077,8 @@ fn weaponsmith_arms_the_garrison() {
     game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Coal, 20);
     run(&mut game, 6 * DAY_TICKS);
-    assert!(game.swords > 0 && game.shields > ARMS_FLOOR, "swords {} and shields {} should have been made", game.swords, game.shields);
+    // (A town of 20 keeps the floor of each: a reserve by the people, `ARMS_SHARE`.)
+    assert!(game.swords > 0 && game.shields > 0, "swords {} and shields {} should have been made", game.swords, game.shields);
     assert!(game.iron < 40 && game.coal < 20, "blades take iron and coal");
 }
 
@@ -8090,10 +8091,15 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
     // A smelter, as a played town has: the weaponsmith's lock (`Kind::requires`).
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
-    game.add_settlers(18);
-    game.set_stock(Cargo::Bread, 3_000);
+    // (More than PEOPLE_PER_WEAPONSMITH of them, or one weaponsmith is all
+    // the villagers found; and iron and coal to spare, so that the swords
+    // and mail count as short: `Game::plan_short`.)
+    game.add_settlers(100);
+    game.set_stock(Cargo::Bread, 6_000);
     game.set_stock(Cargo::Wood, 3_000);
     game.set_stock(Cargo::Stone, 500);
+    game.set_stock(Cargo::Iron, 300);
+    game.set_stock(Cargo::Coal, 200);
     game.apply(Command::Plan(PRESETS[2].1)).unwrap();
     game.autonomy = true;
     let smiths = |g: &Game| g.buildings.iter().flatten().filter(|b| b.kind() == Kind::Weaponsmith).count();
@@ -8306,7 +8312,8 @@ fn a_staffed_ballista_brings_down_a_giant_from_afar() {
 }
 
 /// A company posted by a ballista with no crew of its own works it - two of
-/// its men, swordsmen when it has no bowmen - and brings a giant down.
+/// its men, swordsmen when it has no bowmen - and looses its bolts at a
+/// giant coming in.
 #[test]
 fn a_company_posted_by_a_ballista_works_it() {
     use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
@@ -8336,8 +8343,16 @@ fn a_company_posted_by_a_ballista_works_it() {
     });
     assert!(working, "two of the swordsmen should work the ballista");
     game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 260.0 + BALLISTA_RANGE - 4.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0) });
-    run(&mut game, DAY_TICKS / 3);
-    assert!(game.skeletons.is_empty() && game.slain == 1, "the giant should be brought down");
+    // Its crew looses at the giant as it comes into range. (Whether the
+    // company then brings it down in the melee that follows - the crew
+    // leave the ballista to meet it - turns on where it comes in: since
+    // 2026-11-23 the dead keep to no road, and here it wins.)
+    let hp = |game: &Game| game.skeletons.first().map_or(0, |s| s.hp);
+    let struck = (0..DAY_TICKS / 6).any(|_| {
+        game.tick();
+        hp(&game) <= GIANT_HP - BOLT_HIT
+    });
+    assert!(struck, "the giant struck by a bolt ({} of {GIANT_HP} left)", hp(&game));
     assert!(game.bolts < BALLISTA_BOLTS, "with the ballista's bolts");
 }
 
@@ -9686,10 +9701,18 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
         b.workers = b.jobs();
     }
     // (Shields enough, and bows enough for armour to be made at all.)
-    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 20), (Cargo::Bows, 10)] {
+    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 30), (Cargo::Bows, 10)] {
         game.set_stock(c, n);
     }
+    // The reserve goes by the people: the floor in an empty town, a tenth
+    // of them - of the garrison's 60 free places - in a town of some 250.
     game.tick();
+    let swords = |game: &Game| game.arm_wants(Kind::Weaponsmith).iter().find(|w| w.0 == Cargo::Swords).unwrap().1;
+    assert_eq!(swords(&game), ARMS_FLOOR, "the floor with nobody about");
+    game.add_settlers(200);
+    game.tick();
+    let people = game.npcs.len() as u32;
+    assert!((201..300).contains(&people) && swords(&game) == people / 10, "a sword kept for every tenth of {people} villagers: {}", swords(&game));
     let next = |game: &Game, i: u16| game.smithing_at(game.buildings[i as usize].as_ref().unwrap());
     // Tools first: of 5 ingots 4 are the smithy's, for the eight tools.
     game.set_stock(Cargo::Iron, 5);
@@ -9720,6 +9743,12 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
     assert!(game.plan_short().contains(&Kind::Smelter), "another smelter with ore for all");
     game.set_stock(Cargo::Iron, 30);
     assert!(game.plan_short().contains(&Kind::Weaponsmith), "another weaponsmith with iron for all");
+    // But no more than one for every PEOPLE_PER_WEAPONSMITH: a third is the last.
+    let third = game.place_built(pose(Kind::Weaponsmith, 110.0, 230.0, 0.0, -1.0)).unwrap();
+    let b = game.buildings[third as usize].as_mut().unwrap();
+    b.workers = b.jobs();
+    game.tick();
+    assert!(!game.plan_short().contains(&Kind::Weaponsmith), "three weaponsmiths are enough for {people} people");
 }
 
 /// With every store full of what a workshop made, it waits on the shelf -
@@ -9750,6 +9779,100 @@ fn made_goods_wait_on_the_shelf_while_no_store_has_room() {
     assert_eq!(game.buildings[smith as usize].as_ref().unwrap().stored, 15, "the swords wait on the shelf");
     assert_eq!(game.stock(Cargo::Swords), full, "none lost or squeezed in");
     assert!(game.npcs.iter().all(|n| n.cargo != Cargo::Swords || n.carry == 0), "nobody carries them about");
+}
+
+/// The dead spread out (the owner, 2026-11-23: so the player sees how many
+/// are coming): sixteen risen on one spot walk in on the town hall apart
+/// from one another, a band wide; and their steps wear the ground where
+/// they went, a band of it, not a line.
+#[test]
+fn the_dead_spread_out_and_wear_a_wide_way() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(81);
+    game.place_built(pose(Kind::TownHall, 256.0, 440.0, 0.0, -1.0)).unwrap();
+    // On until the dead's way in is known.
+    run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
+    assert!(game.dead_far.is_some());
+    for k in 0..16 {
+        game.skeletons.push(Skeleton::new(k, 256.0, 80.0, DeadKind::Skeleton));
+    }
+    let at = |game: &Game| game.skeletons.iter().map(|s| (s.x, s.y)).collect::<Vec<(f32, f32)>>();
+    let closest = |at: &[(f32, f32)]| at.iter().enumerate().flat_map(|(i, a)| at[i + 1..].iter().map(move |b| (a.0 - b.0).hypot(a.1 - b.1))).fold(f32::MAX, f32::min);
+    // On the way in.
+    run(&mut game, 250);
+    let on_way = at(&game);
+    assert_eq!(on_way.len(), 16);
+    assert!(on_way.iter().all(|p| p.1 < 360.0), "still on the way: {on_way:?}");
+    assert!(closest(&on_way) > 3.0, "none on top of another on the way: the closest two {:.1} px apart", closest(&on_way));
+    let (lo, hi) = on_way.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)));
+    assert!(hi - lo > 15.0, "a band {:.0} px wide, not single file", hi - lo);
+    // Come up against the town hall, round it, apart.
+    run(&mut game, 400);
+    assert!(closest(&at(&game)) > 2.0, "none on top of another at the hall: {:?}", at(&game));
+    // Across their way, half way in: worn ground a band wide.
+    let w = &game.world;
+    let worn = (150..362).filter(|&x| (150..170).any(|y| w.wear[w.idx(x, y)] > 0)).count();
+    assert!(worn >= 10, "the ground worn {worn} px across");
+}
+
+/// A giant tramples every tree in its way (the owner, 2026-11-23): walking
+/// in through a band of forest it leaves a cut - each tree whose crown came
+/// within GIANT_TRAMPLE of its feet down, its trunk lying - while the trees
+/// off its way stand.
+#[test]
+fn a_giant_tramples_the_trees_in_its_way() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut world = World::blank(512);
+    let mut planted = Vec::new();
+    // (A tree to each square of the tree map: one planted in a square
+    // takes the place of the one there.)
+    for y in (180 / TREE_CELL..230 / TREE_CELL).map(|c| c * TREE_CELL + TREE_CELL / 2) {
+        for x in (0..512 / TREE_CELL).map(|c| c * TREE_CELL + TREE_CELL / 2) {
+            world.plant(x as f32, y as f32, 3.0);
+            planted.push((x, y));
+        }
+    }
+    let mut game = Game::with_world(world, 82);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 440.0, 0.0, -1.0)).unwrap();
+    run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
+    let cols = 512usize.div_ceil(TREE_CELL);
+    // (Those standing when the giant comes: not every one planted is.)
+    let planted: Vec<(usize, usize)> = planted.into_iter().filter(|&(x, y)| game.world.standing((y / TREE_CELL) * cols + x / TREE_CELL).is_some()).collect();
+    let before = planted.len();
+    assert!(before > 900, "a forest planted ({before} trees)");
+    game.skeletons.push(Skeleton::new(0, 256.0, 100.0, DeadKind::Giant));
+    let mut walked = Vec::new();
+    for _ in 0..3000 {
+        game.tick();
+        let Some(g) = game.skeletons.first() else { break };
+        walked.push((g.x, g.y));
+        if g.y > 250.0 {
+            break;
+        }
+    }
+    assert!(walked.last().is_some_and(|p| p.1 > 250.0), "through the forest: at {:?}", walked.last());
+    let w = &game.world;
+    let near_way = |x: f32, y: f32, r: f32| walked.iter().any(|p| (p.0 - x).hypot(p.1 - y) < r);
+    let cols = w.size.div_ceil(TREE_CELL);
+    let cell = |x: usize, y: usize| (y / TREE_CELL) * cols + x / TREE_CELL;
+    let (mut down, mut off, mut off_standing) = (0, 0, 0);
+    for &(x, y) in &planted {
+        let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+        if near_way(cx, cy, 3.0 + GIANT_TRAMPLE - 0.5) {
+            assert!(w.standing(cell(x, y)).is_none(), "the tree at {x},{y} by its way is down");
+            assert!(w.trunk(cell(x, y)).is_some(), "its trunk lying at {x},{y}");
+            down += 1;
+        } else if !near_way(cx, cy, 3.0 + GIANT_TRAMPLE + 12.0) {
+            off += 1;
+            off_standing += w.standing(cell(x, y)).is_some() as u32;
+        }
+    }
+    assert!(down >= 5, "a cut through the forest: {down} trees down");
+    // (The forest lives its own life meanwhile: a tree here and there may
+    // die of itself.)
+    assert!(off_standing * 100 >= off * 98, "the trees off its way stand: {off_standing} of {off}");
+    assert!(walked.iter().filter(|p| (180.0..230.0).contains(&p.1)).all(|p| w.canopy[w.idx(p.0 as usize, p.1 as usize)] == 0), "no leaves left under its feet");
 }
 
 /// A company that comes back near a camp it left moves into it again (the

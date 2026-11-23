@@ -314,6 +314,13 @@ other castle-building games; the rules are our own.
   raid, and never from the west (a rule of the map, 2026-11-23: the town holds the valley for
   the safe land behind it); through the passes by the eastmost for the first two raids, the next for two more, then
   any of them.
+- **They come spread out** (since 2026-11-23, the owner: so the player sees how many are
+  coming). Each of the dead is pushed away from every other within 12 px (24 from a giant),
+  the nearer the harder - on the move mostly aside, so a raid comes on as a wide crowd, not in
+  single file, and round what it attacks they stand apart. They keep to no road and go round no
+  wood: every open cell costs them alike, so they come the straight way, over fields and
+  through forest. Their steps wear the ground twice as hard as a villager's: the way the raids
+  come by widens, turns to dirt and, worn far enough, loses its trees; it fades as any path.
 - The first raid comes in mid-autumn of the first year, the second 3 days later, then one every 2
   days.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
@@ -384,6 +391,9 @@ other castle-building games; the rules are our own.
     or a gatehouse it stops and clubs it, every 5 seconds, each blow knocking an eighth of the
     section's building off. A section with nothing left falls to its trench all at once; the
     giant walks through the gap, and so do the dead behind it.
+  - It tramples every tree in its way (since 2026-11-23, the owner's): a tree whose crown comes
+    within 4 px of its feet goes down, the trunk left lying the way it went (a forester chops it
+    up for wood), and no leaves are left under its feet - so a giant leaves a cut through a wood.
   - It smashes the timber buildings it passes, an eighth a blow, till they fall to ruins; stone
     (the town hall, the armory) it cannot break. Its blow kills a villager and wounds a soldier
     twice over.

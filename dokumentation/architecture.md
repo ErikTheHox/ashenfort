@@ -603,6 +603,19 @@ hall and outside `Game::view` (while `lod`: in a test or headless run nothing is
 is barred, a wall or moat (`climb_pace` under 1), beside a building, or no longer far off; from
 there the ordinary step goes on.
 
+**Spread and trampling (2026-11-23).** `Nav::dead_costs` gives every open cell `COST_GRASS`: the
+dead keep to no road and go round no wood. On open ground the ordinary step goes along
+`smooth_way`, the ways of the 5×5 cells about added up (else, near anything in the way, cell by
+cell as before), so a crowd keeps its width. `step_dead` takes a `Crowd` - the dead by
+`DEAD_SPREAD` square as the tick began - and after each one's step `spread` pushes it from those
+within `DEAD_SPREAD` (twice that about a giant), weighed against where it stood at the tick's
+start, by at most `DEAD_PUSH`: along its way a third, across it in full, one pressed only from
+before or behind stepping out to its own side by its id; never onto what it may not step on (it
+slides along that), never far off or in the air. `trample` lays a footstep of `DEAD_WEAR` on each
+new pixel (a footstep a cell along a far-off hop), and for a giant `flatten`: every tree of the
+map still upright whose crown comes within `GIANT_TRAMPLE` is felled to lie the way it went
+(`World::fell_tree` with a fall), and canopy within `GIANT_TRAMPLE` of its feet is cleared.
+
 ## Navigation
 
 A cost grid of 4×4-pixel cells. A cell is blocked when 7 or more of its 16 pixels are built on.
@@ -709,7 +722,7 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   go - a charcoal burner is founded if no mine can be), and the smiths whose arms are under half
   their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
   villagers with a home for its places and wood (and stone) for it, with the usual founders
-  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest). A smelter is listed only while every smelter has work (`has_work`: ore to smelt), and a smith only while every one of its kind has work and the arms are short counting only those the stores hold the metal for (`npc::extras`, the iron by `iron_spare`): with the metal short those that stand are waiting for it (2026-11-23).
+  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest). A smelter is listed only while every smelter has work (`has_work`: ore to smelt) and the stores hold a day's ore for another, and a smith only while every one of its kind has work and the arms are short counting only those the stores hold the metal for (`npc::extras`, the iron by `iron_spare`): with the metal short those that stand are waiting for it (2026-11-23) - and never more weaponsmiths than one for every `PEOPLE_PER_WEAPONSMITH` of `Game::pop`, nor arrowsmiths than one for every `PEOPLE_PER_ARROWSMITH`. `arm_wants` caps the kit for free places (garrisons' and war stables') at `ARMS_SHARE` of `Game::pop`, `ARMS_FLOOR` at least, a weapon at a time.
 - **Nearer hands:** `Game::nearer_hands`, right after `new_day` at midnight: per trade (not the
   hall's watch, not a market's stall), every pair of workers at different workplaces is checked
   and swapped when both walks shrink by `SWAP_GAIN` and each workplace's field reaches the other's
@@ -906,7 +919,7 @@ behind it unless the ground there mostly does not grow and no home is within 46 
 house is 39 px wide, so two cottages a pixel apart join into one (`join_partner`, `join_fits`).
 `found_scored` draws every town building in against its nearest neighbour (`snug`, a pixel a
 step, `free_ground_tight` a pixel round it) but a market, well, fire pit, storage yard or wheeled
-mill. `blocks_a_door` (in `free_ground`, `free_ground_tight` and the tent cities' `pitchable`)
+mill. `blocks_a_door` (in `free_ground`, `free_ground_tight`, the tent cities' `pitchable` and, since 2026-11-23, a war camp's layout in `camp.rs`: a camp with a piece before a door is not laid out there)
 refuses a pose on any nearby building's door lane (`lane`: from its front wall CELL + DOOR_LANE
 out, seven wide) or one whose own lane runs into a building; `doorless` kinds have none.
 `tests/blocks.rs` runs a town for ten days and checks the rows, the backs and that no door is shut. The `settle`

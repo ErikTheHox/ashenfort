@@ -1209,6 +1209,42 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 256.0, y: 225.0, zoom: 2 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("flip.png"), 6);
         }
+        "horde" => {
+            // A raid of thirty and a giant coming in on a town through a band
+            // of forest: spread out on the way, the giant's cut through the
+            // trees, and the trodden way they leave behind.
+            let mut world = World::blank(768);
+            for y in (200..300usize).step_by(5) {
+                for x in (0..768usize).step_by(5) {
+                    world.plant(x as f32 + 2.5, y as f32 + 2.5, 3.0 + (crate::rng::hash2(x as u32, y as u32, 7) % 3) as f32 * 0.5);
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            game.trader_day = u32::MAX;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 384.5, y: 620.5, dx: 0.0, dy: -1.0 });
+            for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
+                game.tick();
+            }
+            for k in 0..30 {
+                game.skeletons.push(crate::sim::dead::Skeleton::new(k, 384.0 + (k % 6) as f32, 60.0 + (k / 6) as f32, crate::sim::dead::DeadKind::Skeleton));
+            }
+            game.skeletons.push(crate::sim::dead::Skeleton::new(99, 384.0, 40.0, crate::sim::dead::DeadKind::Giant));
+            for (ticks, name) in [(350, "horde_coming"), (500, "horde_forest"), (700, "horde_through")] {
+                for _ in 0..ticks {
+                    game.tick();
+                }
+                let (n, cx, cy) = game.skeletons.iter().filter(|s| !s.giant()).fold((0.0f32, 0.0f32, 0.0f32), |(n, x, y), s| (n + 1.0, x + s.x, y + s.y));
+                let xs: Vec<f32> = game.skeletons.iter().filter(|s| !s.giant()).map(|s| s.x).collect();
+                let ys: Vec<f32> = game.skeletons.iter().filter(|s| !s.giant()).map(|s| s.y).collect();
+                let near: Vec<f32> = game.skeletons.iter().map(|a| game.skeletons.iter().filter(|b| b.id != a.id).map(|b| (a.x - b.x).hypot(a.y - b.y)).fold(f32::MAX, f32::min)).collect();
+                println!("{name}: x {:.0}..{:.0}, y {:.0}..{:.0}, nearest neighbour mean {:.1}", xs.iter().cloned().fold(f32::MAX, f32::min), xs.iter().cloned().fold(f32::MIN, f32::max), ys.iter().cloned().fold(f32::MAX, f32::min), ys.iter().cloned().fold(f32::MIN, f32::max), near.iter().sum::<f32>() / near.len().max(1) as f32);
+                shot(&game, &mut renderer, cx / n.max(1.0), cy / n.max(1.0), 1, name, &args.out);
+            }
+            game.skeletons.clear();
+            shot(&game, &mut renderer, 384.0, 250.0, 1, "horde_trail", &args.out);
+            println!("horde: {} trunks lying", game.world.trunks.len());
+        }
         "giants" => {
             // A giant and four skeletons come at a wall sealed against rock
             // at both ends: on the way, the club brought down on the wall, the

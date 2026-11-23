@@ -16,3 +16,9 @@ held up with the green light at its head flaring (`render::dead_pass`).
 
 `bloated.png`: two of the bloated dead - swollen, blotched, a small pale head - and a skeleton
 below them.
+
+`horde_coming.png` (from `--scenario horde --size 512`, 2026-11-23): thirty skeletons coming in
+spread out, none on top of another, the giant behind them and the way they trod.
+
+`horde_trail.png`: the same ground after: the trodden band they came by and the giant's cut
+through the forest, its trees lying.

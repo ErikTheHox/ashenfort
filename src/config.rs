@@ -827,7 +827,7 @@ pub const KILN_DAYS: u32 = 4;
 /// swords and iron armour, below); an arrowsmith a bow from two of wood, a
 /// sheaf of ARROW_SHEAF arrows from a unit of wood and one of iron. Each
 /// makes whatever the garrisons are furthest short of: a kit for every place
-/// free in them, up to KIT_STOCK each, and arrows for the bowmen to refill.
+/// free in them, a reserve by the people (ARMS_SHARE), and arrows for the bowmen to refill.
 /// (No spears since 2026-11-23, the owner's: swordsmen do for the front line.)
 pub const SHIELD_TICKS: u32 = 480;
 pub const BOW_TICKS: u32 = 600;
@@ -858,7 +858,17 @@ pub const LEATHER_TICKS: u32 = 600;
 pub const TAN_TICKS: u32 = 1200;
 pub const LEATHER_WOUNDS: u8 = 1;
 pub const IRON_WOUNDS: u8 = 3;
-pub const KIT_STOCK: u32 = 20;
+/// The arms kept ready for the garrisons' free places (`Game::arm_wants`): of
+/// each weapon one for every tenth villager, ARMS_FLOOR at least, never
+/// more than those places (the owner, 2026-11-23; before, 20 a garrison).
+pub const ARMS_SHARE: f32 = 0.10;
+/// The villagers found no more weaponsmiths than one for every
+/// PEOPLE_PER_WEAPONSMITH of them (begun), nor arrowsmiths than one for
+/// every PEOPLE_PER_ARROWSMITH (the owner, 2026-11-23: smiths standing
+/// ready are no harm, a dozen of them are). The first is founded whatever
+/// their number; the player builds as many as he likes.
+pub const PEOPLE_PER_WEAPONSMITH: usize = 100;
+pub const PEOPLE_PER_ARROWSMITH: usize = 150;
 /// No armour (mail, leather armour) is made till the stores hold this many
 /// weapons - swords and bows together - unless there are soldiers
 /// already and more than one workshop making weapons (since 2026-11-18).
@@ -1067,6 +1077,20 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// the way they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
 pub const DEAD_FAR_CELLS: u32 = 8;
+/// The dead spread out (the owner, 2026-11-23: so the player sees how many
+/// are coming): each is pushed away from every other within DEAD_SPREAD of
+/// it (twice that from a giant), the nearer the harder, by at most
+/// DEAD_PUSH a tick - on the way in and round what they attack. Their
+/// steps wear the ground DEAD_WEAR times as hard as a villager's, so a way
+/// the raids come by widens, turns to dirt and loses its trees.
+pub const DEAD_SPREAD: f32 = 12.0;
+pub const DEAD_PUSH: f32 = 0.3;
+pub const DEAD_WEAR: u8 = 2;
+/// A giant tramples every tree in its way (the owner, 2026-11-23): one
+/// whose crown comes within GIANT_TRAMPLE of where it steps goes down,
+/// its trunk left lying the way the giant went (for a forester to chop),
+/// and leaves under its feet are gone too.
+pub const GIANT_TRAMPLE: f32 = 4.0;
 pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 2;
