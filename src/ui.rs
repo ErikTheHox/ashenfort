@@ -10,6 +10,7 @@ pub const ORDER_TYPING: u8 = 3;
 pub mod sounds;
 pub mod status;
 pub mod menu;
+pub mod scroll;
 use crate::config::*;
 use crate::render::font::{pen_as_is, shown, text, text_as_is, text_shadow, text_width, width_as_is, CHAR_H, CHAR_W, LINE};
 use crate::render::{art, view_ladder, Camera, Frame, Renderer};

@@ -7,7 +7,8 @@ use final_defense::render::{Camera, Frame};
 use final_defense::settings::{Action, Settings};
 use final_defense::sim::building::Kind;
 use final_defense::sim::{Difficulty, Game, Setup};
-use final_defense::ui::menu::{SetupHit, SetupPage, SETUP_FIRST};
+use final_defense::ui::menu::{KeyHit, KeyList, SetupHit, SetupPage, SETUP_FIRST};
+use final_defense::ui::scroll::Hit;
 use final_defense::ui::{wave_in, Input, Key, Session, Tool};
 use final_defense::world::{Layout, World};
 
@@ -420,6 +421,34 @@ fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
         assert_eq!(page.hit(&ui, x, y), Some(button));
     }
     assert_eq!(page.hit(&ui, 1, 1), None, "nothing off the panel");
+}
+
+/// The key list in the window as it opens (1280 x 720, 320 x 180 UI
+/// pixels) has more rows than room (the owner, 2026-11-23): a scrollbar at
+/// their right, its thumb at the top; a press on the thumb moves nothing
+/// wherever the list stands, the thumb dragged to the bottom shows the last
+/// rows, and a press under it goes a page down.
+#[test]
+fn the_key_list_scrolls_by_its_bar() {
+    let ui = Frame::layer(320, 180, UI_DETAIL);
+    let settings = Settings::default();
+    let list = KeyList::new(&settings, 0, None);
+    let (rows, shown) = (list.rows.len(), list.shown(180));
+    assert!(shown < rows, "{shown} of {rows} rows show");
+    let bar = list.bar(&ui).expect("a scrollbar when the rows do not fit");
+    let (x, y, w, h) = bar.thumb();
+    assert!(x + w <= 320 && y + h <= 180 && y == bar.y + 1, "the thumb at the top, on the screen: {x}, {y}");
+    assert_eq!(list.hit(&ui, x + 2, y + 3), Some(KeyHit::Bar(Hit::Thumb(3))));
+    assert_eq!(list.hit(&ui, x + 2, y + h + 2), Some(KeyHit::Bar(Hit::Page(true))));
+    assert_eq!(bar.paged(true), shown);
+    for first in 0..=rows - shown {
+        let bar = KeyList::new(&settings, first, None).bar(&ui).unwrap();
+        assert_eq!(bar.dragged(bar.thumb().1), first, "pressed at {first}");
+    }
+    assert_eq!(bar.dragged(bar.y + bar.h), rows - shown, "dragged to the bottom");
+    let end = KeyList::new(&settings, rows - shown, None).bar(&ui).unwrap().thumb();
+    assert_eq!(end.1 + end.3, bar.y + bar.h - 1, "at the end the thumb at the bottom");
+    assert_eq!(KeyList::new(&settings, 0, None).bar(&Frame::layer(480, 600, UI_DETAIL)), None, "no bar when every row fits");
 }
 
 /// The sound list (the owner, 2026-11-23): the sounds heard in the order
