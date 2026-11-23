@@ -1518,6 +1518,12 @@ impl Game {
         }
     }
 
+    /// Whether a workplace out of a supply says so: tools only once there
+    /// is a smithy to make them (the owner, 2026-11-23); the rest always.
+    pub fn warns_out_of(&self, c: Cargo) -> bool {
+        c != Cargo::Tools || self.built_of(Kind::Smithy).next().is_some()
+    }
+
     /// The built buildings of a kind, each with its index: from the kind's
     /// list (`Game::kinds`), every one checked still to stand - so one taken
     /// down since the list was made is passed over. In no set order.

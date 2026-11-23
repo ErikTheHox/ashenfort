@@ -9617,6 +9617,9 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
     let keep = TOOLS_PER_JOB * game.buildings[hut as usize].as_ref().unwrap().jobs() as u32;
     let tools = |game: &Game| game.buildings[hut as usize].as_ref().unwrap().goods[Cargo::Tools as usize];
     assert_eq!(game.buildings[hut as usize].as_ref().unwrap().tool_pace(), 1.0, "no tools yet: no faster");
+    assert!(!game.warns_out_of(Cargo::Tools) && game.warns_out_of(Cargo::Wood), "out of tools is not said before there is a smithy");
+    game.place_built(pose(Kind::Smithy, 150.0, 200.0, 0.0, 1.0)).unwrap();
+    assert!(game.warns_out_of(Cargo::Tools), "with one, it is");
     let mut ticks = 0;
     while tools(&game) < keep && ticks < DAY_TICKS {
         game.tick();

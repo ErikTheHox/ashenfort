@@ -3251,6 +3251,9 @@ Answers: who uses - "Keep the 5 kinds (Recommended)"; wear - "Same rate, per wor
 2026-11-23
 producer fetches weven without a cart, we dont want them to stall. let mine keep there horse carts. and start phase 1
 
+2026-11-23
+yes hide that from the view, only once smith exist do we want to show it! how much resources are kept in a building how many days of work does they hold in needed resources?
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
