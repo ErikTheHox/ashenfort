@@ -168,8 +168,9 @@ lives or works there.
 
 The top bar shows people, children, houses, free beds, the homeless and newcomers on the road;
 then the gold, the food, the arms and the other goods as groups (pointing at one lists its
-goods), wood, stone, coal and iron, and last the arrows; at the right the speed buttons and the
-date. On a narrow screen the goods give way from the end - but the arrows never: the items
+goods), wood, stone, coal and iron, and last the arrows; at the right the date, the pause and
+the four speed arrows - close together, about a pixel apart (since 2026-11-23, the owner's: a reading of
+the speed more than buttons, `F` changes it), the pause a little apart from them. On a narrow screen the goods give way from the end - but the arrows never: the items
 before them go instead.
 
 ## Headless scenarios
