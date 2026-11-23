@@ -3630,3 +3630,4 @@ Answers: block shape - "Back to back (Recommended)"; tightness - "1 px wall, 6 p
 2026-11-23 10:30 UTC  PR #358: Stone roads sooner and gray: paved from wear 200, 10 px a stone, 10 stone a day
 2026-11-23 10:52 UTC  PR #361: Houses in blocks: two rows back to back, 6 cottages or 3 town houses a row, a pixel apart
 2026-11-23 11:05 UTC  PR #362: Town buildings built tight, a pixel apart, never on a door's lane
+2026-11-23 11:48 UTC  PR #364: Scarce iron goes to tools first, then swords, mail, arrowheads; a smith counts its own shelf and the stores; iron brought only for what is made; no more smiths or smelters while those that stand wait for metal or ore (the smiths plan, phase 2)
