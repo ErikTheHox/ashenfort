@@ -532,6 +532,7 @@ pub fn run(args: &Args) {
             // loading screen part way through making the world.
             use crate::save::{Header, LAYOUT};
             use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, title_menu, Confirm, KeyHit, Notice, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, CONTINUE, MUSIC, SAVE, SETUP_FIRST, YES};
+            use crate::ui::sounds::{Played, SoundList, Voice};
             let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
             let saves = [
                 Some(Header { layout: LAYOUT.to_string(), label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2 }),
@@ -548,6 +549,18 @@ pub fn run(args: &Args) {
             ui.clear();
             SetupPage { pick: SETUP_FIRST }.draw(&mut ui, Some(SetupHit::Start));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game.png"), 1);
+            // The sound list (F8): two sounds locked, a bed and the tune
+            // going on, and what was heard, the newest sounding still.
+            ui.clear();
+            let files = ["amb_forest_day", "axe_1", "axe_2", "bow_1", "bow_2", "cart_3", "door_2", "giant_falls", "hammer_1", "hammer_3", "horn", "saw_1", "wall_falls"];
+            let mut list = SoundList::new(files.iter().map(|&n| (n, if n.starts_with("amb") { Voice::Bed } else { Voice::Effect })).chain([("town_day_2", Voice::Music)]).collect());
+            (list.open, list.locked) = (true, vec!["hammer_3", "giant_falls"]);
+            list.playing = vec![Played { name: "amb_forest_day", voice: Voice::Bed, db: -14.0, secs: 0.0 }, Played { name: "town_day_2", voice: Voice::Music, db: 0.0, secs: 0.0 }];
+            for (t, name, voice, db) in [(2.0, "horn", Voice::Effect, 0.0), (140.0, "door_2", Voice::Town, -19.0), (171.0, "cart_3", Voice::Town, -16.0), (188.0, "bow_1", Voice::Effect, -7.0), (188.1, "bow_2", Voice::Effect, -7.0), (193.0, "hammer_3", Voice::Town, -12.0), (194.0, "axe_2", Voice::Town, -11.0), (195.0, "axe_2", Voice::Town, -11.0), (196.0, "axe_2", Voice::Town, -11.0), (199.6, "saw_1", Voice::Town, -13.0)] {
+                list.heard(Played { name, voice, db, secs: 1.0 }, t);
+            }
+            list.draw(&mut ui, 0, 0, 200.0);
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("sound_list.png"), 1);
             ui.clear();
             draw_loading(&mut ui, 0.45, "SHAPING THE GROUND");
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("loading.png"), 1);

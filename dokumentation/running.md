@@ -152,6 +152,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F1` | Help |
 | `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
 | `F11` | Fullscreen |
+| `F8` | The sound list on or off (a debug window, 2026-11-23): what is heard, to find the sounds that are wrong. **HEARD**: the sounds locked at the top; then what goes on sounding (the beds heard, the tune); then the sounds started, the newest first - the file's name (`hammer_3`), what it is played as (an effect, the town's life, a bed, music), how loud in decibels, `X3` when the same file played three times on end, and how long ago (`NOW` and in full ink while it still sounds). **ALL**: every sound file, a page at a time (`<`, `>`). Each row has a lock (the sound stays at the top of HEARD however many are heard after) and a play button (the file as it is: full, in the middle, unvaried, at the effects volume; pressed again while it sounds, it stops; a tune has none). The rows hold still while the mouse is over the window; it is dragged by its frame, and what it holds lasts from game to game until the window is closed. |
 
 Every key above but `Esc` can be rebound: `KEY BINDINGS` in the title menu or the game menu
 lists them all. Each action has two keys, a main and a second (since 2026-11-20): `W` `A` `S` `D`
@@ -482,7 +483,8 @@ size with easy raids, each plank and both buttons are found where they are drawn
 224. Scarce iron goes to tools first and the smiths do not multiply on it: of 5 ingots 4 are kept for a forester's eight tools, so no sword; a smith counts the metal on its own shelf, not another's; swords before mail though the mail is further short; no iron is brought for wooden arrows or to a smith with nothing to make; with no iron to spare and no ore neither another weaponsmith nor another smelter is wanted, with them both are - but no fourth weaponsmith for some 250 people; and the swords kept are the floor of 10 in an empty town, one for every tenth villager in a town of some 250 (`scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply`).
 225. The dead spread out: sixteen risen on one spot come in a band over 15 px wide, none within 3 px of another, and stand apart at the town hall; they wear the ground in a band 10 px wide and more.
 226. A giant tramples the trees in its way: through a band of forest every tree whose crown came within GIANT_TRAMPLE of its feet is down with its trunk lying, no leaves under its feet, the trees off its way standing.
-227. The top bar's arrows: none and no bowmen with nothing in store; five sheaves put in a garrison and two bowmen hired there, every arrow counted where it lies - in store, at the garrison, or in a quiver - the quivers each to a tenth, and a ballista's bolts (`the_top_bar_counts_every_arrow`).
+227. The sound list keeps what was heard in the order played, the newest first, a file played over and over on one row; a sound locked stays at the top past everything heard after; the play button asks for its file, a tune has none; ALL lists every file; the rows hold still under the mouse, a press on the list goes no further, and its buttons are on a 320 x 180 screen (`tests/menus.rs`).
+228. The top bar's arrows: none and no bowmen with nothing in store; five sheaves put in a garrison and two bowmen hired there, every arrow counted where it lies - in store, at the garrison, or in a quiver - the quivers each to a tenth, and a ballista's bolts (`the_top_bar_counts_every_arrow`).
 
 ## Measured performance
 

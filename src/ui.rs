@@ -7,6 +7,7 @@ mod card;
 
 /// `Session::typing`'s kind for a carpenter's order figure (0-2 are the trader's).
 pub const ORDER_TYPING: u8 = 3;
+pub mod sounds;
 pub mod status;
 pub mod menu;
 use crate::config::*;
