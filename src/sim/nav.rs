@@ -41,7 +41,7 @@ thread_local! {
 
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
-    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road, mut yard, mut wall, mut climb) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let (mut building, mut water, mut canopy, mut field, mut rough, mut wade, mut wear, mut bridge, mut road, mut yard, mut wall, mut climb) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     let mut stone = 0u32;
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
@@ -74,8 +74,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 bridge += 1;
             } else if !passable(g) {
                 water += 1;
-            } else if g == G_MARSH || g == G_DITCH {
-                marsh += 1;
+            } else if g == G_DITCH {
+                wade += 1;
             } else if is_laid(g) {
                 road += 1;
             } else if is_rocky(g) || g == G_SAND || g == G_GRAVEL {
@@ -96,8 +96,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
         COST_YARD
     } else if road * 4 >= CELL as u32 * CELL as u32 {
         COST_ROAD
-    } else if marsh >= half {
-        COST_MARSH
+    } else if wade >= half {
+        COST_WADE
     } else if canopy >= half {
         COST_FOREST
     } else if field >= half {

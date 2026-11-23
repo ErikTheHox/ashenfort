@@ -60,8 +60,6 @@ pub enum Kind {
     WarStable,
     // A ditch of water before the walls.
     Moat,
-    // A windmill by the river that drains a marsh, for good.
-    DrainMill,
     /// Smelts iron ore with coal into iron ingots.
     Smelter,
     /// A hut by a charcoal kiln: a stack of wood, covered over and burned
@@ -155,7 +153,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 64;
+pub const KINDS: usize = 63;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -823,7 +821,6 @@ impl Kind {
             Kind::FireBrigade => "FIRE BRIGADE",
             Kind::TownPlanner => "TOWN PLANNER",
             Kind::Mill => "MILL",
-            Kind::DrainMill => "DRAIN MILL",
             Kind::Bakery => "BAKERY",
             Kind::Market => "MARKET",
             Kind::Dock => "FISHERY",
@@ -895,7 +892,7 @@ impl Kind {
             Kind::Alehouse => &ALEHOUSE_TOWER,
             Kind::FireBrigade => &FIRE_BRIGADE,
             Kind::TownPlanner => &TOWN_PLANNER,
-            Kind::Mill | Kind::DrainMill => &MILL,
+            Kind::Mill => &MILL,
             Kind::Bakery => &BAKERY,
             Kind::Market => &MARKET,
             Kind::Dock => &DOCK,
@@ -1035,7 +1032,7 @@ impl Kind {
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
             Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 6400,
-            Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
+            Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar | Kind::Weaver | Kind::TileKiln | Kind::Potter => 9600,
@@ -1062,7 +1059,7 @@ impl Kind {
             Kind::Smelter => 25,
             Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
-            Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
+            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Swordsmen | Kind::WarStable => 50,
             Kind::Bridge | Kind::Logistics => 50,
@@ -1142,7 +1139,6 @@ impl Kind {
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner => 1,
             Kind::MassGrave => 2,
-            Kind::DrainMill => DRAIN_CREW,
             _ => 0,
         }
     }
@@ -1160,7 +1156,7 @@ impl Kind {
             Kind::Mine => "STONE MINER",
             Kind::CoalMine => "COAL MINER",
             Kind::IronMine => "IRON MINER",
-            Kind::Mill | Kind::DrainMill => "MILLER",
+            Kind::Mill => "MILLER",
             Kind::Bakery => "BAKER",
             Kind::Market => "STALLHOLDER",
             Kind::TownPlanner => "PLANNER",
@@ -2094,13 +2090,13 @@ impl Pose {
                 }
             }
             // A round tower under a red cap tiled in rings, and the shed beside it.
-            (Kind::Mill | Kind::DrainMill, 0) => {
+            (Kind::Mill, 0) => {
                 let d = (pu * pu + pv * pv).sqrt();
                 if d < 1.5 { M_RIDGE } else { texture(roof(2, (pu * right + pv * front) / d), 2, d, pv.atan2(pu) * d, 0) }
             }
             // The mill's sack bay.
             (Kind::Mill, 2) => M_YARD,
-            (Kind::Mill | Kind::DrainMill, _) => gable_v(1),
+            (Kind::Mill, _) => gable_v(1),
             // The bakehouse, and behind it the oven of coursed stone with its fire showing.
             (Kind::Bakery, 0) => gable_u(1),
             // The floor before the oven: the table on its far side, the
@@ -2723,28 +2719,10 @@ impl Pose {
                 reason = Some("CANNOT BUILD ON WATER");
             } else if world.ground[i] == G_MOUNTAIN {
                 reason = Some("CANNOT BUILD ON MOUNTAINS");
-            } else if world.ground[i] == G_POLDER {
-                // Drained marsh is for farms alone.
-                if self.kind != Kind::Farm {
-                    reason = Some("DRAINED LAND IS FOR FARMS ONLY");
-                }
-            } else if self.kind == Kind::DrainMill && world.ground[i] == G_MARSH {
-                // (A drain mill may stand in the marsh it is to drain.)
             } else if !can_build(world.ground[i]) {
                 reason = Some("TOO WET TO BUILD HERE");
             }
         });
-        if self.kind == Kind::DrainMill && reason.is_none() {
-            let mut river = false;
-            self.pixels(3.0, |x, y, _, _| river |= world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)]));
-            let r = 40i32;
-            let marsh = (-r..=r).any(|dy| (-r..=r).any(|dx| dx * dx + dy * dy <= r * r && world.inside(self.x as i32 + dx, self.y as i32 + dy) && world.ground[world.idx((self.x as i32 + dx) as usize, (self.y as i32 + dy) as usize)] == G_MARSH));
-            if !river {
-                reason = Some("A DRAIN MILL MUST STAND BY THE RIVER");
-            } else if !marsh {
-                reason = Some("NO WET AREA HERE TO DRAIN");
-            }
-        }
         // A tavern's yard, a trading post's ring, an animal farm's pen and
         // lane, a graveyard's ground: clear of anything built, and of the
         // ground any other keeps (no pen on another, the owner's, 2026-11-22).
@@ -2925,7 +2903,7 @@ impl Pose {
             // The kitchen garden, fenced where it meets a road or a path.
             self.garden(|x, y| {
                 let i = world.idx(x as usize, y as usize);
-                if world.inside(x, y) && world.cover[i] == C_NONE && fertility(world.ground[i]) > 0 && world.ground[i] != G_POLDER {
+                if world.inside(x, y) && world.cover[i] == C_NONE && fertility(world.ground[i]) > 0 {
                     let by_road = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
                         world.inside(x + dx, y + dy) && {
                             let j = world.idx((x + dx) as usize, (y + dy) as usize);
@@ -3843,8 +3821,6 @@ pub struct Building {
     pub policy: [Flow; GOODS],
     #[serde(with = "serde_big_array::BigArray")]
     pub flow: [Flow; GOODS],
-    /// A drain mill's work: the marsh it is drying and its ditches.
-    pub drain: Option<Box<super::drain::Drain>>,
     /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
     pub line: Option<Box<super::wall::Piece>>,
     /// A fishery's deck along the water's edge, laid when it is finished:

@@ -3263,6 +3263,12 @@ producer fetches weven without a cart, we dont want them to stall. let mine keep
 2026-11-23
 yes hide that from the view, only once smith exist do we want to show it! how much resources are kept in a building how many days of work does they hold in needed resources?
 
+== Session 59f8aa7e (2026-11-23) ==
+2026-11-23
+We are gonna rework map system again and the menu. whe we create a new game the user will get option to select map style. we are gonna have 3-4 map versions. easy gonna be the vally map mountains in the north and south, roads in only from the west, enemies will only spawn from east untill we hit a future state "endless wave" then spawn from west and east. normal mode. this map will have mountains on 2-3 sides and openings, multiple 3-4 openings like vallys that give paths in, but still limits like 50-70% of the accessible paths in. Hard this is the maps with a few scatterd mountains and open landscapes. map size will be in 3 states current default are "large", normal is "half" the width, this is the default, and small is again half the size. vally is gona be default map type selected. and the third option is gonna be a enemy difficulty, easy is gonna be todays current, then normal, hard wich can be multiplyers of the scaling and spawn sizes, think it out. and drop the "wet" lands from the map creation, and the drain mill, these are to confusing for new users.
+
+Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map types - "Hard = today's maps (Recommended)" (valley and the normal map are mountain walls over the same generator, inland); raid sides on the normal map - "One opening first, then all (Recommended)"; difficulty - "Size and growth (Recommended)" (x1 / x1.5 / x2 raid size, +5 / 6 / 7 % a raid). The plan was approved: four phases - wet land and drain mill out, the map layouts, the difficulty, the new game page.
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3581,3 +3587,4 @@ yes hide that from the view, only once smith exist do we want to show it! how mu
 2026-11-23 08:19 UTC  PR #342: Town planner: villagers build only inside the hall's or a planner's build area (a ring, 0-100% of 1600 px), weighted by zones
 2026-11-23 08:38 UTC  PR #344: Tools kept and worn at the farms, foresters and mines that use them, two a place, carried by haulers
 2026-11-23 08:48 UTC  PR #346: Out of tools shown on cards and the status overlay only once the town has a smithy
+2026-11-23 09:26 UTC  PR #348: Wet land and the drain mill taken out: no marsh, polder or dike; ground types renumbered

@@ -95,7 +95,6 @@ impl Pal {
         let iron = [134, 84, 60];
         let sand = key([[146, 132, 100], [156, 142, 106], [146, 130, 98], [150, 146, 136]], yf);
         let gravel = key([[118, 108, 94], [126, 116, 100], [118, 106, 92], [120, 116, 112]], yf);
-        let marsh = key([[58, 76, 58], [62, 78, 54], [72, 70, 52], [86, 92, 90]], yf);
         let water = key([[58, 82, 98], [56, 86, 100], [54, 74, 88], [142, 158, 168]], yf);
         // A range's rock is cold and bare, unlike the mossy rock of the land;
         // the sea is darker than any lake, and never freezes.
@@ -129,19 +128,13 @@ impl Pal {
             ground[G_IRON as usize][lvl] = mix(iron, [150, 116, 92], w / 200.0);
             ground[G_SAND as usize][lvl] = mix(sand, mix(sand, dirt, 0.5), w / 160.0);
             ground[G_GRAVEL as usize][lvl] = mix(gravel, packed, w / 200.0);
-            // Trodden marsh is black mud.
-            ground[G_MARSH as usize][lvl] = mix(marsh, [52, 44, 38], w / 140.0);
             ground[G_WATER as usize][lvl] = water;
             ground[G_DEEP as usize][lvl] = deep;
             // An old road: packed earth, as a worn road at its most.
             ground[G_ROAD as usize][lvl] = ramp(bare);
             ground[G_MOUNTAIN as usize][lvl] = mountain;
             ground[G_SEA as usize][lvl] = sea;
-            // Drained marsh: dark, rich soil under short green, in rows; a
-            // dike: a bank of raw earth, grassing over.
-            ground[G_POLDER as usize][lvl] = ramp(mix(grass, [62, 52, 36], 0.45));
-            ground[G_DIKE as usize][lvl] = ramp(mix(dirt, grass, 0.3));
-            for g in (0..G_WATER as usize).chain([G_POLDER as usize, G_DIKE as usize]) {
+            for g in 0..G_WATER as usize {
                 ground[g][lvl] = scale(ground[g][lvl], soak);
             }
             ground[G_ROAD as usize][lvl] = scale(ground[G_ROAD as usize][lvl], soak);

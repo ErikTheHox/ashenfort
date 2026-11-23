@@ -408,7 +408,7 @@ impl Audio {
             let sound = |b: &final_defense::sim::building::Building| -> Option<&'static str> {
                 match b.kind() {
                     _ if !b.built => None,
-                    Kind::Mill | Kind::DrainMill if b.workers > 0 => Some("mill"),
+                    Kind::Mill if b.workers > 0 => Some("mill"),
                     k if k.quarries().is_some() && b.workers > 0 => Some("mine"),
                     _ => None,
                 }
