@@ -2652,6 +2652,17 @@ Answered:
   Coal near: 300 px (Recommended)
   Far smelter: Always beside it (Recommended)
 
+2026-11-23 08:06 UTC
+lets allow the smithy to be placed where it is needed, it should not be bound to the smelter. smithys should be spread out, not cluster close toghetehr either. arrowSmiths can be placed where they are needed, like 1 close the the arrow garrison building, closer to the walls and towers. then reserch the weponsmith multiplaying, issue. technically we need a amount stored based on population size, ahving them "as ready to go" when supply goes low is not technically bad, just so we dont overproduce wepons we can allocate. Reserch how to balance this and return with a plan
+
+2026-11-23 09:49 UTC
+Pull in the update to how smithing and hauling works, rework you decission based on this, as we overhauled the logistic system a little. think on building placement as smithys and tool usage got an overhaul.
+
+2026-11-23 10:00 UTC
+do the recomendation for all questions. and start phase 1
+
+(The recommendations: a weaponsmith by the swordsmen's garrison; smithies by the places of work that use tools with none near, not one for every 150 people; scarce iron to tools first, then swords, mail, arrows; a reserve of 10% of the people of each weapon; at most one weaponsmith for every 100 people and one arrowsmith for every 150. The plan: dokumentation/smiths-plan.md.)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -3611,3 +3622,4 @@ Answers: block shape - "Back to back (Recommended)"; tightness - "1 px wall, 6 p
 2026-11-23 10:03 UTC  PR #353: Wooden wall dropped: the stone wall is the only wall
 2026-11-23 10:06 UTC  PR #354: Difficulty: easy, normal or hard - a raid half as big again or twice as big, and growing faster; --difficulty
 2026-11-23 10:19 UTC  PR #356: New game page: the map (valley, passes, open land), its size (small, normal, large) and the dead (easy, normal, hard) picked before a game starts; a new map every game
+2026-11-23 10:27 UTC  PR #355: Smiths go where their work is wanted: a smithy by the store among the farms, foresters and mines with none near; a weaponsmith by the swordsmen's garrison, an arrowsmith by the archery range, then by the towers; the smiths plan (phase 1)

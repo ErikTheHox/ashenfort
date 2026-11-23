@@ -343,7 +343,8 @@ impl Game {
         if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && (of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop || furnaces_wait) && self.found_lodge(Kind::CharcoalBurner, centre, town) {
             return;
         }
-        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_in_town(Kind::Smithy, centre, (48.0, 120.0)) {
+        // A smithy where tools are wanted and none is near (`found_smithy`).
+        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && self.found_smithy() {
             return;
         }
         // Garrisons are the player's to raise. Once there is one, the
@@ -353,7 +354,7 @@ impl Game {
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
         for (kind, garrison) in [(Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
             let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
-            if afford(kind) && stone(kind) && wanted && self.found_in_town(kind, centre, (48.0, 120.0)) {
+            if afford(kind) && stone(kind) && wanted && self.found_smith(kind, centre) {
                 return;
             }
         }
@@ -382,7 +383,7 @@ impl Game {
                 Kind::IronMine => of(Kind::CoalMine) > 0 && self.found_mine(kind, centre),
                 Kind::Mine | Kind::CoalMine => self.found_mine(kind, centre),
                 Kind::Smelter => self.found_smelter(),
-                _ => self.found_in_town(kind, centre, (48.0, 120.0)),
+                _ => self.found_smith(kind, centre),
             };
             if founded {
                 return;
@@ -477,18 +478,12 @@ impl Game {
     /// the side toward the woodcutters and mines its goods come from;
     /// the armory goes by the industry; the food trades and barns by the
     /// farms, the houses and each other; any other building among the houses.
-    /// A workshop that works iron (`works_iron`) goes beside the nearest
-    /// smelter instead, built or a site, while there is one (the owner,
-    /// 2026-11-22; before, with the industry, 500 px and more from the
-    /// smelters) - and is no anchor for the rest of the industry.
+    /// The smiths (`works_iron`) have places of their own (`found_smithy`,
+    /// `found_smith`) and are no anchor for the rest of the industry: one
+    /// out by a far store or garrison does not draw the carpenter's after it.
     pub fn found_in_town(&mut self, kind: Kind, centre: (f32, f32), reach: (f32, f32)) -> bool {
         let at = |b: &Building| (b.pose.x, b.pose.y);
         let all = |test: &dyn Fn(Kind) -> bool| -> Vec<(f32, f32)> { self.buildings.iter().flatten().filter(|b| test(b.kind())).map(at).collect() };
-        let smelters = all(&|k| k == Kind::Smelter);
-        if works_iron(kind) && !smelters.is_empty() {
-            let pull = |x: f32, y: f32| -PULL_KIN * smelters.iter().map(|p| ((p.0 - x).powi(2) + (p.1 - y).powi(2)).sqrt()).fold(f32::MAX, f32::min);
-            return self.found_scored(kind, &smelters, reach, &pull);
-        }
         let homes = all(&|k| k.is_home() || k == Kind::TownHall);
         let industry = all(&|k| quarter(k) == Some(Quarter::Industry) && !works_iron(k));
         let from_hall = |p: &(f32, f32)| ((p.0 - centre.0).powi(2) + (p.1 - centre.1).powi(2)).sqrt();
@@ -597,6 +592,69 @@ impl Game {
             n => n as f32 * 100_000.0,
         };
         self.found_scored(Kind::FireBrigade, &bare, (30.0, 90.0), &pull)
+    }
+
+    /// A smithy where its tools are wanted (the owner, 2026-11-23; before,
+    /// beside a smelter, and one for every 150 people): 40-100 px from a
+    /// store that takes tools and iron - its smiths cart iron from the
+    /// nearest store and tools to it, and the haulers carry them on from
+    /// there - where the most places of work that use tools, with no smithy
+    /// within SMITHY_GATHER of them, stand within SMITHY_GATHER. Never
+    /// within SMITHY_SPACING of another smithy, built or a site; and after
+    /// the first only where SMITHY_PLACES such places stand together. False
+    /// if nowhere fits: none is built.
+    pub fn found_smithy(&mut self) -> bool {
+        use super::npc::Cargo;
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let d2 = |p: &(f32, f32), x: f32, y: f32| (p.0 - x).powi(2) + (p.1 - y).powi(2);
+        let takes = |k: Kind| k.store_room(Cargo::Tools as usize) > 0 && k.store_room(Cargo::Iron as usize) > 0;
+        let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && takes(b.kind())).map(at).collect();
+        let smithies: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Smithy).map(at).collect();
+        // The places of work that want tools and have no smithy near.
+        let bare: Vec<((f32, f32), u32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.kind().uses_tools())
+            .map(|b| (at(b), b.jobs() as u32))
+            .filter(|(p, _)| smithies.iter().all(|s| d2(s, p.0, p.1) >= SMITHY_GATHER * SMITHY_GATHER))
+            .collect();
+        let least = if smithies.is_empty() { 0 } else { SMITHY_PLACES };
+        if stores.is_empty() || bare.iter().map(|&(_, places)| places).sum::<u32>() < least {
+            return false;
+        }
+        // (A place of work's worth outweighs any path's wear.)
+        let pull = |x: f32, y: f32| {
+            let places: u32 = bare.iter().filter(|(p, _)| d2(p, x, y) < SMITHY_GATHER * SMITHY_GATHER).map(|&(_, places)| places).sum();
+            if places < least || smithies.iter().any(|s| d2(s, x, y) < SMITHY_SPACING * SMITHY_SPACING) { f32::NEG_INFINITY } else { places as f32 * 100_000.0 }
+        };
+        self.found_scored(Kind::Smithy, &stores, (40.0, 100.0), &pull)
+    }
+
+    /// A weaponsmith or an arrowsmith by those it arms (the owner,
+    /// 2026-11-23; before, beside a smelter): its smiths cart what they
+    /// make to the nearest garrison gathering it. 40-120 px from a
+    /// swordsmen's garrison (a weaponsmith) or an archery range (an
+    /// arrowsmith) with none of its kind within SMITH_NEAR, as near it as
+    /// there is room, on the hall's side rather than the far one; an
+    /// arrowsmith then by a tower, ballista or arrow supply with none within
+    /// SMITH_NEAR_WALL; with each of those served, by any such garrison;
+    /// and with none standing, with the industry (`found_in_town`).
+    pub fn found_smith(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
+        let (users, more): (&[Kind], &[Kind]) = match kind {
+            Kind::Weaponsmith => (&[Kind::Swordsmen], &[]),
+            Kind::Arrowsmith => (&[Kind::Archery], &[Kind::Tower, Kind::Ballista, Kind::ArrowSupply]),
+            _ => return self.found_in_town(kind, centre, (48.0, 120.0)),
+        };
+        let d = |p: &(f32, f32), x: f32, y: f32| ((p.0 - x).powi(2) + (p.1 - y).powi(2)).sqrt();
+        let all = |kinds: &[Kind]| -> Vec<(f32, f32)> { self.buildings.iter().flatten().filter(|b| kinds.contains(&b.kind())).map(|b| (b.pose.x, b.pose.y)).collect() };
+        let smiths = all(&[kind]);
+        let bare = |kinds: &[Kind], near: f32| -> Vec<(f32, f32)> { all(kinds).into_iter().filter(|p| smiths.iter().all(|s| d(s, p.0, p.1) >= near)).collect() };
+        let Some(anchors) = [bare(users, SMITH_NEAR), bare(more, SMITH_NEAR_WALL), all(users)].into_iter().find(|a| !a.is_empty()) else {
+            return self.found_in_town(kind, centre, (48.0, 120.0));
+        };
+        let pull = |x: f32, y: f32| -PULL_KIN * anchors.iter().map(|p| d(p, x, y)).fold(f32::MAX, f32::min) - PULL_TOWN * d(&centre, x, y);
+        self.found_scored(kind, &anchors, (40.0, 120.0), &pull)
     }
 
     /// A smelter by an iron mine: midway to the nearest coal mine on its
@@ -1493,7 +1551,8 @@ fn quarter(kind: Kind) -> Option<Quarter> {
     }
 }
 
-/// The workshops that work iron, put beside a smelter (`found_in_town`).
+/// The smiths: each with a place of its own (`Game::found_smithy`,
+/// `Game::found_smith`), not with the industry.
 fn works_iron(kind: Kind) -> bool {
     matches!(kind, Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith)
 }
