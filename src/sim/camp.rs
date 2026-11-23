@@ -240,12 +240,49 @@ impl Game {
                     }
                 }
                 None => {
-                    if let Some(camp) = self.plan_camp(k) {
+                    if let Some(ci) = self.camp_to_reuse(k) {
+                        self.reuse_camp(k, ci);
+                    } else if let Some(camp) = self.plan_camp(k) {
                         self.war_camps.push(camp);
                     }
                 }
             }
         }
+    }
+
+    /// A camp left behind that company `k` may move into instead of
+    /// pitching a new one (the owner, 2026-11-23): within CAMP_REACH of its
+    /// post, not rotted away, with tents enough for it - the nearest.
+    fn camp_to_reuse(&self, k: usize) -> Option<usize> {
+        let c = &self.companies[k];
+        let n = c.members.len();
+        let d = |ci: usize| (self.war_camps[ci].centre.0 - c.post.0).hypot(self.war_camps[ci].centre.1 - c.post.1);
+        (0..self.war_camps.len())
+            .filter(|&ci| {
+                let camp = &self.war_camps[ci];
+                let tents = camp.pieces.iter().filter(|p| p.pose.kind == Kind::Tent).count();
+                camp.company == NO_COMPANY && camp.rot < 1.0 && d(ci) <= CAMP_REACH && tents * TENT_SLEEPS + watch_of(n) >= n
+            })
+            .min_by(|&a, &b| d(a).total_cmp(&d(b)))
+    }
+
+    /// Company `k` moves into camp `ci`, left behind: its tents and fires to
+    /// be pitched again where they stood, what still stands of it (the
+    /// kitchen tent, wood pile, pens, and what they hold) its own again, its
+    /// fence and watchtowers as they were.
+    fn reuse_camp(&mut self, k: usize, ci: usize) {
+        let id = self.companies[k].id;
+        let camp = &mut self.war_camps[ci];
+        (camp.company, camp.left, camp.striking, camp.rot, camp.lit) = (id, u32::MAX, false, 0.0, u32::MAX);
+        for p in camp.pieces.iter_mut().filter(|p| p.built.is_none()) {
+            p.done = false;
+        }
+        for b in self.war_camps[ci].pieces.clone().iter().filter_map(|p| p.built) {
+            if let Some(b) = self.buildings[b as usize].as_mut() {
+                b.policy = [Flow::Auto; GOODS];
+            }
+        }
+        self.layout.0 = usize::MAX;
     }
 
     /// A camp for company `k`: within CAMP_REACH behind its line (on a wall,
@@ -562,15 +599,27 @@ impl Game {
                 // Its fence, watchtowers and clutter rot away over CAMP_ROT_DAYS.
                 let k = &mut self.war_camps[ci];
                 k.rot = (k.rot + 100.0 / (CAMP_ROT_DAYS * DAY_TICKS) as f32).min(1.0);
+                // Kept for a company to move into for CAMP_ROT_DAYS, what is
+                // in it with it (the owner, 2026-11-23) - but carried off to
+                // another camp while one is pitched, and to the stores once
+                // it has rotted; then taken down when empty (what no store
+                // has room for lost CAMP_LEFT_DAYS on).
+                let left = self.war_camps[ci].left;
+                let rotted = self.clock.day() >= left.saturating_add(CAMP_ROT_DAYS);
+                let other = self.war_camps.iter().any(|k| k.company != NO_COMPANY && k.built(Kind::FieldCamp).next().is_some());
+                let moving = rotted || other;
+                let late = self.clock.day() >= left.saturating_add(CAMP_ROT_DAYS + CAMP_LEFT_DAYS);
+                let flow = if moving { Flow::Empty } else { Flow::Keep };
                 for p in 0..self.war_camps[ci].pieces.len() {
                     let pc = self.war_camps[ci].pieces[p];
                     let Some(b) = pc.built else { continue };
-                    // (What no store has room for is lost after CAMP_LEFT_DAYS.)
                     let empty = self.buildings[b as usize].as_ref().is_none_or(|b| b.goods.iter().all(|&g| g == 0));
-                    let late = self.clock.day() >= self.war_camps[ci].left.saturating_add(CAMP_LEFT_DAYS);
-                    if matches!(pc.pose.kind, Kind::Tent | Kind::CampFire) || empty || late {
+                    if matches!(pc.pose.kind, Kind::Tent | Kind::CampFire) || (empty && moving) || late {
                         let _ = self.bulldoze(pc.pose.x, pc.pose.y);
                         self.war_camps[ci].pieces[p].built = None;
+                    } else if let Some(b) = self.buildings[b as usize].as_mut().filter(|b| b.policy[0] != flow) {
+                        b.policy = [flow; GOODS];
+                        self.layout.0 = usize::MAX;
                     }
                 }
                 continue;
@@ -611,19 +660,23 @@ impl Game {
                 }
             }
         }
-        self.war_camps.retain(|c| c.company != NO_COMPANY || c.pieces.iter().any(|p| p.built.is_some()) || c.rot < 1.0 && (c.fence || c.clutter > 0));
+        // (A camp left behind is remembered till it has rotted, for a
+        // company to move into.)
+        self.war_camps.retain(|c| c.company != NO_COMPANY || c.pieces.iter().any(|p| p.built.is_some()) || c.rot < 1.0);
     }
 
-    /// The company leaves camp `ci`: its kitchen tent and wood pile are to
-    /// be emptied by the haulers.
+    /// The company leaves camp `ci`: its kitchen tent and wood pile keep
+    /// what they hold, for a company to move into (`keep_camps` says when
+    /// they are emptied).
     pub(super) fn leave_camp(&mut self, ci: usize) {
         self.war_camps[ci].company = NO_COMPANY;
         self.war_camps[ci].left = self.clock.day();
         for p in self.war_camps[ci].pieces.clone() {
             if let Some(b) = p.built.and_then(|b| self.buildings[b as usize].as_mut()) {
-                b.policy = [Flow::Empty; GOODS];
+                b.policy = [Flow::Keep; GOODS];
             }
         }
+        self.layout.0 = usize::MAX;
     }
 
     /// Company `k` wants to move off its post: with tents of its camp still
