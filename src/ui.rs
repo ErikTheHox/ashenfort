@@ -4486,6 +4486,25 @@ mod tests {
         assert!(site_card.rows.iter().any(|r| matches!(r, card::Row::Pips(..))) && site_card.rows.iter().any(|r| matches!(r, card::Row::Built(0))), "builders and how far built");
     }
 
+    /// The town plan's groups are icons with their names in tips, and so are
+    /// the build area's zones.
+    #[test]
+    fn the_town_plan_names_its_icons_in_tips() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(hall);
+        let tips = |s: &Session| {
+            let p = s.plan_panel(480, 270).expect("the town plan");
+            (p.x..p.x + p.w).flat_map(|mx| (p.y..p.y + p.h).map(move |my| (mx, my))).filter_map(|(mx, my)| p.tip_at(mx, my)).collect::<Vec<String>>()
+        };
+        assert!(tips(&s).iter().any(|t| t.starts_with("FOOD - ")), "food by its icon");
+        s.plan_zones = true;
+        assert!(tips(&s).iter().any(|t| t.starts_with("HOMES - ")), "homes by the build menu's tab");
+    }
+
     /// The statistics are a line a good: its tip names it, with what is in
     /// store and what was made.
     #[test]

@@ -75,6 +75,8 @@ enum Look {
     Small(Cargo),
     /// A top bar picture with a figure beside it.
     Pic(art::Pic),
+    /// A build menu tab's picture (by its place) with a figure beside it.
+    Tab(usize),
     /// A ruled line across the panel.
     Rule,
     /// A slider: a groove filled to the share (percent), a knob at its end;
@@ -256,6 +258,10 @@ impl ArmyPanel {
                 }
                 Look::Pic(pic) => {
                     art::pic(frame, pic, x, y);
+                    text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
+                }
+                Look::Tab(i) => {
+                    art::tab_icon_sized(frame, i, x, y, art::TOP_ICON);
                     text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
                 }
                 Look::Rule => {
@@ -562,17 +568,30 @@ impl Session {
     fn zone_rows(&self, p: &mut ArmyPanel, y: &mut i32, planner: u16) {
         let Some(b) = self.game.buildings.get(planner as usize).and_then(|b| b.as_ref()) else { return };
         let inner = p.inner();
-        let label_w = text_width("WORKSHOPS 100%") + CHAR_W;
-        let names = std::iter::once("BUILD AREA").chain(ZONE_NAMES);
-        for (k, name) in names.enumerate() {
+        let label_w = text_width("BUILD AREA 100%") + CHAR_W;
+        // (The zones by the build menu's tabs - homes, food, industry,
+        // storage - their names in tips: since 2026-11-23.)
+        const TABS: [usize; 4] = [0, 1, 3, 4];
+        for k in 0..=ZONE_NAMES.len() {
             let percent = b.zone[k];
-            p.put(PANEL_PAD, *y, label_w, LINE, format!("{name} {percent}%"), INK, None, Look::Text);
+            if k == 0 {
+                p.put(PANEL_PAD, *y, label_w, LINE, format!("BUILD AREA {percent}%"), INK, None, Look::Text);
+            } else {
+                p.figure(PANEL_PAD, *y, format!("{percent}%"), INK, Look::Tab(TABS[k - 1]), format!("{} - {percent}% OF ALL THAT GOES HERE", ZONE_NAMES[k - 1]));
+            }
             p.put(PANEL_PAD + label_w, *y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Zone(planner, k as u8, percent)), Look::Slider(percent));
             *y += LINE + 1;
             if k == 0 {
                 let reach = b.plan_reach() as u32;
-                p.line(y, if reach == 0 { "THE VILLAGERS BUILD NOTHING HERE".to_string() } else { format!("VILLAGERS BUILD INSIDE THE RING, {reach} PX OUT") }, DIM);
-                p.line(y, "HOW MUCH OF EACH GOES HERE".to_string(), DIM);
+                let (line, tip) = if reach == 0 {
+                    ("NOTHING BUILT HERE".to_string(), "THE VILLAGERS BUILD NOTHING HERE".to_string())
+                } else {
+                    (format!("RING {reach} PX OUT"), format!("VILLAGERS BUILD INSIDE THE RING, {reach} PX OUT\nBELOW: HOW MUCH OF EACH GOES HERE"))
+                };
+                p.line(y, line, DIM);
+                if let Some(q) = p.pieces.last_mut() {
+                    q.tip = Some(tip);
+                }
             }
         }
     }

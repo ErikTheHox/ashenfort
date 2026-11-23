@@ -9,7 +9,9 @@ priority, goods as icons; the star moved left of the title, clear of the close X
 rank star); phase 3 (the town screen as a card: icon marks, the work bar); phase 4 (the war panel's figures
 as marks with tips; the garrison and company panels were already short, with goods icons, and
 are left as they are); phase 5 (trade goods as icons with tips, the deal's account in one line;
-statistics as a tally line a good with seven day bars).
+statistics as a tally line a good with seven day bars); phase 6 (the town plan's groups as goods
+icons, its figures with tips, the zones by the build menu's tabs). All phases are built; help
+(F1) keeps its words, as planned.
 
 ## Survey (the `ui` scenario, `main` at e222a7f)
 
