@@ -8,6 +8,7 @@
 //! with them; pointing at one shows only the name, its main figure and a
 //! problem.
 
+use super::status::Trouble;
 use super::*;
 
 /// One good on a card: its icon, how much is here and the room for it (0:
@@ -48,9 +49,16 @@ pub(super) enum Row {
     /// A button across the card, lit if it can be pressed (`button_at`): a
     /// mine's upgrade.
     Button(String, bool),
-    /// A switch across the card, gold while on (`toggle_at`): a
-    /// workplace's priority.
-    Toggle(String, bool),
+    /// A workplace's troubles as the status overlay's signs, each with the
+    /// line it stands for (its hover tip): on fire, nobody at work, full,
+    /// out of or short of a good.
+    Signs(Vec<(Trouble, String)>),
+    /// What it made a day over the last seven days, oldest first, as bars
+    /// (yesterday's lit), and over the past year.
+    Days { cargo: Cargo, days: [u32; 7], year: u32 },
+    /// Marks with a figure each, and the words for their tips: how many
+    /// the town plan wants here, the most the player allows.
+    Marks(Vec<(Mark, String, [u8; 3], String)>),
     /// A carpenter's, weaponsmith's or arrowsmith's order for one good
     /// (`order_at`): its icon and name
     /// (clicked: made here or not, as the town wants), how many the stores
@@ -58,6 +66,28 @@ pub(super) enum Row {
     /// clicked: typed in; `typing`: the digits so far).
     Order { cargo: Cargo, have: u32, ordered: u16, off: bool, typing: Option<String> },
 }
+
+/// A small mark drawn in code before a figure (`Row::Marks`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Mark {
+    /// The town plan's target: a ringed dot.
+    Plan,
+    /// A limit the player set: a padlock.
+    Allow,
+}
+
+/// The marks' pictures, seven pixels high.
+const PLAN_MARK: [&str; 7] = ["..###..", ".#...#.", "#..#..#", "#.###.#", "#..#..#", ".#...#.", "..###.."];
+const ALLOW_MARK: [&str; 7] = [".###.", "#...#", "#...#", "#####", "##.##", "##.##", "#####"];
+/// A person, for the workers' pips: filled at work, dim for a free place.
+const PERSON: [&str; 5] = [".#.", "###", ".#.", ".#.", "#.#"];
+/// The most pips drawn; more, and the figure says it alone.
+const PIPS_MOST: u8 = 10;
+/// A sign's plate, and a day's bar on a `Days` row.
+const SIGN_W: i32 = art::SIGN_ICON + 4;
+const SIGN_GAP: i32 = 3;
+const DAY_W: i32 = 5;
+const DAYS_H: i32 = art::ICON + 2;
 
 /// Where a click on an order row (`Row::Order`) falls.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -100,6 +130,18 @@ pub(super) fn staffed(kind: Kind) -> bool {
     kind.jobs() > 0 && !matches!(kind, Kind::Logistics | Kind::TownHall | Kind::Market)
 }
 
+/// How wide the workers' pips are for `most` places (none past PIPS_MOST).
+fn pips_w(most: u8) -> i32 {
+    if most > PIPS_MOST { 0 } else { most as i32 * 4 }
+}
+
+fn mark_w(m: Mark) -> i32 {
+    match m {
+        Mark::Plan => PLAN_MARK[0].len() as i32,
+        Mark::Allow => ALLOW_MARK[0].len() as i32,
+    }
+}
+
 /// A stepper's square buttons and the room its figure takes between them.
 const STEP: i32 = LINE + 1;
 fn stepper_figure_w() -> i32 {
@@ -111,8 +153,11 @@ impl Row {
         match self {
             Row::Rule => 5,
             Row::Recipe { .. } => RECIPE_H,
-            Row::Bar(..) | Row::Workers { .. } | Row::Button(..) | Row::Toggle(..) => LINE + 3,
+            Row::Bar(..) | Row::Workers { .. } | Row::Button(..) => LINE + 3,
             Row::Order { .. } => ORDER_H,
+            Row::Signs(_) => SIGN_W + 3,
+            Row::Days { .. } => DAYS_H,
+            Row::Marks(_) => LINE + 1,
             _ => LINE,
         }
     }
@@ -124,8 +169,11 @@ impl Row {
             Row::Rule => 0,
             Row::Recipe { .. } => 2 * (art::ICON + 2 + 3 * CHAR_W) + 2 * 3 * CHAR_W + 5 * CHAR_W + RECIPE_H + 4,
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
-            Row::Workers { .. } => text_width("WORKERS") + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
-            Row::Button(t, _) | Row::Toggle(t, _) => text_width(t) + 4 * CHAR_W,
+            Row::Workers { most, .. } => pips_w(*most).max(text_width("WORKERS")) + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
+            Row::Button(t, _) => text_width(t) + 4 * CHAR_W,
+            Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
+            Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
+            Row::Marks(v) => v.iter().map(|(m, f, ..)| mark_w(*m) + 2 + text_width(f) + 2 * CHAR_W).sum(),
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
     }
@@ -144,16 +192,11 @@ pub(super) struct Card {
     /// Where the goods fall into groups, each under its name: the first
     /// cell's index and the name (none: one grid).
     pub groups: Vec<(usize, &'static str)>,
-    /// The goods as a list, a line each - icon, name, how much, and what
-    /// is made a day - not a grid (a workplace's, owner 2026-11-21).
-    pub list: bool,
 }
 
 /// A cell's size: the icon, its figure beside it, a fill bar under that.
 const CELL_W: i32 = art::ICON + 2 + 4 * CHAR_W + 3;
 const CELL_H: i32 = art::ICON + 3;
-/// A list line's height: the icon and a pixel.
-const LINE_H: i32 = art::ICON + 1;
 /// A recipe row's height: room for its ring.
 const RECIPE_H: i32 = 26;
 
@@ -186,7 +229,14 @@ impl Card {
     /// figure (workers, people, how far built) and any problem.
     fn glance(mut self) -> Card {
         let first = self.rows.iter().position(|r| matches!(r, Row::Pair(..)));
-        let rows = std::mem::take(&mut self.rows);
+        // (Signs in words: a pointed-at card has no tips.)
+        let rows: Vec<Row> = std::mem::take(&mut self.rows)
+            .into_iter()
+            .flat_map(|r| match r {
+                Row::Signs(v) => v.into_iter().map(|(_, line)| Row::Line(line, WARN)).collect(),
+                r => vec![r],
+            })
+            .collect();
         self.rows = rows.into_iter().enumerate().filter(|(k, r)| Some(*k) == first || matches!(r, Row::Line(_, c) if *c == WARN)).map(|(_, r)| r).collect();
         self.cells.clear();
         self
@@ -196,8 +246,8 @@ impl Card {
     /// does, and how tall the goods are in all: one grid, or a grid a group
     /// under its name.
     fn cell_spots(&self) -> (Vec<(i32, i32)>, Vec<(i32, &'static str)>, i32) {
-        let per = if self.list { 1 } else { self.per_row.max(1) };
-        let cell_h = if self.list { LINE_H } else { CELL_H };
+        let per = self.per_row.max(1);
+        let cell_h = CELL_H;
         let mut spots = Vec::with_capacity(self.cells.len());
         let mut heads = Vec::new();
         if self.groups.is_empty() {
@@ -224,14 +274,15 @@ impl Card {
         // (The title centred, with room for the star either side.)
         let star = if self.star.is_some() { 2 * (STAR.len() as i32 + CHAR_W) } else { 0 };
         let text = std::iter::once(text_width(&self.title) + star).chain(self.rows.iter().map(Row::width)).max().unwrap_or(0);
-        let grid = if self.list { self.cells.iter().map(list_width).max().unwrap_or(0) } else { self.per_row.min(self.cells.len()) as i32 * CELL_W };
+        let grid = self.per_row.min(self.cells.len()) as i32 * CELL_W;
         let w = text.max(grid).max(if self.pinned { 22 * CHAR_W } else { 0 });
         (w + 2 * self.pad(), self.cells_top() + self.cell_spots().2 + 2 * self.pad() - 3)
     }
 
-    /// Where the star is drawn, for a card drawn at (x, y): its top left.
+    /// Where the star is drawn, for a card drawn at (x, y): its top left -
+    /// left of the title, clear of the close X at the right.
     fn star_spot(&self, x: i32, y: i32) -> (i32, i32) {
-        (x + self.size().0 - self.pad() - STAR.len() as i32, y + self.pad())
+        (x + self.pad(), y + self.pad())
     }
 
     /// Is (mx, my) on the star (with a pixel or two round it), for a card drawn at (x, y)?
@@ -257,12 +308,6 @@ impl Card {
     pub fn button_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
         let Some((ry, Row::Button(_, on))) = self.row_top(y, |r| matches!(r, Row::Button(..))) else { return false };
         *on && (ry..ry + LINE + 1).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
-    }
-
-    /// Is (mx, my) on its switch, for a card drawn at (x, y)?
-    pub fn toggle_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
-        let Some((ry, _)) = self.row_top(y, |r| matches!(r, Row::Toggle(..))) else { return false };
-        (ry..ry + LINE + 1).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
     }
 
     /// The workers' - (-1) or + (1) at (mx, my), for a card drawn at (x, y).
@@ -313,7 +358,7 @@ impl Card {
     pub fn cell_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<&Cell> {
         let (cx, cy) = (mx - x - self.pad(), my - y - self.pad() - self.cells_top());
         let spots = self.cell_spots().0;
-        let (w, h) = if self.list { (self.size().0 - 2 * self.pad(), LINE_H) } else { (CELL_W, CELL_H) };
+        let (w, h) = (CELL_W, CELL_H);
         spots.iter().position(|&(sx, sy)| (sx..sx + w).contains(&cx) && (sy..sy + h).contains(&cy)).and_then(|k| self.cells.get(k))
     }
 }
@@ -375,8 +420,14 @@ impl Session {
         } else {
             self.work_card(b, i, pinned)
         };
-        // A pinned site has a star to click: starred, it is built before the rest.
-        let star = (!b.built && pinned).then(|| self.game.starred.contains(&i));
+        // A pinned site has a star to click: starred, it is built before the
+        // rest; a pinned workplace the same star for its priority - first,
+        // always full (2026-11-23, in place of a switch across the card).
+        let star = if !b.built {
+            pinned.then(|| self.game.starred.contains(&i))
+        } else {
+            (pinned && b.jobs() > 0 && staffed(kind) && !kind.is_store() && !kind.is_home()).then_some(b.first)
+        };
         let card = Card { pinned, star, ..card };
         Some(if pinned { card } else { card.glance() })
     }
@@ -441,7 +492,7 @@ impl Session {
         }
         // (A garrison's pinned card leaves room at the left for its panel.)
         let per_row = if !pinned { 5 } else if crate::sim::war::is_garrison(b.kind()) { 4 } else { 6 };
-        Card { title: self.card_title(b, i), rows, cells, per_row, pinned, star: None, groups, list: false }
+        Card { title: self.card_title(b, i), rows, cells, per_row, pinned, star: None, groups }
     }
 
     /// A logistics center's own rows: its haulers like any workplace's
@@ -546,7 +597,7 @@ impl Session {
         rows.push(Row::Rule);
         let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false, per_day: None }).collect();
         cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false, per_day: None });
-        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new(), list: false }
+        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() }
     }
 
     /// A building site: who is building it, how far along, and its wood and
@@ -585,7 +636,7 @@ impl Session {
         if !cells.is_empty() {
             rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
         }
-        Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, groups: Vec::new(), list: false }
+        Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, groups: Vec::new() }
     }
 
     /// Any other building at work: its workers, what it made this year, a
@@ -599,9 +650,8 @@ impl Session {
         let places = b.jobs();
         if places > 0 && pinned && staffed(kind) {
             // The most allowed here, set with - and + (as the plan wants: all).
+            // (Put first, or in the work order: the card's star, `Command::Prioritise`.)
             rows.push(Row::Workers { have: b.workers, most: b.staff.unwrap_or(places), set: b.staff.is_some() });
-            // Put first, or in the work order (`Command::Prioritise`).
-            rows.push(Row::Toggle(if b.first { "PRIORITY: FIRST, ALWAYS FULL" } else { "PRIORITY: OFF" }.to_string(), b.first));
         } else if places > 0 {
             rows.push(Row::Pair("WORKERS".to_string(), format!("{}/{}", b.workers, b.staff.unwrap_or(places)), INK));
             if b.first {
@@ -627,27 +677,30 @@ impl Session {
             rows.push(Row::Pair(name.to_string(), format!("{have}/{most}"), INK));
         }
         let output = crate::sim::npc::output_of(b);
-        // What it made yesterday, and over the past year (`made_days`).
+        // What it made a day over the last week, yesterday's lit, and over
+        // the past year (`made_days`), as a chart.
+        let week = |per_day: &[u32; crate::config::YEAR_DAYS as usize]| {
+            let today = g.clock.day() + crate::config::YEAR_DAYS;
+            std::array::from_fn(|k| per_day[((today - 7 + k as u32) % crate::config::YEAR_DAYS) as usize])
+        };
         if let Some(c) = output {
-            let yesterday = (g.clock.day() + crate::config::YEAR_DAYS - 1) % crate::config::YEAR_DAYS;
-            stats.push(Row::Pair(format!("{} YESTERDAY", c.name()), b.made_days[yesterday as usize].to_string(), INK));
-            stats.push(Row::Pair(format!("{} PAST YEAR", c.name()), b.made_days.iter().sum::<u32>().to_string(), INK));
+            stats.push(Row::Days { cargo: c, days: week(&b.made_days), year: b.made_days.iter().sum() });
         }
-        // A farm's wood from clearing its land, as a good it makes: what it
-        // felled yesterday and over the past year, while it has felled any.
-        let yesterday = ((g.clock.day() + crate::config::YEAR_DAYS - 1) % crate::config::YEAR_DAYS) as usize;
+        // A farm's wood from clearing its land, as a good it makes, while it
+        // has felled any.
         let cleared = b.cleared_days.iter().sum::<u32>() + b.cleared_today;
         if kind == Kind::Farm && cleared > 0 {
-            stats.push(Row::Pair("WOOD YESTERDAY".to_string(), b.cleared_days[yesterday].to_string(), INK));
-            stats.push(Row::Pair("WOOD PAST YEAR".to_string(), b.cleared_days.iter().sum::<u32>().to_string(), INK));
+            stats.push(Row::Days { cargo: Cargo::Wood, days: week(&b.cleared_days), year: b.cleared_days.iter().sum() });
         }
         // What it makes: in > time > out, and the batch at hand as a ring.
         if let Some(((from, to, need, gives, ticks), progress)) = g.batch(i) {
             rows.push(Row::Recipe { from: (need > 0).then_some((from, need as u32)), secs: (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC, to: (to, gives as u32), progress });
         }
-        let mut problems = Vec::new();
+        // Its troubles, each as the status overlay's sign where there is
+        // one (a good's icon for what it is short of), else in words.
+        let mut problems: Vec<(Option<Trouble>, String)> = Vec::new();
         if b.burning > 0 {
-            problems.push("ON FIRE".to_string());
+            problems.push((Some(Trouble::Sign(art::Sign::Fire)), "ON FIRE".to_string()));
         }
         let mut cells = Vec::new();
         let made_room = (MINE_SLOTS * SLOT_UNITS) as u32;
@@ -657,7 +710,7 @@ impl Session {
             if need > 0 {
                 cells.push(cell(from, b.input as u32, 0));
                 if b.input < need && b.workers > 0 {
-                    problems.push(format!("SHORT OF {}", from.name()));
+                    problems.push((Some(Trouble::Short(from)), format!("SHORT OF {}", from.name())));
                 }
             }
             cells.push(cell(to, b.made() as u32, made_room));
@@ -682,13 +735,13 @@ impl Session {
             cells.push(cell(Cargo::Wood, b.felled as u32, 0));
         }
         if cells.iter().any(|c| c.room > 0 && c.have >= c.room) {
-            problems.push("FULL - WAITING FOR CARRIERS".to_string());
+            problems.push((Some(Trouble::Sign(art::Sign::Full)), "FULL - WAITING FOR CARRIERS".to_string()));
         }
         // The supply it keeps on hand, carried to it.
         for (c, keep) in crate::sim::haul::supplies(b) {
             let have = b.goods[c as usize];
             if have == 0 && self.game.warns_out_of(c) {
-                problems.push(format!("OUT OF {}", c.name()));
+                problems.push((Some(Trouble::Short(c)), format!("OUT OF {}", c.name())));
             }
             match cells.iter_mut().find(|cell| cell.cargo == c) {
                 Some(cell) => cell.have += have,
@@ -697,7 +750,7 @@ impl Session {
         }
         // Pigs' feed: any food but meat, all kinds together.
         if crate::sim::haul::pig_feed(b) > 0 && crate::sim::npc::PIG_FEED.iter().all(|&c| b.goods[c as usize] == 0) {
-            problems.push("OUT OF PIG FEED".to_string());
+            problems.push((Some(Trouble::Short(Cargo::Food)), "OUT OF PIG FEED".to_string()));
         }
         // A market's stalls.
         if kind == Kind::Market {
@@ -706,21 +759,25 @@ impl Session {
         if places > 0 && b.workers == 0 && b.wanted == 0 {
             rows.push(Row::Line("NOT NEEDED NOW".to_string(), DIM));
         } else if places > 0 && b.workers == 0 {
-            problems.push("NOBODY WORKS HERE".to_string());
+            problems.push((Some(Trouble::Sign(art::Sign::NoWorkers)), "NOBODY WORKS HERE".to_string()));
         }
         if b.horses > 0 && !b.horsed {
-            problems.push("HORSES NOT FED".to_string());
+            problems.push((Some(Trouble::Short(Cargo::Hay)), "HORSES NOT FED".to_string()));
         }
         // Workers there with nothing to do: why (`sim::why`).
         if b.workers > 0
             && let Some(w @ (crate::sim::why::Why::Idle | crate::sim::why::Why::NotWanted)) = g.why(i)
         {
-            problems.push(w.line());
+            problems.push((None, w.line()));
         }
-        rows.extend(problems.into_iter().map(|p| Row::Line(p, WARN)));
+        let signs: Vec<(Trouble, String)> = problems.iter().filter_map(|(t, line)| t.map(|t| (t, line.clone()))).collect();
+        if !signs.is_empty() {
+            rows.push(Row::Signs(signs));
+        }
+        rows.extend(problems.into_iter().filter(|(t, _)| t.is_none()).map(|(_, line)| Row::Line(line, WARN)));
         if !pinned {
             // Pointed at: the glance (`Card::glance`) takes what it needs.
-            return Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new(), list: false };
+            return Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() };
         }
         // Pinned: one page under headings (owner, 2026-11-21): work -
         // workers, the recipe, problems; statistics - what it made, and how
@@ -737,10 +794,11 @@ impl Session {
         out.extend(rows);
         if places > 0 {
             let plan = if b.wanted == u8::MAX { places } else { b.wanted.min(places) };
-            stats.push(Row::Pair("THE TOWN PLAN WANTS".to_string(), format!("{plan}/{places}"), INK));
+            let mut marks = vec![(Mark::Plan, format!("{plan}/{places}"), INK, format!("THE TOWN PLAN WANTS {plan} OF ITS {places} PLACES FILLED"))];
             if let Some(m) = b.staff {
-                stats.push(Row::Pair("YOU ALLOW".to_string(), m.to_string(), GOLD));
+                marks.push((Mark::Allow, m.to_string(), GOLD, format!("YOU ALLOW AT MOST {m} TO WORK HERE")));
             }
+            stats.push(Row::Marks(marks));
         }
         if !stats.is_empty() {
             out.push(Row::Rule);
@@ -781,7 +839,7 @@ impl Session {
         if !cells.is_empty() {
             out.push(Row::Rule);
         }
-        Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups, list: true }
+        Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups }
     }
 
     /// Where the pinned card is drawn: at the right, under the top bar.
@@ -881,13 +939,55 @@ impl Session {
                     art::button_box(frame, px, py, inner, LINE + 1, if *on { art::Tone::Lit } else { art::Tone::Disabled });
                     text(frame, px + (inner - text_width(label)) / 2, py + 2, label, if *on { BRIGHT } else { DIM });
                 }
-                Row::Toggle(label, on) => {
-                    art::button_box(frame, px, py, inner, LINE + 1, if *on { art::Tone::Lit } else { art::Tone::Plain });
-                    text(frame, px + (inner - text_width(label)) / 2, py + 2, label, if *on { BRIGHT } else { INK });
+                Row::Signs(signs) => {
+                    // As the status overlay's: a plate, red-rimmed for fire.
+                    for (k, (t, _)) in signs.iter().enumerate() {
+                        let sx = px + k as i32 * (SIGN_W + SIGN_GAP);
+                        let rim = if *t == Trouble::Sign(art::Sign::Fire) { art::pal::DANGER } else { art::pal::WARNING };
+                        art::sign_plate(frame, sx, py + 1, SIGN_W, rim);
+                        match *t {
+                            Trouble::Sign(sign) => art::sign(frame, sign, sx + 2, py + 3),
+                            Trouble::Short(c) => art::goods_sign(frame, c as usize, sx + 2, py + 3),
+                        }
+                    }
+                }
+                Row::Days { cargo, days, year } => {
+                    // The good, a bar a day (yesterday's gold), the year's figure.
+                    art::goods_icon(frame, *cargo as usize, px, py + 1);
+                    let (bx, base) = (px + art::ICON + 4, py + DAYS_H - 2);
+                    let most = days.iter().copied().max().unwrap_or(0).max(1);
+                    let tall = DAYS_H - 4;
+                    for (k, &n) in days.iter().enumerate() {
+                        let x = bx + k as i32 * DAY_W;
+                        frame.rect(x, base - tall, DAY_W - 1, tall, BAR_BACK);
+                        let h = if n == 0 { 0 } else { (n as i32 * tall / most as i32).max(1) };
+                        frame.rect(x, base - h, DAY_W - 1, h, if k == 6 { GOLD } else { art::pal::WOOD_LIGHT });
+                    }
+                    let f = year.to_string();
+                    text(frame, px + inner - text_width(&f), py + (DAYS_H - CHAR_H) / 2, &f, INK);
+                }
+                Row::Marks(marks) => {
+                    let mut x = px;
+                    for (m, figure, colour, _) in marks {
+                        let glyph: &[&str] = match m {
+                            Mark::Plan => &PLAN_MARK,
+                            Mark::Allow => &ALLOW_MARK,
+                        };
+                        art::glyph(frame, glyph, x, py, *colour);
+                        x += mark_w(*m) + 2;
+                        text(frame, x, py, figure, *colour);
+                        x += text_width(figure) + 2 * CHAR_W;
+                    }
                 }
                 Row::Workers { have, most, set } => {
-                    // WORKERS at the left; - have/most + at the right (`step_at`).
-                    text(frame, px, py + 2, "WORKERS", DIM);
+                    // A person a place at the left (filled at work), or
+                    // WORKERS past PIPS_MOST; - have/most + at the right (`step_at`).
+                    if *most > PIPS_MOST {
+                        text(frame, px, py + 2, "WORKERS", DIM);
+                    }
+                    for k in 0..(*most).min(PIPS_MOST) {
+                        art::glyph(frame, &PERSON, px + k as i32 * 4, py + 2, if k < *have { BRIGHT } else { RULE });
+                    }
                     let right = px + inner;
                     let (plus, minus) = (right - STEP, right - 2 * STEP - stepper_figure_w() - 6);
                     for (bx, glyph) in [(minus, &art::MINUS[..]), (plus, &art::PLUS[..])] {
@@ -934,30 +1034,6 @@ impl Session {
         }
         for (k, cell) in card.cells.iter().enumerate() {
             let (cx, cy) = (px + spots[k].0, py + spots[k].1);
-            if card.list {
-                // A line: icon, name, how much (red near full), what a day.
-                if over == Some(cell.cargo) {
-                    frame.rect_blend(cx - 1, cy - 1, inner + 2, LINE_H, art::pal::TRIM, 50);
-                }
-                art::goods_icon(frame, cell.cargo as usize, cx, cy);
-                let ty = cy + (art::ICON - CHAR_H) / 2;
-                let off = cell.off == Some(true);
-                text(frame, cx + art::ICON + 3, ty, cell.cargo.name(), if off { DIM } else { INK });
-                let (figure, day) = list_texts(cell);
-                let right = px + inner;
-                text(frame, right - text_width(&day), ty, &day, GOLD);
-                let near_full = cell.room > 0 && cell.have * 10 >= cell.room * 9;
-                let colour = if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
-                text(frame, right - list_day_w() - text_width(&figure), ty, &figure, colour);
-                if off {
-                    frame.rect_blend(cx, cy, art::ICON, art::ICON, art::pal::EDGE, 150);
-                    for k in 0..art::ICON {
-                        frame.put(cx + k, cy + k, art::pal::DANGER);
-                        frame.put(cx + art::ICON - 1 - k, cy + k, art::pal::DANGER);
-                    }
-                }
-                continue;
-            }
             if over == Some(cell.cargo) {
                 frame.rect_blend(cx - 1, cy - 1, CELL_W - 1, CELL_H - 1, art::pal::TRIM, 50);
             }
@@ -966,7 +1042,11 @@ impl Session {
             let colour = if cell.of { INK } else if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
             let figure = if cell.of { format!("{}/{}", cell.have, cell.room) } else { cell.have.to_string() };
             text(frame, cx + art::ICON + 2, cy + 1, &figure, colour);
-            if cell.room > 0 && !cell.of {
+            if let Some(day) = cell.per_day.filter(|_| cell.off != Some(true)) {
+                // (What it makes: the rate a day, in gold, under its figure.)
+                let r = if day >= 10.0 { format!("+{}", day.round() as u32) } else { format!("+{day:.1}") };
+                text(frame, cx + art::ICON + 2, cy + LINE + 1, &r, if day > 0.0 { GOLD } else { DIM });
+            } else if cell.room > 0 && !cell.of {
                 let bw = CELL_W - art::ICON - 6;
                 let (bx, by) = (cx + art::ICON + 2, cy + LINE);
                 frame.rect(bx, by, bw, 3, BAR_BACK);
@@ -1006,11 +1086,22 @@ impl Session {
             };
             return Some(vec![line]);
         }
+        if card.star_at(x, y, mx, my) {
+            let on = card.star == Some(true);
+            let built = self.pinned.and_then(|p| self.game.buildings[p as usize].as_ref()).is_some_and(|b| b.built);
+            return Some(vec![match (built, on) {
+                (true, true) => "PRIORITY: FIRST, ALWAYS FULL - CLICK TO TAKE IT OFF",
+                (true, false) => "PRIORITY OFF - CLICK: FIRST, ALWAYS FULL",
+                (false, true) => "BUILT FIRST - CLICK TO TAKE IT OFF",
+                (false, false) => "CLICK: BUILD IT BEFORE THE REST",
+            }
+            .to_string()]);
+        }
         let inside = (x + card.pad()..x + card.size().0 - card.pad()).contains(&mx);
         let mut ry = y + card.pad() + LINE + 5;
         for row in &card.rows {
             if inside && (ry..ry + row.height()).contains(&my) {
-                return row.tip();
+                return row.tip(mx - x - card.pad());
             }
             ry += row.height();
         }
@@ -1019,9 +1110,22 @@ impl Session {
 }
 
 impl Row {
-    /// The words for a row drawn as a picture, shown on hover.
-    fn tip(&self) -> Option<Vec<String>> {
+    /// The words for a row drawn as a picture, shown on hover; `rx` is
+    /// the mouse's x from the row's left.
+    fn tip(&self, rx: i32) -> Option<Vec<String>> {
         match self {
+            Row::Signs(signs) => signs.get((rx / (SIGN_W + SIGN_GAP)).max(0) as usize).map(|(_, line)| vec![line.clone()]),
+            Row::Days { cargo, days, year } => Some(vec![
+                format!("{} MADE A DAY, THE LAST 7 DAYS: {}", cargo.name(), days.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")),
+                format!("YESTERDAY {} - THE PAST YEAR {year}", days[6]),
+            ]),
+            Row::Marks(marks) => {
+                let mut x = 0;
+                marks.iter().find_map(|(m, figure, _, tip)| {
+                    x += mark_w(*m) + 2 + text_width(figure) + 2 * CHAR_W;
+                    (rx < x).then(|| vec![tip.clone()])
+                })
+            }
             Row::Recipe { from, secs, to, progress } => {
                 let input = from.map_or(String::new(), |(c, n)| format!("{n} {} ", c.name()));
                 let made = format!("{input}MAKES {} {} IN {secs} S", to.1, to.0.name());
@@ -1029,7 +1133,7 @@ impl Row {
                 Some(vec![made, batch])
             }
             Row::Workers { have, most, set } => Some(vec![
-                format!("{have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),
+                format!("WORKERS: {have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),
                 "- AND +: HOW MANY MAY WORK HERE".to_string(),
             ]),
             Row::Bar(label, have, room) => Some(vec![format!("{label} {have} OF {room}")]),
@@ -1040,28 +1144,6 @@ impl Row {
             _ => None,
         }
     }
-}
-
-/// A list line's figure (how much, of the room for it) and its figure a
-/// day ("" where none is made).
-fn list_texts(cell: &Cell) -> (String, String) {
-    let figure = if cell.room > 0 { format!("{}/{}", cell.have, cell.room) } else { cell.have.to_string() };
-    let day = match cell.per_day {
-        Some(d) if d >= 10.0 => format!("{}/DAY", d.round() as u32),
-        Some(d) => format!("{:.1}/DAY", d),
-        None => String::new(),
-    };
-    (figure, day)
-}
-
-/// The room kept at the right of a list line for its figure a day.
-fn list_day_w() -> i32 {
-    text_width("99.9/DAY") + 2 * CHAR_W
-}
-
-/// How wide a list line is: icon, name, figure and the day's column.
-fn list_width(cell: &Cell) -> i32 {
-    art::ICON + 3 + text_width(cell.cargo.name()) + 2 * CHAR_W + text_width(&list_texts(cell).0) + list_day_w()
 }
 
 /// What a workshop that makes several things can make, each of which can be

@@ -2820,6 +2820,8 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(k);
         let _ = session.game.apply(crate::sim::Command::MakeOrder(k, crate::sim::npc::Cargo::Bows, 4));
         snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_arrowsmith");
+        // Pointed at its first trouble sign: the line it stands for.
+        snap(&mut session, Input { mx: 320, my: 120, ..Default::default() }, "card_sign_tip");
     }
     session.pinned = None;
     // A swordsmen's garrison: its panel, with its card at the right; a
