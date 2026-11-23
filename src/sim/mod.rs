@@ -129,6 +129,8 @@ pub enum Command {
     Bulldoze(f32, f32),
     /// Moves a trade one place up the work order.
     Promote(Kind),
+    /// Moves a trade one place down the work order.
+    Demote(Kind),
     /// Raises a new company of so many in a garrison (`war::Company`).
     Hire(u16, u8),
     /// A company's order (by its id); one at home is called out to its
@@ -1930,6 +1932,12 @@ impl Game {
             Command::Promote(kind) => {
                 if let Some(i) = self.order.iter().position(|&k| k == kind).filter(|&i| i > 0) {
                     self.order.swap(i, i - 1);
+                }
+                Ok(())
+            }
+            Command::Demote(kind) => {
+                if let Some(i) = self.order.iter().position(|&k| k == kind).filter(|&i| i + 1 < self.order.len()) {
+                    self.order.swap(i, i + 1);
                 }
                 Ok(())
             }

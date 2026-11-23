@@ -1747,6 +1747,14 @@ with the night watch's (rank 0, ahead of every trade) and never draws its people
 (a store's by `card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
 `size`, `cell_at` and `draw_card` alike.
 
+**The work order's panel** (2026-11-23; `Session::orders`, `orders_panel`, `order_hit`,
+`draw_orders`). `OrdersBox` lays the trades of `Game::order` out in as many columns as it takes
+to stay above the build menu's tabs; each line ends in two `ARROW_B` buttons, `OrderAct::Up` and
+`Down`, which apply `Command::Promote` and `Command::Demote`. It opens from the town screen's
+`ORDER_LINE` or the available workers on the top bar, beside the town screen where both fit
+and else over it - the town screen under it takes no click (`on_people` is false under the
+panel). `Session::work_order_arrows` gives the arrows' places to the tests.
+
 ## Food cuts (2026-11-19)
 
 Milk is gone (the owner, to have fewer goods): `Cargo::Milk` removed, every `[_; GOODS]` table
