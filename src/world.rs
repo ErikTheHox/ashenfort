@@ -523,6 +523,25 @@ const WAY_LEAST: f32 = 260.0;
 /// the start lies VALLEY_START of the side in from the west, not in the middle.
 const WAY_VALLEY: f32 = 0.175;
 const VALLEY_START: f32 = 0.35;
+/// A valley's floor winds between its ranges, which fill the rest of the map
+/// (`valley_floor`; the owner's picture, 2026-11-23). All in shares of the
+/// map's side: from the start westward it reaches VALLEY_HOME either way of
+/// a straight line to the road's gate; eastward VALLEY_WIDE (least, most),
+/// its middle wandering up to VALLEY_WANDER on the way to the east gap, and
+/// at one place it closes to a neck VALLEY_NECK either way. Its sides are
+/// ragged by up to VALLEY_RAGGED, in spurs and bays VALLEY_BAY across, but
+/// never nearer its middle than VALLEY_CORE; the ranges rise to mountain
+/// over VALLEY_FOOT, and along the north and south edges stand at least
+/// VALLEY_RIM deep.
+const VALLEY_HOME: f32 = 0.25;
+const VALLEY_WIDE: (f32, f32) = (0.08, 0.24);
+const VALLEY_WANDER: f32 = 0.3;
+const VALLEY_NECK: f32 = 0.07;
+const VALLEY_RAGGED: f32 = 0.18;
+const VALLEY_BAY: f32 = 0.09;
+const VALLEY_CORE: f32 = 0.035;
+const VALLEY_FOOT: f32 = 0.045;
+const VALLEY_RIM: f32 = 0.10;
 
 /// How the mountains stand round the map, the new game's MAP: a valley
 /// between ranges along the north and the south, the only old road in from
@@ -566,7 +585,8 @@ impl Layout {
     /// as `World::gate` numbers them).
     fn walled(self) -> &'static [u32] {
         match self {
-            Layout::Valley => &[0, 1, 3],
+            // (Its north and south ranges are the sides of its floor: `valley_floor`.)
+            Layout::Valley => &[3],
             Layout::Passes => &[0, 1, 2, 3],
             Layout::Open => &[],
         }
@@ -651,11 +671,35 @@ impl Way {
     }
 }
 
+/// A valley's floor at `x`: where its middle lies and how far it reaches
+/// either way, between the road's gate in the west (`west` along that side),
+/// the start, and the gap in the east (`east`).
+fn valley_floor(x: f32, size: f32, s: u32, start: (f32, f32), west: f32, east: f32) -> (f32, f32) {
+    if x <= start.0 {
+        return (west + (start.1 - west) * x / start.0, size * VALLEY_HOME);
+    }
+    let u = (x - start.0) / (size - start.0);
+    // (The wandering settles toward the start and the gap, so the floor meets both.)
+    let wander = (fbm(x / (size * 0.22), 71.0, 2, s ^ 0xE4) - 0.5) * 2.0 * VALLEY_WANDER * size * smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.8, u);
+    let mid = (start.1 + (east - start.1) * u + wander).clamp(size * 0.3, size * 0.7);
+    let wide = size * (VALLEY_WIDE.0 + (VALLEY_WIDE.1 - VALLEY_WIDE.0) * smoothstep(0.35, 0.65, fbm(x / (size * 0.16), 91.0, 2, s ^ 0xE6)));
+    let neck_at = start.0 + (size - start.0) * (0.3 + 0.4 * hash01(s, 66, 0xA1));
+    let wide = wide + (size * VALLEY_NECK - wide) * smoothstep(size * 0.10, size * 0.03, (x - neck_at).abs());
+    (mid, wide + (size * VALLEY_HOME - wide) * smoothstep(size * 0.18, size * 0.04, x - start.0))
+}
+
 /// How far a walled map's ranges lift the land at a point, 0..1: a range
 /// along each walled side, its inner edge ragged, cut where a way in runs
 /// through it toward the middle of the map.
 fn wall_lift(x: f32, y: f32, size: f32, start: (f32, f32), s: u32, layout: Layout, ways: &[Way]) -> f32 {
     let mut lift = 0.0f32;
+    if layout == Layout::Valley {
+        let along = |side: u32| ways.iter().find(|w| w.side == side).map_or(size / 2.0, |w| w.along);
+        let (mid, wide) = valley_floor(x, size, s, start, along(2), along(3));
+        let ragged = (fbm(x / (size * VALLEY_BAY), y / (size * VALLEY_BAY), 3, s ^ 0xE5) - 0.5) * 2.0 * VALLEY_RAGGED * size;
+        let edge = (wide + ragged).max(size * VALLEY_CORE);
+        lift = smoothstep(edge, edge + size * VALLEY_FOOT, (y - mid).abs()).max(smoothstep(size * VALLEY_RIM, size * VALLEY_RIM * 0.6, y.min(size - y)));
+    }
     for &side in layout.walled() {
         let (a, d) = from_side(side, x, y, size);
         let swing = smoothstep(0.3, 0.7, fbm(a / (size * 0.2), side as f32 * 37.0, 2, s ^ 0xE1));
@@ -1086,7 +1130,16 @@ impl World {
         // The old roads' lines, from their gates to the start: the mountains
         // leave passes along them, and no lake or fjord lies on them - on a
         // walled map, the line of every way in.
-        let roads: Vec<((f32, f32), (f32, f32))> = if ways.is_empty() { (0..w.roads()).map(|r| (w.gate(r), start)).collect() } else { ways.iter().map(|w| (w.at(size as f32), start)).collect() };
+        let mut roads: Vec<((f32, f32), (f32, f32))> = if ways.is_empty() { (0..w.roads()).map(|r| (w.gate(r), start)).collect() } else { ways.iter().map(|w| (w.at(size as f32), start)).collect() };
+        // (A valley's floor winds: the line east is the floor's middle, piece by piece.)
+        if layout == Layout::Valley {
+            let (n, along) = (size as f32, |side: u32| ways.iter().find(|w| w.side == side).map_or(half, |w| w.along));
+            let at = |k: usize| {
+                let x = start.0 + (n - start.0) * k as f32 / 24.0;
+                (x, valley_floor(x, n, s, start, along(2), along(3)).0)
+            };
+            roads = (0..24).map(|k| (at(k), at(k + 1))).chain(ways.iter().filter(|w| w.side == 2).map(|w| (w.at(n), start))).collect();
+        }
         let coast = sea.map(|west| Coast::new(size, s, west, kind.fjords.unwrap_or((0, 0)), &roads));
         // Each stage's share of the bar is its share of the time on a 16384 px map.
         progress(0.0, "LAYING OUT THE LAND");
@@ -1434,7 +1487,18 @@ impl World {
     /// road meets water an old wooden bridge carries it across; everywhere else
     /// the water is for the villagers to bridge.
     fn lay_old_roads(&mut self) {
-        let routes: Vec<Vec<(f32, f32)>> = (0..self.roads()).map(|road| vec![self.gate(road), self.start()]).collect();
+        let mut routes: Vec<Vec<(f32, f32)>> = (0..self.roads()).map(|road| vec![self.gate(road), self.start()]).collect();
+        // In a valley the road runs on east down the middle of the floor to
+        // the gap, its bridges standing: nobody comes by it but the dead,
+        // and no river cuts the valley in two.
+        if let (Layout::Valley, Some(&(ex, ey)), Some(&(_, wy))) = (self.layout, self.raid_ways.first(), self.gates.first()) {
+            let (n, start) = (self.size as f32, self.start());
+            let floor = (1..24).map(|k| {
+                let x = ex + (start.0 - ex) * k as f32 / 24.0;
+                (x, valley_floor(x, n, self.seed, start, wy, ey).0)
+            });
+            routes.push(std::iter::once((ex, ey)).chain(floor).chain([start]).collect());
+        }
         for (road, legs) in routes.iter().enumerate() {
             // The road's course, point by point, for one way of winding: leg
             // by leg, the last running on to the middle, where the roads cross.
