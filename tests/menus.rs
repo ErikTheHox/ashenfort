@@ -269,3 +269,41 @@ fn panels_close_on_their_x_and_the_hall_card_drags() {
     let moved = s.close_spots().into_iter().find(|&r| r != spots[0]).unwrap();
     assert_eq!((moved.0, moved.1), (card_x.0 - 40, card_x.1 + 20), "the card dragged");
 }
+
+/// The town plan's BUILD AREA side: its plank turns the plan to the hall's
+/// sliders, a click on the build area's slider sets it, and held and
+/// dragged the slider follows the mouse (the owner's town planner,
+/// 2026-11-23).
+#[test]
+fn the_build_area_slider_is_clicked_and_dragged() {
+    let mut game = Game::with_world(World::blank(512), 3);
+    game.autonomy = false;
+    let hall = game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
+    let (w, h) = (480, 270);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    let at = |mx, my, pressed, down| Input { mx, my, left_pressed: pressed, left_down: down, ..Default::default() };
+    let area = |s: &Session| s.game.buildings[hall as usize].as_ref().unwrap().zone[0];
+    s.pinned = Some(hall);
+    s.frame(&at(0, 100, false, false), 0.0, &mut world, &mut ui);
+    assert!(s.army_button(w as i32, h as i32, "PEACE").is_some(), "the work side first");
+    let (px, py) = s.army_button(w as i32, h as i32, "BUILD AREA").expect("the plank");
+    s.frame(&at(px, py, true, true), 0.0, &mut world, &mut ui);
+    s.frame(&at(px, py, false, false), 0.0, &mut world, &mut ui);
+    assert!(s.plan_zones && s.army_button(w as i32, h as i32, "PEACE").is_none(), "turned to the build area");
+    assert_eq!(area(&s), 100, "the whole area to begin with");
+    // The first slider under the planks: found by clicking down the panel.
+    let x = px + 50;
+    let y = (py + 8..py + 50).step_by(2).find(|&y| {
+        s.frame(&at(x, y, true, true), 0.0, &mut world, &mut ui);
+        s.frame(&at(x, y, false, false), 0.0, &mut world, &mut ui);
+        area(&s) != 100
+    });
+    let set = area(&s);
+    assert!(y.is_some() && (1..100).contains(&set), "a click on the slider sets the build area: {set}%");
+    let y = y.unwrap();
+    s.frame(&at(x, y, true, true), 0.0, &mut world, &mut ui);
+    s.frame(&at(x - 30, y, false, true), 0.0, &mut world, &mut ui);
+    assert!(area(&s) < set, "held and dragged left, it follows: {}% from {set}%", area(&s));
+    assert_eq!(s.game.buildings[hall as usize].as_ref().unwrap().zone[1..], [100; 4], "the zones untouched");
+}
