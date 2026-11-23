@@ -74,7 +74,24 @@ already on a shelf when a smith turns to something else stays there till it is w
 - Scarce iron goes to tools first, then swords, then mail, then arrows: the tools speed the mines
   that dig the ore.
 
-## Phase 3 - a reserve by the people
+## Phase 3 - a reserve by the people (done, 2026-11-23)
+
+Built as below (`ARMS_SHARE`, `PEOPLE_PER_WEAPONSMITH`, `PEOPLE_PER_ARROWSMITH`; the people are
+`Game::pop`, soldiers counted; a cap of 100 allows a second from 101 people). And another
+smelter only while the stores hold a day's ore for it: on one map seven stood with no ore in
+store, a lump at the mine counting as ore to smelt. Measured after, the four towns at day 27:
+3 and 2 weaponsmiths on the two maps with iron (about 250 and 170-240 people), 2-3 arrowsmiths
+on all four (4-6 before), 3 smelters at most where the ore is short; shields, swords and mail
+all above what is wanted (24 of each at about 250 people; 20 a garrison before, whatever the
+town's size).
+
+What it costs: with two arrowsmiths instead of five the arrows fill more slowly - 353 of 486
+and 273 of 414 sheaves at day 27, where four and five had them full by days 23 to 27. Three quivers in store
+for each bowman (`QUIVERS_IN_STORE`) is a large aim - 9 sheaves a place - and an arrowsmith
+makes about 18 sheaves a day. If the bowmen run dry in a long game, raise the arrowsmiths' cap
+before the reserve. A company of 60 hired at once is armed more slowly too: a weaponsmith makes
+about 7 swords or mail a day.
+
 
 - Wanted of each weapon: 10% of the people, never under `ARMS_FLOOR`, never over the free places
   in the garrisons it could be handed out in.

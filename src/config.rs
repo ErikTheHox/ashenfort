@@ -827,7 +827,7 @@ pub const KILN_DAYS: u32 = 4;
 /// swords and iron armour, below); an arrowsmith a bow from two of wood, a
 /// sheaf of ARROW_SHEAF arrows from a unit of wood and one of iron. Each
 /// makes whatever the garrisons are furthest short of: a kit for every place
-/// free in them, up to KIT_STOCK each, and arrows for the bowmen to refill.
+/// free in them, a reserve by the people (ARMS_SHARE), and arrows for the bowmen to refill.
 /// (No spears since 2026-11-23, the owner's: swordsmen do for the front line.)
 pub const SHIELD_TICKS: u32 = 480;
 pub const BOW_TICKS: u32 = 600;
@@ -858,7 +858,17 @@ pub const LEATHER_TICKS: u32 = 600;
 pub const TAN_TICKS: u32 = 1200;
 pub const LEATHER_WOUNDS: u8 = 1;
 pub const IRON_WOUNDS: u8 = 3;
-pub const KIT_STOCK: u32 = 20;
+/// The arms kept ready for the garrisons' free places (`Game::arm_wants`): of
+/// each weapon one for every tenth villager, ARMS_FLOOR at least, never
+/// more than those places (the owner, 2026-11-23; before, 20 a garrison).
+pub const ARMS_SHARE: f32 = 0.10;
+/// The villagers found no more weaponsmiths than one for every
+/// PEOPLE_PER_WEAPONSMITH of them (begun), nor arrowsmiths than one for
+/// every PEOPLE_PER_ARROWSMITH (the owner, 2026-11-23: smiths standing
+/// ready are no harm, a dozen of them are). The first is founded whatever
+/// their number; the player builds as many as he likes.
+pub const PEOPLE_PER_WEAPONSMITH: usize = 100;
+pub const PEOPLE_PER_ARROWSMITH: usize = 150;
 /// No armour (mail, leather armour) is made till the stores hold this many
 /// weapons - swords and bows together - unless there are soldiers
 /// already and more than one workshop making weapons (since 2026-11-18).

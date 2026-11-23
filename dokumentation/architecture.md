@@ -493,9 +493,15 @@ not drawn). `wakes` brings them out at dawn, on an alarm or when the camp comes 
 `advance` (the only thing that moves a company's anchor), `call_home` and standing down all go
 through `strike_camp`: with tents or fires standing the camp is marked striking and the company
 waits. `keep_camps` lights the fires from the wood pile at night (`set_heat`, so the embers
-glow), and handles camps left behind (`leave_camp`: their stores' policies set to `Empty`, so
-haulers carry the goods off - `haul.rs` empties a camp store to the last unit - and taken
-down when empty or after `CAMP_LEFT_DAYS`). What grows round a camp that stays - its fence,
+glow), and handles camps left behind (`leave_camp`: their stores' policies set to `Keep`, which
+`haul.rs` never sends off for being nearly full; `keep_camps` turns them to `Empty` once
+another company's camp has a kitchen tent or after `CAMP_ROT_DAYS`, and the emptying in
+`plan_hauls` sends a camp store's goods to the nearest pulling camp store first - to the last
+unit - taking the pieces down when empty or after `CAMP_ROT_DAYS + CAMP_LEFT_DAYS`). A left
+camp is remembered while `rot < 1`; `plan_camps` asks `camp_to_reuse` (no company, within
+`CAMP_REACH` of the post, tents enough) before `plan_camp`, and `reuse_camp` gives it to the
+company: unbuilt pieces' `done` cleared to be pitched again, the standing ones' policies back
+to `Auto`, `rot` back to 0. What grows round a camp that stays - its fence,
 watchtowers and clutter - is only drawn: `keep_camps` sets `Camp::fence`, `towers` and `clutter`
 by the days since it was pitched, and once it is left raises `rot` from 0 to 1 over
 `CAMP_ROT_DAYS`; `render::life::war_camp_pass` draws them round `Camp::centre` at `ring` (a gap
@@ -705,7 +711,7 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   go - a charcoal burner is founded if no mine can be), and the smiths whose arms are under half
   their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
   villagers with a home for its places and wood (and stone) for it, with the usual founders
-  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest). A smelter is listed only while every smelter has work (`has_work`: ore to smelt), and a smith only while every one of its kind has work and the arms are short counting only those the stores hold the metal for (`npc::extras`, the iron by `iron_spare`): with the metal short those that stand are waiting for it (2026-11-23).
+  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest). A smelter is listed only while every smelter has work (`has_work`: ore to smelt) and the stores hold a day's ore for another, and a smith only while every one of its kind has work and the arms are short counting only those the stores hold the metal for (`npc::extras`, the iron by `iron_spare`): with the metal short those that stand are waiting for it (2026-11-23) - and never more weaponsmiths than one for every `PEOPLE_PER_WEAPONSMITH` of `Game::pop`, nor arrowsmiths than one for every `PEOPLE_PER_ARROWSMITH`. `arm_wants` caps the kit for free places (garrisons' and war stables') at `ARMS_SHARE` of `Game::pop`, `ARMS_FLOOR` at least, a weapon at a time.
 - **Nearer hands:** `Game::nearer_hands`, right after `new_day` at midnight: per trade (not the
   hall's watch, not a market's stall), every pair of workers at different workplaces is checked
   and swapped when both walks shrink by `SWAP_GAIN` and each workplace's field reaches the other's
@@ -902,7 +908,7 @@ behind it unless the ground there mostly does not grow and no home is within 46 
 house is 39 px wide, so two cottages a pixel apart join into one (`join_partner`, `join_fits`).
 `found_scored` draws every town building in against its nearest neighbour (`snug`, a pixel a
 step, `free_ground_tight` a pixel round it) but a market, well, fire pit, storage yard or wheeled
-mill. `blocks_a_door` (in `free_ground`, `free_ground_tight` and the tent cities' `pitchable`)
+mill. `blocks_a_door` (in `free_ground`, `free_ground_tight`, the tent cities' `pitchable` and, since 2026-11-23, a war camp's layout in `camp.rs`: a camp with a piece before a door is not laid out there)
 refuses a pose on any nearby building's door lane (`lane`: from its front wall CELL + DOOR_LANE
 out, seven wide) or one whose own lane runs into a building; `doorless` kinds have none.
 `tests/blocks.rs` runs a town for ten days and checks the rows, the backs and that no door is shut. The `settle`

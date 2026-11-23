@@ -193,9 +193,15 @@ other castle-building games; the rules are our own.
       tents and put out the fires (20 ticks a piece). One who cannot get to a tent's spot (built
       over, say) strikes it from as near as they get, within 16 px (since 2026-11-19: one such
       tent kept a raider company from moving off its post for days while the dead stood just out
-      of bow shot). The kitchen tent and wood pile are left:
-      haulers carry off what is in them, and they are taken down once empty (or after two days,
-      what is left in them lost).
+      of bow shot). The kitchen tent, wood pile and horse pen are left standing with what they
+      hold (since 2026-11-23, the owner's; before, emptied at once and taken down): for 6 days,
+      while the camp rots, any company posted within 90 px of it moves back in - its tents and
+      fires pitched again where they stood, the kitchen tent's food and arrows, the fence and
+      watchtowers its own again - instead of pitching a new camp (only if the old camp has tents
+      enough for it). While another company's camp stands, the haulers carry what the old one
+      holds to that camp's kitchen tent, wood pile or pen first (to the stores if none wants it)
+      and take the old pieces down once empty; after the 6 days it all goes to the stores, and
+      what no store has room for is lost two days on.
     - **A camp that stays grows**, only for the look (nobody is stopped by it): on its third day
       a fence of stakes round it, with a gap toward the company's post; on its fifth a little
       watchtower of four posts and a platform at each watch post, where the watch stands at
@@ -305,7 +311,8 @@ other castle-building games; the rules are our own.
   then from the south or the north for two more, and only then from any side. So the first
   defences can be planned toward the east. On a walled map (since 2026-11-23, *Map layouts* in
   [gameplay.md](gameplay.md)) they come by its ways in: in the valley from the east, every
-  raid; through the passes by the eastmost for the first two raids, the next for two more, then
+  raid, and never from the west (a rule of the map, 2026-11-23: the town holds the valley for
+  the safe land behind it); through the passes by the eastmost for the first two raids, the next for two more, then
   any of them.
 - **They come spread out** (since 2026-11-23, the owner: so the player sees how many are
   coming). Each of the dead is pushed away from every other within 12 px (24 from a giant),

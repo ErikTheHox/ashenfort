@@ -1630,7 +1630,7 @@ impl Game {
 
     /// What a weaponsmith's, an arrowsmith's or a leatherworker's should make
     /// next, if anything: whichever the garrisons are furthest short of - a
-    /// kit for every place free in them, up to KIT_STOCK a garrison, the
+    /// kit for the places free in them, a reserve by the people (`arm_wants`), the
     /// arrows to fill every bowman's quiver, and armour for every soldier
     /// without (iron for the front line, leather for bowmen) - but nothing with
     /// iron in it while there is not the iron, or the coal, for it. Weapons
@@ -1695,28 +1695,32 @@ impl Game {
     }
 
     /// What a smith's garrisons want of each of its goods, times the town
-    /// plan's focus on war: a kit for every free place (up to KIT_STOCK a
-    /// garrison), arrows for every bowman's quiver, armour for every soldier
-    /// without.
+    /// plan's focus on war: a reserve of kit for the free places - of each
+    /// weapon one for every tenth villager (ARMS_SHARE), ARMS_FLOOR at
+    /// least, and never more than the places it could be handed out in (the
+    /// owner, 2026-11-23: by the people, and no more than can be given out;
+    /// before, 20 a garrison however small the town) - arrows for every
+    /// bowman's quiver, armour for every soldier without.
     pub fn arm_wants(&self, smith: Kind) -> Vec<(Cargo, u32)> {
-        let room = |kind: Kind| self.built_of(kind).map(|(_, b)| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
+        let room = |kind: Kind| self.built_of(kind).map(|(_, b)| GARRISON_SIZE.saturating_sub(b.residents as u32)).sum::<u32>();
         // War stables, by the troop each trains: room for riders, as a garrison's.
-        let ride = |arm: war::Arm| {
-            self.built_of(Kind::WarStable).filter(|(_, b)| b.troop == arm).map(|(i, _)| self.to_raise(i).min(KIT_STOCK)).sum::<u32>()
-        };
+        let ride = |arm: war::Arm| self.built_of(Kind::WarStable).filter(|(_, b)| b.troop == arm).map(|(i, _)| self.to_raise(i)).sum::<u32>();
+        let reserve = ((self.pop as f32 * ARMS_SHARE) as u32).max(ARMS_FLOOR);
+        let kit = |places: u32| places.min(reserve);
         let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
         let focus = self.focus(plan::Group::War);
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
                 // (A raider fights with bow and sword: no shield. Those who
                 // rode out with the bow alone still want theirs.)
-                let raiders = ride(war::Arm::Raider) + self.soldiers.iter().filter(|s| s.arm == war::Arm::Raider && !s.sword).count() as u32;
-                let swords = room(Kind::Swordsmen) + ride(war::Arm::Cavalry) + raiders;
+                let unarmed = self.soldiers.iter().filter(|s| s.arm == war::Arm::Raider && !s.sword).count() as u32;
+                let places = room(Kind::Swordsmen) + ride(war::Arm::Cavalry);
+                let swords = kit(places + ride(war::Arm::Raider)) + unarmed;
                 let front = bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + swords;
-                vec![(Cargo::Shields, swords - raiders), (Cargo::Swords, swords), (Cargo::Mail, front)]
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
-                let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
+                let (free, bowmen) = (kit(room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron the tools, swords
                 // and mail do not want, else wooden ones.
                 let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Swords | Cargo::Mail) && self.arm_held(c) < want);
@@ -1725,7 +1729,7 @@ impl Game {
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
-            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
+            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + kit(room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider)))],
             _ => Vec::new(),
         };
         wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()

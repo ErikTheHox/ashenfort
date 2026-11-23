@@ -2077,7 +2077,8 @@ fn weaponsmith_arms_the_garrison() {
     game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Coal, 20);
     run(&mut game, 6 * DAY_TICKS);
-    assert!(game.swords > 0 && game.shields > ARMS_FLOOR, "swords {} and shields {} should have been made", game.swords, game.shields);
+    // (A town of 20 keeps the floor of each: a reserve by the people, `ARMS_SHARE`.)
+    assert!(game.swords > 0 && game.shields > 0, "swords {} and shields {} should have been made", game.swords, game.shields);
     assert!(game.iron < 40 && game.coal < 20, "blades take iron and coal");
 }
 
@@ -4925,7 +4926,8 @@ fn companies_join_and_are_rehired() {
 /// A company standing out at its post pitches a field camp at nightfall;
 /// haulers keep it in food and water, which the soldiers live on - with
 /// none there, nor food at their garrison, they eat and drink from the
-/// town's stores; sent home, the camp is struck.
+/// town's stores; sent home, the camp is struck - its kitchen tent kept for
+/// some days for a company to move into, then taken down.
 #[test]
 fn stationed_soldiers_camp_and_are_supplied() {
     let mut game = Game::with_world(World::blank(1024), 48);
@@ -4976,9 +4978,12 @@ fn stationed_soldiers_camp_and_are_supplied() {
     }
     assert!(game.soldiers.len() == 5 && game.soldiers.iter().all(|s| s.hunger == 0), "nothing at the camp, still fed: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
     game.apply(Command::Home(game.companies[0].id)).unwrap();
-    run(&mut game, DAY_TICKS * CAMP_LEFT_DAYS + 10);
+    run(&mut game, DAY_TICKS);
+    let tents = game.war_camps.iter().any(|k| k.standing());
+    assert!(!tents && camp(&game).is_some(), "sent home, the tents struck; the kitchen tent kept for a company to move into");
+    run(&mut game, DAY_TICKS * (CAMP_ROT_DAYS + CAMP_LEFT_DAYS));
     let standing = game.war_camps.iter().any(|k| k.pieces.iter().any(|p| p.built.is_some()));
-    assert!(camp(&game).is_none() && !standing, "sent home, the camp is struck, its kitchen tent emptied and taken down");
+    assert!(camp(&game).is_none() && !standing, "and once it has rotted, emptied and taken down");
 }
 
 /// With the stand-in for the player on, a village nobody plays raises a
@@ -8086,10 +8091,15 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
     // A smelter, as a played town has: the weaponsmith's lock (`Kind::requires`).
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
-    game.add_settlers(18);
-    game.set_stock(Cargo::Bread, 3_000);
+    // (More than PEOPLE_PER_WEAPONSMITH of them, or one weaponsmith is all
+    // the villagers found; and iron and coal to spare, so that the swords
+    // and mail count as short: `Game::plan_short`.)
+    game.add_settlers(100);
+    game.set_stock(Cargo::Bread, 6_000);
     game.set_stock(Cargo::Wood, 3_000);
     game.set_stock(Cargo::Stone, 500);
+    game.set_stock(Cargo::Iron, 300);
+    game.set_stock(Cargo::Coal, 200);
     game.apply(Command::Plan(PRESETS[2].1)).unwrap();
     game.autonomy = true;
     let smiths = |g: &Game| g.buildings.iter().flatten().filter(|b| b.kind() == Kind::Weaponsmith).count();
@@ -9691,10 +9701,18 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
         b.workers = b.jobs();
     }
     // (Shields enough, and bows enough for armour to be made at all.)
-    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 20), (Cargo::Bows, 10)] {
+    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 30), (Cargo::Bows, 10)] {
         game.set_stock(c, n);
     }
+    // The reserve goes by the people: the floor in an empty town, a tenth
+    // of them - of the garrison's 60 free places - in a town of some 250.
     game.tick();
+    let swords = |game: &Game| game.arm_wants(Kind::Weaponsmith).iter().find(|w| w.0 == Cargo::Swords).unwrap().1;
+    assert_eq!(swords(&game), ARMS_FLOOR, "the floor with nobody about");
+    game.add_settlers(200);
+    game.tick();
+    let people = game.npcs.len() as u32;
+    assert!((201..300).contains(&people) && swords(&game) == people / 10, "a sword kept for every tenth of {people} villagers: {}", swords(&game));
     let next = |game: &Game, i: u16| game.smithing_at(game.buildings[i as usize].as_ref().unwrap());
     // Tools first: of 5 ingots 4 are the smithy's, for the eight tools.
     game.set_stock(Cargo::Iron, 5);
@@ -9725,6 +9743,12 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
     assert!(game.plan_short().contains(&Kind::Smelter), "another smelter with ore for all");
     game.set_stock(Cargo::Iron, 30);
     assert!(game.plan_short().contains(&Kind::Weaponsmith), "another weaponsmith with iron for all");
+    // But no more than one for every PEOPLE_PER_WEAPONSMITH: a third is the last.
+    let third = game.place_built(pose(Kind::Weaponsmith, 110.0, 230.0, 0.0, -1.0)).unwrap();
+    let b = game.buildings[third as usize].as_mut().unwrap();
+    b.workers = b.jobs();
+    game.tick();
+    assert!(!game.plan_short().contains(&Kind::Weaponsmith), "three weaponsmiths are enough for {people} people");
 }
 
 /// With every store full of what a workshop made, it waits on the shelf -
@@ -9849,4 +9873,41 @@ fn a_giant_tramples_the_trees_in_its_way() {
     // die of itself.)
     assert!(off_standing * 100 >= off * 98, "the trees off its way stand: {off_standing} of {off}");
     assert!(walked.iter().filter(|p| (180.0..230.0).contains(&p.1)).all(|p| w.canopy[w.idx(p.0 as usize, p.1 as usize)] == 0), "no leaves left under its feet");
+}
+
+/// A company that comes back near a camp it left moves into it again (the
+/// owner, 2026-11-23): the same kitchen tent, what it held still in it, the
+/// tents pitched again where they stood. Left for a camp elsewhere, the old
+/// kitchen tent's goods go to the new camp's.
+#[test]
+fn a_company_moves_back_into_its_old_camp() {
+    let (mut game, c) = posted_company(98, |_| {});
+    to_midnight(&mut game);
+    let centre = game.war_camps[0].centre;
+    let kitchen = game.war_camps[0].built(Kind::FieldCamp).next().expect("a kitchen tent");
+    game.put(kitchen, Cargo::Arrows, CAMP_ARROWS);
+    // Called home, then out to the same post again.
+    game.apply(Command::Home(c)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.camp_of(c).is_none(), "left behind");
+    assert!(game.buildings[kitchen as usize].is_some(), "its kitchen tent still stands");
+    let held = game.buildings[kitchen as usize].as_ref().unwrap().goods[Cargo::Arrows as usize];
+    assert_eq!(held, CAMP_ARROWS, "with what it held");
+    game.apply(Command::Move(c, (900.0, 1024.0))).unwrap();
+    to_midnight(&mut game);
+    let ci = game.camp_of(c).expect("in camp again");
+    assert_eq!(game.war_camps[ci].centre, centre, "the old camp, not a new one");
+    assert_eq!(game.war_camps.len(), 1, "no second camp");
+    assert_eq!(game.war_camps[ci].built(Kind::FieldCamp).next(), Some(kitchen), "the same kitchen tent");
+    assert!(game.war_camps[ci].pitched() && game.war_camps[ci].standing(), "its tents up again");
+    // Off to a post far away: a new camp there, the old one's arrows carried to it.
+    game.apply(Command::Move(c, (900.0, 1500.0))).unwrap();
+    for _ in 0..4 {
+        to_midnight(&mut game);
+    }
+    let ci = game.camp_of(c).expect("a camp at the new post");
+    assert!(game.war_camps[ci].centre != centre, "a new camp");
+    assert_eq!(game.buildings[kitchen as usize].as_ref().map_or(0, |b| b.goods[Cargo::Arrows as usize]), 0, "the old kitchen tent's arrows gone from it");
+    let new = game.war_camps[ci].built(Kind::FieldCamp).next().expect("its kitchen tent");
+    assert!(game.buildings[new as usize].as_ref().unwrap().goods[Cargo::Arrows as usize] > 0, "the arrows carried to the new camp");
 }
