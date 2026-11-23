@@ -1898,7 +1898,10 @@ builders), `Row::Built` (a hammer and a bar), `Mark::Roof(tier)`, `Mark::Face(mo
 The town screen (phase 3) is a `Card` too (`Session::town_card`, drawn by `draw_card`, tips by
 `card_tip`): `Mark::Pic` (a top bar picture), `Mark::Good` (a small goods icon), `Mark::Child`,
 and `Row::Stack` (a bar in parts); its war and work order lines are found by `Card::row_at`
-(`WAR_LINE`, `ORDER_LINE`).
+(`WAR_LINE`, `ORDER_LINE`). The war panel (phase 4) keeps its lines of words with clickable
+parts (`WarLine`); its figures are lines of `card::MarkItem`s (`card::draw_marks`,
+`marks_tip`, `Session::war_tip`), `Mark::Glyph` for its own pictures (`WAR_HORN`, `WAR_FLAME`, the
+war map's alert signs).
 The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the

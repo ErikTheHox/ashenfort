@@ -62,6 +62,27 @@ enum OrderAct {
     Up(Kind),
     Down(Kind),
 }
+/// A line of the war panel: its words, a figure at the right, their
+/// colour, the clickable parts of the words (first character, length, what
+/// a click does), and marks instead of words (`card::Row::Marks`).
+type WarLine = (String, String, [u8; 3], Vec<(usize, usize, WarAct)>, Vec<card::MarkItem>);
+/// The war panel's pictures, seven pixels high at most: a war horn (the
+/// next raid), ours out (a flag), a flame (burnt), a broken roof
+/// (smashed), and the war map's four alerts as it draws them.
+const WAR_HORN: [&str; 5] = ["#....", "##...", "#.###", "##..#", "#.###"];
+const WAR_OUT: [&str; 7] = ["#####", "####.", "###..", "#....", "#....", "#....", "#...."];
+const WAR_FLAME: [&str; 7] = ["..#..", "..#..", ".##..", ".###.", "#####", "##.##", ".###."];
+const WAR_SMASHED: [&str; 6] = ["..#..", ".#.#.", "#...#", ".....", "#.#.#", "##.##"];
+const WAR_BREACH: [&str; 5] = ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"];
+const WAR_NO_KIT: [&str; 5] = ["#####", "#####", "#####", ".###.", "..#.."];
+const WAR_NO_FOOD: [&str; 5] = [".....", "#...#", "#####", "#####", ".###."];
+const WAR_LOW_ARROWS: [&str; 5] = ["..#..", ".###.", "#.#.#", "..#..", "..#.."];
+
+/// A side the dead come from, short: THE SOUTH-EAST is SE.
+fn side_short(side: &str) -> String {
+    side.trim_start_matches("THE ").split('-').map(|w| &w[..1]).collect()
+}
+
 /// The town screen's line that opens the war panel.
 const WAR_LINE: i32 = 1;
 /// A store's panel: how many goods to a column, a column's width, and the
@@ -3270,47 +3291,67 @@ impl Session {
 
     /// The war panel's rows: each a label, its figure, a colour, and the
     /// clickable parts of the label (first character, length, what a click does).
-    fn war_lines(&self) -> Vec<(String, String, [u8; 3], Vec<(usize, usize, WarAct)>)> {
+    fn war_lines(&self) -> Vec<WarLine> {
+        use card::Mark;
         let g = &self.game;
-        let row = |l: &str, v: String, c| (l.to_string(), v, c, Vec::new());
-        let mut lines = vec![
-            row("WAR - DRAG TO MOVE", String::new(), DIM),
-            row("SOLDIERS", g.soldiers.len().to_string(), INK),
-            row("WHO CAN BE SPARED", g.reserves().to_string(), INK),
-        ];
-        // What is on the map, and what is coming.
-        let day = g.clock.day();
-        let coming = match g.next_raid() {
-            Some((d, side)) if d > day => format!("DAY {d}, FROM {side} - IN {} DAYS", d - day),
-            Some((_, side)) => format!("TODAY, FROM {side}"),
-            None => "NONE".to_string(),
-        };
-        lines.push(row("NEXT RAID", coming, if g.skeletons.is_empty() { DIM } else { WARN }));
+        let row = |l: &str, v: String, c| (l.to_string(), v, c, Vec::new(), Vec::new());
+        // A line of marks, each a picture and its figure, their words in tips
+        // (since 2026-11-23, `icon-cards-plan.md`; a line of words each before).
+        let marks = |m: Vec<card::MarkItem>| (String::new(), String::new(), INK, Vec::new(), m);
+        let warn_if = |n: usize| if n > 0 { WARN } else { DIM };
+        let mut lines = vec![row("WAR - DRAG TO MOVE", String::new(), DIM)];
+        // Ours and theirs: soldiers, who can be spared, the dead on the map,
+        // ours out and the companies out.
         let out = g.soldiers.iter().filter(|s| s.visible()).count();
-        lines.push(row("THE DEAD ON THE MAP", g.skeletons.len().to_string(), if g.skeletons.is_empty() { DIM } else { WARN }));
-        lines.push(row("OURS OUT - COMPANIES OUT", format!("{out} - {}", g.companies.iter().filter(|c| c.formed).count()), DIM));
+        let companies_out = g.companies.iter().filter(|c| c.formed).count();
+        lines.push(marks(vec![
+            (Mark::Good(Cargo::Swords), g.soldiers.len().to_string(), INK, format!("SOLDIERS {}", g.soldiers.len())),
+            (Mark::Pic(art::Pic::People), g.reserves().to_string(), INK, format!("WHO CAN BE SPARED {}", g.reserves())),
+            (Mark::Glyph(&WAR_OUT), format!("{out}/{companies_out}"), DIM, format!("OURS OUT {out} - COMPANIES OUT {companies_out}")),
+            (Mark::Pic(art::Pic::Skull), g.skeletons.len().to_string(), warn_if(g.skeletons.len()), format!("THE DEAD ON THE MAP {}", g.skeletons.len())),
+        ]));
+        // What is coming: the days to the next raid and the side it comes from.
+        let day = g.clock.day();
+        let (figure, tip) = match g.next_raid() {
+            Some((d, side)) if d > day => (format!("{}D - {}", d - day, side_short(side)), format!("NEXT RAID: DAY {d}, FROM {side} - IN {} DAYS", d - day)),
+            Some((_, side)) => (format!("NOW - {}", side_short(side)), format!("NEXT RAID: TODAY, FROM {side}")),
+            None => ("-".to_string(), "NO RAID TO COME".to_string()),
+        };
+        let raid = (Mark::Glyph(&WAR_HORN), figure, if g.skeletons.is_empty() { DIM } else { WARN }, tip);
+        lines.push(marks(vec![raid, (Mark::Pic(art::Pic::Skull), g.raids_sent.to_string(), DIM, format!("RAIDS SO FAR {}", g.raids_sent)), (Mark::Glyph(&art::CROSS), g.slain.to_string(), GOOD, format!("THE DEAD SLAIN {}", g.slain))]));
+        // Under arms, each arm by its weapon.
         use crate::sim::war::Arm;
-        let arms: Vec<String> = [Arm::Sword, Arm::Bow, Arm::Raider, Arm::Cavalry, Arm::HorseArcher]
+        let arms: Vec<card::MarkItem> = [(Arm::Sword, Cargo::Swords), (Arm::Bow, Cargo::Bows), (Arm::Raider, Cargo::Shields), (Arm::Cavalry, Cargo::HorseCarts), (Arm::HorseArcher, Cargo::Arrows)]
             .into_iter()
-            .map(|a| (a, g.soldiers.iter().filter(|s| s.arm == a).count()))
-            .filter(|&(_, n)| n > 0)
-            .map(|(a, n)| format!("{n} {}", a.name()))
+            .map(|(a, c)| (a, c, g.soldiers.iter().filter(|s| s.arm == a).count()))
+            .filter(|&(.., n)| n > 0)
+            .map(|(a, c, n)| (Mark::Good(c), n.to_string(), INK, format!("{n} {}", a.name())))
             .collect();
         if !arms.is_empty() {
-            lines.push(row("UNDER ARMS", arms.join(", "), DIM));
+            lines.push(marks(arms));
         }
-        lines.push(row("RAIDS - THE DEAD SLAIN", format!("{} - {}", g.raids_sent, g.slain), DIM));
-        lines.push(row("FALLEN - KILLED - BURNT - SMASHED", format!("{} - {} - {} - {}", g.fallen, g.killed, g.burnt, g.smashed), DIM));
+        // What was lost: soldiers fallen, villagers killed, buildings burnt and smashed.
+        lines.push(marks(vec![
+            (Mark::Good(Cargo::Shields), g.fallen.to_string(), warn_if(g.fallen as usize), format!("SOLDIERS FALLEN {}", g.fallen)),
+            (Mark::Pic(art::Pic::People), g.killed.to_string(), warn_if(g.killed as usize), format!("VILLAGERS KILLED {}", g.killed)),
+            (Mark::Glyph(&WAR_FLAME), g.burnt.to_string(), warn_if(g.burnt as usize), format!("BUILDINGS BURNT {}", g.burnt)),
+            (Mark::Glyph(&WAR_SMASHED), g.smashed.to_string(), warn_if(g.smashed as usize), format!("BUILDINGS SMASHED {}", g.smashed)),
+        ]));
         let map = if self.renderer.war_map { "MAP: WAR (T)" } else { "MAP: DEFAULT (T)" };
-        lines.push((map.to_string(), String::new(), INK, vec![(0, map.len(), WarAct::Map)]));
+        lines.push((map.to_string(), String::new(), INK, vec![(0, map.len(), WarAct::Map)], Vec::new()));
         // What the war map marks: wall breaches (a cross), garrisons short of
         // kit (a shield) or food (a bowl), towers low on arrows (an arrow).
         use crate::render::WarAlert;
         let alerts = crate::render::war_alerts(g);
         let count = |a: WarAlert| alerts.iter().filter(|x| x.2 == a).count();
-        let counts = [WarAlert::Breach, WarAlert::NoKit, WarAlert::NoFood, WarAlert::LowArrows].map(count);
-        let warn = if counts.iter().any(|&n| n > 0) { WARN } else { DIM };
-        lines.push(row("BREACHES - NO KIT - NO FOOD - LOW ARROWS", counts.map(|n| n.to_string()).join(" - "), warn));
+        // (As the war map draws them.)
+        let alert = |a: WarAlert, glyph: &'static [&'static str], what: &str| (Mark::Glyph(glyph), count(a).to_string(), warn_if(count(a)), format!("{what} {}", count(a)));
+        lines.push(marks(vec![
+            alert(WarAlert::Breach, &WAR_BREACH, "WALL BREACHES"),
+            alert(WarAlert::NoKit, &WAR_NO_KIT, "GARRISONS SHORT OF KIT"),
+            alert(WarAlert::NoFood, &WAR_NO_FOOD, "GARRISONS SHORT OF FOOD"),
+            alert(WarAlert::LowArrows, &WAR_LOW_ARROWS, "TOWERS LOW ON ARROWS"),
+        ]));
         let spawn = match g.spawn_point {
             Some((x, y)) => format!("{x:.0},{y:.0}"),
             None => "NONE".to_string(),
@@ -3322,7 +3363,7 @@ impl Session {
             acts.push((line.len(), 5, WarAct::SpawnClear));
             line.push_str("CLEAR");
         }
-        lines.push((line, spawn, DIM, acts));
+        lines.push((line, spawn, DIM, acts, Vec::new()));
         // Every company, a row each, COMPANY_PAGE to a page: a click on its
         // name finds it on the map and picks it out (its orders are given
         // from the menu that opens); rehire fills it back to its size;
@@ -3336,7 +3377,7 @@ impl Session {
             acts.push((line.len(), more.len(), WarAct::Page));
             line.push_str(&more);
         }
-        lines.push((line, String::new(), INK, acts));
+        lines.push((line, String::new(), INK, acts, Vec::new()));
         for c in g.companies.iter().skip(page * COMPANY_PAGE).take(COMPANY_PAGE) {
             let name = c.name();
             let colour = if self.picked == Some(c.id) { GOOD } else { INK };
@@ -3356,7 +3397,7 @@ impl Session {
                 (true, false) => "TURNED OUT",
                 _ => c.order.name(),
             };
-            lines.push((line, format!("{}/{} {state}", c.members.len(), c.size), colour, acts));
+            lines.push((line, format!("{}/{} {state}", c.members.len(), c.size), colour, acts, Vec::new()));
         }
         lines
     }
@@ -3368,7 +3409,7 @@ impl Session {
             return None;
         }
         let lines = self.war_lines();
-        let w = lines.iter().map(|(l, v, ..)| text_width(l) + if v.is_empty() { 0 } else { 3 * CHAR_W + text_width(v) }).max().unwrap_or(0) + 8;
+        let w = lines.iter().map(|(l, v, _, _, m)| (text_width(l) + if v.is_empty() { 0 } else { 3 * CHAR_W + text_width(v) }).max(card::marks_w(m))).max().unwrap_or(0) + 8;
         let h = lines.len() as i32 * LINE + 3;
         let (x, y) = self.war_at.unwrap_or((fw - w - PANEL_PAD, RIGHT_TOP + PANEL_PAD));
         // (Its frame, PANEL_PAD round the rows, stays on the screen.)
@@ -3380,7 +3421,7 @@ impl Session {
     /// `fh` screen (for tests driving it).
     pub fn war_button(&self, fw: i32, fh: i32, label: &str) -> Option<(i32, i32)> {
         let (x, y, ..) = self.war_panel(fw, fh)?;
-        self.war_lines().iter().enumerate().find_map(|(row, (line, _, _, acts))| {
+        self.war_lines().iter().enumerate().find_map(|(row, (line, _, _, acts, _))| {
             let line = shown(line);
             acts.iter().find(|&&(at, len, _)| line[at..at + len].to_ascii_uppercase().starts_with(&label.to_ascii_uppercase())).map(|&(at, len, _)| (x + 3 + pen_as_is(&line[..at]) + width_as_is(&line[at..at + len]) / 2, y + 1 + row as i32 * LINE + LINE / 2))
         })
@@ -3394,7 +3435,7 @@ impl Session {
         }
         let row = (my - y - 1).div_euclid(LINE);
         let lines = self.war_lines();
-        let (line, .., acts) = lines.get(row as usize)?;
+        let (line, _, _, acts, _) = lines.get(row as usize)?;
         let line = shown(line);
         let u = mx - x - 3;
         acts.iter().find(|&&(at, len, _)| {
@@ -3454,8 +3495,12 @@ impl Session {
         let pad = PANEL_PAD - 3;
         art::panel_box(frame, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
         self.close_x(frame, x - pad, y - pad, w + 2 * pad, Close::War);
-        for (row, (line, value, colour, acts)) in self.war_lines().iter().enumerate() {
+        for (row, (line, value, colour, acts, marks)) in self.war_lines().iter().enumerate() {
             let ly = y + 2 + row as i32 * LINE;
+            if !marks.is_empty() {
+                card::draw_marks(frame, x + 3, ly - 1, marks);
+                continue;
+            }
             if !value.is_empty() && row % 2 == 1 {
                 frame.rect_blend(x + 1, ly - 2, w - 2, LINE, [120, 92, 62], 40);
             }
@@ -3490,6 +3535,20 @@ impl Session {
                 }
             }
         }
+        if let Some(lines) = self.war_tip(frame.w as i32, frame.h as i32, self.mouse.0, self.mouse.1) {
+            draw_tip(frame, self.mouse.0, self.mouse.1, &lines);
+        }
+    }
+
+    /// The words for the war panel's mark under (mx, my), if any.
+    fn war_tip(&self, fw: i32, fh: i32, mx: i32, my: i32) -> Option<Vec<String>> {
+        let (x, y, w, h) = self.war_panel(fw, fh)?;
+        if !(x..x + w).contains(&mx) || !(y..y + h).contains(&my) {
+            return None;
+        }
+        let lines = self.war_lines();
+        let (.., marks) = lines.get((my - y - 1).div_euclid(LINE) as usize)?;
+        card::marks_tip(marks, mx - x - 3)
     }
 
     /// Flags on poles: each company's out at its post - red, the picked
@@ -4426,6 +4485,23 @@ mod tests {
         assert!(matches!(glance.rows.first(), Some(card::Row::Pips(..))) && glance.rows.iter().any(|r| matches!(r, card::Row::Line(l, _) if l == "NO FOOD")), "pointed at: the pips and the words");
         let site_card = s.card(site, false).expect("the site's hover card");
         assert!(site_card.rows.iter().any(|r| matches!(r, card::Row::Pips(..))) && site_card.rows.iter().any(|r| matches!(r, card::Row::Built(0))), "builders and how far built");
+    }
+
+    /// The war panel's figures are marks with tips: the first line's first
+    /// is the soldiers, and the losses' line says what was lost.
+    #[test]
+    fn the_war_panel_marks_have_tips() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.war = true;
+        let (x, y, w, h) = s.war_panel(480, 270).expect("the war panel");
+        let tips: Vec<String> = (y..y + h).step_by(LINE as usize).filter_map(|my| s.war_tip(480, 270, x + 4, my + 2)).map(|t| t[0].clone()).collect();
+        assert!(tips.first().is_some_and(|t| t.starts_with("SOLDIERS")), "the soldiers first: {tips:?}");
+        assert!(tips.iter().any(|t| t.starts_with("SOLDIERS FALLEN")), "what was lost: {tips:?}");
+        assert!(s.war_tip(480, 270, x + w + 5, y + 3).is_none(), "none off the panel");
     }
 
     /// The town screen is a card: its war line opens the war panel, its
