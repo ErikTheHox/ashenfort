@@ -2870,6 +2870,15 @@ Answered:
 Answered:
   Caravan yard: Crates, not a building (Recommended)
 
+2026-11-23 07:36 UTC
+is something running in here?
+
+2026-11-23 07:49 UTC
+Lets introduce a new building, Town Planner, Townhall will have this as default. THis is the area auto placment of buildings can occure, will need to be staffed by 1 npc (for no real reason). can be a square building with a round circle in the middle that like the oval office prtrude out, in this building if clicked on there is a slider to change the size of the auto from 0 to 100% 100% is gonna be the default. The need of this is to force the aut generator to stay inside the town walls, have issues that the auto builder builds across the world and beyond the walls, this will limit it to what i want. (test system will have to be able to build this building, normal game play only the player can place it). Anything else we want this building to do, that town hall does. think of how to if we want it to have auto scale features like the town hall or like this zone will be farmland, this one will be factoies, like sliders, to build different things in deifferent area, just weighted ofcourse. think plan reserch, come back with a plan, keep it short!
+
+2026-11-23 07:56 UTC
+circle is fine, 1600 ok, phase 1 and 2
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3534,4 +3543,5 @@ Answers: rising - "Necromancers raise enemy bones (Recommended)"; workers - "2 d
 2026-11-22 21:50 UTC  PR #334: Every panel gets an X; the start message is a window with a green OK; the town hall card and town plan drag
 2026-11-22 22:07 UTC  PR #336: Smelters midway between iron and coal mines within 300 px, else by the iron mine; smithies, weaponsmiths and arrowsmiths beside the smelter
 2026-11-22 22:19 UTC  PR #339: Soldiers better their kit from a store close by while the dead are away
+2026-11-22 22:19 UTC  PR #338: Small barn and small yard removed; far work gets a barn or storage yard; the trader's camp keeps its crates
 2026-11-22 22:32 UTC  PR #340: Square graveyard; mass grave: two diggers dig a pit, throw in 20 of the fallen dead, cover it and dig again; fallen dead lie till buried and can be raised

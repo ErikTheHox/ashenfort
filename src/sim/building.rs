@@ -122,6 +122,12 @@ pub enum Kind {
     /// with MASS_GRAVE_HOLDS of them, covered with earth, dug again. None
     /// put in it rises again.
     MassGrave,
+    /// The town planner (`Game::planner_at`): the villagers mark out
+    /// buildings of their own only within the build area round it, or round
+    /// the town hall, which plans too - each area as wide as its slider
+    /// says, and weighted by what is to stand there (`Zone`). One clerk
+    /// sits in it; only the player builds one.
+    TownPlanner,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -151,6 +157,26 @@ impl Flow {
 
 /// How many kinds of building there are.
 pub const KINDS: usize = 64;
+
+/// What a planner's build area is weighted by (`Building::zone`, after its
+/// size; `Kind::zone`): the homes and what serves them, the farmland and
+/// the food trades, the workshops and mines, and the stores. Anything else
+/// goes anywhere within the area.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Zone {
+    Homes,
+    Farmland,
+    Workshops,
+    Stores,
+}
+pub const ZONES: usize = 4;
+pub const ZONE_NAMES: [&str; ZONES] = ["HOMES", "FARMLAND", "WORKSHOPS", "STORES"];
+
+/// A planner's sliders as they start: the whole build area, every zone at
+/// full weight.
+pub fn full_zone() -> [u8; 1 + ZONES] {
+    [100; 1 + ZONES]
+}
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -582,6 +608,11 @@ const TRADER_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
 // water cart is filled from. (The cart stands before the cistern while it
 // is home: drawn by `render`, not part of the footprint.)
 const FIRE_BRIGADE: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), disc(-14.5, 0.0, 5.0)];
+// The town planner: a square office, and out of the middle of its back wall
+// a round room (`PLANNER_BAY`: half of it within the walls, half beyond).
+const TOWN_PLANNER: [Part; 2] = [rect(0.0, 0.0, 9.5, 9.5), disc(0.0, PLANNER_BAY.0, PLANNER_BAY.1)];
+/// A town planner's round room: how far behind the middle, and its radius.
+const PLANNER_BAY: (f32, f32) = (-9.5, 6.5);
 // The trading post: a planked shed.
 const TRADING_POST: [Part; 1] = [rect(0.0, 0.0, 12.5, 6.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
@@ -791,6 +822,7 @@ impl Kind {
             Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
             Kind::FireBrigade => "FIRE BRIGADE",
+            Kind::TownPlanner => "TOWN PLANNER",
             Kind::Mill => "MILL",
             Kind::DrainMill => "DRAIN MILL",
             Kind::Bakery => "BAKERY",
@@ -864,6 +896,7 @@ impl Kind {
             Kind::Tavern => &TAVERN,
             Kind::Alehouse => &ALEHOUSE_TOWER,
             Kind::FireBrigade => &FIRE_BRIGADE,
+            Kind::TownPlanner => &TOWN_PLANNER,
             Kind::Mill | Kind::DrainMill => &MILL,
             Kind::Bakery => &BAKERY,
             Kind::Market => &MARKET,
@@ -921,6 +954,18 @@ impl Kind {
     /// How far it reaches from its middle - in its largest layout.
     pub fn radius(self) -> f32 {
         (0..self.layouts()).map(|k| reach(Pose { mirror: false, span: k, kind: self, x: 0.0, y: 0.0, dx: 1.0, dy: 0.0 }.parts())).fold(0.0, f32::max)
+    }
+
+    /// Which of a planner's zones it counts as, if any (`Game::zoned`).
+    pub fn zone(self) -> Option<Zone> {
+        match self {
+            k if k.is_home() => Some(Zone::Homes),
+            Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
+            Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery => Some(Zone::Farmland),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Logistics => Some(Zone::Workshops),
+            Kind::Warehouse | Kind::StorageYard | Kind::Armory => Some(Zone::Stores),
+            _ => None,
+        }
     }
 
     /// A tavern or an alehouse: where villagers drink of an evening and
@@ -991,7 +1036,7 @@ impl Kind {
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
-            Kind::Alehouse | Kind::FireBrigade => 6400,
+            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 6400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
@@ -1017,7 +1062,7 @@ impl Kind {
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
-            Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade => 20,
+            Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
@@ -1097,7 +1142,7 @@ impl Kind {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
-            Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
+            Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner => 1,
             Kind::MassGrave => 2,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
@@ -1120,6 +1165,7 @@ impl Kind {
             Kind::Mill | Kind::DrainMill => "MILLER",
             Kind::Bakery => "BAKER",
             Kind::Market => "STALLHOLDER",
+            Kind::TownPlanner => "PLANNER",
             Kind::Dock => "FISHER",
             Kind::Smithy => "SMITH",
             Kind::Brewery => "BREWER",
@@ -2576,6 +2622,22 @@ impl Pose {
                     gable_u(2)
                 }
             }
+            // The town planner: a tiled office within stone walls, its roof
+            // hipped to a peak; the round room out of the back under a cap
+            // tiled in rings, within its own ring of stone, a banner at its top.
+            (Kind::TownPlanner, _) => {
+                let (bu, bv) = (u, v - PLANNER_BAY.0);
+                let d = (bu * bu + bv * bv).sqrt();
+                if d < 1.5 {
+                    M_BANNER
+                } else if d < PLANNER_BAY.1 - 2.0 {
+                    texture(roof(2, (bu * right + bv * front) / d), 2, d, bv.atan2(bu) * d, 0)
+                } else if d < PLANNER_BAY.1 - 0.5 || u.abs() > 7.5 || v.abs() > 7.5 {
+                    masonry
+                } else {
+                    pyramid(2, 0)
+                }
+            }
         }
     }
 
@@ -3663,6 +3725,11 @@ pub struct Building {
     /// on its card); None: as many as the town plan wants.
     #[serde(default)]
     pub staff: Option<u8>,
+    /// A town hall's or a town planner's build area (`Game::planner_at`):
+    /// its size in percent of PLAN_REACH, then each zone's weight in
+    /// percent (`Zone`; `Command::Zone`, the sliders by its card).
+    #[serde(default = "full_zone")]
+    pub zone: [u8; 1 + ZONES],
     /// Put first by the player (`Command::Prioritise`): its places filled
     /// before every trade's, drawing hands from any other work however far,
     /// and all of them wanted whatever the town plan says.
@@ -3906,6 +3973,11 @@ impl Building {
     pub fn held(&self) -> u32 {
         use super::npc::Cargo;
         self.goods.iter().sum::<u32>() - self.goods[Cargo::Carts as usize] - self.goods[Cargo::HorseCarts as usize]
+    }
+
+    /// How far a planner's build area reaches from it (`Game::planner_at`).
+    pub fn plan_reach(&self) -> f32 {
+        self.zone[0] as f32 / 100.0 * PLAN_REACH
     }
 
     pub fn door_px(&self) -> (f32, f32) {

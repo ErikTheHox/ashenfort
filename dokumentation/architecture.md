@@ -803,6 +803,22 @@ iron mine is its own pair), tries spots 40-100 px from each iron mine and each p
 and takes off `PULL_KIN` points a pixel from the further mine of the nearest pair - so midway
 between a pair, else as near the lone mine as there is room.
 
+**Build areas (`Kind::TownPlanner`, 2026-11-23).** `Building::zone` is five percents: the size
+of a planner's build area (of `PLAN_REACH`, 1,600 px) and a weight for each `Zone` (`Kind::zone`
+says which a kind is of, if any). The town hall plans too (built or not); a town planner once
+built. `Game::planner_at(x, y)` is the nearest planner whose circle holds the spot;
+`Game::zone_turn(zone)` draws the planner whose turn it is for a zone, by weight, from a hash of
+the tick (not `rng`: with the hall alone at full weight nothing a town did before is changed,
+unless it built further than 1,600 px out). `Game::zoned(pose)` - inside an area, and for a kind
+of a zone the area of the planner whose turn it is - is asked by `free_ground`,
+`free_ground_tight` and the bridge search, so every finder obeys it; `clear_ground` is the old
+`free_ground` (a farm's own house asks only that and `planner_at`). So that a town planner's turn
+is not wasted, the finders look about it then: `plan_centre` (farms, lodges), `plan_anchors`
+(`found_in_town`) and the anchors of `found_house`. `Command::Zone(building, slider, percent)`
+sets a slider. The clerk is a job with nothing to do (`has_work` true, `work` returns by day),
+last in `TRADES`. The UI: `Session::planner_panel`, `zone_rows`, the town plan's two sides
+(`plan_zones`), `draw_zones` for the rings. The tent cities and the roads are not asked.
+
 ## Loose stones
 
 Loose stones are a cover value (`C_STONES`) scattered at map generation. Each 64-pixel chunk counts

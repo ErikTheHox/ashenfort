@@ -1654,7 +1654,8 @@ impl Game {
             Kind::Graveyard => !b.yard_clear || (!self.bodies.is_empty() && self.free_plot(b).is_some()),
             // The pit to dig or to cover, or the fallen dead to throw in.
             Kind::MassGrave => b.pit_dug < MASS_GRAVE_DIG || b.pit_dead >= MASS_GRAVE_HOLDS || !self.foes.is_empty(),
-            Kind::Market => true,
+            // (A stall is minded all day; so is the planner's desk.)
+            Kind::Market | Kind::TownPlanner => true,
             _ => false,
         }
     }
@@ -3075,7 +3076,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard | Kind::MassGrave => {
                         n.path.clear();
@@ -3844,7 +3845,8 @@ impl Game {
             Some(Kind::DrainMill) => return self.earthwork(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
-            Some(Kind::Market) if phase == Phase::Day => return,
+            // (And a town planner's clerk sits at the desk.)
+            Some(Kind::Market | Kind::TownPlanner) if phase == Phase::Day => return,
             _ => {}
         }
         if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) || !self.farm_hand(n) {

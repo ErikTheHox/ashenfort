@@ -209,6 +209,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Graveyard),
             Tool::Build(Kind::MassGrave),
             Tool::Build(Kind::FireBrigade),
+            Tool::Build(Kind::TownPlanner),
             Tool::Bulldoze,
         ],
     ),
@@ -402,6 +403,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Alehouse => &["A SMALL TAVERN: 16 SEATS FOR HOUSES WITHIN A 20 SECOND WALK - IN ONE OF THREE SHAPES", "LODGES 4 TRAVELLERS A NIGHT AT 2 COIN EACH"],
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
+        Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING, OR THE TOWN HALL'S - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
         Kind::FireBrigade => &["ONE WATER CART: A VOLUNTEER PULLS IT TO ANY FIRE WITHIN 400 PX AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - A SECOND FIRE WHILE THE CART IS OUT GETS A BUCKET LINE"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
@@ -792,6 +794,8 @@ pub struct Session {
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
+    /// The town plan turned to the hall's build area (`ArmyAct::PlanSide`).
+    pub plan_zones: bool,
     /// The panels' Xs drawn last frame, and what each closes: a press on
     /// one closes that panel and goes no further.
     closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
@@ -958,6 +962,7 @@ impl Session {
             hall_at: None,
             plan_at: None,
             plan_shut: false,
+            plan_zones: false,
             closers: Default::default(),
             welcome: false,
             moving: None,
@@ -1331,7 +1336,7 @@ impl Session {
         let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
         let over_ui = on_welcome || hover.is_some() || input.my < TOP_BAR || on_counts || on_people || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
-        if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_)))) = (input.left_down, input.left_pressed, army_hit) {
+        if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
         }
         if input.left_pressed {
@@ -1975,6 +1980,13 @@ impl Session {
                     }
                 }
             }
+            // The build areas (`Game::planner_at`), while a town planner is
+            // being placed or a planner's card - the hall's too - is pinned.
+            let placing = ghost.first().filter(|(pose, _)| pose.kind == Kind::TownPlanner).map(|(pose, _)| (pose.x, pose.y));
+            let planning = self.pinned.filter(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner)));
+            if placing.is_some() || planning.is_some() {
+                self.draw_zones(target, placing, planning);
+            }
             if self.debug {
                 self.draw_ranges(target, hovered);
             }
@@ -2399,6 +2411,7 @@ impl Session {
                 Some(d) => format!("{workers} - {:.0}% OF THE WET AREA DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
             },
             Kind::WarStable => format!("WAR STABLE - {} OF {GARRISON_SIZE} {} - {} HORSES WAITING{held}", b.residents, b.troop.name(), b.horses),
+            Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
         }
     }
@@ -2544,6 +2557,22 @@ impl Session {
         }
         let own = self.game.buildings.iter().flatten().find(|b| b.kind() == kind && b.pose.x == at.0 && b.pose.y == at.1).map_or(at, middle);
         self.draw_ring(frame, own, reach, art::pal::TRIM_LIGHT);
+    }
+
+    /// Every planner's build area as a ring: the one whose card is pinned
+    /// (`planning`) and the one being placed (`placing`, at full size) in
+    /// gold, the others paler - the hall's whether built or not, a town
+    /// planner's once it stands.
+    fn draw_zones(&self, frame: &mut Frame, placing: Option<(f32, f32)>, planning: Option<u16>) {
+        for (i, b) in self.game.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built)) else { continue };
+            if b.zone[0] > 0 {
+                self.draw_ring(frame, (b.pose.x, b.pose.y), b.plan_reach(), if planning == Some(i as u16) { art::pal::TRIM_LIGHT } else { [200, 170, 120] });
+            }
+        }
+        if let Some(at) = placing {
+            self.draw_ring(frame, at, PLAN_REACH, art::pal::TRIM_LIGHT);
+        }
     }
 
     fn draw_ring(&self, frame: &mut Frame, (x, y): (f32, f32), r: f32, colour: [u8; 3]) {

@@ -521,10 +521,11 @@ impl Game {
             None => Vec::new(),
         };
         // Looked for about its own kind; with none yet, about the houses.
-        let anchors: &[(f32, f32)] = if kin.is_empty() { &homes } else { &kin };
+        // (Or about the town planner whose turn it is: `plan_anchors`.)
+        let anchors = self.plan_anchors(kind, if kin.is_empty() { homes.clone() } else { kin.clone() });
         let near = |pts: &[(f32, f32)], x: f32, y: f32| pts.iter().map(|p| ((p.0 - x).powi(2) + (p.1 - y).powi(2)).sqrt()).fold(PULL_FAR, f32::min);
         let pull = |x: f32, y: f32| -PULL_TOWN * from_hall(&(x, y)).min(PULL_FAR) - if kin.is_empty() { 0.0 } else { PULL_KIN * near(&kin, x, y) };
-        !anchors.is_empty() && self.found_scored(kind, anchors, reach, &pull)
+        !anchors.is_empty() && self.found_scored(kind, &anchors, reach, &pull)
     }
 
     /// A hauler (logistics center) where the most industry jobs are within
@@ -840,12 +841,19 @@ impl Game {
     /// row, or the row across the street from one - so the town grows in
     /// streets; failing that, a free plot by any house, door to the path.
     fn found_house(&mut self, centre: (f32, f32), kind: Kind) -> bool {
+        // (When it is a town planner's turn for the homes: about it, and
+        // the houses and docks in its build area.)
+        let turn = self.planner_turn(kind).map(|(planner, _)| planner);
         let anchors: Vec<(Pose, f32)> = self
             .buildings
             .iter()
-            .flatten()
-            .filter(|b| b.kind().is_home() || matches!(b.kind(), Kind::TownHall | Kind::Dock))
-            .map(|b| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 52.0 }))
+            .enumerate()
+            .filter_map(|(i, b)| b.as_ref().map(|b| (i as u16, b)))
+            .filter(|&(i, b)| match turn {
+                Some(planner) => i == planner || ((b.kind().is_home() || b.kind() == Kind::Dock) && self.planner_at(b.pose.x, b.pose.y) == turn),
+                None => b.kind().is_home() || matches!(b.kind(), Kind::TownHall | Kind::Dock),
+            })
+            .map(|(_, b)| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 52.0 }))
             .collect();
         let mut best: Option<(f32, Pose)> = None;
         for k in 0..48 {
@@ -956,6 +964,7 @@ impl Game {
     /// how far its houses reach), but not too far out. Open ground is
     /// preferred to forest, which must be cleared before it can be sown.
     fn found_farm(&mut self, centre: (f32, f32), town: f32, at_least: f32) -> bool {
+        let (centre, town) = self.plan_centre(Kind::Farm, centre, town);
         let farms = self.other_farms(None);
         let reach = (130.0 + 14.0 * farms.len() as f32).min(500.0);
         let mut best: Option<(f32, Pose)> = None;
@@ -990,7 +999,9 @@ impl Game {
         for (u, v) in [(12.0, 9.0), (-12.0, 9.0), (15.0, 15.0), (-15.0, 15.0), (0.0, 18.0)] {
             let (x, y) = farm.world(u, farm.kind.front() + v);
             let house = Pose { mirror: false, span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
-            if self.free_ground(&house) {
+            // (A farm's own house: wherever the farm may stand, whatever
+            // weight the planner gives homes.)
+            if self.planner_at(house.x, house.y).is_some() && self.clear_ground(&house) {
                 let _ = self.place(house);
                 break;
             }
@@ -1065,6 +1076,7 @@ impl Game {
     /// as they must, but every step out is time not spent working. A sheep
     /// farm the same, but on open ground: the fewer trees round it the better.
     fn found_lodge(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
+        let (centre, town) = self.plan_centre(kind, centre, town);
         let mut fallback: Option<Pose> = None;
         let out = town - 60.0;
         for (near, far) in [(70.0, 200.0), (200.0, 380.0), (380.0, 600.0), (600.0, 900.0)] {
@@ -1183,7 +1195,7 @@ impl Game {
                 _ => continue,
             };
             let pose = Pose { mirror: false, span: half, kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
-            if self.check_place(&pose).is_ok() {
+            if self.zoned(&pose) && self.check_place(&pose).is_ok() {
                 best = Some((score, pose));
             }
         }
@@ -1290,7 +1302,7 @@ impl Game {
     /// Like `free_ground`, but standing close: two pixels clear round the
     /// building, and six before its door.
     fn free_ground_tight(&self, pose: &Pose) -> bool {
-        if self.check_place(pose).is_err() || !self.far.as_ref().is_some_and(|f| f.reaches(pose.x, pose.y)) {
+        if !self.zoned(pose) || self.check_place(pose).is_err() || !self.far.as_ref().is_some_and(|f| f.reaches(pose.x, pose.y)) {
             return false;
         }
         let front = pose.front();
@@ -1311,7 +1323,83 @@ impl Game {
         free
     }
 
+    /// The planner whose build area (x, y) lies in: the town hall or a
+    /// built town planner, each planning a circle `Building::zone[0]`
+    /// percent of PLAN_REACH wide - the nearest, where areas overlap. None:
+    /// the villagers mark out nothing of their own there.
+    pub fn planner_at(&self, x: f32, y: f32) -> Option<u16> {
+        let plans = |b: &Building| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built);
+        let mut best: Option<(f32, u16)> = None;
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| plans(b)) else { continue };
+            let d = (b.pose.x - x).hypot(b.pose.y - y);
+            if b.zone[0] > 0 && d <= b.plan_reach() && best.is_none_or(|(least, _)| d < least) {
+                best = Some((d, i as u16));
+            }
+        }
+        best.map(|(_, i)| i)
+    }
+
+    /// The planner whose turn it is to get a building of a zone, this
+    /// tick: the planners take turns by lot, each as often as the weight it
+    /// gives the zone (`Building::zone`) is of all their weights together -
+    /// so with weights alike each area gets as much of it, one at twice
+    /// another's twice as much, and one at none never any. With the hall
+    /// alone it is always the hall's. None: no planner gives it any weight.
+    /// (By the tick, not the dice: the town's luck is not touched.)
+    pub fn zone_turn(&self, zone: Zone) -> Option<u16> {
+        let plans = |b: &Building| b.zone[0] > 0 && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
+        let weights = || self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| plans(b)).map(|b| (i as u16, b.zone[1 + zone as usize] as u32)));
+        let all: u32 = weights().map(|(_, w)| w).sum();
+        if all == 0 {
+            return None;
+        }
+        let mut lot = crate::rng::hash2(self.clock.tick as u32, zone as u32, 0x70a) % all;
+        weights().find_map(|(i, w)| if lot < w { Some(i) } else { lot -= w; None })
+    }
+
+    /// The town planner to look about for a spot for a `kind`, when it is
+    /// one's turn for its zone (`zone_turn`): its place. None: the hall's
+    /// turn, or the kind is of no zone - looked for as ever.
+    fn planner_turn(&self, kind: Kind) -> Option<(u16, (f32, f32))> {
+        let planner = self.zone_turn(kind.zone()?)?;
+        self.buildings[planner as usize].as_ref().filter(|b| b.kind() == Kind::TownPlanner).map(|b| (planner, (b.pose.x, b.pose.y)))
+    }
+
+    /// Where to look for a spot for a `kind` in the country: about the hall
+    /// (`centre`; `town` is how far its houses reach) - or about the town
+    /// planner whose turn it is, with no town round it to keep clear of.
+    fn plan_centre(&self, kind: Kind, centre: (f32, f32), town: f32) -> ((f32, f32), f32) {
+        self.planner_turn(kind).map_or((centre, town), |(_, at)| (at, 0.0))
+    }
+
+    /// The anchors to look about for a spot for a `kind` in the town: as
+    /// given - or, when it is a town planner's turn, those of them in its
+    /// build area and the planner itself.
+    fn plan_anchors(&self, kind: Kind, mut anchors: Vec<(f32, f32)>) -> Vec<(f32, f32)> {
+        if let Some((planner, at)) = self.planner_turn(kind) {
+            anchors.retain(|a| self.planner_at(a.0, a.1) == Some(planner));
+            anchors.push(at);
+        }
+        anchors
+    }
+
+    /// May the villagers mark this out of their own accord? Only within a
+    /// planner's build area (`planner_at`); and a building of a zone
+    /// (`Kind::zone`) only in the area of the planner whose turn it is
+    /// (`zone_turn`).
+    pub fn zoned(&self, pose: &Pose) -> bool {
+        let Some(planner) = self.planner_at(pose.x, pose.y) else { return false };
+        pose.kind.zone().is_none_or(|zone| self.zone_turn(zone) == Some(planner))
+    }
+
+    /// Ground the villagers may build on of their own accord (`zoned`),
+    /// free and with room about it (`clear_ground`).
     fn free_ground(&self, pose: &Pose) -> bool {
+        self.zoned(pose) && self.clear_ground(pose)
+    }
+
+    fn clear_ground(&self, pose: &Pose) -> bool {
         if self.check_place(pose).is_err() {
             return false;
         }

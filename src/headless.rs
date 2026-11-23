@@ -2581,6 +2581,29 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(center);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_hauler");
     }
+    // A town planner's card and its panel: the build area drawn in to a
+    // ring that fits the screen, the workshops at less than full weight.
+    let planner = [(90.0, 150.0), (-100.0, 150.0), (120.0, -150.0), (-120.0, -140.0), (0.0, 170.0)].iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownPlanner, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok());
+    if let Some(planner) = planner {
+        let _ = session.game.apply(crate::sim::Command::Zone(planner, 0, 6));
+        let _ = session.game.apply(crate::sim::Command::Zone(planner, 3, 40));
+        for _ in 0..DAY_TICKS / 10 {
+            session.game.tick();
+        }
+        let at = session.game.buildings[planner as usize].as_ref().map_or((hx, hy), |b| (b.pose.x, b.pose.y));
+        let cam = (session.cam.x, session.cam.y);
+        (session.cam.x, session.cam.y) = at;
+        session.pinned = None;
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "planner");
+        session.pinned = Some(planner);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_planner");
+        (session.cam.x, session.cam.y) = cam;
+        // The hall plans too: the town plan turned to its build area.
+        session.pinned = session.game.hall;
+        session.plan_zones = true;
+        snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan_area");
+        session.plan_zones = false;
+    }
     session.pinned = None;
     session.trading = false;
     // The status overlay held: a sign over each building in trouble.
