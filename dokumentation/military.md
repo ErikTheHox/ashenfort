@@ -28,8 +28,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Bowmen's garrison | Raises companies of bowmen and houses up to 60 |
 | Swordsmen's garrison | Raises companies of swordsmen (sword and shield) and houses up to 60 |
 | War stable | Trains one troop of riders at a time, up to 60 of it as any garrison (since 2026-11-21; raiders were held to 10 before): raiders (a bow and a sword - since 2026-11-19 they ride out with the bow, arrows and a horse, and are issued the sword once the stable has one; till then they only shoot, refilling as horse archers do), or cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders; the troop can be changed in its panel (`TROOP`) only while it has no company and no riders. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
-| Wooden wall | An earthwork 16 px across - the bank's slope on the outer quarter, where the dead climb, a palisade fence along its top, a walkway behind, stakes on the inner face; 10 wood a section - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; a right click or Enter builds all of it, Esc drops it. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the palisade rising along it. The dead climb it at a crawl (6% of their pace) - so they rather go by a gatehouse near by, and strike that - but a town walled in with no gatehouse is still raided, over its walls. A giant clubs a section down to its trench and walks through; the builders raise it again once the dead are gone. See [walls-plan.md](walls-plan.md) |
-| Stone wall | Laid as a wooden wall, 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, three times as long to build. The dead cannot climb it - they go by a gate or a wooden stretch, or, with no other way, wait at its face - and only a giant clubs a section down |
+| Stone wall | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple). 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, no wood - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; a right click or Enter builds all of it, Esc drops it. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the wall rising along it. The dead cannot climb it - they go by a gatehouse, and strike that, or, with no other way, wait at its face - and only a giant clubs a section down to its trench and walks through; the builders raise it again once the dead are gone. See [walls-plan.md](walls-plan.md) |
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
 | Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, the dead stop at it and strike it till it burns |
 | Wooden tower | A platform 22 px square, standing proud of the wall, with log bastions at its corners and boxes mid-edge; 60 wood. The guards on duty man it - 4 bows on top, shooting half as far again as from the ground. Holds 5 times the arrows its archers carry (1200) and pulls arrows by default, and two days' meals for a crew of its own, who eat from it |
@@ -105,8 +104,8 @@ other castle-building games; the rules are our own.
     order: they never climb down to chase. `ATTACK` or a move elsewhere brings them
     down the nearest stair first. Refused for riders ("RIDERS CANNOT GO UP ON A WALL"), on a
     length still going up, and where no stair reaches that stretch.
-    - **Out of reach:** the dead below cannot strike a soldier up on the wall. One of the dead
-      climbing the wall can: it is on the stakes then, and the swordsmen up there meet it.
+    - **Out of reach:** the dead below cannot strike a soldier up on the wall, and they do not
+      climb it.
     - **Further:** a bowman up on a wall shoots 1.25 times as far (112 px).
     - **Stairs** stand on the inside of every wall: one each side of a gatehouse put in as the
       wall is laid, one near each end, and more between, so none is 160 px from the next. Each
@@ -304,8 +303,10 @@ other castle-building games; the rules are our own.
 
 - **Skeletons** come in raids, far out in the forest - from the east the first two raids,
   then from the south or the north for two more, and only then from any side. So the first
-  defences can be planned toward the east. In the valley they come in by its ways through the
-  mountains: each raid by the way in that lies nearest its side, out in the forest beyond it.
+  defences can be planned toward the east. On a walled map (since 2026-11-23, *Map layouts* in
+  [gameplay.md](gameplay.md)) they come by its ways in: in the valley from the east, every
+  raid; through the passes by the eastmost for the first two raids, the next for two more, then
+  any of them.
 - The first raid comes in mid-autumn of the first year, the second 3 days later, then one every 2
   days.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the

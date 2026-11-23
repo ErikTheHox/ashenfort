@@ -395,6 +395,12 @@ winding (`Act::Crank`, no bow) while it has an aim.
 
 ## Walls as lines
 
+**Only stone since 2026-11-23** (the owner took the wooden wall out). `Kind::Wall`, the wooden
+branch of the band's material (now `stone_material` alone), the stake tips and `M_RAMPART` are
+gone; `Kind::StoneWall` is the wall. The dead's climbing rules below (`climb_pace`, `climbing`,
+the nav grid's `climb`) are left as they were: they still hold for a wall's timber - its stairs,
+a tower set on it - and for the moat and a trench; a stone wall itself stops the dead (`walled`).
+
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
 it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (10) across is laid pixel by pixel (`raster`), each
@@ -489,6 +495,33 @@ by the days since it was pitched, and once it is left raises `rot` from 0 to 1 o
 `CAMP_ROT_DAYS`; `render::life::war_camp_pass` draws them round `Camp::centre` at `ring` (a gap
 toward `gap`), each piece gone once `rot` passes its own hash. Nothing of it is in the world's
 layers, so it stops nobody. `Game::camping` turns it all off for tests of other things.
+
+## Map layouts
+
+`world::Layout` (`Valley`, `Passes`, `Open`; kept in `World::layout`, so in a save) says how the
+mountains stand round the map; `World::generate_laid(size, seed, kind, layout)` makes it, and
+`generate_as` is the same on open land. `Layout::ways` gives a walled map's ways in, the
+eastmost first: each a `Way` - its side of the map, where along it, its half width, whether an
+old road comes in by it and whether the dead do. The valley has two (the whole west side, a
+road; the whole east side, the dead); the passes three or four (a side open `WAY_WIDE` of its
+length, two or three passes `WAY_PASS` wide, a road and the dead by each). What the ways change
+in `generate_laid`:
+
+- no sea (`sea` only on open land);
+- `World::gates` are the road ways and `World::raid_ways` the dead's (both saved);
+- the lines kept clear of ranges, lakes and fjords (`roads`) are every way's line to the middle;
+- `land_height` adds `wall_lift` (taking the higher of it and `range_lift`): a band along each
+  walled side (`Layout::walled`), `WALL_DEEP` of the side deep - swinging slowly along its
+  length, `WALL_RAGGED` of spurs and bays on that - cut within a way's half width of its line
+  to the middle (the cut's sides wander by `WAY_RAGGED`), under the ranges' own crest noise;
+- the land's `tilt` rises away from the ways' mouths (`Way::away`) instead of from every edge,
+  so the water runs out by them and none is caught behind the walls.
+
+All of these figures are shares of the map's side. The river cache (`RIVERS`) is keyed by the
+layout too. `Game::raid_bearing` aims a raid at one of `raid_ways` when there are any (the
+first while `wave < RAIDS_EAST`, the second until `RAIDS_SIDES`, then one by the raid's hash),
+and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed }` is what a
+new game is made as: `Game::start`, `Session::start`; `Game::new(size, seed)` is open land.
 
 ## Map kinds
 

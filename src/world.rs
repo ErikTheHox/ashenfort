@@ -215,9 +215,9 @@ pub const M_LANTERN: u8 = 101;
 /// A kitchen garden within a house's own square: part of the building's
 /// footprint, but drawn as a garden and standing no higher than the ground.
 pub const M_GARDEN: u8 = 102;
-/// A palisade: pointed stakes along its two faces, the planked walkway
-/// between them; and a gate's leaves, which the living pass through and the
-/// dead do not.
+/// Timber: the stakes and planks of a wall's stairs, a gatehouse and a
+/// tower; and a gate's leaves, which the living pass through and the dead
+/// do not. (A wooden wall's palisade too, till 2026-11-23.)
 pub const M_STAKE: u8 = 103;
 pub const M_WALK: u8 = 104;
 pub const M_GATE: u8 = 105;
@@ -232,9 +232,7 @@ pub const M_MOAT: u8 = 109;
 /// stack, but dear to walk across, so nobody takes a way through it. Drawn
 /// flat, as a path.
 pub const M_YARD: u8 = 110;
-/// A wooden wall's earth bank: the slope on its outer face, where the dead
-/// climb, and its foot.
-pub const M_RAMPART: u8 = 111;
+// (111 and 112 were a wooden wall's earth bank, till 2026-11-23.)
 /// A stone wall: its masonry faces (the battlements' merlons lit), and the
 /// flagstones of its walkway and their joints.
 pub const M_MASONRY: u8 = 113;
@@ -253,7 +251,7 @@ pub fn is_stone_wall(c: u8) -> bool {
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]
 pub fn is_wall(c: u8) -> bool {
-    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE | M_RAMPART) || c == M_RAMPART + 1 || is_stone_wall(c)
+    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE) || is_stone_wall(c)
 }
 
 /// A yard's or work floor's trodden ground, or a yard's low rail: stood on,
@@ -316,7 +314,7 @@ pub static PROGRESS: std::sync::Mutex<(f32, &str)> = std::sync::Mutex::new((0.0,
 /// than in it, so saves stay as they are; loading a save makes its map, and
 /// so its rivers, again.
 #[allow(clippy::type_complexity)]
-static RIVERS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<(u64, usize, &'static str), Vec<Vec<(f32, f32, f32)>>>>> = std::sync::LazyLock::new(Default::default);
+static RIVERS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<(u64, usize, &'static str, Layout), Vec<Vec<(f32, f32, f32)>>>>> = std::sync::LazyLock::new(Default::default);
 
 /// Notes how far making the world has got (`PROGRESS`).
 pub fn progress(done: f32, what: &'static str) {
@@ -387,6 +385,11 @@ pub struct World {
     pub gates: Vec<(f32, f32)>,
     /// The heads of the fjords, where each ends in a point.
     pub fjord_heads: Vec<(f32, f32)>,
+    /// How the mountains stand round the map (`generate_laid`).
+    pub layout: Layout,
+    /// On a walled map, where the dead come in, at the map's edge: the
+    /// eastmost first (empty: from any side, `Game::raid_bearing`).
+    pub raid_ways: Vec<(f32, f32)>,
     /// The kind of map it was made as (empty for a blank one).
     #[serde(skip)]
     pub kind: &'static str,
@@ -488,6 +491,173 @@ const FJORD_STEP: f32 = 8.0;
 const EROSION_WAVE: f32 = 192.0;
 const EROSION_DEPTH: f32 = 0.06;
 const EROSION_STEEP: f32 = 0.0012;
+
+/// A walled map (`Layout::Valley`, `Layout::Passes`): a range stands along
+/// a side of the map, as deep as WALL_DEEP (least, most) of the map's side
+/// - swinging slowly between them along its length, with spurs and bays
+/// WALL_RAGGED of the side deep on that - falling to the floor over the last
+/// WALL_FOOT of its depth. A way in cuts through it WAY_FADE of the side
+/// beyond its own width, its sides wandering WAY_RAGGED of the side. On a map of passes one side stands open WAY_WIDE (least, most) of
+/// the side either way of its middle, and each pass is WAY_PASS of the side
+/// either way of its line (half again as broad where there are only two),
+/// never under WAY_LEAST px.
+const WALL_DEEP: (f32, f32) = (0.11, 0.19);
+const WALL_RAGGED: f32 = 0.05;
+const WALL_FOOT: f32 = 0.4;
+const WAY_FADE: f32 = 0.03;
+const WAY_RAGGED: f32 = 0.05;
+const WAY_WIDE: (f32, f32) = (0.40, 0.50);
+const WAY_PASS: (f32, f32) = (0.08, 0.13);
+const WAY_LEAST: f32 = 260.0;
+
+/// How the mountains stand round the map, the new game's MAP: a valley
+/// between ranges along the north and the south, the only old road in from
+/// the west and the dead from the east; passes - ranges all round with one
+/// side open and two or three passes through the others, a road and the dead
+/// by each; or open land - ranges anywhere, a road from every side (the map
+/// as it was before 2026-11-23).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Layout {
+    Valley,
+    Passes,
+    #[default]
+    Open,
+}
+
+pub const LAYOUTS: [Layout; 3] = [Layout::Valley, Layout::Passes, Layout::Open];
+
+impl Layout {
+    pub fn name(self) -> &'static str {
+        match self {
+            Layout::Valley => "Valley",
+            Layout::Passes => "Passes",
+            Layout::Open => "Open land",
+        }
+    }
+
+    /// The word `--layout` knows it by.
+    pub fn key(self) -> &'static str {
+        match self {
+            Layout::Valley => "valley",
+            Layout::Passes => "passes",
+            Layout::Open => "open",
+        }
+    }
+
+    pub fn named(key: &str) -> Option<Layout> {
+        LAYOUTS.into_iter().find(|l| l.key() == key)
+    }
+
+    /// The sides of the map a range stands along (north, south, west, east,
+    /// as `World::gate` numbers them).
+    fn walled(self) -> &'static [u32] {
+        match self {
+            Layout::Valley => &[0, 1],
+            Layout::Passes => &[0, 1, 2, 3],
+            Layout::Open => &[],
+        }
+    }
+
+    /// The ways in through a walled map's ranges, the eastmost first; none
+    /// on open land.
+    fn ways(self, size: usize, s: u32) -> Vec<Way> {
+        let n = size as f32;
+        let between = |(lo, hi): (f32, f32), k: u32| lo + (hi - lo) * hash01(s, k, 0xA1);
+        let mut ways = match self {
+            Layout::Open => Vec::new(),
+            // (The whole of the west and the east side: no range stands there.)
+            Layout::Valley => vec![Way { side: 3, along: n * 0.5, half: n, road: false, raid: true }, Way { side: 2, along: n * between((0.4, 0.6), 60), half: n, road: true, raid: false }],
+            Layout::Passes => {
+                let open = hash2(s, 61, 0xA1) % 4;
+                // Two passes or three: with two, one of the other sides has
+                // none, and each is half again as broad.
+                let none = (hash2(s, 62, 0xA1) % 2 == 0).then(|| hash2(s, 63, 0xA1) % 3);
+                let broad = if none.is_some() { 1.5 } else { 1.0 };
+                let mut ways = vec![Way { side: open, along: n * 0.5, half: n * between(WAY_WIDE, 64), road: true, raid: true }];
+                for (k, side) in (0..4u32).filter(|&e| e != open).enumerate() {
+                    if none != Some(k as u32) {
+                        ways.push(Way { side, along: n * between((0.3, 0.7), 70 + side), half: (n * between(WAY_PASS, 80 + side) * broad).max(WAY_LEAST), road: true, raid: true });
+                    }
+                }
+                ways
+            }
+        };
+        ways.sort_by(|a, b| b.at(n).0.total_cmp(&a.at(n).0));
+        ways
+    }
+}
+
+/// A way in through a walled map's ranges: the side of the map it is on
+/// (north, south, west, east), where along that side its middle lies and how
+/// far it reaches either way; whether an old road comes in by it, and
+/// whether the dead do.
+#[derive(Clone, Copy)]
+struct Way {
+    side: u32,
+    along: f32,
+    half: f32,
+    road: bool,
+    raid: bool,
+}
+
+/// A point as a side of the map sees it: how far along the side, and how far in from it.
+fn from_side(side: u32, x: f32, y: f32, size: f32) -> (f32, f32) {
+    match side {
+        0 => (x, y),
+        1 => (x, size - y),
+        2 => (y, x),
+        _ => (y, size - x),
+    }
+}
+
+impl Way {
+    /// Its middle, at the edge of the map (as an old road's gate).
+    fn at(&self, size: f32) -> (f32, f32) {
+        match self.side {
+            0 => (self.along, 6.0),
+            1 => (self.along, size - 6.0),
+            2 => (6.0, self.along),
+            _ => (size - 6.0, self.along),
+        }
+    }
+
+    /// How far a point is from its mouth: the stretch of the map's edge it opens.
+    fn away(&self, x: f32, y: f32, size: f32) -> f32 {
+        let (a, d) = from_side(self.side, x, y, size);
+        ((a - self.along).abs() - self.half).max(0.0).hypot(d)
+    }
+}
+
+/// How far a walled map's ranges lift the land at a point, 0..1: a range
+/// along each walled side, its inner edge ragged, cut where a way in runs
+/// through it toward the middle of the map.
+fn wall_lift(x: f32, y: f32, size: f32, s: u32, layout: Layout, ways: &[Way]) -> f32 {
+    let mut lift = 0.0f32;
+    for &side in layout.walled() {
+        let (a, d) = from_side(side, x, y, size);
+        let swing = smoothstep(0.3, 0.7, fbm(a / (size * 0.2), side as f32 * 37.0, 2, s ^ 0xE1));
+        let ragged = (fbm(x / 330.0, y / 330.0, 3, s ^ 0xE2) - 0.5) * 2.0 * WALL_RAGGED;
+        let deep = size * (WALL_DEEP.0 + (WALL_DEEP.1 - WALL_DEEP.0) * swing + ragged).max(0.07);
+        let mut up = smoothstep(deep, deep * (1.0 - WALL_FOOT), d);
+        if up <= 0.0 {
+            continue;
+        }
+        for w in ways.iter().filter(|w| w.side == side) {
+            // (Its line runs from its mouth toward the middle, as its road does.)
+            let ((ax, ay), half) = (w.at(size), size / 2.0);
+            let (dx, dy) = (half - ax, half - ay);
+            let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
+            let wander = (fbm(x / 420.0, y / 420.0, 3, s ^ 0xE3) - 0.5) * 2.0 * WAY_RAGGED * size;
+            up *= smoothstep(w.half, w.half + size * WAY_FADE, (x - ax - dx * t).hypot(y - ay - dy * t) + wander.min(w.half * 0.5));
+        }
+        lift = lift.max(up);
+    }
+    if lift <= 0.0 {
+        return 0.0;
+    }
+    let crests = 1.0 - (fbm(x / 300.0, y / 300.0, 4, s ^ 0xD5) * 2.0 - 1.0).abs();
+    lift * (0.85 + 0.15 * crests)
+}
 
 /// A kind of map: the same way of making the land with other knobs set
 /// (`MAP_KINDS`). A map's seed picks its kind (`MapKind::of`).
@@ -842,6 +1012,8 @@ impl World {
             nodes: Vec::new(),
             gates: Vec::new(),
             fjord_heads: Vec::new(),
+            layout: Layout::Open,
+            raid_ways: Vec::new(),
             kind: "",
             map_seed: 0,
             made: Vec::new(),
@@ -858,10 +1030,18 @@ impl World {
         World::generate_as(size, seed, MapKind::of(seed))
     }
 
-    /// A map of the given kind, whatever kind its seed would pick.
+    /// A map of the given kind, whatever kind its seed would pick: open land.
     pub fn generate_as(size: usize, seed: u64, kind: &MapKind) -> World {
+        World::generate_laid(size, seed, kind, Layout::Open)
+    }
+
+    /// A map of the given kind with its mountains laid out as `layout` says:
+    /// on a walled map no sea, an old road by each way in that has one
+    /// (`gates`), and the dead by theirs (`raid_ways`).
+    pub fn generate_laid(size: usize, seed: u64, kind: &MapKind, layout: Layout) -> World {
         let mut w = World::blank(size);
         w.kind = kind.name;
+        w.layout = layout;
         w.map_seed = seed;
         let s = seed as u32 ^ (seed >> 32) as u32;
         let half = size as f32 / 2.0;
@@ -870,20 +1050,26 @@ impl World {
         // On a map large enough the sea lies along the south or the west edge,
         // and the old roads come in from the other three.
         let west = hash01(s, 20, 0xF0) < 0.5;
-        let sea = (half >= COAST_MIN && kind.fjords.is_some()).then_some(west);
+        let sea = (layout == Layout::Open && half >= COAST_MIN && kind.fjords.is_some()).then_some(west);
         if let Some(west) = sea {
             w.gates = land_gates(size, s, west);
         }
+        let ways = layout.ways(size, s);
+        if !ways.is_empty() {
+            w.gates = ways.iter().filter(|w| w.road).map(|w| w.at(size as f32)).collect();
+            w.raid_ways = ways.iter().filter(|w| w.raid).map(|w| w.at(size as f32)).collect();
+        }
         // The old roads' lines, from their gates to the start: the mountains
-        // leave passes along them, and no lake or fjord lies on them.
-        let roads: Vec<((f32, f32), (f32, f32))> = (0..w.roads()).map(|r| (w.gate(r), (half, half))).collect();
+        // leave passes along them, and no lake or fjord lies on them - on a
+        // walled map, the line of every way in.
+        let roads: Vec<((f32, f32), (f32, f32))> = if ways.is_empty() { (0..w.roads()).map(|r| (w.gate(r), (half, half))).collect() } else { ways.iter().map(|w| (w.at(size as f32), (half, half))).collect() };
         let coast = sea.map(|west| Coast::new(size, s, west, kind.fjords.unwrap_or((0, 0)), &roads));
         // Each stage's share of the bar is its share of the time on a 16384 px map.
         progress(0.0, "LAYING OUT THE LAND");
         // The lie of the land, first, on a coarse grid: how hilly, and how high.
         let cells = size / RELIEF_CELL;
         let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
-        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), &roads, coast.as_ref(), kind));
+        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), &roads, coast.as_ref(), kind, layout, &ways));
         progress(0.01, "WEARING THE HILLS");
         // Worn by the weather into gullies and spurs.
         let height = erode(&height, s ^ 0xE0, EROSION_WAVE, EROSION_DEPTH, 3, (0.15, 0.45), EROSION_STEEP);
@@ -1014,7 +1200,7 @@ impl World {
         for course in &courses {
             w.lay_river(course);
         }
-        RIVERS.lock().unwrap().insert((w.map_seed, w.size, w.kind), courses);
+        RIVERS.lock().unwrap().insert((w.map_seed, w.size, w.kind, w.layout), courses);
         w.drop_small_lakes();
 
         // Whatever the noise gave, there is always coal and iron near the start:
@@ -1450,7 +1636,7 @@ impl World {
     /// without rivers (a blank one), any water counts.
     pub fn river_near(&self, x: f32, y: f32, reach: f32) -> bool {
         let rivers = RIVERS.lock().unwrap();
-        let Some(courses) = rivers.get(&(self.map_seed, self.size, self.kind)) else {
+        let Some(courses) = rivers.get(&(self.map_seed, self.size, self.kind, self.layout)) else {
             let r = reach as i32;
             return (-r..=r).step_by(2).any(|dy| (-r..=r).step_by(2).any(|dx| self.inside(x as i32 + dx, y as i32 + dy) && is_water(self.ground[self.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)])));
         };
@@ -2179,12 +2365,18 @@ fn hilliness(x: f32, y: f32, s: u32) -> f32 {
 /// The height of the land at a point, about 0..1: low rolling hills on
 /// broad swells, a little higher at the start, rising gently toward the map's
 /// edges (where the water runs off), and the mountain ranges on that.
-fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind) -> f32 {
+#[allow(clippy::too_many_arguments)]
+fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind, layout: Layout, ways: &[Way]) -> f32 {
     let home = smoothstep(700.0, 150.0, (x - half).hypot(y - half));
     let broad = fbm(x / 2600.0, y / 2600.0, 3, s ^ 0xB3);
     let mut low = 0.16 * hill + 0.08 * broad + 0.04 * home;
     let (left, top, right, bottom) = (x, y, 2.0 * half - x, 2.0 * half - y);
     let mut out = left.min(top).min(right).min(bottom).max(0.0);
+    // On a walled map the water runs out by the ways in: the land rises
+    // away from their mouths, not from the sides the ranges stand along.
+    if !ways.is_empty() {
+        out = ways.iter().map(|w| w.away(x, y, 2.0 * half)).fold(f32::MAX, f32::min);
+    }
     // By the sea the land sinks to the shore, and rises inland from it;
     // below the sea it is below nothing.
     if let Some(c) = coast {
@@ -2195,7 +2387,7 @@ fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32
         out = (if c.west { top.min(right).min(bottom) } else { left.min(top).min(right) }).max(0.0).min(-sea);
         low *= 0.2 + 0.8 * smoothstep(0.0, 400.0, -sea);
     }
-    low + RANGE_LIFT * range_lift(x, y, half, s, roads, coast, kind) + kind.tilt * smoothstep(0.0, TILT_SPAN, out)
+    low + RANGE_LIFT * range_lift(x, y, half, s, roads, coast, kind).max(wall_lift(x, y, 2.0 * half, s, layout, ways)) + kind.tilt * smoothstep(0.0, TILT_SPAN, out)
 }
 
 /// How far a mountain range lifts the land at a point, 0..1. Ranges stand

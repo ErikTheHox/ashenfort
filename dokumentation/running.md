@@ -62,7 +62,8 @@ Options: `--seed N` picks the map (without it, a new map every game; its number 
 on the start screen; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
 the map takes several seconds to generate and up to about 1.1 GB of memory at that size),
 `--map fjord|highlands|lakes|plains` a kind of map: the first seed from `--seed` (or the new
-one) that makes that kind. The kind and the seed are printed on start (`map: Lake land (seed 1)`).
+one) that makes that kind, `--layout valley|passes|open` how its mountains stand (open land
+unless asked for; *Map layouts* in [gameplay.md](gameplay.md)). The kind and the seed are printed on start (`map: Lake land (seed 1)`).
 
 ### Build output location
 
@@ -164,7 +165,7 @@ goods), and wood, stone, coal and iron; at the right the speed buttons and the d
 
 ## Headless scenarios
 
-`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND]`
+`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
 runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
@@ -230,7 +231,7 @@ version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the 
 build list away one at a time before it asks for the game menu; two keys an action, X and Delete
 removing a building, W and the up arrow moving the view; a rebound key swaps with what had it, a
 right click clears one, and all of it is written to and read back from `settings.txt`'s text, an
-old one-key line keeping the game's second), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/field_speed.rs` (a flow field the same, cell for cell, as the plain Dijkstra kept in the test; by hand, `-- --ignored --nocapture` times a map-wide field on a 4,096-cell grid: 0.65 s plain, 0.45 s since 2026-11-21), `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
+old one-key line keeping the game's second), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/field_speed.rs` (a flow field the same, cell for cell, as the plain Dijkstra kept in the test; by hand, `-- --ignored --nocapture` times a map-wide field on a 4,096-cell grid: 0.65 s plain, 0.45 s since 2026-11-21), `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 34 s; the walled maps, valley and passes on 4096 and 8192 maps: no sea, every old road's gate and every way of the dead can be walked to from the start, under 5% of the land cut off, the valley's ranges along the north and the south with its road from the west and the dead from the east, the passes with three or four ways in and ranges along 50-70% of the map's edge; and on 8192 maps of open land: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -303,7 +304,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 69. A far mine gets a storage yard close by and a house beside it (a small yard until 2026-11-22).
 70. A wall laid straight or bent shuts the way with no gap, each pixel in one section; a bent one passes its bend point; a gatehouse cut in by hand opens the way.
 71. The wall tool, driven as a player would (press, drag, let go; drag the middle marker; Enter), lays the wall drawn, bent through the marker; drawn out in three lengths (a drag, then a click each), nothing is laid until a right click builds all three, a joint dragged taking both its lengths along, and Esc drops it all (`a_wall_is_drawn_out_in_lengths_and_built_at_once`).
-72. A wall sealed into rock at both ends with no gatehouse shuts the way for the living but not the dead, who climb it at a crawl.
+72. (Taken out 2026-11-23 with the wooden wall, which the dead climbed at a crawl: see the stone wall's test, which now also checks the living cannot get past.)
 73. A workshop's product switched off is not made there (a carpenter with barrels off makes something else, or nothing), and on again it is.
 74. Smoke rises from a cottage's own chimney, whatever its shape and mirrored or not.
 75. A miner drives the mine's own horse cart to the store once a load waits, and brings it back; haulers leave that mine alone.
@@ -369,7 +370,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 135. With no garrison wanting armour, a leatherworker makes coats from leather and wool; villagers take coats before clothes; in a house with no fuel a coat keeps a cold off a night.
 136. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
 137. The trading post: the caravan camps beside it, with no yard of its own; the tools sold in a deal are carried to the post and paid for.
-138. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, while a skeleton climbs over.
+138. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, and nor does a skeleton.
 139. The trader's rarer things, in a deal (no hemp seed: the town has it): two horses led off toward a stable; mercenaries, which every caravan brings - five swordsmen in leather as a company of their own (MERCENARIES, no garrison though the barracks has room), paid at once, at their post before the town hall, putting down four of the dead, unfed and costing nothing a day, and after MERCENARY_DAYS walking off the map (no jumps; gone only at a gate) - and hops seed, which the town lacks to begin with.
 140. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
 141. Raids grow with the town and with every raid, about twice a year on, without end; a day's newcomers are 15.6 and 13% of the town (12 and a tenth before 2026-11-21).
@@ -451,7 +452,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 217. Tools are carried from the stores to a forester's, two a place and no more; with one a place it works half as fast again; a little work on a nearly worn tool wears it out there (`tools_are_carried_to_the_forester_and_worn_out_there`).
 218. A bakery keeps a day's flour (108); a baker fetches more than a load at once with the bakery's own hand cart, never above the day's worth, and the cart stays the bakery's (`a_bakery_fetches_a_days_flour_with_its_own_cart`).
 219. With every store full of swords, a weaponsmith's 15 wait on its shelf for a day: none carried off, none lost (`made_goods_wait_on_the_shelf_while_no_store_has_room`).
-220. The smiths go where their work is wanted: a smithy by the storage yard four foresters stand about, not by the hall with one; no second one for the one forester left without, but one by the hall once three stand there, 400 px from the first at least; a weaponsmith within 120 px of the swordsmen's garrison, an arrowsmith of the archery range, and the next arrowsmith of a tower (`smiths_go_where_their_work_is`).
+220. On a walled map the dead come by its ways in: in the valley every raid rises at the east edge; through the passes the first two by the eastmost way, the next two by the second, and every one within 500 px of a way in.
+221. The smiths go where their work is wanted: a smithy by the storage yard four foresters stand about, not by the hall with one; no second one for the one forester left without, but one by the hall once three stand there, 400 px from the first at least; a weaponsmith within 120 px of the swordsmen's garrison, an arrowsmith of the archery range, and the next arrowsmith of a tower (`smiths_go_where_their_work_is`).
 
 ## Measured performance
 

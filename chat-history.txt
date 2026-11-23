@@ -3602,4 +3602,6 @@ Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map
 2026-11-23 08:38 UTC  PR #344: Tools kept and worn at the farms, foresters and mines that use them, two a place, carried by haulers
 2026-11-23 08:48 UTC  PR #346: Out of tools shown on cards and the status overlay only once the town has a smithy
 2026-11-23 09:26 UTC  PR #348: Wet land and the drain mill taken out: no marsh, polder or dike; ground types renumbered
+2026-11-23 09:38 UTC  PR #349: Spears dropped: no spearmen's garrison or spear; cavalry and the watch carry swords
+2026-11-23 09:40 UTC  PR #351: Map layouts: a valley, passes or open land - mountain walls with ways in, roads and the dead by them; --layout
 2026-11-23 09:44 UTC  PR #350: Workshops keep a day's stock and fetch it with their own hand cart (from the carpenter's); made goods only to a store with room; haulers top up at a quarter

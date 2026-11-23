@@ -11,6 +11,22 @@ The atlases are written by `final-defense --headless --scenario map --map KIND -
 (mountain light grey, rock grey-brown, water blue, old roads orange), darker
 under trees and lighter the higher the land.
 
+## The layouts (2026-11-23)
+
+How the mountains stand round the map (`--layout`; *Map layouts* in gameplay.md), on 8192 maps.
+
+**Valley** (seed 1): a range along the north and one along the south; the one old road in
+from the west, the dead from the east.
+
+![Valley](layout_valley.png)
+
+**Passes** (seed 5): ranges all round, the north side open and a pass through the west and the
+south; an old road by each.
+
+![Passes](layout_passes.png)
+
+Open land is the map as before: the four kinds below.
+
 ## The four kinds of map
 
 **Fjord coast** (seed 6): the sea along the west edge, fjords cut in from it between mountain
