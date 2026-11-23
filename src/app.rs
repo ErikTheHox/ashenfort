@@ -28,7 +28,15 @@ const FRAME_TIME: Duration = Duration::from_micros(16_600);
 
 /// Opens the window and runs until it is closed. With `selftest`, builds a
 /// village, lets it run for a moment, saves what is on screen to that path and quits.
-pub fn run(setup: Setup, selftest: Option<String>) {
+/// A seed for a new map: another every time.
+pub fn fresh_seed() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 % 1_000_000 + 2)
+}
+
+/// Opens the window on the title menu. A new game is set up on its page, on
+/// a new map each time - on `setup`'s seed if `fixed` (`--seed`, `--map`).
+/// With `selftest` there is no menu: the game is `setup`'s.
+pub fn run(setup: Setup, fixed: bool, selftest: Option<String>) {
     let conf = Conf {
         window_title: "Final Defense".to_string(),
         window_width: 1280,
@@ -36,7 +44,7 @@ pub fn run(setup: Setup, selftest: Option<String>) {
         high_dpi: true,
         ..Default::default()
     };
-    macroquad::Window::from_config(conf, main_loop(setup, selftest));
+    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest));
 }
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc and
@@ -114,6 +122,8 @@ fn read_input(scale: f32, s: &Settings) -> Input {
 /// A page of the menus, over the title or the game.
 enum Page {
     Main,
+    /// The new game page, on the title (its picks are the window's, kept from game to game).
+    NewGame,
     Load([Option<Header>; 2]),
     /// The settings; whether the pixel size's dropdown is open.
     Settings(bool),
@@ -177,7 +187,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
         }
     };
     match page {
-        Page::Main | Page::Over(..) | Page::Confirm(_) | Page::Saved(_) => Ask::Nothing,
+        Page::Main | Page::NewGame | Page::Over(..) | Page::Confirm(_) | Page::Saved(_) => Ask::Nothing,
         Page::Load(saves) => {
             let menu = load_menu(saves);
             let over = menu.hit(ui, input.mx, input.my);
@@ -286,7 +296,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
     }
 }
 
-async fn main_loop(setup: Setup, selftest: Option<String>) {
+async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
     // A selftest leaves the player's settings and saves alone.
     let store = selftest.is_none();
     let mut settings = if store { Settings::load() } else { Settings::default() };
@@ -294,8 +304,13 @@ async fn main_loop(setup: Setup, selftest: Option<String>) {
     if settings.fullscreen {
         set_fullscreen(true);
     }
-    let new_game = || loading(move || Ok(Session::start(&setup)));
-    let mut screen = if selftest.is_some() { new_game() } else { title("") };
+    let new_game = |setup: Setup| {
+        println!("map: {}, {} px, the dead {} (seed {})", setup.layout.name(), setup.size, setup.difficulty.name(), setup.seed);
+        loading(move || Ok(Session::start(&setup)))
+    };
+    // The new game page's picks, kept from game to game while the window is open.
+    let mut picks = SETUP_FIRST;
+    let mut screen = if selftest.is_some() { new_game(setup) } else { title("") };
     let mut frame = Frame::new(1, 1);
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
     let mut texture: Option<Texture2D> = None;
@@ -367,11 +382,21 @@ async fn main_loop(setup: Setup, selftest: Option<String>) {
                     menu.draw(&mut ui, over);
                     match input.left_pressed.then_some(over).flatten() {
                         Some(CONTINUE) => next = newest(saves).map(|slot| Some(load(slot))),
-                        Some(NEW_GAME) => next = Some(Some(new_game())),
+                        Some(NEW_GAME) => *page = Page::NewGame,
                         Some(LOAD) => *page = Page::Load(saves.clone()),
                         Some(SETTINGS) => *page = Page::Settings(false),
                         Some(KEYS) => *page = Page::Keys(0, None),
                         Some(QUIT) => return,
+                        _ => {}
+                    }
+                } else if let Page::NewGame = page {
+                    let setup_page = SetupPage { pick: picks };
+                    let over = setup_page.hit(&ui, input.mx, input.my);
+                    setup_page.draw(&mut ui, over);
+                    match (input.keys.contains(&Key::Cancel), input.left_pressed.then_some(over).flatten()) {
+                        (true, _) | (_, Some(SetupHit::Back)) => *page = Page::Main,
+                        (_, Some(SetupHit::Pick(row, k))) => picks[row] = k,
+                        (_, Some(SetupHit::Start)) => next = Some(Some(new_game(setup_page.setup(if fixed { setup.seed } else { fresh_seed() })))),
                         _ => {}
                     }
                 } else {
@@ -478,7 +503,7 @@ async fn main_loop(setup: Setup, selftest: Option<String>) {
                         next = Some(None);
                     }
                     match pressed {
-                        Some(OVER_NEW) => next = Some(Some(new_game())),
+                        Some(OVER_NEW) => next = Some(Some(Screen::Title { saves: saves(), note: String::new(), page: Page::NewGame })),
                         Some(OVER_TITLE) => next = Some(Some(title(""))),
                         _ => {}
                     }

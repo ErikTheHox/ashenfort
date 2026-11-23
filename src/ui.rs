@@ -979,7 +979,8 @@ impl Session {
             ("PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
-            (format!("MAP {}: {}", g.world.seed, g.world.kind.to_uppercase()), true),
+            (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
+            (format!("THE DEAD: {}", g.difficulty.name().to_uppercase()), true),
         ]
     }
 

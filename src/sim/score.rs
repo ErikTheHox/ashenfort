@@ -6,7 +6,6 @@
 use super::npc::State;
 use super::Game;
 use crate::config::YEAR_DAYS;
-use crate::world::MapKind;
 
 /// A town's record, at its end (or so far).
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -134,7 +133,7 @@ impl Game {
             burnt: self.burnt,
             smashed: self.smashed,
             seed: self.world.seed as u64,
-            map: MapKind::of(self.world.seed as u64).name.to_string(),
+            map: format!("{}, {}", self.world.layout.name(), self.difficulty.name()),
         }
     }
 }

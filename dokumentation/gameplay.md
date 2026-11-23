@@ -23,8 +23,13 @@ and the garrisons use what is in their own store. Tools too are carried to the f
 
 ## The land
 
-Forest is the land's default state: dense, closed forest covers more than half of the 16384×16384
-pixel map, with open land where it happens to fall - nothing special about the middle, where the
+A new game picks its map (since 2026-11-23): how the mountains stand (*Map layouts* below), its
+size - small 4096, normal 8192 or large 16384 pixels a side, each a quarter of the next - and
+how hard the dead press ([military.md](military.md), *The dead*). It opens on a valley of the
+normal size with easy raids. A small map of open land is too small for a sea.
+
+Forest is the land's default state: dense, closed forest covers more than half of the
+map, with open land where it happens to fall - nothing special about the middle, where the
 old roads cross (since 2026-11-18 there is no glade there, nor a band of thicker forest round
 it): you pick where to settle, and the first houses are built of the trees standing where the
 town will be. Each kind of ground behaves differently.
@@ -1110,7 +1115,8 @@ The game pauses under the **game over** page: how long the town held, and its re
 who lived in it at once, the newcomers, the born, the raids, the dead slain, the buildings burnt
 and smashed, and the deaths by cause (cut down by the dead, soldiers fallen, starved, frozen, of
 old age) - and the ten longest-held towns on this machine, this one in red if it is
-among them, each with its map's kind and number. `NEW GAME`, `KEEP WATCHING` (the game runs on
+among them, each with its map's layout, the difficulty and the map's number (since 2026-11-23;
+its kind before). `NEW GAME`, `KEEP WATCHING` (the game runs on
 among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
 (`dokumentation/menus/game_over.png`)
 
@@ -1602,7 +1608,8 @@ town plan, a garrison's panel, a company's order menu, the trade panel, the war 
 screen, statistics, help, the list of where a good is made and a watched villager's note. The X
 on the town hall's card closes the town plan with it; the plan's own X closes only the plan, and
 it opens again with the card. A new game opens on the start message as a window - where to put
-the town hall, F1 for help, the map - with an X and a green OK; either closes it for good, and it
+the town hall, F1 for help, the map (its number, layout and kind) and how hard the dead press -
+with an X and a green OK; either closes it for good, and it
 also goes once the town hall stands. It hides while a building is in hand or help is open.
 
 A click on a garrison or a war stable opens its panel at the top left, beside its store's card:

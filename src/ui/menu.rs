@@ -6,10 +6,12 @@
 
 use crate::render::font::{text, text_width, CHAR_H, LINE};
 use crate::render::{art, Frame};
-use crate::config::PIXEL_SCALES;
+use crate::config::{MAP_SIZES, PIXEL_SCALES};
 use crate::save::{Header, Slot};
 use crate::settings::{shown, Settings, SLOTS};
 use crate::sim::score::Score;
+use crate::sim::{Setup, DIFFICULTIES};
+use crate::world::LAYOUTS;
 
 const PAD: i32 = 14;
 const PLANK_H: i32 = 15;
@@ -79,6 +81,127 @@ pub fn title_menu(saves: &[Option<Header>; 2], note: &str) -> Menu {
     let items = [("CONTINUE", any), ("NEW GAME", true), ("LOAD", saves.iter().any(Option::is_some)), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT", true)];
     let note = if note.is_empty() { "THE END OF THE WORLD, AND A TOWN" } else { note };
     Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect() }
+}
+
+/// The new game page (the owner, 2026-11-23): how the map is laid out, how
+/// big it is and how hard the dead press - a row of three planks for each,
+/// the one picked rimmed in gold - a few lines on what is picked, and START
+/// and BACK under them.
+pub struct SetupPage {
+    /// The plank picked in each row: the map (`world::LAYOUTS`), the size
+    /// (`config::MAP_SIZES`), the dead (`sim::DIFFICULTIES`).
+    pub pick: [usize; 3],
+}
+
+/// What the new game page opens with: a valley, the normal size, easy.
+pub const SETUP_FIRST: [usize; 3] = [0, 1, 0];
+const SETUP_ROWS: [(&str, [&str; 3]); 3] = [("MAP", ["VALLEY", "PASSES", "OPEN LAND"]), ("SIZE", ["SMALL", "NORMAL", "LARGE"]), ("THE DEAD", ["EASY", "NORMAL", "HARD"])];
+const SETUP_PLANK_W: i32 = 62;
+const SETUP_BUTTON_W: i32 = 70;
+
+/// What is under the mouse on the new game page: a row's plank, START or BACK.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum SetupHit {
+    Pick(usize, usize),
+    Start,
+    Back,
+}
+
+impl SetupPage {
+    /// The game it sets up, on the map `seed` makes.
+    pub fn setup(&self, seed: u64) -> Setup {
+        Setup { layout: LAYOUTS[self.pick[0]], size: MAP_SIZES[self.pick[1]], difficulty: DIFFICULTIES[self.pick[2]], seed }
+    }
+
+    /// What is picked, in a few lines: the map (two), the size, the dead.
+    fn lines(&self) -> [String; 4] {
+        let map = [
+            ["MOUNTAINS NORTH AND SOUTH, A ROAD FROM THE WEST", "THE DEAD COME FROM THE EAST ONLY"],
+            ["MOUNTAINS ALL ROUND, THREE OR FOUR WAYS IN", "THE DEAD COME BY ONE WAY FIRST, THEN BY ALL"],
+            ["MOUNTAINS HERE AND THERE, ROADS FROM EVERY SIDE", "THE DEAD COME FROM THE EAST FIRST, THEN ANY SIDE"],
+        ][self.pick[0]];
+        let side = MAP_SIZES[self.pick[1]];
+        let size = ["A QUARTER OF THE NORMAL MAP", "ROOM FOR A GREAT TOWN", "FOUR TIMES THE NORMAL MAP, SLOW TO MAKE"][self.pick[1]];
+        let dead = ["THE RAIDS START SMALL AND GROW SLOWLY", "RAIDS HALF AS BIG AGAIN, AND GROWING FASTER", "RAIDS TWICE AS BIG, AND GROWING FASTEST"][self.pick[2]];
+        [map[0].to_string(), map[1].to_string(), format!("{side} X {side} PIXELS: {size}"), dead.to_string()]
+    }
+
+    /// The panel, each row's three planks, and START and BACK.
+    #[allow(clippy::type_complexity)]
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), [[(i32, i32, i32, i32); 3]; 3], [(i32, i32, i32, i32); 2]) {
+        let label_w = SETUP_ROWS.iter().map(|(n, _)| text_width(n)).max().unwrap_or(0) + 10;
+        let rows_w = label_w + 3 * SETUP_PLANK_W + 2 * GAP;
+        // (As wide as its longest line can be, whatever is picked, so the panel keeps its size.)
+        let lines_w = (0..3).flat_map(|k| SetupPage { pick: [k; 3] }.lines()).map(|l| text_width(&l)).max().unwrap_or(0);
+        let pw = rows_w.max(lines_w) + 2 * PAD;
+        let ph = 2 * PAD + 2 * LINE + GAP + 3 * (PLANK_H + GAP) + GAP + 4 * LINE + 2 * GAP + PLANK_H;
+        let (px, py) = ((w - pw) / 2, (h - ph) / 2);
+        let top = py + PAD + 2 * LINE + GAP;
+        let x0 = px + (pw - rows_w) / 2 + label_w;
+        let planks = [0, 1, 2].map(|r| [0, 1, 2].map(|k| (x0 + k * (SETUP_PLANK_W + GAP), top + r * (PLANK_H + GAP), SETUP_PLANK_W, PLANK_H)));
+        let by = py + ph - PAD - PLANK_H;
+        let mid = px + pw / 2;
+        ((px, py, pw, ph), planks, [(mid - GAP - SETUP_BUTTON_W, by, SETUP_BUTTON_W, PLANK_H), (mid + GAP, by, SETUP_BUTTON_W, PLANK_H)])
+    }
+
+    /// The middle of the plank or button `hit` names, where a click lands on it.
+    pub fn spot(&self, frame: &Frame, hit: SetupHit) -> (i32, i32) {
+        let (_, planks, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        let (x, y, w, h) = match hit {
+            SetupHit::Pick(row, k) => planks[row][k],
+            SetupHit::Start => buttons[0],
+            SetupHit::Back => buttons[1],
+        };
+        (x + w / 2, y + h / 2)
+    }
+
+    pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<SetupHit> {
+        let (_, planks, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        let inside = |&(x, y, w, h): &(i32, i32, i32, i32)| mx >= x && my >= y && mx < x + w && my < y + h;
+        if let Some(k) = buttons.iter().position(inside) {
+            return Some(if k == 0 { SetupHit::Start } else { SetupHit::Back });
+        }
+        (0..3).find_map(|r| planks[r].iter().position(inside).map(|k| SetupHit::Pick(r, k)))
+    }
+
+    pub fn draw(&self, frame: &mut Frame, over: Option<SetupHit>) {
+        let ((px, py, pw, ph), planks, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        art::panel_box(frame, px, py, pw, ph);
+        let title = "NEW GAME";
+        text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
+        let note = "THE MAP, AND HOW HARD THE DEAD PRESS";
+        text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, WRITING_DIM);
+        let label_x = planks[0][0].0 - (SETUP_ROWS.iter().map(|(n, _)| text_width(n)).max().unwrap_or(0) + 10);
+        for (r, (name, labels)) in SETUP_ROWS.iter().enumerate() {
+            text(frame, label_x, planks[r][0].1 + (PLANK_H - CHAR_H) / 2, name, WRITING);
+            for (k, &(x, y, w, h)) in planks[r].iter().enumerate() {
+                if self.pick[r] == k {
+                    art::chosen_box(frame, x, y, w, h);
+                } else {
+                    art::button_box(frame, x, y, w, h, if over == Some(SetupHit::Pick(r, k)) { art::Tone::Lit } else { art::Tone::Plain });
+                }
+                text(frame, x + (w - text_width(labels[k])) / 2, y + (h - CHAR_H) / 2, labels[k], INK);
+            }
+        }
+        let lines_y = planks[2][0].1 + PLANK_H + 2 * GAP;
+        for (k, line) in self.lines().iter().enumerate() {
+            text(frame, px + (pw - text_width(line)) / 2, lines_y + k as i32 * LINE, line, WRITING_DIM);
+        }
+        for (k, &(x, y, w, h)) in buttons.iter().enumerate() {
+            let lit = over == Some(if k == 0 { SetupHit::Start } else { SetupHit::Back });
+            art::button_box(frame, x, y, w, h, if lit { art::Tone::Lit } else { art::Tone::Plain });
+            let label = if k == 0 { "START" } else { "BACK" };
+            if k == 0 {
+                // Green, with a check, as the library's YES.
+                frame.rect_blend(x + 2, y + 2, w - 4, h - 4, [0x3C, 0x8A, 0x3C], if lit { 150 } else { 110 });
+                let lx = x + (w - (10 + text_width(label))) / 2;
+                art::glyph(frame, &art::CHECK, lx, y + (h - 6) / 2, art::pal::TEXT);
+                text(frame, lx + 10, y + (h - CHAR_H) / 2, label, INK);
+            } else {
+                text(frame, x + (w - text_width(label)) / 2, y + (h - CHAR_H) / 2, label, INK);
+            }
+        }
+    }
 }
 
 /// The save that CONTINUE loads: the newer of the two this build can load.
