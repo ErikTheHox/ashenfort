@@ -3809,3 +3809,4 @@ Answers: scope - "Key list, then cards (Recommended)"; behaviour - "Wheel, drag,
 2026-11-23 22:53 UTC  PR #399: Icon cards phase 1: workplace cards in pictures - people pips, trouble signs, a 7-day chart, plan marks, the star for priority, goods as icons
 2026-11-23 23:12 UTC  PR #400: Icon cards phase 2: house and site cards in pictures - people pips, roof and face marks, trouble signs, the hammer bar, the rank star
 2026-11-23 23:21 UTC  PR #401: Icon cards phase 3: the town screen as a card in pictures - icon figures, the work bar, tips
+2026-11-23 23:30 UTC  PR #402: Icon cards phase 4: the war panel's figures as marks with tips
