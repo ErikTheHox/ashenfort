@@ -464,6 +464,15 @@ and woodboxes a pixel apart, doors facing out onto the streets either side. A bl
 on past a 24 px gap, a cross street; the next block across the street faces it door to door, turned
 2 to 5 degrees against it, as is a block begun on its own. Cottages and town houses keep to blocks of
 their own kind.
+
+**Built tight** (since 2026-11-23, the owner's): every other building the villagers put up in the town -
+workshops, barns, the armory, taverns, haulers, garrisons - is drawn in against its nearest neighbour a
+pixel at a time until a pixel is left between them (two before; until then only the bakery, smithy,
+brewery, carpenter's, mill and barn were), square to it or, one in three, 2 to 5 degrees askew (5 to 14
+before). Market stalls, wells, fire pits, storage yards and a mill on its wheel keep their own rules.
+Nothing the villagers mark out, and no tent of a tent city, stands on the lane before a door - seven
+pixels wide, from the front wall out past the cell the door opens onto and six more - and no building is
+put with its own door facing into another (storage yards, walked into from any side, have no lane).
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | 100 people, and 6 houses or more outside every fire brigade's reach (400 px) | A fire brigade where the most such houses are within its reach (since 2026-11-22) |
 | The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
