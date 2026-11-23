@@ -9,6 +9,7 @@ use crate::render::{art, Frame};
 use crate::config::{MAP_SIZES, PIXEL_SCALES};
 use crate::save::{Header, Slot};
 use crate::settings::{shown, Settings, SLOTS};
+use crate::ui::scroll::{self, Bar};
 use crate::sim::score::Score;
 use crate::sim::{Setup, DIFFICULTIES};
 use crate::world::LAYOUTS;
@@ -478,10 +479,13 @@ pub enum KeyHit {
     Slot(usize, usize),
     Reset,
     Back,
+    /// The scrollbar, there when the rows do not all fit.
+    Bar(scroll::Hit),
 }
 
 /// The key list: every action and its two keys, as many rows as the screen
-/// has room for from `scroll` on; the row and slot `picking` waits for a key.
+/// has room for from `scroll` on, a scrollbar at their right when not all
+/// fit; the row and slot `picking` waits for a key.
 pub struct KeyList {
     pub rows: Vec<(String, [String; SLOTS])>,
     pub scroll: usize,
@@ -489,6 +493,18 @@ pub struct KeyList {
 }
 
 const ROW: i32 = LINE + 1;
+
+/// Where the key list's parts stand: the panel, how many rows show, the
+/// first row's top, the key columns' right edge, the scrollbar and the two
+/// buttons.
+struct KeyLayout {
+    panel: (i32, i32, i32, i32),
+    shown: usize,
+    top: i32,
+    right: i32,
+    bar: Option<Bar>,
+    buttons: [(i32, i32, i32, i32); 2],
+}
 
 impl KeyList {
     pub fn new(s: &Settings, scroll: usize, picking: Option<(usize, usize)>) -> KeyList {
@@ -500,26 +516,35 @@ impl KeyList {
         text_width("PRESS A KEY") + 10
     }
 
-    /// The panel, how many rows show, the first row's top, and the two buttons.
-    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), usize, i32, [(i32, i32, i32, i32); 2]) {
+    /// Where its parts stand in a frame `w` x `h`.
+    fn layout(&self, w: i32, h: i32) -> KeyLayout {
         let label = self.rows.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0);
-        let pw = label + SLOTS as i32 * KeyList::column() + 12 + 2 * PAD;
         let room = h - 2 * PAD - 2 * LINE - 2 * GAP - PLANK_H - 32;
         let shown = ((room / ROW).max(3) as usize).min(self.rows.len());
+        // (The scrollbar, when there is one, widens the panel by its own width.)
+        let side = if shown < self.rows.len() { scroll::W + GAP } else { 0 };
+        let pw = label + SLOTS as i32 * KeyList::column() + 12 + 2 * PAD + side;
         let ph = 2 * PAD + 2 * LINE + 2 * GAP + shown as i32 * ROW + PLANK_H;
         let (px, py) = ((w - pw) / 2, (h - ph) / 2);
+        let top = py + PAD + 2 * LINE + GAP;
+        let bar = (side > 0).then_some(Bar { x: px + pw - PAD - scroll::W, y: top - 1, h: shown as i32 * ROW, first: self.scroll, shown, total: self.rows.len() });
         let bw = (pw - 2 * PAD - GAP) / 2;
         let by = py + ph - PAD - PLANK_H;
-        ((px, py, pw, ph), shown, py + PAD + 2 * LINE + GAP, [(px + PAD, by, bw, PLANK_H), (px + PAD + bw + GAP, by, bw, PLANK_H)])
+        KeyLayout { panel: (px, py, pw, ph), shown, top, right: px + pw - PAD - side, bar, buttons: [(px + PAD, by, bw, PLANK_H), (px + PAD + bw + GAP, by, bw, PLANK_H)] }
     }
 
     /// How many rows show at once in a frame this high.
     pub fn shown(&self, h: usize) -> usize {
-        self.layout(0, h as i32).1
+        self.layout(0, h as i32).shown
+    }
+
+    /// The scrollbar in `frame`, when not all the rows fit.
+    pub fn bar(&self, frame: &Frame) -> Option<Bar> {
+        self.layout(frame.w as i32, frame.h as i32).bar
     }
 
     pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<KeyHit> {
-        let ((px, _, pw, _), shown, top, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        let KeyLayout { shown, top, right, bar, buttons, .. } = self.layout(frame.w as i32, frame.h as i32);
         let inside = |(x, y, w, h): (i32, i32, i32, i32)| mx >= x && my >= y && mx < x + w && my < y + h;
         if inside(buttons[0]) {
             return Some(KeyHit::Reset);
@@ -527,15 +552,17 @@ impl KeyList {
         if inside(buttons[1]) {
             return Some(KeyHit::Back);
         }
+        if let Some(hit) = bar.and_then(|b| b.hit(mx, my)) {
+            return Some(KeyHit::Bar(hit));
+        }
         let k = (my - top).div_euclid(ROW);
         // Which key column: the second at the right, the main before it.
-        let right = px + pw - PAD;
         let slot = (0..SLOTS).find(|&j| mx >= right - (SLOTS - j) as i32 * KeyList::column() && mx < right - (SLOTS - 1 - j) as i32 * KeyList::column())?;
         (my >= top && (k as usize) < shown).then(|| KeyHit::Slot(self.scroll + k as usize, slot)).filter(|h| matches!(h, KeyHit::Slot(r, _) if *r < self.rows.len()))
     }
 
     pub fn draw(&self, frame: &mut Frame, over: Option<KeyHit>) {
-        let ((px, py, pw, ph), shown, top, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        let KeyLayout { panel: (px, py, pw, ph), shown, top, right, bar, buttons } = self.layout(frame.w as i32, frame.h as i32);
         art::panel_box(frame, px, py, pw, ph);
         let title = "KEY BINDINGS";
         let note = match self.picking {
@@ -545,7 +572,9 @@ impl KeyList {
         };
         text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
         text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, WRITING_DIM);
-        let right = px + pw - PAD;
+        if let Some(bar) = bar {
+            bar.draw(frame, matches!(over, Some(KeyHit::Bar(scroll::Hit::Thumb(_)))));
+        }
         for (k, (label, keys)) in self.rows.iter().enumerate().skip(self.scroll).take(shown) {
             let y = top + (k - self.scroll) as i32 * ROW;
             text(frame, px + PAD, y, label, WRITING);

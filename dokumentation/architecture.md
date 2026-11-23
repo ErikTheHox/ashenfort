@@ -96,7 +96,11 @@ names of its two keys, main and second (`SLOTS`; "" for none; "H", "F4", "SPACE"
 "DELETE", "UP"). The window turns names into key codes (`app.rs` `KEY_NAMES`) and reads the
 input by them - either key of an action (`keys_of`); only `Esc` is fixed. `rebind(row, slot,
 name)` swaps keys so none does two things; `clear` empties a slot (a right click in the key
-list, `menu::KeyList`, `KeyHit::Slot`). `settings.txt` holds `name = value` lines (`to_text`,
+list, `menu::KeyList`, `KeyHit::Slot`). The key list shows as many rows as the screen has room
+for; when not all fit, `ui/scroll.rs` (`Bar`) draws a scrollbar at their right, its thumb as long
+as the share in view, and says what the mouse is on (`Hit::Thumb`, so far below its top, or
+`Hit::Page` above or below it); `app.rs` keeps the thumb held in `Page::Keys` and moves the list
+by `Bar::dragged` (unmoved while the thumb has not moved) and `Bar::paged`. `settings.txt` holds `name = value` lines (`to_text`,
 `from_text`): a key line is `X, DELETE`, NONE for an empty slot; a line with one key (as before
 2026-11-20) sets the main and keeps the game's second, so an emptied second is written out where
 the game has one. What it does not say, or says wrongly, stays as the game comes. The build menu shows
