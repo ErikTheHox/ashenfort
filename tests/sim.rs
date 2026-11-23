@@ -1635,11 +1635,14 @@ fn a_weaver_clothes_the_village_against_the_winter() {
     game.set_stock(Cargo::Yarn, 60);
     // Autumn.
     game.clock.tick = 2 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    let settlers: Vec<u32> = game.npcs.iter().map(|n| n.id).collect();
     run(&mut game, 5 * DAY_TICKS);
     let day = game.clock.day();
     let made = game.buildings[weaver as usize].as_ref().unwrap().made[0];
     assert!(made >= 8 && game.yarn < 60, "the weaver turns yarn into clothes ({made} made)");
-    let bare: Vec<u32> = game.npcs.iter().filter(|n| !n.guest && !n.dressed(day)).map(|n| n.id).collect();
+    // (Those there from the start: a child born since fetches nothing from
+    // a store, so may still be bare.)
+    let bare: Vec<u32> = game.npcs.iter().filter(|n| !n.guest && settlers.contains(&n.id) && !n.dressed(day)).map(|n| n.id).collect();
     assert!(bare.is_empty(), "everyone dressed for the winter, but not {bare:?}");
 
     // Winter: two newcomers set out from the same spot, one with nothing warm.
@@ -9639,4 +9642,64 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
         }
     }
     assert_eq!(tools(&game), keep - 1, "one worn out with work");
+}
+
+/// A workshop keeps a day's work of what it works on (the owner,
+/// 2026-11-23), and its own workers fetch it with the workshop's hand cart:
+/// a cart's worth at a time, the cart brought back and parked.
+#[test]
+fn a_bakery_fetches_a_days_flour_with_its_own_cart() {
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let bakery = game.place_built(pose(Kind::Bakery, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Flour, 400);
+    game.buildings[bakery as usize].as_mut().unwrap().goods[Cargo::Carts as usize] = 1;
+    // Two bakers, 2 flour a batch of BAKE_TICKS, WORK_SHARE of a day.
+    let day = (2 * 2 * (WORK_SHARE * DAY_TICKS as f32) as u32).div_ceil(BAKE_TICKS);
+    assert_eq!(game.input_target(bakery), day.min(255), "a day's flour");
+    let (mut carted, mut most) = (false, 0);
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        carted |= game.npcs.iter().any(|n| n.job == bakery && n.cart == 1 && n.cargo == Cargo::Flour && n.carry as u32 > CARRY_MAX as u32);
+        most = most.max(game.buildings[bakery as usize].as_ref().unwrap().input as u32);
+    }
+    assert!(carted, "a baker brings more than a load at once, with the cart");
+    assert!(most > CARRY_MAX as u32 && most <= day, "more than a load kept, no more than a day's: {most} of {day}");
+    let b = game.buildings[bakery as usize].as_ref().unwrap();
+    assert!(b.goods[Cargo::Carts as usize] == 1 || b.cart_away, "the cart is the bakery's still");
+}
+
+/// With every store full of what a workshop made, it waits on the shelf -
+/// none is carried to the hall and lost (the owner, 2026-11-23).
+#[test]
+fn made_goods_wait_on_the_shelf_while_no_store_has_room() {
+    let mut game = bare_game(22);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let smith = game.place_built(pose(Kind::Weaponsmith, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    let stores: Vec<u16> = (0..game.buildings.len() as u16).filter(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_store())).collect();
+    for &s in &stores {
+        game.put(s, Cargo::Swords, 100_000);
+    }
+    let full = game.stock(Cargo::Swords);
+    assert!(full > 0, "the stores keep swords");
+    {
+        let b = game.buildings[smith as usize].as_mut().unwrap();
+        (b.making, b.stored) = (Cargo::Swords, 15);
+    }
+    for _ in 0..DAY_TICKS {
+        game.tick();
+    }
+    assert_eq!(game.buildings[smith as usize].as_ref().unwrap().stored, 15, "the swords wait on the shelf");
+    assert_eq!(game.stock(Cargo::Swords), full, "none lost or squeezed in");
+    assert!(game.npcs.iter().all(|n| n.cargo != Cargo::Swords || n.carry == 0), "nobody carries them about");
 }
