@@ -3571,3 +3571,4 @@ yes hide that from the view, only once smith exist do we want to show it! how mu
 2026-11-22 22:32 UTC  PR #340: Square graveyard; mass grave: two diggers dig a pit, throw in 20 of the fallen dead, cover it and dig again; fallen dead lie till buried and can be raised
 2026-11-23 08:19 UTC  PR #342: Town planner: villagers build only inside the hall's or a planner's build area (a ring, 0-100% of 1600 px), weighted by zones
 2026-11-23 08:38 UTC  PR #344: Tools kept and worn at the farms, foresters and mines that use them, two a place, carried by haulers
+2026-11-23 08:48 UTC  PR #346: Out of tools shown on cards and the status overlay only once the town has a smithy
