@@ -156,7 +156,7 @@ something seen moving or happening, which is what makes a sound feel right.
 *Built 2026-11-19 (the owner: "do ... 7"):* every 7 to 14 s (`BUILDING_GAP`), zoomed in a little
 (view 2 or nearer), the building nearest the middle of the screen of these is heard, 6 dB under
 full: a mill or drain mill with hands at work (`mill_1`, sails and gears), a mine being worked
-(`mine_1` a pick, `mine_2` its cart, in turn), the tavern by night (`tavern_1`: voices, mugs, a
+(`mine_1` a pick; `mine_2`, its cart, removed 2026-11-23), the tavern by night (`tavern_1`: voices, mugs, a
 fiddle), a gate someone is within 8 px of (`gate_1`: creak and chain - the gates themselves
 never shut). Generated with ElevenLabs, levels and spectrograms checked.
 
@@ -253,5 +253,35 @@ judge.
 
 The owner liked the saw ("strong and fits the game"): it is heard on building sites too - a
 builder's stroke one time in four (`SAW_SHARE`) - as at a carpenter's, but at most every 6 s
-(`SAW_GAP`) and 2.5 dB (25%) quieter (`SAW_DB`); otherwise the hammer.
+(`SAW_GAP`) and 2.5 dB (25%) quieter (`SAW_DB`); otherwise the hammer. (Replaced 2026-11-23,
+below.)
+
+## The owner's listening pass (2026-11-23)
+
+The owner listened with the sound list (F8) and judged the effects:
+
+- **Hammers all bad**, so `hammer_1..4` are gone. **Building sites** are a looped worksite bed,
+  `amb_worksite` (mallets at different paces, a saw, timber set down, a call now and then; at
+  `BED_DB` -12). Its level is the square root of builders seen at their place on a site over
+  `WORKSITE_FULL` (4), so one builder alone is still heard (about -30 dB). It is quieter zoomed
+  out (1/view, at least a fifth) and in rain and winter. Builders on sites play no strokes
+  (`Renderer::beats` leaves them out).
+- **Workshops** (a carpenter's sawing and hammering at the cart): the saw, not a hammer (the
+  owner: "for workshops, saw sounds more than hammers"). It plays at most every `SAW_GAP` (6 s),
+  with no sound between. Smiths still play the anvil.
+- **Anvil good.** `blade_1/2` sounded like an anvil, so they are now `anvil_3/4` (four anvil
+  takes). New `blade_1/2` (a skeleton's hit) are a dull hit on flesh and cloth, with no metal.
+- **Axe:** `axe_1` was bad. It is remade, and `axe_3` is added (three takes).
+- **Bow:** `bow_1/2` are remade as a plain bowstring release (no whoosh, no impact).
+- `falls_2` (armour clank) and `mine_2` (the ore cart) are removed. The mine plays `mine_1`, the
+  repeated pick strikes the owner liked.
+- **Spade:** `spade_1` is remade as loose dirt lifted and tipped.
+- **Fire:** a new looped bed, `amb_fire` (roaring flames, crackling and popping timber, a beam
+  cracking; `BED_DB` -4). Its level is the square root of buildings seen burning over
+  `FIRE_FULL` (3), quieter zoomed out, not muffled by rain. The `alight` one-shot still plays
+  when a fire catches.
+
+The new files have been checked only by their levels (the blades have almost nothing above
+3 kHz: -54 and -46 dB, against -25 dB for the anvil). Nobody has listened to them yet; the owner
+is to judge with F8.
 

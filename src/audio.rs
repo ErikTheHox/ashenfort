@@ -78,13 +78,22 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize, view: f32) -> Opt
 /// The ambience beds, looped all the time and faded to what is on screen.
 /// (No bed of the town's own voices and steps: they sounded poor. The town
 /// is heard in a murmur only where a crowd is seen - a few voices, or many
-/// - and in single sounds of what is seen doing something.)
-const BEDS: [&str; 6] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain", "amb_crowd_small", "amb_crowd"];
+/// - and in single sounds of what is seen doing something.) Building sites
+/// are a worksite bed (mallets, a saw, timber set down), as loud as builders
+/// are seen at work: single hammer strokes sounded poor (the owner, 2026-11-23).
+/// A burning building roars and crackles while it is on screen (the same day).
+const BEDS: [&str; 8] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain", "amb_crowd_small", "amb_crowd", "amb_worksite", "amb_fire"];
 /// Each bed's loudness at its fullest, in dB, by its place in BEDS: the
 /// forest's birds at half, the night's crickets and owls at half again; the
 /// river and the rain as they are; the town's murmur well under them (the
-/// owner, 2026-11-20: lower than the town's old beds, the music kept).
-const BED_DB: [f32; 6] = [-6.0, -12.0, 0.0, 0.0, -14.0, -16.0];
+/// owner, 2026-11-20: lower than the town's old beds, the music kept); the
+/// worksite under them too; a fire a little under the river.
+const BED_DB: [f32; 8] = [-6.0, -12.0, 0.0, 0.0, -14.0, -16.0, -12.0, -4.0];
+/// Builders seen at work on sites for the worksite bed at full (fewer: the
+/// square root of their share, so one alone is still heard).
+const WORKSITE_FULL: f32 = 4.0;
+/// Buildings seen burning for the fire's bed at full (as the worksite's).
+const FIRE_FULL: f32 = 3.0;
 /// Seconds between a cart heard rolling, or a door shut, at least (to twice
 /// that, at random) - doubled at night - and how loud each is against a
 /// stroke of work, in dB.
@@ -111,14 +120,14 @@ const BATTLE_REACH: f32 = 300.0;
 /// before the music follows it down.
 const WAR_COOL: f32 = 20.0;
 /// A stroke of work is heard at most every WORK_GAP seconds (to twice that,
-/// at random), one at a time, the nearest the middle of the screen: a
-/// crowd of builders is a steady knocking, not a din.
+/// at random), one at a time, the nearest the middle of the screen.
+/// Builders on sites play no strokes: they are the worksite bed.
 const WORK_GAP: f32 = 0.5;
-/// The saw: heard at most every SAW_GAP seconds - at a carpenter's or on a
-/// building site, a stroke in SAW_SHARE of a builder's - and SAW_DB quieter
-/// (25% lower; the owner, 2026-11-20: it fits building, less often, softer).
+/// The saw: a workshop's hammering and sawing (a carpenter's, a cooper's) -
+/// the saw, not a hammer (the owner, 2026-11-23) - heard at most every
+/// SAW_GAP seconds, silent between, and SAW_DB quieter (the owner,
+/// 2026-11-20: less often, softer).
 const SAW_GAP: f32 = 6.0;
-const SAW_SHARE: u32 = 4;
 const SAW_DB: f32 = -2.5;
 /// Seconds between animals heard, at least (to twice that, at random), and
 /// how much quieter they are at night, in dB.
@@ -291,7 +300,10 @@ impl Audio {
         let near = (1.0 / view.max(1.0)).max(0.2) * hush * (0.5 + 0.5 * day);
         let few = (crowd / CROWD_FEW).min(1.0) * near;
         let many = ((crowd - CROWD_FEW) / (CROWD_MANY - CROWD_FEW)).clamp(0.0, 1.0) * near;
-        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain, few, many]);
+        let close = (1.0 / view.max(1.0)).max(0.2);
+        let building = (builders_on_screen(game, cam, fw, fh) as f32 / WORKSITE_FULL).sqrt().min(1.0) * close * hush;
+        let fire = (burning_on_screen(game, cam, fw, fh) as f32 / FIRE_FULL).sqrt().min(1.0) * close;
+        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain, few, many, building, fire]);
         // The war before the hour: the threat's tunes from the horn while
         // the dead march in, the battle's while they are close; the town's
         // again once it has eased for WAR_COOL seconds.
@@ -320,16 +332,12 @@ impl Audio {
         self.saw_in -= dt;
         if self.work_in <= 0.0 {
             self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            let (saw_free, saw_roll) = (self.saw_in <= 0.0, (self.seed >> 20).is_multiple_of(SAW_SHARE));
+            let saw_free = self.saw_in <= 0.0;
             let sound = |&(act, trade, x, y): &(Act, Option<Kind>, f32, f32)| {
                 let name = match act {
                     Act::Chop => "axe",
                     Act::Hammer if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Smelter)) => "anvil",
-                    // Building: now and then the saw instead of the hammer.
-                    Act::Hammer if saw_free && saw_roll => "saw",
-                    Act::Hammer => "hammer",
-                    Act::Saw if saw_free => "saw",
-                    Act::Saw => "hammer",
+                    Act::Hammer | Act::Saw if saw_free => "saw",
                     Act::Mow => "scythe",
                     Act::Dig => "spade",
                     Act::Pitch => "fork",
@@ -512,6 +520,24 @@ pub fn crowd_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize
         .count()
 }
 
+/// How many builders are seen at work: on screen, at their place on a site.
+pub fn builders_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize {
+    let (x0, y0) = cam.to_world(fw, fh, 0, 0);
+    let (x1, y1) = cam.to_world(fw, fh, fw as i32, fh as i32);
+    game.npcs
+        .iter()
+        .filter(|n| n.state == final_defense::sim::npc::State::Build && n.visible() && (x0..x1).contains(&n.x) && (y0..y1).contains(&n.y))
+        .filter(|n| (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6)
+        .count()
+}
+
+/// How many buildings are seen on fire.
+pub fn burning_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize {
+    let (x0, y0) = cam.to_world(fw, fh, 0, 0);
+    let (x1, y1) = cam.to_world(fw, fh, fw as i32, fh as i32);
+    game.buildings.iter().flatten().filter(|b| b.burning > 0 && (x0..x1).contains(&b.pose.x) && (y0..y1).contains(&b.pose.y)).count()
+}
+
 /// What fills the screen, each 0 to 1: the town (its people, and its
 /// buildings), the forest (trees) and water (rivers and lakes, the sea).
 pub fn view_of(game: &Game, cam: &Camera, fw: usize, fh: usize) -> (f32, f32, f32) {
@@ -558,7 +584,7 @@ mod tests {
     /// each of a cart, a horse cart and a door.
     #[test]
     fn the_town_has_its_sounds() {
-        for name in ["amb_crowd_small", "amb_crowd"] {
+        for name in ["amb_crowd_small", "amb_crowd", "amb_worksite", "amb_fire"] {
             assert!(SFX.iter().any(|(n, _)| *n == name), "no {name}.ogg");
         }
         for name in ["cart", "horse_cart", "door"] {
@@ -586,6 +612,33 @@ mod tests {
         assert_eq!(crowd_on_screen(&game, &cam, 480, 270), half, "those by the hall, not those far off");
         let away = Camera { x: 100.0, y: 100.0, zoom: 1 };
         assert_eq!(crowd_on_screen(&game, &away, 480, 270), 0, "none when the hall is out of sight");
+    }
+
+    /// The worksite's bed follows builders at their place on screen, the
+    /// fire's buildings burning on screen.
+    #[test]
+    fn worksite_and_fire_follow_what_is_seen() {
+        use final_defense::sim::building::Pose;
+        use final_defense::sim::npc::State;
+        use final_defense::world::World;
+        let mut game = Game::with_world(World::blank(1024), 5);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.add_settlers(1);
+        for (k, n) in game.npcs.iter_mut().enumerate() {
+            n.state = State::Build;
+            (n.x, n.y) = (540.0, 530.0);
+            // Every other one still on the way to their place.
+            (n.tx, n.ty) = if k % 2 == 0 { (n.x, n.y) } else { (n.x + 20.0, n.y) };
+        }
+        let cam = Camera { x: 512.0, y: 512.0, zoom: 1 };
+        let away = Camera { x: 100.0, y: 100.0, zoom: 1 };
+        assert_eq!(builders_on_screen(&game, &cam, 480, 270), game.npcs.len().div_ceil(2), "those at their place");
+        assert_eq!(builders_on_screen(&game, &away, 480, 270), 0);
+        assert_eq!(burning_on_screen(&game, &cam, 480, 270), 0);
+        game.buildings.iter_mut().flatten().find(|b| b.kind() == Kind::TownHall).unwrap().burning = 1;
+        assert_eq!(burning_on_screen(&game, &cam, 480, 270), 1);
+        assert_eq!(burning_on_screen(&game, &away, 480, 270), 0);
     }
 
     /// Each building heard at work has a sound built in, and it opens.

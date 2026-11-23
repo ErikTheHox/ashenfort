@@ -3386,6 +3386,15 @@ Answers: valley east - "One gap, half as wide (Recommended)"; passes - "Ranges i
 add more mountains, this is more whate i want on vallye [Image #3]
 (The picture: a valley floor winding between thick mountains, broad in the west, a narrow neck in the middle, bays with lakes in the mountains.)
 
+== Session dcdce3b5 (2026-11-23) ==
+2026-11-23 18:05 UTC
+All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
+
+Answers: building sites - "Looping worksite bed (Recommended)"; blade - "Move to anvil, remake blade (Recommended)"; workshop hammering - "For workshos, saw sounds more than hammers"; axe - "Yes, 2 new takes (Recommended)".
+
+2026-11-23 18:25 UTC
+Bow sounds i dont know what these are. but a sound of a bow string release instead. falls_2 just remove. mine_2 is strange, mine_1 with the repetive stone hits sounds good. spade_1 is just strange, more dirt sound i think. and add some fire/ fire cracks sounds if a building is burning
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3730,3 +3739,4 @@ add more mountains, this is more whate i want on vallye [Image #3]
 2026-11-23 14:53 UTC  PR #380: Build tabs wrap between the left-hand buttons and the minimap, each column as wide as its widest name; the minimap no longer hides STORAGE at 1280x720
 2026-11-23 18:01 UTC  PR #382: More mountain ranges - twice the mountains on open land and inside a map of passes; the valley walled along the east with one gap half its breadth, its start 35% of the side in from the west; saves from before refused
 2026-11-23 18:20 UTC  PR #383: Valley - mountains fill 55-60% of the map, the floor winds between them, broad in the west, one neck to the east, bays in the ranges; the old road runs on east to the gap; saves from before refused
+2026-11-23 18:43 UTC  PR #384: Sound pass: building sites a worksite bed, workshops the saw; blade_1/2 now anvil takes, new dull blade hits; axe, bow, spade remade; falls_2 and mine_2 removed; a fire bed while a building burns on screen

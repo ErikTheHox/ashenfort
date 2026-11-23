@@ -2,12 +2,12 @@
 # A name ending in _1, _2 ... is one of several takes; the game picks one each time.
 # Moments in the sim (sim/noise.rs):
 horn|4|0|a distant medieval war horn blown once outdoors, one long low mournful note with a slight echo
-blade_1|0.8|0|a rusty iron blade hacking into a person, a short dull gritty hit
-blade_2|0.8|0|a rusty old sword striking flesh and cloth, short heavy thwack
+blade_1|0.6|0|a dull heavy blow landing on a person in a thick wool tunic, a soft fleshy thud, no metal, no ring, no clang
+blade_2|0.6|0|a short muffled hit on a body through heavy cloth, dull and meaty, no metallic sound, no ring
 club_1|1.5|0|a huge wooden club slamming down hard on timber, very heavy deep thud with wood creaking
 club_2|1.5|0|a giant's tree-trunk club smashing into a wooden palisade, deep heavy boom and splintering
-bow_1|0.6|0|a wooden longbow released, bowstring twang and a quick arrow whoosh
-bow_2|0.6|0|an arrow loosed from a hunting bow, short string snap and swish
+bow_1|0.5|0|a longbow string released, one short taut bowstring thrum and snap, close up, no arrow impact, no whoosh, no metal
+bow_2|0.5|0|the string of a wooden hunting bow let go, a quick low twang of a gut bowstring, close up, no impact, no metal
 arrow_hit_1|0.5|0|an arrow thudding into dry bones, a short sharp crack
 arrow_hit_2|0.5|0|an arrow striking bone and dry earth, short clack and thud
 ballista|1.5|0|a heavy siege ballista firing, a thick rope snapping forward, deep wooden twang and creak
@@ -18,7 +18,6 @@ bones_1|1.2|0|a skeleton collapsing in a heap, dry bones clattering on the groun
 bones_2|1.2|0|old bones falling apart and rattling onto earth
 giant_falls|2.5|0|a huge giant collapsing to the ground, massive body thud and low rumble
 falls_1|1.0|0|a person falling dead to the ground, cloth rustle and body thud
-falls_2|1.0|0|a soldier collapsing in armour, a clank and a heavy thud
 wall_falls|3|0|a wooden palisade wall section collapsing, timber cracking and heavy stakes crashing down
 smash|2.5|0|a small wooden house smashed apart, splintering timber and a collapsing roof
 alight|2|0|fire catching on a wooden building, a whoosh of flames igniting and crackling
@@ -32,17 +31,15 @@ amb_forest_day|20|1|ambience of a northern forest by day, birdsong, wind softly 
 amb_forest_night|20|1|ambience of a dark forest at night, crickets, a far owl now and then, light wind in the trees, no music
 amb_river|20|1|a gentle river flowing over stones, steady soft water, no music
 # Work, on the stroke of the tool (render beats):
-axe_1|0.7|0|a single axe chop into a tree trunk outdoors, a solid woody thunk
+axe_1|0.7|0|a woodcutter's axe biting deep into a standing tree trunk in a forest, one heavy hollow woody thock, no ring
 axe_2|0.7|0|one hatchet blow biting into wood, short sharp chop
-hammer_1|0.5|0|a single hammer blow driving a nail into timber, short wooden knock
-hammer_2|0.5|0|one mallet strike on a wooden beam, short dull knock
-hammer_3|0.5|0|a single soft hammer blow on a wooden beam outdoors, carpentry, one dull knock
-hammer_4|0.5|0|a carpenter's wooden mallet striking a peg into timber, one muffled thud
+axe_3|0.7|0|one axe blow into a thick tree trunk outdoors, a deep dry woody chunk with a faint crack of splitting wood
 anvil_1|0.8|0|a single blacksmith hammer strike on an anvil, bright ringing clang
 anvil_2|0.8|0|one hammer blow on hot iron on an anvil, metallic ring
+# anvil_3, anvil_4: made as blade_1/2 (2026-11-18), sounded like an anvil, moved here (the owner, 2026-11-23)
 saw_1|0.9|0|a single stroke of a hand saw cutting through wood, one rasping pull
 scythe_1|0.8|0|a single scythe swish cutting through tall dry grass
-spade_1|0.8|0|a spade driven into soft earth and a spadeful lifted, one crunchy dig
+spade_1|0.8|0|a spadeful of loose damp soil and small stones lifted and tipped onto a heap, gritty crumbling dirt pouring, no metal ring
 fork_1|0.8|0|a pitchfork lifting a forkful of hay, a soft rustle
 # Animals now and then by the town:
 cow_1|2|0|a single cow mooing in a field, slightly distant
@@ -50,10 +47,11 @@ sheep_1|1.5|0|a sheep bleating once in a field
 # Buildings at work, now and then, from one on screen (audio.rs):
 mill_1|3|0|a wooden windmill turning slowly in the wind, sails creaking and wooden gears groaning, outdoors
 mine_1|1.5|0|a pickaxe striking rock deep inside a mine, two blows with a faint echo
-mine_2|2.5|0|a small wooden ore cart rumbling over wooden rails outside a mine
 amb_rain|20|1|steady soft rain falling on a small village, on thatched roofs, wooden eaves and muddy ground, gentle and even, no thunder, no voices, no music
 # Town life, heard only where it is seen (audio.rs, 2026-11-20 - the town's own beds were taken out):
 amb_crowd_small|20|1|a few villagers talking quietly some way off outdoors in a small medieval village, an indistinct soft murmur, no clear words, muffled, calm, no music
+amb_fire|20|1|a wooden house on fire heard from a little distance outdoors, steady roaring flames with sharp crackling and popping of burning timber, now and then a beam cracking, no voices, no sirens, no music
+amb_worksite|20|1|a medieval timber building site heard from a little distance outdoors, several workers at once: wooden mallets knocking pegs at different paces, a handsaw cutting a plank, timber beams set down, a plank dropped, an occasional short call between workers, no music, no machines, no power tools
 amb_crowd|20|1|a busy crowd murmuring in a medieval market square heard from a little distance, many indistinct voices overlapping, no clear words, muffled, no music
 cart_1|2|0|a small wooden hand cart rolling past on a dirt road, wooden wheels rumbling softly and creaking
 cart_2|2|0|a wooden handcart pushed over a bumpy earth track, wheels knocking and a soft creak of the axle
