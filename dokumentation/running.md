@@ -484,6 +484,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 233. The build tabs stay clear of the minimap and the left-hand buttons at 320 to 640 UI pixels wide (`src/ui.rs`, unit test).
 234. A wall crosses a river 40 px wide, standing in it; across 100 px of water it is refused (THE WATER IS TOO WIDE), and across the sea (`a_wall_crosses_a_river_but_not_wider_water`).
 235. One who has strayed onto a pixel of mountain, or of the sea, walks off it: slowly, as through water, where at no pace they stood there for good.
+236. A forester's hut the villagers found about a town planner, in the middle of a town of houses 90 px out every way, stands at least 48 px from every home (`a_foresters_hut_by_a_planner_stands_out_of_its_town`).
 
 ## Measured performance
 
