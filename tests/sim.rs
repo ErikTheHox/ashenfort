@@ -7,7 +7,7 @@ use final_defense::sim::building::{Flow, Kind, Pose, NONE};
 use final_defense::sim::land::{owns, Soil};
 use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::nav::build_field;
-use final_defense::sim::{Command, Game};
+use final_defense::sim::{Command, Game, Setup};
 use final_defense::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
@@ -4692,6 +4692,39 @@ fn raids_come_from_the_east_first() {
             assert!(dx > dy.abs(), "raid {k} from the east: {:?}", (dx, dy));
         } else if (k as u32) < RAIDS_SIDES {
             assert!(dy.abs() > dx.abs(), "raid {k} from the south or north: {:?}", (dx, dy));
+        }
+    }
+}
+
+/// On a walled map the dead come by its ways in: in the valley always from
+/// the east, the old road's side never; through the passes, the eastmost
+/// for the first raids, the next for those after, then any of them.
+#[test]
+fn on_a_walled_map_the_dead_come_by_its_ways_in() {
+    for layout in [Layout::Valley, Layout::Passes] {
+        let mut game = Game::start(&Setup { layout, size: 2048, seed: 5 });
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+        while game.far.is_none() {
+            game.tick();
+        }
+        let ways = game.world.raid_ways.clone();
+        assert_eq!(ways.len(), if layout == Layout::Valley { 1 } else { 3 }, "{layout:?}");
+        // The way in a raid started nearest, and how far from it.
+        let by = |(x, y): (f32, f32)| ways.iter().map(|w| (w.0 - x).hypot(w.1 - y)).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+        for k in 0..8 {
+            game.clock.tick = game.raid_day(k) as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 2;
+            run(&mut game, 4);
+            assert_eq!(game.raids_sent, k + 1, "{layout:?}: raid {k} came");
+            let from = game.raid_from.unwrap();
+            let (way, off) = by(from);
+            assert!(off < 500.0, "{layout:?}: raid {k} rose at {from:?}, {off:.0} px from the nearest way in");
+            if layout == Layout::Valley {
+                assert!(from.0 > 2048.0 - 100.0, "raid {k} from the east edge of the valley: {from:?}");
+            } else if k < RAIDS_SIDES {
+                assert_eq!(way, if k < RAIDS_EAST { 0 } else { 1 }, "raid {k} by the passes in turn: {from:?}");
+            }
+            game.skeletons.clear();
         }
     }
 }

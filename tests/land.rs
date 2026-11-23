@@ -119,3 +119,66 @@ fn streams_are_wadeable_only_at_their_thin_tops() {
     eprintln!("{stretches} wadeable stretches on two maps");
     assert!(stretches > 0, "no stream can be waded anywhere");
 }
+
+/// The walled maps: every way in - each old road's gate, and each of the
+/// dead's ways - can be walked to from the start, and the ranges cut off
+/// under 5 % of the land. The valley has its ranges along the north and the
+/// south, one old road from the west and the dead's way from the east; the
+/// passes have three or four ways in, an old road and the dead by each, and
+/// ranges along more than half of the map's edge.
+#[test]
+fn walled_maps_keep_their_ways_in() {
+    for (layout, size, seed) in [(Layout::Valley, 4096, 1), (Layout::Valley, 4096, 2), (Layout::Valley, 8192, 3), (Layout::Passes, 4096, 1), (Layout::Passes, 4096, 5), (Layout::Passes, 4096, 6), (Layout::Passes, 8192, 3)] {
+        let w = World::generate_laid(size, seed, MapKind::of(seed), layout);
+        let what = format!("{} {size}, seed {seed}", layout.name());
+        let n = w.size as f32;
+        assert!(w.fjord_heads.is_empty() && !w.ground.contains(&G_SEA), "{what}: no sea on a walled map");
+        let walk = reach(&w, |i| passable(w.ground[i]) || is_bridge(w.cover[i]));
+        let near = |(gx, gy): (f32, f32)| {
+            (-3i32..=3).flat_map(|dy| (-3i32..=3).map(move |dx| (dx, dy))).any(|(dx, dy)| {
+                let (cx, cy) = (gx as i32 / 4 + dx, gy as i32 / 4 + dy);
+                cx >= 0 && cy >= 0 && (cx as usize) < w.size / 4 && (cy as usize) < w.size / 4 && walk[cy as usize * (w.size / 4) + cx as usize]
+            })
+        };
+        for &way in w.gates.iter().chain(&w.raid_ways) {
+            assert!(near(way), "{what}: the way in at {way:?} cannot be walked to from the start");
+        }
+        let land = |i: usize| w.ground[i] != G_MOUNTAIN;
+        let dry = reach(&w, land);
+        let cells = w.size / 4;
+        let all = (0..cells * cells).filter(|&c| land(w.idx((c % cells) * 4 + 2, (c / cells) * 4 + 2))).count();
+        let cut_off = 1.0 - dry.iter().filter(|&&s| s).count() as f32 / all as f32;
+        // How much of each side of the map a range stands along, a little way in.
+        let in_from = (n * 0.03) as usize;
+        let closed: Vec<f32> = (0..4)
+            .map(|side| {
+                let at = |a: usize| match side {
+                    0 => (a, in_from),
+                    1 => (a, w.size - 1 - in_from),
+                    2 => (in_from, a),
+                    _ => (w.size - 1 - in_from, a),
+                };
+                (0..w.size).filter(|&a| w.ground[w.idx(at(a).0, at(a).1)] == G_MOUNTAIN).count() as f32 / n
+            })
+            .collect();
+        let round = closed.iter().sum::<f32>() / 4.0;
+        eprintln!("{what} ({}): {} roads, {} ways for the dead, {:.2}% cut off, closed north {:.0}% south {:.0}% west {:.0}% east {:.0}%, {:.0}% all round", w.kind, w.gates.len(), w.raid_ways.len(), cut_off * 100.0, closed[0] * 100.0, closed[1] * 100.0, closed[2] * 100.0, closed[3] * 100.0, round * 100.0);
+        assert!(cut_off < 0.05, "{what}: {:.1}% of the land is walled off by mountains", cut_off * 100.0);
+        match layout {
+            Layout::Valley => {
+                assert_eq!((w.gates.len(), w.raid_ways.len()), (1, 1), "{what}: one old road, one way for the dead");
+                assert!(w.gates[0].0 < 10.0, "{what}: the old road comes in from the west");
+                assert!(w.raid_ways[0].0 > n - 10.0, "{what}: the dead come in from the east");
+                assert!(closed[0] > 0.9 && closed[1] > 0.9, "{what}: ranges along the north and the south");
+                assert!(closed[2] < 0.5 && closed[3] < 0.5, "{what}: open to the west and the east");
+            }
+            Layout::Passes => {
+                assert!((3..=4).contains(&w.gates.len()), "{what}: three or four ways in, not {}", w.gates.len());
+                assert_eq!(w.gates, w.raid_ways, "{what}: an old road and the dead by every way in");
+                assert!(w.raid_ways.windows(2).all(|p| p[0].0 >= p[1].0), "{what}: the dead's first way is the eastmost");
+                assert!((0.5..=0.7).contains(&round), "{what}: ranges along {:.0}% of the map's edge", round * 100.0);
+            }
+            Layout::Open => {}
+        }
+    }
+}

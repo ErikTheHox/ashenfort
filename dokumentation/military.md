@@ -300,8 +300,10 @@ other castle-building games; the rules are our own.
 
 - **Skeletons** come in raids, far out in the forest - from the east the first two raids,
   then from the south or the north for two more, and only then from any side. So the first
-  defences can be planned toward the east. In the valley they come in by its ways through the
-  mountains: each raid by the way in that lies nearest its side, out in the forest beyond it.
+  defences can be planned toward the east. On a walled map (since 2026-11-23, *Map layouts* in
+  [gameplay.md](gameplay.md)) they come by its ways in: in the valley from the east, every
+  raid; through the passes by the eastmost for the first two raids, the next for two more, then
+  any of them.
 - The first raid comes in mid-autumn of the first year, the second 3 days later, then one every 2
   days.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the

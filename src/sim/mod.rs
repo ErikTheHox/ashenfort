@@ -632,9 +632,23 @@ pub struct Game {
     hub_dirty: Vec<bool>,
 }
 
+/// What a new game is made as: the new game page's choices, and the map's seed.
+#[derive(Clone, Copy, Debug)]
+pub struct Setup {
+    pub layout: Layout,
+    pub size: usize,
+    pub seed: u64,
+}
+
 impl Game {
+    /// A game on open land (the map as it was before there was a choice).
     pub fn new(size: usize, seed: u64) -> Game {
-        let mut game = Game::with_world(World::generate(size, seed), seed);
+        Game::start(&Setup { layout: Layout::Open, size, seed })
+    }
+
+    pub fn start(setup: &Setup) -> Game {
+        let seed = setup.seed;
+        let mut game = Game::with_world(World::generate_laid(setup.size, seed, MapKind::of(seed), setup.layout), seed);
         // (After `find_nodes`, which loading a save does again: `save::decode`.)
         game.world.made = game.world.chunk_hashes();
         game.raids = true;

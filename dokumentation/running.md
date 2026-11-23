@@ -62,7 +62,8 @@ Options: `--seed N` picks the map (without it, a new map every game; its number 
 on the start screen; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
 the map takes several seconds to generate and up to about 1.1 GB of memory at that size),
 `--map fjord|highlands|lakes|plains` a kind of map: the first seed from `--seed` (or the new
-one) that makes that kind. The kind and the seed are printed on start (`map: Lake land (seed 1)`).
+one) that makes that kind, `--layout valley|passes|open` how its mountains stand (open land
+unless asked for; *Map layouts* in [gameplay.md](gameplay.md)). The kind and the seed are printed on start (`map: Lake land (seed 1)`).
 
 ### Build output location
 
@@ -164,7 +165,7 @@ goods), and wood, stone, coal and iron; at the right the speed buttons and the d
 
 ## Headless scenarios
 
-`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND]`
+`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
 runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
@@ -223,14 +224,14 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 250 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 254 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
 build list away one at a time before it asks for the game menu; two keys an action, X and Delete
 removing a building, W and the up arrow moving the view; a rebound key swaps with what had it, a
 right click clears one, and all of it is written to and read back from `settings.txt`'s text, an
-old one-key line keeping the game's second), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/field_speed.rs` (a flow field the same, cell for cell, as the plain Dijkstra kept in the test; by hand, `-- --ignored --nocapture` times a map-wide field on a 4,096-cell grid: 0.65 s plain, 0.45 s since 2026-11-21), `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
+old one-key line keeping the game's second), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/field_speed.rs` (a flow field the same, cell for cell, as the plain Dijkstra kept in the test; by hand, `-- --ignored --nocapture` times a map-wide field on a 4,096-cell grid: 0.65 s plain, 0.45 s since 2026-11-21), `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 34 s; the walled maps, valley and passes on 4096 and 8192 maps: no sea, every old road's gate and every way of the dead can be walked to from the start, under 5% of the land cut off, the valley's ranges along the north and the south with its road from the west and the dead from the east, the passes with three or four ways in and ranges along 50-70% of the map's edge; and on 8192 maps of open land: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -449,6 +450,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 215. Soldiers better their kit from a store close by while none of the dead are near: a posted company walks over to an armory for mail (one in leather hands that in), a tower's crew for leather and iron-headed arrows for its wooden ones; nobody goes with the dead in sight, nor from a store 600 px off (`soldiers_better_their_kit_from_a_store_close_by`).
 216. A mass grave's two diggers dig the pit, fetch 23 of the fallen dead and throw them in: 20 fill it, it is covered and dug again, and the last 3 go into the new pit (`a_mass_grave_takes_the_fallen_twenty_at_a_time`). The `life` scenario shows its pit being dug, half full and being covered (`life_pit_digging`, `life_pit_filling`, `life_pit_covering`).
 217. Tools are carried from the stores to a forester's, two a place and no more; with one a place it works half as fast again; a little work on a nearly worn tool wears it out there (`tools_are_carried_to_the_forester_and_worn_out_there`).
+218. On a walled map the dead come by its ways in: in the valley every raid rises at the east edge; through the passes the first two by the eastmost way, the next two by the second, and every one within 500 px of a way in.
 
 ## Measured performance
 

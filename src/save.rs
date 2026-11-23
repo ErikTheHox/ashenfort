@@ -154,7 +154,7 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
     let mut game = body.game;
     let (size, seed) = (game.world.size, game.world.map_seed);
     let kind = MAP_KINDS.iter().find(|k| k.key == body.kind).ok_or("THE SAVE IS DAMAGED")?;
-    let mut made = World::generate_as(size, seed, kind);
+    let mut made = World::generate_laid(size, seed, kind, game.world.layout);
     // As `Game::new` left it when it noted each chunk's hashes.
     made.find_nodes();
     crate::world::progress(0.95, "LAYING THE TOWN BACK DOWN");

@@ -282,3 +282,26 @@ several versions of the generator.
 - [Procedural eroded terrain: theory, techniques and field notes](https://getbutterfly.com/procedural-eroded-terrain-in-three-js-theory-techniques-field-notes/)
 - Factorio Wiki, [Map generator](https://wiki.factorio.com/Map_generator); forum,
   [the water slider is elevation frequency](https://forums.factorio.com/viewtopic.php?p=626002)
+
+## Third round: layouts the player picks (2026-11-23)
+
+Goal (owner, 2026-11-23): a new game picks its map - an easy valley (mountains north and south,
+roads only from the west, the dead only from the east), a normal map with mountains on two or
+three sides and three or four openings that close 50-70% of the ways in, and the hard open
+land of the second round - in three sizes (16384, 8192 the default, 4096), with a difficulty
+for the dead; and no marsh or drain mill, too confusing for new players.
+
+Decisions (owner, 2026-11-23): the sizes are square, the side halving; open land is the second
+round's generator unchanged, the valley and the passes are mountain walls laid over it, inland;
+through the passes the dead come by one way first, then all; the difficulty changes the raids'
+size and growth only.
+
+Outcome:
+
+- Phase 1 (PR #348): marsh, polder, dike and the drain mill out.
+- Phase 2: `Layout`, the ways in and `wall_lift` (architecture.md, *Map layouts*). Unlike the
+  first round's valley (a thin spine of noise-warped distance), the walls are height: a band
+  of lift along a side, so erosion, streams, the treeline and the shading treat them as any
+  range. Mountains cover 20-26% of a walled map. 8192 maps generate in 3-4 s, 4096 in under
+  1 s, 16384 in 13-16 s. On seven test maps under 0.6% of the land is cut off. Pictures in
+  [world-types/](world-types/README.md).
