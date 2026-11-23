@@ -1233,6 +1233,15 @@ pub const BURN_TICKS: u32 = 7200;
 /// nearest building that is not on fire and hides in it for at least
 /// HIDE_TICKS, until none of the dead is that near.
 pub const FEAR_RADIUS: f32 = 64.0;
+/// Villagers with a bow (the owner, 2026-11-23): every grown villager but the
+/// town's guard fetches a bow, from a store or the arrowsmith's shelf, while
+/// the town holds more bows than the garrisons' reserve wants
+/// (`Game::spare_bows`), and keeps it; and VILLAGER_ARROWS arrows - half a
+/// sheaf, the other half left at that store for the next - fetched again
+/// once they are all shot. One of the dead within BOW_RANGE, they stand and
+/// shoot (`State::Shoot`) till it is down or gone or the arrows are; then
+/// as before, which may be a run for shelter.
+pub const VILLAGER_ARROWS: u8 = 10;
 pub const HIDE_TICKS: u64 = 600;
 pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;

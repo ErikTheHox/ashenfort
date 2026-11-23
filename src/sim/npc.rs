@@ -84,6 +84,8 @@ pub enum State {
     /// Running from the dead to the shelter of a building (`Npc::dest`),
     /// and hiding in it till they have gone by.
     Flee,
+    /// Standing to shoot at the dead with their bow (`archers.rs`).
+    Shoot,
     Hide,
     /// A hauler carting the dead: out to them, and on to a graveyard's gate.
     Cart,
@@ -397,6 +399,14 @@ pub struct Npc {
     pub reason: super::explain::Reason,
     #[serde(skip)]
     pub errand: super::explain::Errand,
+    /// A bow of their own, and the arrows for it: how many, and of them
+    /// iron-headed (`archers.rs`).
+    #[serde(default)]
+    pub bow: bool,
+    #[serde(default)]
+    pub arrows: u8,
+    #[serde(default)]
+    pub iron_arrows: u8,
 }
 
 impl Npc {
@@ -453,6 +463,9 @@ impl Npc {
             home_load: false,
             chore_day: u32::MAX,
             corpses: 0,
+            bow: false,
+            arrows: 0,
+            iron_arrows: 0,
             reason: Default::default(),
             errand: Default::default(),
         }
@@ -1236,6 +1249,11 @@ impl Game {
             State::Chop => self.chop(n, phase, now.day),
             State::Buck => self.buck(n, phase, now.day),
             State::Cart => self.cart_dead(n, phase, now.day),
+            State::Shoot => {
+                if !self.shoot(n) {
+                    self.rethink(n, phase, now.day);
+                }
+            }
             State::Fire => {
                 if !self.fight_fire(n) {
                     n.dest = NONE;
@@ -1767,6 +1785,10 @@ impl Game {
                 n.ale_day = day;
             }
         }
+        // Where a bow and arrows are kept: theirs, if they are due them.
+        if n.state != State::Home {
+            self.arm_villager(n, day);
+        }
         // At a market: supper from its stalls.
         if n.state != State::Home && self.kind_of(n.at) == Some(Kind::Market) {
             self.eat(n, phase, day);
@@ -2163,6 +2185,9 @@ impl Game {
                 } else if self.needs_clothes(n, day) {
                     n.reason = super::explain::Reason::Clothes;
                     Want::Hub(self.nearest_store(n, hall, Need::Clothes), State::ToStore)
+                } else if let Some((at, bow)) = self.bow_errand(n, day) {
+                    n.reason = if bow { super::explain::Reason::Bow } else { super::explain::Reason::Arrows };
+                    Want::Hub(at, State::ToStore)
                 } else if self.needs_pottery(n, day) {
                     n.reason = super::explain::Reason::Pottery;
                     Want::Hub(self.nearest_store(n, hall, Need::Pottery), State::ToStore)

@@ -461,6 +461,9 @@ pub fn run(args: &Args) {
                     game.burnt,
                     t0.elapsed().as_secs_f64() * 1000.0 / (total * k / shots) as f64
                 );
+                // The villagers' own bows (`archers.rs`).
+                let (bows, loaded) = game.npcs.iter().filter(|n| n.bow).fold((0, 0), |(b, l), n| (b + 1, l + (n.arrows > 0) as u32));
+                println!("        villagers with a bow {bows} (with arrows {loaded}) | bows in town {} spare {} | arrows {}", game.stock(Cargo::Bows), game.spare_bows(), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows));
                 shot(&game, &mut renderer, c, c, 1, &format!("{}_{k}_z1", args.scenario), &args.out);
                 shot(&game, &mut renderer, c, c, 2, &format!("{}_{k}_z2", args.scenario), &args.out);
                 // The houses at the last, centred on them: how the blocks
@@ -1195,6 +1198,51 @@ pub fn run(args: &Args) {
             let mut frame = Frame::new(240, 135);
             renderer.render(&game, &Camera { x: 256.0, y: 225.0, zoom: 2 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("flip.png"), 6);
+        }
+        "archers" => {
+            // Villagers with bows of their own standing to shoot at the dead
+            // coming in on their houses by day.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            game.trader_day = u32::MAX;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 330.5, dx: 0.0, dy: -1.0 });
+            for x in [190.5, 220.5, 290.5, 320.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 270.5, dx: 0.0, dy: -1.0 });
+            }
+            game.add_settlers(12);
+            game.set_stock(Cargo::Food, 2_000);
+            game.clock.tick = DAY_TICKS as u64 * 2 / 5;
+            for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
+                game.tick();
+            }
+            let day = game.clock.day();
+            for n in game.npcs.iter_mut().filter(|n| n.adult(day)) {
+                (n.bow, n.arrows, n.iron_arrows) = (true, VILLAGER_ARROWS, VILLAGER_ARROWS);
+            }
+            let (cx, cy) = game.npcs.iter().filter(|n| n.visible()).fold((0.0f32, 0.0f32, 0.0f32), |(x, y, k), n| (x + n.x, y + n.y, k + 1.0)).into_k();
+            for k in 0..6 {
+                game.skeletons.push(crate::sim::dead::Skeleton::new(k, cx - 40.0 + k as f32 * 16.0, cy - 110.0, crate::sim::dead::DeadKind::Skeleton));
+            }
+            let mut shot_one = false;
+            for _ in 0..2_000 {
+                game.tick();
+                let shooting = game.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Shoot).count();
+                if !shot_one && shooting >= 3 && !game.arrows_flying.is_empty() {
+                    let (sx, sy) = game.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Shoot).fold((0.0f32, 0.0f32, 0.0f32), |(x, y, k), n| (x + n.x, y + n.y, k + 1.0)).into_k();
+                    // (Close enough to see the bows, wide enough for the dead in range.)
+                    let mut frame = Frame::new(240, 135);
+                    let cam = Camera { x: sx, y: sy - 35.0, zoom: 1 };
+                    renderer.warm_up(&game, &cam, &frame);
+                    renderer.render(&game, &cam, &mut frame, 1.0 / 30.0);
+                    save_png(&frame, &Path::new(&args.out).join("archers_shooting.png"), 4);
+                    shot_one = true;
+                }
+                if game.skeletons.is_empty() {
+                    break;
+                }
+            }
+            let left: u32 = game.npcs.iter().filter(|n| n.bow).map(|n| n.arrows as u32).sum();
+            println!("archers: {} of the dead left, {} slain, {} killed, {left} arrows left in hand", game.skeletons.len(), game.slain, game.killed);
         }
         "horde" => {
             // A raid of thirty and a giant coming in on a town through a band
@@ -3173,5 +3221,16 @@ fn inspect(args: &Args) {
         for _ in 0..step.min(end - game.clock.tick) {
             game.tick();
         }
+    }
+}
+
+/// A sum of points and their count, as their middle.
+trait IntoMiddle {
+    fn into_k(self) -> (f32, f32);
+}
+
+impl IntoMiddle for (f32, f32, f32) {
+    fn into_k(self) -> (f32, f32) {
+        (self.0 / self.2.max(1.0), self.1 / self.2.max(1.0))
     }
 }

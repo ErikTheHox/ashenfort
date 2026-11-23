@@ -2928,6 +2928,10 @@ Answered:
 2026-11-23 11:55 UTC
 Make the giant trample all the trees in his path
 
+2026-11-23 12:57 UTC
+Answered:
+  Bow supply: Yes, after the garrisons (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3663,3 +3667,4 @@ this can be part of the first modal in the game when starting the game telling t
 2026-11-23 12:02 UTC  PR #366: Valley: the start message tells what the town is for - the last defense of the safe land to the west, the dead only from the east, never the west
 2026-11-23 12:11 UTC  PR #367: War camps reused: a company posted near a camp left behind moves back in; a left camp's goods go to another camp first
 2026-11-23 12:20 UTC  PR #369: Arms kept by the people: a tenth of them of each weapon, never more than the garrisons' free places; one weaponsmith for every 100 people, one arrowsmith for every 150; a smelter only with a day's ore in store; no war camp before a door (the smiths plan, phase 3)
+2026-11-23 12:31 UTC  PR #371: The dead spread out and trample their way in; a giant fells every tree in its path
