@@ -58,15 +58,17 @@ where the old roads and the dead come in (`--layout valley|passes|open`; the new
 
 | Layout | Mountains | Old roads | The dead |
 |---|---|---|---|
-| Valley (the easiest) | A range along the whole north side and one along the south, each 11-19% of the map's side deep, with spurs and bays | One, from the west | From the east, every raid. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23; the start message says it) |
-| Passes | Ranges along all four sides with three or four ways in: one side open for most of its length, and two or three passes through the others, each 16-26% of the side wide (half again as broad where there are only two). The ranges close 50-70% of the map's edge | One by every way in | By the ways in: the eastmost for the first two raids, the next one for two more, then any of them |
+| Valley (the easiest) | A range along the whole north side and one along the south, each 11-19% of the map's side deep, with spurs and bays; and since 2026-11-23 one along the east side too, open for 35% of the side - half the valley's breadth - at a spot that differs from map to map. The start lies 35% of the side in from the west, not in the middle, so the dead have further to come | One, from the west | From the east, every raid. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23; the start message says it) |
+| Passes | Ranges along all four sides with three or four ways in: one side open for most of its length, and two or three passes through the others, each 16-26% of the side wide (half again as broad where there are only two). The ranges close 50-70% of the map's edge. Inside them ranges stand far thicker than on any other map (since 2026-11-23, the owner: twice the mountains): 29-50% of the map is mountain, about 43% on a normal map, against 22-27% from the ranges along the sides alone | One by every way in | By the ways in: the eastmost for the first two raids, the next one for two more, then any of them |
 | Open land (the hardest) | Ranges anywhere (*Mountains* below): the map as it was before | One from every side (three by the sea) | From the east, then the south or the north, then any side |
 
 Inside its walls a valley or passes map is the kind its seed picks (below), but without a sea:
 a fjord coast there has its ranges, rivers and lakes and no coast. Its water runs out by the
 ways in. The walls' depth and the ways' widths are shares of the map's side, so a small map and
-a large one are laid out alike. No range or lake lies on the line from a way in to the middle of
-the map, so every way in can be walked.
+a large one are laid out alike. No range or lake lies on the line from a way in to the start,
+so every way in can be walked. On a small walled map the land kept clear of ranges round the
+start is smaller (30% of half the side: 614 px on a 4,096 map), so there is room for ranges
+inside it too.
 
 ### Kinds of map
 
@@ -76,10 +78,10 @@ highlands); `--map` asks for one. Their full maps:
 
 | Kind | Sea | Mountains | Water |
 |---|---|---|---|
-| Fjord coast | South or west, two to four fjords | Ranges inland and along the fjords, about 2.4% of the map | Lakes and rivers as usual |
-| Highlands | None | Broken ranges everywhere, about 7% | Many streams and fords, small lakes between the ranges |
-| Lake land | None | Hardly any, under 1% | The land lies flatter, so water stands in many more hollows: lakes large and small |
-| River plains | South or west, one or two fjords | Ranges mostly on the side away from the sea | Fewer, broader rivers, meandering widely; fewer lakes |
+| Fjord coast | South or west, two to four fjords | Ranges inland and along the fjords, 7-10% of the map | Lakes and rivers as usual |
+| Highlands | None | Broken ranges everywhere, about 15% | Many streams and fords, small lakes between the ranges |
+| Lake land | None | The fewest, 3-6% | The land lies flatter, so water stands in many more hollows: lakes large and small |
+| River plains | South or west, one or two fjords | Ranges mostly on the side away from the sea, about 5% | Fewer, broader rivers, meandering widely; fewer lakes |
 
 ### Mountains
 
@@ -89,8 +91,10 @@ on the map.
 - **Where:** the ranges stand where the land is lifted, in patches across the map. Each winds
   along a crest line with peaks and spurs on it, and here and there dips to a saddle, a pass
   across it, so no range closes into a ring: walled off by mountains alone is under 0.1% of the
-  land. How much of the map they take depends on its kind (*Kinds of map*): under 1% on lake
-  land, about 7% in the highlands.
+  land. How much of the map they take depends on its kind (*Kinds of map*): about 5% on lake
+  land and the river plains, about 15% in the highlands - twice what it was before 2026-11-23
+  (the owner: more mountain ranges on every map), with more ranges, closer together, each a
+  little broader.
 - **Never near the start** (none within 900 px, rising over the next 450), and **never on an
   old road's line:** the mountains leave a pass about 240 px wide for each road, so the old roads
   always lead from the start out to the map's edges.

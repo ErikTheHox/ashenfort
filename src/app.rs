@@ -421,8 +421,8 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                 match rx.try_recv() {
                     Ok(Ok(mut session)) => {
                         if selftest.is_some() {
-                            let c = setup.size as f32 / 2.0;
-                            build_village(&mut session.game, c, c);
+                            let (x, y) = session.game.world.start();
+                            build_village(&mut session.game, x, y);
                             session.speed = SPEEDS.len() - 1;
                         }
                         session.keys = settings.game_keys();

@@ -9,7 +9,7 @@ fn reach(w: &World, open: impl Fn(usize) -> bool) -> Vec<bool> {
     const CELL: usize = 4;
     let n = w.size / CELL;
     let mid = |c: usize| w.idx((c % n) * CELL + CELL / 2, (c / n) * CELL + CELL / 2);
-    let start = (n / 2) * n + n / 2;
+    let start = (w.start().1 as usize / CELL) * n + w.start().0 as usize / CELL;
     let mut seen = vec![false; n * n];
     let mut queue = std::collections::VecDeque::from([start]);
     seen[start] = true;
@@ -50,7 +50,7 @@ fn the_land_hangs_together() {
         let mountain = w.ground.iter().filter(|&&g| g == G_MOUNTAIN).count() as f32 / w.ground.len() as f32;
         eprintln!("{} (seed {seed}): mountains {:.1}% of the map, {:.2}% of the land cut off by them", kind.name, mountain * 100.0, cut_off * 100.0);
         assert!(cut_off < 0.05, "seed {seed}: {:.1}% of the land is walled off by mountains", cut_off * 100.0);
-        assert!(mountain < 0.10, "seed {seed}: mountains cover {:.1}% of the map", mountain * 100.0);
+        assert!(mountain < 0.20, "seed {seed}: mountains cover {:.1}% of the map", mountain * 100.0);
     }
 }
 
@@ -162,7 +162,8 @@ fn walled_maps_keep_their_ways_in() {
             })
             .collect();
         let round = closed.iter().sum::<f32>() / 4.0;
-        eprintln!("{what} ({}): {} roads, {} ways for the dead, {:.2}% cut off, closed north {:.0}% south {:.0}% west {:.0}% east {:.0}%, {:.0}% all round", w.kind, w.gates.len(), w.raid_ways.len(), cut_off * 100.0, closed[0] * 100.0, closed[1] * 100.0, closed[2] * 100.0, closed[3] * 100.0, round * 100.0);
+        let mountain = w.ground.iter().filter(|&&g| g == G_MOUNTAIN).count() as f32 / w.ground.len() as f32;
+        eprintln!("{what} ({}): mountains {:.1}% of the map, {} roads, {} ways for the dead, {:.2}% cut off, closed north {:.0}% south {:.0}% west {:.0}% east {:.0}%, {:.0}% all round", w.kind, mountain * 100.0, w.gates.len(), w.raid_ways.len(), cut_off * 100.0, closed[0] * 100.0, closed[1] * 100.0, closed[2] * 100.0, closed[3] * 100.0, round * 100.0);
         assert!(cut_off < 0.05, "{what}: {:.1}% of the land is walled off by mountains", cut_off * 100.0);
         match layout {
             Layout::Valley => {
@@ -170,7 +171,9 @@ fn walled_maps_keep_their_ways_in() {
                 assert!(w.gates[0].0 < 10.0, "{what}: the old road comes in from the west");
                 assert!(w.raid_ways[0].0 > n - 10.0, "{what}: the dead come in from the east");
                 assert!(closed[0] > 0.9 && closed[1] > 0.9, "{what}: ranges along the north and the south");
-                assert!(closed[2] < 0.5 && closed[3] < 0.5, "{what}: open to the west and the east");
+                assert!(closed[2] < 0.5, "{what}: open to the west");
+                assert!((0.4..0.8).contains(&closed[3]), "{what}: a range along the east, open for half the valley's breadth");
+                assert!((w.start().0 - n * 0.35).abs() < 1.0, "{what}: the start lies west of the middle");
             }
             Layout::Passes => {
                 assert!((3..=4).contains(&w.gates.len()), "{what}: three or four ways in, not {}", w.gates.len());

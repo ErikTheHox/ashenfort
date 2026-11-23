@@ -19,8 +19,11 @@ use flate2::{read::DeflateDecoder, write::DeflateEncoder, Compression};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
-/// The layout of what a save holds, for this build.
-pub const LAYOUT: &str = env!("SAVE_LAYOUT");
+/// The layout of what a save holds, for this build; and after it the map
+/// maker's turn - a save keeps its map as a seed, so when a seed makes
+/// another map than it did (`world.rs`), the turn is raised and the saves
+/// from before are refused like those of another layout.
+pub const LAYOUT: &str = concat!(env!("SAVE_LAYOUT"), "-map2");
 const MAGIC: &[u8; 8] = b"FDSAVE\x00\x01";
 
 /// The player's save and the one made each day.

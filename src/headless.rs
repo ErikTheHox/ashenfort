@@ -99,6 +99,7 @@ pub fn run(args: &Args) {
         "map" => {
             atlas(&game.world, &Path::new(&args.out).join("map_atlas.png"));
             println!("layout: {}, {} old roads, {} ways in for the dead", game.world.layout.name(), game.world.roads(), game.world.raid_ways.len());
+            println!("mountains: {:.1}% of the map", game.world.ground.iter().filter(|&&g| g == crate::world::G_MOUNTAIN).count() as f32 * 100.0 / game.world.ground.len() as f32);
             // The stoniest spot, close up: a field of loose stones.
             let per_row = game.world.size / CHUNK;
             if let Some((k, _)) = game.world.chunk_stones.iter().enumerate().max_by_key(|&(_, &n)| n) {
@@ -106,8 +107,9 @@ pub fn run(args: &Args) {
                 println!("loose stones: {} pixels; the stoniest chunk has {}", game.world.stones_left, game.world.chunk_stones[k]);
                 shot(&game, &mut renderer, sx, sy, 1, "map_stones", &args.out);
             }
+            let (sx, sy) = game.world.start();
             for zoom in ZOOMS {
-                shot(&game, &mut renderer, c, c, zoom, &format!("map_z{zoom}"), &args.out);
+                shot(&game, &mut renderer, sx, sy, zoom, &format!("map_z{zoom}"), &args.out);
             }
             // The same spot through the year.
             for (i, name) in ["spring", "summer", "autumn", "winter"].iter().enumerate() {

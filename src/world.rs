@@ -454,13 +454,22 @@ const ROCK_STEEP: f32 = 0.0016;
 /// none within PASS_CLEAR of an old road's line, fading in to PASS_FADE: the
 /// old roads come in through passes. Land above MOUNT_T is mountain.
 const UPLIFT_SCALE: f32 = 3200.0;
-const RANGE_SCALE: f32 = 1500.0;
+const RANGE_SCALE: f32 = 1000.0;
 const RANGE_LIFT: f32 = 0.75;
 /// Saddles across a range where a noise RANGE_SADDLE_SCALE across is below
 /// the first of RANGE_SADDLE, the range at full height from the second.
 const RANGE_SADDLE: (f32, f32) = (0.36, 0.48);
 const RANGE_SADDLE_SCALE: f32 = 650.0;
 const START_CLEAR: f32 = 900.0;
+/// (On a walled map no more than this share of half its side: on a small
+/// one its ranges take up the land, and the ranges inside need room too.)
+const START_CLEAR_MOST: f32 = 0.3;
+/// Inside a map of passes the ranges stand thicker than its kind has them,
+/// whatever the kind: where the uplift noise runs above these, with a crest
+/// band this broad - with the ranges along its sides about 45% of the map,
+/// near twice what the sides alone make (the owner, 2026-11-23).
+const PASSES_UPLIFT: (f32, f32) = (0.26, 0.38);
+const PASSES_BAND: f32 = 0.33;
 const PASS_CLEAR: f32 = 120.0;
 const PASS_FADE: f32 = 420.0;
 const MOUNT_T: f32 = 0.62;
@@ -509,10 +518,15 @@ const WAY_RAGGED: f32 = 0.05;
 const WAY_WIDE: (f32, f32) = (0.40, 0.50);
 const WAY_PASS: (f32, f32) = (0.08, 0.13);
 const WAY_LEAST: f32 = 260.0;
+/// In a valley a range stands along the east side too, open WAY_VALLEY of
+/// the side either way of a spot along it - half the valley's breadth - and
+/// the start lies VALLEY_START of the side in from the west, not in the middle.
+const WAY_VALLEY: f32 = 0.175;
+const VALLEY_START: f32 = 0.35;
 
 /// How the mountains stand round the map, the new game's MAP: a valley
 /// between ranges along the north and the south, the only old road in from
-/// the west and the dead from the east; passes - ranges all round with one
+/// the west and the dead from the east, through a gap in a range there; passes - ranges all round with one
 /// side open and two or three passes through the others, a road and the dead
 /// by each; or open land - ranges anywhere, a road from every side (the map
 /// as it was before 2026-11-23).
@@ -552,10 +566,17 @@ impl Layout {
     /// as `World::gate` numbers them).
     fn walled(self) -> &'static [u32] {
         match self {
-            Layout::Valley => &[0, 1],
+            Layout::Valley => &[0, 1, 3],
             Layout::Passes => &[0, 1, 2, 3],
             Layout::Open => &[],
         }
+    }
+
+    /// Where the game starts: the middle of the map, but in a valley well
+    /// to the west of it, away from where the dead come in.
+    pub fn start(self, size: usize) -> (f32, f32) {
+        let n = size as f32;
+        (n * if self == Layout::Valley { VALLEY_START } else { 0.5 }, n * 0.5)
     }
 
     /// The ways in through a walled map's ranges, the eastmost first; none
@@ -565,10 +586,10 @@ impl Layout {
         let between = |(lo, hi): (f32, f32), k: u32| lo + (hi - lo) * hash01(s, k, 0xA1);
         let mut ways = match self {
             Layout::Open => Vec::new(),
-            // (The whole of the west and the east side: no range stands there.)
+            // (The whole of the west side: no range stands there.)
             // (The dead by the east only, for good: the west is the safe land
             // the town defends - the owner, 2026-11-23; the start message says so.)
-            Layout::Valley => vec![Way { side: 3, along: n * 0.5, half: n, road: false, raid: true }, Way { side: 2, along: n * between((0.4, 0.6), 60), half: n, road: true, raid: false }],
+            Layout::Valley => vec![Way { side: 3, along: n * between((0.38, 0.62), 65), half: n * WAY_VALLEY, road: false, raid: true }, Way { side: 2, along: n * between((0.4, 0.6), 60), half: n, road: true, raid: false }],
             Layout::Passes => {
                 let open = hash2(s, 61, 0xA1) % 4;
                 // Two passes or three: with two, one of the other sides has
@@ -633,7 +654,7 @@ impl Way {
 /// How far a walled map's ranges lift the land at a point, 0..1: a range
 /// along each walled side, its inner edge ragged, cut where a way in runs
 /// through it toward the middle of the map.
-fn wall_lift(x: f32, y: f32, size: f32, s: u32, layout: Layout, ways: &[Way]) -> f32 {
+fn wall_lift(x: f32, y: f32, size: f32, start: (f32, f32), s: u32, layout: Layout, ways: &[Way]) -> f32 {
     let mut lift = 0.0f32;
     for &side in layout.walled() {
         let (a, d) = from_side(side, x, y, size);
@@ -645,9 +666,9 @@ fn wall_lift(x: f32, y: f32, size: f32, s: u32, layout: Layout, ways: &[Way]) ->
             continue;
         }
         for w in ways.iter().filter(|w| w.side == side) {
-            // (Its line runs from its mouth toward the middle, as its road does.)
-            let ((ax, ay), half) = (w.at(size), size / 2.0);
-            let (dx, dy) = (half - ax, half - ay);
+            // (Its line runs from its mouth toward the start, as its road does.)
+            let (ax, ay) = w.at(size);
+            let (dx, dy) = (start.0 - ax, start.1 - ay);
             let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
             let wander = (fbm(x / 420.0, y / 420.0, 3, s ^ 0xE3) - 0.5) * 2.0 * WAY_RAGGED * size;
             up *= smoothstep(w.half, w.half + size * WAY_FADE, (x - ax - dx * t).hypot(y - ay - dy * t) + wander.min(w.half * 0.5));
@@ -696,10 +717,10 @@ pub struct MapKind {
 /// wet with many lakes and few mountains; and river plains, broad rivers
 /// meandering to a fjord or two, the ranges standing on the far side.
 pub const MAP_KINDS: [MapKind; 4] = [
-    MapKind { name: "Fjord coast", key: "fjord", fjords: Some((2, 4)), uplift: (0.48, 0.62), crest_band: 0.07, far_uplift: 0.0, lake: (0.008, 40), tilt: 0.12, river_flow: 4000.0, river_widest: 13.0, river_wiggle: 50.0 },
-    MapKind { name: "Highlands", key: "highlands", fjords: None, uplift: (0.40, 0.52), crest_band: 0.085, far_uplift: 0.0, lake: (0.008, 24), tilt: 0.12, river_flow: 3000.0, river_widest: 11.0, river_wiggle: 45.0 },
-    MapKind { name: "Lake land", key: "lakes", fjords: None, uplift: (0.56, 0.68), crest_band: 0.07, far_uplift: 0.0, lake: (0.003, 12), tilt: 0.03, river_flow: 4000.0, river_widest: 12.0, river_wiggle: 50.0 },
-    MapKind { name: "River plains", key: "plains", fjords: Some((1, 2)), uplift: (0.58, 0.70), crest_band: 0.08, far_uplift: 0.16, lake: (0.012, 60), tilt: 0.12, river_flow: 6000.0, river_widest: 20.0, river_wiggle: 90.0 },
+    MapKind { name: "Fjord coast", key: "fjord", fjords: Some((2, 4)), uplift: (0.405, 0.545), crest_band: 0.165, far_uplift: 0.0, lake: (0.008, 40), tilt: 0.12, river_flow: 4000.0, river_widest: 13.0, river_wiggle: 50.0 },
+    MapKind { name: "Highlands", key: "highlands", fjords: None, uplift: (0.34, 0.46), crest_band: 0.187, far_uplift: 0.0, lake: (0.008, 24), tilt: 0.12, river_flow: 3000.0, river_widest: 11.0, river_wiggle: 45.0 },
+    MapKind { name: "Lake land", key: "lakes", fjords: None, uplift: (0.42, 0.54), crest_band: 0.21, far_uplift: 0.0, lake: (0.003, 12), tilt: 0.03, river_flow: 4000.0, river_widest: 12.0, river_wiggle: 50.0 },
+    MapKind { name: "River plains", key: "plains", fjords: Some((1, 2)), uplift: (0.53, 0.65), crest_band: 0.16, far_uplift: 0.16, lake: (0.012, 60), tilt: 0.12, river_flow: 6000.0, river_widest: 20.0, river_wiggle: 90.0 },
 ];
 
 impl MapKind {
@@ -1047,6 +1068,7 @@ impl World {
         w.map_seed = seed;
         let s = seed as u32 ^ (seed >> 32) as u32;
         let half = size as f32 / 2.0;
+        let start = layout.start(size);
         w.seed = s;
         w.natural_forest = true;
         // On a map large enough the sea lies along the south or the west edge,
@@ -1064,14 +1086,14 @@ impl World {
         // The old roads' lines, from their gates to the start: the mountains
         // leave passes along them, and no lake or fjord lies on them - on a
         // walled map, the line of every way in.
-        let roads: Vec<((f32, f32), (f32, f32))> = if ways.is_empty() { (0..w.roads()).map(|r| (w.gate(r), (half, half))).collect() } else { ways.iter().map(|w| (w.at(size as f32), (half, half))).collect() };
+        let roads: Vec<((f32, f32), (f32, f32))> = if ways.is_empty() { (0..w.roads()).map(|r| (w.gate(r), start)).collect() } else { ways.iter().map(|w| (w.at(size as f32), start)).collect() };
         let coast = sea.map(|west| Coast::new(size, s, west, kind.fjords.unwrap_or((0, 0)), &roads));
         // Each stage's share of the bar is its share of the time on a 16384 px map.
         progress(0.0, "LAYING OUT THE LAND");
         // The lie of the land, first, on a coarse grid: how hilly, and how high.
         let cells = size / RELIEF_CELL;
         let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
-        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), &roads, coast.as_ref(), kind, layout, &ways));
+        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, start, s, hills.at(x, y), &roads, coast.as_ref(), kind, layout, &ways));
         progress(0.01, "WEARING THE HILLS");
         // Worn by the weather into gullies and spurs.
         let height = erode(&height, s ^ 0xE0, EROSION_WAVE, EROSION_DEPTH, 3, (0.15, 0.45), EROSION_STEEP);
@@ -1082,7 +1104,7 @@ impl World {
         let centre = |c: usize| (((c % cells) as f32 + 0.5) * RELIEF_CELL as f32, ((c / cells) as f32 + 0.5) * RELIEF_CELL as f32);
         let from_start = |c: usize| {
             let (x, y) = centre(c);
-            (x - half).hypot(y - half)
+            (x - start.0).hypot(y - start.1)
         };
         // (Small unevenness turns the water this way and that, as it does.)
         let lie: Vec<f32> = (0..cells * cells)
@@ -1093,7 +1115,7 @@ impl World {
             .collect();
         let rain: Vec<f32> = (0..cells * cells).map(|c| if height.v[c] <= 0.0 || from_start(c) < START_DRY { 0.0 } else { 1.0 + 2.0 * smoothstep(0.3, 0.7, height.v[c]) }).collect();
         let drainage = drain(&lie, cells, &rain, |c| height.v[c] <= 0.0);
-        let lakes = lake_grid(&lie, &drainage, cells, half, &roads, kind);
+        let lakes = lake_grid(&lie, &drainage, cells, start, &roads, kind);
         let courses = river_courses(&drainage, cells, s, kind);
         // How far each square lies from a river's bank: the ground is moister there.
         let mut banks = Grid { n: cells, cell: RELIEF_CELL as f32, v: vec![1e6; cells * cells] };
@@ -1124,7 +1146,7 @@ impl World {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
-                let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
+                let from_start = (fx - start.0).hypot(fy - start.1);
                 let home = (1.0 - from_start / 700.0).max(0.0);
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
@@ -1211,7 +1233,7 @@ impl World {
         for (k, vein) in [(0.0f32, G_COAL), (1.0, G_IRON)] {
             let angle = turn + k * (2.0 + hash01(s, 2, 0x26) * 2.2);
             let reach = 230.0 + hash01(s, 3 + k as u32, 0x26) * 70.0;
-            w.outcrop(half + angle.cos() * reach, half + angle.sin() * reach, vein, s);
+            w.outcrop(start.0 + angle.cos() * reach, start.1 + angle.sin() * reach, vein, s);
         }
 
         // The renderer shades the slopes and lays the snow by the same height.
@@ -1386,6 +1408,11 @@ impl World {
         if self.gates.is_empty() { OLD_ROADS } else { self.gates.len() as u32 }
     }
 
+    /// Where the game starts (`Layout::start`).
+    pub fn start(&self) -> (f32, f32) {
+        self.layout.start(self.size)
+    }
+
     pub fn gate(&self, road: u32) -> (f32, f32) {
         if !self.gates.is_empty() {
             return self.gates[road as usize % self.gates.len()];
@@ -1407,8 +1434,7 @@ impl World {
     /// road meets water an old wooden bridge carries it across; everywhere else
     /// the water is for the villagers to bridge.
     fn lay_old_roads(&mut self) {
-        let half = self.size as f32 / 2.0;
-        let routes: Vec<Vec<(f32, f32)>> = (0..self.roads()).map(|road| vec![self.gate(road), (half, half)]).collect();
+        let routes: Vec<Vec<(f32, f32)>> = (0..self.roads()).map(|road| vec![self.gate(road), self.start()]).collect();
         for (road, legs) in routes.iter().enumerate() {
             // The road's course, point by point, for one way of winding: leg
             // by leg, the last running on to the middle, where the roads cross.
@@ -2241,7 +2267,7 @@ impl World {
 /// lake's edge (below 0 off a lake). A lake fills a hollow the water pools
 /// in, deep and wide enough; none near the start, high in the mountains, or on the
 /// line an old road will take (they were laid on dry ground).
-fn lake_grid(lie: &[f32], d: &Drainage, n: usize, half: f32, roads: &[((f32, f32), (f32, f32))], kind: &MapKind) -> Grid {
+fn lake_grid(lie: &[f32], d: &Drainage, n: usize, start: (f32, f32), roads: &[((f32, f32), (f32, f32))], kind: &MapKind) -> Grid {
     let (depth, squares) = kind.lake;
     let cell = RELIEF_CELL as f32;
     let centre = |c: usize| (((c % n) as f32 + 0.5) * cell, ((c / n) as f32 + 0.5) * cell);
@@ -2254,7 +2280,7 @@ fn lake_grid(lie: &[f32], d: &Drainage, n: usize, half: f32, roads: &[((f32, f32
             (x - a.0 - dx * t).hypot(y - a.1 - dy * t) > 450.0
         };
         // (No lake up in the mountains: a basin there is scree and rock.)
-        (x - half).hypot(y - half) > START_DRY + 150.0 && roads.iter().all(off_road) && d.level[c] < LAKE_HIGH
+        (x - start.0).hypot(y - start.1) > START_DRY + 150.0 && roads.iter().all(off_road) && d.level[c] < LAKE_HIGH
     };
     // Each hollow on its own: too small a one, or one reaching where no lake may be, is dry.
     let mut seen = vec![false; n * n];
@@ -2368,8 +2394,8 @@ fn hilliness(x: f32, y: f32, s: u32) -> f32 {
 /// broad swells, a little higher at the start, rising gently toward the map's
 /// edges (where the water runs off), and the mountain ranges on that.
 #[allow(clippy::too_many_arguments)]
-fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind, layout: Layout, ways: &[Way]) -> f32 {
-    let home = smoothstep(700.0, 150.0, (x - half).hypot(y - half));
+fn land_height(x: f32, y: f32, half: f32, start: (f32, f32), s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind, layout: Layout, ways: &[Way]) -> f32 {
+    let home = smoothstep(700.0, 150.0, (x - start.0).hypot(y - start.1));
     let broad = fbm(x / 2600.0, y / 2600.0, 3, s ^ 0xB3);
     let mut low = 0.16 * hill + 0.08 * broad + 0.04 * home;
     let (left, top, right, bottom) = (x, y, 2.0 * half - x, 2.0 * half - y);
@@ -2389,7 +2415,7 @@ fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32
         out = (if c.west { top.min(right).min(bottom) } else { left.min(top).min(right) }).max(0.0).min(-sea);
         low *= 0.2 + 0.8 * smoothstep(0.0, 400.0, -sea);
     }
-    low + RANGE_LIFT * range_lift(x, y, half, s, roads, coast, kind).max(wall_lift(x, y, 2.0 * half, s, layout, ways)) + kind.tilt * smoothstep(0.0, TILT_SPAN, out)
+    low + RANGE_LIFT * range_lift(x, y, half, start, s, roads, coast, kind, layout).max(wall_lift(x, y, 2.0 * half, start, s, layout, ways)) + kind.tilt * smoothstep(0.0, TILT_SPAN, out)
 }
 
 /// How far a mountain range lifts the land at a point, 0..1. Ranges stand
@@ -2398,13 +2424,14 @@ fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32
 /// peaks, with peaks and spurs on it. The noise is warped so the ranges bend.
 /// Along a fjord's sides the land rises to mountains too. None near the
 /// start or on an old road's line.
-fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind) -> f32 {
+fn range_lift(x: f32, y: f32, half: f32, start: (f32, f32), s: u32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind, layout: Layout) -> f32 {
     let line = |&((ax, ay), (bx, by)): &((f32, f32), (f32, f32))| {
         let (dx, dy) = (bx - ax, by - ay);
         let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
         smoothstep(PASS_CLEAR, PASS_FADE, (x - ax - dx * t).hypot(y - ay - dy * t))
     };
-    let clear = smoothstep(START_CLEAR, START_CLEAR * 1.5, (x - half).hypot(y - half)) * roads.iter().map(line).fold(1.0f32, f32::min);
+    let open = if layout == Layout::Open { START_CLEAR } else { START_CLEAR.min(half * START_CLEAR_MOST) };
+    let clear = smoothstep(open, open * 1.5, (x - start.0).hypot(y - start.1)) * roads.iter().map(line).fold(1.0f32, f32::min);
     if clear <= 0.0 {
         return 0.0;
     }
@@ -2412,12 +2439,13 @@ fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32
     let wy = y + (fbm(x / 1800.0, y / 1800.0, 2, s ^ 0xD2) - 0.5) * 1400.0;
     // (On some maps the ranges stand mostly on the side across from the sea.)
     let far = coast.map_or(0.0, |c| kind.far_uplift * smoothstep(0.3, 0.9, c.edge(x, y).0 / c.size));
-    let uplift = smoothstep(kind.uplift.0, kind.uplift.1, fbm(wx / UPLIFT_SCALE, wy / UPLIFT_SCALE, 3, s ^ 0xD3) + far);
+    let (rise, band) = if layout == Layout::Passes { (PASSES_UPLIFT, PASSES_BAND) } else { (kind.uplift, kind.crest_band) };
+    let uplift = smoothstep(rise.0, rise.1, fbm(wx / UPLIFT_SCALE, wy / UPLIFT_SCALE, 3, s ^ 0xD3) + far);
     let flank = coast.map_or(0.0, |c| c.flank(x, y));
     if uplift <= 0.0 && flank <= 0.0 {
         return 0.0;
     }
-    let ridge = (uplift * smoothstep(kind.crest_band, 0.0, (fbm(wx / RANGE_SCALE, wy / RANGE_SCALE, 4, s ^ 0xD4) - 0.5).abs())).max(flank);
+    let ridge = (uplift * smoothstep(band, 0.0, (fbm(wx / RANGE_SCALE, wy / RANGE_SCALE, 4, s ^ 0xD4) - 0.5).abs())).max(flank);
     let crests = 1.0 - (fbm(x / 300.0, y / 300.0, 4, s ^ 0xD5) * 2.0 - 1.0).abs();
     // Saddles: here and there along a range the crest dips below the
     // mountains, a pass across it, so no range closes into a ring.
