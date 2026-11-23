@@ -236,7 +236,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 265 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 267 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -483,6 +483,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 232. The build menu by digits: before the town hall 1 is the hall; then 1 opens the homes and 2 picks the town house and shuts the list, 2 again opens the food; Esc puts the building away and then shuts the list; a locked tavern is refused with its list left open; F goes x2, x4, x8 and round to x1. A `settings.txt` without `key layout = 2` has its keys left (`tests/menus.rs`).
 233. The build tabs stay clear of the minimap and the left-hand buttons at 320 to 640 UI pixels wide (`src/ui.rs`, unit test).
 234. A wall crosses a river 40 px wide, standing in it; across 100 px of water it is refused (THE WATER IS TOO WIDE), and across the sea (`a_wall_crosses_a_river_but_not_wider_water`).
+235. One who has strayed onto a pixel of mountain, or of the sea, walks off it: slowly, as through water, where at no pace they stood there for good.
 
 ## Measured performance
 

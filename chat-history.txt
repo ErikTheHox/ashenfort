@@ -3402,6 +3402,9 @@ Answers: valley east - "One gap, half as wide (Recommended)"; passes - "Ranges i
 add more mountains, this is more whate i want on vallye [Image #3]
 (The picture: a valley floor winding between thick mountains, broad in the west, a narrow neck in the middle, bays with lakes in the mountains.)
 
+2026-11-23 20:40 UTC
+Check why bad performance in my current save if you can or why the pathing is messed haulers trying reach something impossible or is it something with the wall being in the wrong direction? ar my wall facing east?
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3765,3 +3768,4 @@ Answers: placement - "Own plaque under the clock (Recommended)"; format - "Days,
 2026-11-23 20:11 UTC  PR #387: The top bar's arrows show the goods table, as any other good
 2026-11-23 20:11 UTC  PR #388: Wave timer under the clock - days to the next raid, hours in amber on its last day; the day and side on hover; right-hand panels open under it
 2026-11-23 20:54 UTC  PR #389: Walls: a window to build or drop them, red reasons; across rivers up to 60 px; safe side and ways in; tower range when placing
+2026-11-23 21:32 UTC  PR #390: Nobody is stranded on a mountain's edge: a pixel of mountain or sea is walked at the pace of water, not at none (13 stood so in the owner's save, 15 of 24 haulers after the bodies)

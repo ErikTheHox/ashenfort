@@ -95,6 +95,12 @@ on the map.
   land and the river plains, about 15% in the highlands - twice what it was before 2026-11-23
   (the owner: more mountain ranges on every map), with more ranges, closer together, each a
   little broader.
+- **Nobody crosses them**, and no way leads over one. But a way along a mountain's foot crosses
+  a pixel of it now and then (the ways are worked out on squares 4 px across, shut only when
+  half mountain), and there a villager walks as through water, at 0.3 of the pace on grass
+  (since 2026-11-23; before, at no pace at all: whoever came to stand on such a pixel stood there
+  till they starved, and the haulers sent with a cart for the body were caught beside it). The
+  same along the sea.
 - **Never near the start** (none within 900 px, rising over the next 450), and **never on an
   old road's line:** the mountains leave a pass about 240 px wide for each road, so the old roads
   always lead from the start out to the map's edges.
