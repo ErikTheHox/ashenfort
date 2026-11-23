@@ -3122,6 +3122,12 @@ and not in war
 2026-11-23 20:04 UTC
 Make the arrow tooltip like any other resorce tab. Just to keep it simple we dont want text menus as they people just want to glance and get the data
 
+2026-11-23 20:33 UTC
+When placing a tower i want to see it attck range. also be clear on what side is in toward the wall, show entrences on the wall where people can enter or some real indicator where people can access things on the safe side, the gate house can how to "entrences" or white line to show it. building over rivers is wanted, nothing special just builable, larger water of body ofcource not, the starting poing need to show red that the wall can be built like in mountains.
+
+2026-11-23 20:35 UTC
+Also when building a wall close the menu like all other buidlings, then open a modal to accept the wall, type out in red why it can be build if not possible
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -3758,3 +3764,4 @@ Answers: placement - "Own plaque under the clock (Recommended)"; format - "Days,
 2026-11-23 20:09 UTC  PR #385: Animal farm and graveyard sites stake out their fence line while built: stakes and twine, open at the gate
 2026-11-23 20:11 UTC  PR #387: The top bar's arrows show the goods table, as any other good
 2026-11-23 20:11 UTC  PR #388: Wave timer under the clock - days to the next raid, hours in amber on its last day; the day and side on hover; right-hand panels open under it
+2026-11-23 20:54 UTC  PR #389: Walls: a window to build or drop them, red reasons; across rivers up to 60 px; safe side and ways in; tower range when placing

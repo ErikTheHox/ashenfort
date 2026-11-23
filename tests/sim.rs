@@ -6277,14 +6277,15 @@ fn wall_placement_rules_and_joins() {
     let mut game = bare_game(62);
     game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::House, 150.0, 150.0, 0.0, 1.0)).unwrap();
-    for y in 300..340 {
+    // (Wider than a wall may cross: a river up to WALL_WATER_SPAN it does.)
+    for y in 300..380 {
         for x in 0..512 {
             game.world.ground[y * 512 + x] = G_WATER;
         }
     }
     let refused = |game: &Game, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)| game.plan_line(Kind::StoneWall, a, bend, b, false).error;
     assert!(refused(&game, (100.0, 150.0), None, (220.0, 150.0)).is_some(), "over a house");
-    assert!(refused(&game, (200.0, 250.0), None, (200.0, 400.0)).is_some(), "across water");
+    assert!(refused(&game, (200.0, 250.0), None, (200.0, 420.0)).is_some(), "across water");
     assert!(refused(&game, (100.0, 100.0), None, (110.0, 100.0)).is_some(), "too short");
     assert!(refused(&game, (100.0, 230.0), Some((105.0, 180.0)), (110.0, 230.0)).is_some(), "too sharp a bend");
     let first = lay(&mut game, Kind::StoneWall, (60.0, 80.0), None, (200.0, 80.0));
@@ -6408,8 +6409,10 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     step(&mut session, (250.0, 120.0), up, vec![]);
     assert!(session.game.lines.is_empty() && session.tool == Tool::None, "dropped: a right click then puts the tool away");
     // Drawn again; the joint between the first two lengths dragged down;
-    // a right click builds the three lengths, and the tool stays in hand.
+    // a right click keeps it all (the owner, 2026-11-23); its window's
+    // BUILD builds the three lengths, and the tool stays in hand.
     session.pick(Tool::Build(Kind::StoneWall));
+    assert!(session.menu.is_none(), "the build list closed once the wall is in hand");
     draw(&mut session, &mut step);
     let joint = (200.0, 230.0);
     step(&mut session, b, press, vec![]);
@@ -6418,6 +6421,12 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     step(&mut session, joint, up, vec![]);
     step(&mut session, (250.0, 120.0), (false, false, true), vec![]);
     step(&mut session, (250.0, 120.0), up, vec![]);
+    assert!(session.game.lines.is_empty(), "a right click builds nothing");
+    // (Its BUILD and DROP are the buttons drawn last frame.)
+    let spots = session.close_spots();
+    assert_eq!(spots.len(), 2, "the wall's window, with BUILD and DROP");
+    let build = spots[0];
+    session.frame(&Input { mx: build.0 + 4, my: build.1 + 4, left_pressed: true, left_down: true, ..Default::default() }, 0.016, &mut world, &mut ui);
     let lines: Vec<_> = session.game.lines.iter().flatten().collect();
     assert_eq!(lines.len(), 3, "three lengths laid");
     assert!(session.tool == Tool::Build(Kind::StoneWall), "the wall tool still in hand");
@@ -6476,9 +6485,10 @@ fn no_next_length_is_offered_on_a_wall_being_drawn() {
     // Just off it again: offered.
     step(&mut session, (175.0, 216.0), up);
     assert!(session.wall_offered, "offered again off the wall");
-    // Built: still the two lengths.
-    step(&mut session, (340.0, 140.0), (false, false, true));
+    // Built (its window's BUILD): still the two lengths.
     step(&mut session, (340.0, 140.0), up);
+    let build = session.close_spots()[0];
+    session.frame(&Input { mx: build.0 + 4, my: build.1 + 4, left_pressed: true, left_down: true, ..Default::default() }, 0.016, &mut world, &mut ui);
     assert_eq!(session.game.lines.iter().flatten().count(), 2, "the clicks on the wall ended no length");
 }
 
@@ -10065,4 +10075,32 @@ fn an_arrowsmith_arms_the_villagers() {
     let armed = due.iter().filter(|n| n.bow && n.arrows == VILLAGER_ARROWS).count();
     assert!(due.len() >= 6 && armed * 4 >= due.len() * 3, "most grown villagers armed: {armed} of {}", due.len());
     assert!(game.buildings[fletcher as usize].as_ref().unwrap().made[0] > 0, "made at the arrowsmith's");
+}
+
+/// A wall crosses a river up to WALL_WATER_SPAN wide (the owner,
+/// 2026-11-23), standing in it; wider water and the sea it does not.
+#[test]
+fn a_wall_crosses_a_river_but_not_wider_water() {
+    let mut world = World::blank(512);
+    let mut wet = |x0: usize, x1: usize, y0: usize, y1: usize, g: u8| {
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let i = world.idx(x, y);
+                world.ground[i] = g;
+            }
+        }
+    };
+    wet(250, 290, 0, 160, G_WATER);
+    wet(150, 250, 200, 300, G_WATER);
+    wet(150, 190, 340, 440, G_SEA);
+    let mut game = Game::with_world(world, 7);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 400.0, 450.0, 0.0, -1.0)).unwrap();
+    let river = game.plan_line(Kind::StoneWall, (210.0, 100.0), None, (330.0, 100.0), false);
+    assert_eq!(river.error, None, "across a river 40 px wide");
+    game.place_line(river, true).unwrap();
+    let i = game.world.idx(270, 100);
+    assert!(is_wall(game.world.cover[i]), "the wall stands in the river");
+    assert_eq!(game.plan_line(Kind::StoneWall, (120.0, 250.0), None, (280.0, 250.0), false).error, Some("THE WATER IS TOO WIDE"), "not across 100 px of water");
+    assert_eq!(game.plan_line(Kind::StoneWall, (120.0, 390.0), None, (220.0, 390.0), false).error, Some("CANNOT CROSS WATER"), "nor across the sea");
 }

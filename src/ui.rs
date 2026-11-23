@@ -334,6 +334,9 @@ enum Close {
     Watched,
     Detail,
     Welcome,
+    /// The wall window's BUILD and DROP.
+    WallBuild,
+    WallDrop,
 }
 
 /// What the start message tells of a valley's town (the owner, 2026-11-23).
@@ -474,7 +477,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
-        Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - RIGHT CLICK BUILDS", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
+        Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["MANNED BY ITS OWN CREW (STAFF TOWER), BOWMEN POSTED BY IT, OR THE GUARDS", "4 BOWS ON TOP, HALF AS FAR AGAIN - SET BY A WALL, IT GOES ONTO IT"],
@@ -840,6 +843,11 @@ pub struct Session {
     /// A next length of the wall being drawn out was offered this frame,
     /// on to the cursor (for tests).
     pub wall_offered: bool,
+    /// The wall being drawn out, for its window: how long, the stone and
+    /// wood it takes, and why it cannot be built, if it cannot; and where
+    /// the window was drawn last.
+    wall_sum: Option<(f32, u32, u32, Option<&'static str>)>,
+    wall_box: std::cell::Cell<Option<(i32, i32, i32, i32)>>,
     /// The goods whose makers are listed (the top bar's goods, clicked), and,
     /// as last drawn, the goods under the mouse in the top bar and the
     /// list's rows (where on the screen, which building).
@@ -1057,6 +1065,8 @@ impl Session {
             pressed_at: (0, 0),
             draft: None,
             wall_offered: false,
+            wall_sum: None,
+            wall_box: Default::default(),
             detail: None,
             top_goods: Default::default(),
             top_trader: Default::default(),
@@ -1148,6 +1158,12 @@ impl Session {
             Close::Watched => (self.watched, self.linked) = (None, None),
             Close::Detail => self.detail = None,
             Close::Welcome => self.welcome = false,
+            Close::WallBuild => {
+                if let (Some(d), Tool::Build(kind)) = (self.draft.take(), self.tool) {
+                    self.draft = self.lay(kind, d);
+                }
+            }
+            Close::WallDrop => self.draft = None,
         }
     }
 
@@ -1183,9 +1199,10 @@ impl Session {
         [items, MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()]
     }
 
-    /// Picks up a tool (or puts it away if it is already in hand), opening
-    /// its category. A building still locked is not picked up: the player is
-    /// told what to build first (`Game::locked`).
+    /// Picks up a tool (or puts it away if it is already in hand), closing
+    /// the build list (opening its category when put away). A building
+    /// still locked is not picked up: the player is told what to build
+    /// first (`Game::locked`).
     pub fn pick(&mut self, tool: Tool) {
         let offered = if self.game.hall.is_none() { tool == HALL_BUTTON } else { category(tool).is_some() };
         if let Tool::Build(kind) = tool
@@ -1199,7 +1216,9 @@ impl Session {
         }
         if offered {
             self.tool = if self.tool == tool { Tool::None } else { tool };
-            self.menu = category(tool).or(self.menu);
+            // (Taken in hand, the list closes - by click, digit or a key
+            // of its own alike; the owner, 2026-11-23.)
+            self.menu = if self.tool != Tool::None && self.game.hall.is_some() { None } else { category(tool).or(self.menu) };
         }
     }
 
@@ -1500,7 +1519,8 @@ impl Session {
         let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
         let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
         let on_wave = self.game.next_raid().is_some() && inside(wave_plaque(fw as i32));
-        let over_ui = on_welcome || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -1650,7 +1670,10 @@ impl Session {
         let mut line_plans: Vec<crate::sim::wall::Plan> = Vec::new();
         let mut next_plan: Option<crate::sim::wall::Plan> = None;
         self.wall_offered = false;
+        self.wall_sum = None;
         let mut wall_cursor: Option<(f32, f32)> = None;
+        // (Red where no wall can start: the mountains, water, a building.)
+        let mut cursor_red = false;
         match self.tool {
             // A wall or a moat: a square round the cursor shows where it
             // would start. Press there, then drag (or click) to where its
@@ -1670,7 +1693,9 @@ impl Session {
                 let grab = 4.0 * self.view().max(1.0);
                 let confirm = input.keys.contains(&Key::Confirm);
                 // The cursor snaps to a remembered end of a wall near it.
-                let (px, py) = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab)).unwrap_or((wx, wy));
+                let node = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab));
+                let (px, py) = node.unwrap_or((wx, wy));
+                cursor_red = node.is_none() && !self.wall_start_ok((px, py));
                 if let Some(l) = on_wall {
                     line_plans.extend(self.game.plan_moat_along(l));
                     if input.left_pressed && !over_ui {
@@ -1732,6 +1757,11 @@ impl Session {
                         }
                     }
                     self.draft = if confirm && !d.bends.is_empty() { self.lay(kind, d) } else { Some(d) };
+                    // What its window shows (the owner, 2026-11-23).
+                    if self.draft.as_ref().is_some_and(|d| !d.bends.is_empty()) {
+                        let cost = |f: fn(Kind) -> u32| line_plans.iter().map(|p| p.sections.len() as u32 * f(kind) + p.gates.len() as u32 * f(Kind::Gate)).sum::<u32>();
+                        self.wall_sum = Some((line_plans.iter().map(|p| p.len).sum(), cost(Kind::stone_cost), cost(Kind::wood_cost), line_plans.iter().find_map(|p| p.error)));
+                    }
                 } else {
                     wall_cursor = (!over_ui).then_some((px, py));
                     if input.left_pressed && !over_ui {
@@ -1998,6 +2028,11 @@ impl Session {
             }
             if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista)) {
                 self.draw_dead_route(target);
+                // The walls standing: their safe side and ways in.
+                for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
+                    let gates = l.gates.iter().filter_map(|&g| self.game.buildings.get(g as usize)?.as_ref().map(|b| b.pose));
+                    self.draw_safe_side(target, &l.samples, l.len, l.outside, &l.stairs, gates);
+                }
             }
             for (pose, problem) in ghost.iter().skip(1) {
                 self.draw_ghost(pose, problem.is_none(), target);
@@ -2019,10 +2054,15 @@ impl Session {
                 for (pose, _) in &plan.gates {
                     self.draw_ghost(pose, ok, target);
                 }
+                if plan.kind.wall_line() {
+                    self.draw_safe_side(target, &plan.samples, plan.len, plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
+                }
             }
             // Why it cannot be built, if it cannot (no tooltip otherwise):
             // a length drawn out before the one following the cursor.
-            if let Some(why) = line_plans.iter().chain(&next_plan).find_map(|p| p.error) {
+            // (Once its window is up, that tells the lengths drawn out.)
+            let told = if self.wall_sum.is_some() { &[][..] } else { &line_plans[..] };
+            if let Some(why) = told.iter().chain(&next_plan).find_map(|p| p.error) {
                 note = Some((why.to_string(), WARN));
             }
             // In wall mode, the remembered ends of walls, to snap to: a small
@@ -2055,9 +2095,12 @@ impl Session {
                 marks.extend(d.pts.iter().flat_map(|&p| outline(p, 2, false)));
                 marks.extend((0..d.bends.len()).flat_map(|k| outline(d.mid(k), 2, true)));
             }
-            marks.extend(wall_cursor.into_iter().flat_map(|p| outline(p, 3, false)));
+            let cursor: Vec<_> = wall_cursor.into_iter().flat_map(|p| outline(p, 3, false)).collect();
             for (at, d) in marks {
                 self.mark(target, at, d, [250, 230, 150], 256);
+            }
+            for (at, d) in cursor {
+                self.mark(target, at, d, if cursor_red { [230, 70, 60] } else { [250, 230, 150] }, 256);
             }
             if let Some((pose, problem)) = ghost.first() {
                 if pose.kind == Kind::Farm {
@@ -2440,12 +2483,13 @@ impl Session {
             }
             self.drag = Some((mx, my));
         } else {
-            // (While laying a wall, it builds what is drawn out and ends the
-            // wall; with only its start marked, that is dropped.)
+            // (While laying a wall, it keeps what is drawn out - its window
+            // builds or drops it - and drops only a start marked alone.)
             if self.right_was_down && !self.dragged && self.form_from.is_none() {
-                match (self.draft.take(), self.tool) {
-                    (Some(d), Tool::Build(kind)) => self.draft = self.lay(kind, d),
-                    _ => self.tool = Tool::None,
+                match self.draft.take() {
+                    Some(d) if !d.bends.is_empty() => self.draft = Some(d),
+                    Some(_) => {}
+                    None => self.tool = Tool::None,
                 }
             }
             self.drag = None;
@@ -2655,6 +2699,51 @@ impl Session {
     /// The debug view's rings: the main reach of the building pointed at and
     /// of the one pinned, and the guard reach of every company on guard -
     /// round its post when out, round its garrison when at home.
+    /// A wall's safe side (the owner, 2026-11-23): a white line along its
+    /// inside edge, and a white bar at each way in - the foot of each stair
+    /// up to its walkway, and each gatehouse's inner door.
+    fn draw_safe_side(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], len: f32, outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+        let half = WALL_WIDTH / 2.0;
+        let mut dot = |x: f32, y: f32| {
+            let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
+            frame.blend(fx, fy, [255, 255, 255], 210);
+        };
+        for p in samples.iter().filter(|p| p.s >= 0.0 && p.s <= len) {
+            let (nx, ny) = p.normal();
+            let d = -outside * (half + 1.0);
+            dot(p.x + nx * d, p.y + ny * d);
+        }
+        for &st in stairs {
+            let p = crate::sim::wall::at_s(samples, st);
+            let (nx, ny) = p.normal();
+            let d = -outside * (half + STAIR_DEPTH + 2.0);
+            for k in -6..=6 {
+                let u = k as f32 * 0.5;
+                dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u);
+            }
+        }
+        for pose in gates {
+            for k in -12..=12 {
+                let (x, y) = pose.world(k as f32 * 0.5, -(half + 6.0));
+                dot(x, y);
+            }
+        }
+    }
+
+    /// Can a wall or moat start here: on the map clear of its edge, on
+    /// ground one can walk, not on a building (a wall's own pixels are fine)?
+    fn wall_start_ok(&self, (x, y): (f32, f32)) -> bool {
+        let w = &self.game.world;
+        let (xi, yi, edge) = (x as i32, y as i32, 32);
+        if xi < edge || yi < edge || xi >= w.size as i32 - edge || yi >= w.size as i32 - edge {
+            return false;
+        }
+        let i = w.idx(xi as usize, yi as usize);
+        let c = w.cover[i];
+        use crate::world::{is_wall, passable, C_BUILDING, M_GATE, M_MOAT, M_TRENCH};
+        passable(w.ground[i]) && (c < C_BUILDING || is_wall(c) || [M_TRENCH, M_MOAT, M_GATE].contains(&c))
+    }
+
     fn draw_ranges(&self, frame: &mut Frame, hovered: Option<u16>) {
         for i in [hovered, self.pinned].into_iter().flatten() {
             let Some(b) = self.game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
@@ -2723,6 +2812,9 @@ impl Session {
             Kind::Hunter | Kind::Forager => (WOODS_REACH, |b| (b.pose.x, b.pose.y)),
             Kind::Dock => (DOCK_REACH, |b| b.pose.pier_tip()),
             Kind::FireBrigade => (BRIGADE_REACH, |b| (b.pose.x, b.pose.y)),
+            // (How far its bowmen shoot, and the ballista's bolts: the owner, 2026-11-23.)
+            Kind::Tower => (BOW_RANGE * TOWER_REACH, |b| (b.pose.x, b.pose.y)),
+            Kind::Ballista => (BALLISTA_RANGE, |b| (b.pose.x, b.pose.y)),
             _ => return,
         };
         // (A dock's reach is from its pier's tip; for the one being placed,
@@ -4133,7 +4225,7 @@ impl Session {
                 match &self.draft {
                     None => "PRESS WHERE IT STARTS - A MOAT: OR CLICK A WALL",
                     Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, WHERE IT ENDS",
-                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - RIGHT CLICK OR ENTER BUILDS - ESC DROPS - C: OUTSIDE",
+                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - C: OUTSIDE",
                 }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
@@ -4141,6 +4233,37 @@ impl Session {
                 "CLICK TO MARK - Q/E TO TURN - C TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
+        }
+        // The wall being drawn out, in a window above the bar from its
+        // first length on (the owner, 2026-11-23): how long, the stone (and
+        // wood) it takes, why it cannot be built in red, BUILD and DROP.
+        self.wall_box.set(None);
+        if let Some((len, stone, wood, why)) = self.wall_sum {
+            let sum = if wood > 0 { format!("{} PX - {stone} STONE, {wood} WOOD", len.round() as u32) } else { format!("{} PX - {stone} STONE", len.round() as u32) };
+            let (bw, bh) = WELCOME_OK;
+            let w = text_width(&sum).max(why.map_or(0, text_width)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
+            let h = 2 * NOTE_PAD + LINE * (1 + why.is_some() as i32) + bh + 2;
+            let (x, y) = ((fw - w) / 2, layout.y - 22 - h);
+            art::panel_box(frame, x, y, w, h);
+            text(frame, x + (w - text_width(&sum)) / 2, y + NOTE_PAD, &sum, INK);
+            if let Some(why) = why {
+                text(frame, x + (w - text_width(why)) / 2, y + NOTE_PAD + LINE, why, LOSS);
+            }
+            let by = y + h - NOTE_PAD - bh + 2;
+            for (label, r @ (rx, ry, rw, rh), c) in [("BUILD", (x + w / 2 - bw - 4, by, bw, bh), Close::WallBuild), ("DROP", (x + w / 2 + 4, by, bw, bh), Close::WallDrop)] {
+                let lit = (rx..rx + rw).contains(&self.mouse.0) && (ry..ry + rh).contains(&self.mouse.1);
+                let off = c == Close::WallBuild && why.is_some();
+                match c {
+                    _ if off => art::button_box(frame, rx, ry, rw, rh, art::Tone::Disabled),
+                    Close::WallBuild => art::green_button(frame, rx, ry, rw, rh, lit),
+                    _ => art::button_box(frame, rx, ry, rw, rh, if lit { art::Tone::Lit } else { art::Tone::Plain }),
+                }
+                text(frame, rx + (rw - text_width(label)) / 2, ry + (rh - CHAR_H) / 2, label, if off { DIM } else { INK });
+                if !off {
+                    self.closers.borrow_mut().push((r, c));
+                }
+            }
+            self.wall_box.set(Some((x, y, w, h)));
         }
         // (No countdown to the town building on its own: the owner found it
         // strange, 2026-11-20.)
