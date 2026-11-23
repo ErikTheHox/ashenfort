@@ -9590,3 +9590,50 @@ fn a_town_planner_takes_the_zones_it_is_given() {
     // (A town planner is the player's to build: the villagers found none.)
     assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownPlanner).count(), 1);
 }
+
+/// Tools are kept at the workplace that uses them (the owner, 2026-11-23):
+/// carried from the stores to a forester's, TOOLS_PER_JOB a place; the
+/// work there goes faster for them; and each wears out with work there,
+/// not in the store.
+#[test]
+fn tools_are_carried_to_the_forester_and_worn_out_there() {
+    let mut world = World::blank(512);
+    for y in (40..470).step_by(6) {
+        for x in (360..480).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 8);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 300.0), (230.0, 320.0), (280.0, 320.0), (310.0, 300.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 330.0, 200.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Tools, 20);
+    let keep = TOOLS_PER_JOB * game.buildings[hut as usize].as_ref().unwrap().jobs() as u32;
+    let tools = |game: &Game| game.buildings[hut as usize].as_ref().unwrap().goods[Cargo::Tools as usize];
+    assert_eq!(game.buildings[hut as usize].as_ref().unwrap().tool_pace(), 1.0, "no tools yet: no faster");
+    let mut ticks = 0;
+    while tools(&game) < keep && ticks < DAY_TICKS {
+        game.tick();
+        ticks += 1;
+    }
+    assert_eq!(tools(&game), keep, "its tools carried to it");
+    assert_eq!(game.stock(Cargo::Tools), 20 - keep, "out of the stores");
+    assert!((game.buildings[hut as usize].as_ref().unwrap().tool_pace() - (1.0 + TOOL_BOOST)).abs() < 1e-6, "a tool a place: full pace");
+    // Nearly worn: a little work wears one out, and it is gone for good.
+    game.set_stock(Cargo::Tools, 0);
+    let jobs = game.buildings[hut as usize].as_ref().unwrap().jobs() as u32;
+    game.buildings[hut as usize].as_mut().unwrap().tool_wear = (TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * jobs - 1;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if tools(&game) < keep {
+            break;
+        }
+    }
+    assert_eq!(tools(&game), keep - 1, "one worn out with work");
+}

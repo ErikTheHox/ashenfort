@@ -53,7 +53,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     }
     // Hay for its horses: their only feed.
     let horses = |most: u32| if most > 0 { vec![(Hay, 2 + 2 * most)] } else { Vec::new() };
-    match b.kind() {
+    let mut v = match b.kind() {
         Kind::FirePit => vec![(Wood, 6)],
         Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
         Kind::Alehouse => vec![(Ale, load)],
@@ -79,7 +79,13 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
             v
         }
         _ => Vec::new(),
+    };
+    // Tools for the farmers, foresters and miners: TOOLS_PER_JOB a place,
+    // so there are spares when one wears out.
+    if b.kind().uses_tools() {
+        v.push((Tools, TOOLS_PER_JOB * b.jobs() as u32));
     }
+    v
 }
 
 /// The pigs' feed a building keeps on hand, of all kinds together
@@ -131,17 +137,17 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
         Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),
         Kind::Stable => (&[Hay], &[]),
-        Kind::Mine => (&[Hay], &[Stone]),
-        Kind::CoalMine => (&[Hay], &[Coal]),
-        Kind::IronMine => (&[Hay], &[IronOre]),
-        Kind::Woodcutter => (&[], &[Wood]),
+        Kind::Mine => (&[Hay, Tools], &[Stone]),
+        Kind::CoalMine => (&[Hay, Tools], &[Coal]),
+        Kind::IronMine => (&[Hay, Tools], &[IronOre]),
+        Kind::Woodcutter => (&[Tools], &[Wood]),
         Kind::Forager => (&[], &[Food]),
         Kind::HayCutter => (&[], &[Hay]),
         Kind::Hunter => (&[], &[Meat, Hides]),
         Kind::Dock => (&[], &[Fish]),
         Kind::Well => (&[], &[Water]),
         // Hemp is spun at the farm in winter.
-        Kind::Farm => (&[Hemp, Wool], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Meat, Hides, Honey, Yarn]),
+        Kind::Farm => (&[Hemp, Wool, Tools], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Meat, Hides, Honey, Yarn]),
         _ => (&[], &[]),
     }
 }
@@ -154,7 +160,8 @@ impl Game {
         let pos = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).map_or(at, |b| (b.pose.x, b.pose.y));
         let (f, t) = (pos(h.from), pos(h.to));
         let walk = (f.0 - at.0).hypot(f.1 - at.1) + (t.0 - f.0).hypot(t.1 - f.1);
-        h.amount.clamp(1, capacity) as f32 / (walk + HAUL_WALK)
+        let weight = if h.cargo == Cargo::Tools { TOOL_HAUL_WEIGHT } else { 1.0 };
+        weight * h.amount.clamp(1, capacity) as f32 / (walk + HAUL_WALK)
     }
 
     /// Sets what a store does with a good.
@@ -463,7 +470,9 @@ impl Game {
                 let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0;
                 if let Some(&(s, sb)) = stores.iter().filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
                     let loads = (keep - have).div_ceil(load).clamp(1, 3);
-                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || b.goods[c as usize] + felled == 0, amount: (keep - have).min(free(s, sb, c)) });
+                    // (Tools while it has fewer than one a place.)
+                    let tools_short = c == Cargo::Tools && b.goods[c as usize] < b.jobs() as u32;
+                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || tools_short || b.goods[c as usize] + felled == 0, amount: (keep - have).min(free(s, sb, c)) });
                 }
             }
         }

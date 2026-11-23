@@ -3233,6 +3233,24 @@ Grave yards, make the current graveyard more square. make a massgrave yard for e
 
 Answers: rising - "Necromancers raise enemy bones (Recommended)"; workers - "2 diggers; villagers + you (Recommended)"; graveyard - "Square fence, same ~20 graves (Recommended)"; look - "Dug pit, bodies, mound (Recommended)".
 
+== Session cceac610 (2026-11-23) ==
+2026-11-23
+now tell me what happens in a weponsmith if there is no resources to work with and there is like 10 sword 5 spears in its inventory. what will the workers do?
+
+2026-11-23
+okay, this is good except the loitering, this wast time, allow the producers to pick up there own resources. all producers shall be able to have a cart in the worksite, to carry things with. dont implement anything yet. what happens if he has resources and the inventory of the building is full?
+
+2026-11-23
+1: they will pick there own resoruces, haulers can still fill, but we can lower the haulers fill priority, more on empty it of resources in the weights. 2: Yes all producers, they will all have hand carts, if they get it from the carpetener. 3: yes hand carts. stored in there own producer building. 4: what do you mean byt this? and another question how does tools work? is it for buildings or for the npcs?
+
+2026-11-23
+yes only carry to stores. lets make tools a resource in those buildings, give them a store, and wear the toolds down when someone is working in the building. this will be another "need" in the building, give tools a slight higer weighted for beein transported!. any questions on the tool changes, this removes the teleportation, and users can see it. if a building has 4 working in it it needs at least 4 tools in its storage to give full bonus, 2x the amount of tools needed can be stored in the building so there is tools available when they wheare out. any question about that change?
+
+Answers: who uses - "Keep the 5 kinds (Recommended)"; wear - "Same rate, per worker (Recommended)"; count by - "Job places (Recommended)"; no tools - "Normal speed (Recommended)".
+
+2026-11-23
+producer fetches weven without a cart, we dont want them to stall. let mine keep there horse carts. and start phase 1
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

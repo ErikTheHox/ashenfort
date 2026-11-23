@@ -806,10 +806,14 @@ pub const BRIDGE_SPACING: f32 = 300.0;
 pub const BRIDGE_SEARCH: f32 = 800.0;
 
 // --- Tools --------------------------------------------------------------------
-/// A smithy forges two tools from a unit of iron in TOOL_TICKS. With a tool
-/// for every farmer, woodcutter and miner their work goes TOOL_BOOST faster
-/// (less in proportion when there are fewer tools than hands); one tool in
-/// TOOL_LIFE wears out each day. Villagers found a smithy once there is this
+/// A smithy forges two tools from a unit of iron in TOOL_TICKS, for the
+/// stores. From there they are carried to the farms, foresters and mines,
+/// each keeping TOOLS_PER_JOB for every place of work (`haul::supplies`):
+/// with a tool for every place, its work goes TOOL_BOOST faster (less in
+/// proportion with fewer). Each worker with a tool wears it out after
+/// TOOL_LIFE days of work there (the owner, 2026-11-23). A load of tools is
+/// urgent while a workplace has fewer than one a place, and weighs
+/// TOOL_HAUL_WEIGHT times its count in a hauler's choice. Villagers found a smithy once there is this
 /// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
@@ -1216,6 +1220,8 @@ pub const HIDE_TICKS: u64 = 600;
 pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;
 pub const TOOL_LIFE: u32 = 16;
+pub const TOOLS_PER_JOB: u32 = 2;
+pub const TOOL_HAUL_WEIGHT: f32 = 2.0;
 pub const SMITHY_MIN_IRON: u32 = 10;
 pub const PEOPLE_PER_SMITHY: usize = 150;
 pub const COAL_MINE_PEOPLE: usize = 40;

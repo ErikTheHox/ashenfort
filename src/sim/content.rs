@@ -396,10 +396,11 @@ impl Game {
         }
     }
 
-    /// The pace at the tools trades: the town's (tools, ale) by the
-    /// household's mood.
+    /// The pace at the tools trades: the workplace's tools, the town's ale,
+    /// by the household's mood.
     pub(super) fn pace_of(&self, n: &super::npc::Npc) -> f32 {
-        self.tool_pace * self.mood_pace(n)
+        let tools = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(1.0, |b| b.tool_pace());
+        tools * self.cheer_pace * self.mood_pace(n)
     }
 
     /// How the town draws newcomers and keeps travellers, by the average

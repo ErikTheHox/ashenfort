@@ -1127,6 +1127,10 @@ impl Game {
         if matches!(n.state, State::Arrive | State::Leave) && self.far_from_town(n) && (dark || (dusk && my_turn && self.look_for_camp(n, &now.road))) {
             self.make_camp(n, &now.road);
         }
+        // A farmer, forester or miner at work wears down a tool.
+        if matches!(n.state, State::Work | State::Chop | State::Buck) && !(self.clock.season() == WINTER && self.kind_of(n.job) == Some(Kind::Farm)) {
+            self.wear_tools(n.job, k as u32);
+        }
         match n.state {
             State::Camp => {
                 // Trees on the camp's ground are felled by the grown-ups first.
@@ -2918,7 +2922,12 @@ impl Game {
                     // one - a horse cart only for a logistics hauler (owner,
                     // 2026-11-22: until then anyone helping out took one).
                     self.take_cart(n, n.dest, self.kind_of(n.job) == Some(Kind::Logistics));
-                    n.carry = self.take(n.dest, n.cargo, n.capacity()) as u8;
+                    // (Tools no more than the workplace keeps: TOOLS_PER_JOB a place.)
+                    let room = match self.buildings.get(n.drop as usize).and_then(|b| b.as_ref()) {
+                        Some(b) if n.cargo == Cargo::Tools && b.kind().uses_tools() => (TOOLS_PER_JOB * b.jobs() as u32).saturating_sub(b.goods[Cargo::Tools as usize]),
+                        _ => u32::MAX,
+                    };
+                    n.carry = self.take(n.dest, n.cargo, n.capacity().min(room)) as u8;
                     if n.carry == 0 {
                         n.drop = NONE;
                     }
@@ -3234,6 +3243,26 @@ impl Game {
         (n.tx, n.ty) = (x, y);
         n.look = pose.yard_point(s.look);
         self.drift(n, 0.6);
+    }
+
+    /// `ticks` of one worker's work at `job` with the tools kept there: of a
+    /// crew of as many as it has places, as many as there are tools have
+    /// one, and each wears its own out after TOOL_LIFE days of work
+    /// (WORK_SHARE of a day). Nothing where tools are not used.
+    fn wear_tools(&mut self, job: u16, ticks: u32) {
+        let Some(Some(b)) = self.buildings.get_mut(job as usize) else { return };
+        let tools = b.goods[Cargo::Tools as usize];
+        if !b.kind().uses_tools() || tools == 0 {
+            return;
+        }
+        let jobs = b.jobs().max(1) as u32;
+        b.tool_wear += ticks * tools.min(jobs);
+        let life = (TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * jobs;
+        if b.tool_wear >= life {
+            b.tool_wear -= life;
+            b.goods[Cargo::Tools as usize] -= 1;
+            self.tally(Cargo::Tools, 0, 1);
+        }
     }
 
     /// Can one walk straight from `a` to `b` (`World::clear_line`)?

@@ -19,7 +19,7 @@ iron and coal, a farm's pig feed and fence wood, hay for horses wherever they
 stand, and a building site's wood and stone for its next stretch of work. Trees felled clearing a
 site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's builders use them
 first). A house's people carry its fuel and food home of an evening; a kitchen garden's food goes into its own house's pantry. The town hall
-and the garrisons use what is in their own store. Only tools wear out where they are kept.
+and the garrisons use what is in their own store. Tools too are carried to the farms, foresters and mines that use them and wear out there (since 2026-11-23; until then they wore out in the store).
 
 ## The land
 
@@ -822,9 +822,15 @@ Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes 
 again: a miller carries a sack of grain from a store to the mill and brings back flour; a baker
 does the same with flour and bread.
 
-Tools make farmers, foresters and miners work up to half as fast again: fully when there is
-a tool for every one of them, in proportion when there are fewer. One tool in sixteen wears out
-each day. The smithy forges only as many as are wanted: one for every such worker.
+Tools make farmers, foresters and miners work up to half as fast again. Each farm, forester's
+and mine keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for
+the whole town and one in sixteen vanished from the store each day): up to two for every place
+of work, carried there from the stores by the haulers and shown on its card. With a tool for
+every place it works at the full pace, in proportion with fewer, at the normal pace with none.
+Each worker wears out a tool after 16 days of work there (not winter at a farm, nor time off).
+A workplace with fewer tools than places is brought them urgently, and a load of tools counts
+twice its size when a hauler picks what to carry; a hauler takes no more than the workplace
+has room for. The smithy forges only while the stores hold fewer than the workplaces are short of.
 
 Markets are where the village is fed. Each keeps a stock of its own - up to 60 food and 30
 water - which the haulers bring from the nearest store that has it, like any other load: two
