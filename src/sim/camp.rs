@@ -343,11 +343,13 @@ impl Game {
             let d = da.hypot(db).max(0.01);
             poses.push(pose(Kind::Tent, at(g), ((side.0 * da + back.0 * db) / d, (side.1 * da + back.1 * db) / d)));
         }
-        // Each piece on open ground, none on another, none on an old road.
+        // Each piece on open ground, none on another, none on an old road -
+        // and none before a door (`blocks_a_door`: a tent stood in a
+        // hauler's way in, 2026-11-23).
         let mut taken = std::collections::HashSet::new();
         let mut ok = true;
         for p in &poses {
-            ok &= p.can_place(w, &self.buildings).is_ok();
+            ok &= p.can_place(w, &self.buildings).is_ok() && !self.blocks_a_door(p);
             p.pixels(0.0, |x, y, _, _| {
                 ok &= w.inside(x, y) && !is_laid(w.ground[w.idx(x as usize, y as usize)]) && taken.insert((x, y));
             });
