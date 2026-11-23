@@ -1987,3 +1987,5 @@ bow soldiers' `arrows` and `iron_arrows`, and the bolts - all stores and those a
 `ArrowCount::quivers_each_tenths` divides by bowmen times `ARROWS_CARRIED`. The plaque layout
 in `Session::draw_hud` keeps the goods plaque's last item whatever the width: the items before it are
 dropped first. `Session::top_arrows_x` is where it was drawn, for `--scenario ui`'s shot.
+Pointed at, it shows the goods table (`Tip::Goods`) of arrows, wooden arrows and bolts, as any
+other good does.

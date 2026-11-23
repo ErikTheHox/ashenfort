@@ -3113,11 +3113,14 @@ The wall construction once a wall been picked, make a square around the cursor s
 2026-11-22 18:48 UTC
 Also make Balista the same tower structure as a the arrow tower
 
-2026-11-22 19:10 UTC
+2026-11-22 21:57 UTC
 Make it so soldier will improve there kit if the equipment is close by
 
-2026-11-22 19:11 UTC
+2026-11-22 21:57 UTC
 and not in war
+
+2026-11-23 20:04 UTC
+Make the arrow tooltip like any other resorce tab. Just to keep it simple we dont want text menus as they people just want to glance and get the data
 
 == Session cceac610 (2026-11-21) ==
 
@@ -3753,4 +3756,5 @@ Answers: placement - "Own plaque under the clock (Recommended)"; format - "Days,
 2026-11-23 18:20 UTC  PR #383: Valley - mountains fill 55-60% of the map, the floor winds between them, broad in the west, one neck to the east, bays in the ranges; the old road runs on east to the gap; saves from before refused
 2026-11-23 18:43 UTC  PR #384: Sound pass: building sites a worksite bed, workshops the saw; blade_1/2 now anvil takes, new dull blade hits; axe, bow, spade remade; falls_2 and mine_2 removed; a fire bed while a building burns on screen
 2026-11-23 20:09 UTC  PR #385: Animal farm and graveyard sites stake out their fence line while built: stakes and twine, open at the gate
+2026-11-23 20:11 UTC  PR #387: The top bar's arrows show the goods table, as any other good
 2026-11-23 20:11 UTC  PR #388: Wave timer under the clock - days to the next raid, hours in amber on its last day; the day and side on hover; right-hand panels open under it
