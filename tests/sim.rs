@@ -9994,13 +9994,16 @@ fn villagers_fetch_spare_bows_and_arrows() {
 
 /// A villager with a bow stands and shoots at one of the dead within
 /// BOW_RANGE till it is down, then goes on; out of arrows with the dead
-/// still coming, runs for shelter as anyone does.
+/// still coming, runs for shelter as anyone does; and with arrows left but
+/// one of the dead come within VILLAGER_RUN, runs too (the owner,
+/// 2026-11-23) - and is not struck down where they stood.
 #[test]
 fn a_villager_shoots_the_dead_then_goes_on() {
     use final_defense::sim::dead::{DeadKind, Skeleton};
     use final_defense::sim::npc::State;
-    // (arrows, the skeleton's blows to fell)
-    for (seed, arrows, hp) in [(93u64, VILLAGER_ARROWS, 1u8), (94, 2, 50)] {
+    // (arrows, the skeleton's blows to fell, how far off it rises: the last
+    // within its sight of them, so it comes straight on)
+    for (seed, arrows, hp, off) in [(93u64, VILLAGER_ARROWS, 1u8, 80.0), (94, 2, 50, 80.0), (96, VILLAGER_ARROWS, 200, 44.0)] {
         let (mut game, _) = bow_town(seed, 0, 0, false);
         game.clock.tick = DAY_TICKS as u64 * 2 / 5;
         run(&mut game, 50);
@@ -10008,7 +10011,7 @@ fn a_villager_shoots_the_dead_then_goes_on() {
         let id = game.npcs[i].id;
         let (x, y) = (game.npcs[i].x, game.npcs[i].y);
         (game.npcs[i].bow, game.npcs[i].arrows, game.npcs[i].iron_arrows) = (true, arrows, arrows);
-        let mut dead = Skeleton::new(0, x + 80.0, y - 20.0, DeadKind::Skeleton);
+        let mut dead = Skeleton::new(0, x + off, y - off / 4.0, DeadKind::Skeleton);
         dead.hp = hp;
         game.skeletons.push(dead);
         let me = |game: &Game| game.npcs.iter().find(|n| n.id == id).map(|n| (n.state, n.arrows));
@@ -10017,24 +10020,31 @@ fn a_villager_shoots_the_dead_then_goes_on() {
             me(&game).is_some_and(|(s, _)| s == State::Shoot)
         });
         assert!(shot, "stands to shoot");
-        let mut fled = false;
+        let (mut fled, mut closest) = (false, f32::MAX);
         for _ in 0..1500 {
             game.tick();
             let Some((state, _)) = me(&game) else { break };
+            if state == State::Shoot {
+                let n = game.npcs.iter().find(|n| n.id == id).unwrap();
+                closest = closest.min(game.skeletons.iter().map(|d| (d.x - n.x).hypot(d.y - n.y)).fold(f32::MAX, f32::min));
+            }
             fled |= matches!(state, State::Flee | State::Hide);
             if game.skeletons.is_empty() || fled {
                 break;
             }
         }
+        assert!(closest >= VILLAGER_RUN - 1.0, "never shooting with one of the dead closer than VILLAGER_RUN: {closest:.1}");
         let (state, left) = me(&game).expect("still alive");
         if hp == 1 {
             assert!(game.skeletons.is_empty() && game.slain == 1, "the one brought down");
             assert!(left < arrows && left > 0, "with some of the arrows: {left} left");
             game.tick();
             assert!(me(&game).is_some_and(|(s, _)| s != State::Shoot), "and back to what they were doing: {state:?}");
-        } else {
+        } else if arrows == 2 {
             assert_eq!(left, 0, "both arrows shot");
             assert!(fled && game.skeletons[0].hp < hp, "the dead struck, then off to shelter as it comes on");
+        } else {
+            assert!(fled && left > 0 && left < arrows, "shot at it, then off to shelter with {left} arrows left as it came close");
         }
     }
 }
