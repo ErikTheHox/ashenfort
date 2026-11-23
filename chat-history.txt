@@ -3764,3 +3764,4 @@ Answers: placement - "Own plaque under the clock (Recommended)"; format - "Days,
 2026-11-23 20:09 UTC  PR #385: Animal farm and graveyard sites stake out their fence line while built: stakes and twine, open at the gate
 2026-11-23 20:11 UTC  PR #387: The top bar's arrows show the goods table, as any other good
 2026-11-23 20:11 UTC  PR #388: Wave timer under the clock - days to the next raid, hours in amber on its last day; the day and side on hover; right-hand panels open under it
+2026-11-23 20:54 UTC  PR #389: Walls: a window to build or drop them, red reasons; across rivers up to 60 px; safe side and ways in; tower range when placing
