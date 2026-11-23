@@ -635,6 +635,40 @@ const GOOD: [u8; 3] = art::pal::SUCCESS;
 /// A figure that fell yesterday (a gain is GOOD).
 const LOSS: [u8; 3] = art::pal::DANGER;
 
+/// The top bar's arrows (`Game::arrow_count`): every arrow the town has,
+/// and how many full quivers that is for each bowman - red under one,
+/// amber under two. The hover tells where they lie, iron and wooden, what
+/// the arrowsmiths aim for, and the ballistas' bolts.
+fn arrows_item(g: &Game) -> (TopPic, String, [u8; 3], Tip) {
+    let a = g.arrow_count();
+    let each = a.quivers_each_tenths();
+    let label = match each {
+        Some(t) => format!("{} ({}Q)", a.total(), t / 10),
+        None => a.total().to_string(),
+    };
+    let colour = match each {
+        Some(t) if t < 10 => LOSS,
+        Some(t) if t < 20 => WARN,
+        _ => INK,
+    };
+    let aim: u32 = g.arm_wants(Kind::Arrowsmith).iter().filter(|(c, _)| Cargo::QUIVER.contains(c)).map(|&(_, want)| want * ARROW_SHEAF).sum();
+    let mut lines = vec![match each {
+        Some(t) => format!("ARROWS {} - {}.{} FULL QUIVERS FOR EACH OF {} BOWMEN", a.total(), t / 10, t % 10, a.bowmen),
+        None => format!("ARROWS {} - NO BOWMEN YET", a.total()),
+    }];
+    lines.push(format!("IN STORE {} - IRON {}, WOODEN {}", a.stored_iron + a.stored_wood, a.stored_iron, a.stored_wood));
+    lines.push(format!("  {} OF THEM AT TOWERS, ARROW SUPPLIES AND GARRISONS", a.at_posts));
+    lines.push(format!("IN THE BOWMEN'S QUIVERS {} - IRON {}", a.quivers, a.quivers_iron));
+    lines.push(format!("THE ARROWSMITHS AIM FOR {aim} IN STORE"));
+    lines.push("A WOODEN ARROW DOES HARM HALF AS OFTEN".to_string());
+    if a.bolts > 0 || a.ballistas > 0 {
+        let at = if a.ballistas == 1 { "THE BALLISTA".to_string() } else { format!("{} BALLISTAS", a.ballistas) };
+        lines.push(format!("BALLISTA BOLTS {} - {} AT {at}, {} EACH WHEN FULL", a.bolts, a.bolts_at_ballistas, BALLISTA_BOLTS));
+    }
+    lines.push("RED UNDER ONE QUIVER A BOWMAN, AMBER UNDER TWO".to_string());
+    (TopPic::Good(Cargo::Arrows as usize), label, colour, Tip::Lines(lines))
+}
+
 /// A top bar figure's colour by yesterday's change: green up, red down.
 fn by_change(change: i64) -> [u8; 3] {
     match change {
@@ -796,6 +830,9 @@ pub struct Session {
     /// The available workers in the top bar pointed at: a click opens the
     /// town screen, its work order.
     top_workers: std::cell::Cell<bool>,
+    /// Where the top bar's arrows were last drawn (their left edge): for
+    /// the headless shots to point at them.
+    pub(crate) top_arrows_x: std::cell::Cell<Option<i32>>,
     pub trading: bool,
     /// A trade figure being typed: which (0 keep, 1 buy, 2 a rare thing's
     /// order), of which good or thing, and the digits so far.
@@ -994,6 +1031,7 @@ impl Session {
             top_trader: Default::default(),
             top_gold: Default::default(),
             top_workers: Default::default(),
+            top_arrows_x: Default::default(),
             trading: false,
             typing: None,
             trade_draft: TradeDraft::default(),
@@ -3735,6 +3773,9 @@ impl Session {
         for c in TOP_BASICS {
             goods.push((TopPic::Good(c as usize), g.stock(c).to_string(), if full(g.stock(c), g.capacity(c)) { WARN } else { by_change(change(&[c])) }, Tip::Goods(vec![c])));
         }
+        // Last, the arrows: how close to death the town is (the owner,
+        // 2026-11-23).
+        goods.push(arrows_item(g));
 
         // Right: the date, pause, and four arrows - as many filled as the speed.
         let hours = g.clock.day_frac() * 24.0;
@@ -3767,20 +3808,30 @@ impl Session {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
             // (Clear of the plank's iron bands at each end.)
             let mut w = 2 * 8;
-            let mut shown = 0;
-            for (_, label, ..) in items.iter() {
-                if x + w + item_w(label) > clock_x - 4 {
+            // The goods' last item - the arrows - is never cut: on a narrow
+            // bar the items before it give way (the owner, 2026-11-23).
+            let keep = if plaque == 1 { items.last().map(|(_, label, ..)| item_w(label)) } else { None };
+            let mut shown: Vec<usize> = Vec::new();
+            for (k, (_, label, ..)) in items.iter().enumerate().take(items.len() - keep.is_some() as usize) {
+                if x + w + item_w(label) + keep.unwrap_or(0) > clock_x - 4 {
                     break;
                 }
                 w += item_w(label);
-                shown += 1;
+                shown.push(k);
             }
-            if shown == 0 {
+            if let Some(last) = keep.filter(|&lw| x + w + lw <= clock_x - 4) {
+                w += last;
+                shown.push(items.len() - 1);
+            }
+            if shown.is_empty() {
                 break;
             }
             art::plaque(frame, x, 2, w, PLAQUE_H);
             let mut ix = x + 8;
-            for (pic, label, colour, item_tip) in items.iter().take(shown) {
+            for (k, (pic, label, colour, item_tip)) in shown.iter().map(|&k| (k, &items[k])) {
+                if keep.is_some() && k == items.len() - 1 {
+                    self.top_arrows_x.set(Some(ix));
+                }
                 let iy = 2 + (PLAQUE_H - art::TOP_ICON) / 2;
                 match *pic {
                     TopPic::Pic(p) => art::pic(frame, p, ix, iy),

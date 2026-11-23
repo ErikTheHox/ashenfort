@@ -1933,3 +1933,11 @@ kept). `Game::flow_per_day(cargo, k)` gives the average a day (k 0: in, 1: used)
 the latest half of those days against the half before. The top bar's goods table
 (`Session::draw_goods_table`) shows both as PRODUCTION and CONSUMPTION, the trend as an arrow
 (`draw_trend`).
+
+The top bar's arrows (2026-11-23, `ui::arrows_item`) are the goods plaque's last item, from
+`Game::arrow_count` (`war.rs`): the stores' `Cargo::Arrows` and `Cargo::WoodArrows` in arrows
+(sheaves times `ARROW_SHEAF`), of them those at towers, arrow supplies, garrisons and camps, the
+bow soldiers' `arrows` and `iron_arrows`, and the bolts - all stores and those at the ballistas.
+`ArrowCount::quivers_each_tenths` divides by bowmen times `ARROWS_CARRIED`. The plaque layout
+in `Session::draw_hud` keeps the goods plaque's last item whatever the width: the items before it are
+dropped first. `Session::top_arrows_x` is where it was drawn, for `--scenario ui`'s shot.
