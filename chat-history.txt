@@ -3811,3 +3811,4 @@ Answers: scope - "Key list, then cards (Recommended)"; behaviour - "Wheel, drag,
 2026-11-23 23:21 UTC  PR #401: Icon cards phase 3: the town screen as a card in pictures - icon figures, the work bar, tips
 2026-11-23 23:30 UTC  PR #402: Icon cards phase 4: the war panel's figures as marks with tips
 2026-11-23 23:39 UTC  PR #403: Icon cards phase 5: trade goods as icons with tips, the deal's account in a line; statistics as a tally a good with day bars
+2026-11-23 23:46 UTC  PR #404: Icon cards phase 6: the town plan's groups and zones as icons with tips

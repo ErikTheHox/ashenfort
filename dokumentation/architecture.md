@@ -1904,7 +1904,9 @@ parts (`WarLine`); its figures are lines of `card::MarkItem`s (`card::draw_marks
 war map's alert signs). Phase 5: the statistics are a `Card` (`Session::stats_card`), a
 `Row::Tally` a good (small icon, in store, seven small day bars summed over the buildings'
 `made_days`, the year); `ArmyPanel` pieces can carry a `tip` (`ArmyPanel::tip_at`, lines split on
-newlines): the trade panel's goods are icons alone with their names in tips.
+newlines): the trade panel's goods are icons alone with their names in tips. Phase 6: the town
+plan's groups and the zones are `ArmyPanel::figure`s (`Look::Small`, `Look::Pic`, `Look::Tab` -
+a build menu tab's picture), each with its tip.
 The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the

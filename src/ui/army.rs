@@ -73,6 +73,10 @@ enum Look {
     Icon(Cargo),
     /// A good's small icon (the top bar's) with its name beside it.
     Small(Cargo),
+    /// A top bar picture with a figure beside it.
+    Pic(art::Pic),
+    /// A build menu tab's picture (by its place) with a figure beside it.
+    Tab(usize),
     /// A ruled line across the panel.
     Rule,
     /// A slider: a groove filled to the share (percent), a knob at its end;
@@ -124,6 +128,17 @@ impl ArmyPanel {
 
     fn put(&mut self, x: i32, y: i32, w: i32, h: i32, text: String, colour: [u8; 3], act: Option<ArmyAct>, look: Look) {
         self.pieces.push(Piece { x, y, w, h, text, colour, act, look, tip: None });
+    }
+
+    /// A picture (`Look::Small`, `Look::Pic`) with its figure at (x, y), and
+    /// the words for its tip; how wide it is.
+    fn figure(&mut self, x: i32, y: i32, figure: String, colour: [u8; 3], look: Look, tip: String) -> i32 {
+        let w = art::TOP_ICON + 2 + text_width(&figure);
+        self.put(x, y, w, LINE, figure, colour, None, look);
+        if let Some(q) = self.pieces.last_mut() {
+            q.tip = Some(tip);
+        }
+        w
     }
 
     /// A line of text at `y`.
@@ -239,6 +254,14 @@ impl ArmyPanel {
                 }
                 Look::Small(c) => {
                     art::goods_icon_small(frame, c as usize, x, y);
+                    text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
+                }
+                Look::Pic(pic) => {
+                    art::pic(frame, pic, x, y);
+                    text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
+                }
+                Look::Tab(i) => {
+                    art::tab_icon_sized(frame, i, x, y, art::TOP_ICON);
                     text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
                 }
                 Look::Rule => {
@@ -475,11 +498,14 @@ impl Session {
         p.planks(&mut y, &presets);
         p.rule(&mut y);
         let outlook = game.forecast();
-        let label_w = 10 * CHAR_W;
+        // (Each group by a good's icon, its name and its figures in tips:
+        // since 2026-11-23, `icon-cards-plan.md`.)
+        let label_w = 7 * CHAR_W;
+        const ICONS: [Cargo; 5] = [Cargo::Food, Cargo::Wood, Cargo::Stone, Cargo::Iron, Cargo::Swords];
         for g in GROUP_LIST {
             let (k, o) = (g as usize, outlook[g as usize]);
             let share = game.plan[k];
-            p.put(PANEL_PAD, y, label_w, LINE, format!("{} {share}%", GROUP_NAMES[k]), INK, None, Look::Text);
+            p.figure(PANEL_PAD, y, format!("{share}%"), INK, Look::Small(ICONS[k]), format!("{} - {share}% OF THE WORK", GROUP_NAMES[k]));
             p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Share(k as u8, share)), Look::Slider(share));
             y += LINE + 1;
             // Held of the aim, and yesterday's change; at work of the places
@@ -488,24 +514,39 @@ impl Session {
             // (Yesterday's change green up, red down.)
             let change = if o.change >= 0 { format!("+{}", o.change) } else { o.change.to_string() };
             let short = o.got < o.wanted;
-            let work = if short { format!("WANT {} GET {}", o.wanted, o.got) } else { format!("WORK {}/{}", o.working, o.wanted) };
             let colour = if short || o.holds < o.target / 2 { WARN } else { DIM };
-            let held = format!("{}/{} ", o.holds, o.target);
-            let x = PANEL_PAD + text_width(&held) + CHAR_W;
-            p.put(PANEL_PAD, y, text_width(&held), LINE, held, colour, None, Look::Text);
+            let mut x = PANEL_PAD + art::TOP_ICON + 2;
+            let held = format!("{}/{}", o.holds, o.target);
+            p.put(x, y, text_width(&held), LINE, held.clone(), colour, None, Look::Text);
+            if let Some(q) = p.pieces.last_mut() {
+                q.tip = Some(format!("{} HELD {} - THE AIM {}", GROUP_NAMES[k], o.holds, o.target));
+            }
+            x += text_width(&held) + CHAR_W;
             p.put(x, y, text_width(&change), LINE, change.clone(), if o.change == 0 { DIM } else { by_change(o.change as i64) }, None, Look::Text);
-            p.put(x + text_width(&change) + CHAR_W, y, text_width(&work), LINE, work, colour, None, Look::Text);
+            if let Some(q) = p.pieces.last_mut() {
+                q.tip = Some(format!("YESTERDAY {change}"));
+            }
+            x += text_width(&change) + 2 * CHAR_W;
+            let (work, tip) = if short {
+                (format!("{}>{}", o.wanted, o.got), format!("WANTS {} AT WORK - THE PLAN CAN GIVE IT {}", o.wanted, o.got))
+            } else {
+                (format!("{}/{}", o.working, o.wanted), format!("AT WORK {} OF {} WANTED", o.working, o.wanted))
+            };
+            p.figure(x, y, work, colour, Look::Pic(art::Pic::People), tip);
             y += LINE;
         }
         p.rule(&mut y);
         // Stone a day for stone roads, and how much of it went today.
         let roads = game.road_budget;
-        p.put(PANEL_PAD, y, label_w, LINE, format!("ROADS {roads}"), INK, None, Look::Text);
+        p.figure(PANEL_PAD, y, roads.to_string(), INK, Look::Small(Cargo::Stone), format!("ROADS: {roads} STONE A DAY FOR STONE ROADS"));
         p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Roads(roads)), Look::Slider((roads as u32 * 100 / ROAD_BUDGET_MAX as u32) as u8));
         y += LINE + 1;
-        p.line(&mut y, format!("ROAD STONE TODAY: {} OF {roads}", game.paved_today.min(roads as u32)), DIM);
+        let today = game.paved_today.min(roads as u32);
+        p.figure(PANEL_PAD + art::TOP_ICON + 2, y, format!("{today}/{roads}"), DIM, Look::Text, format!("ROAD STONE TODAY: {today} OF {roads}"));
+        y += LINE;
         p.rule(&mut y);
-        p.line(&mut y, format!("FREE HANDS: {}", game.free_hands()), DIM);
+        p.figure(PANEL_PAD, y, game.free_hands().to_string(), DIM, Look::Pic(art::Pic::NoWork), format!("FREE HANDS: {}", game.free_hands()));
+        y += LINE;
         Some(self.plan_placed(p, y, fw, fh))
     }
 
@@ -527,17 +568,30 @@ impl Session {
     fn zone_rows(&self, p: &mut ArmyPanel, y: &mut i32, planner: u16) {
         let Some(b) = self.game.buildings.get(planner as usize).and_then(|b| b.as_ref()) else { return };
         let inner = p.inner();
-        let label_w = text_width("WORKSHOPS 100%") + CHAR_W;
-        let names = std::iter::once("BUILD AREA").chain(ZONE_NAMES);
-        for (k, name) in names.enumerate() {
+        let label_w = text_width("BUILD AREA 100%") + CHAR_W;
+        // (The zones by the build menu's tabs - homes, food, industry,
+        // storage - their names in tips: since 2026-11-23.)
+        const TABS: [usize; 4] = [0, 1, 3, 4];
+        for k in 0..=ZONE_NAMES.len() {
             let percent = b.zone[k];
-            p.put(PANEL_PAD, *y, label_w, LINE, format!("{name} {percent}%"), INK, None, Look::Text);
+            if k == 0 {
+                p.put(PANEL_PAD, *y, label_w, LINE, format!("BUILD AREA {percent}%"), INK, None, Look::Text);
+            } else {
+                p.figure(PANEL_PAD, *y, format!("{percent}%"), INK, Look::Tab(TABS[k - 1]), format!("{} - {percent}% OF ALL THAT GOES HERE", ZONE_NAMES[k - 1]));
+            }
             p.put(PANEL_PAD + label_w, *y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Zone(planner, k as u8, percent)), Look::Slider(percent));
             *y += LINE + 1;
             if k == 0 {
                 let reach = b.plan_reach() as u32;
-                p.line(y, if reach == 0 { "THE VILLAGERS BUILD NOTHING HERE".to_string() } else { format!("VILLAGERS BUILD INSIDE THE RING, {reach} PX OUT") }, DIM);
-                p.line(y, "HOW MUCH OF EACH GOES HERE".to_string(), DIM);
+                let (line, tip) = if reach == 0 {
+                    ("NOTHING BUILT HERE".to_string(), "THE VILLAGERS BUILD NOTHING HERE".to_string())
+                } else {
+                    (format!("RING {reach} PX OUT"), format!("VILLAGERS BUILD INSIDE THE RING, {reach} PX OUT\nBELOW: HOW MUCH OF EACH GOES HERE"))
+                };
+                p.line(y, line, DIM);
+                if let Some(q) = p.pieces.last_mut() {
+                    q.tip = Some(tip);
+                }
             }
         }
     }

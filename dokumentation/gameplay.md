@@ -698,7 +698,13 @@ the hall on the map.
   work; moving one moves the others, so the whole is always 100%. A group's aims are multiplied by
   its share against an even one (a fifth): 40% doubles them, 10% halves them (never under a
   quarter nor over three times, and never under the floor). The war group's aim is what the
-  garrisons want, so a larger share of war keeps the smiths at it longer.
+  garrisons want, so a larger share of war keeps the smiths at it longer. Since 2026-11-23 each
+  group is shown by a good's icon (bread, wood, stone, iron, a sword) with its share, and under
+  its slider what it holds of its aim, yesterday's change, and the people icon with those at work
+  of the places wanted (`3>1`: wants 3, the plan can give it 1) - every figure's words in a tip
+  on hover. The roads show as stone, the free hands by the no-work icon. On the BUILD AREA side
+  the zones are shown by the build menu's tabs (homes, food, industry, storage), and the ring's
+  reach as "Ring 96 px out", its meaning in its tip.
 - **Roads:** under its own line, the stone a day for stone roads (0 to 50) and how much of it was
   taken today (see *Stone roads*).
 - **Ready-made plans:** Peace (food 30, wood 25, stone 20, metal 15, war 10), Growth (25, 30, 25,
