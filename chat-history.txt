@@ -2882,6 +2882,15 @@ circle is fine, 1600 ok, phase 1 and 2
 2026-11-23 08:24 UTC
 You will implement everything for this feature. tents are excempt from the ring, farm still gets its house. yes this is sounds good. start implement
 
+2026-11-23 08:40 UTC
+THat is good, now lets rework military slightly, we want to drop spears. we already have swordsmen, so this is just unnesasary complextion. drop spear production also from the smithy and that garison building. Also drop the wooden wall from the game, we are only gonna do stone wals, to keep it simpler again.
+
+2026-11-23 09:18 UTC
+Answered:
+  Cavalry: Sword + shield (Recommended)
+  Sword cost: Keep 2 iron + 1 coal (Recommended)
+  Stone walls: As they are (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3579,3 +3588,4 @@ Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map
 2026-11-23 08:38 UTC  PR #344: Tools kept and worn at the farms, foresters and mines that use them, two a place, carried by haulers
 2026-11-23 08:48 UTC  PR #346: Out of tools shown on cards and the status overlay only once the town has a smithy
 2026-11-23 09:26 UTC  PR #348: Wet land and the drain mill taken out: no marsh, polder or dike; ground types renumbered
+2026-11-23 09:40 UTC  PR #351: Map layouts: a valley, passes or open land - mountain walls with ways in, roads and the dead by them; --layout

@@ -171,11 +171,10 @@ pub enum Cargo {
     Barrels,
     Carts,
     HorseCarts,
-    /// Arms and armour: bows, sheaves of arrows, spears, shields, leather
+    /// Arms and armour: bows, sheaves of arrows, shields, leather
     /// armour and iron armour.
     Bows,
     Arrows,
-    Spears,
     Shields,
     LeatherArmour,
     Mail,
@@ -231,7 +230,6 @@ impl Cargo {
         Cargo::HorseCarts,
         Cargo::Bows,
         Cargo::Arrows,
-        Cargo::Spears,
         Cargo::Shields,
         Cargo::LeatherArmour,
         Cargo::Mail,
@@ -249,7 +247,7 @@ impl Cargo {
     ];
 
     /// Arms and armour, kept in the armory.
-    pub const ARMS: [Cargo; 9] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts];
+    pub const ARMS: [Cargo; 8] = [Cargo::Bows, Cargo::Arrows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts];
 
     /// Arrows of either kind, iron-headed first.
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
@@ -260,7 +258,7 @@ impl Cargo {
     pub fn name(self) -> &'static str {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
-            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
+            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
             "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "ROOF TILES", "POTTERY",
         ][self as usize]
     }
@@ -535,7 +533,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Carpenter => Some(b.making),
         // (Only ever arms: a smith that has made nothing yet holds the
         // default - barrels - which is never its.)
-        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Swords | Cargo::Mail)),
+        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail)),
         Kind::Arrowsmith => Some(b.making).filter(|c| matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Bolts)),
         Kind::Leatherworker => Some(b.making),
         Kind::Tannery => Some(Cargo::Leather),
@@ -1438,7 +1436,6 @@ impl Game {
                 let b = self.buildings[job as usize].as_ref()?;
                 let to = if b.stored > 0 { b.making } else { self.smithing_at(b)? };
                 Some(match to {
-                    Cargo::Spears => (Cargo::Wood, Cargo::Spears, 1, 1, SPEAR_TICKS),
                     Cargo::Shields => (Cargo::Wood, Cargo::Shields, 2, 1, SHIELD_TICKS),
                     Cargo::Bows => (Cargo::Wood, Cargo::Bows, 2, 1, BOW_TICKS),
                     // Nothing is brought for armour: the iron and coal come from the stores.
@@ -3180,7 +3177,7 @@ impl Game {
                 }
                 self.tally(Cargo::Barrels, 0, 1);
             }
-            // A spear or a sheaf of arrows takes a unit of iron for its
+            // A sheaf of arrows takes a unit of iron for its
             // heads; iron armour two of iron and one of coal.
             let metal = extras(to);
             // (Iron and coal carried to the smithy.)
@@ -4741,12 +4738,12 @@ pub(super) fn due_next(b: &Building) -> (bool, bool) {
 }
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot
-/// from the smelter's furnace takes a unit of coal; a spear or a sheaf of
+/// from the smelter's furnace takes a unit of coal; a sheaf of
 /// arrows a unit of iron for its heads; iron armour two of iron and one of
 /// coal; a tannery's batch a unit of wood, its bark for the liquor.
 pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
-        Cargo::Spears | Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
+        Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],

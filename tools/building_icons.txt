@@ -34,7 +34,7 @@ logistics|wooden depot with a horse-drawn cart and a hand cart loaded with crate
 barn|long planked storage barn with a wide door, crates and barrels stacked by the door
 trading_post|small wooden trading post shed with a striped red and white awning over its counter, crates, sacks and a barrel stacked before it
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
-armory|thick-walled stone armory with a tiled roof, shields and spears on a rack by its iron-bound door
+armory|thick-walled stone armory with a tiled roof, shields and swords on a rack by its iron-bound door
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
 bridge|short wooden plank bridge with railings over a little stream
 graveyard|small graveyard with wooden grave markers inside a low stone wall, a bare dead tree
@@ -42,12 +42,11 @@ mass_grave|a long open pit dug in dark earth with a heap of dirt and a shovel st
 fire_brigade|small medieval fire station: a stone cart house with a red tiled roof and wide open doors, a brass bell on a post, and a wooden hand cart carrying a large water barrel with buckets before it
 town_planner|grey stone office with a red tiled roof and a round stone tower room with a red conical roof in the middle of its front, a red banner on the tower, a large parchment town map on a wooden easel before it
 clear|shovel and pickaxe crossed over a heap of rubble and broken planks
-weaponsmith|shingled weaponsmith's workshop with a stone forge at its side, a grindstone and a rack of swords and spears
+weaponsmith|shingled weaponsmith's workshop with a stone forge at its side, a grindstone and a rack of swords and shields
 arrowsmith|thatched workshop with a lean-to of drying racks hung with arrow shafts
 leatherworker|shingled workshop with a rack of hanging cut leather and a cutting table before it
 war_stable|saddled grey warhorse in a red caparison standing in front of a long wooden stable
 bowmen|large straw archery target with arrows stuck in it standing in front of a small stone barracks
-spearmen|wooden rack of tall spears standing in front of a small stone barracks
 swordsmen|wooden training dummy holding a sword and a round shield in front of a small stone barracks
 wooden_wall|section of a tall wooden palisade wall of upright sharpened logs bound together
 stone_wall|section of a grey stone castle wall with battlements

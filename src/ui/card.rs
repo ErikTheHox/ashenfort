@@ -1037,7 +1037,7 @@ fn list_width(cell: &Cell) -> i32 {
 pub(super) fn products(kind: Kind) -> &'static [Cargo] {
     match kind {
         Kind::Carpenter => &[Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts],
-        Kind::Weaponsmith => &[Cargo::Spears, Cargo::Shields, Cargo::Swords, Cargo::Mail],
+        Kind::Weaponsmith => &[Cargo::Shields, Cargo::Swords, Cargo::Mail],
         Kind::Arrowsmith => &[Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts],
         _ => &[],
     }
