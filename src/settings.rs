@@ -14,6 +14,8 @@ pub enum Action {
     Game(Key),
     PixelSize,
     Fullscreen,
+    /// The sound list on or off (`ui::sounds`).
+    Sounds,
     /// Moves the view: up, down, left, right (the arrow keys always do too).
     Pan(u8),
     /// Turns the building in hand: anticlockwise (-1) or clockwise (1).
@@ -40,6 +42,7 @@ impl Action {
             Action::Game(_) => "?".into(),
             Action::PixelSize => "PIXEL SIZE".into(),
             Action::Fullscreen => "FULLSCREEN".into(),
+            Action::Sounds => "SOUND LIST".into(),
             Action::Pan(d) => format!("MOVE THE VIEW {}", ["UP", "DOWN", "LEFT", "RIGHT"][d as usize & 3]),
             Action::Turn(-1) => "TURN ANTICLOCKWISE".into(),
             Action::Turn(_) => "TURN CLOCKWISE".into(),
@@ -78,6 +81,7 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (Action::Game(Key::Debug), "APOSTROPHE"),
         (Action::PixelSize, "F2"),
         (Action::Fullscreen, "F11"),
+        (Action::Sounds, "F8"),
         (build(Kind::TownHall), "T"),
         (build(Kind::House), "H"),
         (build(Kind::TownHouse), "7"),

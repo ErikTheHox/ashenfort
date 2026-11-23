@@ -48,6 +48,17 @@ its takes `NAME_1.ogg`, `NAME_2.ogg` in turn, its loudness varied by up to 1 dB 
 4%. `build.rs` lists whatever Ogg files there are (`$OUT_DIR/sounds.rs`, `include_bytes!`), so
 the game builds with any or none of them; a test checks each reads and each noise has a take.
 
+**The sound list** (`ui/sounds.rs`, F8, 2026-11-23; `Action::Sounds`): a debug window owned by
+the window loop, not the session, so it lasts from game to game. `Audio::play_on` notes every
+sound it starts in `Audio::notes` (`Played`: the take's file name, effect or town, decibels
+before the variation, seconds it lasts); each frame `app.rs` hands them to `SoundList::heard`,
+sets `SoundList::playing` from `Audio::playing` (the beds above silence and the tune), plays
+what the list asks for (`asks` -> `Audio::audition`: one file at a time on the effects track,
+full, centred, unvaried; the same again stops it) and draws it over the UI layer.
+`SoundList::take` runs before `Session::frame`: a press on the list is the list's (a button, or
+the window taken hold of) and the game gets the input without it. `Audio::files` lists every
+file for the ALL tab. Nothing of it is saved.
+
 **The town's sounds** (2026-11-20, the research's five recommendations; `audio-plan.md`): no
 bed of voices or steps. `BEDS` are the forest by day and night, the river, the rain and two
 murmurs, `amb_crowd_small` (a few voices) and `amb_crowd` (many), each at `BED_DB` by its place
