@@ -443,7 +443,7 @@ the town may have open. In order of urgency:
 | 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No iron mine until a coal mine is marked, by the villagers or the player (since 2026-11-20) - for the plan's iron too |
 | Iron ore in store and an iron mine | A smelter by the iron mine, and a storage yard beside it at the same time. With a coal mine on the same bank within 300 px of the iron mine, midway between the two; else 40-100 px from the iron mine, as near it as there is room (since 2026-11-22, the owner's; before, anywhere 40-100 px from it) |
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |
-| Iron ingots in store | A smithy 48-120 px from the nearest smelter, built or a site, as near it as there is room (since 2026-11-22, the owner's; before, with the industry, 500 px and more from the smelters); one for every 150 people |
+| Iron ingots in store | A smithy where its tools are wanted (since 2026-11-23, the owner's; before, beside a smelter, one for every 150 people): 40-100 px from a store that takes tools and iron (the hall, a barn, a storage yard), at the one with the most places of work that use tools - at farms, foresters and mines - within 400 px, counting only those with no smithy within 400 px of them. Never within 400 px of another smithy, built or a site; and after the first only where 12 such places stand together (a smithy forges for some 400 hands, so more of them only shorten the carry) |
 | 60 people, and barley, honey or potatoes to brew | A brewery by the farms, houses and food trades |
 | 80 people | A stone mine on a stone node |
 | 70 people and a mine | A horse farm with the industry |
@@ -480,17 +480,22 @@ a site counts for more the nearer it is to its own kind and to the town hall, we
 busy the ground is, so a very busy road can still win. What has a reason to be out stays out:
 lodges and mines, farms, docks and the graveyard; the yards and barns by far-off work; the
 smelter by its iron mine. Villagers build storage yards only by far-off work, so in the town only
-the armory joins the industry. The workshops that work iron - smithy, weaponsmith and arrowsmith -
-go 48-120 px from the nearest smelter, built or a site, as near it as there is room (since
-2026-11-22, the owner's); with no smelter yet they go with the industry, but the rest of it never
-gathers round them. A war stable's smiths still go beside the stable.
+the armory joins the industry. The smiths go where their work is wanted (since 2026-11-23, the
+owner's; for a day before, all beside a smelter): the smithy by a store among the farms,
+foresters and mines its tools go to (the table above); a weaponsmith 40-120 px from a swordsmen's
+garrison with no weaponsmith within 200 px, an arrowsmith likewise from an archery range - their
+smiths cart what they make straight to the nearest garrison gathering it - as near it as there
+is room and on the hall's side rather than the far one; the next arrowsmith by a tower, ballista
+or arrow supply with none within 300 px; and with each of those served, by any such garrison.
+With no garrison standing they go with the industry, but the rest of it never gathers round a
+smith. A war stable's first smiths still go beside the stable.
 
 **Stone roads** (since 2026-11-22, the owner's): the town plan's ROADS slider sets how much stone
-a day (0 to 50, 5 to start with) goes to paving. With no site to build and no load to carry, a
+a day (0 to 50, 10 to start with; 5 until 2026-11-23) goes to paving. With no site to build and no load to carry, a
 free hand paves before any other odd job: at a store with stone it takes a load (up to 5, no more
 than is left of the day's road stone) and walks to the busiest worn path in reach - the nearest
-pixel worn near as far as a path gets (240 of 255) - then follows the road from there as far as it
-is worn to packed road, a stone for every 4 pixels; lightly walked paths are not paved (the
+pixel worn to 200 of 255 (240 until 2026-11-23, when the owner saw few stone roads by day 8) - then follows the road from there as far as it
+is worn to packed road, a stone for every 10 pixels (4 until 2026-11-23), laid in gray cobbles; lightly walked paths are not paved (the
 owner's, 2026-11-22); with no stone where they stand they walk to the nearest store that has
 some. A stone road is walked at twice the pace of grass (faster than any worn path, 1.7x, or old
 road, 1.6x), counts as a road for everything else, and never wears away. Buildings may still go

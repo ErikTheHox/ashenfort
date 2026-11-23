@@ -366,16 +366,17 @@ pub const PAVED_PACE: f32 = 2.0;
 /// Stone a day the town spends on stone roads (the town plan's ROADS
 /// slider): at most ROAD_BUDGET_MAX, ROAD_BUDGET to start with.
 pub const ROAD_BUDGET_MAX: u8 = 50;
-pub const ROAD_BUDGET: u8 = 5;
+pub const ROAD_BUDGET: u8 = 10;
 /// Pixels of road one stone paves.
-pub const PAVE_PX: u32 = 4;
+pub const PAVE_PX: u32 = 10;
 /// Ticks to lay one pixel of stone road.
 pub const PAVE_TICKS: u32 = 20;
-/// Only the busiest ways are paved (the owner, 2026-11-22): a stretch is
-/// begun on a path worn to PAVE_WEAR, near as worn as a path gets, and
+/// Only the busy ways are paved (the owner, 2026-11-22): a stretch is
+/// begun on a path worn to PAVE_WEAR (240 until 2026-11-23, when the owner
+/// saw few roads by day 8: then also ROAD_BUDGET 5 and PAVE_PX 4), and
 /// followed out as far as the path is worn to PAVE_EDGE - packed road, not
 /// a lightly walked one.
-pub const PAVE_WEAR: u8 = 240;
+pub const PAVE_WEAR: u8 = 200;
 pub const PAVE_EDGE: u8 = WEAR_PACKED;
 /// After a look for a path to pave found none, ticks before the next.
 pub const PAVE_RETRY: u64 = 600;
@@ -804,7 +805,7 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// TOOL_LIFE days of work there (the owner, 2026-11-23). A load of tools is
 /// urgent while a workplace has fewer than one a place, and weighs
 /// TOOL_HAUL_WEIGHT times its count in a hauler's choice. Villagers found a smithy once there is this
-/// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
+/// much iron in store, where its tools are wanted (SMITHY_GATHER) - and open a
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
 /// A smelter makes an iron ingot from a unit of ore and one of coal every
@@ -1219,7 +1220,22 @@ pub const TOOL_HAUL_WEIGHT: f32 = 2.0;
 /// 2026-11-23).
 pub const FILL_HAUL_WEIGHT: f32 = 0.5;
 pub const SMITHY_MIN_IRON: u32 = 10;
-pub const PEOPLE_PER_SMITHY: usize = 150;
+/// Villagers put a smithy by a store that takes tools and iron, where the
+/// most places of work that use tools (at farms, foresters and mines) with
+/// no smithy within SMITHY_GATHER of them stand within SMITHY_GATHER of it;
+/// never within SMITHY_SPACING of another smithy, built or a site; and
+/// after the first only where SMITHY_PLACES such places stand together (the
+/// owner, 2026-11-23: where the tools are wanted, and spread out - a smithy
+/// forges for some 400 hands, so more of them only shorten the carry).
+pub const SMITHY_GATHER: f32 = 400.0;
+pub const SMITHY_SPACING: f32 = 400.0;
+pub const SMITHY_PLACES: u32 = 12;
+/// A weaponsmith goes by a swordsmen's garrison and an arrowsmith by an
+/// archery range with none of its kind within SMITH_NEAR; an arrowsmith
+/// then by a tower, ballista or arrow supply with none within
+/// SMITH_NEAR_WALL (the owner, 2026-11-23).
+pub const SMITH_NEAR: f32 = 200.0;
+pub const SMITH_NEAR_WALL: f32 = 300.0;
 pub const COAL_MINE_PEOPLE: usize = 40;
 pub const IRON_MINE_PEOPLE: usize = 40;
 /// Villagers set up a charcoal burner at the forest's edge from

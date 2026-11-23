@@ -2652,6 +2652,17 @@ Answered:
   Coal near: 300 px (Recommended)
   Far smelter: Always beside it (Recommended)
 
+2026-11-23 08:06 UTC
+lets allow the smithy to be placed where it is needed, it should not be bound to the smelter. smithys should be spread out, not cluster close toghetehr either. arrowSmiths can be placed where they are needed, like 1 close the the arrow garrison building, closer to the walls and towers. then reserch the weponsmith multiplaying, issue. technically we need a amount stored based on population size, ahving them "as ready to go" when supply goes low is not technically bad, just so we dont overproduce wepons we can allocate. Reserch how to balance this and return with a plan
+
+2026-11-23 09:49 UTC
+Pull in the update to how smithing and hauling works, rework you decission based on this, as we overhauled the logistic system a little. think on building placement as smithys and tool usage got an overhaul.
+
+2026-11-23 10:00 UTC
+do the recomendation for all questions. and start phase 1
+
+(The recommendations: a weaponsmith by the swordsmen's garrison; smithies by the places of work that use tools with none near, not one for every 150 people; scarce iron to tools first, then swords, mail, arrows; a reserve of 10% of the people of each weapon; at most one weaponsmith for every 100 people and one arrowsmith for every 150. The plan: dokumentation/smiths-plan.md.)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -3278,6 +3289,14 @@ We are gonna rework map system again and the menu. whe we create a new game the 
 
 Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map types - "Hard = today's maps (Recommended)" (valley and the normal map are mountain walls over the same generator, inland); raid sides on the normal map - "One opening first, then all (Recommended)"; difficulty - "Size and growth (Recommended)" (x1 / x1.5 / x2 raid size, +5 / 6 / 7 % a raid). The plan was approved: four phases - wet land and drain mill out, the map layouts, the difficulty, the new game page.
 
+2026-11-23
+merge it if not done so
+
+2026-11-23
+Now new feature, or rework of one. When we want to auto place buildings. right now the buildings are little to flimsy built in towns. We want to place the wal to wal, align with close buildings, place the a few px apart(this is the tightness) and make sure we dont block pathing for other entrences to building. if wall to wall and there is no entrences on the related buildings then we want a realy tight fit. Buildings should prefer to stay close to others. houses should be built in rows like in 2x6 building blocks, town houses in 2x3 blocks. some small angle between buildings is wanted for a more natural feal. Also lower the threshold for when roads gets paved, and make sure that the stone roads are gray. in my city few to no stone road where built, would be nice if they start appear after like 8 days
+
+Answers: block shape - "Back to back (Recommended)"; tightness - "1 px wall, 6 px door lane (Recommended)"; angle - "Per block, 2-5 deg (Recommended)"; scope - "All town buildings (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3604,3 +3623,4 @@ Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map
 2026-11-23 10:06 UTC  PR #354: Difficulty: easy, normal or hard - a raid half as big again or twice as big, and growing faster; --difficulty
 2026-11-23 10:19 UTC  PR #356: New game page: the map (valley, passes, open land), its size (small, normal, large) and the dead (easy, normal, hard) picked before a game starts; a new map every game
 2026-11-23 10:24 UTC  PR #357: The work order is a panel of its own, with up and down arrows
+2026-11-23 10:27 UTC  PR #355: Smiths go where their work is wanted: a smithy by the store among the farms, foresters and mines with none near; a weaponsmith by the swordsmen's garrison, an arrowsmith by the archery range, then by the towers; the smiths plan (phase 1)

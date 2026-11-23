@@ -832,11 +832,19 @@ farmhouses beyond do not count). A market stall is only marked out where its pai
 it (`stall_beside_at`). Buildings out where their
 work is (lodges, mines, farms, docks, the graveyard, yards and barns by far-off work, the
 smelter by its iron mine) and those among the houses (markets, taverns, wells) are placed as
-before. The workshops that work iron (`works_iron`: smithy, weaponsmith, arrowsmith, since
-2026-11-22) are an exception in `found_in_town`: while there is a smelter, built or a site, they
-are tried about the smelters, 48-120 px out, `PULL_KIN` points off a pixel from the nearest; and
-they are left out of the industry the rest is pulled toward, so a smithy out by a far smelter
-never draws the carpenter's after it. `Game::found_smelter` pairs each built iron mine with the
+before. The smiths (`works_iron`: smithy, weaponsmith, arrowsmith) have founders of their own
+(since 2026-11-23) and are left out of the industry the rest is pulled toward, so one out by a
+far store or garrison never draws the carpenter's after it. `Game::found_smithy` tries spots
+40-100 px from the built stores that take tools and iron (`Kind::store_room`) and scores each by
+the places of work that use tools (`Kind::uses_tools`, `Building::jobs`) within `SMITHY_GATHER`
+of it - 100,000 points a place, only those with no smithy within `SMITHY_GATHER` of them - ruling
+out a spot within `SMITHY_SPACING` of a smithy or, once there is a smithy, with fewer than
+`SMITHY_PLACES` such places. `Game::found_smith` tries a weaponsmith or an arrowsmith 40-120 px
+from the first of these that is not empty: the swordsmen's garrisons (archery ranges) with none
+of its kind within `SMITH_NEAR`; for an arrowsmith the towers, ballistas and arrow supplies with
+none within `SMITH_NEAR_WALL`; every such garrison - less `PULL_KIN` points a pixel from the
+nearest of them and `PULL_TOWN` a pixel from the hall; with none of them, `found_in_town`.
+`Game::found_smelter` pairs each built iron mine with the
 nearest built coal mine within `SMELTER_COAL_NEAR` not over water from it (`over_water`; a lone
 iron mine is its own pair), tries spots 40-100 px from each iron mine and each pair's midpoint,
 and takes off `PULL_KIN` points a pixel from the further mine of the nearest pair - so midway
