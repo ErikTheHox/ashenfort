@@ -536,6 +536,11 @@ fn menu_picture(tool: Tool) -> usize {
 
 /// Pause and the speeds, at the right of the top bar: each button's width.
 const SPEED_W: i32 = 7;
+/// From one speed button to the next: closer than they are wide, so the
+/// arrows sit close together - they are a reading of the speed more than
+/// buttons (the owner, 2026-11-23: the keys change it). Each is clicked on
+/// its own step; its arrow, SPEED_W wide, reaches a pixel past it.
+const SPEED_STEP: i32 = 6;
 
 /// The settings' gear, at the far right of the top bar (x, y, w, h).
 fn gear_button(fw: i32) -> (i32, i32, i32, i32) {
@@ -564,9 +569,12 @@ fn minimap_rect(fw: i32, fh: i32) -> (i32, i32, i32, i32) {
     (fw - side - 6, fh - side - 6, side, side)
 }
 
-/// Where the pause button (k = 0) or the k-th speed is: x, y, width, height.
+/// Where the pause button (k = 0) or the k-th speed is clicked: x, y,
+/// width, height (drawn SPEED_W wide from x). The pause stands a little
+/// apart from the arrows.
 fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
-    (fw - 12 - PLAQUE_H - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1), 2 + (PLAQUE_H - 8) / 2, SPEED_W, 8)
+    let apart = if k == 0 { 2 } else { 0 };
+    (fw - 12 - PLAQUE_H - (SPEEDS.len() as i32 + 1 - k) * SPEED_STEP - 2 - apart, 2 + (PLAQUE_H - 8) / 2, SPEED_STEP, 8)
 }
 
 /// The goods the top bar shows one by one, always; the food is one figure
@@ -3822,10 +3830,10 @@ impl Session {
         art::side_icon(frame, 5, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
         text(frame, px - 6 - text_width(&date), 2 + (PLAQUE_H - CHAR_H) / 2, &date, INK);
         for k in 0..=SPEEDS.len() as i32 {
-            let (bx, by, bw, bh) = speed_button(fw, k);
+            let (bx, by, _, bh) = speed_button(fw, k);
             let on = if k == 0 { self.paused } else { self.speed + 1 >= k as usize };
             let colour = if speed_hover == Some(k) { [255, 240, 200] } else if on && (k == 0 || !self.paused) { [250, 226, 170] } else { DIM };
-            art::play(frame, bx, by, bw, bh, k == 0, on, colour);
+            art::play(frame, bx, by, SPEED_W, bh, k == 0, on, colour);
         }
 
         // The plaques at the left, the second stopping short of the clock.

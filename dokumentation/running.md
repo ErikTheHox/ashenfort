@@ -168,8 +168,9 @@ lives or works there.
 
 The top bar shows people, children, houses, free beds, the homeless and newcomers on the road;
 then the gold, the food, the arms and the other goods as groups (pointing at one lists its
-goods), wood, stone, coal and iron, and last the arrows; at the right the speed buttons and the
-date. On a narrow screen the goods give way from the end - but the arrows never: the items
+goods), wood, stone, coal and iron, and last the arrows; at the right the date, the pause and
+the four speed arrows - close together, about a pixel apart (since 2026-11-23, the owner's: a reading of
+the speed more than buttons, `F` changes it), the pause a little apart from them. On a narrow screen the goods give way from the end - but the arrows never: the items
 before them go instead.
 
 ## Headless scenarios
@@ -235,7 +236,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 262 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 265 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
