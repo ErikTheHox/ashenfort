@@ -475,6 +475,11 @@ on past a 24 px gap, a cross street; the next block across the street faces it d
 2 to 5 degrees against it, as is a block begun on its own. Cottages and town houses keep to blocks of
 their own kind.
 
+**Out of town**: the country trades the villagers found - a forester's hut, forager's, hunter's lodge,
+charcoal burner's, hay cutter's, sheep and pig farms - stand at least 48 px from every home, and never
+nearer the hall (or the town planner whose turn it is) than 70 px past the town's edge (since
+2026-11-23: about a planner the search began 10 px from it, and a forester's hut went up beside a house).
+
 **Built tight** (since 2026-11-23, the owner's): every other building the villagers put up in the town -
 workshops, barns, the armory, taverns, haulers, garrisons - is drawn in against its nearest neighbour a
 pixel at a time until a pixel is left between them (two before; until then only the bakery, smithy,

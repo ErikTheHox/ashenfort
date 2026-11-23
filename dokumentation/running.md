@@ -484,9 +484,10 @@ size with easy raids, each plank and both buttons are found where they are drawn
 233. The build tabs stay clear of the minimap and the left-hand buttons at 320 to 640 UI pixels wide (`src/ui.rs`, unit test).
 234. A wall crosses a river 40 px wide, standing in it; across 100 px of water it is refused (THE WATER IS TOO WIDE), and across the sea (`a_wall_crosses_a_river_but_not_wider_water`).
 235. One who has strayed onto a pixel of mountain, or of the sea, walks off it: slowly, as through water, where at no pace they stood there for good.
-236. A skeleton shut out by a sealed stone wall crowds by a giant held short of it, never onto the wall, and nothing is set alight; with no giant it climbs over (`shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it`).
-237. A road runs on through a gatehouse's site; a skeleton tears a section going up down to its trench; a gatehouse burnt out is a gap, open, and raised again (`a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again`).
-238. A wall pulled down section by section: its remembered end moves to the end of what is left, a shared end stays, an empty wall is forgotten and nothing new joins it (`a_wall_pulled_down_moves_its_ends`).
+236. A forester's hut the villagers found about a town planner, in the middle of a town of houses 90 px out every way, stands at least 48 px from every home (`a_foresters_hut_by_a_planner_stands_out_of_its_town`).
+237. A skeleton shut out by a sealed stone wall crowds by a giant held short of it, never onto the wall, and nothing is set alight; with no giant it climbs over (`shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it`).
+238. A road runs on through a gatehouse's site; a skeleton tears a section going up down to its trench; a gatehouse burnt out is a gap, open, and raised again (`a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again`).
+239. A wall pulled down section by section: its remembered end moves to the end of what is left, a shared end stays, an empty wall is forgotten and nothing new joins it (`a_wall_pulled_down_moves_its_ends`).
 
 ## Measured performance
 

@@ -1496,6 +1496,11 @@ pub const ROW_PLOT: f32 = 22.0;
 /// Nothing the villagers mark out stands on the lane this many pixels deep
 /// before another building's door (`blocks_a_door`, the owner, 2026-11-23).
 pub const DOOR_LANE: u32 = 6;
+/// A forester's hut, forager's, hunter's lodge, charcoal burner's, hay
+/// cutter's or sheep or pig farm the villagers found stands at least this
+/// far from every home (`found_lodge`, the owner, 2026-11-23: one went up
+/// beside a house in the town).
+pub const LODGE_FROM_HOMES: f32 = 48.0;
 pub const ROW_STREET: f32 = 34.0;
 /// A block's row holds at most ROW_LENGTH cottages (TOWN_ROW_LENGTH town
 /// houses); then a gap of ROW_GAP is left for a cross street before the next
