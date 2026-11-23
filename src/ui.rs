@@ -519,6 +519,23 @@ fn wrap(line: &str, width: i32) -> Vec<String> {
 }
 
 /// A good's painted icon (`art::ICON` square), its top left at (x, y).
+/// A hover tip: its lines in a note box just below and right of the mouse,
+/// kept on the screen (left of it, or above, where there is no room).
+pub(crate) fn draw_tip(frame: &mut Frame, mx: i32, my: i32, lines: &[String]) {
+    if lines.is_empty() {
+        return;
+    }
+    let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+    let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
+    let (fw, fh) = (frame.w as i32, frame.h as i32);
+    let x = if mx + 10 + w <= fw - 1 { mx + 10 } else { (mx - 4 - w).max(1) };
+    let y = if my + 12 + h <= fh - 1 { my + 12 } else { (my - 4 - h).max(1) };
+    art::note_box(frame, x, y, w, h);
+    for (k, line) in lines.iter().enumerate() {
+        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, INK);
+    }
+}
+
 fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     art::goods_icon(frame, cargo, x, y);
 }
@@ -2324,6 +2341,9 @@ impl Session {
         if let Some((x, y, card)) = &pinned {
             self.draw_card(ui, card, *x, *y, card_hit);
             self.close_x(ui, *x, *y, card.size().0, Close::Pinned);
+            if let Some(lines) = self.card_tip(card, *x, *y, input.mx, input.my) {
+                draw_tip(ui, input.mx, input.my, &lines);
+            }
         }
         self.draw_war(ui, war_hit);
         for p in &army_panels {
@@ -3713,7 +3733,8 @@ impl Session {
         let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(lasts.iter().map(|l| text_width(&l.0) + 2 * NOTE_PAD + 3).max().unwrap_or(0));
         let h = height(per);
         let fw = frame.w as i32;
-        let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
+        // (Clear of the side buttons, drawn over it otherwise.)
+        let tx = (self.mouse.0 - w / 2).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons()));
         art::note_box(frame, tx, ty, w, h);
         let (left, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
         for c in 0..cols as i32 {
@@ -4337,6 +4358,26 @@ fn draw_trend(frame: &mut Frame, x: i32, y: i32, up: bool, colour: [u8; 3]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A pinned card's goods and picture rows say in a hover tip what the
+    /// card leaves unsaid: the town hall's goods, each by its name.
+    #[test]
+    fn a_card_tips_what_its_pictures_mean() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(hall);
+        let (x, y, card) = s.pinned_card(480, 270).expect("the hall's card");
+        let (w, h) = card.size();
+        let spot = (x..x + w).flat_map(|mx| (y..y + h).map(move |my| (mx, my))).find(|&(mx, my)| card.cell_at(x, y, mx, my).is_some());
+        let (mx, my) = spot.expect("a good on the card");
+        let cargo = card.cell_at(x, y, mx, my).unwrap().cargo;
+        let tip = s.card_tip(&card, x, y, mx, my).expect("a tip over a good");
+        assert!(tip[0].starts_with(cargo.name()), "the good's name first: {tip:?}");
+        assert!(s.card_tip(&card, x, y, x - 5, y - 5).is_none(), "none off the card");
+    }
 
     /// No build menu tab under the minimap or the left-hand buttons, from a
     /// 1280-wide window (320 UI pixels) up: the minimap once hid STORAGE.

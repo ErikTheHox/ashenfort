@@ -225,10 +225,8 @@ impl Card {
         let star = if self.star.is_some() { 2 * (STAR.len() as i32 + CHAR_W) } else { 0 };
         let text = std::iter::once(text_width(&self.title) + star).chain(self.rows.iter().map(Row::width)).max().unwrap_or(0);
         let grid = if self.list { self.cells.iter().map(list_width).max().unwrap_or(0) } else { self.per_row.min(self.cells.len()) as i32 * CELL_W };
-        // (A pinned card with goods keeps a line under them for what the one pointed at is.)
-        let footer = if self.pinned && !self.cells.is_empty() { LINE + 2 } else { 0 };
         let w = text.max(grid).max(if self.pinned { 22 * CHAR_W } else { 0 });
-        (w + 2 * self.pad(), self.cells_top() + self.cell_spots().2 + footer + 2 * self.pad() - 3)
+        (w + 2 * self.pad(), self.cells_top() + self.cell_spots().2 + 2 * self.pad() - 3)
     }
 
     /// Where the star is drawn, for a card drawn at (x, y): its top left.
@@ -930,7 +928,7 @@ impl Session {
             py += row.height();
         }
         py += 2;
-        let (spots, heads, cells_h) = card.cell_spots();
+        let (spots, heads, _) = card.cell_spots();
         for &(hy, name) in &heads {
             text(frame, px, py + hy + 1, name, DIM);
         }
@@ -987,25 +985,59 @@ impl Session {
                 }
             }
         }
-        py += cells_h;
-        // The closing line: what the good under the mouse is and does, else the hint.
-        let close = match over.and_then(|c| card.cells.iter().find(|cell| cell.cargo == c)) {
-            Some(cell) => {
-                let room = if cell.room > 0 { format!("/{}", cell.room) } else { String::new() };
-                match (cell.flow, self.pinned.and_then(|p| self.game.buildings[p as usize].as_ref())) {
-                    (Some(flow), Some(b)) => {
-                        let how = if b.policy[cell.cargo as usize] == Flow::Auto { " (AUTO)" } else { " (SET)" };
-                        format!("{} {}{room} - {}{how}", cell.cargo.name(), cell.have, flow_word(flow))
-                    }
-                    _ if cell.off == Some(true) => format!("{} - NOT MADE HERE: CLICK TO MAKE IT AGAIN", cell.cargo.name()),
-                    _ if cell.off == Some(false) && card.pinned => format!("{} {}{room} - CLICK TO STOP MAKING IT HERE", cell.cargo.name(), cell.have),
-                    _ => format!("{} {}{room}", cell.cargo.name(), cell.have),
+    }
+
+    /// The hover tip for what is under (mx, my) on a pinned card drawn at
+    /// (x, y): a good - what it is, how much, what is done with it and what
+    /// a click does - or a row drawn as a picture (the recipe, the workers,
+    /// a capacity bar, an order's good). The words a card leaves out.
+    pub(super) fn card_tip(&self, card: &Card, x: i32, y: i32, mx: i32, my: i32) -> Option<Vec<String>> {
+        if let Some(cell) = card.cell_at(x, y, mx, my) {
+            let room = if cell.room > 0 { format!("/{}", cell.room) } else { String::new() };
+            let day = cell.per_day.filter(|&d| d > 0.0).map_or(String::new(), |d| format!(" - {d:.1} A DAY"));
+            let line = match (cell.flow, self.pinned.and_then(|p| self.game.buildings[p as usize].as_ref())) {
+                (Some(flow), Some(b)) => {
+                    let how = if b.policy[cell.cargo as usize] == Flow::Auto { " (AUTO)" } else { " (SET)" };
+                    format!("{} {}{room} - {}{how}", cell.cargo.name(), cell.have, flow_word(flow))
                 }
+                _ if cell.off == Some(true) => format!("{} - NOT MADE HERE: CLICK TO MAKE IT AGAIN", cell.cargo.name()),
+                _ if cell.off == Some(false) => format!("{} {}{room}{day} - CLICK TO STOP MAKING IT HERE", cell.cargo.name(), cell.have),
+                _ => format!("{} {}{room}{day}", cell.cargo.name(), cell.have),
+            };
+            return Some(vec![line]);
+        }
+        let inside = (x + card.pad()..x + card.size().0 - card.pad()).contains(&mx);
+        let mut ry = y + card.pad() + LINE + 5;
+        for row in &card.rows {
+            if inside && (ry..ry + row.height()).contains(&my) {
+                return row.tip();
             }
-            None => String::new(),
-        };
-        if !close.is_empty() {
-            text(frame, px, py + 2, &close, DIM);
+            ry += row.height();
+        }
+        None
+    }
+}
+
+impl Row {
+    /// The words for a row drawn as a picture, shown on hover.
+    fn tip(&self) -> Option<Vec<String>> {
+        match self {
+            Row::Recipe { from, secs, to, progress } => {
+                let input = from.map_or(String::new(), |(c, n)| format!("{n} {} ", c.name()));
+                let made = format!("{input}MAKES {} {} IN {secs} S", to.1, to.0.name());
+                let batch = progress.map_or("NO BATCH UNDER WAY".to_string(), |p| format!("THIS BATCH {}% DONE", (p * 100.0) as u32));
+                Some(vec![made, batch])
+            }
+            Row::Workers { have, most, set } => Some(vec![
+                format!("{have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),
+                "- AND +: HOW MANY MAY WORK HERE".to_string(),
+            ]),
+            Row::Bar(label, have, room) => Some(vec![format!("{label} {have} OF {room}")]),
+            Row::Order { cargo, have, ordered, off, .. } => Some(vec![
+                format!("{} - {have} IN THE STORES, {ordered} MORE ORDERED", cargo.name()),
+                if *off { "NOT MADE HERE - CLICK THE NAME TO MAKE IT AGAIN" } else { "CLICK THE NAME TO STOP MAKING IT HERE" }.to_string(),
+            ]),
+            _ => None,
         }
     }
 }
