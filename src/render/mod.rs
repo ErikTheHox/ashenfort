@@ -1700,8 +1700,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             let offset = (hash2(n.id, 0, 29) & 255) as f32 / 64.0;
             let step = ((time + offset) * fps) as u32 % frames;
             // A stroke of work: once a round of its frames, as it comes down.
+            // (Not a builder's on a site: the sites are heard as a bed.)
             let round = |t: f32| ((t + offset) * fps / frames as f32).floor();
-            if dt > 0.0 && round(time) != round(time - dt) && matches!(act, Act::Chop | Act::Hammer | Act::Saw | Act::Mow | Act::Dig | Act::Pitch) {
+            if dt > 0.0 && round(time) != round(time - dt) && n.state != State::Build && matches!(act, Act::Chop | Act::Hammer | Act::Saw | Act::Mow | Act::Dig | Act::Pitch) {
                 beats.push((act, trade, n.x, n.y));
             }
             // Logs, a basket of mushrooms and berries, meat, fish, stone; else a

@@ -60,10 +60,13 @@ the window taken hold of) and the game gets the input without it. `Audio::files`
 file for the ALL tab. Nothing of it is saved.
 
 **The town's sounds** (2026-11-20, the research's five recommendations; `audio-plan.md`): no
-bed of voices or steps. `BEDS` are the forest by day and night, the river, the rain and two
-murmurs, `amb_crowd_small` (a few voices) and `amb_crowd` (many), each at `BED_DB` by its place
-(birds -6, night -12, river and rain 0, murmurs -14 and -16: under the music, lower than the old
-town beds). `crowd_on_screen` counts villagers out and in sight within `CROWD_REACH` of a market,
+bed of voices or steps. `BEDS` are the forest by day and night, the river, the rain, two
+murmurs, `amb_crowd_small` (a few voices) and `amb_crowd` (many), and since 2026-11-23 the
+worksite (`amb_worksite`, by `builders_on_screen`) and a fire (`amb_fire`, by
+`burning_on_screen`), each at `BED_DB` by its place (birds -6, night -12, river and rain 0,
+murmurs -14 and -16: under the music, lower than the old town beds; worksite -12, fire -4).
+Builders on sites play no strokes of work. A workshop's hammer or saw plays the saw, at most
+every `SAW_GAP`, and a smith's plays the anvil (`audio-plan.md`, the owner's listening pass). `crowd_on_screen` counts villagers out and in sight within `CROWD_REACH` of a market,
 tavern or town hall: the few-voiced bed rises to full at `CROWD_FEW`, the many-voiced one from
 there to `CROWD_MANY` - more voices, not a louder one; zoomed out only faintly (1/view, at least
 a fifth), at night half, in winter 0.6, in rain down to 0.4. Single sounds of what is seen doing
