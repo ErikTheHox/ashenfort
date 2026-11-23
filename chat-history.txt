@@ -3345,6 +3345,17 @@ Lets add a new debug windwo in game, for sounds, list what sounds a re beeing pl
 1: yes. 2: do what you recomend. 3: F3 is good
 (Answers to the plan's questions: 1 - an ALL tab listing every sound file; 2 - beds and music listed as playing and lockable, a play button for the beds, none for a tune; 3 - the key. F3 turned out to be BUILD LOGISTICS already, so the list is on F8, the one function key free.)
 
+2026-11-23
+Now lets rework the keyboard shortcuts, we want to bind shortcuts to the main building categoreis at the bottom then to the items in the list. check how other builders does it but otherwhise like B,1(first left bottom menu item),1(thinkg this is the house, the top in the list) this is a sugestion, give me another option also how to do this
+
+2026-11-23
+Go with B
+
+2026-11-23
+actually make it 1-0 for the tabs then 1-0 for the building, like now. move the game speed to F(increases speed and on overflow goes down to speed1), space to pause. R for reseource map. T for warmap, but the map will now only keey to colored overlay not the grayed out map overlay.
+
+Answers: R - "R stays status overlay"; flip key - "C (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

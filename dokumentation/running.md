@@ -120,19 +120,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
 | Click PRIORITY on a workplace's pinned card | Puts it first: filled before every trade, always full; again: back in the work order (since 2026-11-21) |
 | With the wall or moat tool | A square round the cursor: press where it starts, drag (or click) to where its first length ends; each click after that ends the next length (drawn on to the cursor); drag the squares on its points, or a length's middle marker to bend it; right click or `Enter` builds all of it; `Esc` drops it; `F` turns its outside. The ends of every wall laid are remembered and shown as small blue squares: the cursor snaps to one within 12 px (filled while it does), to start or end a new length there - even on a wall still going up |
-| `T` | Mark the town hall (only until there is one) |
+| `1` to `8`, then `1` to `9`, `0` | The build menu by digits (since 2026-11-23): with no list open a digit opens that tab, as the tabs stand left to right (1 homes, 2 food, 3 resources, 4 industry, 5 storage, 6 town, 7 arms, 8 military; its digit in the tab's corner); with a list open a digit picks from it, 1 the top and 0 the tenth (its digit at the right of each entry), and the list shuts. House `1 1`, farm `2 1`, bowmen's garrison `8 2`. Before the town hall the hall alone is listed: `1`. No building has a key of its own any more |
 | Build menu (bottom row) | Click a category, then a building |
-| `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |
-| `.` `U` `O` `N` `B` | Mark a farm, forager, fishery, mill, bakery |
-| `9` | Mark a hunter's lodge |
-| `L` `/` `C` `I` `Y` | Mark a forester, stone mine, coal mine, iron mine, smithy |
-| `6` | Mark a brewery |
-| `7` | Mark a town house |
-| `8` | Mark a horse farm |
-| `5` | Mark a storage yard |
-| `0` | Mark a carpenter's |
-| `F3` | Mark a hauler (the logistics center until 2026-11-20) |
-| `G` `Z` | Mark a warehouse, bridge |
 | Click WORK ORDER on the town screen | Opens the work order's panel; an up or down arrow on a trade's line moves it a place |
 | `X` or `Delete` | Remove a building or site (`Delete` since 2026-11-20) |
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
@@ -141,14 +130,14 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Placing a house | Near a free plot beside a house or a house site (along its row, or across the street) it snaps into it while turned the row's way (within about 11 degrees); turned away with `Q` or `E` it goes free, turned back it snaps again; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed a step - one of 24 set angles, every 15 degrees - at each press; held past a quarter second, on by itself about twelve steps a second (since 2026-11-20; before: smoothly, then 12 angles); a drag aims to the nearest angle |
 | `R` (hold) | The status overlay: the world dimmed, and a sign over every building in trouble - on fire, knocked down, nobody working, full and waiting for carriers, unhappy or packing up to leave, cold, or short of a good (that good's own icon: no food, short of what it works, out of a supply, a site with nothing to build with, horses not fed). Pointing at a sign gives its line; a click on it opens the building's card. Across the top, a strip counts each trouble there is (worst first): pointing at one says what it is, a click takes the view to the next building with it, one after another (since 2026-11-20). Tab, with R held, goes through its layers (since 2026-11-20): TROUBLE (the signs); HAULING (a line for every load waiting from the store to where it is wanted, thicker the more is wanted, red if urgent; fainter lines from loads on their way, carts and horse carts marked; a fill bar over every store); CONTENTMENT (a mark over every lived-in house, green happy, gold content, red unhappy, pointing gives what it wants); WORK (how many without work in each house; every workplace short of hands green if one of them can walk to it, red if none can). The layer's name is at the top right. Let go, it is gone |
-| `F` | Flip the building being placed front to back, across the line along its front: its door is on the other side, and what was behind it is in front (its parts and yard things mirrored) |
-| `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red; signs over wall breaches, garrisons short of kit or food, towers low on arrows |
+| `C` (`F` until 2026-11-23) | Flip the building being placed front to back, across the line along its front: its door is on the other side, and what was behind it is in front (its parts and yard things mirrored) |
+| `T` | The war map on or off (`M` until 2026-11-23): over the world as it is (greyed until 2026-11-23), our soldiers and garrisons blue, the dead red; signs over wall breaches, garrisons short of kit or food, towers low on arrows |
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home; and under the top bar how long the world took to draw (last frame, and on average), the world frame's size, screen pixels to a frame pixel, the zoom, and the fewest screen pixels a world pixel may be (`FINEST`: 1, or 2 when the screen is very wide or the machine too slow, `DRAW_SLOW_MS`) |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | Right click or right drag, a company picked | Move it there; dragged, the line is its new front: as many across as the line is long, facing to the line's left |
 | `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT` (both ask first: YES or NO, `Esc` is no). `Esc` closes it (or goes back from a page in it) |
 | `Space`, or the `II` button | Pause |
-| `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
+| `F`, or the buttons | The next speed: ×1, ×2, ×4, ×8, then ×1 again; paused, it goes on at the speed it had (since 2026-11-23; before, `1` `2` `3` `4`) |
 | `F1` | Help |
 | `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
 | `F11` | Fullscreen |
@@ -157,7 +146,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 Every key above but `Esc` can be rebound: `KEY BINDINGS` in the title menu or the game menu
 lists them all. Each action has two keys, a main and a second (since 2026-11-20): `W` `A` `S` `D`
 move the view, and the arrows too as their second keys; `X` and `Delete` remove a building; the
-rest have a main key only. Click a key and press another; whatever had that key - another
+rest have a main key only. A `settings.txt` written before 2026-11-23 (no `key layout = 2`) has
+its keys left and the game's own come back - its old ones would clash with the digits, `F` and `T`. Click a key and press another; whatever had that key - another
 action, or the same action's other slot - takes the old one (or none, for an empty slot), so no
 key does two things. A right click clears a key; an empty slot shows a dash. `RESET ALL` puts the
 game's own keys back. The build menu
@@ -485,6 +475,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 226. A giant tramples the trees in its way: through a band of forest every tree whose crown came within GIANT_TRAMPLE of its feet is down with its trunk lying, no leaves under its feet, the trees off its way standing.
 227. The sound list keeps what was heard in the order played, the newest first, a file played over and over on one row; a sound locked stays at the top past everything heard after; the play button asks for its file, a tune has none; ALL lists every file; the rows hold still under the mouse, a press on the list goes no further, and its buttons are on a 320 x 180 screen (`tests/menus.rs`).
 228. The top bar's arrows: none and no bowmen with nothing in store; five sheaves put in a garrison and two bowmen hired there, every arrow counted where it lies - in store, at the garrison, or in a quiver - the quivers each to a tenth, and a ballista's bolts (`the_top_bar_counts_every_arrow`).
+229. The build menu by digits: before the town hall 1 is the hall; then 1 opens the homes and 2 picks the town house and shuts the list, 2 again opens the food; Esc puts the building away and then shuts the list; a locked tavern is refused with its list left open; F goes x2, x4, x8 and round to x1. A `settings.txt` without `key layout = 2` has its keys left (`tests/menus.rs`).
 
 ## Measured performance
 

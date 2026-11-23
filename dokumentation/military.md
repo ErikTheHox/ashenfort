@@ -256,9 +256,9 @@ other castle-building games; the rules are our own.
   due today; what is on the map (the dead, our soldiers out, companies out); the soldiers under
   arms by kind; and so far, on two rows: raids and the dead slain; soldiers fallen, villagers
   killed, buildings burnt, and buildings and wall sections giants smashed.
-- **War map:** `M`, or `MAP` on the war panel, turns it on and off. The picture is greyed
-  toward a narrow middle band - so summer green, snow and night all come out alike - and over
-  it our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
+- **War map:** `T` (`M` until 2026-11-23), or `MAP` on the war panel, turns it on and off.
+  Over the picture as it is (until 2026-11-23 it was greyed toward a narrow middle band; the
+  owner wanted only the colours over the map) our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
   dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For
   following a fight zoomed out. Since 2026-11-19 it also marks what wants the commander's hand,
   each with a small sign ringed dark: a wall section or gatehouse a giant knocked down and not
