@@ -215,9 +215,9 @@ pub const M_LANTERN: u8 = 101;
 /// A kitchen garden within a house's own square: part of the building's
 /// footprint, but drawn as a garden and standing no higher than the ground.
 pub const M_GARDEN: u8 = 102;
-/// A palisade: pointed stakes along its two faces, the planked walkway
-/// between them; and a gate's leaves, which the living pass through and the
-/// dead do not.
+/// Timber: the stakes and planks of a wall's stairs, a gatehouse and a
+/// tower; and a gate's leaves, which the living pass through and the dead
+/// do not. (A wooden wall's palisade too, till 2026-11-23.)
 pub const M_STAKE: u8 = 103;
 pub const M_WALK: u8 = 104;
 pub const M_GATE: u8 = 105;
@@ -232,9 +232,7 @@ pub const M_MOAT: u8 = 109;
 /// stack, but dear to walk across, so nobody takes a way through it. Drawn
 /// flat, as a path.
 pub const M_YARD: u8 = 110;
-/// A wooden wall's earth bank: the slope on its outer face, where the dead
-/// climb, and its foot.
-pub const M_RAMPART: u8 = 111;
+// (111 and 112 were a wooden wall's earth bank, till 2026-11-23.)
 /// A stone wall: its masonry faces (the battlements' merlons lit), and the
 /// flagstones of its walkway and their joints.
 pub const M_MASONRY: u8 = 113;
@@ -253,7 +251,7 @@ pub fn is_stone_wall(c: u8) -> bool {
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]
 pub fn is_wall(c: u8) -> bool {
-    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE | M_RAMPART) || c == M_RAMPART + 1 || is_stone_wall(c)
+    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE) || is_stone_wall(c)
 }
 
 /// A yard's or work floor's trodden ground, or a yard's low rail: stood on,

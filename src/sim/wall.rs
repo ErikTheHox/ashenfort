@@ -14,7 +14,6 @@
 use super::building::{Kind, Pose};
 use super::Game;
 use crate::config::*;
-use crate::rng::hash2;
 use crate::world::*;
 
 pub type P = (f32, f32);
@@ -257,32 +256,6 @@ pub fn raster(samples: &[Sample], width: f32) -> Vec<Px> {
         .collect()
 }
 
-/// What a band pixel of a wooden wall is made of, `d` across from the
-/// middle and `outside` the side that faces the dead: from the outside in,
-/// the earth bank's slope (a quarter of the width, where the dead climb, its
-/// foot darker), the palisade fence of stakes along its top - every other
-/// one catching the light - the walkway, a plank across every third pixel
-/// along, and the stakes facing the inside.
-pub fn material(s: f32, d: f32, width: f32, outside: f32, stone: bool) -> u8 {
-    let (half, o) = (width / 2.0, d * outside);
-    if stone {
-        return stone_material(s, o, half);
-    }
-    if o > half - width / 4.0 {
-        if o > half - 1.5 { M_RAMPART + 1 } else { M_RAMPART }
-    } else if o > half - width / 4.0 - WALL_FACE || o < -(half - WALL_FACE) {
-        if (s.floor() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
-    } else if (s.floor() as i32).rem_euclid(3) == 0 {
-        // The seams between the walkway's planks.
-        M_STAKE
-    } else {
-        M_WALK
-    }
-}
-
-/// The tips of the stakes on the outside face, sticking out a pixel here
-/// and there so the line reads as built by hand: the extra pixels, as
-/// (s, d) with |d| past the band.
 /// What a band pixel of a stone wall is made of, `o` across from the middle
 /// toward the dead: battlements along the outer face - a merlon, lit, every
 /// other three pixels along - flagstones on the walkway, a joint every four
@@ -298,17 +271,6 @@ fn stone_material(s: f32, o: f32, half: f32) -> u8 {
     } else {
         M_FLAGS
     }
-}
-
-/// (Stake tips past the band: none now the bank's slope is the outer face.)
-const WALL_TIPS: bool = false;
-
-pub fn stake_tips(samples: &[Sample], width: f32, outside: f32, seed: u32) -> Vec<(f32, f32)> {
-    samples
-        .iter()
-        .filter(|p| p.s.fract() < 0.25 && p.s >= 0.0 && hash2(p.s as u32, seed, 0x57) % 3 == 0)
-        .map(|p| (p.s, outside * (width / 2.0 + 0.5)))
-        .collect()
 }
 
 /// How far to carry a wall's end on, from `end` along `t` (its outward way),
@@ -694,17 +656,6 @@ impl Game {
         }
         // The band, less what is rock, water or wall already.
         let band = raster(&samples, wid);
-        let mut tips: std::collections::HashSet<(u16, u16)> = Default::default();
-        if kind == Kind::Wall && WALL_TIPS {
-            // The stake tips on the outside face.
-            let seed = hash2(samples[0].x as u32, samples[0].y as u32, 0x58);
-            for (s, d) in stake_tips(&samples, wid, outside, seed) {
-                if let Some(p) = samples.iter().find(|p| p.s >= s) {
-                    let (nx, ny) = p.normal();
-                    tips.insert(((p.x + nx * d).floor() as u16, (p.y + ny * d).floor() as u16));
-                }
-            }
-        }
         let n = sections(len);
         let mut parts: Vec<Vec<(u16, u16, u8, u8)>> = vec![Vec::new(); n];
         let half = wid / 2.0;
@@ -742,17 +693,12 @@ impl Game {
             let m = if kind == Kind::Moat {
                 if d.abs() < half - 1.5 { M_MOAT } else { M_SITE }
             } else {
-                material(s, d, wid, outside, kind == Kind::StoneWall)
+                stone_material(s, d * outside, half)
             };
             parts[k].push((x, y, m, along));
         };
         for p in &band {
             add(p.x, p.y, p.s, p.d, &mut plan);
-        }
-        for (x, y) in tips {
-            if !band.iter().any(|p| p.x == x && p.y == y) {
-                add(x, y, len / 2.0, outside * half, &mut plan);
-            }
         }
         // The stairs up to the walkway, on the inside: each where its steps
         // and its foot are on open ground off the old roads (else none there).
@@ -977,6 +923,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rng::hash2;
 
     fn straight(len: f32) -> Curve {
         Curve::through((100.0, 100.0), (100.0 + len / 2.0, 100.0), (100.0 + len, 100.0))

@@ -124,7 +124,8 @@ pub const COST_ROAD: u32 = 4;
 pub const COST_BRIDGE: u32 = 200;
 /// Across a storage yard: only to fetch or stack there, never on the way through.
 pub const COST_YARD: u32 = 160;
-/// The dead climb a wall at WALL_CLIMB_PACE of their walking pace and wade a
+/// The dead climb a wall's timber (its stairs, a tower on it: the wall itself,
+/// of stone, stops them) at WALL_CLIMB_PACE of their walking pace and wade a
 /// moat at MOAT_WADE_PACE; on their way a cell of wall or moat costs them
 /// COST_CLIMB, so they rather go by a gatehouse near by.
 pub const COST_CLIMB: u32 = 240;
@@ -1245,8 +1246,8 @@ pub const ARMORY_PEOPLE: usize = 100;
 /// it follows (or drawn freely, as a wall is: `sim::wall`).
 pub const MOAT_DEPTH: f32 = 10.0;
 pub const MOAT_GAP: f32 = 2.0;
-/// Walls as lines (`sim::wall`): a palisade WALL_WIDTH across - stakes
-/// WALL_FACE deep on each face, a walkway between - along a curve through
+/// Walls as lines (`sim::wall`): a stone wall WALL_WIDTH across - its faces
+/// WALL_FACE deep, a walkway between - along a curve through
 /// the point it is bent by, cut into sections about WALL_SECTION long, each
 /// a building of its own. An end meeting rock or water within
 /// WALL_GROUND_SNAP is carried on into it and WALL_OVERLAP further, filling

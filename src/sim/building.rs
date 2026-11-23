@@ -46,7 +46,6 @@ pub enum Kind {
     Leatherworker,
     Swordsmen,
     // Fortifications: the player's alone.
-    Wall,
     Gate,
     Tower,
     /// A standing stone by a gate, and the fenced ground behind it where the
@@ -84,8 +83,9 @@ pub enum Kind {
     Tannery,
     /// A bolt-thrower on a low timber platform, manned by two town guards.
     Ballista,
-    /// A wall of stone, laid as a wooden wall is: the dead cannot climb it,
-    /// only giants club it down.
+    /// The wall, of stone, laid as a line (`sim::wall`): the dead cannot
+    /// climb it, only giants club it down. (The only wall since 2026-11-23:
+    /// the owner took the wooden one out, to keep it simple.)
     StoneWall,
     /// Weaves yarn into clothes on the loom in its lean-to.
     Weaver,
@@ -847,7 +847,6 @@ impl Kind {
             Kind::Archery => "BOWMEN'S GARRISON",
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Swordsmen => "SWORDSMEN'S GARRISON",
-            Kind::Wall => "WOODEN WALL",
             Kind::StoneWall => "STONE WALL",
             Kind::Weaver => "WEAVER",
             Kind::ClayPit => "CLAY PIT",
@@ -919,7 +918,7 @@ impl Kind {
             Kind::Archery => &ARCHERY,
             Kind::Swordsmen => &BARRACKS,
             Kind::Leatherworker => &LEATHERWORKER,
-            Kind::Wall | Kind::StoneWall => &WALL,
+            Kind::StoneWall => &WALL,
             Kind::Weaver => &WEAVER,
             Kind::ClayPit => &CLAY_PIT,
             Kind::TileKiln => &TILE_KILN,
@@ -1021,7 +1020,6 @@ impl Kind {
             Kind::House => 4000,
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
-            Kind::Wall => 2560,
             Kind::StoneWall => 7680,
             Kind::FirePit | Kind::StorageYard | Kind::TraderYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::TradingPost => 18000,
@@ -1050,7 +1048,6 @@ impl Kind {
             // (Soldiers carry their own tents; a moat is only dug.)
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 0,
             Kind::FirePit => 5,
-            Kind::Wall => 10,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard | Kind::MassGrave => 8,
             Kind::TraderYard => 4,
             Kind::TradingPost => 60,
@@ -1077,9 +1074,9 @@ impl Kind {
         }
     }
 
-    /// A wall, wooden or stone, laid as a line (`sim::wall`).
+    /// A wall, laid as a line (`sim::wall`).
     pub fn wall_line(self) -> bool {
-        matches!(self, Kind::Wall | Kind::StoneWall)
+        matches!(self, Kind::StoneWall)
     }
 
     /// A storage yard or the trader's: open all round, crates in squares.
@@ -1284,7 +1281,7 @@ impl Kind {
 
     /// Laid in lengths, piece by piece, with no front to it: walls, gates, moats.
     pub fn laid(self) -> bool {
-        matches!(self, Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat)
+        matches!(self, Kind::StoneWall | Kind::Gate | Kind::Moat)
     }
 
     /// Goods are kept in the town hall and in warehouses.
@@ -1380,7 +1377,7 @@ impl Kind {
     pub fn is_hub(self) -> bool {
         // (Nobody is routed to a tent or a camp fire by its field: soldiers
         // walk to theirs, the homeless from the hub they stand at.)
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Tent | Kind::CampFire)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Tent | Kind::CampFire)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -2273,7 +2270,7 @@ impl Pose {
             // Trodden earth; what is stored there is drawn over it.
             (Kind::StorageYard | Kind::TraderYard, _) => M_YARD,
             // (Drawn above, before the outline.)
-            (Kind::Wall | Kind::StoneWall | Kind::Gate, _) => M_WALK,
+            (Kind::StoneWall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
             (Kind::MassGrave, _) => M_TRENCH,
