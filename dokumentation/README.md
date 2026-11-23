@@ -37,6 +37,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [carts-and-camps-plan.md](carts-and-camps-plan.md) | Plan (2026-11-18): a bigger logistics center, timber, harvest and traders' wagons; travellers camping in clearings they find or fell |
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [smiths-plan.md](smiths-plan.md) | Research and plan (2026-11-23, built): where smithies, weaponsmiths and arrowsmiths stand, why the smiths multiplied, and a reserve of arms by the people |
+| [icon-cards-plan.md](icon-cards-plan.md) | Plan (2026-11-23): cards and windows with much text (workplace, town overview, war, trade, statistics) turned to icons, pips, bars and day charts, the words moved to hover tips |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 | [camps-plan.md](camps-plan.md) | Plan (2026-11-18): companies' camps at night, camps that grow and rot, horse pens, towers on walls with their own crews |
 | [ui-and-clearance-plan.md](ui-and-clearance-plan.md) | Plan (2026-11-18): start with 50, clearing sites as work, and a leaner interface - pictures and colours in place of text |
