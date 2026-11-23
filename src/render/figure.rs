@@ -17,8 +17,6 @@ pub enum Act {
     Hammer,
     /// A sword swept from the right side across to the left.
     Slash,
-    /// A spear driven forward and drawn back.
-    Thrust,
     /// A bow drawn, an arrow on the string, and loosed.
     Shoot,
     /// Seed cast from the right hand: forward, out to the side and back.
@@ -47,12 +45,11 @@ pub enum Act {
     Pitch,
 }
 
-/// What a soldier carries: nothing, a spear with a shield on the left arm,
-/// or a bow in the left hand.
+/// What a soldier carries: nothing, a bow in the left hand, or a sword
+/// with a shield on the left arm.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kit {
     None,
-    Spear,
     Bow,
     Sword,
 }
@@ -66,7 +63,6 @@ impl Act {
             Act::Chop => (CHOP.len() as u32, 5.0),
             Act::Hammer => (HAMMER.len() as u32, 4.0),
             Act::Slash => (SLASH.len() as u32, 10.0),
-            Act::Thrust => (2, 4.0),
             Act::Shoot => (2, 2.0),
             Act::Sow => (SOW.len() as u32, 4.0),
             Act::Mow => (MOW.len() as u32, 3.0),
@@ -230,19 +226,6 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
     let (rx, ry) = (-fy, fx);
     match f.kit {
         Kit::None => {}
-        Kit::Spear => {
-            // The spear held forward in the right hand, driven further when
-            // thrusting; the shield on the left arm, its rim toward the front.
-            let (hx, hy) = hand(b'R');
-            let reach = if f.act == Act::Thrust && f.step % 2 == 1 { 7 } else { 5 };
-            for k in 1..=reach {
-                frame.put(hx + fx * k, hy + fy * k, if k == reach { STEEL } else { SHAFT });
-            }
-            let (lx, ly) = hand(b'h');
-            frame.put(lx - rx, ly - ry, SHIELD);
-            frame.put(lx - rx + fx, ly - ry + fy, SHIELD_RIM);
-            frame.put(lx + fx, ly + fy, SHIELD_RIM);
-        }
         Kit::Sword => {
             // The shield on the left arm; the blade held up in the right hand,
             // unless it is being swung (drawn with the swing).

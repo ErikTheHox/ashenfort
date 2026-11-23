@@ -43,7 +43,6 @@ pub enum Kind {
     Armory,
     ArrowSupply,
     Archery,
-    Barracks,
     Leatherworker,
     Swordsmen,
     // Fortifications: the player's alone.
@@ -651,7 +650,7 @@ const CHAMBER_OF_WAR: [Part; 2] = [rect(0.0, 0.0, 12.5, 9.5), disc(-15.0, -4.0, 
 // An arrow supply: a covered box of arrows, as big as a market stall.
 const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A garrison: the soldiers' long hall, and behind it the bowmen's range or
-// the spearmen's drill yard.
+// the swordsmen's drill yard.
 const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.0)];
 // A leatherworker's: a workshop, and a frame where hides are stretched.
 // Before the frame, the work floor: two tanning pits and the scraping beam.
@@ -846,7 +845,6 @@ impl Kind {
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Archery => "BOWMEN'S GARRISON",
-            Kind::Barracks => "SPEARMEN'S GARRISON",
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Swordsmen => "SWORDSMEN'S GARRISON",
             Kind::Wall => "WOODEN WALL",
@@ -919,7 +917,7 @@ impl Kind {
             Kind::Armory => &ARMORY,
             Kind::ArrowSupply => &ARROW_SUPPLY,
             Kind::Archery => &ARCHERY,
-            Kind::Barracks | Kind::Swordsmen => &BARRACKS,
+            Kind::Swordsmen => &BARRACKS,
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::Wall | Kind::StoneWall => &WALL,
             Kind::Weaver => &WEAVER,
@@ -1038,7 +1036,7 @@ impl Kind {
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar | Kind::Weaver | Kind::TileKiln | Kind::Potter => 9600,
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 12800,
+            Kind::Archery | Kind::Swordsmen | Kind::WarStable => 12800,
             Kind::Dock => 8000,
             Kind::Market | Kind::ClayPit => 6400,
         }
@@ -1063,7 +1061,7 @@ impl Kind {
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
+            Kind::Archery | Kind::Swordsmen | Kind::WarStable => 50,
             Kind::Bridge | Kind::Logistics => 50,
             Kind::Tower => 60,
             Kind::Ballista => 30,
@@ -1172,7 +1170,7 @@ impl Kind {
             Kind::Logistics => "HAULER",
             Kind::Weaponsmith => "WEAPONSMITH",
             Kind::Arrowsmith => "ARROWSMITH",
-            Kind::Armory | Kind::Archery | Kind::Barracks | Kind::Swordsmen => "GARRISON SMITH",
+            Kind::Armory | Kind::Archery | Kind::Swordsmen => "GARRISON SMITH",
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Weaver => "WEAVER",
             Kind::ClayPit => "CLAY DIGGER",
@@ -1291,13 +1289,13 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::TraderYard | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::TraderYard | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
     }
 
     /// The soldiers' buildings and their stores: loads into them go before
     /// any civil load (`Game::claim_errand`).
     pub fn is_military(self) -> bool {
-        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
     }
 
 
@@ -1358,14 +1356,13 @@ impl Kind {
             }
             // A garrison keeps its soldiers' kit, armour, arrows and food; a
             // war stable the kit of all three troops, and hay.
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => {
+            Kind::Archery | Kind::Swordsmen | Kind::WarStable => {
                 use super::npc::Cargo;
                 let c = Cargo::ALL[cargo];
                 let kit = match self {
-                    Kind::WarStable => matches!(c, Cargo::Swords | Cargo::Spears | Cargo::Shields | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Mail | Cargo::LeatherArmour | Cargo::Hay),
+                    Kind::WarStable => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Mail | Cargo::LeatherArmour | Cargo::Hay),
                     Kind::Archery => matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour),
-                    Kind::Swordsmen => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail),
-                    _ => matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Mail),
+                    _ => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail),
                 };
                 if kit {
                     GARRISON_KIT
@@ -2404,7 +2401,7 @@ impl Pose {
                 if pu.abs() > 4.5 || pv.abs() > 3.0 { M_FRAME } else { gable_u(1) }
             }
             // A garrison's hall under shingles, its gable ends of stone.
-            (Kind::Archery | Kind::Barracks | Kind::Swordsmen, 0) => {
+            (Kind::Archery | Kind::Swordsmen, 0) => {
                 if pu.abs() > 15.5 { masonry } else { gable_u(1) }
             }
             // The weaver's cottage under thatch; in the lean-to the loom, its
@@ -2534,13 +2531,9 @@ impl Pose {
                 let ring = ((pu - (pu / 12.0).round() * 12.0).powi(2) + (pv + 5.0).powi(2)).sqrt();
                 if ring < 1.0 { M_BANNER } else if ring < 3.0 { M_HAY } else { M_PADDOCK }
             }
-            // The spearmen's drill yard: trodden earth, a rack of spears along the back.
             // The swordsmen's: trodden earth, a row of pells - posts to cut at.
             (Kind::Swordsmen, _) => {
                 if ((pu / 6.0).round() * 6.0 - pu).abs() < 1.0 && (pv + 3.0).abs() < 1.0 { M_FRAME } else { M_PADDOCK }
-            }
-            (Kind::Barracks, _) => {
-                if pv < -6.5 && (pu.round() as i32).rem_euclid(2) == 0 { M_FRAME } else { M_PADDOCK }
             }
             // The war stable: a long roof over the stalls, its ridge along
             // the front; the riding ground behind, fenced with rails, a hay
@@ -3932,7 +3925,9 @@ impl Building {
 
     /// `room`, with what it holds against its total (`held`) if that is
     /// already added up.
-    #[inline]
+    // (Always inline: left to itself the compiler stopped at 40 goods, and
+    // `rooms` was no faster than asking good by good - `tests/npc_speed.rs`.)
+    #[inline(always)]
     fn room_given(&self, cargo: usize, held: Option<u32>) -> u32 {
         use super::npc::Cargo;
         if self.trade {

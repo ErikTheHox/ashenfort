@@ -24,7 +24,6 @@ carts|a small wooden handcart with two wheels
 horse_carts|a covered wooden wagon with white canvas top and two big spoked wheels, seen from the side, bold
 bows|a wooden hunting bow placed diagonally, thick curved brown limbs and a straight string, bold dark outline
 arrows|three arrows crossed, each with a pointed iron arrowhead and white feathers
-spears|an iron-tipped wooden spear, diagonal
 shields|a round wooden shield with an iron rim and boss
 leather|a brown leather armour vest
 mail|an iron chainmail shirt

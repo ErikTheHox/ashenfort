@@ -34,7 +34,6 @@ fn file_of(noise: Noise) -> &'static str {
         Noise::Ballista => "ballista",
         Noise::BoltHit => "bolt_hit",
         Noise::Sword => "sword",
-        Noise::Spear => "spear",
         Noise::Bones => "bones",
         Noise::GiantFalls => "giant_falls",
         Noise::Falls => "falls",
