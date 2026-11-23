@@ -386,3 +386,48 @@ under WSL and change nothing on Windows; it is not built - the owner's call.
 everyone is off screen, and walking is two fifths of the tick and bound by memory. The plan's
 own next step for that (villagers off screen kept as rows in a table: a way walked as a timer,
 its footsteps laid along it in one go) is not measured yet and is the owner's call.
+
+## Slow frames in a town of 500 (2026-11-24)
+
+The owner: "see if there still is some hitches, or frame spikes when around 500 villagers".
+Measured on the owner's own save (day 21, 491 people, a 4,096 px valley) with the window's loop
+run headless (`--scenario frames`, `running.md`): 3,600 frames a 60th of a second apart at x8 -
+a minute, 1.3 days of the game - on this machine under WSL.
+
+**The tick is not the load**: 0.4-0.5 ms on average, 1.1-1.3 ms a frame at x8. A frame at the
+nearest view is 12 ms: 6 the world, 5 the interface, 1 the ticks. What stood out were single
+frames:
+
+| What | A frame's worth, before | After | How |
+|---|---|---|---|
+| Villagers looking for a site (`Game::settle`, every 100 ticks) | 25-47 ms in one tick whenever a search found nowhere: a smithy 16 ms, an alehouse 10, a fire brigade 8, each again 100 ticks later | 0.1-1 ms each; the tick 6-18 ms | A spot the pull rules out is looked at no closer (`found_scored`): nine in ten were, each after being fitted in against a neighbour a pixel at a time |
+| The walking costs (`Nav::refresh`, every 120 ticks) | 7-10 ms | 4 ms | The blur of the wear in two passes (`block_costs`), the same costs |
+| The autosave, as a day begins | 230-280 ms | 75 ms | Packed and written on a thread of its own (`save::write_behind`); a chunk's bytes copied row by row |
+
+| 3,600 frames at x8 | Slowest | Over 33 ms | Over 50 ms | One in a hundred over |
+|---|---|---|---|---|
+| Nearest view (480 x 270), before | 59 ms | 13 | 4 | 23 ms |
+| after | 31 ms | 0 | 0 | 19 ms |
+| One step out (960 x 540), before | 61 ms | 18 | 5 | 30 ms |
+| after | 37 ms | 3 | 0 | 24 ms |
+
+**What is left**, not built:
+
+- **Site searches that find nowhere, again every 100 ticks**: a farm 3.6 ms (looked for twice
+  a pass), a fishery 3.3 ms; and a search that finds a place 10-18 ms (a hauler's, a
+  forester's), a few times a day. A kind that found nowhere could be left alone for a while -
+  but that is a tick remembered in `Game` (older saves refused) and other draws from the dice,
+  so the towns in the tests grow another way.
+- **The autosave's 75 ms** is the game written out as bincode: 26 of its 31 MB are the hubs' flow
+  fields, a byte at a time. Written as blocks, or left out and worked out again on loading,
+  it would be a few ms - either way older saves are refused.
+- **The walking costs a few chunks a tick** was built and dropped: no tick does them all, but
+  the costs then change at other ticks, the town grows another way, and three tests of what a
+  town comes to (`tests/blocks.rs`, two in `tests/sim.rs`) no longer held.
+- **The interface is 5 ms of every frame**, whatever is on screen: the left-hand buttons and
+  the minimap 2.3 ms (the minimap laid a finer pixel at a time, and looked up again from the
+  world every 40 ticks - four times a second at x8), the notices 1.0, the build menu 0.9, the
+  clearing of its layer 0.6. Not a spike, but a third of a 60th of a second.
+- **Drawing the world zoomed out** is 20 ms at 1920 x 1080 (9 at 960 x 540, 6 at 480 x 270), the
+  same over empty land as over the town: two steps out or more no frame is done within a 60th
+  of a second on this machine, until the window halves the detail (`DRAW_SLOW_MS`).

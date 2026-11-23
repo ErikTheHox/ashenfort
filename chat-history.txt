@@ -3422,6 +3422,9 @@ add more mountains, this is more whate i want on vallye [Image #3]
 2026-11-23 20:40 UTC
 Check why bad performance in my current save if you can or why the pathing is messed haulers trying reach something impossible or is it something with the wall being in the wrong direction? ar my wall facing east?
 
+2026-11-23 21:49 UTC
+look into performance see if there still is some hitches, or frame spikes when around 500 vilagers, if you find any then lookinto fixing those
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3802,4 +3805,5 @@ Answers: scope - "Key list, then cards (Recommended)"; behaviour - "Wheel, drag,
 2026-11-23 22:21 UTC  PR #394: Walls under siege: gatehouse sites passable; skeletons tear down walls going up, crowd before giants or climb when shut out; burnt gatehouses raised again; pulled-down walls move their ends
 2026-11-23 22:43 UTC  PR #395: Icon cards phase 0: hover tips on pinned cards in place of the closing line; the food table clear of the side buttons
 2026-11-23 22:45 UTC  PR #396: Key list scrollbar: a groove and gold thumb at the rows' right when not all fit; dragged, a page by the groove, the wheel as before
+2026-11-23 22:55 UTC  PR #398: Slow frames in a town of 500: a site search looks no closer at a spot its pull rules out, the walking costs' blur in two passes, the autosave packed on a thread of its own; --scenario frames measures the window's loop on a save
 2026-11-23 22:53 UTC  PR #399: Icon cards phase 1: workplace cards in pictures - people pips, trouble signs, a 7-day chart, plan marks, the star for priority, goods as icons

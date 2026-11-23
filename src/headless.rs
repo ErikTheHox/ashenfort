@@ -90,6 +90,12 @@ pub fn shot(game: &Game, renderer: &mut Renderer, x: f32, y: f32, zoom: i32, nam
 }
 
 pub fn run(args: &Args) {
+    // (These two load a save: no world is made for them.)
+    match args.scenario.as_str() {
+        "inspect" => return inspect(args),
+        "frames" => return frames(args),
+        _ => {}
+    }
     let t0 = Instant::now();
     let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, difficulty: args.difficulty, seed: args.seed });
     println!("world {}x{} generated in {:.0} ms", args.size, args.size, t0.elapsed().as_secs_f64() * 1000.0);
@@ -485,7 +491,6 @@ pub fn run(args: &Args) {
                 println!("saved {}", Path::new(&path).display());
             }
         }
-        "inspect" => inspect(args),
         "look" => {
             // Nobody plays: a stand-in raises the garrisons and their levies.
             game.stand_in = true;
@@ -3225,6 +3230,74 @@ fn gallery(args: &Args) {
     }
 }
 
+/// The save in FD_SAVE, or the save slot.
+fn load_save() -> Result<Session, String> {
+    match std::env::var_os("FD_SAVE") {
+        Some(path) => crate::save::read_file(Path::new(&path)),
+        None => crate::save::read(crate::save::Slot::Save),
+    }
+}
+
+/// The window's loop on a save (`load_save`), as on a 1920 x 1080 screen at
+/// the pixel size 4: `--ticks` frames (1,200 by default) a 60th of a second
+/// apart, the mouse over the world, at the view's step FD_VIEW out (0, the
+/// nearest, by default) and the speed FD_SPEED (the fastest by default).
+/// Prints how long the frames took - the ticks, the drawing of the world,
+/// and the rest (the interface) - how many ran over a 60th of a second, and
+/// the slowest; then how long a save takes, and how much of it the
+/// autosave leaves on the frame's thread (`save::write_behind`).
+fn frames(args: &Args) {
+    let mut session = match load_save() {
+        Ok(s) => s,
+        Err(e) => return println!("cannot load the save: {e}"),
+    };
+    let env = |name: &str, or: usize| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    let ladder = crate::render::view_ladder(4, 1);
+    let (scale, zoom) = ladder[env("FD_VIEW", 0).min(ladder.len() - 1)];
+    session.set_view(4, 1);
+    (session.scale, session.cam.zoom) = (scale, zoom);
+    (session.speed, session.paused) = (env("FD_SPEED", SPEEDS.len() - 1).min(SPEEDS.len() - 1), false);
+    // (As in the window: no tick waits for the fields, the unseen stepped less often.)
+    (session.game.never_wait, session.game.lod) = (true, true);
+    let mut frame = Frame::new(1920 / scale as usize, 1080 / scale as usize);
+    let mut ui = Frame::layer(1920 / UI_SCALE as usize, 1080 / UI_SCALE as usize, UI_DETAIL);
+    let input = Input { mx: ui.w as i32 / 2, my: ui.h as i32 / 2, ..Default::default() };
+    let count = if args.ticks == 0 { 1200 } else { args.ticks as usize };
+    let sixtieth = std::time::Duration::from_micros(16_667);
+    // Each frame: all of it, its ticks, its drawing; how many ticks, and the first.
+    let mut rows: Vec<([f64; 3], u64, u64)> = Vec::with_capacity(count);
+    for _ in 0..count {
+        let (t, first) = (Instant::now(), session.game.clock.tick);
+        session.frame(&input, 1.0 / 60.0, &mut frame, &mut ui);
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        rows.push(([ms, session.ticked_ms as f64, session.drawn_ms as f64], session.game.clock.tick - first, first));
+        // (The rest of the 60th left to the background threads, as the window's wait for the screen does.)
+        if let Some(rest) = sixtieth.checked_sub(t.elapsed()) {
+            std::thread::sleep(rest);
+        }
+    }
+    let mean = |k: usize| rows.iter().map(|r| r.0[k]).sum::<f64>() / rows.len() as f64;
+    let mut sorted: Vec<f64> = rows.iter().map(|r| r.0[0]).collect();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let pct = |p: f64| sorted[((sorted.len() - 1) as f64 * p) as usize];
+    let over = |ms: f64| rows.iter().filter(|r| r.0[0] > ms).count();
+    println!("{} people, {}x{} at 1:{zoom}, speed x{}: {count} frames, {} ticks", session.game.npcs.len(), frame.w, frame.h, SPEEDS[session.speed], rows.iter().map(|r| r.1).sum::<u64>());
+    println!("frame ms: mean {:.2}  median {:.2}  p99 {:.2}  max {:.2}", mean(0), pct(0.5), pct(0.99), pct(1.0));
+    println!("  of the mean: ticks {:.2}, drawing the world {:.2}, the rest {:.2}", mean(1), mean(2), mean(0) - mean(1) - mean(2));
+    println!("  frames over 16.7 ms: {}; over 33.3: {}; over 50: {}; over 100: {}", over(16.7), over(33.3), over(50.0), over(100.0));
+    let mut slowest: Vec<usize> = (0..rows.len()).collect();
+    slowest.sort_by(|&a, &b| rows[b].0[0].total_cmp(&rows[a].0[0]));
+    for &k in slowest.iter().take(10) {
+        let ([ms, ticks, drawn], n, first) = rows[k];
+        println!("  frame {k}: {ms:.1} ms - {n} ticks from {first} {ticks:.1}, drawing {drawn:.1}, the rest {:.1}", ms - ticks - drawn);
+    }
+    let t = Instant::now();
+    let taken = crate::save::take(&session);
+    let took = t.elapsed().as_secs_f64() * 1000.0;
+    let bytes = taken.pack();
+    println!("a save: {:.0} ms, {took:.0} of them on the frame's thread when it is the autosave; {:.1} MB", t.elapsed().as_secs_f64() * 1000.0, bytes.len() as f64 / 1e6);
+}
+
 /// The save inspector (`dokumentation/testing-plan.md`): loads a save - the
 /// file in FD_SAVE, or the save slot - and steps it on for `--ticks` (a day
 /// by default), printing the town's health every three hours: the grown-ups
@@ -3232,11 +3305,7 @@ fn gallery(args: &Args) {
 /// and workplace not at work with the reason why (`sim::why`).
 fn inspect(args: &Args) {
     use crate::sim::why::Why;
-    let session = match std::env::var_os("FD_SAVE") {
-        Some(path) => crate::save::read_file(Path::new(&path)),
-        None => crate::save::read(crate::save::Slot::Save),
-    };
-    let mut game = match session {
+    let mut game = match load_save() {
         Ok(s) => s.game,
         Err(e) => return println!("cannot load the save: {e}"),
     };

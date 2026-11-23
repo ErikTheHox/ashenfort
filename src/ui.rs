@@ -836,6 +836,8 @@ pub struct Session {
     pub pixel: u32,
     pub scale: u32,
     finest: u32,
+    /// Milliseconds the frame's ticks took, last frame.
+    pub ticked_ms: f32,
     /// Milliseconds the world took to draw, last frame, and on average.
     pub drawn_ms: f32,
     drawn_avg: f32,
@@ -1072,6 +1074,7 @@ impl Session {
             pixel: PIXEL_SCALES[0],
             scale: PIXEL_SCALES[0],
             finest: 1,
+            ticked_ms: 0.0,
             drawn_ms: 0.0,
             drawn_avg: 0.0,
             zoomed: Frame::new(1, 1),
@@ -1959,6 +1962,7 @@ impl Session {
         let shrink = if self.magnified { 2.0 } else { 1.0 };
         let (sw, sh) = (vw as f32 * self.cam.zoom as f32 / shrink, vh as f32 * self.cam.zoom as f32 / shrink);
         self.game.view = Some(crate::sim::View::of(self.cam.x, self.cam.y, sw, sh, self.cam.zoom));
+        self.ticked_ms = 0.0;
         if !self.paused {
             self.ticks_owed += dt * TICKS_PER_SEC as f32 * SPEEDS[self.speed] as f32;
             // As many ticks as are owed - but only as long as the frame has
@@ -1972,6 +1976,7 @@ impl Session {
                 }
                 self.game.tick();
             }
+            self.ticked_ms = start.elapsed().as_secs_f32() * 1000.0;
             // If the machine cannot keep up, slow the game rather than fall behind.
             self.ticks_owed = (self.ticks_owed - n as f32).min(1.0);
         }
