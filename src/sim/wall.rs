@@ -512,6 +512,56 @@ impl Game {
         self.wall_nodes.iter().copied().filter(|q| d(q) <= reach).min_by(|a, b| d(a).total_cmp(&d(b)))
     }
 
+    /// The stretches of a line still there - its sections, gatehouses and
+    /// towers, built or going up - as (from, to) along it.
+    pub fn standing(&self, l: &Line) -> Vec<(f32, f32)> {
+        let parts: Vec<&super::building::Building> = l.sections.iter().chain(&l.gates).chain(&l.towers).filter_map(|&i| self.buildings.get(i as usize)?.as_ref()).collect();
+        let holds = |b: &super::building::Building, p: &Sample| {
+            (b.pose.x - p.x).hypot(b.pose.y - p.y) < WALL_SECTION + 8.0
+                && match b.line.as_deref() {
+                    Some(q) => (-1..=1).any(|dy| (-1..=1).any(|dx| q.holds(p.x as i32 + dx, p.y as i32 + dy))),
+                    None => b.pose.contains(p.x, p.y, 1.0),
+                }
+        };
+        let mut out: Vec<(f32, f32)> = Vec::new();
+        let (mut last, mut was) = (false, 0);
+        for p in l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len) {
+            // (The piece the last sample lay on first: the next mostly does too.)
+            let on = if parts.get(was).is_some_and(|b| holds(b, p)) { Some(was) } else { parts.iter().position(|b| holds(b, p)) };
+            let here = on.is_some();
+            was = on.unwrap_or(was);
+            match out.last_mut() {
+                Some(r) if here && last => r.1 = p.s,
+                _ if here => out.push((p.s, p.s)),
+                _ => {}
+            }
+            last = here;
+        }
+        out
+    }
+
+    /// After a piece of line `id` is pulled down: a line with nothing left
+    /// is forgotten (nothing joins it, nor is its inside lined), and the
+    /// wall points remembered for snapping (`wall_nodes`) are those where a
+    /// line still stands, and the ends of what stands of this one.
+    pub(super) fn trim_line(&mut self, id: u16) {
+        let Some(l) = self.lines[id as usize].as_ref() else { return };
+        let stretches = self.standing(l);
+        let ends: Vec<P> = stretches.iter().flat_map(|&(a, b)| [a, b]).map(|s| at_s(&l.samples, s)).map(|p| (p.x, p.y)).collect();
+        if stretches.is_empty() {
+            self.lines[id as usize] = None;
+        }
+        let lines: Vec<(&Line, Vec<(f32, f32)>)> = self.lines.iter().flatten().map(|l| (l, self.standing(l))).collect();
+        let stands = |q: P| lines.iter().any(|(l, st)| l.samples.iter().any(|p| (p.x - q.0).hypot(p.y - q.1) <= WALL_SNAP && st.iter().any(|&(a, b)| p.s >= a && p.s <= b)));
+        let mut nodes: Vec<P> = self.wall_nodes.iter().copied().filter(|&q| stands(q)).collect();
+        for q in ends {
+            if !nodes.iter().any(|n| (n.0 - q.0).hypot(n.1 - q.1) <= WALL_SNAP) {
+                nodes.push(q);
+            }
+        }
+        self.wall_nodes = nodes;
+    }
+
     /// Works out a wall or moat from `a` to `b`, bent through `bend` (else
     /// straight): its ends joined to a line of its kind within WALL_SNAP, or
     /// carried into rock or water; its band; its gatehouses where roads cross
@@ -568,7 +618,12 @@ impl Game {
         for (i, l) in self.lines.iter().enumerate() {
             // (A wooden and a stone wall join each other.)
             let Some(l) = l.as_ref().filter(|l| l.kind == kind || (l.kind.wall_line() && kind.wall_line())) else { continue };
-            for q in l.samples.iter().filter(|q| q.s >= 0.0 && q.s <= l.len) {
+            // (Onto what of it stands, not a stretch pulled down.)
+            if !l.samples.iter().any(|q| (q.x - p.0).hypot(q.y - p.1) < WALL_SNAP) {
+                continue;
+            }
+            let st = self.standing(l);
+            for q in l.samples.iter().filter(|q| st.iter().any(|&(a, b)| q.s >= a && q.s <= b)) {
                 let d = (q.x - p.0).hypot(q.y - p.1);
                 // An end is taken over a point along the way at the same distance.
                 let d = if q.s == 0.0 || q.s >= l.len { d - 2.0 } else { d };

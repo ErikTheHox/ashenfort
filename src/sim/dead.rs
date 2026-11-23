@@ -454,9 +454,10 @@ impl Game {
         let mut skeletons = std::mem::take(&mut self.skeletons);
         // Where each stood as the tick began, by square, for the push apart.
         let crowd = Crowd::of(&skeletons);
+        let giants: Vec<(f32, f32)> = skeletons.iter().filter(|s| s.giant()).map(|s| (s.x, s.y)).collect();
         for s in skeletons.iter_mut() {
             let was = (s.x, s.y);
-            self.step_skeleton(s);
+            self.step_skeleton(s, &giants);
             self.spread(s, was, &crowd);
             s.step = (s.x - was.0, s.y - was.1);
             self.trample(was, s);
@@ -487,7 +488,7 @@ impl Game {
         self.skeletons = skeletons;
     }
 
-    fn step_skeleton(&mut self, s: &mut Skeleton) {
+    fn step_skeleton(&mut self, s: &mut Skeleton, giants: &[(f32, f32)]) {
         if s.kind.flies() {
             return self.fly(s);
         }
@@ -523,7 +524,11 @@ impl Game {
         if at.is_none() {
             s.prey = Prey::None;
         }
-        if let Some((px, py)) = at {
+        // Shut out by a stone wall with no way in for the living (none
+        // reaches it from the town hall): the living inside are out of its
+        // reach, so it goes on to the wall (the owner, 2026-11-23).
+        let cut_off = matches!(s.kind, DeadKind::Skeleton | DeadKind::Armoured) && self.far.as_ref().is_some_and(|f| !f.reaches(s.x, s.y));
+        if let Some((px, py)) = at.filter(|&(px, py)| !cut_off || self.far.as_ref().is_some_and(|f| !f.reaches(px, py))) {
             s.look = (px, py);
             let d = (px - s.x).hypot(py - s.y);
             if d <= reach {
@@ -562,7 +567,7 @@ impl Game {
                 });
                 if s.wait == 0 {
                     s.wait = swing;
-                    self.batter(b);
+                    self.batter(b, GIANT_BLOW);
                 }
                 return;
             }
@@ -573,7 +578,28 @@ impl Game {
         {
             s.wait = swing;
             s.look = self.buildings[b as usize].as_ref().map_or(s.look, |b| (b.pose.x, b.pose.y));
-            self.set_alight(b);
+            // (A wall's section or a gatehouse going up is torn down; what
+            // stands finished, set alight.)
+            if self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid() && !b.built) {
+                self.batter(b, SKELETON_BLOW);
+            } else {
+                self.set_alight(b);
+            }
+        }
+        // Shut out by a stone wall, with a giant on the field: in front of
+        // the nearest giant, the way it goes - crowding the wall's face
+        // before it while it clubs a section down, and on through the gap
+        // after it (the owner, 2026-11-23). (Not once climbing, nor while
+        // still far off: they hurry on as before.)
+        if cut_off && !self.stone(s.x, s.y) && !self.far_off(s.x, s.y) && let Some(g) = giants.iter().copied().min_by(|a, b| (a.0 - s.x).hypot(a.1 - s.y).total_cmp(&(b.0 - s.x).hypot(b.1 - s.y))) {
+            let way = self.dead_far.as_ref().map_or(DIR_NONE, |f| f.dir_at((g.0 / c).floor() as i32, (g.1 / c).floor() as i32));
+            let (wx, wy) = if (way as usize) < DIRS.len() { DIRS[way as usize] } else { (0, 0) };
+            let w = ((wx * wx + wy * wy) as f32).sqrt().max(1.0);
+            let ahead = (g.0 + wx as f32 / w * GIANT_GUARD / 2.0, g.1 + wy as f32 / w * GIANT_GUARD / 2.0);
+            if (ahead.0 - s.x).hypot(ahead.1 - s.y) > GIANT_GUARD / 2.0 {
+                self.shamble(s, ahead);
+            }
+            return;
         }
         s.reached |= dir == DIR_GOAL || dir == DIR_NONE;
         if s.reached {
@@ -635,7 +661,16 @@ impl Game {
             (s.x, s.y) = (nx, ny);
         } else if hound {
             self.prowl(s, ((tx - s.x) / d, (ty - s.y) / d));
+        } else if (cut_off || self.stone(s.x, s.y)) && self.stone(nx, ny) {
+            // Shut out at a stone wall with no giant to club it down: over
+            // it, at a crawl (and, once on it, on over).
+            (s.x, s.y) = (nx, ny);
         }
+    }
+
+    /// Is this pixel a stone wall's?
+    fn stone(&self, x: f32, y: f32) -> bool {
+        self.world.inside(x as i32, y as i32) && is_stone_wall(self.world.cover[self.world.idx(x as usize, y as usize)])
     }
 
     /// Pushed away from the others close by (`DEAD_SPREAD`, `DEAD_PUSH`),
@@ -924,7 +959,7 @@ impl Game {
         for b in hit {
             if self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid()) {
                 for _ in 0..BLOAT_BLOWS {
-                    self.batter(b);
+                    self.batter(b, GIANT_BLOW);
                 }
             } else {
                 self.set_alight(b);
@@ -941,17 +976,16 @@ impl Game {
         }
     }
 
-    /// A giant's blow on a building: GIANT_BLOW of its build work knocked
-    /// off. A wall's section or a gatehouse with nothing left standing is a
-    /// gap - a site again, `broken`, which the builders raise before any
-    /// other; anything else falls to a ruin. (Each soldier up on a section
-    /// as it falls comes down with it.)
-    pub(super) fn batter(&mut self, b: u16) {
+    /// A blow on a building: `blow` of its build work knocked off (a
+    /// giant's GIANT_BLOW, a skeleton's on a wall going up SKELETON_BLOW).
+    /// A wall's section or a gatehouse with nothing left standing is a gap
+    /// (`breach`); anything else falls to a ruin.
+    pub(super) fn batter(&mut self, b: u16, blow: f32) {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
         let work = bd.kind().build_work();
-        bd.progress = bd.progress.saturating_sub(((work as f32 * GIANT_BLOW) as u32).max(1));
+        bd.progress = bd.progress.saturating_sub(((work as f32 * blow) as u32).max(1));
         let (at, laid, down) = ((bd.pose.x, bd.pose.y), bd.kind().laid(), bd.progress == 0);
-        self.hear(if down { if laid { Noise::WallFalls } else { Noise::Smash } } else { Noise::Club }, at.0, at.1);
+        self.hear(if down { if laid { Noise::WallFalls } else { Noise::Smash } } else if blow < GIANT_BLOW { Noise::Blade } else { Noise::Club }, at.0, at.1);
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
         if !bd.kind().laid() {
             if bd.progress == 0 {
@@ -966,6 +1000,18 @@ impl Game {
         if bd.built && bd.progress > 0 {
             return;
         }
+        if self.breach(b) {
+            self.smashed += 1;
+        }
+    }
+
+    /// A wall's section or a gatehouse knocked down to what is left of it:
+    /// a site again, `broken`, which the builders raise before any other.
+    /// (Each soldier up on a section as it falls comes down with it.) Did it
+    /// stand built till now?
+    fn breach(&mut self, b: u16) -> bool {
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return false };
+        let work = bd.kind().build_work();
         let fell = bd.built;
         (bd.built, bd.broken) = (false, true);
         let (pose, style, progress, piece) = (bd.pose, bd.style, bd.progress as f32 / work as f32, bd.line.clone());
@@ -974,7 +1020,6 @@ impl Game {
             None => pose.stamp(&mut self.world, style, progress, 0),
         }
         if fell {
-            self.smashed += 1;
             self.sites.push(b);
             self.rebuild_nav_around(&pose);
             self.nav_dirty = true;
@@ -984,6 +1029,7 @@ impl Game {
                 }
             }
         }
+        fell
     }
 
     /// How fast the dead get on here: a crawl climbing a wall, slow wading a
@@ -1057,7 +1103,12 @@ impl Game {
     fn building_beside(&self, x: f32, y: f32, giant: bool) -> Option<u16> {
         const WAYS: [(f32, f32); 8] = [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)];
         let (reaches, ways): (&[f32], &[(f32, f32)]) = if giant { (&[3.0, GIANT_REACH], &WAYS) } else { (&[STRIKE_REACH + 1.0], &[WAYS[0], WAYS[2], WAYS[4], WAYS[6]]) };
-        let breaks = |b: &Building| if giant { b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || burns(b.kind())) } else { b.burning == 0 && burns(b.kind()) };
+        let breaks = |b: &Building| match (giant, b.kind().laid() && !b.built) {
+            (true, _) => b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || burns(b.kind())),
+            // (A skeleton tears down a wall going up, and sets alight what will burn.)
+            (false, true) => b.kind() != Kind::Moat && b.progress > 0,
+            (false, false) => b.burning == 0 && burns(b.kind()),
+        };
         ways.iter()
             .flat_map(|&(ux, uy)| reaches.iter().map(move |&r| (ux * r, uy * r)))
             .filter(|&(dx, dy)| self.world.inside((x + dx) as i32, (y + dy) as i32) && self.blocked(if giant { DeadKind::Giant } else { DeadKind::Skeleton }, x + dx, y + dy))
@@ -1171,7 +1222,14 @@ impl Game {
             }
         }
         for i in gone {
-            let Some(b) = self.buildings[i].as_ref() else { continue };
+            let Some(b) = self.buildings[i].as_mut() else { continue };
+            // A gatehouse burnt out is a gap in its wall, raised again.
+            if b.kind().laid() {
+                (b.burning, b.progress) = (0, 0);
+                self.breach(i as u16);
+                self.burnt += 1;
+                continue;
+            }
             // (A wall's section by one of its own pixels; it leaves no shell.)
             let (pose, at, laid) = match b.line.as_deref() {
                 Some(p) => (b.pose, p.px.first().map_or((b.pose.x, b.pose.y), |&(x, y, ..)| (x as f32 + 0.5, y as f32 + 0.5)), true),
@@ -1192,10 +1250,10 @@ impl Game {
     }
 }
 
-/// Everything burns but stone - the town hall and the armory - and what
-/// lies on the ground.
+/// Everything burns but stone - the town hall, the armory and a stone
+/// wall's sections (since 2026-11-23) - and what lies on the ground.
 fn burns(kind: Kind) -> bool {
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard)
 }
 
 /// The dead as they stood when the tick began, in squares of DEAD_SPREAD
