@@ -3567,3 +3567,4 @@ producer fetches weven without a cart, we dont want them to stall. let mine keep
 2026-11-22 22:19 UTC  PR #338: Small barn and small yard removed; far work gets a barn or storage yard; the trader's camp keeps its crates
 2026-11-22 22:32 UTC  PR #340: Square graveyard; mass grave: two diggers dig a pit, throw in 20 of the fallen dead, cover it and dig again; fallen dead lie till buried and can be raised
 2026-11-23 08:19 UTC  PR #342: Town planner: villagers build only inside the hall's or a planner's build area (a ring, 0-100% of 1600 px), weighted by zones
+2026-11-23 08:38 UTC  PR #344: Tools kept and worn at the farms, foresters and mines that use them, two a place, carried by haulers
