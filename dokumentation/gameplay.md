@@ -1413,8 +1413,10 @@ where the dead come (their next raid's side) - the other side of the map: three
   carts, tools, ale, yarn - with how many the town has, the price, and `-` figure `+`; at the
   right, **buy**: only what the trader has left - of leather, iron ingots, stone, coal, swords,
   bows, shields, arrows, iron armour, bolts, and its rarer things - with how many it has,
-  its price, and `-` figure `+`; seed, when it has any, at the top in gold, ruled off from the rest
-  (since 2026-11-21). Under them what the deal comes to: "You pay N gold - now" or "You
+  its price, and `-` figure `+`; seed, when it has any, at the top, ruled off from the rest
+  (since 2026-11-21). Since 2026-11-23 each good shows by its icon alone, its name, how many and
+  the price in a tip on hover; a deal under way shows "On account N gold" in one line, the rest
+  of what it means in its tip. Under them what the deal comes to: "You pay N gold - now" or "You
   get N gold - as the goods arrive", and ACCEPT (grey while there is nothing in it or the gold
   falls short) and CLEAR, and SEND THE TRADER OFF (since 2026-11-21): done trading, it packs up and
   leaves at once by day, at first light by night - grey while a deal is under way, which it waits for. Its price for what it buys is the good's price; for what it sells, that

@@ -2354,6 +2354,10 @@ impl Session {
                 self.close_x(ui, p.x, p.y, p.w, c);
             }
         }
+        // A panel's piece under the mouse with words to show (a good shown by its icon alone).
+        if let Some(t) = army_panels.iter().rev().find(|p| p.contains(input.mx, input.my)).and_then(|p| p.tip_at(input.mx, input.my)) {
+            draw_tip(ui, input.mx, input.my, &t.split('\n').map(str::to_string).collect::<Vec<_>>());
+        }
         if self.detail.is_none() {
             self.detail_rows.borrow_mut().clear();
         }
@@ -3145,39 +3149,34 @@ impl Session {
         art::library_frame(frame, x - 4, y - 4, w + 8, h + 8, 3);
     }
 
-    /// The statistics panel: every good the town holds or makes - what is in
-    /// store, what was made yesterday and over the past year (`made_days`).
-    fn draw_stats(&self, frame: &mut Frame, x: i32, y: i32) {
+    /// The statistics panel, as a card (in pictures since 2026-11-23): every
+    /// good the town holds or makes, a line each - its icon, what is in
+    /// store, what was made each of the last seven days and over the past
+    /// year (`made_days`) - the words in a tip on hover.
+    fn stats_card(&self) -> card::Card {
         let g = &self.game;
-        let yesterday = ((g.clock.day() + YEAR_DAYS - 1) % YEAR_DAYS) as usize;
-        let mut made = [(0u32, 0u32); GOODS];
+        let today = g.clock.day() + YEAR_DAYS;
+        let mut made = [([0u32; 7], 0u32); GOODS];
         for b in g.buildings.iter().flatten().filter(|b| b.built) {
             if let Some(c) = crate::sim::npc::output_of(b) {
-                made[c as usize].0 += b.made_days[yesterday];
-                made[c as usize].1 += b.made_days.iter().sum::<u32>();
+                let m = &mut made[c as usize];
+                for (k, day) in m.0.iter_mut().enumerate() {
+                    *day += b.made_days[((today - 7 + k as u32) % YEAR_DAYS) as usize];
+                }
+                m.1 += b.made_days.iter().sum::<u32>();
             }
         }
-        let rows: Vec<(Cargo, u32, u32, u32)> = Cargo::ALL.iter().map(|&c| (c, g.stock(c), made[c as usize].0, made[c as usize].1)).filter(|&(c, have, a, b)| (have > 0 || a > 0 || b > 0) && c != Cargo::Water).collect();
-        let cols = [CHAR_W * 14, CHAR_W * 10, CHAR_W * 11, CHAR_W * 10];
-        // (Room at the right for the X.)
-        let w = cols.iter().sum::<i32>() + 2 * PANEL_PAD + 14;
-        let h = (rows.len() as i32 + 2) * LINE + 2 * PANEL_PAD;
-        art::panel_box(frame, x, y, w, h);
-        let (mut cx, top) = (x + PANEL_PAD, y + PANEL_PAD);
-        for (k, head) in ["STATISTICS", "IN STORE", "YESTERDAY", "PAST YEAR"].iter().enumerate() {
-            text(frame, cx, top, head, INK);
-            cx += cols[k];
-        }
-        self.close_x(frame, x, y, w, Close::Stats);
-        for (r, &(c, have, a, b)) in rows.iter().enumerate() {
-            let ry = top + (r as i32 + 1) * LINE + 3;
-            let mut cx = x + PANEL_PAD;
-            text(frame, cx, ry, c.name(), INK);
-            cx += cols[0];
-            for (k, v) in [have, a, b].iter().enumerate() {
-                text(frame, cx, ry, &v.to_string(), if *v > 0 { INK } else { DIM });
-                cx += cols[k + 1];
-            }
+        let mut rows = vec![card::Row::Heading("IN STORE - THE LAST 7 DAYS - PAST YEAR".to_string())];
+        rows.extend(Cargo::ALL.iter().map(|&c| (c, g.stock(c), made[c as usize])).filter(|&(c, have, (days, year))| (have > 0 || year > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water).map(|(cargo, held, (days, year))| card::Row::Tally { cargo, held, days, year }));
+        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
+    }
+
+    fn draw_stats(&self, frame: &mut Frame, x: i32, y: i32) {
+        let card = self.stats_card();
+        self.draw_card(frame, &card, x, y, None);
+        self.close_x(frame, x, y, card.size().0, Close::Stats);
+        if let Some(lines) = self.card_tip(&card, x, y, self.mouse.0, self.mouse.1) {
+            draw_tip(frame, self.mouse.0, self.mouse.1, &lines);
         }
     }
 
@@ -4485,6 +4484,22 @@ mod tests {
         assert!(matches!(glance.rows.first(), Some(card::Row::Pips(..))) && glance.rows.iter().any(|r| matches!(r, card::Row::Line(l, _) if l == "NO FOOD")), "pointed at: the pips and the words");
         let site_card = s.card(site, false).expect("the site's hover card");
         assert!(site_card.rows.iter().any(|r| matches!(r, card::Row::Pips(..))) && site_card.rows.iter().any(|r| matches!(r, card::Row::Built(0))), "builders and how far built");
+    }
+
+    /// The statistics are a line a good: its tip names it, with what is in
+    /// store and what was made.
+    #[test]
+    fn statistics_name_each_good_in_its_tip() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let card = s.stats_card();
+        let (w, h) = card.size();
+        let tips: Vec<String> = (0..h).filter_map(|my| s.card_tip(&card, 0, 0, w / 2, my)).map(|t| t[0].clone()).collect();
+        assert!(card.rows.iter().any(|r| matches!(r, card::Row::Tally { cargo: Cargo::Wood, .. })), "the wood the town holds");
+        assert!(tips.iter().any(|t| t.starts_with("WOOD - ") && t.ends_with("IN STORE")), "named in its tip: {tips:?}");
     }
 
     /// The war panel's figures are marks with tips: the first line's first

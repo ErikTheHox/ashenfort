@@ -3044,6 +3044,8 @@ fn ui_shots(game: Game, args: &Args) {
         session.trade_draft.rare[0] = 1;
         session.typing = Some((1, Cargo::Coal as u8, "2".to_string()));
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade_draft");
+        // A good to sell pointed at: its name, shown by its icon alone.
+        snap(&mut session, Input { mx: 264, my: 90, ..Default::default() }, "trade_tip");
         session.typing = None;
         let deal = crate::sim::Command::Deal(vec![(Cargo::Tools, 10), (Cargo::Barrels, 6)], vec![(Cargo::Coal, 20), (Cargo::Swords, 2)], vec![(0, 1)]);
         let struck = session.game.apply(deal);

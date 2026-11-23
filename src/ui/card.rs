@@ -65,6 +65,10 @@ pub(super) enum Row {
     Pips(Vec<(Pip, u32, u32)>, Vec<String>),
     /// How far a site is built, in percent: a hammer and a bar.
     Built(u32),
+    /// One good on a line (the statistics): its small icon, how much is in
+    /// store, what was made each of the last seven days as small bars, and
+    /// over the past year.
+    Tally { cargo: Cargo, held: u32, days: [u32; 7], year: u32 },
     /// A whole split in parts: a bar, each part its length and colour and
     /// the words for its tip (who is building, carrying, idle).
     Stack(Vec<(u32, [u8; 3], String)>),
@@ -172,6 +176,9 @@ const SIGN_W: i32 = art::SIGN_ICON + 4;
 const SIGN_GAP: i32 = 3;
 const DAY_W: i32 = 5;
 const DAYS_H: i32 = art::ICON + 2;
+/// A `Tally` row's room for what is in store, and a day's small bar.
+const TALLY_HELD: i32 = 5 * CHAR_W;
+const TALLY_DAY: i32 = 4;
 
 /// Where a click on an order row (`Row::Order`) falls.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -257,6 +264,7 @@ impl Row {
             Row::Marks(_) => LINE + 1,
             Row::Pips(..) => LINE,
             Row::Built(_) | Row::Stack(_) => LINE + 3,
+            Row::Tally { .. } => LINE + 1,
             _ => LINE,
         }
     }
@@ -275,6 +283,7 @@ impl Row {
             Row::Marks(v) => marks_w(v),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
+            Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999"),
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
     }
@@ -1109,6 +1118,21 @@ impl Session {
                         x += most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W;
                     }
                 }
+                Row::Tally { cargo, held, days, year } => {
+                    art::goods_icon_small(frame, *cargo as usize, px, py);
+                    let h = held.to_string();
+                    text(frame, px + art::TOP_ICON + 2, py, &h, if *held > 0 { INK } else { DIM });
+                    let (bx, base) = (px + art::TOP_ICON + 2 + TALLY_HELD, py + LINE - 1);
+                    let most = days.iter().copied().max().unwrap_or(0).max(1);
+                    for (k, &n) in days.iter().enumerate() {
+                        let x = bx + k as i32 * TALLY_DAY;
+                        frame.rect(x, base - 6, TALLY_DAY - 1, 6, BAR_BACK);
+                        let t = if n == 0 { 0 } else { (n as i32 * 6 / most as i32).max(1) };
+                        frame.rect(x, base - t, TALLY_DAY - 1, t, if k == 6 { GOLD } else { art::pal::WOOD_LIGHT });
+                    }
+                    let f = year.to_string();
+                    text(frame, px + inner - text_width(&f), py, &f, if *year > 0 { INK } else { DIM });
+                }
                 Row::Stack(parts) => {
                     // The parts side by side across the card, as long as their share.
                     art::slot_box(frame, px, py, inner, LINE + 1, art::Tone::Plain);
@@ -1297,6 +1321,11 @@ impl Row {
             Row::Pips(_, tip) => Some(tip.clone()),
             Row::Built(pct) => Some(vec![format!("UNDER CONSTRUCTION - BUILT {pct}%")]),
             Row::Stack(parts) => Some(parts.iter().map(|p| p.2.clone()).collect()),
+            Row::Tally { cargo, held, days, year } => Some(vec![
+                format!("{} - {held} IN STORE", cargo.name()),
+                format!("MADE A DAY, THE LAST 7 DAYS: {}", days.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")),
+                format!("YESTERDAY {} - THE PAST YEAR {year}", days[6]),
+            ]),
             Row::Workers { have, most, set } => Some(vec![
                 format!("WORKERS: {have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),
                 "- AND +: HOW MANY MAY WORK HERE".to_string(),
