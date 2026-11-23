@@ -305,7 +305,8 @@ other castle-building games; the rules are our own.
   then from the south or the north for two more, and only then from any side. So the first
   defences can be planned toward the east. On a walled map (since 2026-11-23, *Map layouts* in
   [gameplay.md](gameplay.md)) they come by its ways in: in the valley from the east, every
-  raid; through the passes by the eastmost for the first two raids, the next for two more, then
+  raid, and never from the west (a rule of the map, 2026-11-23: the town holds the valley for
+  the safe land behind it); through the passes by the eastmost for the first two raids, the next for two more, then
   any of them.
 - The first raid comes in mid-autumn of the first year, the second 3 days later, then one every 2
   days.

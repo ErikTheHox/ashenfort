@@ -58,7 +58,7 @@ where the old roads and the dead come in (`--layout valley|passes|open`; the new
 
 | Layout | Mountains | Old roads | The dead |
 |---|---|---|---|
-| Valley (the easiest) | A range along the whole north side and one along the south, each 11-19% of the map's side deep, with spurs and bays | One, from the west | From the east, every raid |
+| Valley (the easiest) | A range along the whole north side and one along the south, each 11-19% of the map's side deep, with spurs and bays | One, from the west | From the east, every raid. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23; the start message says it) |
 | Passes | Ranges along all four sides with three or four ways in: one side open for most of its length, and two or three passes through the others, each 16-26% of the side wide (half again as broad where there are only two). The ranges close 50-70% of the map's edge | One by every way in | By the ways in: the eastmost for the first two raids, the next one for two more, then any of them |
 | Open land (the hardest) | Ranges anywhere (*Mountains* below): the map as it was before | One from every side (three by the sea) | From the east, then the south or the north, then any side |
 
@@ -1636,7 +1636,10 @@ screen, statistics, help, the list of where a good is made and a watched village
 on the town hall's card closes the town plan with it; the plan's own X closes only the plan, and
 it opens again with the card. A new game opens on the start message as a window - where to put
 the town hall, F1 for help, the map (its number, layout and kind) and how hard the dead press -
-with an X and a green OK; either closes it for good, and it
+with an X and a green OK. In a valley it opens with what the town is for (2026-11-23): "This
+town is the last defense of the safe land to the west. The dead come only from the east, to
+attack the nation. Hold at any cost." Elsewhere its first line is "The last people need a home".
+The X and the OK: either closes it for good, and it
 also goes once the town hall stands. It hides while a building is in hand or help is open.
 
 A click on a garrison or a war stable opens its panel at the top left, beside its store's card:

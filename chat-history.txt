@@ -3300,6 +3300,12 @@ Now new feature, or rework of one. When we want to auto place buildings. right n
 
 Answers: block shape - "Back to back (Recommended)"; tightness - "1 px wall, 6 px door lane (Recommended)"; angle - "Per block, 2-5 deg (Recommended)"; scope - "All town buildings (Recommended)".
 
+2026-11-23
+make it so valley never gets enemies from west, make it part of the start, screen. A small text that this town is the last defense for the safe land to the west, that the enemies will only come from the east to attack the rest of the nation, hold at any cost.
+
+2026-11-23
+this can be part of the first modal in the game when starting the game telling the user to place a townhall
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3631,3 +3637,4 @@ Answers: block shape - "Back to back (Recommended)"; tightness - "1 px wall, 6 p
 2026-11-23 10:52 UTC  PR #361: Houses in blocks: two rows back to back, 6 cottages or 3 town houses a row, a pixel apart
 2026-11-23 11:05 UTC  PR #362: Town buildings built tight, a pixel apart, never on a door's lane
 2026-11-23 11:48 UTC  PR #364: Scarce iron goes to tools first, then swords, mail, arrowheads; a smith counts its own shelf and the stores; iron brought only for what is made; no more smiths or smelters while those that stand wait for metal or ore (the smiths plan, phase 2)
+2026-11-23 12:02 UTC  PR #366: Valley: the start message tells what the town is for - the last defense of the safe land to the west, the dead only from the east, never the west
