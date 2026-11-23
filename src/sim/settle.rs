@@ -914,30 +914,41 @@ impl Game {
             .map(|(_, b)| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 52.0 }))
             .collect();
         let mut best: Option<(f32, Pose)> = None;
+        let most = row_max(kind);
         for k in 0..48 {
             let (anchor, clear) = anchors[self.rng.below(anchors.len() as u32) as usize];
-            let in_row = anchor.kind.is_home() && k % 3 != 0;
+            // (Blocks of their own kind: cottages with cottages, town houses
+            // with town houses.)
+            let in_row = anchor.kind == kind && k % 3 != 0;
             let pose = if in_row {
-                // Along the row either way, or across the street, facing it.
-                // A row that is full goes on past a gap: a cross street.
-                let (along, across) = match self.rng.below(3) {
-                    0 => (row_plot(anchor.kind, kind), 0.0),
-                    1 => (-row_plot(anchor.kind, kind), 0.0),
-                    _ => (0.0, row_street(anchor.kind, kind)),
+                // Along the row either way; behind it, back to back, the
+                // block's other row; or across the street, facing it - a new
+                // block, turned a little against this one (the owner,
+                // 2026-11-23). A block that is full goes on past a gap: a
+                // cross street.
+                let (along, across) = match self.rng.below(4) {
+                    0 => (row_plot(kind, kind), 0.0),
+                    1 => (-row_plot(kind, kind), 0.0),
+                    2 => (0.0, -row_back(kind, kind)),
+                    _ => (0.0, row_street(kind, kind)),
                 };
-                let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
+                let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= most { along + along.signum() * ROW_GAP } else { along };
                 let (x, y) = anchor.world(along, across);
-                let turn = if across > 0.0 { -1.0 } else { 1.0 };
-                Pose { mirror: false, span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
+                let turn = if across != 0.0 { -1.0 } else { 1.0 };
+                let (dx, dy) = (anchor.dx * turn, anchor.dy * turn);
+                let (dx, dy) = if across > 0.0 { self.skew((dx, dy)) } else { (dx, dy) };
+                Pose { mirror: false, span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy }
             } else {
                 let (ux, uy) = self.unit();
                 let r = clear + self.rng.range(0.0, 8.0);
                 let (x, y) = ((anchor.x + ux * r).floor() + 0.5, (anchor.y + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
+                let (dx, dy) = self.skew((dx, dy));
                 Pose { mirror: false, span: 0, kind, x, y, dx, dy }
             };
-            // A plot between two rows would join them: never into one longer than ROW_LENGTH.
-            if in_row && self.row_length(&pose, 1.0) > ROW_LENGTH {
+            // A plot between two blocks would join them: never into one
+            // longer than a block (`row_max`).
+            if in_row && self.row_length(&pose, 1.0) > most {
                 continue;
             }
             let (x, y) = (pose.x, pose.y);
@@ -969,7 +980,7 @@ impl Game {
             let p = b.pose;
             let (plot, street) = (row_plot(p.kind, kind), row_street(p.kind, kind));
             for (along, across) in [(plot, 0.0), (-plot, 0.0), (0.0, street)] {
-                let along = if along != 0.0 && self.row_length(&p, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
+                let along = if along != 0.0 && self.row_length(&p, along.signum()) >= row_max(p.kind) { along + along.signum() * ROW_GAP } else { along };
                 let (px, py) = p.world(along, across);
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
                 let row = (p.dy * turn).atan2(p.dx * turn);
@@ -988,18 +999,33 @@ impl Game {
         best.filter(|(d, _)| *d < SNAP_REACH * SNAP_REACH).map(|(_, pose)| pose)
     }
 
-    /// How many houses stand in the row this house is in, counting from it
-    /// toward `side` (+1 or -1 along its front) and the other way: neighbours
-    /// a plot apart, facing the same way.
+    /// How long the block this house is in is, counting from it toward
+    /// `side` (+1 or -1 along its front) and the other way: plots a plot
+    /// apart with a house of its kind in its row (facing the same way) or
+    /// back to back with it in the block's other row (facing away) - so the
+    /// two rows of a block end together, at the same cross street.
     fn row_length(&self, house: &Pose, side: f32) -> usize {
-        let at = |k: f32| {
-            let (x, y) = house.world(k * row_plot(house.kind, house.kind), 0.0);
+        let (plot, back) = (row_plot(house.kind, house.kind), row_back(house.kind, house.kind));
+        let stands = |(x, y): (f32, f32), same: bool| {
             self.buildings.iter().flatten().any(|b| {
-                b.kind() == house.kind && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < 9.0 && b.pose.dx * house.dx + b.pose.dy * house.dy > 0.9
+                let dot = b.pose.dx * house.dx + b.pose.dy * house.dy;
+                b.kind() == house.kind && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < 9.0 && if same { dot > 0.9 } else { dot < -0.9 }
             })
         };
-        let count = |dir: f32| (1..ROW_LENGTH).take_while(|&k| at(dir * k as f32)).count();
+        let at = |k: f32| stands(house.world(k * plot, 0.0), true) || stands(house.world(k * plot, -back), false);
+        let most = row_max(house.kind);
+        let count = |dir: f32| (1..most).take_while(|&k| at(dir * k as f32)).count();
         1 + count(side) + count(-side)
+    }
+
+    /// A direction turned a little, 2 to 5 degrees either way (a new block's,
+    /// the owner, 2026-11-23). (From a table, not `sin`/`cos`: the same on
+    /// every machine.)
+    fn skew(&mut self, (dx, dy): (f32, f32)) -> (f32, f32) {
+        const TURNS: [(f32, f32); 4] = [(0.999_390_8, 0.034_899_5), (0.998_629_5, 0.052_336), (0.997_564, 0.069_756_5), (0.996_194_7, 0.087_155_7)];
+        let (c, s) = TURNS[self.rng.below(4) as usize];
+        let s = if self.rng.below(2) == 0 { s } else { -s };
+        (dx * c - dy * s, dx * s + dy * c)
     }
 
     /// How much walking goes on around a point: the wear of the ground in a
@@ -1515,6 +1541,20 @@ impl Game {
 /// pixels between.
 fn row_plot(a: Kind, b: Kind) -> f32 {
     ROW_PLOT + (half_width(a) - 10.5) + (half_width(b) - 10.5)
+}
+
+/// How far apart two homes of a block stand back to back: their backs
+/// and what is behind them (a cottage's kitchen garden, a woodbox) one
+/// pixel apart (the owner, 2026-11-23).
+fn row_back(a: Kind, b: Kind) -> f32 {
+    let yard = |k: Kind| if k == Kind::House { 12.0 } else { 9.5 };
+    a.front() + b.front() + yard(a) + yard(b) + 1.0
+}
+
+/// How many homes a block's row holds: six cottages, three town houses
+/// (the owner, 2026-11-23).
+fn row_max(kind: Kind) -> usize {
+    if kind == Kind::TownHouse { TOWN_ROW_LENGTH } else { ROW_LENGTH }
 }
 
 /// How far apart two homes stand across a street, door to door.

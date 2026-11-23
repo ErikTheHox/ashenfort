@@ -2327,8 +2327,23 @@ impl Game {
     /// A cottage with its garden on whichever side - behind it, or to its
     /// left or right - has most free ground that grows (a little chance
     /// mixed in, so a row does not all match; behind, on a tie).
+    /// (Behind it whenever most of the ground there grows, or a home stands
+    /// within a block's depth: a side garden takes the next plot of the row
+    /// - the owner's blocks, 2026-11-23.)
     fn garden_side(&self, pose: Pose) -> Pose {
+        let near = self.buildings.iter().flatten().any(|b| b.kind().is_home() && (b.pose.x - pose.x).powi(2) + (b.pose.y - pose.y).powi(2) < 46.0 * 46.0);
         let w = &self.world;
+        let (mut all, mut grows) = (0u32, 0u32);
+        Pose { span: 0, ..pose }.garden(|x, y| {
+            all += 1;
+            if w.inside(x, y) {
+                let i = w.idx(x as usize, y as usize);
+                grows += (w.cover[i] == C_NONE && fertility(w.ground[i]) > 0 && !is_road(w.ground[i], w.wear[i])) as u32;
+            }
+        });
+        if near || grows * 2 >= all {
+            return Pose { span: 0, ..pose };
+        }
         let free = |side: u8| {
             let mut n = 0u32;
             Pose { span: side, ..pose }.garden(|x, y| {

@@ -864,6 +864,21 @@ sets a slider. The clerk is a job with nothing to do (`has_work` true, `work` re
 last in `TRADES`. The UI: `Session::planner_panel`, `zone_rows`, the town plan's two sides
 (`plan_zones`), `draw_zones` for the rings. The tent cities and the roads are not asked.
 
+## House blocks
+
+`found_house` (settle.rs) tries 48 plots about the homes: two in three next to a home of the same
+kind - along its row (`row_plot`, a pixel between walls), back to back behind it (`row_back`: both
+fronts, both yards - 12 px for a cottage's garden, 9.5 for a town house's woodbox - and a pixel) or
+across the street (`row_street`, a new block, its facing turned by `skew`: 2-5 degrees from a table,
+no `sin`/`cos`) - and one in three free about any anchor (also skewed). `row_length` counts a block,
+not a row: a plot counts if its row or the block's other row (back to back, facing away) has a
+house there, so both rows end at the same cross street (`ROW_GAP`); `row_max` is ROW_LENGTH (6)
+for cottages, TOWN_ROW_LENGTH (3) for town houses. `Game::garden_side` keeps a cottage's garden
+behind it unless the ground there mostly does not grow and no home is within 46 px. The town
+house is 39 px wide, so two cottages a pixel apart join into one (`join_partner`, `join_fits`).
+`tests/blocks.rs` runs a town for ten days and checks the rows and the backs. The `settle`
+scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.
+
 ## Loose stones
 
 Loose stones are a cover value (`C_STONES`) scattered at map generation. Each 64-pixel chunk counts

@@ -463,6 +463,15 @@ pub fn run(args: &Args) {
                 );
                 shot(&game, &mut renderer, c, c, 1, &format!("{}_{k}_z1", args.scenario), &args.out);
                 shot(&game, &mut renderer, c, c, 2, &format!("{}_{k}_z2", args.scenario), &args.out);
+                // The houses at the last, centred on them: how the blocks
+                // stand (2026-11-23).
+                if k == shots && !homes.is_empty() {
+                    // (The house with the most others within 80 px.)
+                    let around = |a: &(f32, f32)| homes.iter().filter(|b| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) < 80.0 * 80.0).count();
+                    let &(hx, hy) = homes.iter().max_by_key(|a| around(a)).unwrap();
+                    shot(&game, &mut renderer, hx, hy, 1, &format!("{}_houses", args.scenario), &args.out);
+                    close(&game, &mut renderer, hx, hy, &format!("{}_houses_close", args.scenario), &args.out);
+                }
             }
             // The town as a save, for the inspector and the tests to start from.
             if let Some(path) = std::env::var_os("FD_SAVE_OUT") {
