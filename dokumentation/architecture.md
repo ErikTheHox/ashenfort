@@ -119,7 +119,7 @@ A square pixel map (default 16384×16384) stored as four byte layers:
 
 | Layer | Holds |
 |---|---|
-| `ground` | grass, dry grass, bare earth, rock, coal, iron, sand, gravel, marsh, water, deep water, old road (packed for good: since 2026-11-18 no longer laid by the map, whose old roads are worn paths - `lay_road` adds full wear; kept for tests and scenarios), mountain, sea |
+| `ground` | grass, dry grass, bare earth, rock, coal, iron, sand, gravel, water, deep water, old road (packed for good: since 2026-11-18 no longer laid by the map, whose old roads are worn paths - `lay_road` adds full wear; kept for tests and scenarios), mountain, sea |
 | `cover` | crops (which crop and how far grown), stubble, porches, and building materials |
 | `wear` | how trodden each pixel is, 0–255; under a building, its warmth instead |
 | `canopy` | tree crowns: species and shade |
@@ -230,14 +230,13 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
    sea: from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
    as water, and nothing above; below the mountain or from the source, the first `FORD_LEN` px
    no wider than `FORD_HW` is `G_DITCH` (passable, slow), the rest water. Only river-wide points
-   stamp the bank grid, so marsh stays along rivers. The renderer draws water between mountain
+   stamp the bank grid, so only the land along rivers is moister. The renderer draws water between mountain
    pixels as white water and leaves out the mountain's cliff line beside it.
 
 Per pixel: peaks above `MOUNT_T` (with a ragged foot); then lakes (the lake grid plus ragged
 noise), then ground from height, steepness (`ROCK_STEEP`), distance to a river's bank (a grid
-stamped from the courses) and moisture. After the rivers are stamped, `keep_drainable_marsh`
-walks each marsh patch (a flood fill over pixels, marked in the ground layer as it goes) and
-turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
+stamped from the courses) and moisture. There is no marsh (taken out 2026-11-23, with polder,
+dike and the drain mill; the ground types were renumbered, 15 now). `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
 ## Contentment
@@ -500,7 +499,7 @@ over every kind). `--map KEY` in `main.rs` searches up from the seed for one of 
 (`MapKind::named`), so a seed alone always says which map it is. The settings: `fjords` (the sea
 and how many fjords, or none), `uplift` and `crest_band` (how much of the map rises to ranges,
 and how broad their crests), `far_uplift` (more uplift across from the sea), `lake` (how deep
-and wide a hollow must be to hold a lake), `marsh_wet`, `tilt` (how much the land rises from
+and wide a hollow must be to hold a lake), `tilt` (how much the land rises from
 the edges; less, and more water stands in hollows), and `river_flow`, `river_widest`,
 `river_wiggle` (where rivers begin, their widest, their meanders). `land_height`, `range_lift`,
 `Coast::new`, `lake_grid`, `river_courses` and the per-pixel pass read them.
@@ -599,7 +598,7 @@ fields have been rebuilt around it.
 
 `Game::plan_places` runs at the start of every `assign` pass (40 ticks) and sets each workplace's
 `Building::wanted`; `places` is the smaller of that and its own places (a farm's helpers, a kiln
-or drain mill with no work), and `assign` lets go of anyone over it - the furthest-living first,
+with no work), and `assign` lets go of anyone over it - the furthest-living first,
 sorted by home-to-work distance - for every kind but the hall and the market. A villager takes the A forester's hut that is planting (`plan_forestry`: its felled ground left,
 and the town not short of wood) keeps all its places, whatever the plan shares out, till its
 `trail` is empty; `has_work` ends with the trail.
@@ -618,7 +617,7 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   shared among its buildings in proportion to their places, the rest to the first. `has_work` for
   these kinds is `short_of` (plus a mine's yard, a dock's frozen river, the stores' room).
 - **Any other workplace** wants all its places while `has_work`, and none once `idle_from` is a
-  day old; farms, kilns, drain mills, markets, logistics centers and the hall keep their own rules.
+  day old; farms, kilns, markets, logistics centers and the hall keep their own rules.
 - `Game::at_work` counts those holding a job there whose state is about its work (to work, at
   work, felling, foraging, fetching and carrying, resting at it) while it has work: the cards and
   the hover line show that against its places.

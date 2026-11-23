@@ -64,7 +64,6 @@ pub fn atlas(w: &World, path: &Path) {
                 G_SEA | G_DEEP => [30.0, 60.0, 100.0],
                 G_WATER => [50.0, 95.0, 145.0],
                 G_DITCH => [110.0, 160.0, 190.0],
-                G_MARSH => [85.0, 105.0, 75.0],
                 G_ROCK | G_COAL | G_IRON | G_GRAVEL => [125.0, 115.0, 105.0],
                 G_SAND => [200.0, 190.0, 140.0],
                 G_GRASS_DRY => [140.0, 140.0, 75.0],
@@ -158,36 +157,6 @@ pub fn run(args: &Args) {
             let total = ground.iter().sum::<usize>() as f32 / 100.0;
             let parts: Vec<String> = crate::world::GROUND_NAMES.iter().zip(ground).map(|(n, g)| format!("{n} {:.1}%", g as f32 / total)).collect();
             println!("ground: {}", parts.join("  "));
-            // Wetlands: marsh joined up on a 16-pixel grid, counted from 64 cells (16 384 px) up.
-            let g = 16usize;
-            let n = w.size / g;
-            let wet: Vec<bool> = (0..n * n).map(|c| w.ground[(c / n) * g * w.size + (c % n) * g] == crate::world::G_MARSH).collect();
-            let mut seen = vec![false; n * n];
-            let mut sizes = Vec::new();
-            for c in 0..n * n {
-                if !wet[c] || seen[c] {
-                    continue;
-                }
-                let (mut stack, mut size) = (vec![c], 0usize);
-                seen[c] = true;
-                while let Some(k) = stack.pop() {
-                    size += 1;
-                    let (x, y) = (k % n, k / n);
-                    for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
-                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                        if nx >= 0 && ny >= 0 && (nx as usize) < n && (ny as usize) < n {
-                            let j = ny as usize * n + nx as usize;
-                            if wet[j] && !seen[j] {
-                                seen[j] = true;
-                                stack.push(j);
-                            }
-                        }
-                    }
-                }
-                sizes.push(size);
-            }
-            let big: Vec<usize> = sizes.iter().copied().filter(|&s| s >= 64).collect();
-            println!("wetlands: {} of 16k px or more, the largest {} px; {} smaller patches", big.len(), big.iter().max().unwrap_or(&0) * g * g, sizes.len() - big.len());
             let nodes = |ore: u8| w.nodes.iter().filter(|n| n.2 == ore).count();
             println!("mine nodes: stone {} coal {} iron {}", nodes(crate::world::G_ROCK), nodes(crate::world::G_COAL), nodes(crate::world::G_IRON));
             // Dense forest: 64-pixel blocks at least nine tenths under trees.
@@ -1086,65 +1055,6 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("map_war_night.png"), 6);
             renderer.war_map = false;
             println!("{} soldiers, {} companies, camp: {}", game.soldiers.len(), game.companies.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
-        }
-        "drain" => {
-            // A river with marsh on its east bank and a drain mill on the
-            // bank: its crew at the dike and the ditches, the marsh half
-            // dry, and drained.
-            let mut game = Game::with_world(World::blank(512), args.seed);
-            game.autonomy = false;
-            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 440.5, y: 256.5, dx: -1.0, dy: 0.0 });
-            for y in 0..512usize {
-                for x in 160..184usize {
-                    game.world.ground[y * 512 + x] = crate::world::G_WATER;
-                }
-                // A ragged edge to the marsh.
-                let edge = 300 + ((y as f32 * 0.07).sin() * 18.0 + (y as f32 * 0.19).cos() * 7.0) as usize;
-                for x in 184..edge {
-                    if (150..360).contains(&y) {
-                        game.world.ground[y * 512 + x] = crate::world::G_MARSH;
-                    }
-                }
-            }
-            let m = game.place_built(Pose { mirror: false, span: 0, kind: Kind::DrainMill, x: 196.5, y: 256.5, dx: 1.0, dy: 0.0 }).unwrap_or(0);
-            let mut frame = Frame::new(240, 135);
-            let cam = Camera { x: 250.0, y: 256.0, zoom: 2 };
-            let shot = |game: &mut Game, renderer: &mut Renderer, frame: &mut Frame, ticks: u64, name: &str| {
-                for _ in 0..ticks {
-                    game.tick();
-                }
-                renderer.render(game, &cam, frame, 0.0);
-                save_png(frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
-            };
-            // Homes for its crew (nobody takes work without one).
-            for y in [150.5, 180.5, 330.5, 360.5] {
-                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 470.5, y, dx: -1.0, dy: 0.0 });
-            }
-            game.add_settlers(10);
-            game.set_stock(Cargo::Food, 5_000);
-            shot(&mut game, &mut renderer, &mut frame, DAY_TICKS as u64 + DAY_TICKS as u64 / 2, "drain_dike");
-            // On until the earthworks are done and the drying has begun.
-            for t in 0..20 * DAY_TICKS {
-                if game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).is_some_and(|d| d.from.is_some()) {
-                    break;
-                }
-                // Each morning, how far along and how long the card says is left.
-                if t % DAY_TICKS == 0
-                    && let Some(b) = game.buildings[m as usize].as_ref()
-                    && let Some(d) = b.drain.as_ref()
-                {
-                    println!("day {}: dike {}/{}, ditches {}/{}, about {} days to the next step", game.clock.day(), d.diked, d.dike.len(), d.dug, d.ditch.len(), d.days_to_next(game.clock.tick, b.workers, game.world.size));
-                }
-                game.tick();
-            }
-            println!("day {}: the earthworks are done", game.clock.day());
-            shot(&mut game, &mut renderer, &mut frame, 40, "drain_ditches");
-            let takes = game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).map_or(0, |d| d.takes());
-            shot(&mut game, &mut renderer, &mut frame, takes / 2, "drain_half");
-            let noon = |t: u64| t + (DAY_TICKS as u64 * 3 / 2 - t % DAY_TICKS as u64) % DAY_TICKS as u64;
-            let wait = noon(game.clock.tick + takes / 2 + 200) - game.clock.tick;
-            shot(&mut game, &mut renderer, &mut frame, wait, "drain_done");
-            println!("drain mill now a {}", game.buildings[m as usize].as_ref().map_or("?", |b| b.kind().name()));
         }
         "carry" => {
             // A site marked out in a wood: its felled trees lie by it in a
