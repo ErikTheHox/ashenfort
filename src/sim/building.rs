@@ -226,8 +226,10 @@ const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 10.5, 20.5), rect(0.0, 0.0, 28.5, 1
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 // Two storeys of stone and timber, as wide as two cottages.
 /// Two cottages' plots side by side, wall to wall (since 2026-11-21, when
-/// two cottages in a row came to be joined into one; before, 45 x 24).
-const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 21.0, 9.5)];
+/// two cottages in a row came to be joined into one; before, 45 x 24): 39
+/// wide since 2026-11-23, the two cottages and the pixel between them (42
+/// before, when they stood two apart).
+const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 19.5, 9.5)];
 const FARM: [Part; 3] = FARM_LAYOUTS[0];
 /// A farm's layouts (`Pose::span`): the barn, then its silo and its shed,
 /// set where there is room for them (`Game::fit_layout`) - the silo at

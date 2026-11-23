@@ -1440,14 +1440,18 @@ pub const GRACE_DAYS: u32 = 2;
 pub const PEOPLE_PER_FARM: usize = 40;
 /// A farm that is sowing or reaping takes this many hands more than its jobs.
 pub const FARM_HELPERS: u8 = 4;
-/// Houses are founded in rows: the next plot along a row is this far on from
-/// the last house (wall to wall, two pixels apart), the row across the street
-/// this far over, door facing door. Wider homes add their extra width.
-pub const ROW_PLOT: f32 = 23.0;
+/// Houses are founded in blocks of two rows back to back (the owner,
+/// 2026-11-23): the next plot along a row is this far on from the last
+/// house (wall to wall, one pixel apart; two until 2026-11-23), the next
+/// block across the street this far over, door facing door. Wider homes add
+/// their extra width.
+pub const ROW_PLOT: f32 = 22.0;
 pub const ROW_STREET: f32 = 34.0;
-/// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
-/// cross street before the next row begins.
+/// A block's row holds at most ROW_LENGTH cottages (TOWN_ROW_LENGTH town
+/// houses); then a gap of ROW_GAP is left for a cross street before the next
+/// block begins.
 pub const ROW_LENGTH: usize = 6;
+pub const TOWN_ROW_LENGTH: usize = 3;
 /// The player's house snaps into a plot in a row when the cursor is this close to it.
 pub const SNAP_REACH: f32 = 20.0;
 pub const ROW_GAP: f32 = 24.0;

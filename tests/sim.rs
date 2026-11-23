@@ -857,8 +857,9 @@ fn a_pasture_is_never_fenced_round_a_house() {
         game.place_built(pose(Kind::House, 250.0, y, 1.0, 0.0)).unwrap();
     }
     let farm = game.place_built(pose(Kind::Farm, 350.0, 256.0, -1.0, 0.0)).unwrap();
-    // A house 32 px off the barn, inside where the pasture would reach.
-    let house = game.place_built(pose(Kind::House, 350.0, 300.0, 0.0, 1.0)).unwrap();
+    // A house 32 px off the barn, inside where the pasture would reach -
+    // facing it, its garden behind, away from the barn.
+    let house = game.place_built(pose(Kind::House, 350.0, 300.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Wood, 200);
     run(&mut game, 6 * DAY_TICKS);
     let sweep = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
