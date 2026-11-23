@@ -14,8 +14,6 @@ ballista|1.5|0|a heavy siege ballista firing, a thick rope snapping forward, dee
 bolt_hit|0.8|0|a heavy ballista bolt slamming into a huge body, deep meaty thump with a bone crack
 sword_1|0.6|0|a steel sword striking old bones, sharp bright clack
 sword_2|0.6|0|a sword blade cutting through a skeleton, crack and clatter
-spear_1|0.6|0|a spear thrust crunching into bones, short hard crunch
-spear_2|0.6|0|a lance driving into a skeleton, crack and thud
 bones_1|1.2|0|a skeleton collapsing in a heap, dry bones clattering on the ground
 bones_2|1.2|0|old bones falling apart and rattling onto earth
 giant_falls|2.5|0|a huge giant collapsing to the ground, massive body thud and low rumble

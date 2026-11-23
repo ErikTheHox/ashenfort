@@ -109,7 +109,7 @@ pub struct Camp {
 /// What a carpenter's makes, in the order its card lists them.
 pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts];
 /// What a weaponsmith's and an arrowsmith's make, in that order.
-pub const WEAPONRY: [Cargo; 4] = [Cargo::Spears, Cargo::Shields, Cargo::Swords, Cargo::Mail];
+pub const WEAPONRY: [Cargo; 3] = [Cargo::Shields, Cargo::Swords, Cargo::Mail];
 pub const FLETCHING: [Cargo; 4] = [Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
 
 /// What can be ordered at a building, in the order its card lists them
@@ -417,7 +417,6 @@ pub struct Game {
     pub bows: u32,
     /// In sheaves of ARROW_SHEAF.
     pub arrows: u32,
-    pub spears: u32,
     pub shields: u32,
     pub leather_armour: u32,
     pub mail: u32,
@@ -730,7 +729,6 @@ impl Game {
             horse_carts: 0,
             bows: 0,
             arrows: 0,
-            spears: 0,
             shields: 0,
             leather_armour: 0,
             mail: 0,
@@ -1079,7 +1077,6 @@ impl Game {
             Cargo::HorseCarts => self.horse_carts,
             Cargo::Bows => self.bows,
             Cargo::Arrows => self.arrows,
-            Cargo::Spears => self.spears,
             Cargo::Shields => self.shields,
             Cargo::LeatherArmour => self.leather_armour,
             Cargo::Mail => self.mail,
@@ -1125,7 +1122,6 @@ impl Game {
             Cargo::HorseCarts => &mut self.horse_carts,
             Cargo::Bows => &mut self.bows,
             Cargo::Arrows => &mut self.arrows,
-            Cargo::Spears => &mut self.spears,
             Cargo::Shields => &mut self.shields,
             Cargo::LeatherArmour => &mut self.leather_armour,
             Cargo::Mail => &mut self.mail,
@@ -1503,7 +1499,7 @@ impl Game {
     fn metal_for(&self, b: &building::Building, c: Cargo) -> bool {
         let has = |m: Cargo, k: u32| b.goods[m as usize] + self.stock(m) >= k;
         match c {
-            Cargo::Spears | Cargo::Arrows | Cargo::Bolts => has(Cargo::Iron, 1),
+            Cargo::Arrows | Cargo::Bolts => has(Cargo::Iron, 1),
             Cargo::Mail | Cargo::Swords => has(Cargo::Iron, 2) && has(Cargo::Coal, 1),
             _ => true,
         }
@@ -1557,7 +1553,7 @@ impl Game {
     /// next, if anything: whichever the garrisons are furthest short of - a
     /// kit for every place free in them, up to KIT_STOCK a garrison, the
     /// arrows to fill every bowman's quiver, and armour for every soldier
-    /// without (iron for spearmen, leather for bowmen) - but nothing with
+    /// without (iron for the front line, leather for bowmen) - but nothing with
     /// iron in it while there is not the iron, or the coal, for it. Weapons
     /// come before armour: on a tie a weapon before a shield, a shield before
     /// armour; and no armour at all till the stores hold ARMOUR_AFTER_WEAPONS
@@ -1573,7 +1569,7 @@ impl Game {
         // keeps ARMS_FLOOR of each of the smith's weapons - a smith with the
         // metal is never idle while there are none.
         self.arming(smith, off, self.arm_wants(smith)).or_else(|| {
-            let floor = |c: Cargo| matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Swords | Cargo::Bows);
+            let floor = |c: Cargo| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Bows);
             self.arming(smith, off, self.arm_wants(smith).into_iter().filter(|&(c, _)| floor(c)).map(|(c, _)| (c, ARMS_FLOOR)).collect())
         })
     }
@@ -1587,14 +1583,14 @@ impl Game {
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
         let rank = |c: Cargo| if armour(c) { 0 } else if c == Cargo::Shields { 1 } else { 2 };
-        let weapons: u32 = [Cargo::Spears, Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
+        let weapons: u32 = [Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
         let makers = self.built_of(Kind::Weaponsmith).count() + self.built_of(Kind::Arrowsmith).count();
         let armour_now = weapons >= ARMOUR_AFTER_WEAPONS || (!self.soldiers.is_empty() && makers > 1);
         wants
             .into_iter()
             .filter(|&(c, want)| {
                 let metal = match c {
-                    Cargo::Spears | Cargo::Arrows | Cargo::Bolts => iron > 0,
+                    Cargo::Arrows | Cargo::Bolts => iron > 0,
                     Cargo::Mail | Cargo::Swords => iron >= 2 && coal > 0,
                     _ => true,
                 };
@@ -1621,15 +1617,15 @@ impl Game {
                 // (A raider fights with bow and sword: no shield. Those who
                 // rode out with the bow alone still want theirs.)
                 let raiders = ride(war::Arm::Raider) + self.soldiers.iter().filter(|s| s.arm == war::Arm::Raider && !s.sword).count() as u32;
-                let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + raiders);
-                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + spears + swords;
-                vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords - raiders), (Cargo::Swords, swords), (Cargo::Mail, front)]
+                let swords = room(Kind::Swordsmen) + ride(war::Arm::Cavalry) + raiders;
+                let front = bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + swords;
+                vec![(Cargo::Shields, swords - raiders), (Cargo::Swords, swords), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
-                // Iron-headed arrows while there is iron the spears and
-                // swords do not want, else wooden ones.
-                let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Spears | Cargo::Swords) && self.arm_held(c) < want);
+                // Iron-headed arrows while there is iron the swords do not
+                // want, else wooden ones.
+                let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Swords) && self.arm_held(c) < want);
                 let arrows = if self.iron > 0 && !iron_kit { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;

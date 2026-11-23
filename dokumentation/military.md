@@ -1,11 +1,16 @@
 # The military (design)
 
+**No spears since 2026-11-23** (the owner: swordsmen already do for the front line, spears
+were needless). The spearmen's garrison, the spear and the weaponsmith's spear are gone;
+cavalry and the town guards carry swords. The *Phases* below are the history of how it was
+built and still speak of spearmen.
+
 The village's defence against the dead. The fortifications - walls, gates, towers - and the
 arrow supplies are **built only by the player**. The villagers raise everything else on their
 own when it is wanted:
-- a spearmen's and a bowmen's garrison from 60 people;
+- a swordsmen's and a bowmen's garrison from 60 people;
 - the weaponsmith's, the arrowsmith's and the leatherworker's once a garrison wants kit;
-- an armory and a swordsmen's garrison from 100 people.
+- an armory from 100 people.
 
 (Guard posts were dropped on 2026-11-17.)
 
@@ -15,13 +20,12 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 
 | Building | Makes or holds |
 |---|---|
-| Weaponsmith | Spears (1 iron + 1 wood), shields (2 wood), iron armour (2 iron + 1 coal); swords later (2 iron + 1 coal) |
+| Weaponsmith | Shields (2 wood), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal) |
 | Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every place in the bowmen's garrisons (`QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
 | Bowmen's garrison | Raises companies of bowmen and houses up to 60 |
-| Spearmen's garrison | Raises companies of spearmen (spear and shield) and houses up to 60 |
 | Swordsmen's garrison | Raises companies of swordsmen (sword and shield) and houses up to 60 |
 | War stable | Trains one troop of riders at a time, up to 60 of it as any garrison (since 2026-11-21; raiders were held to 10 before): raiders (a bow and a sword - since 2026-11-19 they ride out with the bow, arrows and a horse, and are issued the sword once the stable has one; till then they only shoot, refilling as horse archers do), or cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders; the troop can be changed in its panel (`TROOP`) only while it has no company and no riders. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
 | Wooden wall | An earthwork 16 px across - the bank's slope on the outer quarter, where the dead climb, a palisade fence along its top, a walkway behind, stakes on the inner face; 10 wood a section - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; a right click or Enter builds all of it, Esc drops it. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the palisade rising along it. The dead climb it at a crawl (6% of their pace) - so they rather go by a gatehouse near by, and strike that - but a town walled in with no gatehouse is still raided, over its walls. A giant clubs a section down to its trench and walks through; the builders raise it again once the dead are gone. See [walls-plan.md](walls-plan.md) |
@@ -41,16 +45,16 @@ game they are companies, the garrison being the building). A company is raised i
 building, lives there, and goes out and fights as one body. The idea of the feel is taken from
 other castle-building games; the rules are our own.
 
-- **Hiring a company:** in a garrison's own panel (click a spearmen's, bowmen's or swordsmen's
+- **Hiring a company:** in a garrison's own panel (click a bowmen's or swordsmen's
   garrison or a war stable) set the company's size with `-` and `+`, five at a click, up to what
   the garrison still has room for (it houses 60 - a war stable too, of whichever troop it
   trains), and press `HIRE`. Several companies can be raised in one garrison while it has room.
-  Each is named by its number and arm: `1ST SPEARMEN`, `2ND BOWMEN`.
+  Each is named by its number and arm: `1ST SWORDSMEN`, `2ND BOWMEN`.
 - **Recruits** are grown villagers. Each garrison with a company short of recruits enlists one
   every 120 ticks:
   - those who can be spared go first: grown villagers without work, never a hall guard; then
     those in the trades last in the work order;
-  - each recruit fetches their own kit (spear and shield, sword and shield, a bow; a raider
+  - each recruit fetches their own kit (sword and shield, a bow; a raider
     the bow) - since 2026-11-22, the owner: "Soldiers can pick up their own weapons from any
     storage, and then run to the garrison". A garrison enlists one only while every piece lies
     somewhere in the town not already claimed by a recruit on the way: in any store but another
@@ -97,12 +101,12 @@ other castle-building games; the rules are our own.
     soldiers climb the stair one after another, at half their pace, and walk along the walkway
     to their places. They stand in files 4 px apart along the walkway, centred on the clicked
     point: on the walkway behind the fence, the front line in the two rows nearest the fence, bowmen in the two behind (a
-    company of only spearmen or only bowmen stands four deep). They hold there whatever the
+    company of only swordsmen or only bowmen stands four deep). They hold there whatever the
     order: they never climb down to chase. `ATTACK` or a move elsewhere brings them
     down the nearest stair first. Refused for riders ("RIDERS CANNOT GO UP ON A WALL"), on a
     length still going up, and where no stair reaches that stretch.
     - **Out of reach:** the dead below cannot strike a soldier up on the wall. One of the dead
-      climbing the wall can: it is on the stakes then, and the spearmen up there meet it.
+      climbing the wall can: it is on the stakes then, and the swordsmen up there meet it.
     - **Further:** a bowman up on a wall shoots 1.25 times as far (112 px).
     - **Stairs** stand on the inside of every wall: one each side of a gatehouse put in as the
       wall is laid, one near each end, and more between, so none is 160 px from the next. Each
@@ -200,7 +204,7 @@ other castle-building games; the rules are our own.
       away over 6 days, each piece in its own time, and then the camp is gone.
   - **Riders** (from a war stable) go twice a soldier's pace while their horse is fed: a bale of
     hay at midnight from the stable's store - or the kitchen tent, when out. Unfed, the
-    horse goes at a walk. Horse and rider take two more blows to fell; a cavalry lance strikes
+    horse goes at a walk. Horse and rider take two more blows to fell; a cavalryman's sword strikes
     for 3, a horse archer shoots as a bowman.
   - **Raiders and horse archers keep their distance:** they never ride into the dead. They halt
     within bow shot and shoot; when the dead come within 45 px, the company falls back away from
@@ -273,28 +277,28 @@ other castle-building games; the rules are our own.
   mercenaries.
 - **Kit:**
   - A bowman: a bow and up to 60 arrows, refilled at the garrison.
-  - A spearman: a spear and a shield.
-  - Armour if any is in store: bowmen prefer leather, spearmen and swordsmen iron. Iron
+  - A swordsman or a cavalryman: a sword and a shield.
+  - Armour if any is in store: bowmen prefer leather, swordsmen and cavalry iron. Iron
     protects more than leather.
   - **Bettering it** (since 2026-11-22): every 1,800 ticks each soldier - at home, out with a
     company, or a tower's or ballista's crew - looks for better kit within 240 px of where they
     stand: in their garrison, an armory, an arrow supply or their camp's kitchen tent (never
     another garrison's store). Better is armour for one with none, iron for the leather of a
-    spearman, swordsman or lancer, a raider's missing sword, and iron-headed arrows for the
+    swordsman or cavalryman, a raider's missing sword, and iron-headed arrows for the
     wooden ones in a quiver. They walk over, change, hand in what they changed (the leather, the
     wooden arrows) at that store, and go back to their place. Those inside their garrison take
     from its store at once. Nobody goes while any of the dead are within 500 px, and one already
     on the way turns back when they come. Hired swords keep their own kit; soldiers up on a wall,
     at camp work, or at drill (till it is over) wait.
-- **In formation:** a company's front line - spearmen, swordsmen, cavalry - stands in ranks of
+- **In formation:** a company's front line - swordsmen, cavalry - stands in ranks of
   10, 5 px apart; the bowmen in rows of 8 behind it.
   - Called out, it musters before it sets out after the dead: till all are in their places, or
     30 seconds.
-  - In the field the front line of spears and shields holds; the bowmen stand behind it and
-    shoot over it. It halts with its front at spear's reach of the dead, or, all bowmen, at 63 px.
+  - In the field the front line of swords and shields holds; the bowmen stand behind it and
+    shoot over it. It halts with its front 10 px from the dead, or, all bowmen, at 63 px.
   - Front-line men take up bows for tower and wall duty (later).
 - **Town guards** (the town hall's watch, 1 per 25 people) never join the companies. They carry
-  spears. They man the towers and take up bows there.
+  swords. They man the towers and take up bows there.
 
 ## The dead
 
@@ -328,7 +332,7 @@ other castle-building games; the rules are our own.
   buildings - at 1.2 px a tick, a few pixels up (their shadows on the ground), and peck at the
   living out of doors they see within 100 px, soldiers up on the walls too: a peck every 90
   ticks kills a villager or wounds a soldier once. With no one to peck they wheel round the town
-  90 px out. Spears, swords and lances cannot reach them: only arrows and bolts bring them down
+  90 px out. Swords cannot reach them: only arrows and bolts bring them down
   (one does), and only a company with bowmen in it goes after them. They burn nothing and leave
   the trader's carts alone.
 - **Necromancers** (since 2026-11-19) walk at the back of every raid from the eighth on: one, one
@@ -341,7 +345,7 @@ other castle-building games; the rules are our own.
   Raiders on guard ride for a necromancer near the town before any other of the dead.
 - **The armoured dead** (since 2026-11-19): from the tenth raid a share of each raid's skeletons
   wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
-  them; an iron arrow bites one time in three; spears, swords, lances and bolts harm them as any
+  them; an iron arrow bites one time in three; swords and bolts harm them as any
   skeleton. They take 6 blows and walk a little slower (0.3). The answer is the front line.
 - **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: one, one more
   every third raid, up to 8. Swollen and slow (0.25 px a tick), 2 blows, they go for no one: they

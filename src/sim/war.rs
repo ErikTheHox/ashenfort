@@ -17,10 +17,9 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Arm {
     Bow,
-    Spear,
     Sword,
     /// From a war stable, mounted: light riders with a sword; cavalry with
-    /// lance and shield; horse archers.
+    /// sword and shield; horse archers.
     Raider,
     Cavalry,
     HorseArcher,
@@ -45,7 +44,6 @@ impl Arm {
     pub fn name(self) -> &'static str {
         match self {
             Arm::Bow => "BOWMEN",
-            Arm::Spear => "SPEARMEN",
             Arm::Sword => "SWORDSMEN",
             Arm::Raider => "RAIDERS",
             Arm::Cavalry => "CAVALRY",
@@ -106,7 +104,7 @@ impl Order {
 }
 
 /// A company: soldiers raised together in one garrison, who go out and
-/// fight together, formed up - the front line (spears, swords, lances) in
+/// fight together, formed up - the front line (swords, afoot and mounted) in
 /// ranks of COMPANY_RANK across the front, the bowmen in rows of eight
 /// behind. Its soldiers live in their garrisons; called out, they meet at
 /// its post and stand there round `anchor`, and move as one.
@@ -188,7 +186,7 @@ impl Company {
         self.home == NONE
     }
 
-    /// "3RD SPEARMEN", the mercenaries, or the hired swords.
+    /// "3RD SWORDSMEN", the mercenaries, or the hired swords.
     pub fn name(&self) -> String {
         if self.free() {
             return "MERCENARIES".to_string();
@@ -360,17 +358,16 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
     match arm {
         // (And a quiver of arrows, of either kind: `Game::fill_quiver`.)
         Arm::Bow | Arm::HorseArcher => &[(Cargo::Bows, 1)],
-        Arm::Sword => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
+        Arm::Sword | Arm::Cavalry => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
         // A bow to keep the dead off, a sword for the charge.
         Arm::Raider => &[(Cargo::Bows, 1), (Cargo::Swords, 1)],
-        Arm::Spear | Arm::Cavalry => &[(Cargo::Spears, 1), (Cargo::Shields, 1)],
     }
 }
 
 /// What of a store's goods would better this soldier's kit, `has` saying
 /// how many of each it has to give: armour for one with none - a bowman
 /// leather if there is any, the rest iron - and iron for the leather of a
-/// spearman, a swordsman or a lancer; a raider's sword; and iron-headed
+/// swordsman or a cavalryman; a raider's sword; and iron-headed
 /// arrows for the wooden ones in a quiver, by the sheaf.
 fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
     let mut takes = Vec::new();
@@ -402,15 +399,14 @@ pub fn stable_wants(troop: Arm, c: Cargo) -> bool {
 pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
         Kind::Archery | Kind::Tower | Kind::Ballista => Arm::Bow,
-        Kind::Swordsmen => Arm::Sword,
         Kind::WarStable => b.troop,
-        _ => Arm::Spear,
+        _ => Arm::Sword,
     }
 }
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::Tower | Kind::Ballista)
+    matches!(kind, Kind::Archery | Kind::Swordsmen | Kind::WarStable | Kind::Tower | Kind::Ballista)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -969,14 +965,14 @@ impl Game {
     /// fewer than COUNTER_SOLDIERS for each - travellers out and about in
     /// the village are hired into the garrisons with room, as its hired
     /// swords: bowmen while there are fewer than three to each man in the
-    /// front line, else spearmen or swordsmen. They bring their own weapons
+    /// front line, else swordsmen. They bring their own weapons
     /// and leather armour, and cost MERCENARY_PAY a day.
     fn hire_mercenaries(&mut self) {
         let wanted = self.skeletons.len() * COUNTER_SOLDIERS;
         while self.soldiers.len() < wanted && self.coin >= (self.daily_pay() + MERCENARY_PAY) * GUARD_FUNDED {
             let (front, bows) = self.soldiers.iter().fold((0, 0), |(f, b), m| if m.arm.front() { (f + 1, b) } else { (f, b + 1) });
             let room = |kind: Kind| (0..self.buildings.len()).find(|&g| self.buildings[g].as_ref().is_some_and(|b| b.built && b.kind() == kind && (b.residents as u32) < GARRISON_SIZE));
-            let first = if bows < front * 3 { [Kind::Archery, Kind::Barracks, Kind::Swordsmen] } else { [Kind::Barracks, Kind::Swordsmen, Kind::Archery] };
+            let first = if bows < front * 3 { [Kind::Archery, Kind::Swordsmen] } else { [Kind::Swordsmen, Kind::Archery] };
             let Some((g, _)) = first.into_iter().find_map(|k| room(k).map(|g| (g, k))) else { return };
             let Some(i) = (0..self.npcs.len()).find(|&i| {
                 let n = &self.npcs[i];
@@ -1856,7 +1852,7 @@ impl Game {
             let members: Vec<&Soldier> = self.companies[k].members.iter().map(|id| &self.soldiers[index[id]]).collect();
             // A company goes at the pace of its slowest.
             let pace = members.iter().map(|s| s.speed()).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * COMPANY_PACE;
-            let spears = members.iter().any(|s| s.arm.front());
+            let front = members.iter().any(|s| s.arm.front());
             // Mounted bowmen alone keep their distance; raiders among them
             // charge only when cornered.
             let riders = members.iter().all(|s| s.arm.mounted() && s.arm.bow());
@@ -1903,7 +1899,7 @@ impl Game {
                 self.companies[k].charging = false;
             }
             let charging = self.companies[k].charging;
-            let hold = if spears || charging { SPEAR_REACH + 3.0 } else { BOW_RANGE * 0.7 };
+            let hold = if front || charging { FRONT_HOLD } else { BOW_RANGE * 0.7 };
             self.companies[k].facing = (dx / d, dy / d);
             if holding {
             } else if riders && d < KEEP_OFF {
@@ -1921,7 +1917,7 @@ impl Game {
                     self.advance(k, back, pace);
                 } else if raiders {
                     self.companies[k].charging = true;
-                    if d > SPEAR_REACH + 3.0 {
+                    if d > FRONT_HOLD {
                         self.advance(k, target, pace);
                     }
                 }
@@ -2232,7 +2228,7 @@ impl Game {
     }
 
     /// A soldier out with their company: to their place, and at the dead
-    /// within reach - a spearman striking, a bowman shooting; a bowman with
+    /// within reach - a swordsman striking, a bowman shooting; a bowman with
     /// an empty quiver goes for arrows to the nearest store that has them.
     /// With their company gone in (or none), home.
     fn fight(&mut self, s: &mut Soldier) {
@@ -2302,8 +2298,7 @@ impl Game {
         // shoots.
         let sword = s.arm == Arm::Raider && s.sword && company.charging;
         let reach = match s.arm {
-            Arm::Spear | Arm::Cavalry => SPEAR_REACH,
-            Arm::Sword => SWORD_REACH,
+            Arm::Sword | Arm::Cavalry => SWORD_REACH,
             Arm::Raider if sword => SWORD_REACH,
             Arm::Bow | Arm::HorseArcher | Arm::Raider if self.up_tower(s.x, s.y) => BOW_RANGE * TOWER_REACH,
             Arm::Bow | Arm::HorseArcher | Arm::Raider if on_wall => BOW_RANGE * WALL_REACH,
@@ -2318,12 +2313,6 @@ impl Game {
             return;
         }
         match s.arm {
-            Arm::Spear => {
-                let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(SPEAR_HIT);
-                self.hear(Noise::Spear, tx, ty);
-                (s.cool, s.fought) = (THRUST_TICKS, 0);
-            }
             Arm::Sword => {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(SWORD_HIT);
@@ -2339,8 +2328,8 @@ impl Game {
             Arm::Cavalry => {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(CHARGE_HIT);
-                self.hear(Noise::Spear, tx, ty);
-                (s.cool, s.fought) = (THRUST_TICKS, 0);
+                self.hear(Noise::Sword, tx, ty);
+                (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Bow | Arm::HorseArcher | Arm::Raider if s.arrows > 0 => {
                 let aim = self.lead(k, (s.x, s.y), ARROW_SPEED);

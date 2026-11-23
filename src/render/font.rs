@@ -158,7 +158,7 @@ mod tests {
     fn sentence_case_keeps_keys_and_figures() {
         assert_eq!(shown("PEOPLE 41"), "People 41");
         assert_eq!(shown("WAR - CLICK FOR THE WAR PANEL"), "War - click for the war panel");
-        assert_eq!(shown("F8 SPEARMEN"), "F8 Spearmen");
+        assert_eq!(shown("F8 SWORDSMEN"), "F8 Swordsmen");
         assert_eq!(shown("MAP: DEFAULT (M)"), "Map: Default (M)");
         assert_eq!(shown("Y1 SPRING 5  12:00"), "Y1 Spring 5  12:00");
         assert_eq!(shown("II"), "II");

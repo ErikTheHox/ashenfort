@@ -2882,6 +2882,15 @@ circle is fine, 1600 ok, phase 1 and 2
 2026-11-23 08:24 UTC
 You will implement everything for this feature. tents are excempt from the ring, farm still gets its house. yes this is sounds good. start implement
 
+2026-11-23 08:40 UTC
+THat is good, now lets rework military slightly, we want to drop spears. we already have swordsmen, so this is just unnesasary complextion. drop spear production also from the smithy and that garison building. Also drop the wooden wall from the game, we are only gonna do stone wals, to keep it simpler again.
+
+2026-11-23 09:18 UTC
+Answered:
+  Cavalry: Sword + shield (Recommended)
+  Sword cost: Keep 2 iron + 1 coal (Recommended)
+  Stone walls: As they are (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
