@@ -18,9 +18,50 @@ use crate::sim::npc::{recipe, Cargo};
 use crate::sim::war::Order;
 use crate::sim::{Command, Game, Setup};
 
-/// The town screen: its width for clicks, and the line its work order starts on.
+/// The town screen: its width for clicks, and the line that opens the work
+/// order's panel.
 const PEOPLE_W: i32 = 150;
-const ORDER_LINE: i32 = 5;
+const ORDER_LINE: i32 = 4;
+/// The work order's panel (the owner, 2026-11-21: a panel of its own, up
+/// and down arrows): the lines above the trades, the side of an arrow
+/// button, the space between its columns, and its heading.
+const ORDER_TOP: i32 = 1;
+const ARROW_B: i32 = 7;
+const ORDER_GAP: i32 = 12;
+const ORDER_HEAD: &str = "WORK ORDER - FILLED FROM THE TOP";
+
+/// The work order's panel: its box, how many trades to a column, and a
+/// column's width (`Session::orders_panel`).
+struct OrdersBox {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    per: i32,
+    col_w: i32,
+}
+
+impl OrdersBox {
+    /// Where the `i`th trade's line starts.
+    fn at(&self, i: i32) -> (i32, i32) {
+        let (col, row) = (i / self.per, i % self.per);
+        (self.x + PANEL_PAD + col * (self.col_w + ORDER_GAP), self.y + PANEL_PAD + (ORDER_TOP + row) * LINE)
+    }
+
+    /// The `i`th trade's up and down arrow, top left.
+    fn arrows(&self, i: i32) -> [(i32, i32); 2] {
+        let (tx, ty) = self.at(i);
+        let right = tx + self.col_w;
+        [(right - 2 * ARROW_B - 2, ty - 2), (right - ARROW_B, ty - 2)]
+    }
+}
+
+/// An arrow on the work order's panel: a trade to move up, or down.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OrderAct {
+    Up(Kind),
+    Down(Kind),
+}
 /// The town screen's line that opens the war panel.
 const WAR_LINE: i32 = 3;
 /// A store's panel: how many goods to a column, a column's width, and the
@@ -267,6 +308,8 @@ enum Panel {
     /// The town hall's card, and the town plan.
     Hall,
     Plan,
+    /// The work order.
+    Orders,
 }
 
 /// What a panel's X closes (`Session::close_x`).
@@ -279,6 +322,7 @@ enum Close {
     Trade,
     War,
     Town,
+    Orders,
     Stats,
     Help,
     Watched,
@@ -563,7 +607,7 @@ const HELP: [&str; 18] = [
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM",
-    "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
+    "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
     "BOTTOM ROW                   BUILD MENU BY CATEGORY - EACH BUILDING'S KEY BESIDE IT",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
@@ -780,6 +824,10 @@ pub struct Session {
     /// Where the town screen and the war panel were dragged to (None: where
     /// they open), and the one being dragged with where it was taken hold of.
     town_at: Option<(i32, i32)>,
+    orders_at: Option<(i32, i32)>,
+    /// The work order's panel is open (from the town screen's line, or the
+    /// available workers on the top bar).
+    pub orders: bool,
     war_at: Option<(i32, i32)>,
     moving: Option<(Panel, i32, i32)>,
     /// Where the town hall's card and the town plan were dragged to.
@@ -958,6 +1006,8 @@ impl Session {
             mouse: (0, 0),
             mods: (false, false),
             town_at: None,
+            orders_at: None,
+            orders: false,
             war_at: None,
             hall_at: None,
             plan_at: None,
@@ -1010,6 +1060,7 @@ impl Session {
             Close::Trade => self.trading = false,
             Close::War => self.war = false,
             Close::Town => self.people = false,
+            Close::Orders => self.orders = false,
             Close::Stats => self.stats = false,
             Close::Help => self.help = false,
             Close::Watched => (self.watched, self.linked) = (None, None),
@@ -1147,6 +1198,7 @@ impl Session {
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None && self.trading => self.trading = false,
+                Key::Cancel if self.tool == Tool::None && self.orders && self.game.hall.is_some() => self.orders = false,
                 Key::Cancel if self.tool == Tool::None && self.people && self.game.hall.is_some() => self.people = false,
                 Key::Cancel if self.tool == Tool::None && self.menu.is_some() => self.menu = None,
                 Key::Cancel if self.draft.is_some() => self.draft = None,
@@ -1200,15 +1252,20 @@ impl Session {
             let at = Some((input.mx - ox, input.my - oy));
             match panel {
                 Panel::Town => self.town_at = at,
+                Panel::Orders => self.orders_at = at,
                 Panel::War => self.war_at = at,
                 Panel::Hall => self.hall_at = at,
                 Panel::Plan => self.plan_at = at,
             }
         }
+        // The work order's panel: an arrow under the mouse, if any.
+        let orders = self.orders_panel(fw as i32, fh as i32);
+        let on_orders = orders.as_ref().is_some_and(|b| (b.x..b.x + b.w).contains(&input.mx) && (b.y..b.y + b.h).contains(&input.my));
+        let order_hit = self.order_hit(fw as i32, fh as i32, input.mx, input.my);
+        // (The town screen under it is not clicked through it.)
         let town = self.town_panel(fw as i32, fh as i32);
-        let on_people = town.as_ref().is_some_and(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let on_people = !on_orders && town.as_ref().is_some_and(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let town_row = town.as_ref().map_or(-1, |&(_, y, ..)| (input.my - y - PANEL_PAD).div_euclid(LINE));
-        let order_row = town_row - ORDER_LINE;
         // A store's panel: a click on a good's line moves it on to the next setting.
         if self.pinned.is_some() && self.pinned_card(fw as i32, fh as i32).is_none() {
             self.pinned = None;
@@ -1334,7 +1391,7 @@ impl Session {
         // (The status overlay's strip of counts, under the top bar.)
         let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
         let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
-        let over_ui = on_welcome || hover.is_some() || input.my < TOP_BAR || on_counts || on_people || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let over_ui = on_welcome || hover.is_some() || input.my < TOP_BAR || on_counts || on_people || on_orders || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -1348,7 +1405,8 @@ impl Session {
             } else if self.top_gold.get() {
                 self.trading = !self.trading;
             } else if self.top_workers.get() {
-                self.people = !self.people;
+                // (The work order: the owner, 2026-11-21.)
+                self.orders = !self.orders;
             } else if self.top_trader.get() {
                 // The trader: its camp, or where its first cart is.
                 if let Some(c) = self.game.caravan.as_ref() {
@@ -1366,14 +1424,23 @@ impl Session {
             if let Some(act) = army_hit {
                 self.army_act(act);
             }
-            let order_hit = on_people && order_row >= 0 && (order_row as usize) < self.game.order.len();
             if on_people && town_row == WAR_LINE {
                 (self.war, self.pinned) = (!self.war, None);
+            }
+            if on_people && town_row == ORDER_LINE {
+                self.orders = !self.orders;
+            }
+            match order_hit {
+                Some(OrderAct::Up(kind)) => _ = self.game.apply(Command::Promote(kind)),
+                Some(OrderAct::Down(kind)) => _ = self.game.apply(Command::Demote(kind)),
+                None => {}
             }
             // Anywhere on a panel that is not to be clicked takes hold of it.
             if let (true, None, Some((x, y, ..))) = (on_war, war_hit, war) {
                 self.moving = Some((Panel::War, input.mx - x, input.my - y));
-            } else if let (true, false, Some((x, y, ..))) = (on_people && town_row != WAR_LINE, order_hit, town.as_ref()) {
+            } else if let (true, None, Some(b)) = (on_orders, order_hit, orders.as_ref()) {
+                self.moving = Some((Panel::Orders, input.mx - b.x, input.my - b.y));
+            } else if let (true, Some((x, y, ..))) = (on_people && town_row != WAR_LINE && town_row != ORDER_LINE, town.as_ref()) {
                 self.moving = Some((Panel::Town, input.mx - x, input.my - y));
             } else if let Some(p) = army_panels.iter().find(|p| p.close == Some(Close::Plan) && p.contains(input.mx, input.my)).filter(|_| army_hit.is_none()) {
                 self.moving = Some((Panel::Plan, input.mx - p.x, input.my - p.y));
@@ -1402,9 +1469,6 @@ impl Session {
                 if let Err(why) = self.game.apply(Command::Flow(store, cargo, next)) {
                     self.say(why);
                 }
-            }
-            if let Some(&kind) = self.game.order.get(order_row as usize).filter(|_| on_people && order_row >= 0) {
-                let _ = self.game.apply(Command::Promote(kind));
             }
             match hover.map(|(r, i)| rows[r][i].1) {
                 // A building picked from the list: in hand, and the list
@@ -2637,8 +2701,8 @@ impl Session {
         }
     }
 
-    /// The town screen's rows: who does what, the work order, and how the
-    /// year looks.
+    /// The town screen's rows: who does what, the line that opens the work
+    /// order, and how the year looks.
     fn town_rows(&self) -> Vec<(String, [u8; 3], String, [u8; 3])> {
         let g = &self.game;
         let c = g.census();
@@ -2657,19 +2721,14 @@ impl Session {
         // Fuel in logs' worth, and what the houses burn through a winter.
         let fuel = g.wood + g.coal * COAL_HEAT;
         let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3];
-        // (The war line and the work order are clicked by their place: WAR_LINE, ORDER_LINE.)
+        // (The war line and the work order's line are clicked by their place: WAR_LINE, ORDER_LINE.)
         let mut rows = vec![
             row("PEOPLE", INK, g.villagers().to_string(), INK),
             row(&format!("TRAVELLERS ({} STAYED)", g.stayed), DIM, g.guests().to_string(), DIM),
             row("CHILDREN", INK, c.children.to_string(), INK),
             head("WAR - CLICK FOR THE WAR PANEL", WARN),
-            head("WORK ORDER - CLICK TO MOVE UP", DIM),
+            head(if self.orders { "WORK ORDER - CLICK TO HIDE" } else { "WORK ORDER - CLICK TO OPEN" }, DIM),
         ];
-        // The trades in the order they are filled: hands at work of the places there are.
-        rows.extend(g.order.iter().enumerate().map(|(i, &k)| {
-            let (at, places) = (job(k), c.places[k as usize]);
-            row(&format!(" {}. {}", i + 1, k.name()), INK, format!("{at}/{places}"), if places == 0 { DIM } else if at < places { WARN } else { GOOD })
-        }));
         let (food, food_c) = change(eaten[0], eaten[1]);
         let (logs, logs_c) = change(wood[0], wood[1]);
         let (people, people_c) = change(came, died);
@@ -2860,6 +2919,103 @@ impl Session {
         art::panel_box(frame, x, y, w, h);
         draw_table(frame, x + PANEL_PAD, y + PANEL_PAD, x + w - PANEL_PAD - 14, &rows);
         self.close_x(frame, x, y, w, Close::Town);
+    }
+
+    /// The work order's trades in the order their places are filled, each
+    /// with its hands at work of the places there are and their colour.
+    fn order_rows(&self) -> Vec<(String, String, [u8; 3])> {
+        let g = &self.game;
+        let c = g.census();
+        g.order
+            .iter()
+            .enumerate()
+            .map(|(i, &k)| {
+                let (at, places) = (c.by_job[k as usize], c.places[k as usize]);
+                (format!("{}. {}", i + 1, k.name()), format!("{at}/{places}"), if places == 0 { DIM } else if at < places { WARN } else { GOOD })
+            })
+            .collect()
+    }
+
+    /// Where the work order's panel is, if it is open: beside the town
+    /// screen where there is room for both, else over it, where the town
+    /// screen opens - or where it was dragged to. Its trades stand in as
+    /// many columns as it takes to stay above the build menu.
+    fn orders_panel(&self, fw: i32, fh: i32) -> Option<OrdersBox> {
+        if !self.orders || self.game.hall.is_none() {
+            return None;
+        }
+        let rows = self.order_rows();
+        let n = rows.len().max(1) as i32;
+        let col_w = rows.iter().map(|(l, v, _)| text_width(l) + 3 * CHAR_W + text_width(v)).max().unwrap_or(0) + 2 * (ARROW_B + 2) + 2;
+        // Lines that fit between the top bar and the build menu's tabs, less the heading.
+        let bottom = Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4;
+        let fit = ((bottom - TOP_BAR - 2 * PANEL_PAD) / LINE - ORDER_TOP).max(1);
+        let cols = (n + fit - 1) / fit;
+        let per = (n + cols - 1) / cols;
+        // (Room at the right of the heading for the X.)
+        let w = (cols * col_w + (cols - 1) * ORDER_GAP).max(text_width(ORDER_HEAD) + 14) + 2 * PANEL_PAD;
+        let h = (per + ORDER_TOP) * LINE + 2 * PANEL_PAD - 3;
+        let home = (beside_side_buttons(), TOP_BAR + 2);
+        let beside = self.town_panel(fw, fh).map_or(home, |(tx, ty, tw, ..)| if tx + tw + 2 + w <= fw { (tx + tw + 2, ty) } else { (tx, ty) });
+        let (x, y) = on_screen(self.orders_at.unwrap_or(beside), w, h, fw, fh);
+        Some(OrdersBox { x, y, w, h, per, col_w })
+    }
+
+    /// Each trade's up and down arrow on the work order's panel, top left,
+    /// while it is open (for tests).
+    pub fn work_order_arrows(&self, fw: i32, fh: i32) -> Vec<[(i32, i32); 2]> {
+        self.orders_panel(fw, fh).map_or(Vec::new(), |b| (0..self.game.order.len() as i32).map(|i| b.arrows(i)).collect())
+    }
+
+    /// The arrow under the mouse on the work order's panel, if any (the top
+    /// trade has no up arrow, the bottom one no down arrow).
+    fn order_hit(&self, fw: i32, fh: i32, mx: i32, my: i32) -> Option<OrderAct> {
+        let b = self.orders_panel(fw, fh)?;
+        let order = &self.game.order;
+        order.iter().enumerate().find_map(|(i, &k)| {
+            let [up, down] = b.arrows(i as i32);
+            let on = |(ax, ay): (i32, i32)| (ax..ax + ARROW_B).contains(&mx) && (ay..ay + ARROW_B).contains(&my);
+            if i > 0 && on(up) {
+                Some(OrderAct::Up(k))
+            } else if i + 1 < order.len() && on(down) {
+                Some(OrderAct::Down(k))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// The work order's panel: each trade on a banded line with its hands
+    /// at work of its places, and its up and down arrows at the right, lit
+    /// under the mouse.
+    fn draw_orders(&self, frame: &mut Frame) {
+        let (fw, fh) = (frame.w as i32, frame.h as i32);
+        let Some(b) = self.orders_panel(fw, fh) else { return };
+        art::panel_box(frame, b.x, b.y, b.w, b.h);
+        text(frame, b.x + PANEL_PAD, b.y + PANEL_PAD, ORDER_HEAD, DIM);
+        self.close_x(frame, b.x, b.y, b.w, Close::Orders);
+        let over = self.order_hit(fw, fh, self.mouse.0, self.mouse.1);
+        let n = self.game.order.len();
+        for (i, ((label, value, colour), &k)) in self.order_rows().into_iter().zip(&self.game.order).enumerate() {
+            let (tx, ty) = b.at(i as i32);
+            let right = tx + b.col_w - 2 * (ARROW_B + 2) - 2;
+            if i as i32 % b.per % 2 == 0 {
+                frame.rect_blend(tx - 2, ty - 2, b.col_w + 4, LINE, [120, 92, 62], 40);
+            }
+            text(frame, tx, ty, &label, INK);
+            text(frame, right - text_width(&value), ty, &value, colour);
+            let [up, down] = b.arrows(i as i32);
+            for ((ax, ay), shown, act, picture) in [(up, i > 0, OrderAct::Up(k), &art::ARROW_UP), (down, i + 1 < n, OrderAct::Down(k), &art::ARROW_DOWN)] {
+                if !shown {
+                    continue;
+                }
+                let lit = over == Some(act);
+                if lit {
+                    frame.rect_blend(ax, ay, ARROW_B, ARROW_B, art::pal::EDGE, 160);
+                }
+                art::glyph(frame, picture, ax + 1, ay + 2, if lit { art::pal::TRIM_LIGHT } else { INK });
+            }
+        }
     }
 
     /// The war panel's rows: each a label, its figure, a colour, and the
@@ -3658,6 +3814,7 @@ impl Session {
         if self.people && g.hall.is_some() {
             self.draw_people(frame);
         }
+        self.draw_orders(frame);
 
         // Build menu: the categories on a panel across the bottom; the open
         // one's buildings in a list rising from its tab, each with its

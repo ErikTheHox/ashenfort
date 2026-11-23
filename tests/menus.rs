@@ -189,8 +189,8 @@ fn the_town_hall_button_opens_the_town_plan() {
     assert!(s.pinned.is_none() && s.army_button(w as i32, h as i32, "PEACE").is_none(), "closed again");
 }
 
-/// The available workers in the top bar, clicked, open the town screen with
-/// its work order (owner, 2026-11-21); clicked again, close it.
+/// The available workers in the top bar, clicked, open the
+/// work order's panel (owner, 2026-11-21); clicked again, close it.
 #[test]
 fn the_available_workers_open_the_work_order() {
     let mut game = Game::with_world(World::blank(512), 3);
@@ -205,15 +205,52 @@ fn the_available_workers_open_the_work_order() {
     for mx in (4..200).step_by(2) {
         s.frame(&Input { mx, my, ..Default::default() }, 0.0, &mut world, &mut ui);
         s.frame(&Input { mx, my, left_pressed: true, ..Default::default() }, 0.0, &mut world, &mut ui);
-        if s.people {
+        if s.orders {
             found = Some(mx);
             break;
         }
     }
-    let mx = found.expect("a click on the workers opens the town screen");
+    let mx = found.expect("a click on the workers opens the work order");
+    assert!(!s.work_order_arrows(w as i32, h as i32).is_empty(), "its panel, with the trades' arrows");
     s.frame(&Input { mx, my, ..Default::default() }, 0.0, &mut world, &mut ui);
     s.frame(&Input { mx, my, left_pressed: true, ..Default::default() }, 0.0, &mut world, &mut ui);
-    assert!(!s.people, "closed again");
+    assert!(!s.orders, "closed again");
+}
+
+/// The work order is a panel of its own (the owner, 2026-11-21), opened
+/// from the town screen's line: each trade's down arrow moves it a place
+/// down, its up arrow a place up; the top trade has no up arrow. Its X
+/// closes it; the town screen's line opens it again.
+#[test]
+fn the_work_order_moves_by_its_arrows() {
+    use final_defense::sim::building::Pose;
+    let mut g = Game::with_world(World::blank(1024), 1);
+    g.autonomy = false;
+    g.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+    let mut s = Session::with_game(g, Camera { x: 600.0, y: 600.0, zoom: 1 });
+    let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    let (fw, fh) = (480, 270);
+    let mut click = |s: &mut Session, (x, y): (i32, i32)| {
+        for (pressed, down) in [(false, false), (true, true), (false, false)] {
+            s.frame(&Input { mx: x + 3, my: y + 3, left_pressed: pressed, left_down: down, ..Default::default() }, 0.05, &mut world, &mut ui);
+        }
+    };
+    assert!(s.work_order_arrows(fw, fh).is_empty(), "closed at first");
+    s.orders = true;
+    let first = s.game.order[..2].to_vec();
+    let arrows = s.work_order_arrows(fw, fh);
+    assert_eq!(arrows.len(), s.game.order.len(), "an arrow pair a trade");
+    assert!(arrows.iter().flatten().all(|&(x, y)| x >= 0 && y >= 0 && x + 7 <= fw && y + 7 <= fh - 30), "every arrow on the screen, above the build menu: {arrows:?}");
+    click(&mut s, arrows[0][0]);
+    assert_eq!(s.game.order[..2], first[..], "the top trade has no up arrow");
+    click(&mut s, arrows[0][1]);
+    assert_eq!(s.game.order[..2], [first[1], first[0]], "down a place");
+    click(&mut s, arrows[1][0]);
+    assert_eq!(s.game.order[..2], first[..], "and up again");
+    // Its X closes it (the newest of the X's drawn).
+    let (x, y, bw, bh) = *s.close_spots().last().expect("its X");
+    click(&mut s, (x + bw / 2 - 3, y + bh / 2 - 3));
+    assert!(!s.orders, "closed by its X");
 }
 
 /// Every panel has an X at its top right (the owner, 2026-11-22): the town

@@ -100,7 +100,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | The minimap, in the bottom-right corner | The whole map (94 UI pixels square since 2026-11-20, 30% larger; the build tabs centre left of it), drawn again every 40 ticks: water, forest, fields, worn roads, rock, grass; over them the buildings in a roof red, never full (since 2026-11-21: each pixel of the minimap under a building tinted by how much of it is built over, looked at every 4 world pixels - a lone house a faint dot, the town's streets a pattern; `MINIMAP_ROOF`, `MINIMAP_BUILT`); the town hall as a small gold ring (a house over the town's middle before 2026-11-21), the screen's view as a pale box; click it to look there |
 | The gear, top right | The game menu (as `Esc`) |
 | A notice under the top bar | When the dead set out ("THE DEAD HAVE COME - FROM THE NORTH-EAST") and when a trader camps: in the middle of the screen, as wide as a top-bar plaque and three times as tall, kept till dismissed. Its `X` - a small wood button halfway down its right side, clear of the frame's corners (since 2026-11-21; a bare cross over the top right corner before) - dismisses it; a click elsewhere on it takes the camera there. At most four show |
-| Click the available workers in the top bar | The town screen with its work order, or closes it (since 2026-11-21) |
+| Click the available workers in the top bar | The work order's panel, or closes it (since 2026-11-21; its own panel since 2026-11-23) |
 | Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+` (any seed first in Buy, in gold, ruled off); under them what the deal comes to and ACCEPT / CLEAR / SEND THE TRADER OFF (it leaves now by day, at first light by night; grey while a deal is under way). `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
@@ -119,7 +119,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `0` | Mark a carpenter's |
 | `F3` | Mark a hauler (the logistics center until 2026-11-20) |
 | `G` `Z` | Mark a warehouse, bridge |
-| Click a trade on the town screen | Move it up the work order |
+| Click WORK ORDER on the town screen | Opens the work order's panel; an up or down arrow on a trade's line moves it a place |
 | `X` or `Delete` | Remove a building or site (`Delete` since 2026-11-20) |
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
@@ -409,7 +409,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 172. The town hall's button at the top of the left-hand buttons opens the hall's card and the town plan beside the buttons; a second click closes them (`tests/menus.rs`).
 173. A villager who has not eaten for days starves wherever they are, the stores full: one cut off from food since five days back dies, the others live.
 174. A workplace put first: its PRIORITY on, a mine the plan wants nobody at (stone in store) takes all its places from the farm above it in the work order; switched off, the farm takes them back. The coal and iron mines come before the foresters in the default work order (`a_workplace_put_first_is_filled_first_and_full`).
-175. The available workers in the top bar, clicked, open the town screen with its work order; clicked again, close it (`tests/menus.rs`).
+175. The available workers in the top bar, clicked, open the work order's panel; clicked again, close it (`tests/menus.rs`).
 176. A mine's card ring tells the truth: with one miner it comes round to full just as a batch of five comes up (nothing between batches; two batches in two days), and starts again; a charcoal kiln's stands at a quarter a day into its four-day burn.
 177. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
 178. Thunder follows a storm's flashes, and a ground strike is heard once, as the strike's crack (`thunder_follows_lightning`).
@@ -455,6 +455,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 218. A bakery keeps a day's flour (108); a baker fetches more than a load at once with the bakery's own hand cart, never above the day's worth, and the cart stays the bakery's (`a_bakery_fetches_a_days_flour_with_its_own_cart`).
 219. With every store full of swords, a weaponsmith's 15 wait on its shelf for a day: none carried off, none lost (`made_goods_wait_on_the_shelf_while_no_store_has_room`).
 220. On a walled map the dead come by its ways in: in the valley every raid rises at the east edge; through the passes the first two by the eastmost way, the next two by the second, and every one within 500 px of a way in.
+221. The work order's panel: an arrow pair a trade, all on the screen above the build menu; the top trade has no up arrow; a down arrow moves a trade down a place, an up arrow up again; its X closes it (`tests/menus.rs`).
 
 ## Measured performance
 
