@@ -2669,6 +2669,16 @@ continue with phase 2
 2026-11-23 11:50 UTC
 continue with phase 3
 
+2026-11-23 12:33 UTC
+Now add a main menu to the right most, i think of the food, resource menu in the top. Here we want to th absolut right add arrows, as this is gonna be a key statistics for how close to death we are as a town.
+
+Answered:
+  Placement: End of resources plaque
+  Figure: Arrows + quivers each (Recommended)
+
+2026-11-23 12:35 UTC
+Bolts can also be displayed in the hover card
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC

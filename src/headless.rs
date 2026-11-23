@@ -2486,6 +2486,31 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(mx) = food {
         snap(&mut session, Input { mx, my: 8, ..Default::default() }, "top_food");
     }
+    // The arrows, at the end of the goods: a bowmen's garrison with bowmen
+    // in it, arrows in store and in their quivers, a ballista's bolts.
+    {
+        let g = &mut session.game;
+        // (Wherever there is room for it about the village.)
+        let spots = (0..64).map(|k| (c + ((k % 8) as f32 - 3.5) * 60.0 + 0.5, c + ((k / 8) as f32 - 3.5) * 60.0 + 0.5));
+        let range = spots.clone().find_map(|(x, y)| g.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x, y, dx: 0.0, dy: -1.0 }).ok());
+        let _ = spots.rev().find_map(|(x, y)| g.place_built(Pose { mirror: false, span: 0, kind: Kind::Ballista, x, y, dx: 0.0, dy: 1.0 }).ok());
+        if let Some(r) = range {
+            g.put(r, Cargo::Arrows, 20);
+            g.put(r, Cargo::WoodArrows, 30);
+            g.put(r, Cargo::Bows, 12);
+            let _ = g.apply(crate::sim::Command::Hire(r, 10));
+        }
+        if let Some(b) = g.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Ballista)) {
+            g.put(b as u16, Cargo::Bolts, 9);
+        }
+        for _ in 0..DAY_TICKS {
+            session.game.tick();
+        }
+    }
+    session.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, &mut probe, &mut probe_ui);
+    if let Some(ax) = session.top_arrows_x.get() {
+        snap(&mut session, Input { mx: ax + 4, my: 8, ..Default::default() }, "top_arrows");
+    }
     // The town plan under the hall's pinned card, even and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");
