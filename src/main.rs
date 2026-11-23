@@ -5,7 +5,8 @@ mod app;
 mod audio;
 
 use final_defense::config::WORLD_SIZE;
-use final_defense::world::MapKind;
+use final_defense::sim::Setup;
+use final_defense::world::{Layout, MapKind};
 use final_defense::headless;
 
 fn main() {
@@ -14,7 +15,7 @@ fn main() {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
 
     if flag("--help") {
-        println!("final-defense [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains]   (no --seed: a new map every game)");
+        println!("final-defense [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains] [--layout valley|passes|open]   (no --seed: a new map every game)");
         println!("final-defense --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
@@ -38,6 +39,14 @@ fn main() {
         eprintln!("--size must be a multiple of 64 between 256 and 16384");
         std::process::exit(2);
     }
+    // How the mountains stand: open land unless asked for.
+    let layout = match value("--layout") {
+        None => Layout::Open,
+        Some(key) => Layout::named(&key).unwrap_or_else(|| {
+            eprintln!("--layout must be valley, passes or open");
+            std::process::exit(2);
+        }),
+    };
     if flag("--headless") {
         headless::run(&headless::Args {
             scenario: value("--scenario").unwrap_or_else(|| "map".into()),
@@ -45,8 +54,9 @@ fn main() {
             ticks: value("--ticks").and_then(|v| v.parse().ok()).unwrap_or(0),
             out: value("--out").unwrap_or_else(|| "shots".into()),
             size,
+            layout,
         });
         return;
     }
-    app::run(size, seed, value("--selftest"));
+    app::run(Setup { layout, size, seed }, value("--selftest"));
 }

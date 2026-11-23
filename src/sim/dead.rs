@@ -290,10 +290,18 @@ impl Game {
 
     /// The way raid `wave` comes from (east is 0, south a quarter turn), and
     /// how far either side of it: east for the first RAIDS_EAST, then south
-    /// or north until RAIDS_SIDES, then any side.
+    /// or north until RAIDS_SIDES, then any side. On a walled map they come
+    /// by its ways in (`World::raid_ways`): the eastmost for the first
+    /// RAIDS_EAST, the next until RAIDS_SIDES, then any of them.
     pub(super) fn raid_bearing(&self, wave: u32) -> (f32, f32) {
         use std::f32::consts::{FRAC_PI_2, TAU};
         let pick = hash01(self.world.seed, wave, 0xDEAD);
+        let ways = &self.world.raid_ways;
+        if !ways.is_empty() {
+            let k = if wave < RAIDS_EAST { 0 } else if wave < RAIDS_SIDES { 1 } else { (pick * ways.len() as f32) as usize };
+            let ((x, y), (cx, cy)) = (ways[k % ways.len()], self.centre());
+            return ((y - cy).atan2(x - cx), 0.35);
+        }
         if wave < RAIDS_EAST {
             (0.0, 0.35)
         } else if wave < RAIDS_SIDES {

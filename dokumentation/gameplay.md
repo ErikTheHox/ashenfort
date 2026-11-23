@@ -46,6 +46,23 @@ town will be. Each kind of ground behaves differently.
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
+### Map layouts
+
+Since 2026-11-23 a map is made in one of three layouts: how the mountains stand round it, and so
+where the old roads and the dead come in (`--layout valley|passes|open`; the new game's MAP).
+
+| Layout | Mountains | Old roads | The dead |
+|---|---|---|---|
+| Valley (the easiest) | A range along the whole north side and one along the south, each 11-19% of the map's side deep, with spurs and bays | One, from the west | From the east, every raid |
+| Passes | Ranges along all four sides with three or four ways in: one side open for most of its length, and two or three passes through the others, each 16-26% of the side wide (half again as broad where there are only two). The ranges close 50-70% of the map's edge | One by every way in | By the ways in: the eastmost for the first two raids, the next one for two more, then any of them |
+| Open land (the hardest) | Ranges anywhere (*Mountains* below): the map as it was before | One from every side (three by the sea) | From the east, then the south or the north, then any side |
+
+Inside its walls a valley or passes map is the kind its seed picks (below), but without a sea:
+a fjord coast there has its ranges, rivers and lakes and no coast. Its water runs out by the
+ways in. The walls' depth and the ways' widths are shares of the map's side, so a small map and
+a large one are laid out alike. No range or lake lies on the line from a way in to the middle of
+the map, so every way in can be walked.
+
 ### Kinds of map
 
 Since 2026-11-18 there are four kinds of map, made the same way with other settings. The seed

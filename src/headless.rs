@@ -18,6 +18,7 @@ pub struct Args {
     pub ticks: u64,
     pub out: String,
     pub size: usize,
+    pub layout: crate::world::Layout,
 }
 
 /// Writes the frame as a PNG, each pixel enlarged `scale` times.
@@ -89,13 +90,14 @@ pub fn shot(game: &Game, renderer: &mut Renderer, x: f32, y: f32, zoom: i32, nam
 
 pub fn run(args: &Args) {
     let t0 = Instant::now();
-    let mut game = Game::new(args.size, args.seed);
+    let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed });
     println!("world {}x{} generated in {:.0} ms", args.size, args.size, t0.elapsed().as_secs_f64() * 1000.0);
     let mut renderer = Renderer::new();
     let c = args.size as f32 / 2.0;
     match args.scenario.as_str() {
         "map" => {
             atlas(&game.world, &Path::new(&args.out).join("map_atlas.png"));
+            println!("layout: {}, {} old roads, {} ways in for the dead", game.world.layout.name(), game.world.roads(), game.world.raid_ways.len());
             // The stoniest spot, close up: a field of loose stones.
             let per_row = game.world.size / CHUNK;
             if let Some((k, _)) = game.world.chunk_stones.iter().enumerate().max_by_key(|&(_, &n)| n) {

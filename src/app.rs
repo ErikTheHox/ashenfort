@@ -12,6 +12,7 @@ use final_defense::headless::build_village;
 use final_defense::render::Frame;
 use final_defense::save::{self, Header, Slot};
 use final_defense::settings::{Action, Settings};
+use final_defense::sim::Setup;
 use final_defense::ui::menu::*;
 use final_defense::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
@@ -27,7 +28,7 @@ const FRAME_TIME: Duration = Duration::from_micros(16_600);
 
 /// Opens the window and runs until it is closed. With `selftest`, builds a
 /// village, lets it run for a moment, saves what is on screen to that path and quits.
-pub fn run(size: usize, seed: u64, selftest: Option<String>) {
+pub fn run(setup: Setup, selftest: Option<String>) {
     let conf = Conf {
         window_title: "Final Defense".to_string(),
         window_width: 1280,
@@ -35,7 +36,7 @@ pub fn run(size: usize, seed: u64, selftest: Option<String>) {
         high_dpi: true,
         ..Default::default()
     };
-    macroquad::Window::from_config(conf, main_loop(size, seed, selftest));
+    macroquad::Window::from_config(conf, main_loop(setup, selftest));
 }
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc and
@@ -285,7 +286,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
     }
 }
 
-async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
+async fn main_loop(setup: Setup, selftest: Option<String>) {
     // A selftest leaves the player's settings and saves alone.
     let store = selftest.is_none();
     let mut settings = if store { Settings::load() } else { Settings::default() };
@@ -293,7 +294,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
     if settings.fullscreen {
         set_fullscreen(true);
     }
-    let new_game = || loading(move || Ok(Session::new(size, seed)));
+    let new_game = || loading(move || Ok(Session::start(&setup)));
     let mut screen = if selftest.is_some() { new_game() } else { title("") };
     let mut frame = Frame::new(1, 1);
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
@@ -389,7 +390,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                 match rx.try_recv() {
                     Ok(Ok(mut session)) => {
                         if selftest.is_some() {
-                            let c = size as f32 / 2.0;
+                            let c = setup.size as f32 / 2.0;
                             build_village(&mut session.game, c, c);
                             session.speed = SPEEDS.len() - 1;
                         }
