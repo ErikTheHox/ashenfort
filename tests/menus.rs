@@ -6,9 +6,10 @@ use final_defense::config::UI_DETAIL;
 use final_defense::render::{Camera, Frame};
 use final_defense::settings::{Action, Settings};
 use final_defense::sim::building::Kind;
-use final_defense::sim::Game;
+use final_defense::sim::{Difficulty, Game};
+use final_defense::ui::menu::{SetupHit, SetupPage, SETUP_FIRST};
 use final_defense::ui::{Input, Key, Session, Tool};
-use final_defense::world::World;
+use final_defense::world::{Layout, World};
 
 /// Esc puts the tool away, then closes the help, then the build list; only
 /// when nothing is left to close does it ask for the game menu.
@@ -306,4 +307,29 @@ fn the_build_area_slider_is_clicked_and_dragged() {
     s.frame(&at(x - 30, y, false, true), 0.0, &mut world, &mut ui);
     assert!(area(&s) < set, "held and dragged left, it follows: {}% from {set}%", area(&s));
     assert_eq!(s.game.buildings[hall as usize].as_ref().unwrap().zone[1..], [100; 4], "the zones untouched");
+}
+
+/// The new game page opens on a valley of the normal size with easy raids;
+/// each plank and both buttons are found where they are drawn, on a window
+/// as small as 1280 x 720; and what is picked is the game it sets up.
+#[test]
+fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
+    let ui = Frame::layer(320, 180, UI_DETAIL);
+    let mut page = SetupPage { pick: SETUP_FIRST };
+    let first = page.setup(7);
+    assert_eq!((first.layout, first.size, first.difficulty, first.seed), (Layout::Valley, 8192, Difficulty::Easy, 7));
+    for (row, k) in [(0, 2), (1, 0), (2, 1)] {
+        let (x, y) = page.spot(&ui, SetupHit::Pick(row, k));
+        assert!((0..320).contains(&x) && (0..180).contains(&y), "the plank is on the screen: {x}, {y}");
+        assert_eq!(page.hit(&ui, x, y), Some(SetupHit::Pick(row, k)));
+        page.pick[row] = k;
+    }
+    let picked = page.setup(7);
+    assert_eq!((picked.layout, picked.size, picked.difficulty), (Layout::Open, 4096, Difficulty::Normal));
+    for button in [SetupHit::Start, SetupHit::Back] {
+        let (x, y) = page.spot(&ui, button);
+        assert!((0..320).contains(&x) && (0..180).contains(&y), "the button is on the screen: {x}, {y}");
+        assert_eq!(page.hit(&ui, x, y), Some(button));
+    }
+    assert_eq!(page.hit(&ui, 1, 1), None, "nothing off the panel");
 }
