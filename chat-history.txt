@@ -3594,3 +3594,4 @@ Answers: map size - "Square, side halves (Recommended)" (16384, 8192, 4096); map
 2026-11-23 09:38 UTC  PR #349: Spears dropped: no spearmen's garrison or spear; cavalry and the watch carry swords
 2026-11-23 09:40 UTC  PR #351: Map layouts: a valley, passes or open land - mountain walls with ways in, roads and the dead by them; --layout
 2026-11-23 09:44 UTC  PR #350: Workshops keep a day's stock and fetch it with their own hand cart (from the carpenter's); made goods only to a store with room; haulers top up at a quarter
+2026-11-23 10:06 UTC  PR #354: Difficulty: easy, normal or hard - a raid half as big again or twice as big, and growing faster; --difficulty
