@@ -6391,6 +6391,56 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     assert!(near(ends(2).0, c) && near(ends(2).1, d), "the third to the last click: {:?}", ends(2));
 }
 
+/// With the cursor on a length already drawn out (the owner, 2026-11-23),
+/// as on one of its markers, no next length is offered and a click ends
+/// none there: only off the wall is the next length drawn on to the cursor.
+#[test]
+fn no_next_length_is_offered_on_a_wall_being_drawn() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{Input, Session, Tool};
+    let mut session = Session::new(64, 63);
+    session.game = bare_game(63);
+    session.game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    (session.cam.x, session.cam.y, session.cam.zoom) = (240.0, 200.0, 1);
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    session.pick(Tool::Build(Kind::StoneWall));
+    // (left pressed, left down, right down)
+    let mut step = |s: &mut Session, (x, y): (f32, f32), (pressed, down, right): (bool, bool, bool)| {
+        let (fx, fy) = s.cam.to_frame(w, h, x, y);
+        let input = Input { mx: fx * UI_DETAIL as i32, my: fy * UI_DETAIL as i32, world_mouse: Some((fx, fy)), left_pressed: pressed, left_down: down, right_down: right, ..Default::default() };
+        s.frame(&input, 0.016, &mut world, &mut ui);
+    };
+    let (up, press, held) = ((false, false, false), (true, true, false), (false, true, false));
+    // Two lengths: the first by a drag, the second by a click.
+    step(&mut session, (100.0, 200.0), press);
+    step(&mut session, (150.0, 200.0), held);
+    step(&mut session, (200.0, 200.0), held);
+    step(&mut session, (200.0, 200.0), up);
+    step(&mut session, (300.0, 200.0), up);
+    step(&mut session, (300.0, 200.0), press);
+    step(&mut session, (300.0, 200.0), up);
+    // Off the wall: the next length, on to the cursor.
+    step(&mut session, (340.0, 140.0), up);
+    assert!(session.wall_offered, "the next length offered on open ground");
+    // On the first length, between its markers (they are at 100, 150 and
+    // 200), and at its edge: none - and a click there ends none.
+    for on in [(125.0, 200.0), (175.0, 206.0)] {
+        step(&mut session, on, up);
+        assert!(!session.wall_offered, "none offered on the wall at {on:?}");
+        step(&mut session, on, press);
+        step(&mut session, on, up);
+        assert!(!session.wall_offered, "nor after a click there");
+    }
+    // Just off it again: offered.
+    step(&mut session, (175.0, 216.0), up);
+    assert!(session.wall_offered, "offered again off the wall");
+    // Built: still the two lengths.
+    step(&mut session, (340.0, 140.0), (false, false, true));
+    step(&mut session, (340.0, 140.0), up);
+    assert_eq!(session.game.lines.iter().flatten().count(), 2, "the clicks on the wall ended no length");
+}
+
 /// A notice under the top bar when the dead set out, saying from where; its
 /// X dismisses it (the owner, 2026-11-20).
 #[test]

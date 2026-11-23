@@ -3622,4 +3622,5 @@ Answers: block shape - "Back to back (Recommended)"; tightness - "1 px wall, 6 p
 2026-11-23 10:03 UTC  PR #353: Wooden wall dropped: the stone wall is the only wall
 2026-11-23 10:06 UTC  PR #354: Difficulty: easy, normal or hard - a raid half as big again or twice as big, and growing faster; --difficulty
 2026-11-23 10:19 UTC  PR #356: New game page: the map (valley, passes, open land), its size (small, normal, large) and the dead (easy, normal, hard) picked before a game starts; a new map every game
+2026-11-23 10:24 UTC  PR #357: The work order is a panel of its own, with up and down arrows
 2026-11-23 10:27 UTC  PR #355: Smiths go where their work is wanted: a smithy by the store among the farms, foresters and mines with none near; a weaponsmith by the swordsmen's garrison, an arrowsmith by the archery range, then by the towers; the smiths plan (phase 1)
