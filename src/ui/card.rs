@@ -689,7 +689,7 @@ impl Session {
         // The supply it keeps on hand, carried to it.
         for (c, keep) in crate::sim::haul::supplies(b) {
             let have = b.goods[c as usize];
-            if have == 0 {
+            if have == 0 && self.game.warns_out_of(c) {
                 problems.push(format!("OUT OF {}", c.name()));
             }
             match cells.iter_mut().find(|cell| cell.cargo == c) {

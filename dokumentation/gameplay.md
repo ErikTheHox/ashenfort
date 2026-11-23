@@ -830,7 +830,7 @@ every place it works at the full pace, in proportion with fewer, at the normal p
 Each worker wears out a tool after 16 days of work there (not winter at a farm, nor time off).
 A workplace with fewer tools than places is brought them urgently, and a load of tools counts
 twice its size when a hauler picks what to carry; a hauler takes no more than the workplace
-has room for. The smithy forges only while the stores hold fewer than the workplaces are short of.
+has room for. The smithy forges only while the stores hold fewer than the workplaces are short of. A workplace out of tools says so on its card and the status overlay only once the town has a smithy.
 
 Markets are where the village is fed. Each keeps a stock of its own - up to 60 food and 30
 water - which the haulers bring from the nearest store that has it, like any other load: two
