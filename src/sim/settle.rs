@@ -1165,7 +1165,11 @@ impl Game {
     fn found_lodge(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
         let (centre, town) = self.plan_centre(kind, centre, town);
         let mut fallback: Option<Pose> = None;
-        let out = town - 60.0;
+        // (Never nearer than the first ring: about a town planner, `town` is
+        // 0, and a forester's hut went up among its houses - the owner,
+        // 2026-11-23.)
+        let out = (town - 60.0).max(0.0);
+        let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
         for (near, far) in [(70.0, 200.0), (200.0, 380.0), (380.0, 600.0), (600.0, 900.0)] {
             let mut best: Option<(f32, Pose)> = None;
             for _ in 0..10 {
@@ -1178,7 +1182,9 @@ impl Game {
                 // a hunter or forager none where another of its kind's woods
                 // would overlap it much (they would share them).
                 let crowded = matches!(kind, Kind::Hunter | Kind::Forager) && self.buildings.iter().flatten().any(|b| b.kind() == kind && (b.pose.x - x).hypot(b.pose.y - y) < WOODS_APART);
-                if !self.free_ground(&pose) || crowded || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
+                // (Out of the town: never beside a home.)
+                let among_homes = homes.iter().any(|h| (h.0 - x).powi(2) + (h.1 - y).powi(2) < LODGE_FROM_HOMES * LODGE_FROM_HOMES);
+                if among_homes || !self.free_ground(&pose) || crowded || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
                     continue;
                 }
                 fallback.get_or_insert(pose);

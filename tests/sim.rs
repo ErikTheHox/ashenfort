@@ -10122,3 +10122,38 @@ fn one_strayed_onto_a_mountain_walks_off_it() {
         assert!(there, "off the pixel and at the end of the way: at ({:.1}, {:.1})", n.x, n.y);
     }
 }
+
+/// A forester's hut (or any hut of the country trades) the villagers found
+/// about a town planner stands out of its town, never beside a home (the
+/// owner, 2026-11-23: one went up beside a house in the town).
+#[test]
+fn a_foresters_hut_by_a_planner_stands_out_of_its_town() {
+    let (mut game, hall) = planned_town(10);
+    let planner = game.place_built(pose(Kind::TownPlanner, 700.0, 512.0, 0.0, 1.0)).unwrap();
+    game.apply(Command::Zone(planner, 0, 30)).unwrap();
+    // Every turn at the workshops' zone the planner's.
+    game.apply(Command::Zone(hall, 3, 0)).unwrap();
+    // A town of houses all round it, 90 px out every way.
+    for gy in -3..=3 {
+        for gx in -3..=3 {
+            if gx != 0 || gy != 0 {
+                let _ = game.place_built(pose(Kind::House, 700.0 + gx as f32 * 30.0, 512.0 + gy as f32 * 30.0, 0.0, 1.0));
+            }
+        }
+    }
+    // Short of wood: a forester's hut is wanted.
+    game.set_stock(Cargo::Wood, 0);
+    game.autonomy = true;
+    let homes = |game: &Game| game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let mut huts = 0;
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        let h = homes(&game);
+        for b in game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Woodcutter) {
+            let near = h.iter().map(|p| (p.0 - b.pose.x).hypot(p.1 - b.pose.y)).fold(f32::MAX, f32::min);
+            assert!(near >= LODGE_FROM_HOMES, "a forester's hut {near:.0} px from a home, at ({:.0}, {:.0})", b.pose.x, b.pose.y);
+        }
+        huts = huts.max(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Woodcutter).count());
+    }
+    assert!(huts >= 1, "a forester's hut was founded");
+}

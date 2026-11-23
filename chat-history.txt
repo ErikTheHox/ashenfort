@@ -3352,6 +3352,14 @@ Soldiers should try to reuse there war camps even if they leave and reues if the
 
 Answers: reuse when - "Old camp within reach (Recommended)"; keep for - "Until its fence rots, 6 days (Recommended)"; old goods - "Carried to the new camp (Recommended)"; tents - "Struck, re-pitched on return (Recommended)".
 
+2026-11-23
+dont auto build another forager if one is being built
+
+Answers: what was seen - "Too many in a row (Recommended)".
+
+2026-11-23
+no issue with forgers, its the foraster / woodcuter that was building 3 of them and suddenly one appeard just beside a house in town
+
 == Session 59f8aa7e (2026-11-23) ==
 2026-11-23
 We are gonna rework map system again and the menu. whe we create a new game the user will get option to select map style. we are gonna have 3-4 map versions. easy gonna be the vally map mountains in the north and south, roads in only from the west, enemies will only spawn from east untill we hit a future state "endless wave" then spawn from west and east. normal mode. this map will have mountains on 2-3 sides and openings, multiple 3-4 openings like vallys that give paths in, but still limits like 50-70% of the accessible paths in. Hard this is the maps with a few scatterd mountains and open landscapes. map size will be in 3 states current default are "large", normal is "half" the width, this is the default, and small is again half the size. vally is gona be default map type selected. and the third option is gonna be a enemy difficulty, easy is gonna be todays current, then normal, hard wich can be multiplyers of the scaling and spawn sizes, think it out. and drop the "wet" lands from the map creation, and the drain mill, these are to confusing for new users.
