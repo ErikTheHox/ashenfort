@@ -2574,6 +2574,14 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(ax) = session.top_arrows_x.get() {
         snap(&mut session, Input { mx: ax + 4, my: 8, ..Default::default() }, "top_arrows");
     }
+    // The wave timer under the clock on the raid's last day (amber, in
+    // hours), pointed at: the day and the side it comes from.
+    if let Some((raid, _)) = session.game.next_raid() {
+        let tick = session.game.clock.tick;
+        session.game.clock.tick = (raid as u64 - 1) * crate::config::DAY_TICKS as u64 + crate::config::DAY_TICKS as u64 * 2 / 5;
+        snap(&mut session, Input { mx: 480 - 4 - 14 - 20, my: 25, ..Default::default() }, "wave_timer");
+        session.game.clock.tick = tick;
+    }
     // The town plan under the hall's pinned card, even and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");

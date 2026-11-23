@@ -3405,6 +3405,11 @@ Answers: building sites - "Looping worksite bed (Recommended)"; blade - "Move to
 2026-11-23 18:25 UTC
 Bow sounds i dont know what these are. but a sound of a bow string release instead. falls_2 just remove. mine_2 is strange, mine_1 with the repetive stone hits sounds good. spade_1 is just strange, more dirt sound i think. and add some fire/ fire cracks sounds if a building is burning
 
+2026-11-23 18:50 UTC
+A timer for when the next wave will spawn in the top right, in how many days.
+
+Answers: placement - "Own plaque under the clock (Recommended)"; format - "Days, then hours (Recommended)"; before the first wave - "Count from the start (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3752,3 +3757,4 @@ Bow sounds i dont know what these are. but a sound of a bow string release inste
 2026-11-23 18:43 UTC  PR #384: Sound pass: building sites a worksite bed, workshops the saw; blade_1/2 now anvil takes, new dull blade hits; axe, bow, spade remade; falls_2 and mine_2 removed; a fire bed while a building burns on screen
 2026-11-23 20:09 UTC  PR #385: Animal farm and graveyard sites stake out their fence line while built: stakes and twine, open at the gate
 2026-11-23 20:11 UTC  PR #387: The top bar's arrows show the goods table, as any other good
+2026-11-23 20:11 UTC  PR #388: Wave timer under the clock - days to the next raid, hours in amber on its last day; the day and side on hover; right-hand panels open under it

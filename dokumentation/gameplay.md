@@ -1553,7 +1553,14 @@ the arms swords, bows, shields, leather and iron armour, arrows, wooden arrows a
 the other goods water, hemp, hops, barley, hay, hides and iron ore, then leather, yarn, ale,
 tools, barrels, carts and horse carts. A table too tall for the screen is laid out in two columns. The third, at the
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
-speed (three filled is x4). Placing a building shows
+speed (three filled is x4). **The wave timer** (2026-11-23, the owner: "a timer for when the next
+wave will spawn in the top right, in how many days") is a small plaque of its own under the
+third, its right end with it: a skull and `WAVE IN 15 DAYS`, the days left rounded up. On the
+raid's last day it counts hours in amber (`WAVE IN 14 H`), and `WAVE NOW` once the day has
+come. Pointing at it gives the day the raid comes and the side it comes from, as the war panel
+does. It shows from the town hall's marking, as long as raids are on, and goes on counting to
+the next raid while the dead are on the map. Cards and panels at the right open under it
+(`RIGHT_TOP`). Placing a building shows
 no note: the ghost is green or red, and a refused site says why when clicked. The ghost keeps
 one shape wherever it is moved, and the building is built as it shows (since 2026-11-21: a
 brewery's, smithy's or fishery's ghost changed between its layouts as it was moved about); the

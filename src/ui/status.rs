@@ -285,7 +285,7 @@ impl Session {
         let name = LAYERS[self.status_layer as usize % LAYERS.len()];
         let label = format!("{name} - TAB: {}", LAYERS[(self.status_layer as usize + 1) % LAYERS.len()]);
         let w = text_width(&label) + 8;
-        let (x, y) = (ui.w as i32 - w - 8, TOP_BAR + 4);
+        let (x, y) = (ui.w as i32 - w - 8, RIGHT_TOP + 2);
         art::note_box(ui, x, y, w, art::SIGN_ICON + 4);
         text(ui, x + 4, y + (art::SIGN_ICON + 4 - CHAR_H) / 2, &label, WARN);
         pointed

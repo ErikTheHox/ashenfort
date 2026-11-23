@@ -8,7 +8,7 @@ use final_defense::settings::{Action, Settings};
 use final_defense::sim::building::Kind;
 use final_defense::sim::{Difficulty, Game, Setup};
 use final_defense::ui::menu::{SetupHit, SetupPage, SETUP_FIRST};
-use final_defense::ui::{Input, Key, Session, Tool};
+use final_defense::ui::{wave_in, Input, Key, Session, Tool};
 use final_defense::world::{Layout, World};
 
 /// Esc puts the tool away, then closes the help, then the build list; only
@@ -474,4 +474,14 @@ fn the_sound_list_keeps_what_was_heard_and_what_is_locked() {
     assert_eq!(list.names(fw, fh, 200.0), files.iter().map(|f| f.0).collect::<Vec<_>>(), "ALL: every file");
     press(&mut list, SoundHit::Close, 200.0);
     assert!(!list.open);
+}
+
+/// The wave timer under the clock: whole days rounded up, under a day the
+/// hours (amber), and the raid's own moment.
+#[test]
+fn the_wave_timer_counts_days_then_hours() {
+    assert_eq!(wave_in(19.2), ("WAVE IN 20 DAYS".to_string(), false));
+    assert_eq!(wave_in(1.0), ("WAVE IN 1 DAY".to_string(), false));
+    assert_eq!(wave_in(0.55), ("WAVE IN 14 H".to_string(), true));
+    assert_eq!(wave_in(0.0), ("WAVE NOW".to_string(), true));
 }

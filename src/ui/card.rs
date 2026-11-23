@@ -796,7 +796,7 @@ impl Session {
                 let (x, y) = super::on_screen(at, w, h, fw, fh);
                 Some((x, y, card))
             }
-            None => Some((fw - w - 2, TOP_BAR + 2, card)),
+            None => Some((fw - w - 2, RIGHT_TOP, card)),
         }
     }
 

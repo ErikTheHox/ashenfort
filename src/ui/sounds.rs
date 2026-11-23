@@ -156,7 +156,7 @@ impl SoundList {
         // (Three quarters of the screen's height under the top bar, at most.)
         let n = (((fh - TOP_BAR) * 3 / 4 - 2 * PAD - HEAD) / ROW).clamp(6, 18);
         let h = 2 * PAD + HEAD + n * ROW;
-        let (x, y) = on_screen(self.at.unwrap_or((fw - w - 2, TOP_BAR)), w, h, fw, fh);
+        let (x, y) = on_screen(self.at.unwrap_or((fw - w - 2, RIGHT_TOP)), w, h, fw, fh);
         ((x, y, w, h), n as usize)
     }
 

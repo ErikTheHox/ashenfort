@@ -410,6 +410,9 @@ const LIST_H: i32 = 16;
 /// down the screen the bar reaches.
 const PLAQUE_H: i32 = 14;
 const TOP_BAR: i32 = PLAQUE_H + 4;
+/// Where panels and cards at the right of the screen open: under the wave
+/// timer.
+const RIGHT_TOP: i32 = TOP_BAR + PLAQUE_H + 2;
 /// What a building is for, in a line or two for its card on the build menu:
 /// what it makes, from what, and what else it does.
 fn kind_makes(kind: Kind) -> Vec<String> {
@@ -541,6 +544,26 @@ const SPEED_W: i32 = 7;
 /// buttons (the owner, 2026-11-23: the keys change it). Each is clicked on
 /// its own step; its arrow, SPEED_W wide, reaches a pixel past it.
 const SPEED_STEP: i32 = 6;
+
+/// The wave timer: a plank of its own under the clock, its right end with
+/// the clock's (the owner, 2026-11-23) (x, y, w, h).
+fn wave_plaque(fw: i32) -> (i32, i32, i32, i32) {
+    let w = art::TOP_ICON + 2 + text_width("WAVE IN 99 DAYS") + 2 * 8;
+    (fw - 4 - PLAQUE_H - w, TOP_BAR, w, PLAQUE_H)
+}
+
+/// The wave timer's words for `left` days to the next raid, and whether it
+/// is the last day: whole days rounded up, under a day the hours.
+pub fn wave_in(left: f32) -> (String, bool) {
+    if left <= 0.0 {
+        ("WAVE NOW".to_string(), true)
+    } else if left < 1.0 {
+        (format!("WAVE IN {} H", (left * 24.0).ceil() as u32), true)
+    } else {
+        let days = left.ceil() as u32;
+        (format!("WAVE IN {days} DAY{}", if days == 1 { "" } else { "S" }), false)
+    }
+}
 
 /// The settings' gear, at the far right of the top bar (x, y, w, h).
 fn gear_button(fw: i32) -> (i32, i32, i32, i32) {
@@ -1476,7 +1499,8 @@ impl Session {
         // (The status overlay's strip of counts, under the top bar.)
         let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
         let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
-        let over_ui = on_welcome || hover.is_some() || input.my < TOP_BAR || on_counts || on_people || on_orders || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let on_wave = self.game.next_raid().is_some() && inside(wave_plaque(fw as i32));
+        let over_ui = on_welcome || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -3219,7 +3243,7 @@ impl Session {
         let lines = self.war_lines();
         let w = lines.iter().map(|(l, v, ..)| text_width(l) + if v.is_empty() { 0 } else { 3 * CHAR_W + text_width(v) }).max().unwrap_or(0) + 8;
         let h = lines.len() as i32 * LINE + 3;
-        let (x, y) = self.war_at.unwrap_or((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD));
+        let (x, y) = self.war_at.unwrap_or((fw - w - PANEL_PAD, RIGHT_TOP + PANEL_PAD));
         // (Its frame, PANEL_PAD round the rows, stays on the screen.)
         let (x, y) = on_screen((x - PANEL_PAD, y - PANEL_PAD), w + 2 * PANEL_PAD, h + 2 * PANEL_PAD, fw, fh);
         Some((x + PANEL_PAD, y + PANEL_PAD, w, h))
@@ -3831,6 +3855,20 @@ impl Session {
             let colour = if speed_hover == Some(k) { [255, 240, 200] } else if on && (k == 0 || !self.paused) { [250, 226, 170] } else { DIM };
             art::play(frame, bx, by, SPEED_W, bh, k == 0, on, colour);
         }
+        // Under the clock, the time to the next wave of the dead, from the
+        // town hall's marking on; amber on its last day.
+        let mut wave_tip = None;
+        if let Some((raid, side)) = g.next_raid() {
+            let (label, last) = wave_in(raid as f32 - (g.clock.day() as f32 + g.clock.day_frac()));
+            let (wx, wy, ww, wh) = wave_plaque(fw);
+            art::plaque(frame, wx, wy, ww, wh);
+            let ix = wx + ww - 8 - text_width(&label) - 2 - art::TOP_ICON;
+            art::pic(frame, art::Pic::Skull, ix, wy + (wh - art::TOP_ICON) / 2);
+            text(frame, ix + art::TOP_ICON + 2, wy + (wh - CHAR_H) / 2, &label, if last { WARN } else { INK });
+            if (wx..wx + ww).contains(&self.mouse.0) && (wy..wy + wh).contains(&self.mouse.1) {
+                wave_tip = Some(format!("THE NEXT RAID COMES ON DAY {raid}, FROM {side}"));
+            }
+        }
 
         // The plaques at the left, the second stopping short of the clock.
         let mut tip: Option<(i32, &Tip)> = None;
@@ -3901,6 +3939,13 @@ impl Session {
                 }
             }
             None => {}
+        }
+        if let Some(line) = wave_tip {
+            let (wx, wy, ww, wh) = wave_plaque(fw);
+            let w = text_width(&line) + 2 * NOTE_PAD;
+            let tx = (wx + ww - w).clamp(1, (fw - w - 1).max(1));
+            art::note_box(frame, tx, wy + wh + 1, w, LINE + 2 * NOTE_PAD - 3);
+            text(frame, tx + NOTE_PAD, wy + wh + 1 + NOTE_PAD, &line, INK);
         }
 
         // The notices, in the middle under the top bar.

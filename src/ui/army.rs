@@ -606,7 +606,7 @@ impl Session {
         if !camped && deal.is_none() {
             p.h = y + PANEL_PAD - 3;
             p.w = p.pieces.iter().map(|q| q.x + q.w).max().unwrap_or(0) + PANEL_PAD;
-            (p.x, p.y) = on_screen((fw - p.w - 2, TOP_BAR + 2), p.w, p.h, fw, fh);
+            (p.x, p.y) = on_screen((fw - p.w - 2, RIGHT_TOP), p.w, p.h, fw, fh);
             return Some(p);
         }
         p.rule(&mut y);
@@ -746,7 +746,7 @@ impl Session {
             }
         }
         p.h = y + PANEL_PAD - 3;
-        (p.x, p.y) = on_screen((fw - p.w - 2, TOP_BAR + 2), p.w, p.h, fw, fh);
+        (p.x, p.y) = on_screen((fw - p.w - 2, RIGHT_TOP), p.w, p.h, fw, fh);
         p.close = Some(Close::Trade);
         Some(p)
     }
