@@ -395,10 +395,13 @@ impl Game {
                 Aim::Good(Cargo::IronOre) => (&[Kind::IronMine], &[Kind::IronMine]),
                 Aim::Good(_) => (&[Kind::Smelter], &[Kind::Smelter]),
             };
-            // (A smelter only while every one that stands has ore to smelt:
-            // with the ore short another would only stand by, as four did
-            // on a map with none to spare, 2026-11-23.)
-            if self.holds(planned) * 2 < self.target(planned) && full(makers) && (planned != Aim::Good(Cargo::Iron) || busy(makers)) {
+            // (A smelter only while every one that stands has ore to smelt
+            // and the stores hold a day's ore for another: with the ore
+            // short it would only stand by, as four did on a map with none
+            // to spare - and seven where a lump at the mine was ore enough,
+            // 2026-11-23.)
+            let ore = (Kind::Smelter.jobs() as u32 * SMELT_BATCH as u32 * (WORK_SHARE * DAY_TICKS as f32) as u32).div_ceil(SMELT_TICKS * SMELT_BATCH as u32);
+            if self.holds(planned) * 2 < self.target(planned) && full(makers) && (planned != Aim::Good(Cargo::Iron) || (busy(makers) && self.stock(Cargo::IronOre) >= ore)) {
                 out.extend_from_slice(found);
             }
         }
@@ -410,7 +413,14 @@ impl Game {
             // work.
             let metal = |c: Cargo| super::npc::extras(c).iter().all(|&(m, k)| if m == Cargo::Iron { self.iron_spare() >= k } else { self.stock(m) >= k });
             let (want, have) = self.arm_wants(smith).iter().filter(|&&(c, _)| metal(c)).fold((0, 0), |(w, h), &(c, want)| (w + want, h + self.arm_held(c)));
-            if have * 2 < want && full(&[smith]) && busy(&[smith]) && self.armament(smith).is_some() {
+            // (And no more of them than one for so many people, begun.)
+            let people = match smith {
+                Kind::Weaponsmith => PEOPLE_PER_WEAPONSMITH,
+                Kind::Arrowsmith => PEOPLE_PER_ARROWSMITH,
+                _ => 0,
+            };
+            let many = self.buildings.iter().flatten().filter(|b| b.kind() == smith).count() * people >= self.pop && people > 0;
+            if have * 2 < want && !many && full(&[smith]) && busy(&[smith]) && self.armament(smith).is_some() {
                 out.push(smith);
             }
         }

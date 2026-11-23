@@ -2077,7 +2077,8 @@ fn weaponsmith_arms_the_garrison() {
     game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Coal, 20);
     run(&mut game, 6 * DAY_TICKS);
-    assert!(game.swords > 0 && game.shields > ARMS_FLOOR, "swords {} and shields {} should have been made", game.swords, game.shields);
+    // (A town of 20 keeps the floor of each: a reserve by the people, `ARMS_SHARE`.)
+    assert!(game.swords > 0 && game.shields > 0, "swords {} and shields {} should have been made", game.swords, game.shields);
     assert!(game.iron < 40 && game.coal < 20, "blades take iron and coal");
 }
 
@@ -8090,10 +8091,15 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
     // A smelter, as a played town has: the weaponsmith's lock (`Kind::requires`).
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
-    game.add_settlers(18);
-    game.set_stock(Cargo::Bread, 3_000);
+    // (More than PEOPLE_PER_WEAPONSMITH of them, or one weaponsmith is all
+    // the villagers found; and iron and coal to spare, so that the swords
+    // and mail count as short: `Game::plan_short`.)
+    game.add_settlers(100);
+    game.set_stock(Cargo::Bread, 6_000);
     game.set_stock(Cargo::Wood, 3_000);
     game.set_stock(Cargo::Stone, 500);
+    game.set_stock(Cargo::Iron, 300);
+    game.set_stock(Cargo::Coal, 200);
     game.apply(Command::Plan(PRESETS[2].1)).unwrap();
     game.autonomy = true;
     let smiths = |g: &Game| g.buildings.iter().flatten().filter(|b| b.kind() == Kind::Weaponsmith).count();
@@ -9686,10 +9692,18 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
         b.workers = b.jobs();
     }
     // (Shields enough, and bows enough for armour to be made at all.)
-    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 20), (Cargo::Bows, 10)] {
+    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 30), (Cargo::Bows, 10)] {
         game.set_stock(c, n);
     }
+    // The reserve goes by the people: the floor in an empty town, a tenth
+    // of them - of the garrison's 60 free places - in a town of some 250.
     game.tick();
+    let swords = |game: &Game| game.arm_wants(Kind::Weaponsmith).iter().find(|w| w.0 == Cargo::Swords).unwrap().1;
+    assert_eq!(swords(&game), ARMS_FLOOR, "the floor with nobody about");
+    game.add_settlers(200);
+    game.tick();
+    let people = game.npcs.len() as u32;
+    assert!((201..300).contains(&people) && swords(&game) == people / 10, "a sword kept for every tenth of {people} villagers: {}", swords(&game));
     let next = |game: &Game, i: u16| game.smithing_at(game.buildings[i as usize].as_ref().unwrap());
     // Tools first: of 5 ingots 4 are the smithy's, for the eight tools.
     game.set_stock(Cargo::Iron, 5);
@@ -9720,6 +9734,12 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
     assert!(game.plan_short().contains(&Kind::Smelter), "another smelter with ore for all");
     game.set_stock(Cargo::Iron, 30);
     assert!(game.plan_short().contains(&Kind::Weaponsmith), "another weaponsmith with iron for all");
+    // But no more than one for every PEOPLE_PER_WEAPONSMITH: a third is the last.
+    let third = game.place_built(pose(Kind::Weaponsmith, 110.0, 230.0, 0.0, -1.0)).unwrap();
+    let b = game.buildings[third as usize].as_mut().unwrap();
+    b.workers = b.jobs();
+    game.tick();
+    assert!(!game.plan_short().contains(&Kind::Weaponsmith), "three weaponsmiths are enough for {people} people");
 }
 
 /// With every store full of what a workshop made, it waits on the shelf -
