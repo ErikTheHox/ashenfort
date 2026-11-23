@@ -2290,7 +2290,8 @@ fn travellers_are_hired_when_it_is_dire() {
 
 /// Hounds come from the second raid on, more as the raids go by. One runs
 /// down a villager out in the woods, quicker than they can run there; a
-/// wall stops it - it runs along it - where a skeleton climbs over.
+/// wall stops it - it runs along it - and a skeleton too, which does not
+/// climb it (it climbed a wooden wall, till 2026-11-23).
 #[test]
 fn hounds_run_down_the_living_but_not_over_a_wall() {
     use final_defense::sim::dead::{DeadKind, Skeleton};
@@ -2323,7 +2324,7 @@ fn hounds_run_down_the_living_but_not_over_a_wall() {
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
     game.add_settlers(6);
     game.set_stock(Cargo::Food, 2_000);
-    lay(&mut game, Kind::Wall, (90.0, 250.0), None, (422.0, 250.0));
+    lay(&mut game, Kind::StoneWall, (90.0, 250.0), None, (422.0, 250.0));
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
     game.skeletons.push(Skeleton::new(0, 256.0, 150.0, DeadKind::Hound));
     game.skeletons.push(Skeleton::new(1, 266.0, 150.0, DeadKind::Skeleton));
@@ -2338,7 +2339,7 @@ fn hounds_run_down_the_living_but_not_over_a_wall() {
     }
     assert!(deepest < 250.0, "the hound never got past the wall: {deepest:.0}");
     assert!(along > 20.0, "it ran along the wall: {along:.0} px");
-    assert!(over, "the skeleton climbed over");
+    assert!(!over, "nor did the skeleton get over");
 }
 
 /// Carrion crows come from the fifth raid. One flies straight in over the
@@ -2453,7 +2454,7 @@ fn the_bloated_dead_burst() {
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
     game.add_settlers(4);
     game.set_stock(Cargo::Food, 2_000);
-    let line = lay(&mut game, Kind::Wall, (90.0, 250.0), None, (422.0, 250.0));
+    let line = lay(&mut game, Kind::StoneWall, (90.0, 250.0), None, (422.0, 250.0));
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
     game.skeletons.push(Skeleton::new(0, 256.0, 150.0, DeadKind::Bloated));
     for _ in 0..3_000 {
@@ -5720,7 +5721,7 @@ fn the_war_map_flags_breaches_kit_food_and_arrows() {
     }
     let tower = game.place_built(pose(Kind::Tower, 120.0, 380.0, 0.0, 1.0)).unwrap();
     let archery = game.place_built(pose(Kind::Archery, 300.0, 400.0, 0.0, -1.0)).unwrap();
-    let wall = lay(&mut game, Kind::Wall, (440.0, 100.0), None, (440.0, 300.0));
+    let wall = lay(&mut game, Kind::StoneWall, (440.0, 100.0), None, (440.0, 300.0));
     game.add_settlers(10);
     game.coin = 1_000;
     game.apply(Command::Hire(archery, 6)).unwrap();
@@ -6081,7 +6082,7 @@ fn passage(game: &Game, x0: f32, x1: f32) -> bool {
 fn walls_shut_the_way_and_gatehouses_open_it() {
     let mut game = bare_game(41);
     game.place_built(pose(Kind::TownHall, 80.0, 440.0, 0.0, -1.0)).unwrap();
-    let line = lay(&mut game, Kind::Wall, (60.0, 120.0), None, (460.0, 260.0));
+    let line = lay(&mut game, Kind::StoneWall, (60.0, 120.0), None, (460.0, 260.0));
     game.nav.rebuild(&game.world);
     for x in [150.0, 200.0, 256.0, 330.0, 420.0] {
         assert!(!crossing_open(&game, x), "the wall should shut the way at x {x}");
@@ -6106,7 +6107,7 @@ fn walls_shut_the_way_and_gatehouses_open_it() {
     // Bent: the curve passes the point it was bent through, and is shut along it.
     let mut game = bare_game(54);
     game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
-    let bent = lay(&mut game, Kind::Wall, (60.0, 250.0), Some((160.0, 190.0)), (260.0, 250.0));
+    let bent = lay(&mut game, Kind::StoneWall, (60.0, 250.0), Some((160.0, 190.0)), (260.0, 250.0));
     game.nav.rebuild(&game.world);
     let l = game.lines[bent as usize].as_ref().unwrap();
     assert!(l.samples.iter().any(|p| (p.x - 160.0).hypot(p.y - 190.0) < 1.0), "through the dragged point");
@@ -6127,7 +6128,7 @@ fn a_wall_across_a_road_gets_a_gatehouse() {
             game.world.ground[y * 512 + x] = G_ROAD;
         }
     }
-    let line = lay(&mut game, Kind::Wall, (300.0, 200.0), None, (470.0, 230.0));
+    let line = lay(&mut game, Kind::StoneWall, (300.0, 200.0), None, (470.0, 230.0));
     let l = game.lines[line as usize].as_ref().unwrap();
     assert_eq!(l.gates.len(), 1, "one gatehouse");
     let g = game.buildings[l.gates[0] as usize].as_ref().unwrap();
@@ -6140,7 +6141,7 @@ fn a_wall_across_a_road_gets_a_gatehouse() {
             game.world.ground[y * 512 + x] = G_ROAD;
         }
     }
-    let along = lay(&mut game, Kind::Wall, (80.0, 300.0), None, (230.0, 300.0));
+    let along = lay(&mut game, Kind::StoneWall, (80.0, 300.0), None, (230.0, 300.0));
     assert!(game.lines[along as usize].as_ref().unwrap().gates.is_empty(), "no gatehouse for a road along under it");
 }
 
@@ -6160,7 +6161,7 @@ fn a_wall_seals_against_the_mountain() {
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 100.0, 440.0, 0.0, -1.0)).unwrap();
     // From the map's west edge (sealed by the edge rows) to 14 px short of the rock, a little askew.
-    let line = lay(&mut game, Kind::Wall, (40.0, 200.0), None, (286.0, 214.0));
+    let line = lay(&mut game, Kind::StoneWall, (40.0, 200.0), None, (286.0, 214.0));
     assert_eq!(game.lines[line as usize].as_ref().unwrap().ends[1], final_defense::sim::wall::End::Ground, "the end is sealed");
     assert!((0..512 * 512).all(|i| !is_wall(game.world.cover[i]) || game.world.ground[i] != G_MOUNTAIN), "no wall painted on the rock");
     game.nav.rebuild(&game.world);
@@ -6176,7 +6177,7 @@ fn a_wall_seals_against_the_mountain() {
 fn a_wall_section_goes_alone() {
     let mut game = bare_game(61);
     game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
-    let line = lay(&mut game, Kind::Wall, (60.0, 200.0), None, (452.0, 200.0));
+    let line = lay(&mut game, Kind::StoneWall, (60.0, 200.0), None, (452.0, 200.0));
     let secs = game.lines[line as usize].as_ref().unwrap().sections.clone();
     let count = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map_or(0, |b| b.line.as_ref().unwrap().px.iter().filter(|&&(x, y, ..)| is_wall(game.world.cover[game.world.idx(x as usize, y as usize)])).count());
     let (before, after) = (count(&game, secs[4]), count(&game, secs[6]));
@@ -6200,13 +6201,13 @@ fn wall_placement_rules_and_joins() {
             game.world.ground[y * 512 + x] = G_WATER;
         }
     }
-    let refused = |game: &Game, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)| game.plan_line(Kind::Wall, a, bend, b, false).error;
+    let refused = |game: &Game, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)| game.plan_line(Kind::StoneWall, a, bend, b, false).error;
     assert!(refused(&game, (100.0, 150.0), None, (220.0, 150.0)).is_some(), "over a house");
     assert!(refused(&game, (200.0, 250.0), None, (200.0, 400.0)).is_some(), "across water");
     assert!(refused(&game, (100.0, 100.0), None, (110.0, 100.0)).is_some(), "too short");
     assert!(refused(&game, (100.0, 230.0), Some((105.0, 180.0)), (110.0, 230.0)).is_some(), "too sharp a bend");
-    let first = lay(&mut game, Kind::Wall, (60.0, 80.0), None, (200.0, 80.0));
-    let second = lay(&mut game, Kind::Wall, (206.0, 85.0), None, (300.0, 160.0));
+    let first = lay(&mut game, Kind::StoneWall, (60.0, 80.0), None, (200.0, 80.0));
+    let second = lay(&mut game, Kind::StoneWall, (206.0, 85.0), None, (300.0, 160.0));
     let s = game.lines[second as usize].as_ref().unwrap();
     assert_eq!(s.ends[0], final_defense::sim::wall::End::Line(first), "joined to the first wall");
     let start = s.samples.iter().find(|p| p.s == 0.0).unwrap();
@@ -6220,7 +6221,7 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
     let mut game = bare_game(56);
     let hall = (256.0, 420.0);
     game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
-    let wall = lay(&mut game, Kind::Wall, (80.0, 250.0), Some((240.0, 230.0)), (400.0, 260.0));
+    let wall = lay(&mut game, Kind::StoneWall, (80.0, 250.0), Some((240.0, 230.0)), (400.0, 260.0));
     let mid = { let l = game.lines[wall as usize].as_ref().unwrap(); l.samples[l.samples.len() / 2] };
     let gate = game.cut_gate(mid.x, mid.y).unwrap();
     game.finish(gate);
@@ -6257,7 +6258,7 @@ fn a_wall_is_drawn_out_and_bent_by_its_marker() {
     (session.cam.x, session.cam.y, session.cam.zoom) = (220.0, 200.0, 1);
     let (w, h) = (480usize, 270usize);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
-    session.pick(Tool::Build(Kind::Wall));
+    session.pick(Tool::Build(Kind::StoneWall));
     let mut step = |s: &mut Session, (x, y): (f32, f32), pressed: bool, down: bool, keys: Vec<Key>| {
         let (fx, fy) = s.cam.to_frame(w, h, x, y);
         let input = Input { mx: fx * UI_DETAIL as i32, my: fy * UI_DETAIL as i32, world_mouse: Some((fx, fy)), left_pressed: pressed, left_down: down, keys, ..Default::default() };
@@ -6297,7 +6298,7 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     (session.cam.x, session.cam.y, session.cam.zoom) = (240.0, 200.0, 1);
     let (w, h) = (480usize, 270usize);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
-    session.pick(Tool::Build(Kind::Wall));
+    session.pick(Tool::Build(Kind::StoneWall));
     // (left pressed, left down, right down)
     let mut step = |s: &mut Session, (x, y): (f32, f32), (pressed, down, right): (bool, bool, bool), keys: Vec<Key>| {
         let (fx, fy) = s.cam.to_frame(w, h, x, y);
@@ -6327,7 +6328,7 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     assert!(session.game.lines.is_empty() && session.tool == Tool::None, "dropped: a right click then puts the tool away");
     // Drawn again; the joint between the first two lengths dragged down;
     // a right click builds the three lengths, and the tool stays in hand.
-    session.pick(Tool::Build(Kind::Wall));
+    session.pick(Tool::Build(Kind::StoneWall));
     draw(&mut session, &mut step);
     let joint = (200.0, 230.0);
     step(&mut session, b, press, vec![]);
@@ -6338,7 +6339,7 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     step(&mut session, (250.0, 120.0), up, vec![]);
     let lines: Vec<_> = session.game.lines.iter().flatten().collect();
     assert_eq!(lines.len(), 3, "three lengths laid");
-    assert!(session.tool == Tool::Build(Kind::Wall), "the wall tool still in hand");
+    assert!(session.tool == Tool::Build(Kind::StoneWall), "the wall tool still in hand");
     let ends = |k: usize| {
         let l = lines[k];
         let at = |s: f32| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|p, q| (p.s - s).abs().total_cmp(&(q.s - s).abs())).map(|p| (p.x, p.y)).unwrap();
@@ -6348,50 +6349,6 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     assert!(near(ends(0).0, a) && near(ends(0).1, joint), "the first from its start to the joint as dragged: {:?}", ends(0));
     assert!(near(ends(1).0, joint) && near(ends(1).1, c), "the second on from the joint: {:?}", ends(1));
     assert!(near(ends(2).0, c) && near(ends(2).1, d), "the third to the last click: {:?}", ends(2));
-}
-
-/// The dead climb walls - a crawl - rather than being stopped by them: a
-/// wall sealed into the rock at both ends with no gatehouse shuts the way
-/// for the living, but not for the dead, who come over it, slowly.
-#[test]
-fn the_dead_climb_a_wall_slowly() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    let mut world = World::blank(512);
-    // Rock along both sides of the map, for the wall's ends to seal into.
-    for y in 0..512 {
-        for x in (0..60).chain(452..512) {
-            world.ground[y * 512 + x] = G_MOUNTAIN;
-        }
-    }
-    let mut game = Game::with_world(world, 64);
-    game.autonomy = false;
-    game.place_built(pose(Kind::TownHall, 256.0, 360.0, 0.0, -1.0)).unwrap();
-    let line = lay(&mut game, Kind::Wall, (70.0, 160.0), None, (442.0, 160.0));
-    let ends = game.lines[line as usize].as_ref().unwrap().ends;
-    assert_eq!(ends, [final_defense::sim::wall::End::Ground; 2], "sealed at both ends");
-    // On until the ways to the hall have been worked out anew.
-    run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
-    let (far, dead) = (game.far.as_ref().unwrap(), game.dead_far.as_ref().unwrap());
-    assert!(!far.reaches(256.0, 80.0), "the living cannot get past the wall");
-    assert!(dead.reaches(256.0, 80.0), "the dead can");
-    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 100.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 100.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
-    // Up to the wall's face at a walk; over it at a crawl.
-    let (mut reach_face, mut over) = (None, None);
-    for t in 0..6000u32 {
-        game.tick();
-        let Some(s) = game.skeletons.first() else { break };
-        if reach_face.is_none() && s.y >= 150.0 {
-            reach_face = Some(t);
-        }
-        if over.is_none() && s.y >= 170.0 {
-            over = Some(t);
-            break;
-        }
-    }
-    let (face, over) = (reach_face.expect("up to the wall"), over.expect("over the wall"));
-    let climb = over - face;
-    let walk = (WALL_WIDTH / SKELETON_SPEED) as u32;
-    assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
 /// A notice under the top bar when the dead set out, saying from where; its
@@ -6577,21 +6534,22 @@ fn wall_ends_are_remembered_for_snapping() {
     let mut game = bare_game(12);
     game.place_built(pose(Kind::TownHall, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Wood, 500);
-    game.apply(Command::PlaceLine(Kind::Wall, (100.0, 200.0), None, (250.0, 200.0), false)).unwrap();
+    game.apply(Command::PlaceLine(Kind::StoneWall, (100.0, 200.0), None, (250.0, 200.0), false)).unwrap();
     // (Each new length started at the last one's end, though that is still going up.)
-    game.apply(Command::PlaceLine(Kind::Wall, (250.0, 200.0), None, (400.0, 200.0), false)).unwrap();
+    game.apply(Command::PlaceLine(Kind::StoneWall, (250.0, 200.0), None, (400.0, 200.0), false)).unwrap();
     game.apply(Command::PlaceLine(Kind::StoneWall, (400.0, 200.0), Some((440.0, 150.0)), (420.0, 90.0), false)).unwrap();
     assert_eq!(game.wall_nodes, vec![(100.0, 200.0), (250.0, 200.0), (400.0, 200.0), (420.0, 90.0)], "both ends of each, a shared one once");
     assert_eq!(game.wall_node_near((256.0, 205.0), WALL_NODE_SNAP), Some((250.0, 200.0)), "a click near one snaps to it");
     assert_eq!(game.wall_node_near((200.0, 260.0), WALL_NODE_SNAP), None, "and none far from them");
 }
 
-/// A stone wall is not climbed: sealed into the rock at both ends, it keeps
-/// one of the dead out for good, where a wooden wall only slows it - though
-/// the dead still have a way to it, for a giant to club it down. It costs
-/// stone, not wood.
+/// A wall is not climbed: sealed into the rock at both ends with no
+/// gatehouse, it shuts the way for the living and keeps one of the dead out
+/// for good - though the dead still have a way to it, for a giant to club
+/// it down. It costs stone, not wood. (A wooden wall, which the dead
+/// climbed at a crawl, till 2026-11-23: the owner took it out.)
 #[test]
-fn the_dead_do_not_climb_a_stone_wall() {
+fn the_dead_do_not_climb_a_wall() {
     use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
     assert_eq!((Kind::StoneWall.stone_cost(), Kind::StoneWall.wood_cost()), (20, 0));
     let mut world = World::blank(512);
@@ -6606,6 +6564,7 @@ fn the_dead_do_not_climb_a_stone_wall() {
     let line = lay(&mut game, Kind::StoneWall, (70.0, 160.0), None, (442.0, 160.0));
     assert_eq!(game.lines[line as usize].as_ref().unwrap().ends, [final_defense::sim::wall::End::Ground; 2], "sealed at both ends");
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
+    assert!(!game.far.as_ref().unwrap().reaches(256.0, 80.0), "the living cannot get past the wall");
     assert!(game.dead_far.as_ref().unwrap().reaches(256.0, 80.0), "the dead still have a way to it, for a giant");
     game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 100.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 100.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
     let mut deepest = 0.0f32;
@@ -7182,7 +7141,7 @@ fn walled_company(seed: u64) -> (Game, u16, u32) {
         game.put(g, c, n);
     }
     game.coin = 3_000;
-    let plan = game.plan_line(Kind::Wall, (150.0, 300.0), None, (650.0, 300.0), false);
+    let plan = game.plan_line(Kind::StoneWall, (150.0, 300.0), None, (650.0, 300.0), false);
     let line = game.place_line(plan, true).unwrap();
     let gate = game.cut_gate(400.0, 300.0).unwrap();
     game.finish(gate);
@@ -7738,7 +7697,7 @@ fn a_tower_has_its_own_crew() {
 fn a_tower_stands_on_a_wall() {
     let mut game = bare_game(101);
     game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
-    let line = lay(&mut game, Kind::Wall, (60.0, 200.0), None, (452.0, 200.0));
+    let line = lay(&mut game, Kind::StoneWall, (60.0, 200.0), None, (452.0, 200.0));
     let p = game.fit_tower(pose(Kind::Tower, 250.0, 212.0, 1.0, 0.0));
     assert!((p.y - 200.5).abs() < 1.0 && p.dy > 0.9, "onto the wall, facing in: {:?}", (p.x, p.y, p.dx, p.dy));
     let t = game.place_built(p).unwrap();
@@ -7764,7 +7723,7 @@ fn a_tower_and_a_ballista_go_onto_a_wall_not_yet_built() {
     for (kind, x) in [(Kind::Tower, 150.0), (Kind::Ballista, 350.0)] {
         let mut game = bare_game(101);
         game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
-        game.apply(Command::PlaceLine(Kind::Wall, (60.0, 200.0), None, (452.0, 200.0), false)).unwrap();
+        game.apply(Command::PlaceLine(Kind::StoneWall, (60.0, 200.0), None, (452.0, 200.0), false)).unwrap();
         game.apply(Command::PlaceLine(Kind::Moat, (60.0, 300.0), None, (452.0, 300.0), false)).unwrap();
         assert!(game.buildings.iter().flatten().all(|b| b.built || b.kind().laid()), "only the wall and the moat to build");
         let p = game.fit_tower(pose(kind, x, 208.0, 1.0, 0.0));
@@ -7773,7 +7732,7 @@ fn a_tower_and_a_ballista_go_onto_a_wall_not_yet_built() {
         let t = game.building_at(p.x, p.y).expect("it stands there");
         let b = game.buildings[t as usize].as_ref().unwrap();
         assert_eq!(b.kind(), kind);
-        let line = game.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.kind == Kind::Wall)).unwrap();
+        let line = game.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.kind == Kind::StoneWall)).unwrap();
         let l = game.lines[line].as_ref().unwrap();
         let under = l.sections.iter().flat_map(|&i| game.buildings[i as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter()).filter(|&&(x, y, ..)| b.pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)).count();
         assert_eq!(under, 0, "the wall's trench under it cut away");
@@ -8073,7 +8032,9 @@ fn a_giant_breaks_through_a_wall_raised_again_once_it_is_gone() {
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Wood, 300);
-    let plan = game.plan_line(Kind::Wall, (90.0, 250.0), None, (422.0, 250.0), false);
+    // (Stone to raise the broken section again.)
+    game.set_stock(Cargo::Stone, 100);
+    let plan = game.plan_line(Kind::StoneWall, (90.0, 250.0), None, (422.0, 250.0), false);
     let line = game.place_line(plan, true).unwrap();
     // On until the dead's way in has been worked out with the wall there.
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);

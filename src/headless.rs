@@ -1028,9 +1028,9 @@ pub fn run(args: &Args) {
             }
             // What the war map flags: a wall east of the town with a section
             // knocked down, a tower with no arrows, a garrison out of food.
-            let plan = game.plan_line(Kind::Wall, (720.5, 400.5), None, (720.5, 620.5), false);
+            let plan = game.plan_line(Kind::StoneWall, (720.5, 400.5), None, (720.5, 620.5), false);
             if game.place_line(plan, true).is_ok()
-                && let Some(b) = game.buildings.iter_mut().flatten().find(|b| b.kind() == Kind::Wall)
+                && let Some(b) = game.buildings.iter_mut().flatten().find(|b| b.kind() == Kind::StoneWall)
             {
                 (b.broken, b.built) = (true, false);
             }
@@ -1204,7 +1204,7 @@ pub fn run(args: &Args) {
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 2000);
             game.set_stock(Cargo::Wood, 300);
-            let plan = game.plan_line(Kind::Wall, (90.0, 250.0), None, (422.0, 250.0), false);
+            let plan = game.plan_line(Kind::StoneWall, (90.0, 250.0), None, (422.0, 250.0), false);
             let _ = game.place_line(plan, true);
             for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
                 game.tick();
@@ -1308,7 +1308,7 @@ pub fn run(args: &Args) {
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: -1.0 });
             let lay = |game: &mut Game, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32), built: bool| {
-                let plan = game.plan_line(Kind::Wall, a, bend, b, false);
+                let plan = game.plan_line(Kind::StoneWall, a, bend, b, false);
                 if let Err(e) = game.place_line(plan, built) {
                     println!("  could not lay a wall {a:?} -> {b:?}: {e}");
                 }
@@ -1319,7 +1319,6 @@ pub fn run(args: &Args) {
             for g in gate {
                 game.finish(g);
             }
-            // (The slanting one of stone.)
             let plan = game.plan_line(Kind::StoneWall, (280.0, 120.0), None, (450.0, 260.0), false);
             if let Err(e) = game.place_line(plan, true) {
                 println!("  could not lay a stone wall: {e}");
@@ -1360,7 +1359,9 @@ pub fn run(args: &Args) {
             // A bent length, built, its end carried into the rock; and one
             // only marked out, going up.
             lay(&mut game, (300.0, 420.0), Some((380.0, 360.0)), (462.0, 400.0), true);
-            let plan = game.plan_line(Kind::Wall, (60.0, 300.0), None, (250.0, 330.0), false);
+            // (Stone for the one going up.)
+            game.set_stock(Cargo::Stone, 400);
+            let plan = game.plan_line(Kind::StoneWall, (60.0, 300.0), None, (250.0, 330.0), false);
             let _ = game.place_line(plan, false);
             for _ in 0..200 {
                 game.tick();
@@ -2801,7 +2802,7 @@ fn ui_shots(game: Game, args: &Args) {
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "zoomed_out");
     // A wall being drawn out: pressed, dragged to its end, its middle marker
     // dragged out to bend it - not yet built.
-    session.pick(Tool::Build(Kind::Wall));
+    session.pick(Tool::Build(Kind::StoneWall));
     session.cam.zoom = 1;
     let (cx, cy) = (session.game.world.size as f32 / 2.0 + 140.0, session.game.world.size as f32 / 2.0 - 60.0);
     (session.cam.x, session.cam.y) = (cx, cy);
@@ -2812,8 +2813,8 @@ fn ui_shots(game: Game, args: &Args) {
         session.frame(&input, 0.0, &mut f, &mut u);
     };
     // (A wall laid before, below it: its ends show as snap points.)
-    session.game.set_stock(Cargo::Wood, session.game.stock(Cargo::Wood).max(200));
-    if let Err(e) = session.game.apply(crate::sim::Command::PlaceLine(Kind::Wall, (cx + 20.0, cy + 75.0), None, (cx + 130.0, cy + 70.0), false)) {
+    session.game.set_stock(Cargo::Stone, session.game.stock(Cargo::Stone).max(400));
+    if let Err(e) = session.game.apply(crate::sim::Command::PlaceLine(Kind::StoneWall, (cx + 20.0, cy + 75.0), None, (cx + 130.0, cy + 70.0), false)) {
         println!("  could not lay the wall below: {e}");
     }
     let (a, b, bend) = ((cx - 90.0, cy + 10.0), (cx + 90.0, cy + 30.0), (cx, cy - 35.0));
