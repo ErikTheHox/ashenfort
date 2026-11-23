@@ -5,7 +5,6 @@
 //! game menu.
 
 use crate::config::{PIXEL_SCALES, SPEEDS};
-use crate::sim::building::Kind;
 use crate::ui::{Key, Tool};
 
 /// Something a key does: a key the game reads, or one the window reads.
@@ -39,6 +38,8 @@ impl Action {
             Action::Game(Key::Snap) => "HOUSES SNAP INTO ROWS".into(),
             Action::Game(Key::WarMap) => "WAR MAP".into(),
             Action::Game(Key::Debug) => "DEBUG VIEW".into(),
+            Action::Game(Key::Category(c)) => format!("BUILD MENU: {}", crate::ui::category_name(c)),
+            Action::Game(Key::NextSpeed) => "GAME SPEED: NEXT".into(),
             Action::Game(_) => "?".into(),
             Action::PixelSize => "PIXEL SIZE".into(),
             Action::Fullscreen => "FULLSCREEN".into(),
@@ -51,70 +52,48 @@ impl Action {
     }
 }
 
+/// The key list's layout, written to `settings.txt`: 2 since the build
+/// menu's tabs have digits, the buildings no keys and the speed F (2026-11-23).
+const KEY_LAYOUT: u32 = 2;
+
 /// How many keys an action may have: a main key and a second one.
 pub const SLOTS: usize = 2;
 
 /// The keys as the game comes: each action's main key, and for a few a
 /// second one (the arrow keys move the view too, Delete removes a building).
 pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
-    let build = |k: Kind| Action::Game(Key::Tool(Tool::Build(k)));
     let list = [
         (Action::Game(Key::Pause), "SPACE"),
-        (Action::Game(Key::Speed(0)), "1"),
-        (Action::Game(Key::Speed(1)), "2"),
-        (Action::Game(Key::Speed(2)), "3"),
-        (Action::Game(Key::Speed(3)), "4"),
+        (Action::Game(Key::NextSpeed), "F"),
         (Action::Pan(0), "W UP"),
         (Action::Pan(1), "S DOWN"),
         (Action::Pan(2), "A LEFT"),
         (Action::Pan(3), "D RIGHT"),
         (Action::Turn(-1), "Q"),
         (Action::Turn(1), "E"),
-        (Action::Game(Key::Flip), "F"),
+        (Action::Game(Key::Flip), "C"),
         (Action::Status, "R"),
         (Action::Game(Key::Tool(Tool::Bulldoze)), "X DELETE"),
         (Action::Game(Key::Confirm), "ENTER"),
         (Action::Game(Key::Help), "F1"),
         (Action::Game(Key::People), "TAB"),
         (Action::Game(Key::Snap), "J"),
-        (Action::Game(Key::WarMap), "M"),
+        (Action::Game(Key::WarMap), "T"),
         (Action::Game(Key::Debug), "APOSTROPHE"),
         (Action::PixelSize, "F2"),
         (Action::Fullscreen, "F11"),
         (Action::Sounds, "F8"),
-        (build(Kind::TownHall), "T"),
-        (build(Kind::House), "H"),
-        (build(Kind::TownHouse), "7"),
-        (build(Kind::Well), "V"),
-        (build(Kind::FirePit), "P"),
-        (build(Kind::Tavern), "K"),
-        (build(Kind::Alehouse), "MINUS"),
-        (build(Kind::Market), "COMMA"),
-        (build(Kind::Farm), "PERIOD"),
-        (build(Kind::Forager), "U"),
-        (build(Kind::Hunter), "9"),
-        (build(Kind::Dock), "O"),
-        (build(Kind::Mill), "N"),
-        (build(Kind::Bakery), "B"),
-        (build(Kind::Brewery), "6"),
-        (build(Kind::Stable), "8"),
-        (build(Kind::Woodcutter), "L"),
-        (build(Kind::Mine), "SLASH"),
-        (build(Kind::CoalMine), "C"),
-        (build(Kind::IronMine), "I"),
-        (build(Kind::Smithy), "Y"),
-        (build(Kind::Carpenter), "0"),
-        (build(Kind::Leatherworker), "F10"),
-        (build(Kind::Warehouse), "G"),
-        (build(Kind::StorageYard), "5"),
-        (build(Kind::Logistics), "F3"),
-        (build(Kind::Bridge), "Z"),
-        (build(Kind::Weaponsmith), "F4"),
-        (build(Kind::Arrowsmith), "F5"),
-        (build(Kind::Armory), "F6"),
-        (build(Kind::ArrowSupply), "F9"),
-        (build(Kind::Archery), "F7"),
-        (build(Kind::Swordsmen), "F12"),
+        // The build menu's tabs by digit, as they stand left to right; with
+        // a list open a digit picks from it (the owner, 2026-11-23). No
+        // building has a key of its own: the town hall is 1 too.
+        (Action::Game(Key::Category(0)), "1"),
+        (Action::Game(Key::Category(1)), "2"),
+        (Action::Game(Key::Category(2)), "3"),
+        (Action::Game(Key::Category(3)), "4"),
+        (Action::Game(Key::Category(4)), "5"),
+        (Action::Game(Key::Category(5)), "6"),
+        (Action::Game(Key::Category(6)), "7"),
+        (Action::Game(Key::Category(7)), "8"),
     ];
     list.iter()
         .map(|&(a, k)| {
@@ -200,7 +179,7 @@ impl Settings {
     /// As `settings.txt` keeps them: one `name = value` a line.
     pub fn to_text(&self) -> String {
         let on = |b: bool| if b { "on" } else { "off" };
-        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.effects, self.ambience, self.music);
+        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nkey layout = {KEY_LAYOUT}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.effects, self.ambience, self.music);
         // Each action's keys, main first; NONE for a slot left empty. (A
         // second left empty is written out where the game has one, which a
         // line with one key keeps.)
@@ -218,6 +197,9 @@ impl Settings {
     /// the game comes.
     pub fn from_text(text: &str) -> Settings {
         let mut s = Settings::default();
+        // (Keys written before the build menu's tabs had digits are left:
+        // they would clash - 1 to 4, F, T - so the game's own come back.)
+        let current = text.lines().any(|l| l.split_once('=').is_some_and(|(n, v)| n.trim() == "key layout" && v.trim() == KEY_LAYOUT.to_string()));
         for line in text.lines() {
             let Some((name, value)) = line.split_once('=').map(|(n, v)| (n.trim(), v.trim())) else { continue };
             match name {
@@ -230,7 +212,7 @@ impl Settings {
                 _ => {
                     // "X" (one key, as before 2026-11-20: the second stays the
                     // game's), or "X, DELETE"; NONE for an empty slot.
-                    if let Some(row) = name.strip_prefix("key ").and_then(|label| s.keys.iter().position(|(a, _)| a.label() == label))
+                    if let Some(row) = name.strip_prefix("key ").filter(|_| current).and_then(|label| s.keys.iter().position(|(a, _)| a.label() == label))
                         && !value.is_empty()
                     {
                         for (slot, key) in value.split(',').map(str::trim).take(SLOTS).enumerate() {

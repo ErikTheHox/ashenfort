@@ -119,7 +119,7 @@ pub enum Key {
     People,
     /// Turns the house tool's snapping into rows on or off.
     Snap,
-    /// R and F: flips the building in hand side to side - or, if it looks
+    /// C: flips the building in hand side to side - or, if it looks
     /// the same flipped, turns it a quarter, one way or the other.
     Flip,
     /// The war map on or off.
@@ -128,6 +128,11 @@ pub enum Key {
     Confirm,
     /// The debug view on or off: ranges of buildings and companies on guard.
     Debug,
+    /// A build menu tab opened from the keyboard (1 to 8, as the tabs
+    /// stand); with a list open a digit picks from it instead.
+    Category(usize),
+    /// F: the game a speed faster, after the fastest the slowest again.
+    NextSpeed,
 }
 
 /// What the player did this frame.
@@ -279,6 +284,16 @@ const MENU: [(&str, &[Tool]); 8] = [
     ),
 ];
 const HALL_BUTTON: Tool = Tool::Build(Kind::TownHall);
+
+/// A build menu tab's name (for the key list).
+pub fn category_name(c: usize) -> &'static str {
+    MENU.get(c).map_or("?", |m| m.0)
+}
+
+/// The digit that picks item `i` of an open list: 1 to 9, then 0.
+fn item_digit(i: usize) -> String {
+    ((i + 1) % 10).to_string()
+}
 /// The building whose picture each category's tab shows.
 
 /// A build menu entry's name: the building's own (`Kind::name`), so that
@@ -289,16 +304,6 @@ fn tool_name(tool: Tool) -> &'static str {
         Tool::Bulldoze => "CLEAR",
         _ => "",
     }
-}
-
-/// The key shown beside a build menu entry: the one it is bound to
-/// (`Session::keys`), if any.
-fn menu_key(keys: &[(Key, String)], button: Button) -> &str {
-    let bound = match button {
-        Button::Pick(tool) => keys.iter().find(|(k, _)| *k == Key::Tool(tool)),
-        Button::Tab(_) => None,
-    };
-    bound.map_or("", |(_, name)| name.as_str())
 }
 
 /// The panels that can be dragged about.
@@ -612,17 +617,17 @@ const HELP: [&str; 18] = [
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
-    "BOTTOM ROW                   BUILD MENU BY CATEGORY - EACH BUILDING'S KEY BESIDE IT",
+    "1-8, THEN 1-9 0              A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
-    "F                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
+    "C                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
     "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
-    "M                            THE WAR MAP: ON OR OFF",
+    "T                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
-    "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
+    "SPACE  PAUSE                 F  SPEED X1 X2 X4 X8, THEN X1 AGAIN",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
     "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
 ];
@@ -952,13 +957,12 @@ impl Layout {
 /// The open category's buildings: a list rising from its tab (or, before
 /// there are tabs, from the middle of the bottom edge), wide enough for the
 /// longest name and its key.
-fn list_layout(items: &[(&str, Button)], keys: &[(Key, String)], tabs: &Layout, open: Option<usize>, fw: i32, fh: i32) -> Layout {
+fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw: i32, fh: i32) -> Layout {
     let w = items
         .iter()
-        .map(|&(label, button)| {
-            let (key, name) = (menu_key(keys, button), label);
-            // (Room for how many stand: "SMITHY (2)".)
-            17 + text_width(name) + text_width(" (99)") + 2 * CHAR_W + text_width(key) + 10
+        .map(|&(label, _)| {
+            // (Room for how many stand, "SMITHY (2)", and for its digit.)
+            17 + text_width(label) + text_width(" (99)") + 2 * CHAR_W + text_width("0") + 10
         })
         .max()
         .unwrap_or(0)
@@ -1075,7 +1079,7 @@ impl Session {
         let story: &[&str] = if g.world.layout == crate::world::Layout::Valley { &VALLEY_STORY } else { &["THE LAST PEOPLE NEED A HOME"] };
         let mut lines: Vec<(String, bool)> = story.iter().map(|l| (l.to_string(), false)).collect();
         lines.extend([
-            ("PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
+            ("PRESS 1 AND MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
             (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
@@ -1233,11 +1237,31 @@ impl Session {
             }
             keys.clear();
         }
+        // The build menu by digits (the owner, 2026-11-23): with a list open
+        // - a tab's, or the town hall's alone before there is one - a digit
+        // picks from it, 1 the top, 0 the tenth; else it opens a tab.
+        let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { self.menu.map(|c| MENU[c].1) };
+        if let (Some(list), Some(&d)) = (list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
+            keys.retain(|k| !matches!(k, Key::Category(_)));
+            if let Some(&tool) = list.get((d as usize - '0' as usize + 9) % 10) {
+                let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
+                self.pick(tool);
+                self.picked = None;
+                if !refused && self.game.hall.is_some() {
+                    self.menu = None;
+                }
+            }
+        }
         for key in &keys {
             match *key {
                 Key::Pause => self.paused = !self.paused,
                 Key::Speed(i) => {
                     self.speed = i.min(SPEEDS.len() - 1);
+                    self.paused = false;
+                }
+                // The next speed up, after the fastest the slowest again.
+                Key::NextSpeed => {
+                    self.speed = if self.paused { self.speed } else { (self.speed + 1) % SPEEDS.len() };
                     self.paused = false;
                 }
                 Key::Tool(t) => self.pick(t),
@@ -1268,7 +1292,13 @@ impl Session {
                 }
                 Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
                 Key::Debug => self.debug = !self.debug,
-                // F flips the building in hand front to back, across the
+                // As a click on the tab.
+                Key::Category(c) if self.game.hall.is_some() && c < MENU.len() => {
+                    self.menu = if self.menu == Some(c) { None } else { Some(c) };
+                    self.picked = None;
+                }
+                Key::Category(_) => {}
+                // C flips the building in hand front to back, across the
                 // line along its front: mirrored side to side and given a
                 // half turn, so its door is on the other side. (For a wall
                 // or moat it flips which side faces the dead.)
@@ -1286,7 +1316,7 @@ impl Session {
         // Clicks on the build menu and on the speed buttons.
         let rows = self.menu_rows();
         let tabs = Layout::tabs(&rows[1], fw as i32, fh as i32);
-        let items = list_layout(&rows[0], &self.keys, &tabs, self.menu, fw as i32, fh as i32);
+        let items = list_layout(&rows[0], &tabs, self.menu, fw as i32, fh as i32);
         let layouts = [&items, &tabs];
         let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
         let menu_top = if rows[0].is_empty() { tabs.y } else { items.y };
@@ -1549,7 +1579,7 @@ impl Session {
             }
         }
 
-        // (The wheel only zooms: R and F turn a building in hand.)
+        // (The wheel only zooms: Q and E turn a building in hand.)
         // A company picked: a right press starts drawing out its line.
         let pressed_right = input.right_down && !self.right_was_down;
         if pressed_right && self.tool == Tool::None && !over_ui && self.picked.is_some() {
@@ -3116,7 +3146,7 @@ impl Session {
         }
         lines.push(row("RAIDS - THE DEAD SLAIN", format!("{} - {}", g.raids_sent, g.slain), DIM));
         lines.push(row("FALLEN - KILLED - BURNT - SMASHED", format!("{} - {} - {} - {}", g.fallen, g.killed, g.burnt, g.smashed), DIM));
-        let map = if self.renderer.war_map { "MAP: WAR (M)" } else { "MAP: DEFAULT (M)" };
+        let map = if self.renderer.war_map { "MAP: WAR (T)" } else { "MAP: DEFAULT (T)" };
         lines.push((map.to_string(), String::new(), INK, vec![(0, map.len(), WarAct::Map)]));
         // What the war map marks: wall breaches (a cross), garrisons short of
         // kit (a shield) or food (a bowl), towers low on arrows (an arrow).
@@ -3930,7 +3960,9 @@ impl Session {
                             Tool::Build(kind) => Some(kind),
                             _ => None,
                         };
-                        let (key, name) = (menu_key(&self.keys, *button), *label);
+                        // (Its digit in the open list.)
+                        let digit = item_digit(i);
+                        let (key, name) = (digit.as_str(), *label);
                         art::building_icon(frame, menu_picture(tool), bx + 1, by + 1);
                         text(frame, bx + 17, by + (h - CHAR_H) / 2, name, colour);
                         // How many of it stand (built or going up), after its name.
@@ -3951,6 +3983,10 @@ impl Session {
                             art::chosen_box(frame, bx, by, w, h);
                         }
                         art::tab_icon(frame, c, bx + (w - art::TAB_ICON) / 2, by + 4);
+                        // Its key, in the top left corner.
+                        if let Some((_, key)) = self.keys.iter().find(|(k, _)| *k == Key::Category(c)) {
+                            text(frame, bx + 4, by + 4, key, DIM);
+                        }
                         text(frame, bx + (w - text_width(label)) / 2, by + 5 + art::TAB_ICON, label, if active { [255, 240, 200] } else { colour });
                     }
                 }
@@ -4048,12 +4084,12 @@ impl Session {
                 match &self.draft {
                     None => "PRESS WHERE IT STARTS - A MOAT: OR CLICK A WALL",
                     Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, WHERE IT ENDS",
-                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - RIGHT CLICK OR ENTER BUILDS - ESC DROPS - F: OUTSIDE",
+                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - RIGHT CLICK OR ENTER BUILDS - ESC DROPS - C: OUTSIDE",
                 }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
             } else {
-                "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
+                "CLICK TO MARK - Q/E TO TURN - C TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
         }

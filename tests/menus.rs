@@ -32,43 +32,85 @@ fn esc_closes_what_is_open_before_the_game_menu() {
     assert!(s.game_menu, "and then the game menu");
 }
 
-/// Each action has two keys, a main and a second: X and Delete remove a
-/// building, W and the up arrow move the view up. A key rebound takes the
-/// place of the old one; whatever had the new key takes the old one (none,
-/// for an empty slot); a right click clears a key; and all of it is kept
-/// across a restart (written to `settings.txt`'s text and read back). Lines
-/// it does not know leave the game's own keys; an old file's one key a line
-/// keeps the game's second.
+/// Each action has two keys, a main and a second: W and the up arrow move
+/// the view up. A key rebound takes the place of the old one; whatever had
+/// the new key takes the old one (none, for an empty slot); a right click
+/// clears a key; and all of it is kept across a restart (written to
+/// `settings.txt`'s text and read back). Lines it does not know leave the
+/// game's own keys; a one-key line keeps the game's second. Keys written
+/// before the build menu's tabs had theirs (no `key layout = 2`) are left,
+/// so the game's own come back.
 #[test]
 fn a_rebound_key_is_swapped_and_kept() {
-    let house = Action::Game(Key::Tool(Tool::Build(Kind::House)));
-    let well = Action::Game(Key::Tool(Tool::Build(Kind::Well)));
+    let homes = Action::Game(Key::Category(0));
+    let war = Action::Game(Key::WarMap);
     let clear = Action::Game(Key::Tool(Tool::Bulldoze));
     let mut s = Settings::default();
     let keys = |s: &Settings, a: Action| s.keys_of(a).map(str::to_string).collect::<Vec<_>>();
     assert_eq!(keys(&s, clear), ["X", "DELETE"], "X and Delete remove a building");
     assert_eq!(keys(&s, Action::Pan(0)), ["W", "UP"], "W and the up arrow move the view");
-    assert_eq!((s.key(house), s.key(well)), (Some("H"), Some("V")));
+    assert_eq!((s.key(homes), s.key(war)), (Some("1"), Some("T")));
     let row = |s: &Settings, a: Action| s.keys.iter().position(|(b, _)| *b == a).unwrap();
-    s.rebind(row(&s, house), 0, "V");
-    assert_eq!((s.key(house), s.key(well)), (Some("V"), Some("H")), "swapped");
-    // A second key for the house: the well's H goes to it, and the well is
-    // left with the house's empty second.
-    s.rebind(row(&s, house), 1, "H");
-    assert_eq!((keys(&s, house), keys(&s, well)), (vec!["V".to_string(), "H".to_string()], vec![]));
-    s.clear(row(&s, clear), 1);
-    assert_eq!(keys(&s, clear), ["X"], "Delete taken away");
+    s.rebind(row(&s, homes), 0, "T");
+    assert_eq!((s.key(homes), s.key(war)), (Some("T"), Some("1")), "swapped");
+    // A second key for the homes: the war map's 1 goes to it, and the war
+    // map is left with the homes' empty second.
+    s.rebind(row(&s, homes), 1, "1");
+    assert_eq!((keys(&s, homes), keys(&s, war)), (vec!["T".to_string(), "1".to_string()], vec![]));
     s.clear(row(&s, Action::Pan(0)), 0);
     assert_eq!(keys(&s, Action::Pan(0)), ["UP"], "W taken away, the arrow kept");
     s.autosave = false;
     s.pixel = 2;
     let back = Settings::from_text(&s.to_text());
     assert!(back == s, "read back as written:\n{}", s.to_text());
-    let odd = Settings::from_text("key BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");
+    let odd = Settings::from_text("key layout = 2\nkey BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");
     assert!(odd == Settings::default());
-    let old = Settings::from_text("key REMOVE A BUILDING = B\n");
-    assert_eq!(keys(&old, clear), ["B", "DELETE"], "an old one-key line keeps the second");
+    let one = Settings::from_text("key layout = 2\nkey MOVE THE VIEW UP = I\n");
+    assert_eq!(keys(&one, Action::Pan(0)), ["I", "UP"], "a one-key line keeps the second");
+    let old = Settings::from_text("music volume = 3\nkey REMOVE A BUILDING = B, DELETE\nkey WAR MAP = M\n");
+    assert_eq!((keys(&old, clear), old.key(war), old.music), (vec!["X".to_string(), "DELETE".to_string()], Some("T"), 3), "an old file's keys are left, the rest kept");
 }
+
+/// The build menu by digits (the owner, 2026-11-23): with no list open a
+/// digit opens a tab (1 to 8, as they stand); with one open it picks from
+/// it, 1 the top, and the list shuts. Before the town hall the hall alone is
+/// listed, as 1. Esc puts the building away, then shuts the list; a building still locked is refused and
+/// its list left open. F is the next speed, round to the slowest again.
+#[test]
+fn digits_pick_a_tab_and_then_a_building() {
+    let mut s = Session::with_game(Game::with_world(World::blank(512), 3), Camera { x: 256.0, y: 256.0, zoom: 1 });
+    s.game.autonomy = false;
+    let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    // (A digit comes as the tab key bound to it and as the character typed.)
+    let mut digit = |s: &mut Session, d: usize| {
+        let input = Input { mx: 0, my: 100, keys: (1..=8).contains(&d).then_some(Key::Category(d - 1)).into_iter().collect(), typed: vec![char::from_digit(d as u32 % 10, 10).unwrap()], ..Default::default() };
+        s.frame(&input, 0.0, &mut world, &mut ui);
+    };
+    digit(&mut s, 1);
+    assert!(s.tool == Tool::Build(Kind::TownHall), "before the hall, 1 is the hall");
+    s.tool = Tool::None;
+    s.game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    digit(&mut s, 1);
+    assert_eq!(s.menu, Some(0), "1 opens the homes");
+    digit(&mut s, 2);
+    assert!(s.tool == Tool::Build(Kind::TownHouse) && s.menu.is_none(), "2: the second of the homes in hand, the list shut");
+    digit(&mut s, 2);
+    assert_eq!(s.menu, Some(1), "then 2 opens the food");
+    let mut key = |s: &mut Session, k: Key| s.frame(&Input { mx: 0, my: 100, keys: vec![k], ..Default::default() }, 0.0, &mut world, &mut ui);
+    key(&mut s, Key::Cancel);
+    key(&mut s, Key::Cancel);
+    assert!(s.menu.is_none() && s.tool == Tool::None && !s.game_menu, "Esc puts the building away, and again shuts the list");
+    // The tavern, the homes' fourth, wants a brewery first.
+    let mut digit = |s: &mut Session, d: usize| s.frame(&Input { mx: 0, my: 100, keys: vec![Key::Category(d - 1)], typed: vec![char::from_digit(d as u32, 10).unwrap()], ..Default::default() }, 0.0, &mut world, &mut ui);
+    digit(&mut s, 1);
+    digit(&mut s, 4);
+    assert!(s.game.locked(Kind::Tavern).is_some() && s.tool == Tool::None && s.menu == Some(0), "a locked building refused, its list open");
+    let mut key = |s: &mut Session, k: Key| s.frame(&Input { mx: 0, my: 100, keys: vec![k], ..Default::default() }, 0.0, &mut world, &mut ui);
+    s.speed = 0;
+    let speeds: Vec<usize> = (0..4).map(|_| { key(&mut s, Key::NextSpeed); s.speed }).collect();
+    assert_eq!(speeds, [1, 2, 3, 0], "F: faster, and after the fastest the slowest");
+}
+
 
 /// The status overlay (R held): its strip counts each trouble, and a click
 /// on a count takes the view to the next building with it, one after

@@ -1003,20 +1003,11 @@ fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-/// The war map, over the picture: the world greyed toward a middle tone -
-/// so snow, summer green and night all come out alike - and over it our
-/// garrisons and towers as blue squares, our soldiers as blue dots and the
-/// dead as red ones, each ringed dark so it stands out on any ground. Above
-/// them, what wants the commander's hand (`war_alerts`).
+/// The war map, over the picture as it is (no longer greyed: the owner,
+/// 2026-11-23): our garrisons and towers as blue squares, our soldiers as
+/// blue dots and the dead as red ones, each ringed dark so it stands out on
+/// any ground. Above them, what wants the commander's hand (`war_alerts`).
 fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
-    for p in frame.px.iter_mut() {
-        let luma = (p[0] as u32 * 77 + p[1] as u32 * 150 + p[2] as u32 * 29) >> 8;
-        // (A narrow band: snow and bare ground, day and night, all near alike.)
-        let grey = 92 + luma * 56 / 255;
-        for c in 0..3 {
-            p[c] = ((p[c] as u32 + grey * 7) / 8) as u8;
-        }
-    }
     let big = if cam.zoom >= 4 { 1 } else { 2 };
     const OURS: Rgb = [70, 150, 255];
     const THEIRS: Rgb = [240, 48, 40];
