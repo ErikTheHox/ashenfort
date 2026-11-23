@@ -1892,6 +1892,9 @@ each with its line as its tip, words only for what has no sign (`sim::why`); STA
 `Row::Days` chart per good made (`made_days`, the last seven days, yesterday gold, the year's
 figure) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
 player's most, gold). A pointed-at card (`Card::glance`) turns the signs back into lines.
+Houses and sites (phase 2): `Row::Pips` (grown-ups and children, `Pip::Adult`/`Child`; a site's
+builders), `Row::Built` (a hammer and a bar), `Mark::Roof(tier)`, `Mark::Face(mood)` and
+`Mark::Rank`; the glance keeps the first `Pair` or `Pips` row, `Built` and the troubles.
 The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the
