@@ -255,7 +255,12 @@ other castle-building games; the rules are our own.
   the side it comes from (the east, then the south or north, then any side) - or that one is
   due today; what is on the map (the dead, our soldiers out, companies out); the soldiers under
   arms by kind; and so far, on two rows: raids and the dead slain; soldiers fallen, villagers
-  killed, buildings burnt, and buildings and wall sections giants smashed.
+  killed, buildings burnt, and buildings and wall sections giants smashed. Since 2026-11-23 they
+  are lines of pictures with their figures, each picture's words in a tip on hover
+  (`icon-cards-plan.md`): a sword (soldiers), people (who can be spared), a flag (ours out /
+  companies out), a skull (the dead on the map); a horn with the days and the side short ("14D -
+  E"), a skull (raids so far), a green cross (the dead slain); each arm's weapon with its count;
+  a shield (fallen), people (killed), a flame (burnt), a broken roof (smashed).
 - **War map:** `T` (`M` until 2026-11-23), or `MAP` on the war panel, turns it on and off.
   Over the picture as it is (until 2026-11-23 it was greyed toward a narrow middle band; the
   owner wanted only the colours over the map) our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
@@ -265,8 +270,8 @@ other castle-building games; the rules are our own.
   yet raised again (an orange cross, on the wall); a garrison raising soldiers without the kit
   for the next one (a yellow shield); a garrison with soldiers and no food in store (a yellow
   bowl); a tower under half its arrows, or a ballista under half its bolts (a yellow arrow).
-  Several at one building stand side by side above it. The war panel counts them: BREACHES - NO
-  KIT - NO FOOD - LOW ARROWS (`render::war_alerts`).
+  Several at one building stand side by side above it. The war panel counts them, each by the
+  sign the war map draws (`render::war_alerts`): breaches, no kit, no food, low arrows.
 - **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
   soldiers walk home and are let go there: villagers again, at the age they were, coming out of
   the door. All their gear is handed in (since 2026-11-21, the owner's; before, only the weapons,

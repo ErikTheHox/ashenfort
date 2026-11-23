@@ -58,7 +58,7 @@ pub(super) enum Row {
     Days { cargo: Cargo, days: [u32; 7], year: u32 },
     /// Marks with a figure each, and the words for their tips: how many
     /// the town plan wants here, the most the player allows.
-    Marks(Vec<(Mark, String, [u8; 3], String)>),
+    Marks(Vec<MarkItem>),
     /// People as pips, a group each - a person filled for each there, dim
     /// for each free place - and the words for its tip: a house's grown-ups
     /// and children, a site's builders.
@@ -95,6 +95,49 @@ pub(super) enum Mark {
     Good(Cargo),
     /// A child.
     Child,
+    /// Any small picture drawn in code, in the mark's colour.
+    Glyph(&'static [&'static str]),
+}
+
+/// A mark, its figure, the figure's colour and the words for its tip.
+pub(super) type MarkItem = (Mark, String, [u8; 3], String);
+
+/// How wide a line of marks is.
+pub(super) fn marks_w(marks: &[MarkItem]) -> i32 {
+    marks.iter().map(|(m, f, ..)| mark_w(*m) + 2 + text_width(f) + 2 * CHAR_W).sum()
+}
+
+/// Draws a line of marks, each with its figure, from (x, y).
+pub(super) fn draw_marks(frame: &mut Frame, x: i32, y: i32, marks: &[MarkItem]) {
+    let mut x = x;
+    for (m, figure, colour, _) in marks {
+        let tint = match m {
+            Mark::Roof(t) => ROOF_COLOURS[(t.clamp(&1, &3) - 1) as usize],
+            _ => *colour,
+        };
+        match *m {
+            Mark::Pic(pic) => art::pic(frame, pic, x, y),
+            Mark::Good(c) => art::goods_icon_small(frame, c as usize, x, y),
+            // (A child stands on the line, as a grown-up's mark does.)
+            Mark::Child => art::glyph(frame, &CHILD, x, y + 3, tint),
+            m => {
+                let glyph = mark_glyph(m);
+                art::glyph(frame, glyph, x, y + (7 - glyph.len() as i32).max(0) / 2, tint)
+            }
+        }
+        x += mark_w(*m) + 2;
+        text(frame, x, y, figure, *colour);
+        x += text_width(figure) + 2 * CHAR_W;
+    }
+}
+
+/// The tip of the mark at `rx` from a line of marks' left.
+pub(super) fn marks_tip(marks: &[MarkItem], rx: i32) -> Option<Vec<String>> {
+    let mut x = 0;
+    marks.iter().find_map(|(m, figure, _, tip)| {
+        x += mark_w(*m) + 2 + text_width(figure) + 2 * CHAR_W;
+        (rx >= 0 && rx < x).then(|| vec![tip.clone()])
+    })
 }
 
 /// A person on a `Row::Pips`: grown, or a child (smaller).
@@ -191,6 +234,7 @@ fn mark_glyph(m: Mark) -> &'static [&'static str] {
         Mark::Face(f) => &FACES[(f as usize).min(2)],
         Mark::Rank => &RANK_MARK,
         Mark::Child => &CHILD,
+        Mark::Glyph(g) => g,
         Mark::Pic(_) | Mark::Good(_) => &[],
     }
 }
@@ -228,7 +272,7 @@ impl Row {
             Row::Button(t, _) => text_width(t) + 4 * CHAR_W,
             Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
-            Row::Marks(v) => v.iter().map(|(m, f, ..)| mark_w(*m) + 2 + text_width(f) + 2 * CHAR_W).sum(),
+            Row::Marks(v) => marks_w(v),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
@@ -1102,25 +1146,7 @@ impl Session {
                     let f = year.to_string();
                     text(frame, px + inner - text_width(&f), py + (DAYS_H - CHAR_H) / 2, &f, INK);
                 }
-                Row::Marks(marks) => {
-                    let mut x = px;
-                    for (m, figure, colour, _) in marks {
-                        let tint = match m {
-                            Mark::Roof(t) => ROOF_COLOURS[(t.clamp(&1, &3) - 1) as usize],
-                            _ => *colour,
-                        };
-                        match *m {
-                            Mark::Pic(pic) => art::pic(frame, pic, x, py),
-                            Mark::Good(c) => art::goods_icon_small(frame, c as usize, x, py),
-                            // (A child stands on the line, as a grown-up's mark does.)
-                            Mark::Child => art::glyph(frame, &CHILD, x, py + 3, tint),
-                            m => art::glyph(frame, mark_glyph(m), x, py, tint),
-                        }
-                        x += mark_w(*m) + 2;
-                        text(frame, x, py, figure, *colour);
-                        x += text_width(figure) + 2 * CHAR_W;
-                    }
-                }
+                Row::Marks(marks) => draw_marks(frame, px, py, marks),
                 Row::Workers { have, most, set } => {
                     // A person a place at the left (filled at work), or
                     // WORKERS past PIPS_MOST; - have/most + at the right (`step_at`).
@@ -1261,13 +1287,7 @@ impl Row {
                 format!("{} MADE A DAY, THE LAST 7 DAYS: {}", cargo.name(), days.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")),
                 format!("YESTERDAY {} - THE PAST YEAR {year}", days[6]),
             ]),
-            Row::Marks(marks) => {
-                let mut x = 0;
-                marks.iter().find_map(|(m, figure, _, tip)| {
-                    x += mark_w(*m) + 2 + text_width(figure) + 2 * CHAR_W;
-                    (rx < x).then(|| vec![tip.clone()])
-                })
-            }
+            Row::Marks(marks) => marks_tip(marks, rx),
             Row::Recipe { from, secs, to, progress } => {
                 let input = from.map_or(String::new(), |(c, n)| format!("{n} {} ", c.name()));
                 let made = format!("{input}MAKES {} {} IN {secs} S", to.1, to.0.name());
