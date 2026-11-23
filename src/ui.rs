@@ -1001,9 +1001,9 @@ impl Session {
 
     /// A new game as set up.
     pub fn start(setup: &Setup) -> Session {
-        let centre = setup.size as f32 / 2.0;
+        let (x, y) = setup.layout.start(setup.size);
         // (The start message on a new game only, not on a loaded one.)
-        Session { welcome: true, ..Session::with_game(Game::start(setup), Camera { x: centre, y: centre, zoom: 1 }) }
+        Session { welcome: true, ..Session::with_game(Game::start(setup), Camera { x, y, zoom: 1 }) }
     }
 
     /// A session on a game made or loaded, the camera where given.

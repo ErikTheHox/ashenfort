@@ -3370,6 +3370,18 @@ Answers: R - "R stays status overlay"; flip key - "C (Recommended)".
 yes try to fix the layout
 (The build menu's tabs at 1280x720: tab 5, STORAGE, was hidden under the minimap.)
 
+== Session 0fd2d4df (2026-11-23) ==
+2026-11-22 21:24 UTC
+build it
+
+2026-11-23 15:27 UTC
+pull the latest and build it
+
+2026-11-23 17:31 UTC
+FOr the maps, we need more montain ranges. even for the vally we need some mor mountains to the east that narrows the opening by like 50%. on the passes we need to double the amount of mountains. on the vally map move the spawn back 15% of to the west
+
+Answers: valley east - "One gap, half as wide (Recommended)"; passes - "Ranges inside the map (Recommended)"; other maps - "Both, about double (Recommended)"; valley start - "15% of the map's side (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

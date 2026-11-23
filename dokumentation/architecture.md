@@ -121,7 +121,10 @@ arrays of 35 goods go through `serde-big-array`.
 - **The layout:** `build.rs` hashes the source of every item that derives `serde::Deserialize`,
   and every type alias, without comments and spaces, into `SAVE_LAYOUT` (`save::LAYOUT`). A save
   with another layout is refused ("MADE WITH ANOTHER VERSION"), so changing the game's types
-  never misreads an old save, and changing its code elsewhere keeps old saves loadable.
+  never misreads an old save, and changing its code elsewhere keeps old saves loadable. One
+  thing the hash cannot see: a save keeps its map as a seed, so a change to what a seed makes
+  (the mountains of 2026-11-23) would lay an old town on another map. `save::LAYOUT` therefore
+  ends in the map maker's turn (`-map2`), raised by hand with every such change.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
   spoils the one before. Encoding goes into memory first (bincode writes byte by byte), then
   through the deflater: about 0.2 s for a small village, on the main thread.
@@ -532,11 +535,16 @@ in `generate_laid`:
 
 - no sea (`sea` only on open land);
 - `World::gates` are the road ways and `World::raid_ways` the dead's (both saved);
-- the lines kept clear of ranges, lakes and fjords (`roads`) are every way's line to the middle;
+- the lines kept clear of ranges, lakes and fjords (`roads`) are every way's line to the start
+  (`Layout::start`, `World::start`: the middle of the map, but in a valley `VALLEY_START` of
+  the side in from the west - the camera opens there, the old roads meet there, the coal and
+  iron outcrops lie round it);
 - `land_height` adds `wall_lift` (taking the higher of it and `range_lift`): a band along each
   walled side (`Layout::walled`), `WALL_DEEP` of the side deep - swinging slowly along its
   length, `WALL_RAGGED` of spurs and bays on that - cut within a way's half width of its line
-  to the middle (the cut's sides wander by `WAY_RAGGED`), under the ranges' own crest noise;
+  to the start (the cut's sides wander by `WAY_RAGGED`), under the ranges' own crest noise.
+  A valley is walled along the east too, its way there `WAY_VALLEY` of the side either way of
+  a spot along it;
 - the land's `tilt` rises away from the ways' mouths (`Way::away`) instead of from every edge,
   so the water runs out by them and none is caught behind the walls.
 
@@ -572,7 +580,10 @@ the edges; less, and more water stands in hollows), and `river_flow`, `river_wid
 - **crests:** ridged noise 300 px across for peaks and spurs;
 - **saddles:** a third noise (`RANGE_SADDLE_SCALE`) that lowers the crest to under half where it
   is below `RANGE_SADDLE`, cutting passes so no range closes into a ring;
-- **clear ground:** zero within `START_CLEAR` of the start (full from 1.5 times that), and within
+- **a map of passes** takes `PASSES_UPLIFT` and `PASSES_BAND` in place of its kind's `uplift`
+  and `crest_band`, so every kind has the same thick ranges inside its walls;
+- **clear ground:** zero within `START_CLEAR` of the start (full from 1.5 times that; on a walled
+  map no more than `START_CLEAR_MOST` of half the side), and within
   `PASS_CLEAR` of each old road's straight line from its gate to the start (full from
   `PASS_FADE`), so every road has its pass. The road's course choice (`lay_old_roads`) counts a
   mountain pixel as far worse than any water.
