@@ -3112,6 +3112,9 @@ Make it so soldier will improve there kit if the equipment is close by
 2026-11-22 19:11 UTC
 and not in war
 
+2026-11-23 06:40 UTC
+Make the arrow tooltip like any other resorce tab. Just to keep it simple we dont want text menus as they people just want to glance and get the data
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC

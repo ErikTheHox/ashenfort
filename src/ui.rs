@@ -650,8 +650,9 @@ const LOSS: [u8; 3] = art::pal::DANGER;
 
 /// The top bar's arrows (`Game::arrow_count`): every arrow the town has,
 /// and how many full quivers that is for each bowman - red under one,
-/// amber under two. The hover tells where they lie, iron and wooden, what
-/// the arrowsmiths aim for, and the ballistas' bolts.
+/// amber under two. The hover is the goods table as any other good's: iron
+/// and wooden arrows and the ballistas' bolts (owner, 2026-11-23: a glance,
+/// no lines to read).
 fn arrows_item(g: &Game) -> (TopPic, String, [u8; 3], Tip) {
     let a = g.arrow_count();
     let each = a.quivers_each_tenths();
@@ -664,22 +665,7 @@ fn arrows_item(g: &Game) -> (TopPic, String, [u8; 3], Tip) {
         Some(t) if t < 20 => WARN,
         _ => INK,
     };
-    let aim: u32 = g.arm_wants(Kind::Arrowsmith).iter().filter(|(c, _)| Cargo::QUIVER.contains(c)).map(|&(_, want)| want * ARROW_SHEAF).sum();
-    let mut lines = vec![match each {
-        Some(t) => format!("ARROWS {} - {}.{} FULL QUIVERS FOR EACH OF {} BOWMEN", a.total(), t / 10, t % 10, a.bowmen),
-        None => format!("ARROWS {} - NO BOWMEN YET", a.total()),
-    }];
-    lines.push(format!("IN STORE {} - IRON {}, WOODEN {}", a.stored_iron + a.stored_wood, a.stored_iron, a.stored_wood));
-    lines.push(format!("  {} OF THEM AT TOWERS, ARROW SUPPLIES AND GARRISONS", a.at_posts));
-    lines.push(format!("IN THE BOWMEN'S QUIVERS {} - IRON {}", a.quivers, a.quivers_iron));
-    lines.push(format!("THE ARROWSMITHS AIM FOR {aim} IN STORE"));
-    lines.push("A WOODEN ARROW DOES HARM HALF AS OFTEN".to_string());
-    if a.bolts > 0 || a.ballistas > 0 {
-        let at = if a.ballistas == 1 { "THE BALLISTA".to_string() } else { format!("{} BALLISTAS", a.ballistas) };
-        lines.push(format!("BALLISTA BOLTS {} - {} AT {at}, {} EACH WHEN FULL", a.bolts, a.bolts_at_ballistas, BALLISTA_BOLTS));
-    }
-    lines.push("RED UNDER ONE QUIVER A BOWMAN, AMBER UNDER TWO".to_string());
-    (TopPic::Good(Cargo::Arrows as usize), label, colour, Tip::Lines(lines))
+    (TopPic::Good(Cargo::Arrows as usize), label, colour, Tip::Goods(vec![Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts]))
 }
 
 /// A top bar figure's colour by yesterday's change: green up, red down.
