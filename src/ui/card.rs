@@ -59,6 +59,12 @@ pub(super) enum Row {
     /// Marks with a figure each, and the words for their tips: how many
     /// the town plan wants here, the most the player allows.
     Marks(Vec<(Mark, String, [u8; 3], String)>),
+    /// People as pips, a group each - a person filled for each there, dim
+    /// for each free place - and the words for its tip: a house's grown-ups
+    /// and children, a site's builders.
+    Pips(Vec<(Pip, u32, u32)>, Vec<String>),
+    /// How far a site is built, in percent: a hammer and a bar.
+    Built(u32),
     /// A carpenter's, weaponsmith's or arrowsmith's order for one good
     /// (`order_at`): its icon and name
     /// (clicked: made here or not, as the town wants), how many the stores
@@ -74,11 +80,37 @@ pub(super) enum Mark {
     Plan,
     /// A limit the player set: a padlock.
     Allow,
+    /// A house's roof, by its tier (1 thatch, 2 shingles, 3 tiles).
+    Roof(u8),
+    /// A household's mood: a face (0 happy, 1 content, 2 unhappy).
+    Face(u8),
+    /// A starred site's place in the order: a small star.
+    Rank,
+}
+
+/// A person on a `Row::Pips`: grown, or a child (smaller).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Pip {
+    Adult,
+    Child,
 }
 
 /// The marks' pictures, seven pixels high.
 const PLAN_MARK: [&str; 7] = ["..###..", ".#...#.", "#..#..#", "#.###.#", "#..#..#", ".#...#.", "..###.."];
 const ALLOW_MARK: [&str; 7] = [".###.", "#...#", "#...#", "#####", "##.##", "##.##", "#####"];
+const ROOF_MARK: [&str; 7] = ["...#...", "..###..", ".#####.", "#######", ".#...#.", ".#...#.", ".#####."];
+/// The roofs' colours: thatch, shingles, tiles.
+const ROOF_COLOURS: [[u8; 3]; 3] = [[0xD8, 0xB0, 0x5A], [0x9A, 0x66, 0x38], [0xC0, 0x48, 0x30]];
+const FACES: [[&str; 7]; 3] = [
+    ["..###..", ".#...#.", "#.#.#.#", "#.....#", "##...##", ".#####.", "..###.."],
+    ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.###.#", ".#...#.", "..###.."],
+    ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.###.#", ".##.##.", "..###.."],
+];
+const RANK_MARK: [&str; 7] = ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "##...##"];
+/// A child, smaller than a grown-up's `PERSON`.
+const CHILD: [&str; 4] = [".#.", "###", ".#.", "#.#"];
+/// A hammer, for a site's `Row::Built`.
+const HAMMER: [&str; 7] = ["..####", ".#####", "..###.", ".##...", "##....", "#.....", "......"];
 /// A person, for the workers' pips: filled at work, dim for a free place.
 const PERSON: [&str; 5] = [".#.", "###", ".#.", ".#.", "#.#"];
 /// The most pips drawn; more, and the figure says it alone.
@@ -136,9 +168,16 @@ fn pips_w(most: u8) -> i32 {
 }
 
 fn mark_w(m: Mark) -> i32 {
+    mark_glyph(m)[0].len() as i32
+}
+
+fn mark_glyph(m: Mark) -> &'static [&'static str] {
     match m {
-        Mark::Plan => PLAN_MARK[0].len() as i32,
-        Mark::Allow => ALLOW_MARK[0].len() as i32,
+        Mark::Plan => &PLAN_MARK,
+        Mark::Allow => &ALLOW_MARK,
+        Mark::Roof(_) => &ROOF_MARK,
+        Mark::Face(f) => &FACES[(f as usize).min(2)],
+        Mark::Rank => &RANK_MARK,
     }
 }
 
@@ -158,6 +197,8 @@ impl Row {
             Row::Signs(_) => SIGN_W + 3,
             Row::Days { .. } => DAYS_H,
             Row::Marks(_) => LINE + 1,
+            Row::Pips(..) => LINE,
+            Row::Built(_) => LINE + 3,
             _ => LINE,
         }
     }
@@ -174,6 +215,8 @@ impl Row {
             Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
             Row::Marks(v) => v.iter().map(|(m, f, ..)| mark_w(*m) + 2 + text_width(f) + 2 * CHAR_W).sum(),
+            Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
+            Row::Built(_) => 20 * CHAR_W,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
     }
@@ -228,7 +271,6 @@ impl Card {
     /// Only the glance a pointed-at building gives: the name, the first
     /// figure (workers, people, how far built) and any problem.
     fn glance(mut self) -> Card {
-        let first = self.rows.iter().position(|r| matches!(r, Row::Pair(..)));
         // (Signs in words: a pointed-at card has no tips.)
         let rows: Vec<Row> = std::mem::take(&mut self.rows)
             .into_iter()
@@ -237,7 +279,8 @@ impl Card {
                 r => vec![r],
             })
             .collect();
-        self.rows = rows.into_iter().enumerate().filter(|(k, r)| Some(*k) == first || matches!(r, Row::Line(_, c) if *c == WARN)).map(|(_, r)| r).collect();
+        let first = rows.iter().position(|r| matches!(r, Row::Pair(..) | Row::Pips(..)));
+        self.rows = rows.into_iter().enumerate().filter(|(k, r)| Some(*k) == first || matches!(r, Row::Built(_)) || matches!(r, Row::Line(_, c) if *c == WARN)).map(|(_, r)| r).collect();
         self.cells.clear();
         self
     }
@@ -537,13 +580,26 @@ impl Session {
         let (beds, grown) = kind.beds();
         let adults = g.adults_by_home()[i as usize];
         let children = b.residents.saturating_sub(adults);
-        let mut rows = vec![Row::Pair("GROWN-UPS".to_string(), format!("{adults}/{grown}"), INK), Row::Pair("CHILDREN".to_string(), format!("{children}/{}", beds - grown), INK)];
+        // Grown-ups and children as people, a dim one for each free bed.
+        let tip = vec![format!("GROWN-UPS {adults} OF {grown} - CHILDREN {children} OF {}", beds - grown)];
+        let mut rows = vec![Row::Pips(vec![(Pip::Adult, adults as u32, grown as u32), (Pip::Child, children as u32, (beds - grown) as u32)], tip)];
+        // Its troubles as signs (their words in the tips), words for the rest.
+        let mut signs: Vec<(Trouble, String)> = Vec::new();
         // Its tier, by its roof, and how its household feels: the needs of
         // its tier it goes without, and a tavern near by.
         if b.residents > 0 {
-            use crate::sim::content::{Mood, TAVERN_BIT};
+            use crate::sim::content::{HouseNeed, Mood, TAVERN_BIT};
             let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];
-            rows.push(Row::Pair("TIER".to_string(), format!("{} - {roof}", b.tier), INK));
+            let mood = Mood::of(b.content);
+            let (face, colour) = match mood {
+                Mood::Happy => (0, GOOD),
+                Mood::Content => (1, INK),
+                Mood::Unhappy => (2, WARN),
+            };
+            rows.push(Row::Marks(vec![
+                (Mark::Roof(b.tier), b.tier.to_string(), INK, format!("TIER {} - {roof}", b.tier)),
+                (Mark::Face(face), b.content.to_string(), colour, format!("HOUSEHOLD {} - {} OF 100", mood.name(), b.content)),
+            ]));
             if b.joining.is_some() {
                 // Joining the cottage beside it into a town house: the wood
                 // for it, then the work.
@@ -560,23 +616,32 @@ impl Session {
                 let to = if b.tier == 1 { "SHINGLES" } else { "TILES" };
                 rows.push(Row::Pair("NEW ROOF".to_string(), format!("{to} - {doing}"), GOOD));
             }
-            let mood = Mood::of(b.content);
-            let colour = match mood {
-                Mood::Happy => GOOD,
-                Mood::Content => INK,
-                Mood::Unhappy => WARN,
-            };
-            rows.push(Row::Pair("HOUSEHOLD".to_string(), format!("{} {}", mood.name(), b.content), colour));
             // Unrest: how long unhappy, and when they will leave.
             if b.leaving {
-                rows.push(Row::Line("PACKING UP TO LEAVE".to_string(), WARN));
+                signs.push((Trouble::Sign(art::Sign::Unhappy), "PACKING UP TO LEAVE".to_string()));
             } else if b.unhappy_since >= 0 && mood == Mood::Unhappy {
                 let days = (g.clock.day() as i32 - b.unhappy_since).max(0);
-                rows.push(Row::Pair("UNHAPPY FOR".to_string(), format!("{days} DAYS - LEAVES AT {}", crate::config::LEAVE_DAYS), WARN));
+                signs.push((Trouble::Sign(art::Sign::Unhappy), format!("UNHAPPY FOR {days} DAYS - LEAVES AT {}", crate::config::LEAVE_DAYS)));
             }
-            let wants: Vec<&str> = b.wants().iter().map(|n| n.name()).collect();
-            if !wants.is_empty() {
-                rows.push(Row::Pair("WANTS".to_string(), wants.join(", "), WARN));
+            // What it goes without: a sign where there is one, else in words.
+            let mut words = Vec::new();
+            for need in b.wants() {
+                let sign = match need {
+                    HouseNeed::Food => Some(Trouble::Short(Cargo::Food)),
+                    HouseNeed::Warmth => Some(Trouble::Sign(art::Sign::Cold)),
+                    HouseNeed::Clothes => Some(Trouble::Short(Cargo::Clothes)),
+                    HouseNeed::Pottery => Some(Trouble::Short(Cargo::Pottery)),
+                    HouseNeed::Ale => Some(Trouble::Short(Cargo::Ale)),
+                    _ => None,
+                };
+                match sign {
+                    Some(t) if !signs.iter().any(|(s, _)| *s == t) => signs.push((t, format!("WANTS {}", need.name()))),
+                    Some(_) => {}
+                    None => words.push(need.name()),
+                }
+            }
+            if !words.is_empty() {
+                rows.push(Row::Pair("WANTS".to_string(), words.join(", "), WARN));
             }
             // An inn within a walk; and where its drinkers go, or that its seats are taken.
             if b.needs & TAVERN_BIT != 0 {
@@ -585,14 +650,22 @@ impl Session {
             }
         }
         if b.burning > 0 {
-            rows.push(Row::Line("ON FIRE".to_string(), WARN));
+            signs.insert(0, (Trouble::Sign(art::Sign::Fire), "ON FIRE".to_string()));
         }
         let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
+        let mut put = |t: Trouble, line: &str| match signs.iter_mut().find(|(s, _)| *s == t) {
+            // (Said once: its own words before a want's.)
+            Some(sign) => sign.1 = line.to_string(),
+            None => signs.push((t, line.to_string())),
+        };
         if b.residents > 0 && pantry == 0 {
-            rows.push(Row::Line("NO FOOD".to_string(), WARN));
+            put(Trouble::Short(Cargo::Food), "NO FOOD");
         }
         if b.residents > 0 && HEAT_BY_SEASON[g.clock.season()] > 0 && b.heat == 0 {
-            rows.push(Row::Line("COLD".to_string(), WARN));
+            put(Trouble::Sign(art::Sign::Cold), "COLD");
+        }
+        if !signs.is_empty() {
+            rows.push(Row::Signs(signs));
         }
         rows.push(Row::Rule);
         let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false, per_day: None }).collect();
@@ -607,14 +680,15 @@ impl Session {
         let work = kind.build_work().max(1);
         let builders = self.game.npcs.iter().filter(|n| matches!(n.state, crate::sim::npc::State::Build | crate::sim::npc::State::ToBuild) && n.site == i).count();
         let rank = self.game.starred.iter().position(|&s| s == i);
+        let most = kind.max_builders() as u32;
         let mut rows = vec![
-            Row::Line("UNDER CONSTRUCTION".to_string(), INK),
-            Row::Pair("BUILDERS".to_string(), format!("{builders}/{}", kind.max_builders()), INK),
-            Row::Pair("BUILT".to_string(), format!("{}%", b.progress * 100 / work), INK),
+            Row::Pips(vec![(Pip::Adult, builders as u32, most)], vec![format!("BUILDERS {builders} OF {most}")]),
+            Row::Built(b.progress * 100 / work),
         ];
         if let Some(k) = rank {
-            rows.push(Row::Pair("PRIORITY".to_string(), (k + 1).to_string(), GOOD));
+            rows.push(Row::Marks(vec![(Mark::Rank, (k + 1).to_string(), GOOD, format!("BUILT FIRST - NUMBER {} OF THE SITES STARRED", k + 1))]));
         }
+        let mut signs = Vec::new();
         let left = |cost: u32| cost - b.progress.min(work) * cost / work;
         let mut cells = Vec::new();
         for (c, cost) in [(Cargo::Wood, kind.wood_cost()), (Cargo::Stone, kind.stone_cost())] {
@@ -625,12 +699,15 @@ impl Session {
             // (The town hall builds from what it holds.)
             let have = b.goods[c as usize] + felled + if self.game.hall == Some(i) { self.game.held_at(i, c) } else { 0 };
             if have == 0 && left(cost) > 0 {
-                rows.push(Row::Line(format!("WAITING FOR {}", c.name()), WARN));
+                signs.push((Trouble::Short(c), format!("WAITING FOR {}", c.name())));
             }
             cells.push(Cell { cargo: c, have: left(cost), room: cost, flow: None, off: None, of: true, per_day: None });
         }
         if self.game.why(i) == Some(crate::sim::why::Why::NoBuilder) {
-            rows.push(Row::Line(crate::sim::why::Why::NoBuilder.line(), WARN));
+            signs.push((Trouble::Sign(art::Sign::NoWorkers), crate::sim::why::Why::NoBuilder.line()));
+        }
+        if !signs.is_empty() {
+            rows.push(Row::Signs(signs));
         }
         rows.push(Row::Rule);
         if !cells.is_empty() {
@@ -951,6 +1028,28 @@ impl Session {
                         }
                     }
                 }
+                Row::Pips(groups, _) => {
+                    let mut x = px;
+                    for &(pip, have, most) in groups {
+                        let glyph: &[&str] = if pip == Pip::Adult { &PERSON } else { &CHILD };
+                        let top = py + 1 + (PERSON.len() - glyph.len()) as i32;
+                        for k in 0..most.min(PIPS_MOST as u32) {
+                            art::glyph(frame, glyph, x + k as i32 * 4, top, if k < have { BRIGHT } else { MARK_KEEP });
+                        }
+                        x += most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W;
+                    }
+                }
+                Row::Built(pct) => {
+                    // The hammer, a bar filled as far as it is built, the percent.
+                    art::glyph(frame, &HAMMER, px, py + 2, GOLD);
+                    let (bx, bw) = (px + 9, inner - 9 - 5 * CHAR_W);
+                    art::slot_box(frame, bx, py, bw, LINE + 1, art::Tone::Plain);
+                    let fill = (*pct).min(100) as i32 * (bw - 2) / 100;
+                    frame.rect(bx + 1, py + 1, fill, LINE - 1, art::pal::WOOD_LIGHT);
+                    frame.rect(bx + 1, py + 1, fill, 1, art::pal::TRIM);
+                    let f = format!("{pct}%");
+                    text(frame, px + inner - text_width(&f), py + 2, &f, INK);
+                }
                 Row::Days { cargo, days, year } => {
                     // The good, a bar a day (yesterday's gold), the year's figure.
                     art::goods_icon(frame, *cargo as usize, px, py + 1);
@@ -969,11 +1068,11 @@ impl Session {
                 Row::Marks(marks) => {
                     let mut x = px;
                     for (m, figure, colour, _) in marks {
-                        let glyph: &[&str] = match m {
-                            Mark::Plan => &PLAN_MARK,
-                            Mark::Allow => &ALLOW_MARK,
+                        let tint = match m {
+                            Mark::Roof(t) => ROOF_COLOURS[(t.clamp(&1, &3) - 1) as usize],
+                            _ => *colour,
                         };
-                        art::glyph(frame, glyph, x, py, *colour);
+                        art::glyph(frame, mark_glyph(*m), x, py, tint);
                         x += mark_w(*m) + 2;
                         text(frame, x, py, figure, *colour);
                         x += text_width(figure) + 2 * CHAR_W;
@@ -986,7 +1085,7 @@ impl Session {
                         text(frame, px, py + 2, "WORKERS", DIM);
                     }
                     for k in 0..(*most).min(PIPS_MOST) {
-                        art::glyph(frame, &PERSON, px + k as i32 * 4, py + 2, if k < *have { BRIGHT } else { RULE });
+                        art::glyph(frame, &PERSON, px + k as i32 * 4, py + 2, if k < *have { BRIGHT } else { MARK_KEEP });
                     }
                     let right = px + inner;
                     let (plus, minus) = (right - STEP, right - 2 * STEP - stepper_figure_w() - 6);
@@ -1132,6 +1231,8 @@ impl Row {
                 let batch = progress.map_or("NO BATCH UNDER WAY".to_string(), |p| format!("THIS BATCH {}% DONE", (p * 100.0) as u32));
                 Some(vec![made, batch])
             }
+            Row::Pips(_, tip) => Some(tip.clone()),
+            Row::Built(pct) => Some(vec![format!("UNDER CONSTRUCTION - BUILT {pct}%")]),
             Row::Workers { have, most, set } => Some(vec![
                 format!("WORKERS: {have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),
                 "- AND +: HOW MANY MAY WORK HERE".to_string(),

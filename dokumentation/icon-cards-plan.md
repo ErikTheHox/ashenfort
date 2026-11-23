@@ -4,7 +4,9 @@ Status: plan, 2026-11-23. The owner asked to "check for cards/windows with a lot
 to replace those cards with icons and faster to overview data". The owner's answers are at the
 end; all phases are to be built, a PR each. Built: phase 0 (hover tips on pinned cards, the
 food table's fix); phase 1 (workplace cards: pips, signs, the 7-day chart, marks, the star for
-priority, goods as icons; the star moved left of the title, clear of the close X).
+priority, goods as icons; the star moved left of the title, clear of the close X); phase 2
+(house and site cards: people pips, roof and face marks, trouble signs, the hammer bar, the
+rank star).
 
 ## Survey (the `ui` scenario, `main` at e222a7f)
 

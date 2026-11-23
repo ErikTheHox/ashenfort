@@ -631,21 +631,27 @@ their line of text.
   icons, each with the amount, a bar for how full its room is (amber when nine tenths full), and a
   mark for what the store does with it: a green arrow down (gathers), a red arrow up (sends away),
   a dot (keeps, on the pinned card only). Pinned it lists every good it can keep, to be set by a
-  click; the good under the mouse is named under the grid with what the store does with it.
-- **A house**: grown-ups and children against its beds; "No food", "Cold" in red;
-  then its food and its fuel as icons. Clicked, thin white lines run
+  click; the good under the mouse is named in a tip beside it with what the store does with it.
+- **A house** (in pictures since 2026-11-23, each with its words in a tip on the pinned card): a
+  person for each grown-up's bed and a smaller one for each child's, filled for each there; its
+  roof (thatch gold, shingles brown, tiles red) with its tier, and a face (green happy, plain
+  content, red unhappy) with its contentment; its troubles as signs - on fire, no food (food
+  crossed), cold, unhappy (with the days and when they leave in its tip), and what it goes
+  without (clothes, pottery, ale crossed; warmth as cold) - in words only the needs with no sign
+  (a market, a fire pit, kinds of food, safety); then its food and its fuel as icons. Pointed at:
+  the people and the troubles in words. Clicked, thin white lines run
   from its door to each of its grown-ups (see *Who lives and works where*).
-- **A building site**: "Under construction", builders against how many it takes, how far built;
-  "Waiting for wood" in red; then **Left of total**: its wood and stone still to be used against
-  all it costs ("13/25"; since 2026-11-21, before: what was on the site against what it still took). Pinned, a star at its top right (since 2026-11-18): clicked,
-  the site is starred and its card shows "Priority 1", 2, ... in the order starred; clicked
-  again, the star goes. Free hands build the starred sites before any other, the first starred
+- **A building site** (in pictures since 2026-11-23): its builders as people against how many it
+  takes, a hammer and a bar for how far built; "waiting for wood" as the wood's sign, crossed;
+  then **Left of total**: its wood and stone still to be used against
+  all it costs ("13/25"; since 2026-11-21, before: what was on the site against what it still took). Pinned, a star left of its name (since 2026-11-18; at the top right until 2026-11-23): clicked,
+  the site is starred and its card shows a small green star with its place, 1, 2, ... in the
+  order starred; clicked again, the star goes. Free hands build the starred sites before any other, the first starred
   first, and bring them what they lack before any other load (see below).
-- **Any other building**: workers against its places, and what it made this year (its good's name
-  and the figure); "Not needed now" (dim) or a problem in red - "Nobody works here", "Short of
-  wheat", "Full - waiting for carriers", "Out of wood", "Horses not fed", "On fire"; then
-  **Stock**: what it has to work on, what it made or what waits in its yard, the supply carried to
-  it, a market's stalls, a workshop's products (a click switches one off).
+- **Any other building**: workers against its places; "Not needed now" (dim) or its problems -
+  pinned as signs since 2026-11-23 (see the workplace card below), pointed at in red words:
+  "Nobody works here", "Short of wheat", "Full - waiting for carriers", "Out of wood", "Horses
+  not fed", "On fire".
 
 The settings give the haulers their loads:
 

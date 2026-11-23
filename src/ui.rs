@@ -4392,6 +4392,31 @@ mod tests {
         assert!(!first(&s), "clicked again: back in the work order");
     }
 
+    /// A house's card: its people as pips, an empty pantry as the no-food
+    /// sign; pointed at, the pips and the words. A site's: its builders as
+    /// pips and how far built, both on its hover card too.
+    #[test]
+    fn house_and_site_cards_are_pictures() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let house = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let site = game.place(Pose { mirror: false, span: 0, kind: Kind::House, x: 330.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+        if let Some(b) = game.buildings[house as usize].as_mut() {
+            b.residents = 2;
+            b.goods.iter_mut().for_each(|g| *g = 0);
+        }
+        let s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let pinned = s.card(house, true).expect("the house's card");
+        assert!(matches!(pinned.rows.first(), Some(card::Row::Pips(..))), "its people first, as pips");
+        assert!(pinned.rows.iter().any(|r| matches!(r, card::Row::Signs(v) if v.iter().any(|(t, l)| *t == status::Trouble::Short(Cargo::Food) && l == "NO FOOD"))), "no food: its sign, said once");
+        let glance = s.card(house, false).expect("its hover card");
+        assert!(matches!(glance.rows.first(), Some(card::Row::Pips(..))) && glance.rows.iter().any(|r| matches!(r, card::Row::Line(l, _) if l == "NO FOOD")), "pointed at: the pips and the words");
+        let site_card = s.card(site, false).expect("the site's hover card");
+        assert!(site_card.rows.iter().any(|r| matches!(r, card::Row::Pips(..))) && site_card.rows.iter().any(|r| matches!(r, card::Row::Built(0))), "builders and how far built");
+    }
+
     /// A pinned card's goods and picture rows say in a hover tip what the
     /// card leaves unsaid: the town hall's goods, each by its name.
     #[test]
