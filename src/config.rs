@@ -1539,6 +1539,12 @@ pub const QUENCH_WORK: u32 = 400;
 /// outside every brigade's reach. (The reach is also written out in the
 /// build menu and the brigade's status line: `ui.rs`.)
 pub const BRIGADE_REACH: f32 = 400.0;
+
+/// The build area of the town hall or a town planner with its slider at
+/// 100%: as far as the villagers go to open an iron mine (IRON_SEARCH), the
+/// furthest they built before there were planners. The villagers mark out
+/// nothing of their own outside every such area (`Game::planner_at`).
+pub const PLAN_REACH: f32 = 1600.0;
 pub const BRIGADE_STAND: f32 = 8.0;
 pub const BRIGADE_PUMP: u32 = 12;
 pub const BRIGADE_PEOPLE: usize = 100;

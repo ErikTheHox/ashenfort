@@ -9498,3 +9498,95 @@ fn a_mass_grave_takes_the_fallen_twenty_at_a_time() {
     assert!(game.foes.is_empty(), "every one of the fallen fetched ({} left)", game.foes.len());
     assert_eq!((b.made[0], b.pit_dead), (23, 3), "all 23 thrown in, the last 3 into the pit dug again");
 }
+
+/// A town for the planners' tests: a hall on open ground (its two yards
+/// with it), its build area as wide as said, people, food and wood - and
+/// nothing built by the villagers yet.
+fn planned_town(hall_area: u8) -> (Game, u16) {
+    let mut game = Game::with_world(World::blank(1024), 45);
+    game.autonomy = false;
+    let hall = game.place_built(pose(Kind::TownHall, 300.0, 512.0, 1.0, 0.0)).unwrap();
+    game.apply(Command::Zone(hall, 0, hall_area)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 600);
+    (game, hall)
+}
+
+/// The villagers mark out buildings of their own only inside a planner's
+/// build area (the owner, 2026-11-23: they built across the world and
+/// beyond the walls): with the hall's drawn in to a tenth, nothing of
+/// theirs stands further out; with it at nothing they build nothing at all.
+/// The player builds where the player likes.
+#[test]
+fn villagers_build_only_inside_the_build_area() {
+    let (mut game, _) = planned_town(10);
+    let reach = PLAN_REACH / 10.0;
+    game.autonomy = true;
+    run(&mut game, 6 * DAY_TICKS);
+    // (The tents the homeless pitch are no buildings of the planners': they
+    // go where they go, and come down again.)
+    let planned = |game: &Game| game.buildings.iter().flatten().filter(|b| !matches!(b.kind(), Kind::Tent | Kind::CampFire)).map(|b| (b.kind(), b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let out = |b: &(Kind, f32, f32)| (b.1 - 300.0).hypot(b.2 - 512.0);
+    let built = planned(&game);
+    assert!(built.len() >= 3 + 4, "the villagers build inside the area ({} buildings)", built.len());
+    let furthest = built.iter().max_by(|a, b| out(a).total_cmp(&out(b))).unwrap();
+    assert!(out(furthest) <= reach, "nothing outside the build area: a {} {:.0} px out, the area {reach} px", furthest.0.name(), out(furthest));
+    // The player's own, far outside it.
+    game.place(pose(Kind::Farm, 800.0, 512.0, 0.0, 1.0)).expect("the player builds anywhere");
+
+    let (mut game, _) = planned_town(0);
+    game.autonomy = true;
+    run(&mut game, 6 * DAY_TICKS);
+    assert_eq!(planned(&game).len(), 3, "with no build area the villagers mark out nothing: {:?}", planned(&game));
+}
+
+/// A town planner has a build area of its own, a clerk, and zones: the
+/// planners take turns at each zone as often as their weights say, and a
+/// building of a zone goes only to the area of the one whose turn it is.
+/// With homes at nothing round the hall, the houses go up round the planner.
+#[test]
+fn a_town_planner_takes_the_zones_it_is_given() {
+    let (mut game, hall) = planned_town(10);
+    let planner = game.place_built(pose(Kind::TownPlanner, 700.0, 512.0, 0.0, 1.0)).unwrap();
+    game.apply(Command::Zone(planner, 0, 10)).unwrap();
+    assert!(game.apply(Command::Zone(1, 0, 50)).is_err(), "only a planner has a build area to set");
+    // Each area its own; the ground between them nobody's.
+    assert_eq!(game.planner_at(320.0, 500.0), Some(hall));
+    assert_eq!(game.planner_at(690.0, 560.0), Some(planner));
+    assert_eq!(game.planner_at(500.0, 512.0), None, "between the areas");
+    let house = pose(Kind::House, 700.0, 580.0, 0.0, 1.0);
+    let turns = |game: &mut Game| {
+        let mut got = [0u32; 2];
+        for tick in 0..1000 {
+            game.clock.tick = 53 + tick * 100;
+            let turn = game.zone_turn(final_defense::sim::building::Zone::Homes);
+            got[0] += (turn == Some(hall)) as u32;
+            got[1] += (turn == Some(planner)) as u32;
+            assert_eq!(game.zoned(&house), turn == Some(planner), "a house by the planner only on its turn");
+        }
+        game.clock.tick = 0;
+        got
+    };
+    let even = turns(&mut game);
+    assert!(even[0] + even[1] == 1000 && even[0].abs_diff(even[1]) < 150, "weights alike, turns alike: {even:?}");
+    game.apply(Command::Zone(hall, 1, 25)).unwrap();
+    let quarter = turns(&mut game);
+    assert!((150..250).contains(&quarter[0]), "the hall at a quarter of the planner's weight: a fifth of the turns ({quarter:?})");
+    game.apply(Command::Zone(hall, 1, 0)).unwrap();
+    assert_eq!(turns(&mut game), [0, 1000], "homes at nothing round the hall: every turn the planner's");
+    // (A graveyard is of no zone: anywhere inside an area, nowhere outside.)
+    assert!(game.zoned(&pose(Kind::Graveyard, 320.0, 560.0, 0.0, 1.0)) && !game.zoned(&pose(Kind::Graveyard, 500.0, 512.0, 0.0, 1.0)));
+
+    game.autonomy = true;
+    run(&mut game, 6 * DAY_TICKS);
+    // (But a farm's own house, which goes where the farm does.)
+    let farms: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Farm).map(|b| (b.pose.x, b.pose.y)).collect();
+    let by_farm = |h: &(f32, f32)| farms.iter().any(|f| (f.0 - h.0).hypot(f.1 - h.1) < 60.0);
+    let houses: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).filter(|h| !by_farm(h)).collect();
+    assert!(houses.len() >= 2, "houses were built ({})", houses.len());
+    assert!(houses.iter().all(|h| game.planner_at(h.0, h.1) == Some(planner)), "every house in the planner's area: {houses:?}");
+    assert_eq!(game.buildings[planner as usize].as_ref().unwrap().workers, 1, "its one clerk");
+    // (A town planner is the player's to build: the villagers found none.)
+    assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownPlanner).count(), 1);
+}

@@ -341,6 +341,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Charcoal burner | menu | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 0 | 8 | Where the bucket lines draw when a fire breaks out. Nobody keeps it and nobody needs its water (since 2026-11-20). |
 | Fire brigade | menu (TOWN) | A cart house under red clay tiles, a round stone cistern at its side, and before the cistern its water cart - a hand cart with a barrel - while it is home | 0 | 20 | One water cart for any fire within 400 px (see *Fire*): a volunteer pulls it there and puts the fire out, no bucket line and no water near needed. Nobody works there. Pointed at when placing, the reach of every brigade is ringed (since 2026-11-22). |
+| Town planner | menu (TOWN) | A square office of stone under a hipped tile roof, and out of the middle of its back wall a round room under a cap tiled in rings, a banner at its top | 1 | 20 | The villagers mark out buildings of their own only inside its build area, or the town hall's (see *The build area and its zones*): how wide, and how much of homes, farmland, workshops and stores goes there, are set on its panel. One clerk sits in it, last in the work order - for the look of it: the area counts as soon as the office stands. Only the player builds one (since 2026-11-23, the owner's). |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
 | Forester | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 20 (free before 2026-11-21, the owner's; idle villagers fell trees for it meanwhile) | Fells trees, as far away as it takes, and replants; chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
 | Forager | `U` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods within 250 px of the hut for mushrooms, berries and roots (food); not in winter, when there is nothing to gather. They grow only under trees, so a hut among fields, grass or houses finds little or nothing. Huts whose 250 px areas overlap share what grows there, as docks share their water: a second hut beside the first adds little (the owner, 2026-11-20). Placing one, or pointing at one, shows its area as a gold ring, and the other foragers' areas paler; placing one also says how good the spot is (since 2026-11-21): EFFICIENCY 63% - the share of its area under trees, woods another hut also works counted at its share, so 100% is all woods and its own - and how many others it shares with. A hunter's lodge the same |
@@ -396,6 +397,9 @@ places its people have worked lately.
 
 For the first two days after the town hall is marked they build only what you mark, so there
 is time to lay the village out (no countdown on screen since 2026-11-20).
+
+Since 2026-11-23 they build only inside a build area - the town hall's and any town planner's
+(*The build area and its zones*, below).
 
 One site at a time, never more than eight open and one more for every 20 people (since
 2026-11-19: 16 at 160 people; before, eight whatever the size), yours first, and nothing is
@@ -690,6 +694,43 @@ Barrels: the first settlers bring ten. Each of the first twenty in a store gives
 more food, meat, fish and ale. Each also keeps twenty of fish and meat: of a catch or a load of
 meat handed in at a store whose barrels are already full, a third spoils. A brewery fills one with
 every batch, so the barrels go out of the stores with the ale.
+
+### The build area and its zones (since 2026-11-23, the owner's)
+
+The villagers used to build across the world and beyond the walls. Now they mark out buildings
+of their own only inside a **build area**: a circle round the town hall, and one round every town
+planner (a building in the TOWN menu, 20 wood, only the player builds one). What you mark
+yourself goes anywhere, as before.
+
+- **How wide**: the BUILD AREA slider, 0 to 100% of 1,600 px - as far as the villagers went
+  before for an iron mine. 100% to begin with. At 0% that planner has no area: with the hall at
+  0% and no town planner the villagers build nothing at all.
+- **Where the sliders are**: a town planner's on the panel that opens with its card; the town
+  hall's on the town plan, which has two sides since then - WORK (the shares and the roads) and
+  BUILD AREA.
+- **The ring**: while a planner's card is pinned (the hall's too) every build area is ringed on
+  the map, the pinned one in gold; while a town planner is being placed, its ring at full size.
+- **Where areas overlap**, a spot is the nearest planner's.
+- **Zones**: under the size, four sliders say how much of each kind of building goes in that
+  area - HOMES (houses, fire pits, wells, markets, inns, fire brigades), FARMLAND (farms,
+  foragers, hunters, fisheries, hay cutters, sheep, pig and horse farms, mills, bakeries,
+  breweries), WORKSHOPS (foresters, mines, smelters, charcoal burners, clay pits, kilns and every
+  workshop, the haulers) and STORES (barns, storage yards, armories). They are weights, one
+  planner against the others: the planners take turns at each zone, each as often as its weight
+  is of all their weights together. With homes at 100% round the hall and 100% round a town
+  planner, half the houses go to each; at 100% and 25%, four in five to the hall; at 0% none
+  ever go there. With the hall alone its weights change nothing but at 0%, which stops that kind
+  altogether.
+- **A town planner draws building to it**: on its turn the villagers look for a spot about the
+  planner itself (and the houses or workshops already in its area), not about the hall.
+- **What it does not cover**: mines, fisheries, clay pits and bridges still go only where the
+  ore or the water is - so only if that lies inside an area; a farm's own house goes with the
+  farm whatever the homes' weight; anything of no zone (graveyards, bridges) goes anywhere
+  inside an area. The tents the homeless pitch and the roads are not planned.
+- A small area fills up, and then the villagers stop building there. That is the point of it.
+
+The clerk does nothing: one villager sits in the office by day, last in the work order (set its
+workers to 0 on its card to have the hand back). Saves from before 2026-11-23 do not load.
 
 ### Carts
 

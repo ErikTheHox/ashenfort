@@ -3,6 +3,7 @@
 //! oak-framed parchment with plank buttons, like the cards.
 
 use super::*;
+use crate::sim::building::ZONE_NAMES;
 use crate::sim::plan::{reshare, GROUP_LIST, GROUP_NAMES, PRESETS};
 use crate::sim::trader::{Rare, RARES};
 use super::TradeDraft;
@@ -29,6 +30,12 @@ pub(super) enum ArmyAct {
     Preset(u8),
     /// The town plan's stone a day for stone roads set.
     Roads(u8),
+    /// A planner's slider set (`Command::Zone`): the building, which
+    /// slider, the percent.
+    Zone(u16, u8, u8),
+    /// The town plan turned to its other side: the work (false) or the
+    /// hall's build area (true).
+    PlanSide(bool),
     /// The trade panel's deal in the making (`Session::trade_draft`): of a good
     /// (its place in `Cargo::ALL`), sell one fewer or more; buy one fewer or
     /// more; of a rarer thing (`trader::RARES`), one fewer or more.
@@ -160,6 +167,7 @@ impl ArmyPanel {
         // (A slider says where along it: the share the mouse is at.)
         self.pieces.iter().filter(|p| (p.x..p.x + p.w).contains(&u) && (p.y..p.y + p.h).contains(&v)).find_map(|p| match (p.act, p.look) {
             (Some(ArmyAct::Share(g, _)), Look::Slider(_)) => Some(ArmyAct::Share(g, ((u - p.x) * 100 / (p.w - 1).max(1)).clamp(0, 100) as u8)),
+            (Some(ArmyAct::Zone(b, k, _)), Look::Slider(_)) => Some(ArmyAct::Zone(b, k, ((u - p.x) * 100 / (p.w - 1).max(1)).clamp(0, 100) as u8)),
             (Some(ArmyAct::Roads(_)), Look::Slider(_)) => Some(ArmyAct::Roads(((u - p.x) * ROAD_BUDGET_MAX as i32 / (p.w - 1).max(1)).clamp(0, ROAD_BUDGET_MAX as i32) as u8)),
             (act, _) => act,
         })
@@ -423,7 +431,7 @@ impl Session {
     /// screen (the menu's foot just above the build menu's tabs).
     pub(super) fn army_panels(&self, fw: i32, fh: i32) -> Vec<ArmyPanel> {
         let tabs = Layout::tabs(&self.menu_rows()[1], fw, fh);
-        [self.garrison_panel(), self.order_menu(tabs.y - 5), self.plan_panel(fw, fh), self.trade_panel(fw, fh)].into_iter().flatten().collect()
+        [self.garrison_panel(), self.order_menu(tabs.y - 5), self.plan_panel(fw, fh), self.planner_panel(), self.trade_panel(fw, fh)].into_iter().flatten().collect()
     }
 
     /// Where the button or row labelled `label` is on a `fw` x `fh` screen,
@@ -447,6 +455,14 @@ impl Session {
         let inner = p.inner();
         let mut y = PANEL_PAD;
         p.line(&mut y, "TOWN PLAN".to_string(), INK);
+        // Its two sides: the work, and the hall's build area (the hall
+        // plans as a town planner does).
+        p.planks(&mut y, &[("WORK".to_string(), 0, ArmyAct::PlanSide(false), !self.plan_zones), ("BUILD AREA".to_string(), 0, ArmyAct::PlanSide(true), self.plan_zones)]);
+        if let Some(hall) = game.hall.filter(|_| self.plan_zones) {
+            p.rule(&mut y);
+            self.zone_rows(&mut p, &mut y, hall);
+            return Some(self.plan_placed(p, y, fw, fh));
+        }
         let presets: Vec<(String, i32, ArmyAct, bool)> = PRESETS.iter().enumerate().map(|(k, (name, shares))| (name.to_string(), 0, ArmyAct::Preset(k as u8), game.plan == *shares)).collect();
         p.planks(&mut y, &presets);
         p.rule(&mut y);
@@ -482,13 +498,55 @@ impl Session {
         p.line(&mut y, format!("ROAD STONE TODAY: {} OF {roads}", game.paved_today.min(roads as u32)), DIM);
         p.rule(&mut y);
         p.line(&mut y, format!("FREE HANDS: {}", game.free_hands()), DIM);
+        Some(self.plan_placed(p, y, fw, fh))
+    }
+
+    /// The town plan, filled down to `y`, put where it goes: at the top
+    /// left (beside the left-hand buttons), or under the town screen when
+    /// it is open - or where it was dragged to.
+    fn plan_placed(&self, mut p: ArmyPanel, y: i32, fw: i32, fh: i32) -> ArmyPanel {
         p.h = y + PANEL_PAD - GAP;
-        // At the top left (beside the left-hand buttons), or under the town
-        // screen when it is open.
-        // (Or where it was dragged to.)
         let y = self.town_panel(fw, fh).map_or(TOP_BAR + 2, |(_, y, _, h, _)| y + h + 4);
         (p.x, p.y) = on_screen(self.plan_at.unwrap_or((super::beside_side_buttons(), y)), p.w, p.h, fw, fh);
         p.close = Some(Close::Plan);
+        p
+    }
+
+    /// A planner's sliders (the town hall's on the town plan, a town
+    /// planner's on its own panel): how wide its build area is - the ring
+    /// on the map, within which alone the villagers mark out buildings of
+    /// their own - and how much of each kind of building is to go there.
+    fn zone_rows(&self, p: &mut ArmyPanel, y: &mut i32, planner: u16) {
+        let Some(b) = self.game.buildings.get(planner as usize).and_then(|b| b.as_ref()) else { return };
+        let inner = p.inner();
+        let label_w = text_width("WORKSHOPS 100%") + CHAR_W;
+        let names = std::iter::once("BUILD AREA").chain(ZONE_NAMES);
+        for (k, name) in names.enumerate() {
+            let percent = b.zone[k];
+            p.put(PANEL_PAD, *y, label_w, LINE, format!("{name} {percent}%"), INK, None, Look::Text);
+            p.put(PANEL_PAD + label_w, *y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Zone(planner, k as u8, percent)), Look::Slider(percent));
+            *y += LINE + 1;
+            if k == 0 {
+                let reach = b.plan_reach() as u32;
+                p.line(y, if reach == 0 { "THE VILLAGERS BUILD NOTHING HERE".to_string() } else { format!("VILLAGERS BUILD INSIDE THE RING, {reach} PX OUT") }, DIM);
+                p.line(y, "HOW MUCH OF EACH GOES HERE".to_string(), DIM);
+            }
+        }
+    }
+
+    /// A town planner's panel, while its card is pinned, at the top left:
+    /// its build area and zones (`zone_rows`).
+    pub(super) fn planner_panel(&self) -> Option<ArmyPanel> {
+        let i = self.pinned?;
+        let b = self.game.buildings.get(i as usize)?.as_ref().filter(|b| b.built && b.kind() == Kind::TownPlanner)?;
+        let mut p = ArmyPanel::new(PLAN_W);
+        let mut y = PANEL_PAD;
+        p.line(&mut y, b.kind().name().to_string(), INK);
+        p.rule(&mut y);
+        self.zone_rows(&mut p, &mut y, i);
+        p.h = y + PANEL_PAD - GAP;
+        (p.x, p.y) = (super::beside_side_buttons(), TOP_BAR + 2);
+        p.close = Some(Close::Pinned);
         Some(p)
     }
 
@@ -760,6 +818,11 @@ impl Session {
             ArmyAct::Share(g, to) => self.game.apply(Command::Plan(reshare(self.game.plan, g as usize, to))),
             ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
             ArmyAct::Roads(stone) => self.game.apply(Command::Roads(stone)),
+            ArmyAct::Zone(planner, slider, percent) => self.game.apply(Command::Zone(planner, slider, percent)),
+            ArmyAct::PlanSide(zones) => {
+                self.plan_zones = zones;
+                Ok(())
+            }
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == Some(c) { None } else { Some(c) };
                 Ok(())

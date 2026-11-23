@@ -182,6 +182,10 @@ pub enum Command {
     Plan([u8; plan::GROUPS]),
     /// Stone a day for stone roads.
     Roads(u8),
+    /// A planner's slider set (the town hall's or a town planner's): the
+    /// building, which slider (0 the size of its build area, then its
+    /// zones, `building::Zone`), and the percent.
+    Zone(u16, u8, u8),
     /// Stars a building site - free hands build it, and bring it what it
     /// lacks, before anything else - or takes its star away.
     Star(u16),
@@ -196,7 +200,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 31] = [
+pub const TRADES: [Kind; 32] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -235,6 +239,8 @@ pub const TRADES: [Kind; 31] = [
     Kind::ClayPit,
     Kind::TileKiln,
     Kind::Potter,
+    // The planner's clerk last: nothing waits on it.
+    Kind::TownPlanner,
 ];
 
 /// The crops a town has seed for from the start: wheat, potatoes, and hemp
@@ -1808,6 +1814,11 @@ impl Game {
                 self.road_budget = stone.min(ROAD_BUDGET_MAX);
                 Ok(())
             }
+            Command::Zone(planner, slider, percent) => {
+                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner)).ok_or("NOT A PLANNER")?;
+                *b.zone.get_mut(slider as usize).ok_or("NO SUCH SLIDER")? = percent.min(100);
+                Ok(())
+            }
             Command::Star(site) => {
                 if let Some(k) = self.starred.iter().position(|&s| s == site) {
                     self.starred.remove(k);
@@ -2086,6 +2097,7 @@ impl Game {
             orders: [0; 4],
             staff: None,
             first: false,
+            zone: building::full_zone(),
             kiln: 0,
             drain: None,
             line: piece,
