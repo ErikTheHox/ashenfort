@@ -21,7 +21,7 @@ fn body(bytes: &[u8]) -> &[u8] {
 #[test]
 fn a_saved_game_loads_as_it_was() {
     // (On open land, and in a valley: a save keeps how its map was laid out.)
-    for mut s in [Session::new(1024, 3), Session::start(&Setup { layout: Layout::Valley, size: 1024, seed: 3 })] {
+    for mut s in [Session::new(1024, 3), Session::start(&Setup { layout: Layout::Valley, ..Setup::plain(1024, 3) })] {
         build_village(&mut s.game, 512.0, 512.0);
         for _ in 0..DAY_TICKS {
             s.game.tick();
