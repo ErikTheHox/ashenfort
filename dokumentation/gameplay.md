@@ -974,9 +974,9 @@ lie, on average, to the hives.
 A farm in the forest is as good as one on open land: it chooses what to grow like any farm and
 sows its first spring, its people felling the trees in the way as they sow (they are wood for
 the village). That wood is the farm's own make (since 2026-11-21, the owner): whatever it fells
-sowing, clearing for next year or closing a pen is logged day by day, and its card shows WOOD
-YESTERDAY and WOOD PAST YEAR under its statistics, and the felled logs waiting at the barn under
-MAKES, while it has felled any in the past year. Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
+sowing, clearing for next year or closing a pen is logged day by day, and its card shows a chart
+of the wood felled a day over the last week, with the year's total, under its statistics, and the
+felled logs waiting at the barn under PRODUCTION, while it has felled any in the past year. Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
 the farm, except within 24 pixels of the barn, where the trees are cleared first so the farmers
 do not walk round them.
 
@@ -1040,18 +1040,24 @@ goods stand in groups under their names, as Whisker Wood's warehouse (2026-11-20
 eaten), RAW MATERIALS (wood, stone, clay, hemp, hops, barley, grain, hides, wool, hay, water), ORES
 AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
 
-A workplace's card, pinned, is one page under headings (tabs until 2026-11-21, the owner's):
-WORK - its workers with a - and a +, what it makes as the band and ring, its pen and problems;
-STATISTICS - what it made yesterday and over the past year, how many the town plan wants there,
-and the most the player allows; then its goods as lists, a line each (icon, name, how much):
+A workplace's card, pinned, is one page under headings (tabs until 2026-11-21, the owner's), in
+pictures since 2026-11-23 (the owner: cards with less text, faster to read; every picture's words
+in a tip on hover): WORK - a person per place, filled for each at work, with a - and a +; what it
+makes as the band and ring; its pen; its problems as the status overlay's signs (on fire, nobody
+works here, full, a good crossed for what it is out of or short of; words only for what has no
+sign). STATISTICS - a bar chart of what it made each of the last seven days, yesterday's in gold,
+and the past year's total at the right; then a ringed dot with how many the town plan wants
+there, and a gold padlock with the most the player allows. Then its goods as icons:
 PRODUCTION - every good it makes, by-products too (a hunter's hides, a farm's straw), each with
-what it made a day over the last seven whole days, so a farm that harvests all at once shows its
-week's harvest spread over the week (a product clicked is switched off or on) - and NEEDS,
-everything else it has in stock and its supplies (a market: STALLS). **The - and +** set the most who may work there (down to none,
+what it made a day over the last seven whole days in gold under its figure, so a farm that
+harvests all at once shows its week's harvest spread over the week (a product clicked is
+switched off or on) - and NEEDS, everything else it has in stock and its supplies, each with its
+fill bar (a market: STALLS). **The - and +** set the most who may work there (down to none,
 up to all its places): those over it are let go, and the town plan fills no more than that; the
 figure shows gold while set, and + back up to all its places hands the building back to the plan;
 with Ctrl or Shift held, - goes straight to none and + to all.
-Under it **PRIORITY** (since 2026-11-21) switches the workplace first or back: put first, its
+**The star** left of its name (since 2026-11-23; a PRIORITY switch across the card from
+2026-11-21) switches the workplace first or back, as a site's star puts it first: put first, its
 places are filled before every trade's (only the hall's night watch comes before), drawing hands
 from any other work however far away it is, and all its places are wanted whatever the town plan
 says (up to the most set with - and +); its people are the last a garrison takes. The button shows

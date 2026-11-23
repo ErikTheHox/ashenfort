@@ -1862,15 +1862,23 @@ Its haulers' places are `Building::hauler_places` (LOGISTICS_STAFF, twice upgrad
 `staff`), which the hiring and `plan_logistics` use. (Tabs - `Row::Tabs`, `card_tab` - went with
 2026-11-21.) `work_card(b, i, pinned)` builds every row, then pinned lays them
 out on one page under `Row::Heading`s (WORK, STATISTICS) and its goods in two `Card::groups`
-(PRODUCTION, NEEDS), drawn as lists (`Card::list`: a line a good, `Cell::per_day` at the right).
+(PRODUCTION, NEEDS), drawn as a grid of icons (since 2026-11-23, `icon-cards-plan.md`; lists
+before): a product shows its `Cell::per_day` in gold under its figure, a need its fill bar.
+Since then too: the workers' stepper draws a person per place (`PERSON`, filled at work, up to
+`PIPS_MOST`); the troubles are `Row::Signs` - the status overlay's `Trouble` signs on plates,
+each with its line as its tip, words only for what has no sign (`sim::why`); STATISTICS is a
+`Row::Days` chart per good made (`made_days`, the last seven days, yesterday gold, the year's
+figure) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
+player's most, gold). A pointed-at card (`Card::glance`) turns the signs back into lines.
 The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the
 dawn pass turns the week on a day. `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
 `Command::Staff(i, most)`: `Building::staff` (None: as the plan wants), which caps `places()` -
 hiring stops at it and those over it are let go as when the plan wants fewer (`card::staffed`
-says which kinds have one). Under it `Row::Toggle` (clicked through `Card::toggle_at`) sends
-`Command::Prioritise(i, on)`: `Building::first`. `assign` lists such a workplace's free places
+says which kinds have one). The card's star (`Card::star`, left of the title, `star_at`) sends
+`Command::Prioritise(i, on)` for a built workplace - `Building::first` - and `Command::Star` for
+a site (a switch across the card, `Row::Toggle`, until 2026-11-23). `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
 `Card::groups` splits a card's goods into named groups

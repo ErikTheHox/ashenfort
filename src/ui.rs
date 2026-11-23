@@ -1425,14 +1425,6 @@ impl Session {
         {
             let _ = self.game.apply(Command::Upgrade(i));
         }
-        // A workplace's priority switched (`Command::Prioritise`).
-        if input.left_pressed
-            && let Some(i) = self.pinned
-            && pinned.as_ref().is_some_and(|(x, y, card)| card.toggle_at(*x, *y, input.mx, input.my))
-            && let Some(first) = self.game.buildings[i as usize].as_ref().map(|b| b.first)
-        {
-            let _ = self.game.apply(Command::Prioritise(i, !first));
-        }
         // A workplace's - and +: the most allowed to work there, down to
         // none, up to all its places (then as the town plan wants).
         if input.left_pressed
@@ -1592,14 +1584,18 @@ impl Session {
                 self.moving = Some((Panel::Plan, input.mx - p.x, input.my - p.y));
             } else if let (true, Some((x, y, card))) = (on_card && self.pinned == self.game.hall, pinned.as_ref()) {
                 // (Not where a click does something on the card.)
-                let busy = card_hit.is_some() || star_hit || card.button_at(*x, *y, input.mx, input.my) || card.toggle_at(*x, *y, input.mx, input.my) || card.step_at(*x, *y, input.mx, input.my).is_some() || card.order_at(*x, *y, input.mx, input.my).is_some();
+                let busy = card_hit.is_some() || star_hit || card.button_at(*x, *y, input.mx, input.my) || card.step_at(*x, *y, input.mx, input.my).is_some() || card.order_at(*x, *y, input.mx, input.my).is_some();
                 if !busy {
                     self.moving = Some((Panel::Hall, input.mx - x, input.my - y));
                 }
             }
-            // A site's star clicked: starred - built first - or not.
-            if let (true, Some(site)) = (star_hit, self.pinned) {
-                let _ = self.game.apply(Command::Star(site));
+            // A site's star clicked: starred - built first - or not; a
+            // workplace's: its priority, first and always full, or not.
+            if let (true, Some(i)) = (star_hit, self.pinned) {
+                match self.game.buildings[i as usize].as_ref().filter(|b| b.built).map(|b| b.first) {
+                    Some(first) => drop(self.game.apply(Command::Prioritise(i, !first))),
+                    None => drop(self.game.apply(Command::Star(i))),
+                }
             }
             // A workshop's product clicked: switched off, or on again.
             if let (Some(shop), Some(cargo)) = (self.pinned, card_hit)
@@ -4358,6 +4354,37 @@ fn draw_trend(frame: &mut Frame, x: i32, y: i32, up: bool, colour: [u8; 3]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A pinned workplace's star is its priority: clicked, it is put first
+    /// (always full), clicked again, back in the work order; it has a tip.
+    /// Its troubles are signs: a mill nobody works at shows that one.
+    #[test]
+    fn a_workplace_star_is_its_priority_and_troubles_are_signs() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mill = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mill, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(mill);
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let (x, y, card) = s.pinned_card(w as i32, h as i32).expect("the mill's card");
+        assert!(card.rows.iter().any(|r| matches!(r, card::Row::Signs(v) if v.iter().any(|(t, _)| *t == status::Trouble::Sign(art::Sign::NoWorkers)))), "nobody at work: its sign");
+        let (cw, ch) = card.size();
+        let (mx, my) = (x..x + cw).flat_map(|mx| (y..y + ch).map(move |my| (mx, my))).find(|&(mx, my)| card.star_at(x, y, mx, my)).expect("a star on the card");
+        assert!(s.card_tip(&card, x, y, mx, my).is_some_and(|t| t[0].starts_with("PRIORITY")), "the star's tip");
+        let first = |s: &Session| s.game.buildings[mill as usize].as_ref().unwrap().first;
+        let click = |s: &mut Session, world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx, my, ..Default::default() }, 0.0, world, ui);
+        };
+        assert!(!first(&s));
+        click(&mut s, &mut world, &mut ui);
+        assert!(first(&s), "clicked: first, always full");
+        click(&mut s, &mut world, &mut ui);
+        assert!(!first(&s), "clicked again: back in the work order");
+    }
 
     /// A pinned card's goods and picture rows say in a hover tip what the
     /// card leaves unsaid: the town hall's goods, each by its name.
