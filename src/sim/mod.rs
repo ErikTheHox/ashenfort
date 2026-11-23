@@ -1506,9 +1506,14 @@ impl Game {
     }
 
     /// Whether a workplace out of a supply says so: tools only once there
-    /// is a smithy to make them (the owner, 2026-11-23); the rest always.
+    /// is a smithy to make them, a workshop's hand cart once there is a
+    /// carpenter's (the owner, 2026-11-23); the rest always.
     pub fn warns_out_of(&self, c: Cargo) -> bool {
-        c != Cargo::Tools || self.built_of(Kind::Smithy).next().is_some()
+        match c {
+            Cargo::Tools => self.built_of(Kind::Smithy).next().is_some(),
+            Cargo::Carts => self.built_of(Kind::Carpenter).next().is_some(),
+            _ => true,
+        }
     }
 
     /// The built buildings of a kind, each with its index: from the kind's
@@ -1528,9 +1533,12 @@ impl Game {
         let built = |kinds: &[Kind]| kinds.iter().map(|&k| self.built_of(k).count() as u32).sum::<u32>();
         let (stores, centers) = (built(&[Kind::TownHall, Kind::Warehouse]), built(&[Kind::Logistics]));
         let pop = self.pop as u32;
+        // A hand cart for every workshop that fetches its own (`Kind::fetches`),
+        // besides: those standing at them counted with the rest.
+        let (shops, parked) = building::FETCHERS.into_iter().flat_map(|k| self.built_of(k)).fold((0, 0), |(n, p), (_, b)| (n + 1, p + b.goods[Cargo::Carts as usize]));
         [
             (Cargo::Barrels, self.barrels, (pop / BARREL_PEOPLE).min(stores * BARRELS_COUNTED) + breweries * 4),
-            (Cargo::Carts, self.carts + self.carts_out[0], (pop / CART_PEOPLE).min(CARTS_LOOSE + centers * Kind::Logistics.jobs() as u32)),
+            (Cargo::Carts, self.carts + self.carts_out[0] + parked, (pop / CART_PEOPLE).min(CARTS_LOOSE + centers * Kind::Logistics.jobs() as u32) + shops),
             (Cargo::HorseCarts, self.horse_carts + self.carts_out[1], (pop / HORSE_CART_PEOPLE).min(centers * RAIL_SPOTS.len() as u32)),
         ]
         .into_iter()

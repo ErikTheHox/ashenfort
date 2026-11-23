@@ -628,6 +628,11 @@ pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
+/// The workshops that fetch their own (`Kind::fetches`).
+pub const FETCHERS: [Kind; 13] = [
+    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith,
+];
+
 // A weaponsmith's: a forge-workshop with its hearth at the side.
 const WEAPONSMITH: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 6.0), rect(18.0, 12.0, 6.5, 6.0)];
 // An arrowsmith's: a thatched workshop, and a lean-to where the shafts dry.
@@ -1218,6 +1223,13 @@ impl Kind {
     /// A workplace that keeps a hand cart of its own: a forester's hut.
     pub fn own_hand_cart(self) -> bool {
         self == Kind::Woodcutter
+    }
+
+    /// A workshop whose own workers fetch what it works with, keeping a day's
+    /// worth (`day_units`) and a hand cart from the carpenter's to fetch it
+    /// with (the owner, 2026-11-23).
+    pub fn fetches(self) -> bool {
+        FETCHERS.contains(&self)
     }
 
     /// Can it be upgraded for gold (`Game::upgrade`): a mine to twice the
@@ -4023,6 +4035,13 @@ impl Building {
         }
         let share = self.goods[Cargo::Tools as usize] as f32 / self.jobs().max(1) as f32;
         1.0 + TOOL_BOOST * share.min(1.0)
+    }
+
+    /// How many units of something used `per_batch` a batch of `ticks` its
+    /// full crew gets through in a day's work (WORK_SHARE of a day each):
+    /// what a workshop keeps on hand (the owner, 2026-11-23).
+    pub fn day_units(&self, per_batch: u32, ticks: u32) -> u32 {
+        (self.jobs().max(1) as u32 * per_batch * (WORK_SHARE * DAY_TICKS as f32) as u32).div_ceil(ticks.max(1))
     }
 
     /// A logistics center's own haulers' places: LOGISTICS_STAFF, twice that

@@ -449,6 +449,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 215. Soldiers better their kit from a store close by while none of the dead are near: a posted company walks over to an armory for mail (one in leather hands that in), a tower's crew for leather and iron-headed arrows for its wooden ones; nobody goes with the dead in sight, nor from a store 600 px off (`soldiers_better_their_kit_from_a_store_close_by`).
 216. A mass grave's two diggers dig the pit, fetch 23 of the fallen dead and throw them in: 20 fill it, it is covered and dug again, and the last 3 go into the new pit (`a_mass_grave_takes_the_fallen_twenty_at_a_time`). The `life` scenario shows its pit being dug, half full and being covered (`life_pit_digging`, `life_pit_filling`, `life_pit_covering`).
 217. Tools are carried from the stores to a forester's, two a place and no more; with one a place it works half as fast again; a little work on a nearly worn tool wears it out there (`tools_are_carried_to_the_forester_and_worn_out_there`).
+218. A bakery keeps a day's flour (108); a baker fetches more than a load at once with the bakery's own hand cart, never above the day's worth, and the cart stays the bakery's (`a_bakery_fetches_a_days_flour_with_its_own_cart`).
+219. With every store full of swords, a weaponsmith's 15 wait on its shelf for a day: none carried off, none lost (`made_goods_wait_on_the_shelf_while_no_store_has_room`).
 
 ## Measured performance
 
