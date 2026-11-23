@@ -2682,6 +2682,13 @@ Bolts can also be displayed in the hover card
 2026-11-23 14:21 UTC
 the speed arrows can be closer, less space between as its not realy for clicking to change as a primary setting.
 
+2026-11-23 18:25 UTC
+For farms under construction, outline the pen area.
+
+Answered:
+  Look: Stakes in the ground (Recommended)
+  Graveyard: Graveyard too
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -3106,13 +3113,13 @@ The wall construction once a wall been picked, make a square around the cursor s
 2026-11-22 18:48 UTC
 Also make Balista the same tower structure as a the arrow tower
 
-2026-11-22 19:10 UTC
+2026-11-22 21:57 UTC
 Make it so soldier will improve there kit if the equipment is close by
 
-2026-11-22 19:11 UTC
+2026-11-22 21:57 UTC
 and not in war
 
-2026-11-23 06:40 UTC
+2026-11-23 20:04 UTC
 Make the arrow tooltip like any other resorce tab. Just to keep it simple we dont want text menus as they people just want to glance and get the data
 
 == Session cceac610 (2026-11-21) ==
@@ -3743,4 +3750,5 @@ Bow sounds i dont know what these are. but a sound of a bow string release inste
 2026-11-23 18:01 UTC  PR #382: More mountain ranges - twice the mountains on open land and inside a map of passes; the valley walled along the east with one gap half its breadth, its start 35% of the side in from the west; saves from before refused
 2026-11-23 18:20 UTC  PR #383: Valley - mountains fill 55-60% of the map, the floor winds between them, broad in the west, one neck to the east, bays in the ranges; the old road runs on east to the gap; saves from before refused
 2026-11-23 18:43 UTC  PR #384: Sound pass: building sites a worksite bed, workshops the saw; blade_1/2 now anvil takes, new dull blade hits; axe, bow, spade remade; falls_2 and mine_2 removed; a fire bed while a building burns on screen
+2026-11-23 20:09 UTC  PR #385: Animal farm and graveyard sites stake out their fence line while built: stakes and twine, open at the gate
 2026-11-23 20:11 UTC  PR #387: The top bar's arrows show the goods table, as any other good
