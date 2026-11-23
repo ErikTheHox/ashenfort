@@ -135,7 +135,7 @@ pub const WALL_CLIMB_PACE: f32 = 0.06;
 pub const MOAT_WADE_PACE: f32 = 0.3;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
-pub const COST_MARSH: u32 = 56;
+pub const COST_WADE: u32 = 56;
 pub const COST_FIELD: u32 = 32;
 pub const COST_FOREST: u32 = 34;
 /// Cell-average wear at which ground is as cheap as it gets.
@@ -778,24 +778,10 @@ pub const WATER_REACH: f32 = 200.0;
 pub const WATER_DRY: i32 = 10;
 /// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
 pub const MILL_WATER: f32 = 30.0;
-/// A drain mill stands by the river at the edge of a marsh. Once built its
-/// crew of DRAIN_CREW throws up a dike round the marsh joined to it within
-/// DRAIN_REACH and digs DRAIN_DITCHES ditches out through it, a pixel every
-/// EARTH_TICKS of work (a claimed pixel left alone is free again after
-/// DIG_CLAIM); then the marsh dries, farthest first and the mill's own
-/// ground last: DRAIN_NORMAL pixels take a year (a smaller marsh is done
-/// sooner, never under a season), while the crew fells the trees on it.
-/// Drained ground is polder for good, and the mill stays a drain mill.
-pub const DRAIN_REACH: f32 = 360.0;
-pub const DRAIN_DITCHES: usize = 6;
-pub const DRAIN_NORMAL: u64 = 80_000;
-pub const DRAIN_CREW: u8 = 3;
 /// A mine upgraded (on its card, for MINE_UPGRADE_GOLD) takes twice the
 /// miners, and gets two more sheds behind it where there is room (the owner,
 /// 2026-11-21).
 pub const MINE_UPGRADE_GOLD: u32 = 100;
-pub const EARTH_TICKS: u32 = 18;
-pub const DIG_CLAIM: u64 = 600;
 
 /// Villagers build a wooden bridge over the river once they are this many,
 /// and another for every PEOPLE_PER_BRIDGE more, at least BRIDGE_SPACING

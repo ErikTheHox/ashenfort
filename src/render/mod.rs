@@ -492,9 +492,6 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 if g == G_ROCK && wear < 24 && (h >> 16) & 63 == 0 {
                     // Now and then a tuft in a crack of the rock.
                     pal.scrub
-                } else if g == G_MARSH && (h >> 16) & 31 < 3 {
-                    // Standing water.
-                    pal.ground[G_WATER as usize][0]
                 } else if g == G_WATER && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().filter(|&&(dx, dy)| {
                     let (px, py) = (x as i32 + dx, y as i32 + dy);
                     w.inside(px, py) && w.ground[py as usize * w.size + px as usize] == G_MOUNTAIN
@@ -1651,9 +1648,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             });
             let digging = (trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0)
                 // A mass grave's diggers at the pit, digging it or covering it.
-                || (trade == Some(Kind::MassGrave) && n.state == State::Work && n.corpses == 0 && n.work > 0)
-                // A drain mill's crew with spades at the dike and the ditches.
-                || (trade == Some(Kind::DrainMill) && n.state == State::Work && (n.tx - n.x).abs() < 0.7 && (n.ty - n.y).abs() < 0.7);
+                || (trade == Some(Kind::MassGrave) && n.state == State::Work && n.corpses == 0 && n.work > 0);
             let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && matches!(trade, Some(Kind::Graveyard | Kind::MassGrave)))) {
                 (Act::Walk, Some(p))
             } else if digging {
@@ -1953,7 +1948,7 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let z = cam.zoom as f32;
     let w = &game.world;
     for (i, b) in game.buildings.iter().enumerate() {
-        let Some(b) = b.as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Mill | Kind::DrainMill)) else { continue };
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Mill) else { continue };
         // (A drain mill pumps by the wind: sails, though it stands by the water.)
         if b.kind() == Kind::Mill && b.water <= crate::config::MILL_WATER {
             // A watermill: its wheel stands across the water's edge on the

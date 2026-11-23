@@ -15,34 +15,31 @@ pub const G_COAL: u8 = 4; // a coal seam in the rock
 pub const G_IRON: u8 = 5; // a vein of iron ore in the rock
 pub const G_SAND: u8 = 6; // grows nothing, slower still
 pub const G_GRAVEL: u8 = 7; // what a quarry leaves behind
-pub const G_MARSH: u8 = 8; // very slow, and too wet to build on
-pub const G_WATER: u8 = 9;
-pub const G_DEEP: u8 = 10;
-pub const G_ROAD: u8 = 11; // an old road: packed for good, never grown over
-pub const G_MOUNTAIN: u8 = 12; // a mountain range: nobody crosses it, nothing is built on it
-pub const G_SEA: u8 = 13; // the open sea: deep, and it never freezes
-pub const G_DITCH: u8 = 14; // a drain mill's ditch: a thin stream, waded slowly, never built on
-pub const G_POLDER: u8 = 15; // drained marsh: the richest farmland, for farms alone
-pub const G_DIKE: u8 = 16; // the earth bank a drain mill's crew throws up round a marsh
-pub const G_PAVED: u8 = 17; // a stone road the free hands laid: the fastest going, for good
-pub const GROUND_KINDS: usize = 18;
-pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road", "mountain", "sea", "ditch", "polder", "dike", "paved"];
+pub const G_WATER: u8 = 8;
+pub const G_DEEP: u8 = 9;
+pub const G_ROAD: u8 = 10; // an old road: packed for good, never grown over
+pub const G_MOUNTAIN: u8 = 11; // a mountain range: nobody crosses it, nothing is built on it
+pub const G_SEA: u8 = 12; // the open sea: deep, and it never freezes
+pub const G_DITCH: u8 = 13; // a stream's thin top: waded slowly, never built on
+pub const G_PAVED: u8 = 14; // a stone road the free hands laid: the fastest going, for good
+pub const GROUND_KINDS: usize = 15;
+pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "water", "deep", "road", "mountain", "sea", "ditch", "paved"];
 
 /// How well crops do on this ground, 0..=100. Zero: nothing grows.
 #[inline]
 pub fn fertility(g: u8) -> u32 {
-    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 125, 0, 0][g as usize]
+    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
 }
 
 /// Walking speed on this ground relative to grass.
 #[inline]
 pub fn pace(g: u8) -> f32 {
-    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE, 0.0, 0.0, 0.5, 1.0, 0.9, PAVED_PACE][g as usize]
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.3, 0.3, OLD_ROAD_PACE, 0.0, 0.0, 0.5, PAVED_PACE][g as usize]
 }
 
 #[inline]
 pub fn can_build(g: u8) -> bool {
-    g < G_MARSH || g == G_PAVED
+    g < G_WATER || g == G_PAVED
 }
 
 /// A road laid for good, whatever its wear: an old road or a stone road.
@@ -432,18 +429,15 @@ const TILT_SPAN: f32 = 3500.0;
 /// A lake fills a hollow as deep (in height) and as many relief squares
 /// across as its map kind's `lake` says; deep water where it is LAKE_DEEP
 /// deeper than that; its edge ragged by LAKE_RAGGED, with a sandy shore
-/// LAKE_SHORE wide. Marsh lies only within MARSH_REACH of a river's banks
-/// (or in a hollow too shallow for a lake), in a few wide wetlands where a
-/// slow noise (MARSH_SCALE across) runs above the kind's `marsh_wet`.
+/// LAKE_SHORE wide. The ground is moister within BANK_REACH of a river's banks.
 const LAKE_DEEP: f32 = 0.02;
 const LAKE_RAGGED: f32 = 0.004;
 const LAKE_SHORE: f32 = 0.0015;
-/// Water in a patch smaller than this many pixels - about a house - is marsh.
+/// Water in a patch smaller than this many pixels - about a house - is grass.
 const SMALL_LAKE: usize = 400;
 /// No lake stands this high: up in the mountains a hollow stays dry.
 const LAKE_HIGH: f32 = 0.45;
-const MARSH_REACH: f32 = 110.0;
-const MARSH_SCALE: f32 = 420.0;
+const BANK_REACH: f32 = 110.0;
 /// Land this steep (height per pixel) is bare rock.
 const ROCK_STEEP: f32 = 0.0016;
 
@@ -515,8 +509,6 @@ pub struct MapKind {
     /// A hollow holds a lake when it is at least this deep and this many
     /// relief squares across.
     pub lake: (f32, usize),
-    /// Marsh where its noise runs above this (lower: more marsh).
-    pub marsh_wet: f32,
     /// How much the land rises in from the edges and the sea (less: the
     /// water stands in more hollows).
     pub tilt: f32,
@@ -532,10 +524,10 @@ pub struct MapKind {
 /// wet with many lakes and few mountains; and river plains, broad rivers
 /// meandering to a fjord or two, the ranges standing on the far side.
 pub const MAP_KINDS: [MapKind; 4] = [
-    MapKind { name: "Fjord coast", key: "fjord", fjords: Some((2, 4)), uplift: (0.48, 0.62), crest_band: 0.07, far_uplift: 0.0, lake: (0.008, 40), marsh_wet: 0.70, tilt: 0.12, river_flow: 4000.0, river_widest: 13.0, river_wiggle: 50.0 },
-    MapKind { name: "Highlands", key: "highlands", fjords: None, uplift: (0.40, 0.52), crest_band: 0.085, far_uplift: 0.0, lake: (0.008, 24), marsh_wet: 0.74, tilt: 0.12, river_flow: 3000.0, river_widest: 11.0, river_wiggle: 45.0 },
-    MapKind { name: "Lake land", key: "lakes", fjords: None, uplift: (0.56, 0.68), crest_band: 0.07, far_uplift: 0.0, lake: (0.003, 12), marsh_wet: 0.66, tilt: 0.03, river_flow: 4000.0, river_widest: 12.0, river_wiggle: 50.0 },
-    MapKind { name: "River plains", key: "plains", fjords: Some((1, 2)), uplift: (0.58, 0.70), crest_band: 0.08, far_uplift: 0.16, lake: (0.012, 60), marsh_wet: 0.68, tilt: 0.12, river_flow: 6000.0, river_widest: 20.0, river_wiggle: 90.0 },
+    MapKind { name: "Fjord coast", key: "fjord", fjords: Some((2, 4)), uplift: (0.48, 0.62), crest_band: 0.07, far_uplift: 0.0, lake: (0.008, 40), tilt: 0.12, river_flow: 4000.0, river_widest: 13.0, river_wiggle: 50.0 },
+    MapKind { name: "Highlands", key: "highlands", fjords: None, uplift: (0.40, 0.52), crest_band: 0.085, far_uplift: 0.0, lake: (0.008, 24), tilt: 0.12, river_flow: 3000.0, river_widest: 11.0, river_wiggle: 45.0 },
+    MapKind { name: "Lake land", key: "lakes", fjords: None, uplift: (0.56, 0.68), crest_band: 0.07, far_uplift: 0.0, lake: (0.003, 12), tilt: 0.03, river_flow: 4000.0, river_widest: 12.0, river_wiggle: 50.0 },
+    MapKind { name: "River plains", key: "plains", fjords: Some((1, 2)), uplift: (0.58, 0.70), crest_band: 0.08, far_uplift: 0.16, lake: (0.012, 60), tilt: 0.12, river_flow: 6000.0, river_widest: 20.0, river_wiggle: 90.0 },
 ];
 
 impl MapKind {
@@ -750,7 +742,7 @@ fn land_gates(size: usize, s: u32, west: bool) -> Vec<(f32, f32)> {
 pub const RELIEF_CELL: usize = 16;
 
 /// How readily trees grow on each ground type.
-const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 #[inline]
 pub fn is_water(g: u8) -> bool {
@@ -858,7 +850,7 @@ impl World {
 
     /// Forest is the default state of the land: dense, closed forest over more
     /// than half the map, right up to the small glade in the middle where the
-    /// game starts. In it lie lakes ringed with marsh, rocky highlands, and
+    /// game starts. In it lie lakes, rocky highlands, and
     /// glades of lush or dry grass, and through it winds a river that can only
     /// be crossed by bridge. Mountain ranges rise where the land lifts them,
     /// anywhere but near the start and on the old roads' lines.
@@ -915,9 +907,9 @@ impl World {
         let drainage = drain(&lie, cells, &rain, |c| height.v[c] <= 0.0);
         let lakes = lake_grid(&lie, &drainage, cells, half, &roads, kind);
         let courses = river_courses(&drainage, cells, s, kind);
-        // How far each square lies from a river's bank, for the marsh along them.
+        // How far each square lies from a river's bank: the ground is moister there.
         let mut banks = Grid { n: cells, cell: RELIEF_CELL as f32, v: vec![1e6; cells * cells] };
-        let reach = ((kind.river_widest + MARSH_REACH) / RELIEF_CELL as f32).ceil() as i32 + 1;
+        let reach = ((kind.river_widest + BANK_REACH) / RELIEF_CELL as f32).ceil() as i32 + 1;
         for &(x, y, hw) in courses.iter().flatten().filter(|p| p.2 >= RIVER_HW_LEAST) {
             let (cx, cy) = ((x / RELIEF_CELL as f32) as i32, (y / RELIEF_CELL as f32) as i32);
             for qy in (cy - reach).max(0)..(cy + reach + 1).min(cells as i32) {
@@ -981,7 +973,6 @@ impl World {
                 } else if lake > -LAKE_SHORE {
                     G_SAND
                 } else {
-                    let wet = fbm(fx / 110.0, fy / 110.0, 2, s ^ 0x12) + j;
                     let hill = hills.at(fx, fy) + j * 0.6 - home * 0.2;
                     let stone = fbm(fx / 150.0, fy / 150.0, 4, s ^ 0x23) + j;
                     // Wetter near water and in the low ground, drier up on the
@@ -990,12 +981,7 @@ impl World {
                     let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x34) + j;
                     // Bare rock where the land is steep.
                     let cliff = steep.at(fx, fy) / ROCK_STEEP;
-                    // Marsh along the rivers, thickest by the banks, and in
-                    // hollows too shallow to hold a lake.
-                    let fen = fbm(fx / MARSH_SCALE, fy / MARSH_SCALE, 2, s ^ 0x13) + j + (wet - 0.5) * 0.08;
-                    if (bank < MARSH_REACH && fen + (1.0 - bank / MARSH_REACH) * 0.10 > kind.marsh_wet) || (lake > -kind.lake.0 * 0.6 && fen > kind.marsh_wet - 0.06) {
-                        G_MARSH
-                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) * 0.8 + j > 0.5 || cliff + (stone - 0.5) + j > 1.0 {
+                    if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) * 0.8 + j > 0.5 || cliff + (stone - 0.5) + j > 1.0 {
                         // Rock stands in solid masses with clean edges. Here
                         // and there a seam of coal or a vein of iron runs through it.
                         if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j * 0.3 > 0.69 {
@@ -1030,7 +1016,6 @@ impl World {
         }
         RIVERS.lock().unwrap().insert((w.map_seed, w.size, w.kind), courses);
         w.drop_small_lakes();
-        w.keep_drainable_marsh();
 
         // Whatever the noise gave, there is always coal and iron near the start:
         // two outcrops a short walk from the middle, in different directions.
@@ -1066,7 +1051,7 @@ impl World {
     }
 
     /// No pond smaller than a house: a patch of water under SMALL_LAKE pixels
-    /// is marsh instead, and so is the sand shore round it once it borders
+    /// is grass instead, and so is the sand shore round it once it borders
     /// no water.
     fn drop_small_lakes(&mut self) {
         let n = self.size;
@@ -1101,7 +1086,7 @@ impl World {
             }
             if count < SMALL_LAKE {
                 for &i in &patch {
-                    self.ground[i] = G_MARSH;
+                    self.ground[i] = G_GRASS;
                     shore.extend(around(i).filter(|&j| self.ground[j] == G_SAND));
                 }
             }
@@ -1114,14 +1099,14 @@ impl World {
             }
             sand.clear();
             sand.push(start);
-            self.ground[start] = G_MARSH;
+            self.ground[start] = G_GRASS;
             let (mut k, mut wet) = (0, false);
             while k < sand.len() && sand.len() < SMALL_LAKE * 4 {
                 let i = sand[k];
                 k += 1;
                 for j in around(i) {
                     if self.ground[j] == G_SAND {
-                        self.ground[j] = G_MARSH;
+                        self.ground[j] = G_GRASS;
                         sand.push(j);
                     } else if is_water(self.ground[j]) {
                         wet = true;
@@ -1135,46 +1120,6 @@ impl World {
                 }
             }
         }
-    }
-
-    /// Marsh only where it can be drained, and worth it: a patch of marsh
-    /// that touches no open water (a lake, a river or the sea) for a drain
-    /// mill to pump it into, or smaller than a farm's field
-    /// (`config::FIELD_CAP`; the owner, 2026-11-21), is grass instead.
-    fn keep_drainable_marsh(&mut self) {
-        // (Marked while the patches are walked: seen, and kept.)
-        const SEEN: u8 = u8::MAX;
-        const KEPT: u8 = u8::MAX - 1;
-        let n = self.size;
-        let mut patch = Vec::new();
-        for start in 0..n * n {
-            if self.ground[start] != G_MARSH {
-                continue;
-            }
-            self.ground[start] = SEEN;
-            patch.clear();
-            patch.push(start as u32);
-            let (mut k, mut wet) = (0, false);
-            while k < patch.len() {
-                let i = patch[k] as usize;
-                k += 1;
-                let (x, y) = (i % n, i / n);
-                for j in [(x > 0).then(|| i - 1), (x + 1 < n).then(|| i + 1), (y > 0).then(|| i - n), (y + 1 < n).then(|| i + n)].into_iter().flatten() {
-                    let g = self.ground[j];
-                    if g == G_MARSH {
-                        self.ground[j] = SEEN;
-                        patch.push(j as u32);
-                    } else if is_water(g) {
-                        wet = true;
-                    }
-                }
-            }
-            let g = if wet && patch.len() >= crate::config::FIELD_CAP as usize { KEPT } else { G_GRASS };
-            for &i in &patch {
-                self.ground[i as usize] = g;
-            }
-        }
-        self.ground.par_iter_mut().filter(|g| **g == KEPT).for_each(|g| *g = G_MARSH);
     }
 
     /// Lays a pixel of loose stones, on open ground that can bear it.
@@ -1682,7 +1627,7 @@ impl World {
     }
 
     /// Chance of a tree at a point: the forest's natural density there, less on
-    /// rock, in marsh and on dry ground, none on sand or water or above the treeline.
+    /// rock, none on sand or water or above the treeline.
     pub fn forest_chance(&self, x: f32, y: f32) -> f32 {
         let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
         // Above the treeline, high on the mountainsides, nothing grows.
