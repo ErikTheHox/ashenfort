@@ -90,6 +90,8 @@ struct Piece {
     colour: [u8; 3],
     act: Option<ArmyAct>,
     look: Look,
+    /// The words shown on hover (a good shown by its icon alone).
+    tip: Option<String>,
 }
 
 /// A laid-out panel: where its frame is on the screen, its size, its pieces.
@@ -121,7 +123,7 @@ impl ArmyPanel {
     }
 
     fn put(&mut self, x: i32, y: i32, w: i32, h: i32, text: String, colour: [u8; 3], act: Option<ArmyAct>, look: Look) {
-        self.pieces.push(Piece { x, y, w, h, text, colour, act, look });
+        self.pieces.push(Piece { x, y, w, h, text, colour, act, look, tip: None });
     }
 
     /// A line of text at `y`.
@@ -155,6 +157,12 @@ impl ArmyPanel {
             x += w + GAP;
         }
         *y += PLANK_H + GAP;
+    }
+
+    /// The words for the piece under (mx, my), if it has any.
+    pub fn tip_at(&self, mx: i32, my: i32) -> Option<String> {
+        let (u, v) = (mx - self.x, my - self.y);
+        self.pieces.iter().find(|p| p.tip.is_some() && (p.x..p.x + p.w).contains(&u) && (p.y..p.y + p.h).contains(&v)).and_then(|p| p.tip.clone())
     }
 
     pub fn contains(&self, mx: i32, my: i32) -> bool {
@@ -579,8 +587,8 @@ impl Session {
             Some(d) => d.rare[k] + d.got_rare[k] > 0,
             None => caravan.is_some_and(|cv| cv.rare.get(k).copied().unwrap_or(0) > 0) && !matches!(r, Rare::Seed(crop) if game.seeds[crop as usize]),
         }).collect();
-        let name_w = |names: &mut dyn Iterator<Item = &str>| names.map(text_width).max().unwrap_or(0) + art::TOP_ICON + 2 + CHAR_W;
-        let (sell_name, buy_name) = (name_w(&mut TRADE_SELLS.iter().map(|c| c.name())), name_w(&mut TRADE_BUYS.iter().map(|c| c.name()).chain(RARES.iter().map(|r| r.name()))));
+        // (A good by its icon alone, its name in a tip: since 2026-11-23.)
+        let (sell_name, buy_name) = (art::TOP_ICON + 2 * CHAR_W, art::TOP_ICON + 2 * CHAR_W);
         let col = |chars: i32| chars * CHAR_W;
         let step = CHAR_W + 5;
         let order = 2 * step + 2 + col(5);
@@ -602,6 +610,8 @@ impl Session {
             None => format!("THE TRADER COMES IN {} DAYS", game.trader_day.saturating_sub(game.clock.day()).max(1)),
         };
         p.line(&mut y, format!("TRADE - GOLD {}", game.coin), art::pal::ACCENT);
+        // (Wide enough for its status, the goods being icons alone.)
+        p.w = p.w.max(text_width(&status) + 2 * PANEL_PAD);
         p.line(&mut y, status, DIM);
         if !camped && deal.is_none() {
             p.h = y + PANEL_PAD - 3;
@@ -646,7 +656,10 @@ impl Session {
                 Ok((n, ..)) => *n > 0,
                 Err(_) => true,
             };
-            p.put(x, y, name_w, LINE, name.to_string(), if set { INK } else { DIM }, None, Look::Small(icon));
+            p.put(x, y, name_w, LINE, String::new(), if set { INK } else { DIM }, None, Look::Small(icon));
+            if let Some(q) = p.pieces.last_mut() {
+                q.tip = Some(format!("{name}: {has} - {price} GOLD EACH"));
+            }
             p.put(x + name_w, y, cols[0], LINE, has, DIM, None, Look::Text);
             p.put(x + name_w + cols[0], y, cols[1], LINE, price.to_string(), DIM, None, Look::Text);
             let ox = x + name_w + cols[0] + cols[1];
@@ -719,8 +732,12 @@ impl Session {
         // What the deal comes to.
         match deal {
             Some(d) => {
-                p.line(&mut y, format!("ON ACCOUNT {} GOLD - PAID OUT ONCE ALL IS HANDED OVER", d.credit), INK);
-                p.line(&mut y, "THE DEAREST IS HANDED OVER FIRST, AS WHAT IS PAID AND BROUGHT COVERS IT".to_string(), DIM);
+                // (One line, the rest in its tip.)
+                p.line(&mut y, format!("ON ACCOUNT {} GOLD", d.credit), INK);
+                if let Some(q) = p.pieces.last_mut() {
+                    q.w = p.w - 2 * PANEL_PAD;
+                    q.tip = Some(format!("ON ACCOUNT {} GOLD - PAID OUT ONCE ALL IS HANDED OVER\nTHE DEAREST IS HANDED OVER FIRST, AS WHAT IS PAID AND BROUGHT COVERS IT", d.credit));
+                }
             }
             None => {
                 let (sell, buy, rare) = self.draft_lists();

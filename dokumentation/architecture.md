@@ -1901,7 +1901,10 @@ and `Row::Stack` (a bar in parts); its war and work order lines are found by `Ca
 (`WAR_LINE`, `ORDER_LINE`). The war panel (phase 4) keeps its lines of words with clickable
 parts (`WarLine`); its figures are lines of `card::MarkItem`s (`card::draw_marks`,
 `marks_tip`, `Session::war_tip`), `Mark::Glyph` for its own pictures (`WAR_HORN`, `WAR_FLAME`, the
-war map's alert signs).
+war map's alert signs). Phase 5: the statistics are a `Card` (`Session::stats_card`), a
+`Row::Tally` a good (small icon, in store, seven small day bars summed over the buildings'
+`made_days`, the year); `ArmyPanel` pieces can carry a `tip` (`ArmyPanel::tip_at`, lines split on
+newlines): the trade panel's goods are icons alone with their names in tips.
 The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the

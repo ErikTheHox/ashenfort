@@ -8,7 +8,8 @@ priority, goods as icons; the star moved left of the title, clear of the close X
 (house and site cards: people pips, roof and face marks, trouble signs, the hammer bar, the
 rank star); phase 3 (the town screen as a card: icon marks, the work bar); phase 4 (the war panel's figures
 as marks with tips; the garrison and company panels were already short, with goods icons, and
-are left as they are).
+are left as they are); phase 5 (trade goods as icons with tips, the deal's account in one line;
+statistics as a tally line a good with seven day bars).
 
 ## Survey (the `ui` scenario, `main` at e222a7f)
 
