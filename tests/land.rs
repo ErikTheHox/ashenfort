@@ -164,15 +164,17 @@ fn walled_maps_keep_their_ways_in() {
         let round = closed.iter().sum::<f32>() / 4.0;
         let mountain = w.ground.iter().filter(|&&g| g == G_MOUNTAIN).count() as f32 / w.ground.len() as f32;
         eprintln!("{what} ({}): mountains {:.1}% of the map, {} roads, {} ways for the dead, {:.2}% cut off, closed north {:.0}% south {:.0}% west {:.0}% east {:.0}%, {:.0}% all round", w.kind, mountain * 100.0, w.gates.len(), w.raid_ways.len(), cut_off * 100.0, closed[0] * 100.0, closed[1] * 100.0, closed[2] * 100.0, closed[3] * 100.0, round * 100.0);
-        assert!(cut_off < 0.05, "{what}: {:.1}% of the land is walled off by mountains", cut_off * 100.0);
+        // (A valley's ranges hold bays shut in on every side, as the owner's picture has them.)
+        assert!(cut_off < if layout == Layout::Valley { 0.15 } else { 0.05 }, "{what}: {:.1}% of the land is walled off by mountains", cut_off * 100.0);
         match layout {
             Layout::Valley => {
                 assert_eq!((w.gates.len(), w.raid_ways.len()), (1, 1), "{what}: one old road, one way for the dead");
                 assert!(w.gates[0].0 < 10.0, "{what}: the old road comes in from the west");
                 assert!(w.raid_ways[0].0 > n - 10.0, "{what}: the dead come in from the east");
                 assert!(closed[0] > 0.9 && closed[1] > 0.9, "{what}: ranges along the north and the south");
-                assert!(closed[2] < 0.5, "{what}: open to the west");
-                assert!((0.4..0.8).contains(&closed[3]), "{what}: a range along the east, open for half the valley's breadth");
+                assert!(closed[2] < 0.7, "{what}: open to the west");
+                assert!((0.4..0.95).contains(&closed[3]), "{what}: a range along the east, open for half the valley's breadth at most");
+                assert!((0.45..0.7).contains(&mountain), "{what}: the ranges fill {:.0}% of the map", mountain * 100.0);
                 assert!((w.start().0 - n * 0.35).abs() < 1.0, "{what}: the start lies west of the middle");
             }
             Layout::Passes => {

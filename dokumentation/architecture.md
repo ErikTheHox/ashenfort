@@ -127,7 +127,7 @@ arrays of 35 goods go through `serde-big-array`.
   never misreads an old save, and changing its code elsewhere keeps old saves loadable. One
   thing the hash cannot see: a save keeps its map as a seed, so a change to what a seed makes
   (the mountains of 2026-11-23) would lay an old town on another map. `save::LAYOUT` therefore
-  ends in the map maker's turn (`-map2`), raised by hand with every such change.
+  ends in the map maker's turn (`-map3`), raised by hand with every such change.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
   spoils the one before. Encoding goes into memory first (bincode writes byte by byte), then
   through the deflater: about 0.2 s for a small village, on the main thread.
@@ -546,8 +546,17 @@ in `generate_laid`:
   walled side (`Layout::walled`), `WALL_DEEP` of the side deep - swinging slowly along its
   length, `WALL_RAGGED` of spurs and bays on that - cut within a way's half width of its line
   to the start (the cut's sides wander by `WAY_RAGGED`), under the ranges' own crest noise.
-  A valley is walled along the east too, its way there `WAY_VALLEY` of the side either way of
-  a spot along it;
+  A valley is walled along the east only (`Layout::walled`), its way there `WAY_VALLEY` of
+  the side either way of a spot along it; its north and south ranges are whatever is not its
+  floor. `valley_floor(x)` gives the floor's middle and half breadth at `x`: straight and
+  `VALLEY_HOME` broad from the road's gate to the start, then wandering (`VALLEY_WANDER`,
+  settling toward the start and the east gap) and `VALLEY_WIDE` broad by a slow noise, with one
+  neck (`VALLEY_NECK`) at a spot the seed picks. `wall_lift` lifts the land from the floor's
+  edge - ragged by a noise `VALLEY_BAY` across, `VALLEY_RAGGED` deep, never nearer the middle
+  than `VALLEY_CORE` - to full over `VALLEY_FOOT`, and along the north and south edges at
+  least `VALLEY_RIM` deep. The line kept clear east of the start is the floor's middle in 24
+  pieces, and `lay_old_roads` lays a road along it to the gap, bridges and all, so no river
+  cuts the valley in two;
 - the land's `tilt` rises away from the ways' mouths (`Way::away`) instead of from every edge,
   so the water runs out by them and none is caught behind the walls.
 

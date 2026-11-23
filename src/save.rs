@@ -23,7 +23,7 @@ use std::path::PathBuf;
 /// maker's turn - a save keeps its map as a seed, so when a seed makes
 /// another map than it did (`world.rs`), the turn is raised and the saves
 /// from before are refused like those of another layout.
-pub const LAYOUT: &str = concat!(env!("SAVE_LAYOUT"), "-map2");
+pub const LAYOUT: &str = concat!(env!("SAVE_LAYOUT"), "-map3");
 const MAGIC: &[u8; 8] = b"FDSAVE\x00\x01";
 
 /// The player's save and the one made each day.
