@@ -14,6 +14,7 @@ use final_defense::save::{self, Header, Slot};
 use final_defense::settings::{Action, Settings};
 use final_defense::sim::Setup;
 use final_defense::ui::menu::*;
+use final_defense::ui::scroll::Hit as ScrollHit;
 use final_defense::ui::sounds::SoundList;
 use final_defense::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
@@ -132,9 +133,10 @@ enum Page {
     Confirm(usize),
     /// Saying the game was saved (true) or could not be, till OK is clicked.
     Saved(bool),
-    /// The key list: its first row shown, and the row and key slot (main or
-    /// second) waiting for a key.
-    Keys(usize, Option<(usize, usize)>),
+    /// The key list: its first row shown, the row and key slot (main or
+    /// second) waiting for a key, and how far below its top the scrollbar's
+    /// thumb is held.
+    Keys(usize, Option<(usize, usize)>, Option<i32>),
     /// The town has fallen: the ten longest-held towns, and where this one came.
     Over(Vec<final_defense::sim::score::Score>, Option<usize>),
 }
@@ -251,10 +253,11 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
             changed(settings);
             Ask::Nothing
         }
-        Page::Keys(scroll, picking) => {
+        Page::Keys(scroll, picking, drag) => {
             let list = KeyList::new(settings, *scroll, *picking);
             let over = list.hit(ui, input.mx, input.my);
-            list.draw(ui, over);
+            // (The thumb lit while it is held, wherever the mouse is.)
+            list.draw(ui, drag.map(|grab| KeyHit::Bar(ScrollHit::Thumb(grab))).or(over));
             if let Some((row, slot)) = *picking {
                 // Esc keeps the key it has; another key the game knows is bound.
                 match get_last_key_pressed() {
@@ -267,6 +270,14 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                         }
                     }
                     None => {}
+                }
+                return Ask::Nothing;
+            }
+            // The thumb held: the list follows the mouse till the button is let go.
+            if let Some(grab) = *drag {
+                match list.bar(ui) {
+                    Some(bar) if input.left_down => *scroll = bar.dragged(input.my - grab),
+                    _ => *drag = None,
                 }
                 return Ask::Nothing;
             }
@@ -289,6 +300,16 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                 }
                 (_, Some(KeyHit::Slot(r, j))) => {
                     *picking = Some((r, j));
+                    Ask::Nothing
+                }
+                (_, Some(KeyHit::Bar(ScrollHit::Thumb(grab)))) => {
+                    *drag = Some(grab);
+                    Ask::Nothing
+                }
+                (_, Some(KeyHit::Bar(ScrollHit::Page(down)))) => {
+                    if let Some(bar) = list.bar(ui) {
+                        *scroll = bar.paged(down);
+                    }
                     Ask::Nothing
                 }
                 _ => Ask::Nothing,
@@ -324,7 +345,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
     let (mut coarse, mut slow) = (1u32, 0.0f32);
     loop {
         let started = Instant::now();
-        let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_)), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_))), .. });
+        let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_), _), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_), _)), .. });
         if !picking && pressed(&settings, Action::PixelSize) {
             settings.pixel = (settings.pixel + 1) % PIXEL_SCALES.len();
             if store {
@@ -391,7 +412,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                         Some(NEW_GAME) => *page = Page::NewGame,
                         Some(LOAD) => *page = Page::Load(saves.clone()),
                         Some(SETTINGS) => *page = Page::Settings(false),
-                        Some(KEYS) => *page = Page::Keys(0, None),
+                        Some(KEYS) => *page = Page::Keys(0, None, None),
                         Some(QUIT) => return,
                         _ => {}
                     }
@@ -547,7 +568,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                         },
                         Some(LOAD) => *page = Page::Load(saves()),
                         Some(SETTINGS) => *page = Page::Settings(false),
-                        Some(KEYS) => *page = Page::Keys(0, None),
+                        Some(KEYS) => *page = Page::Keys(0, None, None),
                         Some(TO_TITLE) => *page = Page::Confirm(TO_TITLE),
                         Some(QUIT_GAME) => *page = Page::Confirm(QUIT_GAME),
                         _ => {}

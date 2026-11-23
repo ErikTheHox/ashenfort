@@ -96,7 +96,11 @@ names of its two keys, main and second (`SLOTS`; "" for none; "H", "F4", "SPACE"
 "DELETE", "UP"). The window turns names into key codes (`app.rs` `KEY_NAMES`) and reads the
 input by them - either key of an action (`keys_of`); only `Esc` is fixed. `rebind(row, slot,
 name)` swaps keys so none does two things; `clear` empties a slot (a right click in the key
-list, `menu::KeyList`, `KeyHit::Slot`). `settings.txt` holds `name = value` lines (`to_text`,
+list, `menu::KeyList`, `KeyHit::Slot`). The key list shows as many rows as the screen has room
+for; when not all fit, `ui/scroll.rs` (`Bar`) draws a scrollbar at their right, its thumb as long
+as the share in view, and says what the mouse is on (`Hit::Thumb`, so far below its top, or
+`Hit::Page` above or below it); `app.rs` keeps the thumb held in `Page::Keys` and moves the list
+by `Bar::dragged` (unmoved while the thumb has not moved) and `Bar::paged`. `settings.txt` holds `name = value` lines (`to_text`,
 `from_text`): a key line is `X, DELETE`, NONE for an empty slot; a line with one key (as before
 2026-11-20) sets the main and keeps the game's second, so an emptied second is written out where
 the game has one. What it does not say, or says wrongly, stays as the game comes. The build menu shows
@@ -427,6 +431,15 @@ branch of the band's material (now `stone_material` alone), the stake tips and `
 gone; `Kind::StoneWall` is the wall. The dead's climbing rules below (`climb_pace`, `climbing`,
 the nav grid's `climb`) are left as they were: they still hold for a wall's timber - its stairs,
 a tower set on it - and for the moat and a trench; a stone wall itself stops the dead (`walled`).
+Since 2026-11-23 a skeleton or an armoured one the town hall's `far` field does not reach is
+shut out (`cut_off` in `step_skeleton`): it chases only prey shut out too; with a giant on the
+field and not far off it keeps `GIANT_GUARD / 2` ahead of the nearest one along `dead_far`;
+with none, where its step is onto stone, it steps on anyway (and on over while on stone),
+at `climb_pace`. A skeleton's blow on a wall's section or gatehouse going up is `batter` with
+`SKELETON_BLOW`; `breach` is the fall to a site, shared with a gatehouse burnt out (`burn`).
+A gatehouse site stamps its passage `C_PORCH` till it rises (`Pose::stamp`). `Game::standing`
+gives what of a line stands; `trim_line` (after `Command::Bulldoze`) forgets an empty line and
+moves `wall_nodes`; `snap_end` and the safe side's drawing go by `standing`.
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
@@ -1856,9 +1869,13 @@ shown.
 Building cards (`ui/card.rs`): `Session::card(i, pinned)` builds a `Card` for any building but the
 laid ones and bridges - a store, a house, a site (`site_card`) or any other (`work_card`, from
 `Game::recipe_of`, `Game::held`, `haul::supplies`, `Game::has_work`, `describe` and `details`)
-- each with a title, coloured tags, lines, `Cell`s of good, amount, room and flow, a closing line;
+- each with a title, coloured tags, lines, `Cell`s of good, amount, room and flow;
 `Card::size` and `Card::cell_at` lay it out, `draw_card` draws it in the thin frame (hover) or
-the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's cells send
+the panel (pinned, `Session::pinned`, at the right). Since 2026-11-23 a pinned card has no
+closing line: `Session::card_tip` gives the words for what is under the mouse - a good (as the
+closing line did, with what it makes a day) or a row drawn as a picture (`Row::tip`: the
+recipe, the workers, a capacity bar, an order's good) - and `ui::draw_tip` draws them in a note
+box beside the mouse, kept on the screen (`icon-cards-plan.md`). Clicks on a pinned store's cells send
 `Command::Flow` with the next setting. They replaced the store panel.
 A pinned store's card is one page under `Row::Heading`s (STORAGE, LOGISTICS: its cells, every
 good it has room for); a logistics center's starts with `hauler_rows` (WORK: `Row::Workers` and

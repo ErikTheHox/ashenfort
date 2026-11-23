@@ -1203,6 +1203,13 @@ pub const GIANT_SWING: u16 = 100;
 pub const GIANT_REACH: f32 = 7.0;
 /// The share of a building's build work one blow knocks off.
 pub const GIANT_BLOW: f32 = 0.125;
+/// A skeleton's blow on a wall's section or a gatehouse still going up
+/// knocks off a quarter of what a giant's does (the owner, 2026-11-23): a
+/// section levelled by 32 of one's blows.
+pub const SKELETON_BLOW: f32 = GIANT_BLOW / 4.0;
+/// Shut out at a stone wall, skeletons crowd within GIANT_GUARD of the
+/// nearest giant, in front of it, till it clubs a way through.
+pub const GIANT_GUARD: f32 = 3.0 * DEAD_SPREAD;
 /// Wounds one blow gives a soldier (a skeleton's gives one).
 pub const GIANT_WOUNDS: u8 = 2;
 /// No one works on a site with one of the dead within this of it.

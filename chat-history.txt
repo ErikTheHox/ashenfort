@@ -3128,6 +3128,15 @@ When placing a tower i want to see it attck range. also be clear on what side is
 2026-11-23 20:35 UTC
 Also when building a wall close the menu like all other buidlings, then open a modal to accept the wall, type out in red why it can be build if not possible
 
+2026-11-23 21:50 UTC
+One more change, allow the gatehouse to allways be passable, evenif under construction. ALlow skeleton to attack none finished wall, and allow them to tear those down. but finished, they shall swarn on the wall if there is no path thruew, or even better stay infron of the giants that can bring down the walls
+
+2026-11-23 21:55 UTC
+Alo make sure destroyed walls can be repeared after
+
+2026-11-23 21:55 UTC
+check what if yo bild then delete the wall. make sure that start/end point moves appropriatly
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -3432,6 +3441,14 @@ Answers: placement - "Own plaque under the clock (Recommended)"; format - "Days,
 
 2026-11-23 20:20 UTC
 Check for cards/windows with alot of text. plan how to replace those cards with icons and faster to overview data
+
+Answers: words - "Hover tips on every piece (Recommended)"; headings - "Keep them"; icon art - "Drawn in code (Recommended)"; order - "All phases in one go".
+
+== Session ef6dcfe5 (2026-11-23) ==
+2026-11-23 21:55 UTC
+Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
+
+Answers: scope - "Key list, then cards (Recommended)"; behaviour - "Wheel, drag, click track (Recommended)".
 
 == What came of it: pull requests merged into main ==
 
@@ -3785,3 +3802,6 @@ Check for cards/windows with alot of text. plan how to replace those cards with 
 2026-11-23 21:32 UTC  PR #390: Nobody is stranded on a mountain's edge: a pixel of mountain or sea is walked at the pace of water, not at none (13 stood so in the owner's save, 15 of 24 haulers after the bodies)
 2026-11-23 21:59 UTC  PR #391: Plan - cards and windows as icons, pips, bars and day charts, the words in hover tips (dokumentation/icon-cards-plan.md)
 2026-11-23 22:11 UTC  PR #392: Country huts stand out of town: a forester's hut and the other country trades never within 48 px of a home
+2026-11-23 22:21 UTC  PR #394: Walls under siege: gatehouse sites passable; skeletons tear down walls going up, crowd before giants or climb when shut out; burnt gatehouses raised again; pulled-down walls move their ends
+2026-11-23 22:43 UTC  PR #395: Icon cards phase 0: hover tips on pinned cards in place of the closing line; the food table clear of the side buttons
+2026-11-23 22:45 UTC  PR #396: Key list scrollbar: a groove and gold thumb at the rows' right when not all fit; dragged, a page by the groove, the wheel as before

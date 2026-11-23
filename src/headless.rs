@@ -602,6 +602,15 @@ pub fn run(args: &Args) {
                 draw(&mut ui);
                 save_png(&under(&frame, &ui), &Path::new(&args.out).join(format!("{name}.png")), 1);
             }
+            // The key list in the window as it opens (1280 x 720, 320 x 180
+            // UI pixels): not all its rows fit, so a scrollbar at their
+            // right, a page down and its thumb pointed at.
+            let (mut small, mut small_ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
+            session.frame(&still, 0.0, &mut small, &mut small_ui);
+            crate::ui::menu::dim(&mut small_ui);
+            let page = KeyList::new(&settings, 0, None).shown(180);
+            KeyList::new(&settings, page, None).draw(&mut small_ui, Some(KeyHit::Bar(crate::ui::scroll::Hit::Thumb(0))));
+            save_png(&under(&small, &small_ui), &Path::new(&args.out).join("keys_window.png"), 1);
             return;
         }
         "gallery" => gallery(args),
@@ -2628,6 +2637,8 @@ fn ui_shots(game: Game, args: &Args) {
         }
         session.pinned = Some(mill);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop");
+        // Pointed at its recipe: the words the picture leaves out, as a tip.
+        snap(&mut session, Input { mx: 420, my: 100, ..Default::default() }, "card_tip");
         // The most allowed set to one.
         let _ = session.game.apply(crate::sim::Command::Staff(mill, Some(1)));
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop_staff");

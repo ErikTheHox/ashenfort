@@ -10,6 +10,7 @@ pub const ORDER_TYPING: u8 = 3;
 pub mod sounds;
 pub mod status;
 pub mod menu;
+pub mod scroll;
 use crate::config::*;
 use crate::render::font::{pen_as_is, shown, text, text_as_is, text_shadow, text_width, width_as_is, CHAR_H, CHAR_W, LINE};
 use crate::render::{art, view_ladder, Camera, Frame, Renderer};
@@ -519,6 +520,23 @@ fn wrap(line: &str, width: i32) -> Vec<String> {
 }
 
 /// A good's painted icon (`art::ICON` square), its top left at (x, y).
+/// A hover tip: its lines in a note box just below and right of the mouse,
+/// kept on the screen (left of it, or above, where there is no room).
+pub(crate) fn draw_tip(frame: &mut Frame, mx: i32, my: i32, lines: &[String]) {
+    if lines.is_empty() {
+        return;
+    }
+    let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+    let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
+    let (fw, fh) = (frame.w as i32, frame.h as i32);
+    let x = if mx + 10 + w <= fw - 1 { mx + 10 } else { (mx - 4 - w).max(1) };
+    let y = if my + 12 + h <= fh - 1 { my + 12 } else { (my - 4 - h).max(1) };
+    art::note_box(frame, x, y, w, h);
+    for (k, line) in lines.iter().enumerate() {
+        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, INK);
+    }
+}
+
 fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     art::goods_icon(frame, cargo, x, y);
 }
@@ -2036,7 +2054,7 @@ impl Session {
                 // The walls standing: their safe side and ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
                     let gates = l.gates.iter().filter_map(|&g| self.game.buildings.get(g as usize)?.as_ref().map(|b| b.pose));
-                    self.draw_safe_side(target, &l.samples, l.len, l.outside, &l.stairs, gates);
+                    self.draw_safe_side(target, &l.samples, &self.game.standing(l), l.outside, &l.stairs, gates);
                 }
             }
             for (pose, problem) in ghost.iter().skip(1) {
@@ -2060,7 +2078,7 @@ impl Session {
                     self.draw_ghost(pose, ok, target);
                 }
                 if plan.kind.wall_line() {
-                    self.draw_safe_side(target, &plan.samples, plan.len, plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
+                    self.draw_safe_side(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
                 }
             }
             // Why it cannot be built, if it cannot (no tooltip otherwise):
@@ -2329,6 +2347,9 @@ impl Session {
         if let Some((x, y, card)) = &pinned {
             self.draw_card(ui, card, *x, *y, card_hit);
             self.close_x(ui, *x, *y, card.size().0, Close::Pinned);
+            if let Some(lines) = self.card_tip(card, *x, *y, input.mx, input.my) {
+                draw_tip(ui, input.mx, input.my, &lines);
+            }
         }
         self.draw_war(ui, war_hit);
         for p in &army_panels {
@@ -2707,18 +2728,20 @@ impl Session {
     /// A wall's safe side (the owner, 2026-11-23): a white line along its
     /// inside edge, and a white bar at each way in - the foot of each stair
     /// up to its walkway, and each gatehouse's inner door.
-    fn draw_safe_side(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], len: f32, outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+    fn draw_safe_side(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
         let half = WALL_WIDTH / 2.0;
         let mut dot = |x: f32, y: f32| {
             let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
             frame.blend(fx, fy, [255, 255, 255], 210);
         };
-        for p in samples.iter().filter(|p| p.s >= 0.0 && p.s <= len) {
+        // (Along what stands of it, `on`.)
+        let on = |s: f32| on.iter().any(|&(a, b)| s >= a && s <= b);
+        for p in samples.iter().filter(|p| on(p.s)) {
             let (nx, ny) = p.normal();
             let d = -outside * (half + 1.0);
             dot(p.x + nx * d, p.y + ny * d);
         }
-        for &st in stairs {
+        for &st in stairs.iter().filter(|&&st| on(st)) {
             let p = crate::sim::wall::at_s(samples, st);
             let (nx, ny) = p.normal();
             let d = -outside * (half + STAIR_DEPTH + 2.0);
@@ -3716,7 +3739,8 @@ impl Session {
         let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(lasts.iter().map(|l| text_width(&l.0) + 2 * NOTE_PAD + 3).max().unwrap_or(0));
         let h = height(per);
         let fw = frame.w as i32;
-        let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
+        // (Clear of the side buttons, drawn over it otherwise.)
+        let tx = (self.mouse.0 - w / 2).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons()));
         art::note_box(frame, tx, ty, w, h);
         let (left, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
         for c in 0..cols as i32 {
@@ -4340,6 +4364,26 @@ fn draw_trend(frame: &mut Frame, x: i32, y: i32, up: bool, colour: [u8; 3]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A pinned card's goods and picture rows say in a hover tip what the
+    /// card leaves unsaid: the town hall's goods, each by its name.
+    #[test]
+    fn a_card_tips_what_its_pictures_mean() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(hall);
+        let (x, y, card) = s.pinned_card(480, 270).expect("the hall's card");
+        let (w, h) = card.size();
+        let spot = (x..x + w).flat_map(|mx| (y..y + h).map(move |my| (mx, my))).find(|&(mx, my)| card.cell_at(x, y, mx, my).is_some());
+        let (mx, my) = spot.expect("a good on the card");
+        let cargo = card.cell_at(x, y, mx, my).unwrap().cargo;
+        let tip = s.card_tip(&card, x, y, mx, my).expect("a tip over a good");
+        assert!(tip[0].starts_with(cargo.name()), "the good's name first: {tip:?}");
+        assert!(s.card_tip(&card, x, y, x - 5, y - 5).is_none(), "none off the card");
+    }
 
     /// No build menu tab under the minimap or the left-hand buttons, from a
     /// 1280-wide window (320 UI pixels) up: the minimap once hid STORAGE.
