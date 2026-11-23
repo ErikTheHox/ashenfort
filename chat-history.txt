@@ -3637,3 +3637,4 @@ this can be part of the first modal in the game when starting the game telling t
 2026-11-23 10:52 UTC  PR #361: Houses in blocks: two rows back to back, 6 cottages or 3 town houses a row, a pixel apart
 2026-11-23 11:05 UTC  PR #362: Town buildings built tight, a pixel apart, never on a door's lane
 2026-11-23 11:48 UTC  PR #364: Scarce iron goes to tools first, then swords, mail, arrowheads; a smith counts its own shelf and the stores; iron brought only for what is made; no more smiths or smelters while those that stand wait for metal or ore (the smiths plan, phase 2)
+2026-11-23 12:02 UTC  PR #366: Valley: the start message tells what the town is for - the last defense of the safe land to the west, the dead only from the east, never the west
