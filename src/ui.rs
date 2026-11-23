@@ -2032,7 +2032,7 @@ impl Session {
                 // The walls standing: their safe side and ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
                     let gates = l.gates.iter().filter_map(|&g| self.game.buildings.get(g as usize)?.as_ref().map(|b| b.pose));
-                    self.draw_safe_side(target, &l.samples, l.len, l.outside, &l.stairs, gates);
+                    self.draw_safe_side(target, &l.samples, &self.game.standing(l), l.outside, &l.stairs, gates);
                 }
             }
             for (pose, problem) in ghost.iter().skip(1) {
@@ -2056,7 +2056,7 @@ impl Session {
                     self.draw_ghost(pose, ok, target);
                 }
                 if plan.kind.wall_line() {
-                    self.draw_safe_side(target, &plan.samples, plan.len, plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
+                    self.draw_safe_side(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
                 }
             }
             // Why it cannot be built, if it cannot (no tooltip otherwise):
@@ -2703,18 +2703,20 @@ impl Session {
     /// A wall's safe side (the owner, 2026-11-23): a white line along its
     /// inside edge, and a white bar at each way in - the foot of each stair
     /// up to its walkway, and each gatehouse's inner door.
-    fn draw_safe_side(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], len: f32, outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+    fn draw_safe_side(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
         let half = WALL_WIDTH / 2.0;
         let mut dot = |x: f32, y: f32| {
             let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
             frame.blend(fx, fy, [255, 255, 255], 210);
         };
-        for p in samples.iter().filter(|p| p.s >= 0.0 && p.s <= len) {
+        // (Along what stands of it, `on`.)
+        let on = |s: f32| on.iter().any(|&(a, b)| s >= a && s <= b);
+        for p in samples.iter().filter(|p| on(p.s)) {
             let (nx, ny) = p.normal();
             let d = -outside * (half + 1.0);
             dot(p.x + nx * d, p.y + ny * d);
         }
-        for &st in stairs {
+        for &st in stairs.iter().filter(|&&st| on(st)) {
             let p = crate::sim::wall::at_s(samples, st);
             let (nx, ny) = p.normal();
             let d = -outside * (half + STAIR_DEPTH + 2.0);

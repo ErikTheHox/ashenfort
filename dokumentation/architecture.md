@@ -427,6 +427,15 @@ branch of the band's material (now `stone_material` alone), the stake tips and `
 gone; `Kind::StoneWall` is the wall. The dead's climbing rules below (`climb_pace`, `climbing`,
 the nav grid's `climb`) are left as they were: they still hold for a wall's timber - its stairs,
 a tower set on it - and for the moat and a trench; a stone wall itself stops the dead (`walled`).
+Since 2026-11-23 a skeleton or an armoured one the town hall's `far` field does not reach is
+shut out (`cut_off` in `step_skeleton`): it chases only prey shut out too; with a giant on the
+field and not far off it keeps `GIANT_GUARD / 2` ahead of the nearest one along `dead_far`;
+with none, where its step is onto stone, it steps on anyway (and on over while on stone),
+at `climb_pace`. A skeleton's blow on a wall's section or gatehouse going up is `batter` with
+`SKELETON_BLOW`; `breach` is the fall to a site, shared with a gatehouse burnt out (`burn`).
+A gatehouse site stamps its passage `C_PORCH` till it rises (`Pose::stamp`). `Game::standing`
+gives what of a line stands; `trim_line` (after `Command::Bulldoze`) forgets an empty line and
+moves `wall_nodes`; `snap_end` and the safe side's drawing go by `standing`.
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
@@ -967,7 +976,9 @@ step, `free_ground_tight` a pixel round it) but a market, well, fire pit, storag
 mill. `blocks_a_door` (in `free_ground`, `free_ground_tight`, the tent cities' `pitchable` and, since 2026-11-23, a war camp's layout in `camp.rs`: a camp with a piece before a door is not laid out there)
 refuses a pose on any nearby building's door lane (`lane`: from its front wall CELL + DOOR_LANE
 out, seven wide) or one whose own lane runs into a building; `doorless` kinds have none.
-`tests/blocks.rs` runs a town for ten days and checks the rows, the backs and that no door is shut. The `settle`
+`tests/blocks.rs` runs a town for ten days and checks the rows, the backs and that no door is shut.
+`found_lodge` (the country trades) never searches nearer than the first ring (`out` at least 0, so
+70 px from the hall or planner) and skips spots within `LODGE_FROM_HOMES` of a home. The `settle`
 scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.
 
 ## Loose stones

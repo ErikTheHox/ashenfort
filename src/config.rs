@@ -1203,6 +1203,13 @@ pub const GIANT_SWING: u16 = 100;
 pub const GIANT_REACH: f32 = 7.0;
 /// The share of a building's build work one blow knocks off.
 pub const GIANT_BLOW: f32 = 0.125;
+/// A skeleton's blow on a wall's section or a gatehouse still going up
+/// knocks off a quarter of what a giant's does (the owner, 2026-11-23): a
+/// section levelled by 32 of one's blows.
+pub const SKELETON_BLOW: f32 = GIANT_BLOW / 4.0;
+/// Shut out at a stone wall, skeletons crowd within GIANT_GUARD of the
+/// nearest giant, in front of it, till it clubs a way through.
+pub const GIANT_GUARD: f32 = 3.0 * DEAD_SPREAD;
 /// Wounds one blow gives a soldier (a skeleton's gives one).
 pub const GIANT_WOUNDS: u8 = 2;
 /// No one works on a site with one of the dead within this of it.
@@ -1489,6 +1496,11 @@ pub const ROW_PLOT: f32 = 22.0;
 /// Nothing the villagers mark out stands on the lane this many pixels deep
 /// before another building's door (`blocks_a_door`, the owner, 2026-11-23).
 pub const DOOR_LANE: u32 = 6;
+/// A forester's hut, forager's, hunter's lodge, charcoal burner's, hay
+/// cutter's or sheep or pig farm the villagers found stands at least this
+/// far from every home (`found_lodge`, the owner, 2026-11-23: one went up
+/// beside a house in the town).
+pub const LODGE_FROM_HOMES: f32 = 48.0;
 pub const ROW_STREET: f32 = 34.0;
 /// A block's row holds at most ROW_LENGTH cottages (TOWN_ROW_LENGTH town
 /// houses); then a gap of ROW_GAP is left for a cross street before the next
