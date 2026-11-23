@@ -1561,9 +1561,26 @@ impl Game {
             .find(|&&(c, k)| {
                 // (Out of it for a batch, or down to half a day's worth.)
                 let low = supplied.iter().any(|&(s, keep)| s == c && (b.goods[c as usize] < k || b.goods[c as usize] * 2 < keep));
-                low && (self.stock(c) > 0 || self.producer_with(c).is_some())
+                // (A weaponsmith or arrowsmith only the iron not kept for
+                // tools: `iron_spare`.)
+                let spare = if c == Cargo::Iron && arms_smith(b.kind()) { self.iron_spare() } else { self.stock(c) };
+                low && (spare > 0 || self.producer_with(c).is_some())
             })
             .map(|&(c, _)| c)
+    }
+
+    /// What a workplace is brought (`haul::supplies`) - a weaponsmith's and
+    /// an arrowsmith's less the iron and coal that what it makes next does
+    /// not take: none for shields, bows or wooden arrows, none with nothing
+    /// wanted of it (2026-11-23; before, a day's iron lay at every
+    /// arrowsmith making wooden arrows while the smithy had none).
+    pub fn supplies_at(&self, i: u16, b: &Building) -> Vec<(Cargo, u32)> {
+        let mut v = super::haul::supplies(b);
+        if b.built && arms_smith(b.kind()) {
+            let uses = self.extras_of(i);
+            v.retain(|&(c, _)| !matches!(c, Cargo::Iron | Cargo::Coal) || uses.iter().any(|&(u, _)| u == c));
+        }
+        v
     }
 
     /// A workplace (mine, kiln, forester) with some of a good it made
@@ -1925,6 +1942,9 @@ impl Game {
             // they carry (a cart's worth with the workshop's own), up to
             // what the workshop keeps.
             let most = n.capacity().min(self.room_at(n.job, from)).max(1);
+            // (Of iron, a weaponsmith's or arrowsmith's no more than is not
+            // kept for tools.)
+            let most = if from == Cargo::Iron && at_store && trade.is_some_and(arms_smith) { most.min(self.iron_spare()) } else { most };
             let sack = if at_store { self.take(n.at, from, most) } else { self.take_made(n.at, from, most) };
             self.tally(from, 0, if at_store { sack } else { 0 });
             if sack > 0 {
@@ -4836,6 +4856,11 @@ impl Game {
 pub(super) fn due_next(b: &Building) -> (bool, bool) {
     let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
     ((b.progress + 1) * cost / work > b.progress * cost / work, (b.progress + 1) * stone / work > b.progress * stone / work)
+}
+
+/// A weaponsmith's or an arrowsmith's: the smiths that arm the soldiers.
+pub(super) fn arms_smith(kind: Kind) -> bool {
+    matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith)
 }
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot

@@ -103,11 +103,18 @@ impl Game {
         if kind == Kind::Farm {
             return Some(Why::Growing);
         }
+        // A smithy with a tool in store for every one wanted.
+        if kind == Kind::Smithy && self.tools >= self.tool_demand {
+            return Some(Why::NotWanted);
+        }
         // A workshop with nothing to make, or short of what it makes it from.
         if let Some((from, _, need, ..)) = self.recipe_of(i) {
             if need > 0 && b.input < need && self.stock(from) == 0 {
                 return Some(Why::Short(from));
             }
+        } else if matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith) && self.arm_wants(kind).iter().any(|&(c, want)| self.arm_held(c) < want && !super::npc::extras(c).is_empty()) {
+            // (Arms wanted of it, and no metal it can have for them.)
+            return Some(Why::Short(Cargo::Iron));
         } else if matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Carpenter) {
             return Some(Why::NotWanted);
         }

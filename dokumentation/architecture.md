@@ -664,7 +664,16 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
 - **Shares** (`Game::plan`, percent, adding up to 100, set by `Command::Plan`): `Game::focus`
   is a group's share times `GROUPS` / 100 within `PLAN_FOCUS`; `target` multiplies the per-head
   aim by it, and `arm_wants` (the smiths' wants, which `armament_but` ranks) multiplies the
-  garrisons' wants by the war group's. `plan::reshare` sets one share and gives the others what
+  garrisons' wants by the war group's. `Game::arming` picks with the metal a smith can have:
+  for one smith's (`smithing_at`, so `has_work`, `recipe_of` and `plan_places`' day of idling)
+  its own shelf and the stores, for the kind as a whole (`armament`) every shelf; of the stores'
+  iron only `Game::iron_spare` - all but `tools_iron`, what the tools the workplaces are short of
+  (`tool_demand` less the stores' tools) take, less the smithies' `input`, or `SMITHY_MIN_IRON`
+  till a smithy is marked out. Mail is left out while a sword can be made. The same spare iron
+  gates a smith's own fetching (`supply_short`, and the sack it takes), the haulers' loads of
+  iron to it, and iron arrowheads (`arm_wants`). `Game::supplies_at` is `haul::supplies` less the
+  iron and coal a weaponsmith's or arrowsmith's next make does not take (`extras_of`): what the
+  haulers bring it. `plan::reshare` sets one share and gives the others what
   is left in proportion (largest remainder); `PRESETS` are the ready-made plans.
 - **Sharing hands:** `plan_demand` gives each planned industry's places wanted (the want curve for
   `AIMS`; a war workshop's places while it has not been idle a day) and each group's total;
@@ -683,7 +692,7 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   go - a charcoal burner is founded if no mine can be), and the smiths whose arms are under half
   their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
   villagers with a home for its places and wood (and stone) for it, with the usual founders
-  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest).
+  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest). A smelter is listed only while every smelter has work (`has_work`: ore to smelt), and a smith only while every one of its kind has work and the arms are short counting only those the stores hold the metal for (`npc::extras`, the iron by `iron_spare`): with the metal short those that stand are waiting for it (2026-11-23).
 - **Nearer hands:** `Game::nearer_hands`, right after `new_day` at midnight: per trade (not the
   hall's watch, not a market's stall), every pair of workers at different workplaces is checked
   and swapped when both walks shrink by `SWAP_GAIN` and each workplace's field reaches the other's
