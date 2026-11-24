@@ -2162,7 +2162,12 @@ impl Game {
         // of the day, anyone else's as soon as its load is delivered.
         // A mine's own cart goes back to the mine, and a forester's hand cart
         // to the hut.
-        let cart_back = if dedicated && n.cart > 0 && n.carry == 0 && n.drop == NONE && phase == Phase::Evening && self.shed_room(n.job, n.cart) {
+        // (A fire brigade's wagon, its fire out, home at once whatever the hour,
+        // whoever drove it - never kept for a hauler's round.)
+        let brigade_cart = n.cart > 0 && n.carry == 0 && n.mine_cart != NONE && self.kind_of(n.mine_cart) == Some(Kind::FireBrigade);
+        let cart_back = if brigade_cart {
+            Some(n.mine_cart)
+        } else if dedicated && n.cart > 0 && n.carry == 0 && n.drop == NONE && phase == Phase::Evening && self.shed_room(n.job, n.cart) {
             // A logistics hauler's cart, at the end of the day, to its own center.
             Some(n.job)
         } else if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) {
@@ -5142,6 +5147,10 @@ fn walk_on(g: &Footing, n: &mut Npc, deep_snow: bool, marks: &mut Vec<Mark>) -> 
     }
     if n.cart == 2 {
         speed *= HORSE_CART_PACE;
+    }
+    // Answering a fire: on the run (a cart drawn as fast as it goes).
+    if n.state == State::Fire && n.cart == 0 {
+        speed *= FIRE_RUN;
     }
     // A step standing for several ticks (`Npc::lod`, off screen): that
     // many steps' worth at once along the way, past waypoints; the

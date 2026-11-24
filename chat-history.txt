@@ -3489,6 +3489,14 @@ Answers: approach - "Full save survives changes"; map maker changed - "Load, dro
 2026-11-24 16:40 UTC
 Fix the rivers that are rendered in the lakes, lakes should not have deep rivers in them
 
+2026-11-24 17:50 UTC
+When the x destruction tool is active show a destroy icon when hovering a building, i have missed it several times now
+
+2026-11-24 18:30 UTC
+When a building burns and there is a firebrigade, that building will lose a horse with cart, that will be stored in it a "fire wagon". up to 15 people will run to the fire with the cart one takes the cart(first arrival) all can run to closes fire brigade, close people promoted above people far away. And yes during the night any one is selectable. during the day when working the 15 closest to the closest building can be jsut auto selected just do a fast response, firewagon is considered infinite water resource. 1 cart per firebrigade. plan how to solve
+
+Answers: wagon and horse - "Like a mine's cart (Recommended)"; crew - "All throw water (Recommended)"; reach - "Within the brigade's reach (Recommended)".
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -3516,6 +3524,11 @@ is it merged?
 I want to be abile to pin key modals/cards like townhall and statistics, a button witha pin beside the clsoe button. will make to the modal does not close on escape, only by clicking the x button
 
 Answers: which - "Every window with an X (Recommended)"; a second card - "Opens beside it (Recommended)"; kept - "Only while it runs (Recommended)".
+
+2026-11-24 20:40 UTC
+We need a ingame menu scene i mean when you start the game the games background is blank, i want a minimal small town, tavern close to water, houses, fishing dock, firepit, and hourse carts rasing by. i want the tavern music sparing fire, 50% chanse of also rain in it with thunder strikes in the background. this is the first menu you will see when the game starts, should ofcurse not be a real game, can be auto genrated or a fixed scene that you make
+
+Answers: music - "Tavern tunes instead (Recommended)"; scene - "A fixed little town, alive (Recommended)"; look - "Dusk, menu in the middle (Recommended)".
 
 == Session cceac610 (2026-11-24) ==
 2026-11-24
@@ -4020,3 +4033,6 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 20:40 UTC  PR #452: Stone roads in cobbles: round stones laid as a honeycomb, each strayed from its place - the same whichever way the road runs; --scenario paved
 2026-11-24 20:50 UTC  PR #446: Card statistics: today in the week, foragers/hunters/fisheries charted, a mine's horses, per-day tips; the war stable first; the first tavern by the hall
 2026-11-24 20:51 UTC  PR #454: Chat history: why the sheep farms give no wool
+2026-11-24 20:32 UTC  PR #451: Demolish tool: over a building, the pick's picture at the cursor and CLICK TO PULL DOWN in place of its card
+2026-11-24 21:12 UTC  PR #455: Fire wagon: a brigade's 15 nearest run to it, the first drives its horse-drawn wagon to the fire, all throw water from it
+2026-11-24 21:31 UTC  PR #456: The title screen's scene: a little town at dusk behind the menu - tavern by the lake, dock, houses, fire pit, horse carts passing, the tavern's tunes, a thunderstorm half the time

@@ -7,6 +7,7 @@ pub mod lenient;
 pub mod render;
 pub mod rng;
 pub mod save;
+pub mod scene;
 pub mod settings;
 pub mod sim;
 pub mod terrain;

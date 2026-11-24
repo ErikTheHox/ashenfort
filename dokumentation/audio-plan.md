@@ -15,7 +15,8 @@ the hour turns, none out of a game; a music volume. The threat and battle tunes 
 2026-11-19): from the raid's horn while the dead march in, and while they are close to the town
 or its soldiers; back to the town's 20 s after (`architecture.md`, Sound). Since 2026-11-24 (the
 owner's choice, all of what was offered): two more night tunes (`town_night_2`, `_3`), two for
-winter days while snow lies (`winter_day`, `_2`), the title menu's (`title`) and an inn's of an
+winter days while snow lies (`winter_day`, `_2`), the title menu's (`title`; since the title's
+scene, also 2026-11-24, not played: the title plays the inn's, the owner's choice) and an inn's of an
 evening (`tavern`); and the sounds `amb_tavern`, `amb_wind_winter`, `pig`, `horse` and `march`
 (three takes each). None of them has been listened to yet: the owner's pass on Windows (F8) is
 still to come.

@@ -274,7 +274,11 @@ The bottom of the screen is the build menu, on a panel of its own: a row of cate
 food, resources - the forester, the clay pit and the stone, coal and iron mines - industry, storage -
 the logistics center first, then the barn, the trading post, the storage yard, the armory and the
 arrow supply (the small barn and small yard were taken out on 2026-11-22, the owner: not worth
-having) - town, arms - the weapon makers and the leatherworker - and military, the war stable first since
+having) - town (last in it CLEAR, the tool that pulls buildings down: with it, a building under
+the cursor is marked red, the line under it says CLICK TO PULL DOWN and the building's name in
+place of its card, and the tool's picture, a pick over rubble, stands at the cursor - since
+2026-11-24, the owner's: it was missed; over the town hall, THE TOWN HALL STAYS) - arms - the
+weapon makers and the leatherworker - and military, the war stable first since
 2026-11-21), each
 with a picture; when the screen is too narrow for them all at full width, each tab is only as
 wide as its picture and name; every building is shown by a picture of what it is
@@ -371,7 +375,7 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 | Smelter | `4 3` | A soot-banded plank workshop and a round furnace of coursed stone at its side, the glow at its mouth; before the furnace a railed work floor with heaps of ore, coal and slag. The smelters go round it: ore from its heap, the bellows, coal from its heap, the bellows | 2 | 25 wood, 15 stone | Smelts an iron ingot from a unit of iron ore and one of coal (the coal carried to it), five at a batch (since 2026-11-21: five ore and five coal in, five ingots out, at the same pace as before). Out of either, its smelters fetch it themselves from the nearest store - or straight from a mine's yard or a charcoal burner's kiln, as do all workshops for their input and supplies (iron for the smiths, wood for the tannery). Ingots are the iron every smith works Ingots made are stacked by the slag. |
 | Charcoal burner | `4 4` | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
 | Well | - | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 0 | 8 | Where the bucket lines draw when a fire breaks out. Nobody keeps it and nobody needs its water (since 2026-11-20). |
-| Fire brigade | `6 4` | A cart house under red clay tiles, a round stone cistern at its side, and before the cistern its water cart - a hand cart with a barrel - while it is home | 0 | 20 | One water cart for any fire within 400 px (see *Fire*): a volunteer pulls it there and puts the fire out, no bucket line and no water near needed. Nobody works there. Pointed at when placing, the reach of every brigade is ringed (since 2026-11-22). |
+| Fire brigade | `6 4` | A cart house under red clay tiles, a round stone cistern at its side, and before it its fire wagon - a red horse cart with a water tank, its horse in the shafts - while it is home (a hand cart with a barrel till it has a horse) | 0 | 20 | One fire wagon for any fire within 400 px (see *Fire*): the 15 nearest run to it, one drives it there, all put the fire out from it, no bucket line and no water near needed. Keeps one horse, fed hay. Nobody works there. Pointed at when placing, the reach of every brigade is ringed (since 2026-11-22). |
 | Town planner | `6 5` | A square office of stone under a hipped tile roof, and out of the middle of its back wall a round room under a cap tiled in rings, a banner at its top | 1 | 20 | The villagers mark out buildings of their own only inside its build area, or the town hall's (see *The build area and its zones*): how wide, and how much of homes, farmland, workshops and stores goes there, are set on its panel. One clerk sits in it, last in the work order - for the look of it: the area counts as soon as the office stands. Only the player builds one (since 2026-11-23, the owner's). |
 | Bridge | `6 1` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
 | Forester | `3 1` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 20 (free before 2026-11-21, the owner's; idle villagers fell trees for it meanwhile) | Fells trees, as far away as it takes, and replants; chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
@@ -1312,15 +1316,22 @@ else in the village minds the weather: it is for the eye.
   the water. With a full line and a well beside it a house is saved in about two hours; with
   three hands it takes most of the day. A building with no water in reach burns down. A building saved stays charred
   where it burned, and works on.
-- **A fire brigade's water cart** (since 2026-11-22) does away with the line: when a building
-  burns within 400 px of a fire brigade whose cart is home, the grown villager nearest the
-  brigade (within 400 px of it, with no cart in hand) goes there, takes the water cart, pulls it
-  to the fire - drawn up 8 px clear of the building, on the side toward the brigade that has
-  open ground - and pumps. The cart alone throws as much water as a full line of twelve with a
-  well beside it, and needs no well or shore: a house is saved in under two hours
-  from when the cart is there. The fire out, the volunteer takes the cart home and goes back
-  to what they were doing. One cart to a brigade: a second fire while it is out waits for it
-  (a house burns for a day), or gets a bucket line as before if it has water in reach; so does
+- **A fire brigade's fire wagon** (since 2026-11-24, the owner's; a hand-pulled water cart
+  and one volunteer from 2026-11-22) does away with the line. The brigade keeps the wagon - a
+  horse cart with a water tank, its bed painted red - and one horse to draw it, led in from a
+  horse farm and fed hay as a mine's cart horse is (till it has one, the wagon is pulled by
+  hand). When a building burns within 400 px of a brigade whose wagon is home, up to 15 grown
+  villagers nearest the brigade (within 400 px of it, with no cart in hand) drop what they are
+  doing - at work, asleep at home, on an errand - and run to it, half as fast again as they
+  walk. The first there drives the wagon to the fire - drawn up 8 px clear of the building, on
+  the side toward the brigade that has open ground - and pumps; those after go on to the fire,
+  stand round the wagon and throw water from it. The pump alone throws as much as a full line
+  of twelve with a well beside it, and each of the crew a hand's worth more, so a full crew
+  puts a fire out about twice as fast; the wagon's water never runs out, and needs no well or
+  shore. A house is saved in about an hour. The fire out, the driver takes the wagon home at
+  once, whatever the hour, its horse back in the brigade's stall, and everyone goes back to
+  what they were doing. One wagon to a brigade: a second fire while it is out waits for it (a
+  house burns for a day), or gets a bucket line as before if it has water in reach; so does
   any fire with no brigade near. Nobody works at a brigade.
 - **Nobody works in a burning building** (since 2026-11-22): its people leave it when it
   catches fire - a farm's leave its fields too - and nothing is made there till the fire is
