@@ -294,8 +294,11 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
    chain is smoothed (`terrain::smooth`, Catmull-Rom through every third square and every join)
    and wiggled by the same noise for all, so joins still meet. Its half width runs from
    `STREAM_HW` (trickle to brook) up to `river_flow`, then from `RIVER_HW_LEAST` growing with
-   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over the
-   sea: from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
+   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over
+   water already there - the sea, a lake, a river laid before (since 2026-11-24, the owner's:
+   a river laid deep down its middle across a lake's shallows drew a deep channel through the
+   lake; what a river lays is now worked out against the ground as it stood before it, then
+   laid, so it never deepens water it crosses): from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
    as water, and nothing above; below the mountain or from the source, the first `FORD_LEN` px
    no wider than `FORD_HW` is `G_DITCH` (passable, slow), the rest water. Only river-wide points
    stamp the bank grid, so only the land along rivers is moister. The renderer draws water between mountain
