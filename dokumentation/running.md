@@ -41,7 +41,12 @@ The Windows `.exe` lands in the cargo target directory under
 `x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
 from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 
-The game opens on a title menu. NEW GAME opens the new game page (since 2026-11-23): three rows
+The game opens on a title menu, over a little town of its own at dusk (since 2026-11-24, the
+owner's; `src/scene.rs`): a tavern by a lake with its fishing dock, houses, a fire pit, villagers
+about (the scene is run 110 s before it is shown: they are by the tavern from the first frame),
+horse carts passing on the road - and half the time a thunderstorm, rain and far thunder,
+never a strike. It is heard as a town is, its fire crackling, with the tavern's tunes. Not a game:
+nothing grows, no one comes, the dead never do. NEW GAME opens the new game page (since 2026-11-23): three rows
 of three, the one picked rimmed in gold, with a few lines on what is picked -
 
 | Row | Picks | Opens on |
@@ -229,6 +234,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `FD_HOUSES=n` sets its size; `FD_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
 | `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
+| `title` | The title screen's scene (`scene::Scene`, 2026-11-24), dry and rainy, at 480 x 270 and 320 x 180, 5 s and a minute in, the title menu over it (`title_{dry,rain}_{start,minute}_{480,320}.png`); prints the hour, the weather and how many are by the tavern |
 
 `final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
@@ -554,6 +560,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 269. A group that spends a night in camp on its way in is not a day without food on the road (`newcomers_on_the_road_do_not_go_hungry`; before, a day hungry as they broke camp).
 270. A panel pinned by the pin beside its X closes only by its X: the statistics stay open on Esc, which goes on to the game menu; the town screen unpinned closes on Esc, pinned neither on Esc nor on Tab (`a_pinned_panel_closes_only_by_its_x`).
 271. The town hall's card pinned is held; a storage yard's then opens beside it, apart from it; a good clicked on the held card sets its flow at the hall; Esc closes the yard's card, never the held one; the held one's X closes it (`src/ui.rs`, unit test `a_held_card_stays_and_the_next_opens_beside_it`).
+272. The title's scene, dry and in a thunderstorm as asked: its tavern, fire pit, dock and houses stand; for three minutes it stays at dusk, nothing burns, nobody comes or goes, and horse carts pass (`tests/title_scene.rs`).
 272. Forty newcomers waiting and a day of food a head: no group sets out in two days; with the stores filled they come (`those_waiting_to_come_wait_for_the_stores`; before, 28 walked in).
 273. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
 274. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
