@@ -1117,7 +1117,11 @@ impl Game {
         // like the rest (owner, 2026-11-21). (A newcomer counts from the day
         // after they came; a guest, who is not sent to suppers, is not
         // counted.)
-        if n.fed_day == u32::MAX {
+        // (Nor are the days on the road in: they eat what they brought,
+        // and count from the day they arrive - the audit, 2026-11-24:
+        // groups two nights out in the snow stood two days without food in
+        // their camp, and walked in half starved.)
+        if n.fed_day == u32::MAX || n.on_the_way() {
             if now.day > 0 {
                 n.fed_day = now.day - 1;
             }
