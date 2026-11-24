@@ -5,7 +5,7 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 | File | What it shows |
 |---|---|
 | `title.png` | The title menu at start-up with a save and an autosave there, the mouse on CONTINUE. SETTINGS and KEY BINDINGS are greyed until the Esc menu is in. |
-| `load.png` | The list LOAD opens: the save, with its day and people; the autosave, made by another version, greyed. |
+| `load.png` | The list LOAD opens: the save, with its day and people; the autosave, from before saves carried over (2026-11-24), greyed: TOO OLD TO LOAD. |
 | `new_game.png` | The new game page as it opens (2026-11-23): the map, its size and the dead, each a row of three with the one picked rimmed in gold - a valley, normal, easy - what is picked in four lines, and START (the mouse on it) and BACK. |
 | `start_message.png` | The start message of a valley game, in the window at 1280 x 720 (2026-11-23; not from the scenario): what the town is for - the last defense of the safe land to the west, the dead only from the east - then where to put the town hall, the map and the dead, and OK. |
 | `sound_list.png` | The sound list (F8, 2026-11-23): HEARD, with two sounds locked at the top, a bed and the tune going on, and the sounds started below, the newest still sounding. |
