@@ -204,6 +204,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `tiles` | A clay pit at a river, its pit toward the water, a tile kiln and a potter (`tiles.png`) |
+| `paved` | Stone roads every way they run - along, across, both slants, a bend, a square: close (`paved.png`), from one and two steps out (`paved_z2.png`, `paved_z4.png`) and under snow (`paved_snow.png`); kept in `dokumentation/roads/` |
 | `alehouse` | The alehouse's three shapes - a corner tower, a wing, a lean-to and kitchen - and one turned and mirrored, by day and at night with its lanterns lit (`alehouse_day`, `alehouse_night`; copies in `dokumentation/alehouse/`) |
 | `tiers` | A cottage and a town house at each tier, side by side: thatch, wood shingles, clay tiles (`house_tiers.png`) |
 | `sheep` | A sheep farm with a full flock in its pen, at midday in summer (`sheep_farm.png`) |
