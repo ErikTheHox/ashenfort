@@ -490,6 +490,11 @@ field and not far off it keeps `GIANT_GUARD / 2` ahead of the nearest one along 
 with none, where its step is onto stone, it steps on anyway (and on over while on stone),
 at `climb_pace`. A skeleton's blow on a wall's section or gatehouse going up is `batter` with
 `SKELETON_BLOW`; `breach` is the fall to a site, shared with a gatehouse burnt out (`burn`).
+A gatehouse on fire keeps its passage: `burn` chars what stands of a building to `M_ASH`, but
+not `M_GATE` - ash stands in the way as any building does (`nav::scan_cell`,
+`open_to_soldiers`), and till 2026-11-24 a gatehouse whose fire was put out stood shut for
+good, built and whole to look at; `Game::after_load` stamps every standing gatehouse again,
+for those shut so in a save.
 A gatehouse site stamps its passage `C_PORCH` till it rises (`Pose::stamp`). `Game::standing`
 gives what of a line stands; `trim_line` (after `Command::Bulldoze`) forgets an empty line and
 moves `wall_nodes`; `snap_end` and `ui::draw_wall_sides` (a 2 x 2 dot before each killing slit

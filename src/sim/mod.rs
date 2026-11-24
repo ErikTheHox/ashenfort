@@ -2995,6 +2995,14 @@ impl Game {
             }
             self.nav = nav::Nav::new(&self.world);
         }
+        // A gatehouse a fire shut before 2026-11-24 (its passage charred:
+        // `burn`) stands open again.
+        for i in 0..self.buildings.len() {
+            let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0 && b.kind() == Kind::Gate) else { continue };
+            let pose = b.pose;
+            b.restamp(&mut self.world);
+            self.rebuild_nav_around(&pose);
+        }
         let mut seen = [false; building::KINDS];
         self.order.retain(|&k| TRADES.contains(&k) && !std::mem::replace(&mut seen[k as usize], true));
         for (k, &trade) in TRADES.iter().enumerate() {
