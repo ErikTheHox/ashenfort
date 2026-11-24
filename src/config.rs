@@ -599,11 +599,14 @@ pub const HORSE_CART_PACE: f32 = 1.4;
 /// The hauler (`Kind::Logistics`): room for carts, horse carts and hay;
 /// villagers found one for every LOGISTICS_PEOPLE people (since 2026-11-20;
 /// before, one at 120 people once there was a cart).
-pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 8, 60);
+/// Room for 12 horse carts since 2026-11-24 (8 before): one for each of an
+/// upgraded center's haulers.
+pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 12, 60);
 /// A hauler's haulers (owner, 2026-11-20): LOGISTICS_STAFF of its own,
 /// always, first in the work order, never let go for want of work; no temps
 /// (LOGISTICS_TEMPS; until then 2 staff and up to 4 temps from the jobless).
-pub const LOGISTICS_STAFF: u8 = 4;
+/// 6 since 2026-11-24 (4 before; the owner's), 12 upgraded.
+pub const LOGISTICS_STAFF: u8 = 6;
 /// War is on from this many days before a raid (`Game::at_war`): the
 /// soldiers' stores are filled first.
 pub const WAR_WARNING_DAYS: u32 = 1;
@@ -1472,11 +1475,16 @@ pub const STORE_REACH: f32 = 240.0;
 pub const PULL_TOWN: f32 = 10.0;
 pub const PULL_KIN: f32 = 20.0;
 pub const PULL_FAR: f32 = 400.0;
-/// A mine keeps what it digs (and an apiary its honey) in MINE_SLOTS storage
-/// slots of SLOT_UNITS each, until someone carries it to a store, one slot's
-/// worth at a time.
+/// A workshop keeps what it makes (an apiary its honey, a mine what it digs:
+/// MINE_YARD_SLOTS of them) in MINE_SLOTS storage slots of SLOT_UNITS each,
+/// until someone carries it to a store, one slot's worth at a time.
 pub const MINE_SLOTS: u8 = 3;
 pub const SLOT_UNITS: u8 = 5;
+/// A mine's own yard (the owner, 2026-11-24): MINE_YARD_SLOTS slots, one more
+/// than other buildings', with its fourth miner (`Kind::jobs`) - it digs a
+/// third more, and its yard fills no sooner than with three. (Drawn two by
+/// two, `Pose::material`: a change here wants a new picture of the yard.)
+pub const MINE_YARD_SLOTS: u8 = 4;
 
 // --- Building --------------------------------------------------------------
 /// The player marks sites; villagers do the building. Left to themselves they

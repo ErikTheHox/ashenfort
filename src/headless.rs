@@ -3116,10 +3116,10 @@ fn gallery(args: &Args) {
             let pose = Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s };
             match game.place_built(pose) {
                 Ok(idx) => {
-                    // Fill some of the storage slots, to see the blocks; and
-                    // give it a fed pair of horses.
+                    // Fill half the storage slots, then all four, to see the
+                    // blocks; and give it a fed pair of horses.
                     if let Some(b) = game.buildings[idx as usize].as_mut() {
-                        b.stored = SLOT_UNITS * (k as u8 + 1);
+                        b.stored = SLOT_UNITS * MINE_YARD_SLOTS / 2 * (k as u8 + 1);
                         (b.horsed, b.horses, b.yard_clear) = (true, (HORSES_PER_MINE + MINE_CART_HORSES) as u8, true);
                         let b = &*b;
                         b.restamp(&mut game.world);

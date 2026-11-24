@@ -3452,6 +3452,11 @@ Answers: scope - "Key list, then cards (Recommended)"; behaviour - "Wheel, drag,
 
 Answers (phase 2, the cards, with the icon-cards work going on beside it): "Scroll around the card (Recommended)".
 
+2026-11-24 06:10 UTC
+Lets increase the amount of worker in the "Logistic center" from 4 workers to 6. and upgraded from 8 to 12. increase the amount of workers in the mine from 3 to 4 and increase output based on this.
+
+Answers: mines - "All three (Recommended)"; output - "Also a bigger yard"; horse carts - "Raise to 12 (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -3827,3 +3832,4 @@ Answers: when the ring shows - "Placing a new hall (Recommended)", "Hovering the
 2026-11-24 06:00 UTC  PR #405: Pinned cards taller than the screen scroll: a band in its frame, the scrollbar in its margin; the wheel over it scrolls, the thumb drags, the groove pages
 2026-11-24 07:02 UTC  PR #406: Stone roads by midsummer: pavers before errands, unlaid stone refunded, roads laid whole, stone mine at 60 people
 2026-11-24 07:12 UTC  PR #408: Build area 1,000 px; its ring while a hall is placed, pointed at or pinned; a click on the crowded hall is the hall's
+2026-11-24 07:18 UTC  PR #410: More hands: logistics centers 6 haulers (12 upgraded, room for 12 horse carts), mines 4 miners (8 upgraded) digging a third more into a yard of four slots; late-fed horses count as spare at once, no horse cart out without one
