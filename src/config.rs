@@ -123,6 +123,9 @@ pub const TREE_R_STEP: f32 = 0.4;
 /// A cell is blocked when at least this many of its 16 pixels are built on.
 /// Lower and narrow gaps between houses seal shut; higher and people cut corners.
 pub const BLOCK_PIXELS: u32 = 7;
+/// A pasture's fence stops this far short of a building in its way: room
+/// for the cell its door opens onto and a cell to walk past (px).
+pub const FENCE_BERTH: f32 = 10.0;
 /// A road is five times cheaper to walk than grass (the owner, 2026-11-20):
 /// people keep to the roads unless the way round is five times as long.
 pub const COST_ROAD: u32 = 4;

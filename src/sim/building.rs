@@ -2659,7 +2659,16 @@ impl Pose {
                         free = false;
                     } else {
                         let i = world.idx(xx as usize, yy as usize);
-                        free &= world.cover[i] < C_BUILDING && !is_water(world.ground[i]);
+                        // (A fence before the door - a neighbour's pen, a
+                        // pasture - and there is no door: the cell past it
+                        // is on its far side. 2026-11-24: a house was
+                        // founded with its door on a stone mine's horse
+                        // pen, a fence being no building.)
+                        if world.cover[i] == C_FENCE {
+                            return None;
+                        }
+                        // (Nor on a mountain's rock, which nobody walks.)
+                        free &= world.cover[i] < C_BUILDING && passable(world.ground[i]);
                     }
                 }
             }

@@ -3518,6 +3518,9 @@ Answers: hiding - "Slip out to eat (Recommended)"; founding - "Cap leatherworker
 2026-11-24
 the connection where lost
 
+2026-11-24
+continue if you have things left to look at
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -3929,3 +3932,4 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 13:52 UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
   UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
 2026-11-24 13:48 UTC  PR #432: Population lock on the town screen: newcomers grown only, into free beds, under a cap moved by -100/+100 or typed; births go on
+2026-11-24 14:15 UTC  PR #434: Doors stay open: no door on a fence, loose things taken up from door cells

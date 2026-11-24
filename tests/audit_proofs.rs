@@ -122,3 +122,54 @@ fn no_building_shuts_its_own_door() {
     }
     assert!(shut.is_empty(), "{} doors shut by the building's own yard: {:?}", shut.len(), &shut[..shut.len().min(12)]);
 }
+
+/// No building shuts a neighbour's door, nor has its own shut by a
+/// neighbour: a woodbox, a crate, a garden's posts or a pen's fence on the
+/// cell a door opens onto is taken up (`Game::clear_doors`), and no door is
+/// found on a fence (`Pose::find_door`). (The audit, 2026-11-24: a house
+/// founded with its door on a stone mine's horse pen, a fire brigade's door
+/// under a town house's woodbox, a farm's under a crate: built, and nobody
+/// could walk in.)
+#[test]
+fn no_neighbour_shuts_a_door() {
+    // (Four headings and one between; a second building every 12 px round the first.)
+    let headings = [(0.0f32, 1.0f32), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0), (0.707, -0.707)];
+    let (mut shut, mut placed) = (Vec::new(), 0);
+    for first in [Kind::Mine, Kind::FireBrigade, Kind::Farm] {
+        for second in [Kind::House, Kind::TownHouse] {
+            for &(dy, dx) in &headings {
+                for ox in (-60..=60).step_by(12) {
+                    for oy in (-60..=60).step_by(12) {
+                        // (A slab of rock for the mine to stand on.)
+                        let mut world = World::blank(512);
+                        if first == Kind::Mine {
+                            for i in (270..331).flat_map(|y| (270..331).map(move |x| y * 512 + x)) {
+                                world.ground[i] = G_ROCK;
+                            }
+                            world.find_nodes();
+                        }
+                        let mut game = bare_game(world, 1);
+                        game.locks_off = true;
+                        game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+                        let (cx, cy) = game.world.nodes.first().map_or((300.5, 300.5), |n| (n.0, n.1));
+                        let a = game.place_built(pose(first, cx, cy, 0.0, 1.0)).unwrap();
+                        let Ok(b) = game.place_built(pose(second, cx + ox as f32, cy + oy as f32, dx, dy)) else { continue };
+                        placed += 1;
+                        for _ in 0..120 {
+                            game.tick();
+                        }
+                        let nav = final_defense::sim::nav::Nav::new(&game.world);
+                        for i in [a, b] {
+                            let door = game.buildings[i as usize].as_ref().unwrap().door;
+                            if nav.cost_at(door.0 as i32 / CELL as i32, door.1 as i32 / CELL as i32) == 0 {
+                                shut.push(format!("{first:?} with a {second:?} at ({ox},{oy}) facing ({dx:.2},{dy:.2}): the {:?}'s door", if i == a { first } else { second }));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(placed > 1_000, "the neighbours were placed: {placed}");
+    assert!(shut.is_empty(), "{} doors shut of {placed} pairs: {:?}", shut.len(), &shut[..shut.len().min(12)]);
+}

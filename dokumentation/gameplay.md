@@ -1149,8 +1149,18 @@ A building removed leaves trodden earth where it stood. A site removed before an
 
 A farm that grows a crop keeps no animals and no pen (since 2026-11-20; before, a pen by the
 barn with a few cattle and spare horses, put up wherever it fell - on a house too). A farm that
-lives by its animals fences its pasture round the barn; each way out the fence stops 3 px short
-of the first building in its way, so it never closes round a house or a workshop.
+lives by its animals fences its pasture round the barn; each way out the fence stops 10 px short
+(`FENCE_BERTH`; 3 px till 2026-11-24, which put it on the cell a house's door opens onto)
+of the first building in its way, so it never closes round a house or a workshop, and leaves a
+lane to walk between.
+
+**Doors stay open** (2026-11-24). The cell a door opens onto is kept clear: no door is found on
+a fence - a neighbour's pen, a pasture - or on a mountain's rock (the place is refused, "NO ROOM
+FOR THE DOOR", or the villagers found elsewhere), and every hundred ticks whatever lies loose on
+any door's cell - a neighbour's woodbox, a crate, a garden's posts, a pen's fence - is taken up.
+Before, a house could be founded with its door on a stone mine's horse pen, a fire brigade's
+door could end under the woodbox of the town house joined beside it, and a farm's under one of
+its own crates: built, never staffed or lived in right.
 
 ## Which site is built first
 

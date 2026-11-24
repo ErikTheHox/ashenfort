@@ -232,11 +232,24 @@ fn audit() {
             if k.uses_tools() && b.goods[Cargo::Tools as usize] > TOOLS_PER_JOB * b.jobs() as u32 {
                 log.hit("more tools than a workplace keeps", today, || format!("{k:?} {i} tools {} jobs {}", b.goods[Cargo::Tools as usize], b.jobs()));
             }
-            // Its door within reach of the hall.
+            // A site's door still where it was found when it was marked out.
+            if !b.built && !k.is_yard() && !k.laid() && k != Kind::Logistics && b.pose.find_door(w) != Some(b.door) {
+                log.hit(&format!("site's door is no longer the first free cell before it: {k:?}"), today, || {
+                    let (cx, cy) = (b.door.0 as usize / CELL, b.door.1 as usize / CELL);
+                    let cell: Vec<(u8, u8)> = (0..CELL * CELL).map(|j| w.idx(cx * CELL + j % CELL, cy * CELL + j / CELL)).map(|j| (w.ground[j], w.cover[j])).collect();
+                    format!("{k:?} {i} at ({:.0},{:.0}) door {:?} now {:?} cell {cell:?}", b.pose.x, b.pose.y, b.door, b.pose.find_door(w))
+                });
+            }
             if b.built && !matches!(k, Kind::StoneWall | Kind::Moat | Kind::Bridge | Kind::Tent | Kind::CampFire | Kind::FirePit) {
                 if let Some(f) = game.far.as_ref() {
                     if !f.reaches(b.door.0 as f32, b.door.1 as f32) && game.nav.cost_at(b.door.0 as i32 / CELL as i32, b.door.1 as i32 / CELL as i32) == 0 {
-                        log.hit(&format!("built building's door out of the hall's reach: {k:?}"), today, || format!("{k:?} {i} at ({:.0},{:.0}) door {:?} workers {}", b.pose.x, b.pose.y, b.door, b.workers));
+                        log.hit(&format!("built building's door out of the hall's reach: {k:?}"), today, || {
+                            // (What lies on the door's cell, and who stands near.)
+                            let (cx, cy) = (b.door.0 as usize / CELL, b.door.1 as usize / CELL);
+                            let cell: Vec<(u8, u8)> = (0..CELL * CELL).map(|j| w.idx(cx * CELL + j % CELL, cy * CELL + j / CELL)).map(|j| (w.ground[j], w.cover[j])).collect();
+                            let near: Vec<String> = game.buildings.iter().enumerate().filter_map(|(j, o)| o.as_ref().map(|o| (j, o))).filter(|(j, o)| *j != i as usize && (o.pose.x - b.door.0 as f32).hypot(o.pose.y - b.door.1 as f32) < 60.0).map(|(j, o)| format!("{:?} {j} ({:.0},{:.0}) built {}", o.kind(), o.pose.x, o.pose.y, o.built)).collect();
+                            format!("{k:?} {i} at ({:.0},{:.0}) heading ({:.2},{:.2}) door {:?} workers {} cell (ground, cover) {cell:?} near {near:?}", b.pose.x, b.pose.y, b.pose.dx, b.pose.dy, b.door, b.workers)
+                        });
                     }
                 }
             }

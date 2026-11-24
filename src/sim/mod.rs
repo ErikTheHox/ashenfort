@@ -1014,6 +1014,9 @@ impl Game {
         if tick % 100 == 53 && self.autonomy {
             self.settle();
         }
+        if tick % 100 == 71 {
+            self.clear_doors();
+        }
         if tick % TRAVELLER_TICKS == 401 {
             self.visit();
         }

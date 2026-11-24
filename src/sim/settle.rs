@@ -1526,6 +1526,42 @@ impl Game {
         })
     }
 
+    /// Every hundred ticks: whatever lies loose on the cell a door opens
+    /// onto - a neighbour's woodbox, a crate, a garden's posts, a pen's
+    /// fence, nobody's walls - is taken up, so the door can be walked to
+    /// (the audit, 2026-11-24: a fire brigade's door under the woodbox of
+    /// the town house joined beside it, a farm's under a crate set down
+    /// where its door was no longer looked for; built, and never staffed).
+    pub(super) fn clear_doors(&mut self) {
+        let c = CELL as i32;
+        let mut loose: Vec<(i32, i32)> = Vec::new();
+        for b in self.buildings.iter().flatten() {
+            let k = b.kind();
+            // (A yard's "door" is its middle, a hauler's in its cart yard,
+            // a wall's where its builders stand.)
+            if doorless(k) || k.laid() || k.is_yard() || k == Kind::Logistics {
+                continue;
+            }
+            let (x0, y0) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
+            for (x, y) in (y0..y0 + c).flat_map(|y| (x0..x0 + c).map(move |x| (x, y))).filter(|&(x, y)| self.world.inside(x, y)) {
+                let m = self.world.cover[self.world.idx(x as usize, y as usize)];
+                let thing = m == C_FENCE || (m >= C_BUILDING && !floor(m) && !is_wall(m) && !is_bridge(m) && !matches!(m, M_MOAT | M_TRENCH | M_GATE));
+                // (Not what stands there: a building's own footprint.)
+                let stands = |o: &Building| (o.pose.x - x as f32).abs() < 80.0 && (o.pose.y - y as f32).abs() < 80.0 && !o.kind().laid() && o.pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0);
+                if thing && !self.buildings.iter().flatten().any(stands) {
+                    loose.push((x, y));
+                }
+            }
+        }
+        for (x, y) in loose {
+            let i = self.world.idx(x as usize, y as usize);
+            self.world.cover[i] = C_NONE;
+            self.world.touch(x as usize, y as usize);
+            self.nav.rebuild_rect(&self.world, x, y, x, y);
+            self.nav_dirty = true;
+        }
+    }
+
     fn clear_ground(&self, pose: &Pose) -> bool {
         if self.check_place(pose).is_err() {
             return false;
