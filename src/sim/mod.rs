@@ -3969,6 +3969,14 @@ impl Game {
 
     /// Each morning more people make up their minds to come, while there is
     /// food to see everyone through to the next harvest. Few do in winter.
+    /// Do the stores hold enough for more people: `lean_days` of food a
+    /// head? The bar for newcomers making up their minds to come
+    /// (`gather_settlers`) and, since 2026-11-24, for those waiting to set
+    /// out (`immigrate`).
+    fn stores_for_more(&self) -> bool {
+        self.hall_built() && self.edible() > self.npcs.len() as u32 * self.lean_days()
+    }
+
     fn gather_settlers(&mut self) {
         self.groups_today = 0;
         // (No one comes to a town that has fallen, nor to one overrun: more
@@ -3976,7 +3984,7 @@ impl Game {
         if self.over.is_some() || self.skeletons.len() as u32 > self.alive() {
             return;
         }
-        if self.hall_built() && self.edible() > self.npcs.len() as u32 * self.lean_days() {
+        if self.stores_for_more() {
             // (Word gets round: more come to a content town, fewer to an unhappy one.)
             let daily = (IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE) * self.draw();
             self.settlers_due = (self.settlers_due + daily * IMMIGRATION_BY_SEASON[self.clock.season()]).min(IMMIGRANTS_WAITING.max(daily * IMMIGRANT_DAYS));
@@ -4018,6 +4026,13 @@ impl Game {
         let mut size = (self.settlers_due as u32).div_ceil(left).max(GROUP_MIN.min(self.settlers_due as u32));
         let unhoused = self.homeless() + self.arriving();
         if !self.daytime(0.0..0.5) || self.groups_today >= groups || size < GROUP_MIN || !self.hall_built() || unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE {
+            return;
+        }
+        // Those waiting wait while the stores are under the bar (the owner,
+        // 2026-11-24: up to four days of them still came after it was
+        // missed - 139 people into a town of 239 with two and a half days
+        // of food each, and a raid then starved it).
+        if !self.stores_for_more() {
             return;
         }
         // (Locked: no more than there is room and beds for - a group of
