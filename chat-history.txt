@@ -3933,3 +3933,4 @@ the key is not in the .bashrc file, might need to update it for this session
   UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
 2026-11-24 13:48 UTC  PR #432: Population lock on the town screen: newcomers grown only, into free beds, under a cap moved by -100/+100 or typed; births go on
 2026-11-24 14:15 UTC  PR #434: Doors stay open: no door on a fence, loose things taken up from door cells
+2026-11-24 14:21 UTC  PR #435: The hungry leave hiding at any hour
