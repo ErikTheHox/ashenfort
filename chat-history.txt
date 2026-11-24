@@ -4026,3 +4026,4 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 20:50 UTC  PR #446: Card statistics: today in the week, foragers/hunters/fisheries charted, a mine's horses, per-day tips; the war stable first; the first tavern by the hall
 2026-11-24 20:51 UTC  PR #454: Chat history: why the sheep farms give no wool
 2026-11-24 20:32 UTC  PR #451: Demolish tool: over a building, the pick's picture at the cursor and CLICK TO PULL DOWN in place of its card
+2026-11-24 21:12 UTC  PR #455: Fire wagon: a brigade's 15 nearest run to it, the first drives its horse-drawn wagon to the fire, all throw water from it
