@@ -2795,6 +2795,11 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
+        // The town hall's card held by its pin (2026-11-24), the store's
+        // opened beside it.
+        session.held = session.game.hall;
+        snap(&mut session, Input { mx: 60, my: 250, ..Default::default() }, "card_held");
+        session.held = None;
         // In the window as it opens (1280 x 720, 320 x 180 UI pixels) the
         // card is taller than the room: a band of it, two notches of the
         // wheel down, its scrollbar's thumb pointed at.
