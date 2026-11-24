@@ -10938,3 +10938,35 @@ fn a_mass_grave_is_neither_tinder_nor_shelter() {
     assert!(!aimed_at_it, "the dead do not make for a mass grave to burn it");
     assert!(alight, "it went on to the barn and set it alight");
 }
+
+/// A hound in the town with nobody in sight does not stand at one
+/// building: it sets nothing alight, so it goes on from one to another
+/// (the audit, 2026-11-24: one stood on a fire brigade for nine days, eight
+/// villagers hiding inside; two starved).
+#[test]
+fn a_hound_in_the_town_roams_from_building_to_building() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = Game::with_world(World::blank(512), 36);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 150.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(150.0, 300.0), (256.0, 330.0), (360.0, 300.0)] {
+        game.place_built(pose(Kind::Warehouse, x, y, 0.0, -1.0)).unwrap();
+    }
+    let mut hound = Skeleton::new(1, 256.0, 250.0, DeadKind::Hound);
+    hound.reached = true;
+    game.skeletons.push(hound);
+    // (Where it stood 400 ticks ago; the longest it stayed within 12 px of that.)
+    let (mut marks, mut still, mut longest) = (Vec::new(), 0u32, 0u32);
+    for t in 0..DAY_TICKS {
+        game.tick();
+        let Some(s) = game.skeletons.first() else { break };
+        if t % 400 == 0 {
+            still = if marks.last().is_some_and(|&(x, y): &(f32, f32)| (x - s.x).hypot(y - s.y) < 12.0) { still + 400 } else { 0 };
+            longest = longest.max(still);
+            marks.push((s.x, s.y));
+        }
+    }
+    assert!(!game.skeletons.is_empty(), "the hound is still about");
+    assert!(longest <= HOUND_ROAM as u32 * 2, "it moves on: it stood {longest} ticks in one place");
+}
