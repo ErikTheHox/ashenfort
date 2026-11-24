@@ -1,0 +1,239 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 8ec581a..33ee9a4 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -17,6 +17,7 @@ image = { version = "0.24", default-features = false, features = ["png"] }
+ serde = { version = "1", features = ["derive"] }
+ serde-big-array = "0.5"
+ bincode = "1.3"
++ciborium = "0.2"
+ flate2 = "1"
+ 
+ # The whole world is drawn on the CPU; unoptimised per-pixel loops are unusable.
+diff --git a/src/headless.rs b/src/headless.rs
+index 6b34360..947101e 100644
+--- a/src/headless.rs
++++ b/src/headless.rs
+@@ -92,6 +92,7 @@ pub fn shot(game: &Game, renderer: &mut Renderer, x: f32, y: f32, zoom: i32, nam
+ pub fn run(args: &Args) {
+     // (These two load a save: no world is made for them.)
+     match args.scenario.as_str() {
++        "carry" => return carry(),
+         "inspect" => return inspect(args),
+         "frames" => return frames(args),
+         _ => {}
+@@ -3391,6 +3392,45 @@ fn gallery(args: &Args) {
+     }
+ }
+ 
++/// Carries the saves over into the format kept since (`save::carry`): the
++/// file in FD_SAVE written to FD_OUT; or, with neither, each of the two
++/// slots' saves that is of the old format - the old file kept beside it as
++/// `*.old-format.fd`.
++fn carry() {
++    let over = |from: &Path, to: &Path, keep: Option<&Path>| {
++        let bytes = match std::fs::read(from) {
++            Ok(b) => b,
++            Err(_) => return println!("{}: no such save", from.display()),
++        };
++        if bytes.get(..8) != Some(b"FDSAVE\x00\x01") {
++            return println!("{}: not a save of the old format - left as it is", from.display());
++        }
++        match crate::save::carry::over(&bytes) {
++            Ok((new, label)) => {
++                if let Some(keep) = keep {
++                    if let Err(e) = std::fs::write(keep, &bytes) {
++                        return println!("{}: could not keep the old file ({e}) - left as it is", from.display());
++                    }
++                }
++                match std::fs::write(to, &new) {
++                    Ok(()) => println!("{}: carried over ({label}; {:.1} MB to {:.1} MB){}", to.display(), bytes.len() as f64 / 1e6, new.len() as f64 / 1e6, keep.map_or(String::new(), |k| format!(", the old file kept as {}", k.display()))),
++                    Err(e) => println!("{}: could not be written: {e}", to.display()),
++                }
++            }
++            Err(e) => println!("{}: cannot be carried over: {e}", from.display()),
++        }
++    };
++    match (std::env::var_os("FD_SAVE"), std::env::var_os("FD_OUT")) {
++        (Some(from), Some(to)) => over(Path::new(&from), Path::new(&to), None),
++        _ => {
++            for slot in [crate::save::Slot::Save, crate::save::Slot::Autosave] {
++                let path = slot.path();
++                over(&path, &path, Some(&path.with_extension("old-format.fd")));
++            }
++        }
++    }
++}
++
+ /// The save in FD_SAVE, or the save slot.
+ fn load_save() -> Result<Session, String> {
+     match std::env::var_os("FD_SAVE") {
+diff --git a/src/save.rs b/src/save.rs
+index 9bfb12c..65affcc 100644
+--- a/src/save.rs
++++ b/src/save.rs
+@@ -125,6 +125,92 @@ struct Chunk {
+     px: Vec<u8>,
+ }
+ 
++/// THE BRIDGE: this build (the last that wrote bincode saves) carrying a
++/// save over into the format the game has kept since - CBOR, every struct a
++/// map of its fields by name, the goods' arrays by the goods' names - which
++/// the later builds read leniently, whatever has changed since.
++pub mod carry {
++    use crate::config::GOODS;
++    use crate::sim::npc::Cargo;
++    use serde::ser::SerializeMap;
++
++    fn name(c: Cargo) -> String {
++        format!("{c:?}")
++    }
++
++    /// A goods' array, by each good's name.
++    pub fn by_good<S: serde::Serializer, T: serde::Serialize>(goods: &[T; GOODS], to: S) -> Result<S::Ok, S::Error> {
++        let mut map = to.serialize_map(Some(GOODS))?;
++        for c in Cargo::ALL {
++            map.serialize_entry(&name(c), &goods[c as usize])?;
++        }
++        map.end()
++    }
++
++    /// Days of the goods' arrays, each by the goods' names.
++    pub fn days_by_good<S: serde::Serializer>(days: &[Vec<[u32; 2]>], to: S) -> Result<S::Ok, S::Error> {
++        #[derive(serde::Serialize)]
++        struct Day(#[serde(serialize_with = "by_good")] [[u32; 2]; GOODS]);
++        let days: Vec<Day> = days.iter().map(|d| Day(std::array::from_fn(|k| d.get(k).copied().unwrap_or_default()))).collect();
++        serde::Serialize::serialize(&days, to)
++    }
++
++    /// A set of goods kept as a bit for each, as the goods' names.
++    pub fn good_bits<S: serde::Serializer>(bits: &u64, to: S) -> Result<S::Ok, S::Error> {
++        let names: Vec<String> = Cargo::ALL.into_iter().filter(|&c| bits & (1 << c as u64) != 0).map(name).collect();
++        serde::Serialize::serialize(&names, to)
++    }
++
++    /// A farm's yard, by the goods' names.
++    pub fn by_yard<S: serde::Serializer>(yard: &[u8; 5], to: S) -> Result<S::Ok, S::Error> {
++        let mut map = to.serialize_map(Some(yard.len()))?;
++        for (c, n) in crate::sim::YARD_GOODS.iter().zip(yard) {
++            map.serialize_entry(&name(*c), n)?;
++        }
++        map.end()
++    }
++
++    #[derive(serde::Serialize)]
++    struct NewHeader<'a> {
++        label: &'a str,
++        written: u64,
++        map: u32,
++        build: &'a str,
++    }
++
++    #[derive(serde::Serialize)]
++    struct NewBody<'a> {
++        kind: &'a str,
++        cam: (f32, f32, i32),
++        chunks: &'a [super::Chunk],
++        game: &'a crate::sim::Game,
++    }
++
++    /// A bincode save's bytes as the bytes of the same save in the format kept since.
++    pub fn over(bytes: &[u8]) -> Result<(Vec<u8>, String), String> {
++        use std::io::{Read, Write};
++        let (header, at) = super::header(bytes)?;
++        // (The one layout this build reads: its own, before the bridge's marks on its types.)
++        if header.layout != "a623d9423c67bb30-map3" {
++            return Err(format!("MADE WITH ANOTHER VERSION ({})", header.layout));
++        }
++        let mut raw = Vec::new();
++        flate2::read::DeflateDecoder::new(&bytes[at..]).read_to_end(&mut raw).map_err(|_| "THE SAVE IS DAMAGED".to_string())?;
++        let body: super::BodyIn = bincode::deserialize(&raw).map_err(|_| "THE SAVE IS DAMAGED".to_string())?;
++        drop(raw);
++        let mut out = b"FDSAVE\x00\x02".to_vec();
++        let mut head = Vec::new();
++        ciborium::into_writer(&NewHeader { label: &header.label, written: header.written, map: 3, build: "carried over" }, &mut head).map_err(|e| e.to_string())?;
++        out.extend_from_slice(&(head.len() as u32).to_le_bytes());
++        out.extend_from_slice(&head);
++        let mut new = Vec::new();
++        ciborium::into_writer(&NewBody { kind: &body.kind, cam: body.cam, chunks: &body.chunks, game: &body.game }, &mut new).map_err(|e| e.to_string())?;
++        let mut deflate = flate2::write::DeflateEncoder::new(out, flate2::Compression::fast());
++        deflate.write_all(&new).map_err(|e| e.to_string())?;
++        Ok((deflate.finish().map_err(|e| e.to_string())?, header.label))
++    }
++}
++
+ /// What follows the header, as written.
+ #[derive(serde::Serialize)]
+ struct BodyOut<'a> {
+diff --git a/src/sim/building.rs b/src/sim/building.rs
+index 5ecf232..58c078d 100644
+--- a/src/sim/building.rs
++++ b/src/sim/building.rs
+@@ -3841,7 +3841,7 @@ pub struct Building {
+     pub quench: u32,
+     /// What a store or a market holds, by `Cargo`. A store's goods add up,
+     /// over all stores, to the village's stock (`Game::stock`).
+-    #[serde(with = "serde_big_array::BigArray")]
++    #[serde(serialize_with = "crate::save::carry::by_good", deserialize_with = "serde_big_array::BigArray::deserialize")]
+     pub goods: [u32; GOODS],
+     /// The middle of the water a dock last fished, where its boats go out to.
+     pub fishing_at: (f32, f32),
+@@ -3892,9 +3892,9 @@ pub struct Building {
+     pub seat_next: u8,
+     /// A store's setting for each good, as the player left it, and what it
+     /// comes to (never `Auto`).
+-    #[serde(with = "serde_big_array::BigArray")]
++    #[serde(serialize_with = "crate::save::carry::by_good", deserialize_with = "serde_big_array::BigArray::deserialize")]
+     pub policy: [Flow; GOODS],
+-    #[serde(with = "serde_big_array::BigArray")]
++    #[serde(serialize_with = "crate::save::carry::by_good", deserialize_with = "serde_big_array::BigArray::deserialize")]
+     pub flow: [Flow; GOODS],
+     /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
+     pub line: Option<Box<super::wall::Piece>>,
+@@ -3928,6 +3928,7 @@ pub struct Building {
+     pub inn: u16,
+     /// The goods a workshop that makes several is not to make (a bit for
+     /// each `Cargo`), switched off by the player on its card.
++    #[serde(serialize_with = "crate::save::carry::good_bits")]
+     pub off: u64,
+     /// A carpenter's, weaponsmith's or arrowsmith's order (`order_goods`,
+     /// in that order): how many more of each the player has asked for, made
+@@ -3944,6 +3945,7 @@ pub struct Building {
+     pub planting: bool,
+     /// What a farm's animals, bees and winter spinning have given and nobody
+     /// has fetched yet: meat, hides, honey, yarn, hay.
++    #[serde(serialize_with = "crate::save::carry::by_yard")]
+     pub yard: [u8; 5],
+     /// Wood lying at the building to be fetched: trees felled clearing its
+     /// site, its yard or its land. A site's builders use it first.
+diff --git a/src/sim/mod.rs b/src/sim/mod.rs
+index a618b77..be86969 100644
+--- a/src/sim/mod.rs
++++ b/src/sim/mod.rs
+@@ -505,14 +505,14 @@ pub struct Game {
+     pub shoals: Vec<f32>,
+     /// What came into the stores and what was used, per kind of goods: so far
+     /// today, and over the whole of yesterday. Each is [in, out].
+-    #[serde(with = "serde_big_array::BigArray")]
++    #[serde(serialize_with = "crate::save::carry::by_good", deserialize_with = "serde_big_array::BigArray::deserialize")]
+     pub flow: [[u32; 2]; GOODS],
+-    #[serde(with = "serde_big_array::BigArray")]
++    #[serde(serialize_with = "crate::save::carry::by_good", deserialize_with = "serde_big_array::BigArray::deserialize")]
+     pub flow_yesterday: [[u32; 2]; GOODS],
+     /// The last FLOW_DAYS whole days' flow, the latest first (each a
+     /// [in, out] per good): for the goods table's production and
+     /// consumption a day (`flow_per_day`).
+-    #[serde(default)]
++    #[serde(default, serialize_with = "crate::save::carry::days_by_good")]
+     pub flow_days: Vec<Vec<[u32; 2]>>,
+     /// Young trees on their way up: position and the day they were planted.
+     pub saplings: Vec<(u16, u16, i32)>,
+@@ -601,7 +601,7 @@ pub struct Game {
+     pub(crate) pickups: Vec<u16>,
+     /// The stores' room for each good, as worked out by `take_stock` this
+     /// tick: `capacity` adds up every building, too slow for the hot paths.
+-    #[serde(with = "serde_big_array::BigArray")]
++    #[serde(serialize_with = "crate::save::carry::by_good", deserialize_with = "serde_big_array::BigArray::deserialize")]
+     rooms: [u32; GOODS],
+     /// The food the markets hold, counted once a tick.
+     #[serde(skip)]
