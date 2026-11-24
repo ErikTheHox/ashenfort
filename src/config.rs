@@ -1673,12 +1673,11 @@ pub const BUCKET_SPACING: f32 = 6.0;
 pub const FIRE_CREW: usize = 12;
 pub const FIRE_CALL: f32 = 200.0;
 pub const QUENCH_WORK: u32 = 400;
-/// A fire brigade keeps one water cart, for a building that burns within
-/// BRIGADE_REACH of it: the grown villager nearest the brigade (within
-/// BRIGADE_REACH of its door) pulls the cart there, and it puts the fire
-/// out alone - no bucket line, no water near needed. Drawn up BRIGADE_STAND
-/// px from the building, its pump throws as much water as BRIGADE_PUMP
-/// hands in a line with the water beside them. The villagers found one in
+/// A fire brigade keeps one fire wagon, for a building that burns within
+/// BRIGADE_REACH of it (see BRIGADE_CREW for who answers): no bucket line,
+/// no water near needed. Drawn up BRIGADE_STAND px from the building, its
+/// pump throws as much water as BRIGADE_PUMP hands in a line with the water
+/// beside them. The villagers found one in
 /// a town of BRIGADE_PEOPLE, where BRIGADE_HOUSES houses or more stand
 /// outside every brigade's reach. (The reach is also written out in the
 /// build menu and the brigade's status line: `ui.rs`.)
@@ -1691,6 +1690,19 @@ pub const BRIGADE_REACH: f32 = 400.0;
 pub const PLAN_REACH: f32 = 1000.0;
 pub const BRIGADE_STAND: f32 = 8.0;
 pub const BRIGADE_PUMP: u32 = 12;
+/// Its fire wagon (the owner, 2026-11-24): the brigade keeps it with
+/// BRIGADE_HORSES horse to draw it, led in from a horse farm and fed hay
+/// as a mine's cart horse (none yet: the wagon is pulled by hand). When a
+/// building in its reach burns, up to BRIGADE_CREW grown villagers nearest
+/// the brigade (within BRIGADE_REACH of it) - at work, at home asleep, on an
+/// errand - run there, at FIRE_RUN times their pace; the first there drives
+/// the wagon to the fire, the rest go on to it. Each of them at the wagon
+/// throws water from it besides its pump: the more come, the sooner the
+/// fire is out. Its water never runs out.
+pub const BRIGADE_HORSES: u32 = 1;
+pub const BRIGADE_CREW: usize = 15;
+/// Anyone answering a fire runs: their pace times FIRE_RUN.
+pub const FIRE_RUN: f32 = 1.5;
 pub const BRIGADE_PEOPLE: usize = 100;
 pub const BRIGADE_HOUSES: usize = 6;
 /// The town hall's well stands this far to the side of the hall's middle and

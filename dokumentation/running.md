@@ -41,7 +41,12 @@ The Windows `.exe` lands in the cargo target directory under
 `x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
 from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 
-The game opens on a title menu. NEW GAME opens the new game page (since 2026-11-23): three rows
+The game opens on a title menu, over a little town of its own at dusk (since 2026-11-24, the
+owner's; `src/scene.rs`): a tavern by a lake with its fishing dock, houses, a fire pit, villagers
+about (the scene is run 110 s before it is shown: they are by the tavern from the first frame),
+horse carts passing on the road - and half the time a thunderstorm, rain and far thunder,
+never a strike. It is heard as a town is, its fire crackling, with the tavern's tunes. Not a game:
+nothing grows, no one comes, the dead never do. NEW GAME opens the new game page (since 2026-11-23): three rows
 of three, the one picked rimmed in gold, with a few lines on what is picked -
 
 | Row | Picks | Opens on |
@@ -229,6 +234,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `FD_HOUSES=n` sets its size; `FD_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
 | `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
+| `title` | The title screen's scene (`scene::Scene`, 2026-11-24), dry and rainy, at 480 x 270 and 320 x 180, 5 s and a minute in, the title menu over it (`title_{dry,rain}_{start,minute}_{480,320}.png`); prints the hour, the weather and how many are by the tavern |
 
 `final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
@@ -270,7 +276,7 @@ Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=
 
 ## Tests
 
-`cargo test` runs 288 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 294 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -554,14 +560,16 @@ size with easy raids, each plank and both buttons are found where they are drawn
 269. A group that spends a night in camp on its way in is not a day without food on the road (`newcomers_on_the_road_do_not_go_hungry`; before, a day hungry as they broke camp).
 270. A panel pinned by the pin beside its X closes only by its X: the statistics stay open on Esc, which goes on to the game menu; the town screen unpinned closes on Esc, pinned neither on Esc nor on Tab (`a_pinned_panel_closes_only_by_its_x`).
 271. The town hall's card pinned is held; a storage yard's then opens beside it, apart from it; a good clicked on the held card sets its flow at the hall; Esc closes the yard's card, never the held one; the held one's X closes it (`src/ui.rs`, unit test `a_held_card_stays_and_the_next_opens_beside_it`).
+272. The title's scene, dry and in a thunderstorm as asked: its tavern, fire pit, dock and houses stand; for three minutes it stays at dusk, nothing burns, nobody comes or goes, and horse carts pass (`tests/title_scene.rs`).
 272. Forty newcomers waiting and a day of food a head: no group sets out in two days; with the stores filled they come (`those_waiting_to_come_wait_for_the_stores`; before, 28 walked in).
 273. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
 274. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
 275. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
 276. Archery and swordsmen are locked until a war stable stands, built or marked (`archery_and_swordsmen_wait_for_a_war_stable`).
 277. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
-278. With a town planner or a tower in hand and the cursor off the map, a planner's site and a tower are ringed (`src/ui.rs`, unit test `rings_show_while_their_kind_is_in_hand`).
-279. A mine with four miners over four days and nights, tools coming and wearing: its ring is always there, never goes back, moves at most a sliver a tick, holds still while nobody digs, and goes from full to empty at the tick a whole batch comes up into the yard; the stone reaches the stores (`a_mines_ring_fills_steadily_with_many_miners_over_days`; on the old ring it failed, jumping back and forth).
+278. A war stable called to arms at ten in the morning has horses led over and its first raiders enlisted within four hours, the same day (`a_war_stable_called_to_arms_has_its_horses_the_same_day`).
+279. With a town planner or a tower in hand and the cursor off the map, a planner's site and a tower are ringed (`src/ui.rs`, unit test `rings_show_while_their_kind_is_in_hand`).
+280. A mine with four miners over four days and nights, tools coming and wearing: its ring is always there, never goes back, moves at most a sliver a tick, holds still while nobody digs, and goes from full to empty at the tick a whole batch comes up into the yard; the stone reaches the stores (`a_mines_ring_fills_steadily_with_many_miners_over_days`; on the old ring it failed, jumping back and forth).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

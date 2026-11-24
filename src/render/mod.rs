@@ -287,11 +287,14 @@ pub struct Renderer {
     /// setting's own size, up to 4 zoomed out where a frame pixel is one
     /// screen pixel. What should keep its size on screen (rain) is drawn by it.
     pub fine: i32,
+    /// Horse carts passing that are no one's: the title scene's on its road
+    /// (`scene::Scene`) - each the horse's place, its heading and its load.
+    pub passing: Vec<(f32, f32, f32, Option<Cargo>)>,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1 }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -313,6 +316,12 @@ impl Renderer {
         life::war_camp_pass(game, cam, frame);
         carts_pass(game, cam, frame);
         caravan_pass(game, cam, frame);
+        // (Before the light: lit as the rest.)
+        for &(x, y, heading, load) in &self.passing {
+            let (wx, wy) = (x - heading.cos() * 11.0, y - heading.sin() * 11.0);
+            sprite(frame, cam, wx, wy, heading, 6.0, |u, v| wagon(u, v, false, load));
+            horse(frame, cam, x, y, heading, 9.0);
+        }
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);
         piles_pass(game, cam, frame);
@@ -2330,15 +2339,24 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (ax, ay) = b.pose.world(-13.0, b.kind().front() + 5.0);
         sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, |u, v| hand_cart(u, v, false, None));
     }
-    // A fire brigade's water cart, before its cistern while it is home.
+    // A fire brigade's fire wagon before its cistern while it is home: its
+    // horse in the shafts once it has one, else as a cart pulled by hand.
     for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind() == Kind::FireBrigade) {
-        let (cx, cy) = b.pose.world(-14.5, b.kind().front() + 3.0);
-        let (ax, ay) = b.pose.world(-15.5, b.kind().front() + 3.0);
-        sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, water_cart);
+        if b.horses > 0 {
+            let (cx, cy) = b.pose.world(-12.0, b.kind().front() + 6.0);
+            let (hx, hy) = b.pose.world(-1.0, b.kind().front() + 6.0);
+            let along = (hy - cy).atan2(hx - cx);
+            sprite(frame, cam, cx, cy, along, 6.0, fire_wagon);
+            horse(frame, hx, hy, along);
+        } else {
+            let (cx, cy) = b.pose.world(-14.5, b.kind().front() + 3.0);
+            let (ax, ay) = b.pose.world(-15.5, b.kind().front() + 3.0);
+            sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, water_cart);
+        }
     }
     // A mine's own horse cart, parked at its side with its horse hitched,
     // while it is home.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind() != Kind::FireBrigade && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
         let (u, v) = (12.0, b.kind().front() + 9.0);
         let side = 11.0;
         let (cx, cy) = b.pose.world(u, v);
@@ -2648,6 +2666,25 @@ pub(crate) fn water_cart(u: f32, v: f32) -> Option<Rgb> {
     })
 }
 
+/// A fire brigade's fire wagon without its horse: a horse cart's bed, its
+/// rim painted red, with a long water tank lying along it - dark staves,
+/// three iron hoops, the water showing at the filling hole.
+pub(crate) fn fire_wagon(u: f32, v: f32) -> Option<Rgb> {
+    let cart = wagon(u, v, false, None)?;
+    if u.abs() > 4.5 || v.abs() > 2.5 {
+        return Some(cart);
+    }
+    Some(if u.abs() > 3.9 || v.abs() > 1.9 {
+        [176, 52, 40]
+    } else if u.abs() < 0.6 && v.abs() < 0.6 {
+        [70, 112, 152]
+    } else if [0.0f32, 2.2, -2.2].iter().any(|&h| (u - h).abs() < 0.35) {
+        [74, 76, 82]
+    } else {
+        [98, 68, 40]
+    })
+}
+
 /// A horse cart or a settlers' wagon without its horse: a bed nine long and
 /// five wide on four wheels, shafts ahead; a wagon's load under canvas, as
 /// are the dead in their shrouds.
@@ -2682,7 +2719,11 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         }
         let (hx, hy, ha) = trail(n, 0.0);
         let (x, y, a) = trail(n, 11.0);
-        sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
+        if game.with_water_cart(n) {
+            sprite(frame, cam, x, y, a, 6.0, fire_wagon);
+        } else {
+            sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
+        }
         horse(frame, cam, hx, hy, ha, 9.0);
     }
     // A cart its hauler has taken home for the night stands parked in the

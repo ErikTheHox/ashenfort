@@ -1213,10 +1213,12 @@ impl Kind {
     }
 
     /// A workplace that keeps a horse cart of its own, and how many horses it
-    /// keeps besides the cart's: a mine its gin's pair. None for the rest.
+    /// keeps besides the cart's: a mine its gin's pair; a fire brigade its
+    /// fire wagon, and no more (`sim::fire`). None for the rest.
     pub fn own_cart(self) -> Option<u32> {
         match self {
             k if k.quarries().is_some() => Some(crate::config::HORSES_PER_MINE),
+            Kind::FireBrigade => Some(0),
             _ => None,
         }
     }
