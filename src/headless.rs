@@ -1132,6 +1132,41 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 290.0, y: 190.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("carry.png"), 6);
         }
+        "paved" => {
+            // Stone roads every way they run - along, across, both slants, a
+            // bend, a square: close, from one and two steps out, and under
+            // snow.
+            let mut world = World::blank(512);
+            let mut pave = |x: i32, y: i32| world.ground[y as usize * 512 + x as usize] = crate::world::G_PAVED;
+            for k in 0..150 {
+                for t in 0..5 {
+                    pave(180 + k, 232 + t);
+                    pave(236 + t, 190 + k % 100);
+                    pave(190 + k * 2 / 3 + t, 196 + k * 2 / 3);
+                    pave(320 - k * 2 / 3 + t, 200 + k * 2 / 3);
+                    // (A bend: a quarter of a ring.)
+                    let a = k as f32 / 150.0 * std::f32::consts::FRAC_PI_2;
+                    pave(290 + (a.cos() * (30.0 + t as f32)) as i32, 215 - (a.sin() * (30.0 + t as f32)) as i32);
+                }
+            }
+            for y in 252..270 {
+                for x in 262..292 {
+                    pave(x, y);
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            game.clock.tick = DAY_TICKS as u64 * 9 + DAY_TICKS as u64 / 2;
+            for (zoom, name) in [(1, "paved"), (2, "paved_z2"), (4, "paved_z4")] {
+                let mut frame = Frame::new(160, 90);
+                renderer.render(&game, &Camera { x: 256.0, y: 236.0, zoom }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            }
+            game.clock.tick = (3 * SEASON_DAYS as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            let mut frame = Frame::new(160, 90);
+            renderer.render(&game, &Camera { x: 256.0, y: 236.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("paved_snow.png"), 6);
+        }
         "tiles" => {
             // A clay pit at a river, its pit toward the water; a tile kiln -
             // the workshop under its tiles, the round kiln, the racks - and a
