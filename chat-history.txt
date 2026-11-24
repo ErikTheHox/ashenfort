@@ -3438,6 +3438,9 @@ pull latest and build
 2026-11-24 20:05 UTC
 Can we make the paved stone road hexagons instead to make them less direction dependents, or some comples coble stone like pattern. Cobble stone pattern is the most wanted one.
 
+2026-11-24 20:50 UTC
+should be highest zoomed in level
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
