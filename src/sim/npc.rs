@@ -1589,7 +1589,7 @@ impl Game {
         }
     }
 
-    pub(super) fn extras_of(&self, job: u16) -> &'static [(Cargo, u32)] {
+    pub fn extras_of(&self, job: u16) -> &'static [(Cargo, u32)] {
         self.recipe_of(job).map_or(&[], |(_, to, ..)| extras(to))
     }
 
@@ -3421,7 +3421,7 @@ impl Game {
         }
         let jobs = b.jobs().max(1) as u32;
         b.tool_wear += ticks * tools.min(jobs);
-        let life = (TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * jobs;
+        let life = b.tool_life();
         if b.tool_wear >= life {
             b.tool_wear -= life;
             b.goods[Cargo::Tools as usize] -= 1;
