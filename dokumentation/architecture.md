@@ -1235,6 +1235,8 @@ the renderer draws them (`render/life.rs`, only on open ground with no crown ove
 search; `World::trunk` is a lying tree not built over or sown since, and `new_day` drops the
 others. `fell` (clearing, camps) still takes a tree away at once (`fell_tree(cell, None)`).
 
+**A fishery is no way over** (2026-11-24): `Pose::far_bank` floods the land about the deck's root from where the dock stands, in the square the deck can reach; what is not joined is the far bank, and `shore_deck` lays no plank within `DECK_FAR_CLEAR` of it. `can_place` wants water on `DECK_FAR_CLEAR` past the pier's end, all across it.
+
 **A fishery's deck** (`Pose::shore_deck`, 2026-11-18): when a `Kind::Dock` is finished, `finish`
 lays planks over open water along the edge: from the edge pixels within 6 px of where the pier
 meets the water (both sides of the pier, which parts the edge), a breadth-first walk along edge

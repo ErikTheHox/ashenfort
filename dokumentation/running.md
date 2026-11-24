@@ -510,6 +510,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 243. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; its build area is then ringed in gold at `PLAN_REACH` (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it_and_rings_its_area`).
 244. A mine's yard holds four slots (2026-11-24, with its fourth miner): with three slots' worth waiting its miners still have work, with four it is full (`a_mines_yard_holds_four_slots`).
 245. Swordsmen break the line to fight: three of the dead close before a posted company, at least two swordsmen leave their places for them, the line does not wheel about, the dead are cut down, and every swordsman is back in his place after (`swordsmen_break_the_line_to_fight`).
+246. A fishery is no way across: by a 20 px river narrowing to 4 or 2 px beside it the far bank stays out of reach; on a 12 px river none is placed (THE WATER IS TOO NARROW FOR A PIER) (`a_fishery_is_no_way_across_the_river`).
 
 ## Measured performance
 

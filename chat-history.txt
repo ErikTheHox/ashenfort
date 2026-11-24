@@ -3489,6 +3489,12 @@ Also can soldiers be mounted on the walls?
 
 Answers: break line - "Dead within 40 px of him (Recommended)"; troops - "Swordsmen and cavalry (Recommended)"; guard ring - "When the company is selected (Recommended)"; dead spread - "8 px (Recommended)".
 
+2026-11-24
+Are ice walkable?
+
+2026-11-24
+WHy can npc cross rivers on fishing docks
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

@@ -2771,6 +2771,18 @@ impl Pose {
         let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);
         if dock && !is_water(world.ground[world.idx(tx as usize, ty as usize)]) {
             reason = Some("THE PIER MUST REACH OPEN WATER");
+        } else if dock {
+            // Water DECK_FAR_CLEAR on past its end, all across it: a pier
+            // nearly over a narrow river was a way across (the owner,
+            // 2026-11-24).
+            let end = 20.5 + DECK_FAR_CLEAR as f32;
+            let open = (19..=end as i32).all(|v| [-2.5f32, 0.0, 2.5].iter().all(|&u| {
+                let (x, y) = self.world(u, -(v as f32));
+                world.inside(x as i32, y as i32) && is_water(world.ground[world.idx(x as usize, y as usize)])
+            }));
+            if !open {
+                reason = Some("THE WATER IS TOO NARROW FOR A PIER");
+            }
         }
         if bridge {
             let front = self.front() - 1.5;
@@ -3542,12 +3554,16 @@ impl Pose {
     /// meets the water - two planks wide, railed on the water side, never
     /// onto the far bank. Each pixel with its cover.
     pub fn shore_deck(&self, world: &World) -> Vec<(u16, u16, u8)> {
-        let open_water = |x: i32, y: i32| world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)]) && world.cover[world.idx(x as usize, y as usize)] == C_NONE;
-        let bank = |x: i32, y: i32| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| world.inside(x + dx, y + dy) && !is_water(world.ground[world.idx((x + dx) as usize, (y + dy) as usize)]));
         // Where the pier meets the water, and the water's edge nearest it.
         let Some(root) = (7..30).map(|v| self.world(0.0, -(v as f32))).find(|&(x, y)| world.inside(x as i32, y as i32) && is_water(world.ground[world.idx(x as usize, y as usize)])) else {
             return Vec::new();
         };
+        // Never near the far bank: where the water narrows the deck would
+        // reach across it, a way over the river (the owner, 2026-11-24).
+        let far = self.far_bank(world, root);
+        let near_far = |x: i32, y: i32| (-DECK_FAR_CLEAR..=DECK_FAR_CLEAR).any(|dy| (-DECK_FAR_CLEAR..=DECK_FAR_CLEAR).any(|dx| far.contains(&(x + dx, y + dy))));
+        let open_water = |x: i32, y: i32| world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)]) && world.cover[world.idx(x as usize, y as usize)] == C_NONE && !near_far(x, y);
+        let bank = |x: i32, y: i32| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| world.inside(x + dx, y + dy) && !is_water(world.ground[world.idx((x + dx) as usize, (y + dy) as usize)]));
         // (From both sides of the pier, which parts the edge.)
         let (rx, ry) = (root.0 as i32, root.1 as i32);
         let starts: Vec<(i32, i32)> = (-6..=6).flat_map(|dy| (-6..=6).map(move |dx| (rx + dx, ry + dy))).filter(|&(x, y)| open_water(x, y) && bank(x, y)).collect();
@@ -3584,6 +3600,32 @@ impl Pose {
         }
         deck.sort_unstable();
         deck
+    }
+
+    /// The land about a dock's water (`root`, where its pier meets it) that
+    /// is not its own bank: what is not joined to where the dock stands by
+    /// land within the square the deck can reach.
+    pub fn far_bank(&self, world: &World, root: (f32, f32)) -> std::collections::HashSet<(i32, i32)> {
+        let r = DECK_REACH as i32 + 2 * DECK_FAR_CLEAR + 4;
+        let (rx, ry) = (root.0 as i32, root.1 as i32);
+        let within = |x: i32, y: i32| (x - rx).abs() <= r && (y - ry).abs() <= r && world.inside(x, y);
+        let land = |x: i32, y: i32| within(x, y) && !is_water(world.ground[world.idx(x as usize, y as usize)]);
+        let mut near = std::collections::HashSet::new();
+        let start = (self.x as i32, self.y as i32);
+        let mut queue = std::collections::VecDeque::new();
+        if land(start.0, start.1) {
+            near.insert(start);
+            queue.push_back(start);
+        }
+        while let Some((x, y)) = queue.pop_front() {
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let p = (x + dx, y + dy);
+                if land(p.0, p.1) && near.insert(p) {
+                    queue.push_back(p);
+                }
+            }
+        }
+        (ry - r..=ry + r).flat_map(|y| (rx - r..=rx + r).map(move |x| (x, y))).filter(|&(x, y)| land(x, y) && !near.contains(&(x, y))).collect()
     }
 
     /// A cottage's shape, from where it stands: 1 an L with a garden bed in
