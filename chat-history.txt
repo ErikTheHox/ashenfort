@@ -4052,3 +4052,4 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 21:31 UTC  PR #456: The title screen's scene: a little town at dusk behind the menu - tavern by the lake, dock, houses, fire pit, horse carts passing, the tavern's tunes, a thunderstorm half the time
 2026-11-24 21:37 UTC  PR #457: A war stable called to arms is sent its horses at once, not the next morning (Game::lead_horses at every levy)
 2026-11-24 21:59 UTC  PR #460: A wall in hand: a 2 x 2 dot at each killing slit toward the dead, in place of the white line along its inside
+2026-11-24 22:04 UTC  PR #461: The dead are carted in however far from a graveyard they lie (by way of the hall), by no more carts than there are dead
