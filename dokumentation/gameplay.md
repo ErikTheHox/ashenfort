@@ -1139,7 +1139,10 @@ as the batch at hand has gone (`art::ring`, a piece any card or panel can use). 
 the mines (24S > STONE 1, a miner's unit at the mine's own pace) and the charcoal kiln (WOOD 50 >
 4 DAYS > COAL 25, its burn) have the band and ring too; the time is the place's own (a windmill's
 by the wind, a mine's by its deposit) and the ring the furthest worker's, at their own pace, so it
-comes round just as a unit is made (`Game::batch`). Those who gather out in the open - foresters,
+comes round just as a unit is made (`Game::batch`). A mine's ring is the mine's own (since
+2026-11-24, the owner's: with several miners it jumped and lost its place): each miner at work adds
+to it at their pace, so it fills steadily, holds its place overnight, and comes round to empty at
+the very tick its batch comes up into the yard. Those who gather out in the open - foresters,
 foragers, hunters, fishers, hay cutters, farms and the sheep and pig farms - have none: there is no
 batch to show. A store's card,
 pinned, is one page under headings (since 2026-11-21; two tabs before): STORAGE - its capacity as

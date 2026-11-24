@@ -6089,6 +6089,66 @@ fn a_mines_ring_comes_round_as_it_digs() {
     assert!(batches >= 2, "the miner dug {batches} batches");
 }
 
+/// A mine's ring with four miners, over four days and nights, tools coming
+/// and wearing out (the owner, 2026-11-24: it jumped back and forth, and
+/// lost its place): every tick it is there, it never goes back and never
+/// moves more than a sliver - but when it comes round, at the very tick a
+/// whole batch comes up into the yard, from full to empty; it holds its
+/// place overnight; and the stone reaches the stores.
+#[test]
+fn a_mines_ring_fills_steadily_with_many_miners_over_days() {
+    let mut world = World::blank(512);
+    for y in 200..320 {
+        for x in 330..450 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 16);
+    game.autonomy = false;
+    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
+    game.apply(Command::Staff(mine, Some(4))).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Stone, 0);
+    // (Tools to be carried out to the mine: its pace changes as they come and wear.)
+    game.set_stock(Cargo::Tools, 6);
+    let b = |game: &Game| game.buildings[mine as usize].as_ref().map(|b| (b.made[0], b.stored as u32)).unwrap();
+    let ring = |game: &Game| game.batch(mine).and_then(|(_, p)| p).expect("a built mine always shows its ring");
+    let (mut batches, mut most_at_work, mut nights_held, mut most_step) = (0, 0, 0, 0.0f32);
+    for _ in 0..4 * DAY_TICKS {
+        let (before, (made, stored)) = (ring(&game), b(&game));
+        game.tick();
+        let (after, (made_now, stored_now)) = (ring(&game), b(&game));
+        let at_work = game.npcs.iter().filter(|n| n.job == mine && n.state == State::Work).count();
+        most_at_work = most_at_work.max(at_work);
+        let up = made_now - made;
+        if up == 0 {
+            assert!(after >= before, "it never goes back: {before} then {after}");
+            most_step = most_step.max(after - before);
+            assert!(after - before < 0.01, "a sliver a tick, never a jump: {before} then {after}");
+            if at_work == 0 && before > 0.05 {
+                assert_eq!(after, before, "it holds its place while nobody digs");
+                nights_held += 1;
+            }
+        } else {
+            assert_eq!(up, MINE_BATCH as u32, "a whole batch at a time");
+            assert!(before >= 0.97 && after <= 0.03, "full to empty as the batch comes up: {before} then {after}");
+            assert_eq!(stored_now, stored + MINE_BATCH as u32, "the batch is in the yard");
+            batches += 1;
+        }
+    }
+    assert!(most_at_work >= 3, "several miners at once: {most_at_work}");
+    assert!(batches >= 8, "{batches} batches in four days");
+    assert!(nights_held > DAY_TICKS / 4, "held through the nights: {nights_held} ticks");
+    assert!(game.stone > 0, "the stone reached the stores");
+    eprintln!("batches {batches}, most at work {most_at_work}, held {nights_held} ticks, largest step {most_step}");
+}
+
 /// A mine far from any store gets a storage yard close by; and a workplace
 /// far out beyond the town gets a house beside it for its people. (A small
 /// yard until 2026-11-22, the owner: taken out, not worth having.)

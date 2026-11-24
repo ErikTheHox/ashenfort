@@ -1606,8 +1606,8 @@ impl Game {
     }
 
     /// The ticks this miner takes to dig a unit at this mine.
-    fn dig_ticks(&self, b: &Building, n: &Npc) -> u32 {
-        ((MINE_TICKS as f32 / (self.mine_pace(b) * self.pace_of(n))) as u32).max(1)
+    fn dig_ticks(&self, b: &Building, n: &Npc) -> f32 {
+        (MINE_TICKS as f32 / (self.mine_pace(b) * self.pace_of(n))).max(1.0)
     }
 
     /// What a producer's card shows of its work (the band and its ring):
@@ -1626,12 +1626,11 @@ impl Game {
         };
         match b.kind() {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
-                // The batch: the units dug toward it, and the furthest
-                // miner's way into the next.
+                // The batch: the units dug toward it and the work toward
+                // the next - the mine's own, so steady and kept overnight.
                 let c = output_of(b)?;
                 let ticks = (MINE_TICKS as f32 / self.mine_pace(b)) as u32 * MINE_BATCH as u32;
-                let along = furthest(&|n| self.dig_ticks(b, n)).map(|f| ((b.dug as f32 + f) / MINE_BATCH as f32).min(1.0));
-                Some(((c, c, 0, MINE_BATCH, ticks), along))
+                Some(((c, c, 0, MINE_BATCH, ticks), Some(((b.dug as f32 + b.dig) / MINE_BATCH as f32).min(1.0))))
             }
             Kind::CharcoalBurner => {
                 let burn = KILN_DAYS * DAY_TICKS;
@@ -3679,11 +3678,16 @@ impl Game {
         // The miners go round: down the shaft, the ore cart to the yard, the pick.
         self.walk_spots(n, MINE_ROUND);
         n.work += 1;
-        // A unit dug toward the mine's batch; a whole batch comes up into
-        // the yard at once.
-        if n.work.is_multiple_of(every)
-            && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+        // The mine's work toward its next unit, a tick of this miner's at
+        // their pace; a unit dug toward the mine's batch; a whole batch
+        // comes up into the yard at once.
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            b.dig += 1.0 / every;
+        }
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+            && b.dig >= 1.0
         {
+            b.dig -= 1.0;
             b.dug += 1;
             if b.dug >= MINE_BATCH {
                 b.stored += b.dug;

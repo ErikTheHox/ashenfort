@@ -53,8 +53,10 @@ impl Action {
 }
 
 /// The key list's layout, written to `settings.txt`: 2 since the build
-/// menu's tabs have digits, the buildings no keys and the speed F (2026-11-23).
-const KEY_LAYOUT: u32 = 2;
+/// menu's tabs had digits, the buildings no keys and the speed F
+/// (2026-11-23); 3 since the tabs are the bottom row, < Z X C V B N M, the
+/// speeds 1 to 4 and F flips (2026-11-24).
+const KEY_LAYOUT: u32 = 3;
 
 /// How many keys an action may have: a main key and a second one.
 pub const SLOTS: usize = 2;
@@ -64,16 +66,22 @@ pub const SLOTS: usize = 2;
 pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
     let list = [
         (Action::Game(Key::Pause), "SPACE"),
-        (Action::Game(Key::NextSpeed), "F"),
+        // The speeds by digit, while no build menu list is open (with one
+        // open a digit picks from it).
+        (Action::Game(Key::Speed(0)), "1"),
+        (Action::Game(Key::Speed(1)), "2"),
+        (Action::Game(Key::Speed(2)), "3"),
+        (Action::Game(Key::Speed(3)), "4"),
+        (Action::Game(Key::NextSpeed), ""),
         (Action::Pan(0), "W UP"),
         (Action::Pan(1), "S DOWN"),
         (Action::Pan(2), "A LEFT"),
         (Action::Pan(3), "D RIGHT"),
         (Action::Turn(-1), "Q"),
         (Action::Turn(1), "E"),
-        (Action::Game(Key::Flip), "C"),
+        (Action::Game(Key::Flip), "F"),
         (Action::Status, "R"),
-        (Action::Game(Key::Tool(Tool::Bulldoze)), "X DELETE"),
+        (Action::Game(Key::Tool(Tool::Bulldoze)), "DELETE G"),
         (Action::Game(Key::Confirm), "ENTER"),
         (Action::Game(Key::Help), "F1"),
         (Action::Game(Key::People), "TAB"),
@@ -83,17 +91,18 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (Action::PixelSize, "F2"),
         (Action::Fullscreen, "F11"),
         (Action::Sounds, "F8"),
-        // The build menu's tabs by digit, as they stand left to right; with
-        // a list open a digit picks from it (the owner, 2026-11-23). No
-        // building has a key of its own: the town hall is 1 too.
-        (Action::Game(Key::Category(0)), "1"),
-        (Action::Game(Key::Category(1)), "2"),
-        (Action::Game(Key::Category(2)), "3"),
-        (Action::Game(Key::Category(3)), "4"),
-        (Action::Game(Key::Category(4)), "5"),
-        (Action::Game(Key::Category(5)), "6"),
-        (Action::Game(Key::Category(6)), "7"),
-        (Action::Game(Key::Category(7)), "8"),
+        // The build menu's tabs by the keyboard's bottom row, as they stand
+        // left to right - the key left of Z first (the owner, 2026-11-24;
+        // digits from 2026-11-23); with a list open a digit picks from it.
+        // No building has a key of its own: the town hall is 1.
+        (Action::Game(Key::Category(0)), "LESS"),
+        (Action::Game(Key::Category(1)), "Z"),
+        (Action::Game(Key::Category(2)), "X"),
+        (Action::Game(Key::Category(3)), "C"),
+        (Action::Game(Key::Category(4)), "V"),
+        (Action::Game(Key::Category(5)), "B"),
+        (Action::Game(Key::Category(6)), "N"),
+        (Action::Game(Key::Category(7)), "M"),
     ];
     list.iter()
         .map(|&(a, k)| {
@@ -114,6 +123,7 @@ pub fn shown(name: &str) -> &str {
         "SEMICOLON" => ";",
         "APOSTROPHE" => "'",
         "DELETE" => "DEL",
+        "LESS" => "<",
         _ => name,
     }
 }
