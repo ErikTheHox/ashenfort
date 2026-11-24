@@ -3805,8 +3805,12 @@ pub struct Building {
     /// carried away yet; and what a mill or bakery has been brought to work on.
     pub stored: u8,
     /// A mine's units dug toward its next batch (MINE_BATCH), not yet up
-    /// in its yard.
+    /// in its yard; and the work toward the next unit (0 to 1), which every
+    /// miner at work adds to at their own pace - the batch's ring, so it
+    /// fills steadily and holds its place overnight (the owner, 2026-11-24).
     pub dug: u8,
+    #[serde(default)]
+    pub dig: f32,
     pub input: u8,
     /// How far it is to open water, up to WATER_SEARCH: what a farm's fields
     /// and a mill's wheel depend on.

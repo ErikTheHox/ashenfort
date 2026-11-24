@@ -141,7 +141,7 @@ pub enum Key {
     People,
     /// Turns the house tool's snapping into rows on or off.
     Snap,
-    /// C: flips the building in hand side to side - or, if it looks
+    /// F: flips the building in hand side to side - or, if it looks
     /// the same flipped, turns it a quarter, one way or the other.
     Flip,
     /// The war map on or off.
@@ -150,10 +150,12 @@ pub enum Key {
     Confirm,
     /// The debug view on or off: ranges of buildings and companies on guard.
     Debug,
-    /// A build menu tab opened from the keyboard (1 to 8, as the tabs
-    /// stand); with a list open a digit picks from it instead.
+    /// A build menu tab opened from the keyboard (< Z X C V B N M, as the
+    /// tabs stand); with a list open a digit picks from it.
+    /// (`Speed(i)`: 1 to 4 while no list is open.)
     Category(usize),
-    /// F: the game a speed faster, after the fastest the slowest again.
+    /// The game a speed faster, after the fastest the slowest again (no key
+    /// of its own since 2026-11-24: the speeds are 1 to 4).
     NextSpeed,
 }
 
@@ -697,17 +699,17 @@ const HELP: [&str; 18] = [
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
-    "1-8, THEN 1-9 0              A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
-    "X                            REMOVE A BUILDING OR SITE",
+    "< Z X C V B N M, THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
+    "DEL / G                      REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
-    "C                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
+    "F                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
     "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
     "T                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
-    "SPACE  PAUSE                 F  SPEED X1 X2 X4 X8, THEN X1 AGAIN",
+    "SPACE  PAUSE                 1-4  SPEED X1 X2 X4 X8 (NO BUILD LIST OPEN)",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
     "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
 ];
@@ -1452,13 +1454,16 @@ impl Session {
             }
             keys.clear();
         }
-        // The build menu by digits (the owner, 2026-11-23): with a list open
-        // - a tab's, or the town hall's alone before there is one - a digit
-        // picks from it, 1 the top, 0 the tenth; else it opens a tab.
+        // The build menu's lists by digits (the owner, 2026-11-23): with a
+        // list open - a tab's, or the town hall's alone before there is one -
+        // a digit picks from it, 1 the top, 0 the tenth; with none, 1 to 4
+        // are the speeds (the tabs are the bottom row of letters since
+        // 2026-11-24).
         let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { self.menu.map(|c| MENU[c].1) };
         // (Not the digits of a figure being typed.)
         if let (false, Some(list), Some(&d)) = (typed_figure, list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
-            keys.retain(|k| !matches!(k, Key::Category(_)));
+            // (A digit picks from the list, not a speed.)
+            keys.retain(|k| !matches!(k, Key::Speed(_)));
             if let Some(&tool) = list.get((d as usize - '0' as usize + 9) % 10) {
                 let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
                 self.pick(tool);
@@ -1514,7 +1519,7 @@ impl Session {
                     self.picked = None;
                 }
                 Key::Category(_) => {}
-                // C flips the building in hand front to back, across the
+                // F flips the building in hand front to back, across the
                 // line along its front: mirrored side to side and given a
                 // half turn, so its door is on the other side. (For a wall
                 // or moat it flips which side faces the dead.)
@@ -2343,7 +2348,10 @@ impl Session {
                 if pose.kind.quarries().is_some() {
                     self.draw_nodes(pose.kind, target);
                 }
-                self.draw_reaches(pose.kind, (pose.x, pose.y), target);
+                // (Its own reach in gold; the others' are drawn while it is in hand.)
+                if let Some(r) = self.reach(pose.kind, (pose.x, pose.y), None) {
+                    self.draw_ring(target, (pose.x, pose.y), r, art::pal::TRIM_LIGHT);
+                }
                 self.draw_ghost(pose, problem.is_none(), target);
                 // A hunter's lodge or forager's hut: how good the spot is
                 // (the owner, 2026-11-21).
@@ -2404,10 +2412,13 @@ impl Session {
                 Tool::Build(kind) => Some(kind),
                 _ => None,
             };
-            if let Some(kind) = pointed.or(placing) {
+            // And their reach, wherever the cursor is (the owner, 2026-11-24).
+            let kin = pointed.or(placing);
+            if let Some(kind) = kin {
                 for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.line.is_none()) {
                     self.draw_ghost(&b.pose, true, target);
                 }
+                self.draw_kin(kind, None, target);
             }
             // Sites still under the trees: outlined over the canopy, so one
             // marked in the forest shows until it is cleared.
@@ -2463,8 +2474,9 @@ impl Session {
             let plans = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner));
             let placing = ghost.first().filter(|(pose, _)| matches!(pose.kind, Kind::TownHall | Kind::TownPlanner)).map(|(pose, _)| (pose.x, pose.y));
             let planning = hovered.filter(plans).or(self.pinned.filter(plans)).or(self.held.filter(plans));
-            if placing.is_some() || planning.is_some() {
-                self.draw_zones(target, placing, planning);
+            let planner_in_hand = kin.is_some_and(|k| matches!(k, Kind::TownHall | Kind::TownPlanner));
+            if placing.is_some() || planning.is_some() || planner_in_hand {
+                self.draw_zones(target, placing, planning, planner_in_hand);
             }
             if self.debug {
                 self.draw_ranges(target, hovered);
@@ -3039,18 +3051,7 @@ impl Session {
     fn draw_ranges(&self, frame: &mut Frame, hovered: Option<u16>) {
         for i in [hovered, self.pinned, self.held].into_iter().flatten() {
             let Some(b) = self.game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
-            let reach = match b.kind() {
-                Kind::Farm => Some(self.game.farm_land(b.pose.x, b.pose.y, Some(i)).1 as f32),
-                Kind::Dock => Some(DOCK_REACH),
-                Kind::Market => Some(MARKET_REACH),
-                Kind::FireBrigade => Some(BRIGADE_REACH),
-                Kind::Tower => Some(BOW_RANGE * TOWER_REACH),
-                Kind::Ballista => Some(BALLISTA_RANGE),
-                k if crate::sim::war::is_garrison(k) => Some(GUARD_REACH),
-                k if k.is_store() => Some(STORE_REACH),
-                _ => None,
-            };
-            if let Some(r) = reach {
+            if let Some(r) = self.reach(b.kind(), (b.pose.x, b.pose.y), Some(i)) {
                 self.draw_ring(frame, (b.pose.x, b.pose.y), r, [120, 220, 250]);
             }
         }
@@ -3100,34 +3101,56 @@ impl Session {
     /// `at` in gold, and the rings of the others of its kind in a paler
     /// tone, so overlaps show (the owner, 2026-11-20).
     fn draw_reaches(&self, kind: Kind, at: (f32, f32), frame: &mut Frame) {
-        let (reach, middle): (f32, fn(&crate::sim::building::Building) -> (f32, f32)) = match kind {
-            Kind::Hunter | Kind::Forager => (WOODS_REACH, |b| (b.pose.x, b.pose.y)),
-            Kind::Dock => (DOCK_REACH, |b| b.pose.pier_tip()),
-            Kind::FireBrigade => (BRIGADE_REACH, |b| (b.pose.x, b.pose.y)),
+        self.draw_kin(kind, Some(at), frame);
+        let own = self.game.buildings.iter().enumerate().find_map(|(i, b)| b.as_ref().filter(|b| b.kind() == kind && b.pose.x == at.0 && b.pose.y == at.1).map(|b| (i as u16, b)));
+        let (centre, i) = own.map_or((at, None), |(i, b)| (reach_centre(b), Some(i)));
+        if let Some(r) = self.reach(kind, at, i) {
+            self.draw_ring(frame, centre, r, art::pal::TRIM_LIGHT);
+        }
+    }
+
+    /// How far a building of `kind` at `at` reaches - the woods a lodge
+    /// works, a dock's water, a brigade's, market's or store's round, a
+    /// tower's bows, a ballista's bolts, a garrison's guard, a farm's land
+    /// (`i`: the farm itself, if it stands) - or None for a kind with no
+    /// ring (a planner's is its build area: `draw_zones`).
+    fn reach(&self, kind: Kind, at: (f32, f32), i: Option<u16>) -> Option<f32> {
+        Some(match kind {
+            Kind::Hunter | Kind::Forager => WOODS_REACH,
+            Kind::Dock => DOCK_REACH,
+            Kind::FireBrigade => BRIGADE_REACH,
             // (How far its bowmen shoot, and the ballista's bolts: the owner, 2026-11-23.)
-            Kind::Tower => (BOW_RANGE * TOWER_REACH, |b| (b.pose.x, b.pose.y)),
-            Kind::Ballista => (BALLISTA_RANGE, |b| (b.pose.x, b.pose.y)),
-            _ => return,
-        };
-        // (A dock's reach is from its pier's tip; for the one being placed,
-        // its middle.)
-        for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind) {
-            let m = middle(b);
-            if (m.0 - at.0).hypot(m.1 - at.1) > 1.0 && (b.pose.x - at.0).hypot(b.pose.y - at.1) > 1.0 {
-                self.draw_ring(frame, m, reach, [200, 170, 120]);
+            Kind::Tower => BOW_RANGE * TOWER_REACH,
+            Kind::Ballista => BALLISTA_RANGE,
+            Kind::Market => MARKET_REACH,
+            Kind::Farm => self.game.farm_land(at.0, at.1, i).1 as f32,
+            Kind::TownHall | Kind::TownPlanner => return None,
+            k if crate::sim::war::is_garrison(k) => GUARD_REACH,
+            k if k.is_store() => STORE_REACH,
+            _ => return None,
+        })
+    }
+
+    /// Every building of `kind`'s reach, sites too, in a paler tone -
+    /// but the one at `except` (the owner, 2026-11-24: always seen while
+    /// one is placed).
+    fn draw_kin(&self, kind: Kind, except: Option<(f32, f32)>, frame: &mut Frame) {
+        for (i, b) in self.game.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.kind() == kind && except.is_none_or(|at| (b.pose.x - at.0).hypot(b.pose.y - at.1) > 1.0)) else { continue };
+            if let Some(r) = self.reach(kind, (b.pose.x, b.pose.y), Some(i as u16)) {
+                self.draw_ring(frame, reach_centre(b), r, [200, 170, 120]);
             }
         }
-        let own = self.game.buildings.iter().flatten().find(|b| b.kind() == kind && b.pose.x == at.0 && b.pose.y == at.1).map_or(at, middle);
-        self.draw_ring(frame, own, reach, art::pal::TRIM_LIGHT);
     }
 
     /// Every planner's build area as a ring: the one pointed at or pinned
     /// (`planning`) and the one being placed (`placing`, at full size) in
     /// gold, the others paler - the hall's whether built or not, a town
-    /// planner's once it stands.
-    fn draw_zones(&self, frame: &mut Frame, placing: Option<(f32, f32)>, planning: Option<u16>) {
+    /// planner's once it stands, or as a site too while one is in hand
+    /// (`sites`, the owner, 2026-11-24).
+    fn draw_zones(&self, frame: &mut Frame, placing: Option<(f32, f32)>, planning: Option<u16>, sites: bool) {
         for (i, b) in self.game.buildings.iter().enumerate() {
-            let Some(b) = b.as_ref().filter(|b| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built)) else { continue };
+            let Some(b) = b.as_ref().filter(|b| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && (b.built || sites))) else { continue };
             if b.zone[0] > 0 {
                 self.draw_ring(frame, (b.pose.x, b.pose.y), b.plan_reach(), if planning == Some(i as u16) { art::pal::TRIM_LIGHT } else { [200, 170, 120] });
             }
@@ -4594,7 +4617,7 @@ impl Session {
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
             } else {
-                "CLICK TO MARK - Q/E TO TURN - C TO FLIP"
+                "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
         }
@@ -4661,6 +4684,11 @@ impl Session {
 
 /// What a building makes, for the list of where a good is made: its own
 /// output, a farm's crops and herd, a house's garden, a woodcutter's wood.
+/// Where a building's reach is from: a dock's pier tip, else its middle.
+fn reach_centre(b: &crate::sim::building::Building) -> (f32, f32) {
+    if b.kind() == Kind::Dock { b.pose.pier_tip() } else { (b.pose.x, b.pose.y) }
+}
+
 fn makes(g: &Game, b: &crate::sim::building::Building) -> Vec<Cargo> {
     // (A woodcutter's wood is its output: the logs stacked for its wagon.)
     let mut v: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().collect();
@@ -4859,6 +4887,35 @@ mod tests {
             let (rx, ry) = s.cam.to_frame(w, h, x, 256.0 + BOW_RANGE * TOWER_REACH);
             let px = world.px[ry as usize * w + rx as usize];
             assert!((0..3).all(|c| (px[c] as i32 - tone[c] as i32).abs() < 30), "the ring of the tower at {x}: {px:?}, not {tone:?}");
+        }
+    }
+
+    /// With a town planner or a tower in hand, every one's ring shows -
+    /// a planner's site too - wherever the cursor is, off the map as well
+    /// (the owner, 2026-11-24).
+    #[test]
+    fn rings_show_while_their_kind_is_in_hand() {
+        use crate::sim::building::Pose;
+        let at = |kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        let town = || {
+            let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+            game.autonomy = false;
+            game.locks_off = true;
+            game.place_built(at(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+            game.place(at(Kind::TownPlanner, 700.0, 1100.0)).expect("a planner's site");
+            game.place_built(at(Kind::Tower, 1300.0, 1024.0)).unwrap();
+            game
+        };
+        let pale = [200, 170, 120];
+        for (kind, cam, ring) in [(Kind::TownPlanner, Camera { x: 1024.0, y: 1024.0, zoom: 8 }, (700.0, 1100.0 - PLAN_REACH)), (Kind::Tower, Camera { x: 1300.0, y: 1024.0, zoom: 2 }, (1300.0, 1024.0 + BOW_RANGE * TOWER_REACH))] {
+            let mut s = Session::with_game(town(), cam);
+            s.tool = Tool::Build(kind);
+            let (w, h) = (480, 270);
+            let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+            s.frame(&Input { mx: w as i32 / 2, my: 2, world_mouse: None, ..Default::default() }, 0.0, &mut world, &mut ui);
+            let (rx, ry) = s.cam.to_frame(w, h, ring.0, ring.1);
+            let px = world.px[ry as usize * w + rx as usize];
+            assert!((0..3).all(|c| (px[c] as i32 - pale[c] as i32).abs() < 30), "{kind:?} in hand: the ring at {ring:?} is {px:?}");
         }
     }
 
