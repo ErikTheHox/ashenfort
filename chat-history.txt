@@ -3457,6 +3457,13 @@ Lets increase the amount of worker in the "Logistic center" from 4 workers to 6.
 
 Answers: mines - "All three (Recommended)"; output - "Also a bigger yard"; horse carts - "Raise to 12 (Recommended)".
 
+2026-11-24 08:20 UTC
+Test each building, try to make sure it behave as it should
+
+Answers: approach - "Audit, then fix (Recommended)"; scope - "Workplaces first (Recommended)"; keep it - "Yes, as a test (Recommended)".
+
+Answers (fixes): "Horse farm FULL sign (Recommended)", "Haulers help stalled mines (Recommended)", "Building beyond the automated planner area can be done for "Testin" but never for real run. in testing yes ofcourse, like the test can build human only buildings"; starvation - "Investigate after the fixes (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray

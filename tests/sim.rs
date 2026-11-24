@@ -649,6 +649,16 @@ fn a_mines_yard_holds_four_slots() {
     };
     assert!(waiting(&mut game, 3), "three slots full (all a yard held before): still room to dig");
     assert!(!waiting(&mut game, 4), "four: full, waiting for carriers");
+    // With no miners wanted, a slot's worth left in the yard is not full
+    // (2026-11-24: it read as full); four slots are.
+    use final_defense::sim::why::Why;
+    let why_with = |g: &mut Game, slots: u8| {
+        let b = g.buildings[mine as usize].as_mut().unwrap();
+        (b.workers, b.wanted, b.stored) = (0, 0, slots * SLOT_UNITS);
+        g.why(mine)
+    };
+    assert_eq!(why_with(&mut game, 1), Some(Why::NotWanted), "a slot left: not wanted");
+    assert_eq!(why_with(&mut game, 4), Some(Why::Full), "four: full");
 }
 
 /// A mine upgraded for gold (the owner, 2026-11-21): the gold paid, twice

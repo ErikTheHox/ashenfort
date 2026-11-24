@@ -2508,7 +2508,7 @@ fn aim(session: &mut Session, x: f32, y: f32) -> (Input, (f32, f32)) {
 /// What the player sees: the HUD, a farm's aura, a note on a house. Drives the
 /// same `Session` the window does, with a made-up mouse.
 /// Every kind with places to work at (`Kind::jobs`).
-pub const WORKPLACES: [Kind; 32] = [
+const WORKPLACES: [Kind; 32] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
     Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
@@ -2538,23 +2538,6 @@ fn audit(game: &mut Game, args: &Args) {
         let near = game.world.nodes.iter().filter(|n| n.2 == ore).map(|n| (n.0 - sx).hypot(n.1 - sy)).fold(f32::MAX, f32::min);
         let n = game.world.nodes.iter().filter(|n| n.2 == ore).count();
         println!("{name} nodes: {n}, the nearest {near:.0} px from the hall (reach {:.0})", if ore == crate::world::G_IRON { IRON_SEARCH } else { MINE_SEARCH });
-    }
-    if std::env::var("AUDIT_NODES").is_ok() {
-        let size = game.world.size;
-        for &(x, y, ore) in game.world.nodes.iter().filter(|n| n.2 != crate::world::G_ROCK) {
-            let d = (x - sx).hypot(y - sy);
-            let mut counts = [0u32; 16];
-            for dy in -12i32..=12 {
-                for dx in -12i32..=12 {
-                    let (px, py) = (x as i32 + dx, y as i32 + dy);
-                    if px >= 0 && py >= 0 && (px as usize) < size && (py as usize) < size {
-                        counts[game.world.ground[py as usize * size + px as usize] as usize] += 1;
-                    }
-                }
-            }
-            let ground: Vec<String> = counts.iter().enumerate().filter(|(_, n)| **n > 0).map(|(g, n)| format!("{g}:{n}")).collect();
-            println!("  node ore {ore} at {x:.0},{y:.0} {d:.0} px; ground round it {}", ground.join(" "));
-        }
     }
     // Water near the hall, for a clay pit (`found_clay_pit`: a shore within CLAY_SEARCH).
     {
@@ -2589,17 +2572,13 @@ fn audit(game: &mut Game, args: &Args) {
         hands: f64,
         places: f64,
         expected: f64,
-        /// A hauler's crew at the looks, and how many of them carried a load.
-        crew: u32,
-        carrying: u32,
     }
     let mut tally: BTreeMap<String, Tally> = BTreeMap::new();
     let hour = (DAY_TICKS / 24) as u64;
     let total = if args.ticks == 0 { YEAR_TICKS as u64 - DAY_TICKS as u64 } else { args.ticks };
     let start = game.clock.tick;
     let mut work_hours = 0u64;
-    // (Working hours a day, before they are counted: for the season lines.)
-    let per_day_guess = 15u64;
+    let mut season_shown = u32::MAX;
     while game.clock.tick - start < total {
         game.tick();
         if game.clock.tick % hour != 0 || game.at_rest() {
@@ -2607,7 +2586,8 @@ fn audit(game: &mut Game, args: &Args) {
         }
         work_hours += 1;
         // Each season's first working hour: how the town stands.
-        if game.clock.day() % SEASON_DAYS == 0 && work_hours.is_multiple_of(per_day_guess) {
+        if game.clock.day() % SEASON_DAYS == 0 && game.clock.day() != season_shown {
+            season_shown = game.clock.day();
             println!(
                 "day {:>3}: villagers {} homeless {} edible {} | arrived {} born {} starved {} frozen {} old {} moved away {}",
                 game.clock.day(), game.villagers(), game.homeless(), game.edible(), game.arrived, game.born, game.starved, game.frozen, game.died_old, game.moved_away
@@ -2621,23 +2601,11 @@ fn audit(game: &mut Game, args: &Args) {
             if let Why::Short(c) = why {
                 *t.short.entry(c.name().to_string()).or_default() += 1;
             }
-            // Full: with the stores full of it too, or with room in them (then
-            // the carriers have not come).
+            // Full: with the stores full of it too, or with a load the
+            // carriers may fetch (one the stores have room for, `Game::waiting`).
             if why == Why::Full {
-                // (A load the carriers may fetch: one the stores have room for, `Game::waiting`.)
-                let room = game.waiting(b).is_some();
-                if room {
-                    let idle = game.npcs.iter().filter(|n| n.site == crate::sim::building::NONE && n.carry == 0 && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Logistics)).count();
-                    *t.short.entry(format!("IDLE HAULERS THEN: {}", idle.min(5))).or_default() += 1;
-                }
-                *t.short.entry(if room { "FULL, STORES WITH ROOM" } else { "FULL, STORES FULL" }.to_string()).or_default() += 1;
-            }
-            if b.kind() == Kind::Logistics {
-                for n in game.npcs.iter().filter(|n| n.job == i) {
-                    t.crew += 1;
-                    // (On no errand at all: nothing fetched, nothing to fetch.)
-                    t.carrying += (n.site == crate::sim::building::NONE && n.carry == 0) as u32;
-                }
+                let line = if game.waiting(b).is_some() { "FULL, A LOAD TO FETCH" } else { "FULL, STORES FULL" };
+                *t.short.entry(line.to_string()).or_default() += 1;
             }
             if why == Why::Working {
                 t.hands += b.workers as f64;
@@ -2650,8 +2618,7 @@ fn audit(game: &mut Game, args: &Args) {
     }
     let per_day = work_hours as f64 / (total as f64 / DAY_TICKS as f64);
     println!("audit: {} days, {:.1} working hours a day, {} villagers", total / DAY_TICKS as u64, per_day, game.villagers());
-    println!("{:<22} {:>5} {:>6} {:>8} {:>8} {:>7} {:>9}  {}", "kind", "built", "sites", "made", "expected", "ratio", "hand-day", "share of working-hour looks (hands/places while at work) [short of]");
-    let mut rows: Vec<(String, String)> = Vec::new();
+    println!("{:<22} {:>5} {:>6} {:>8} {:>8} {:>7} {:>9}  {}", "kind", "built", "sites", "made", "expected", "ratio", "hand-day", "share of working-hour looks (hands/places while at work) [short of / full]");
     for (name, t) in &tally {
         let all: u32 = t.looks.iter().sum();
         let kind_of = |b: &&crate::sim::building::Building| b.kind().name() == name.as_str();
@@ -2664,12 +2631,8 @@ fn audit(game: &mut Game, args: &Args) {
         let shares: Vec<String> = ANSWERS.iter().zip(t.looks).filter(|(_, n)| *n > 0).map(|(a, n)| format!("{a} {:.0}%", n as f64 * 100.0 / all.max(1) as f64)).collect();
         let fill = if t.places > 0.0 { format!(" ({:.1}/{:.1})", t.hands / t.looks[0].max(1) as f64, t.places / t.looks[0].max(1) as f64) } else { String::new() };
         let short = if t.short.is_empty() { String::new() } else { format!(" {:?}", t.short) };
-        let short = if t.crew > 0 { format!("{short} haulers on no errand {:.0}% of the looks", t.carrying as f64 * 100.0 / t.crew as f64) } else { short };
         let sites = game.buildings.iter().flatten().filter(kind_of).filter(|b| !b.built).count();
-        rows.push((name.clone(), format!("{:<22} {:>5} {:>6} {:>8} {:>8.0} {:>7} {:>9}  {}{fill}{short}", name, built, sites, made, expected, ratio, per_hand, shares.join(", "))));
-    }
-    for (_, row) in rows {
-        println!("{row}");
+        println!("{:<22} {:>5} {:>6} {:>8} {:>8.0} {:>7} {:>9}  {}{fill}{short}", name, built, sites, made, expected, ratio, per_hand, shares.join(", "));
     }
     // The homes: how many at each tier, and what those not content lack.
     let mut tiers: BTreeMap<u8, u32> = BTreeMap::new();
