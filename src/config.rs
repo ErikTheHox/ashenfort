@@ -1179,6 +1179,9 @@ pub const CROWS_FROM: u32 = 5;
 pub const CROW_FLOCK: u32 = 6;
 pub const CROW_FLOCK_EVERY: u32 = 2;
 pub const CROW_FLOCK_MOST: u32 = 20;
+/// With crows about, a villager running to hide passes by nearer shelters
+/// for one under a manned tower's bows, if it is within COVER_RUN px.
+pub const COVER_RUN: f32 = 100.0;
 /// The necromancer walks behind its raid at a skeleton's pace toward the
 /// fallen lying within NECRO_SEEK, raises one within NECRO_REACH as a
 /// skeleton every NECRO_RAISE ticks, steps away from soldiers nearer than

@@ -1620,7 +1620,8 @@ way-finding, no walls; `fight` sends a blade (`Arm::Sword`, `Cavalry`, a raider 
 `ENGAGE_RANGE` by `go_to` instead of `to_place`; the company's front halts at `ENGAGE_RANGE / 2` and keeps
 its `facing` while the target is within `ENGAGE_RANGE` (2026-11-24). `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a
 bowman's aim), `quarry`/`raid_quarry` leave them out for a company with no bowmen, and a
-ballista never aims at one. `crows_in` is how many a raid brings. `raise_dead` brings each raid's
+ballista never aims at one. `take_fright`, with a flier among the dead, sorts the shelters within `COVER_RUN` whose door a manned tower
+(`manned_by_soldiers`, or a guard up on it) reaches before the rest (2026-11-24). `crows_in` is how many a raid brings. `raise_dead` brings each raid's
 skeletons, `giants_in` giants and `hounds_in` hounds. In `step_skeleton` the kind sets the swing
 and reach, the sight for prey (`HOUND_SIGHT`), the pace (`pace`), whether walls stop it
 (`blocked`: giants and hounds) and whether it sets buildings alight (not hounds). A hound whose

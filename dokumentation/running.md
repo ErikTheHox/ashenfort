@@ -519,6 +519,8 @@ size with easy raids, each plank and both buttons are found where they are drawn
 252. No building shuts its own door: 28 kinds, each layout, at 19 headings and four places against the grid of cells - the cell its door opens onto is open to walking, with a way out (`tests/audit_proofs.rs`, `no_building_shuts_its_own_door`; 39 were shut).
 253. A bakery pulled down while a baker is out with its hand cart: the baker does not stand with it, and the cart is in a store within the day (`a_gone_workshops_cart_goes_to_a_store`).
 254. Eight wood left in a barn, which keeps none, is carried to the hall's yards within a day, none lost (`wood_left_in_a_barn_is_carried_to_a_store_that_keeps_wood`).
+255. A villager with a crow 54 px off runs past a store yard 30 px away to one 76 px away under a manned tower's bows; from a skeleton, to the nearer (`from_crows_villagers_run_to_shelter_under_a_tower`).
+256. A tower pointed at: its reach ringed in gold, another tower's paler (`src/ui.rs`, unit test `a_tower_pointed_at_shows_every_towers_reach`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

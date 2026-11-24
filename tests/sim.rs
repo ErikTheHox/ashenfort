@@ -3031,6 +3031,43 @@ fn guards_man_the_towers() {
     assert!(game.arrows < 20, "with the tower's arrows");
 }
 
+/// With a crow after them, a villager runs past the nearest shelter to one
+/// under a manned tower's bows; from the dead on foot, to the nearest as
+/// ever (the owner, 2026-11-24).
+#[test]
+fn from_crows_villagers_run_to_shelter_under_a_tower() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 90.0, 0.0, 1.0)).unwrap();
+    let t = game.place_built(pose(Kind::Tower, 256.0, 200.0, 0.0, -1.0)).unwrap();
+    let covered = game.place_built(pose(Kind::StorageYard, 256.0, 280.0, 0.0, 1.0)).unwrap();
+    let open = game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    let manned = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        game.npcs.iter().any(|n| game.on_tower(n) == Some(t))
+    });
+    assert!(manned, "a guard should go up the tower");
+    for (kind, to) in [(DeadKind::Skeleton, open), (DeadKind::Crow, covered)] {
+        let i = game.npcs.iter().position(|n| n.visible() && n.job != hall && !n.bow && n.state != State::Flee).expect("a villager about");
+        let id = game.npcs[i].id;
+        // (They take fright every tenth tick: held there till then.)
+        for _ in 0..10 {
+            let mut dead = Skeleton::new(0, 310.0, 370.0, kind);
+            dead.hp = 200;
+            game.skeletons = vec![dead];
+            let n = &mut game.npcs[i];
+            if n.state != State::Flee {
+                (n.x, n.y, n.state) = (256.0, 370.0, State::Wait);
+            }
+            game.tick();
+        }
+        let n = game.npcs.iter().find(|n| n.id == id).unwrap();
+        assert_eq!((n.state, n.dest), (State::Flee, to), "from a {kind:?}: the yard by the tower is {covered}, the nearer one {open}");
+    }
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]
