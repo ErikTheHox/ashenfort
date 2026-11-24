@@ -3448,14 +3448,20 @@ Why are my current sheep farms not producing wool, they should produce by the nu
 2026-11-24 21:15 UTC
 Why is ther no one rallying to the "war stable" in my current save right now? there is horses in the stable wepons everything exist, people should rally untill no resources exist in this world calls to arm, is the purpose of this game if called the shall rally to the call now no question if any resource exist in the world to be called to arms! find out why check. the stable has horses the war stable has wepons why do they no run to arm themself? if what resources i state exist but they dont arm then fix it!
 
-2026-11-24 22:00 UTC
+2026-11-24 21:40 UTC
 Then check why the fps is low during the night in my saves
 
-2026-11-24 22:20 UTC
+2026-11-24 21:45 UTC
 gussing it has something to to with the infinite Doing: "carting of the dead"
 
-2026-11-24 22:21 UTC
+2026-11-24 21:46 UTC
 find out why this cant ever be finished
+
+2026-11-24 22:05 UTC
+can you build a version that makes my current save still work, i would like to continue testing without restarting the game pelase tell me if you do this, pull the latest and build make it compatible!
+
+2026-11-24 22:12 UTC
+try to carry it over what matter shat
 
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC

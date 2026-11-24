@@ -1172,7 +1172,10 @@ before `recruit`), each horse led then taken off `spare_horses` till the morning
 a stable called to arms has horses as soon as they can walk there (2026-11-24). A raider is recruited with the bow alone if the
 stable has no sword (`Soldier::sword`); `issue_swords` (daily, in `keep_soldiers`) hands each
 swordless raider one from their stable; without one they never charge, and `dismiss` gives back
-only what they hold. `take_stock` also lists the
+only what they hold. A raider out with an empty quiver looks for arrows on their turn every
+`QUIVER_LOOK` ticks (`fight`): to a store that has some; with none anywhere, one with a sword
+keeps their place and one without rides home, where `call_out` lets them be till the stable
+has arrows (before 2026-11-24 `call_out` turned them back the same tick, every tick). `take_stock` also lists the
 pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for
 (at an arms smith, any of its output: `npc::fetch_least`).
 A load with nowhere to go stays off the list - a full town's every house with logs from its
@@ -1787,7 +1790,13 @@ cell - to the place's (likewise), the cells' middles then drawn straight whereve
 between are open (`open_line`), the place itself last where it is open. Searched from a pocket of
 the grid no way leads out of, it is tried again from the nearest open cells round them (a pocket's
 search ends at once). While following a way, one whose place has moved `SOLDIER_REPLAN` px from
-where it leads looks for a new one every 20th tick. (Before, a flow field reaching only 64 px
+where it leads looks for a new one every 20th tick. Since 2026-11-24 a search that gives up
+as too far goes by the town hall instead (`Game::way_by_hall`: the hall's map-wide field, in to
+its door and out again to the place), and a search that finds no way at all is not made again
+for that soldier for `SOLDIER_LOST` ticks (`find_way`, `Soldier::lost`, not saved): in the
+owner's town four raiders back at their stable, their company 960 px off beyond the stable's
+field, searched 20,000 cells each every five ticks and never left - 2.7 ms of every tick.
+(Before, a flow field reaching only 64 px
 past the place: a way round by a bridge 270 px off was never found.) `step_to` lets a soldier only
 onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` - open ground,
 roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water - and, since
