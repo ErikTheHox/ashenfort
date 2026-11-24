@@ -3985,3 +3985,4 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 20:20 UTC  PR #447: Rivers no longer cut deep channels across lakes: a river leaves water already there as it was
 2026-11-24 20:21 UTC  PR #448: Reference saves: tests/saves keeps a save of each date, tests/old_saves.rs loads and runs every one
 2026-11-24 20:31 UTC  PR #450: Pin a window beside its X: it closes only by its X; a building's card held by its pin, the next opening beside it
+2026-11-24 20:40 UTC  PR #452: Stone roads in cobbles: round stones laid as a honeycomb, each strayed from its place - the same whichever way the road runs; --scenario paved
