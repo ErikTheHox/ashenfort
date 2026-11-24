@@ -336,7 +336,11 @@ fn audit() {
             if (d.x - e.0 .0).hypot(d.y - e.0 .1) > 1.0 || d.striking {
                 *e = ((d.x, d.y), tick);
             } else if tick - e.1 >= DAY_TICKS as u64 && (tick - e.1) % (DAY_TICKS as u64) < 200 {
-                log.hit(&format!("one of the dead stood still a day: {:?}", d.kind), today, || format!("dead {} at ({:.0},{:.0}) prey {:?} reached {} wait {}", d.id, d.x, d.y, d.prey, d.reached, d.wait));
+                log.hit(&format!("one of the dead stood still a day: {:?}", d.kind), today, || {
+                    // (What it is after, and what stands where it stands.)
+                    let say = |i: u16| game.buildings.get(i as usize).and_then(|b| b.as_ref()).map(|b| format!("{:?} {i} at ({:.0},{:.0}) door {:?} built {} burning {}", b.kind(), b.pose.x, b.pose.y, b.door, b.built, b.burning));
+                    format!("dead {} at ({:.0},{:.0}) prey {:?} reached {} wait {} aim {:?} stands on {:?}, {} villagers and {} soldiers within 40 px", d.id, d.x, d.y, d.prey, d.reached, d.wait, say(d.aim), game.building_at(d.x, d.y).and_then(say), game.npcs.iter().filter(|p| (p.x - d.x).hypot(p.y - d.y) < 40.0).count(), game.soldiers.iter().filter(|p| (p.x - d.x).hypot(p.y - d.y) < 40.0).count())
+                });
             }
             if d.x < 0.0 || d.y < 0.0 || d.x >= n as f32 || d.y >= n as f32 {
                 log.hit("one of the dead off the map", today, || format!("dead {} at ({},{})", d.id, d.x, d.y));

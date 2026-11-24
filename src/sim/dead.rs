@@ -441,7 +441,7 @@ impl Game {
             }
             let mut shelters: Vec<(bool, f32, u16)> = (0..self.buildings.len())
                 .filter_map(|i| {
-                    let b = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0 && b.kind().is_hub())?;
+                    let b = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0 && shelters(b.kind()))?;
                     let (dx, dy) = (b.door.0 as f32, b.door.1 as f32);
                     let d = (dx - n.x).powi(2) + (dy - n.y).powi(2);
                     let open = d > COVER_RUN * COVER_RUN || !cover.iter().any(|t| (t.0 - dx).hypot(t.1 - dy) < BOW_RANGE * TOWER_REACH);
@@ -1379,7 +1379,17 @@ impl Game {
 /// Everything burns but stone - the town hall, the armory and a stone
 /// wall's sections (since 2026-11-23) - and what lies on the ground.
 fn burns(kind: Kind) -> bool {
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard)
+    // (Nor a mass grave: a pit, with nothing standing for the dead to
+    // come up beside - `building_beside` - so one sent to burn it stood at
+    // it for good, thirteen days in the audit's valley game, 2026-11-24.)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::MassGrave)
+}
+
+/// A place to hide from the dead in: a hub, but not among the graves
+/// (2026-11-24: seven villagers "hid" in a mass grave, one of the dead two
+/// pixels off, and starved there).
+fn shelters(kind: Kind) -> bool {
+    kind.is_hub() && !matches!(kind, Kind::Graveyard | Kind::MassGrave)
 }
 
 /// The dead as they stood when the tick began, in squares of DEAD_SPREAD
