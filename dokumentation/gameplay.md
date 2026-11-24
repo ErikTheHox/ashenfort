@@ -455,7 +455,7 @@ the town may have open. In order of urgency:
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |
 | Iron ingots in store | A smithy where its tools are wanted (since 2026-11-23, the owner's; before, beside a smelter, one for every 150 people): 40-100 px from a store that takes tools and iron (the hall, a barn, a storage yard), at the one with the most places of work that use tools - at farms, foresters and mines - within 400 px, counting only those with no smithy within 400 px of them. Never within 400 px of another smithy, built or a site; and after the first only where 12 such places stand together (a smithy forges for some 400 hands, so more of them only shorten the carry) |
 | 60 people, and barley, honey or potatoes to brew | A brewery by the farms, houses and food trades |
-| 80 people | A stone mine on a stone node |
+| 60 people (80 until 2026-11-24) | A stone mine on a stone node |
 | 70 people and a mine | A horse farm with the industry |
 | 60 people (one more for every 60 more), and under 30 wool in store (since 2026-11-19) | A sheep farm on open ground outside the town |
 | 40 people | A carpenter's with the industry |
@@ -524,7 +524,7 @@ smith. A war stable's first smiths still go beside the stable.
 
 **Stone roads** (since 2026-11-22, the owner's): the town plan's ROADS slider sets how much stone
 a day (0 to 50, 10 to start with; 5 until 2026-11-23) goes to paving. With no site to build and no load to carry, a
-free hand paves before any other odd job: at a store with stone it takes a load (up to 5, no more
+free hand paves before any other odd job - and up to two free hands, one more for every 50 people, pave before any errand at all, building and carrying included, while the day's road stone lasts (since 2026-11-24: before, a growing town always had a site or a load for every free hand, and nothing was paved after the first days); stone carried back unlaid counts again for the next paver; and beside each pixel laid, any packed pixel with stone on two sides is laid too, so a road goes down whole, not in strands with dirt between: at a store with stone it takes a load (up to 5, no more
 than is left of the day's road stone) and walks to the busiest worn path in reach - the nearest
 pixel worn to 200 of 255 (240 until 2026-11-23, when the owner saw few stone roads by day 8) - then follows the road from there as far as it
 is worn to packed road, a stone for every 10 pixels (4 until 2026-11-23), laid in gray cobbles; lightly walked paths are not paved (the

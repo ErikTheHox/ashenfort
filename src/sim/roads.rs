@@ -22,6 +22,27 @@ impl Game {
         self.pave_left() > 0 && self.stone > 0 && self.clock.tick >= self.pave_miss + PAVE_RETRY
     }
 
+    /// Off to pave, if the day's road stone is not all spent: a load taken
+    /// here, at a store with stone, or else off to the nearest such store.
+    /// False if neither.
+    pub(super) fn go_pave(&mut self, n: &mut Npc, at_store: bool, from: (f32, f32)) -> bool {
+        if !self.paving_wanted() {
+            return false;
+        }
+        if self.start_paving(n, at_store) {
+            return true;
+        }
+        if let Some(store) = self.stone_store(from)
+            && store != n.at
+            && self.route_hub(n, store)
+        {
+            n.state = State::ToStore;
+            n.reason = super::explain::Reason::Pave;
+            return true;
+        }
+        false
+    }
+
     /// The nearest built store holding stone.
     pub(super) fn stone_store(&self, from: (f32, f32)) -> Option<u16> {
         let d = |b: &super::building::Building| (b.pose.x - from.0).powi(2) + (b.pose.y - from.1).powi(2);
@@ -104,10 +125,13 @@ impl Game {
 
     /// One tick of paving: a pixel every PAVE_TICKS, a stone used up every
     /// PAVE_PX pixels, on along the road until the stone is gone or the
-    /// day is over. Stone left over goes back to a store.
+    /// day is over. Stone left over goes back to a store - and back to the
+    /// day's road stone, for the next paver (the owner, 2026-11-24: carried
+    /// back, it still counted as spent, and a day's ten stone laid twenty
+    /// pixels).
     pub(super) fn pave(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         if phase != Phase::Day || n.carry == 0 || n.cargo != Cargo::Stone {
-            return self.rethink(n, phase, day);
+            return self.stop_paving(n, phase, day);
         }
         if !self.drift(n, 0.8) {
             return;
@@ -118,16 +142,26 @@ impl Game {
         }
         let (x, y) = (n.tx as i32, n.ty as i32);
         if self.pave_ok(x, y, PAVE_EDGE) {
-            let i = self.world.idx(x as usize, y as usize);
-            self.world.ground[i] = G_PAVED;
-            self.world.touch(x as usize, y as usize);
-            n.reaped += 1;
-            if n.reaped >= PAVE_PX {
-                n.reaped = 0;
-                n.carry -= 1;
-                if n.carry == 0 {
-                    return self.rethink(n, phase, day);
+            // The pixel, and beside it any packed one with stone on two
+            // sides or more: a road laid whole, not in strands with dirt
+            // between (the owner, 2026-11-24).
+            let mut lay = vec![(x, y)];
+            self.lay_stone(x, y);
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let (px, py) = (x + dx, y + dy);
+                if self.pave_ok(px, py, PAVE_EDGE) && self.paved_beside(px, py) >= 2 {
+                    self.lay_stone(px, py);
+                    lay.push((px, py));
                 }
+            }
+            n.reaped += lay.len() as u32;
+            while n.reaped >= PAVE_PX && n.carry > 0 {
+                n.reaped -= PAVE_PX;
+                n.carry -= 1;
+            }
+            if n.carry == 0 {
+                n.reaped = 0;
+                return self.rethink(n, phase, day);
             }
         }
         match self.pave_next(x, y) {
@@ -135,8 +169,30 @@ impl Game {
                 (n.tx, n.ty) = spot;
                 n.timer = PAVE_TICKS;
             }
-            None => self.rethink(n, phase, day),
+            None => self.stop_paving(n, phase, day),
         }
+    }
+
+    /// A pixel of stone road laid.
+    fn lay_stone(&mut self, x: i32, y: i32) {
+        let i = self.world.idx(x as usize, y as usize);
+        self.world.ground[i] = G_PAVED;
+        self.world.touch(x as usize, y as usize);
+    }
+
+    /// How many of a pixel's four neighbours are stone road.
+    fn paved_beside(&self, x: i32, y: i32) -> usize {
+        let w = &self.world;
+        [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().filter(|&&(dx, dy)| w.inside(x + dx, y + dy) && w.ground[w.idx((x + dx) as usize, (y + dy) as usize)] == G_PAVED).count()
+    }
+
+    /// Done paving: the stone still in hand counts no longer as the day's
+    /// road stone spent.
+    fn stop_paving(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if n.cargo == Cargo::Stone {
+            self.paved_today = self.paved_today.saturating_sub(n.carry as u32);
+        }
+        self.rethink(n, phase, day)
     }
 
     /// A free hand at a store with stone, while today's road stone is not

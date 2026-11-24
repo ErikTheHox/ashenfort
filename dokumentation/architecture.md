@@ -1021,6 +1021,11 @@ takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling)
 `State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
 chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to
 PAVE_EDGE (packed road), so lightly walked paths stay unpaved. A look that finds nothing is not made again for PAVE_RETRY ticks (`pave_miss`).
+`decide` sends a free hand to `go_pave` before `claim_errand` while `Game::pavers` (counted with
+the periodic stock-take) is under ROAD_PAVERS + pop / PEOPLE_PER_PAVER; `stop_paving` gives the
+stone still in hand back to the day's `paved_today`; `pave` lays, beside each pixel, the packed
+neighbours with two paved sides (`paved_beside`). `tests/roads.rs`: seed 2's town has a stone mine
+and 300 px of stone road by midsummer (it had none).
 
 ## Horses
 
