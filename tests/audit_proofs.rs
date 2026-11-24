@@ -72,10 +72,13 @@ fn the_dead_find_their_way_round_a_pond() {
     let mut s = Skeleton::new(1, 200.0, 240.0, DeadKind::Skeleton);
     s.reached = true;
     game.skeletons.push(s);
+    // (Alight at some time in the two days: once it is burnt down its
+    // place may be another building's.)
+    let mut burnt = false;
     for _ in 0..2 * DAY_TICKS {
         game.tick();
+        burnt |= game.buildings[house as usize].as_ref().is_none_or(|b| b.burning > 0);
     }
-    let burnt = game.buildings[house as usize].as_ref().is_none_or(|b| b.burning > 0);
     let at = game.skeletons.first().map(|d| (d.x, d.y));
     assert!(burnt, "two days on the house 60 px beyond the pond stands untouched; the skeleton at {at:?}");
 }

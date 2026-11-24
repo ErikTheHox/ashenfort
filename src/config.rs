@@ -1167,6 +1167,11 @@ pub const GIANTS_FROM: u32 = 4;
 pub const HOUND_SPEED: f32 = 1.6;
 pub const HOUND_SIGHT: f32 = 120.0;
 pub const HOUND_BITE: u16 = 40;
+/// A hound in the town with nobody in sight goes on to another building
+/// every HOUND_ROAM ticks, one within HOUND_ROAM_REACH of it (it sets
+/// nothing alight, and stood at the first it came to for good).
+pub const HOUND_ROAM: u64 = 600;
+pub const HOUND_ROAM_REACH: f32 = 400.0;
 pub const HOUND_HP: u8 = 1;
 pub const HOUND_PROWL: u64 = 300;
 pub const HOUNDS_FROM: u32 = 2;

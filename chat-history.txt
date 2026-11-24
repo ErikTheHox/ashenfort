@@ -3539,6 +3539,9 @@ the connection where lost
 2026-11-24
 continue if you have things left to look at
 
+2026-11-24
+continue with everything in the list
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -3959,4 +3962,5 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 18:12 UTC  PR #440: The steady cost of a frame: the land's heights a row at a time, the light from tables, the interface's pieces kept - a frame zoomed out 18 ms to 9
 2026-11-24 19:12 UTC  PR #441: A kind of site that found nowhere is left alone a while (Game::seek); a save's flow fields and chunks written as blocks - the autosave 61 ms of a frame to 16; saves from before refused
 2026-11-24 19:25 UTC  PR #442: Chat history: pull latest and build
+2026-11-24 19:45 UTC  PR #443: A hound in the town roams; the dead are not held by a crate on an open cell
 2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out
