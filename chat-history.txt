@@ -3489,6 +3489,11 @@ Fix the rivers that are rendered in the lakes, lakes should not have deep rivers
 2026-11-24 17:50 UTC
 When the x destruction tool is active show a destroy icon when hovering a building, i have missed it several times now
 
+2026-11-24 18:30 UTC
+When a building burns and there is a firebrigade, that building will lose a horse with cart, that will be stored in it a "fire wagon". up to 15 people will run to the fire with the cart one takes the cart(first arrival) all can run to closes fire brigade, close people promoted above people far away. And yes during the night any one is selectable. during the day when working the 15 closest to the closest building can be jsut auto selected just do a fast response, firewagon is considered infinite water resource. 1 cart per firebrigade. plan how to solve
+
+Answers: wagon and horse - "Like a mine's cart (Recommended)"; crew - "All throw water (Recommended)"; reach - "Within the brigade's reach (Recommended)".
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
