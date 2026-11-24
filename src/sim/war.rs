@@ -281,6 +281,10 @@ pub struct Soldier {
     pub work: Option<Work>,
     pub timer: u16,
     pub wood: u8,
+    /// Till this tick no new way round is looked for (`go_to`): the last
+    /// search found none.
+    #[serde(skip)]
+    pub lost: u64,
     /// The day they were born and the day they will die, kept for when
     /// they are dismissed and live as villagers again.
     pub born: i32,
@@ -320,6 +324,7 @@ impl Soldier {
             work: None,
             timer: 0,
             wood: 0,
+            lost: 0,
             born: 0,
             dies: i32::MAX,
         }
@@ -1728,7 +1733,8 @@ impl Game {
     /// A raider with an empty quiver rides back alone for more: to their
     /// camp's kitchen tent or their own stable if either has arrows, else
     /// the nearest store that does; with none anywhere, home to the stable
-    /// to wait for some (`call_out` keeps them in till they have arrows).
+    /// to wait for some (`call_out` keeps them in till they have arrows;
+    /// `fight` sends only those with no sword either).
     fn ride_for_arrows(&mut self, s: &mut Soldier) {
         let Some(store) = self.quiver_store(s) else {
             let g = s.garrison;
@@ -1967,7 +1973,9 @@ impl Game {
                     let s = &mut self.soldiers[i];
                     (s.x, s.y, s.duty, s.path, s.next) = (door.0, door.1, Duty::Line, path, 0);
                 }
-                Duty::ToGarrison if !recruit => {
+                // (But a raider with neither arrows nor a sword, riding
+                // home to wait for some: `fight`.)
+                Duty::ToGarrison if !recruit && !(self.soldiers[i].arm == Arm::Raider && self.soldiers[i].arrows == 0 && !self.soldiers[i].sword) => {
                     let s = &mut self.soldiers[i];
                     (s.duty, s.next) = (Duty::Line, 0);
                     s.path.clear();
@@ -2244,9 +2252,17 @@ impl Game {
             return self.route_soldier(s, g);
         };
         // A raider with an empty quiver rides back alone for more - unless
-        // their company is cornered and in with the sword.
-        if s.arm == Arm::Raider && s.arrows == 0 && !(s.sword && self.companies[k].charging) {
-            return self.ride_for_arrows(s);
+        // their company is cornered and in with the sword. With no arrows
+        // anywhere, one with a sword keeps their place in the line; one
+        // without rides home to wait (`call_out` lets them go). They look
+        // for arrows on their turn, every QUIVER_LOOK ticks: until
+        // 2026-11-24 each rode for home every tick and was called back
+        // into line the same tick - a way worked out for every raider at
+        // every tick, 2.7 ms of each for the owner's thirty.
+        if s.arm == Arm::Raider && s.arrows == 0 && !(s.sword && self.companies[k].charging) && (self.clock.tick + s.id as u64).is_multiple_of(QUIVER_LOOK) {
+            if self.quiver_store(s).is_some() || !s.sword {
+                return self.ride_for_arrows(s);
+            }
         }
         // Any other bowman with an empty quiver, of a company with no camp
         // (whose kitchen tent alone refills them), not up on a wall, goes
@@ -2375,7 +2391,7 @@ impl Game {
         if d > 2.0 && s.path.get(s.next).is_some() {
             let end = s.path[s.path.len() - 1];
             if (end.0 - at.0).hypot(end.1 - at.1) > SOLDIER_REPLAN && (self.clock.tick + s.id as u64).is_multiple_of(20) {
-                self.detour(s, at);
+                self.find_way(s, at);
             }
             walk(s, s.speed());
             return;
@@ -2385,7 +2401,19 @@ impl Game {
         // (Sliding along what is in the way gets them no nearer.)
         let stuck = d - (at.0 - s.x).hypot(at.1 - s.y) < s.speed() * 0.3;
         if d > 1.5 && stuck && (self.clock.tick + s.id as u64).is_multiple_of(5) {
-            self.detour(s, at);
+            self.find_way(s, at);
+        }
+    }
+
+    /// A way round for a soldier to `to` (`detour`) - unless the last search
+    /// found none and SOLDIER_LOST ticks have not gone by since: a search
+    /// that finds no way looks at every cell it may (20,000), and a
+    /// soldier asked again every five ticks. (The owner's town, 2026-11-24:
+    /// four raiders at their stable, their company 960 px off, were 2.7 ms
+    /// of every tick.)
+    fn find_way(&self, s: &mut Soldier, to: (f32, f32)) {
+        if self.clock.tick >= s.lost && !self.detour(s, to) {
+            s.lost = self.clock.tick + SOLDIER_LOST;
         }
     }
 
@@ -2397,8 +2425,12 @@ impl Game {
     /// the nearest open cell, standing in a garden or between two houses -
     /// to `to`'s (the nearest open one to it, a spot built over), drawn
     /// straight wherever the ground between is open, `to` itself at the end
-    /// where it is. No way, and they keep to the straight step.
-    fn detour(&self, s: &mut Soldier, to: (f32, f32)) {
+    /// where it is. Further than the search looks (`Search::TooFar`), the
+    /// way goes by the town hall, whose field covers the whole map
+    /// (`Game::way_by_hall`: a company posted far from its garrison had
+    /// those who went home for arrows standing there for good). No way
+    /// (false), and they keep to the straight step.
+    fn detour(&self, s: &mut Soldier, to: (f32, f32)) -> bool {
         let (c, n) = (CELL as f32, self.nav.n as i32);
         s.path.clear();
         s.next = 0;
@@ -2412,7 +2444,7 @@ impl Game {
                 ring.filter(|&(dx, dy)| self.nav.cost_at(x + dx, y + dy) > 0).min_by_key(|&(dx, dy)| dx * dx + dy * dy).map(|(dx, dy)| (x + dx, y + dy))
             })
         };
-        let (Some(here), Some(goal)) = (open_near(cell((s.x, s.y))), open_near(cell(to))) else { return };
+        let (Some(here), Some(goal)) = (open_near(cell((s.x, s.y))), open_near(cell(to))) else { return false };
         // From where they stand; failing that - in a pocket of the grid no
         // way leads out of - from the nearest open cells round them (a
         // pocket's search ends at once, having nowhere to look).
@@ -2432,12 +2464,21 @@ impl Game {
                     from = Some(f);
                     break;
                 }
-                // (Out of reach, not shut in: no use looking again.)
-                Search::TooFar => return,
+                // (Out of the search's reach, not shut in: no use looking
+                // again from beside here - by the hall.)
+                Search::TooFar => {
+                    let mut path = std::mem::take(&mut s.path);
+                    let found = self.way_by_hall((s.x, s.y), to, s.id, STRAY, &mut path);
+                    if !found {
+                        path.clear();
+                    }
+                    s.path = path;
+                    return found;
+                }
                 Search::Nowhere => {}
             }
         }
-        let Some(from) = from else { return };
+        let Some(from) = from else { return false };
         let middle = |(x, y): (i32, i32)| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0);
         let mut way: Vec<(f32, f32)> = std::iter::once(middle(from)).chain(cells.iter().map(|&p| middle(p))).collect();
         if self.open_to_soldiers(to.0, to.1) {
@@ -2456,6 +2497,7 @@ impl Game {
             at = way[j];
             i = j + 1;
         }
+        true
     }
 
     /// Is the straight way from `a` to `b` open to soldiers, pixel by

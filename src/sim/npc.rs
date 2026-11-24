@@ -4045,16 +4045,16 @@ impl Game {
         {
             return true;
         }
-        self.way_by_hall(from, gate, seed, out)
+        self.way_by_hall(from, gate, seed, CART_STRAY, out)
     }
 
-    /// A way for a cart from `from` to `to` by the town hall's field over
+    /// A way from `from` to `to` by the town hall's field over
     /// the whole map (`Game::far`): in to the hall's door, and out again.
-    fn way_by_hall(&self, from: (f32, f32), to: (f32, f32), seed: u32, out: &mut Vec<(f32, f32)>) -> bool {
+    pub(super) fn way_by_hall(&self, from: (f32, f32), to: (f32, f32), seed: u32, stray: f32, out: &mut Vec<(f32, f32)>) -> bool {
         let hall = self.hall.and_then(|h| self.buildings.get(h as usize)).and_then(|b| b.as_ref()).map(|b| b.door_px());
         let (Some(far), Some(hall)) = (self.far.as_ref(), hall) else { return false };
         let mut on = Vec::new();
-        let ok = self.nav.route(far, from, hall, false, seed, CART_STRAY, out) && self.nav.route(far, to, to, true, seed, CART_STRAY, &mut on);
+        let ok = self.nav.route(far, from, hall, false, seed, stray, out) && self.nav.route(far, to, to, true, seed, stray, &mut on);
         out.extend(on);
         ok
     }
@@ -4092,7 +4092,7 @@ impl Game {
                 n.path.extend(there);
                 ok
             }
-            || self.way_by_hall((n.x, n.y), body, seed, &mut n.path);
+            || self.way_by_hall((n.x, n.y), body, seed, CART_STRAY, &mut n.path);
         if ok {
             (n.state, n.at, n.next) = (State::Cart, NONE, 0);
             self.carting += 1;
