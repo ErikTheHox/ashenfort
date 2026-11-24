@@ -3935,3 +3935,4 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 14:15 UTC  PR #434: Doors stay open: no door on a fence, loose things taken up from door cells
 2026-11-24 14:21 UTC  PR #435: The hungry leave hiding at any hour
 2026-11-24 14:35 UTC  PR #436: A guest walks to the inn's door before taking a bed
+2026-11-24 14:54 UTC  PR #437: A site's tree that cannot be walked to is given up; no bridge into the water

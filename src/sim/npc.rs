@@ -4564,8 +4564,18 @@ impl Game {
             if self.open_px(nx, ny) || self.building_at(nx, ny) == Some(site) {
                 (n.x, n.y) = (nx, ny);
             } else {
-                // Something else in the way: the site waits for another day.
-                return self.rethink(n, phase, day);
+                // Something else in the way - water, another building's
+                // ground: the tree is left (it goes when the building is
+                // finished, `clear_canopy`) and the building is got on
+                // with. (Till 2026-11-24 the site "waited for another
+                // day": what is in the way today is in the way tomorrow,
+                // and a bridge's four builders walked to it and back to
+                // the hall, 800 px each way, for as long as the game ran.)
+                if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
+                    b.trees = false;
+                }
+                (n.state, n.timer) = (State::Build, 0);
+                return;
             }
             return;
         }

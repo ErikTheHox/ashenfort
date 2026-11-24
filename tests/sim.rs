@@ -10810,3 +10810,38 @@ fn a_guest_walks_to_the_inns_door_to_bed() {
     assert!(seated > 5.0, "they had sat away from the door: {seated:.1} px");
     assert!(far <= BED_DOOR, "each went in at the door: the furthest was {far:.1} px from it");
 }
+
+/// A site whose tree its builders cannot walk to is built all the same
+/// (the audit, 2026-11-24: a second bridge marked out beside a first; its
+/// builders set off for a tree at its far end, were stopped where the
+/// first bridge claims the ground, and walked back to the hall - four of
+/// them, 800 px each way, every day for as long as the game ran).
+#[test]
+fn a_site_whose_tree_cannot_be_walked_to_is_built() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 240..258 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    // A tree at the far end of where the second bridge will lie.
+    world.plant(276.0, 311.0, 3.0);
+    let mut game = Game::with_world(world, 2);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [200.0, 230.0, 350.0, 380.0] {
+        game.place_built(pose(Kind::House, 170.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    // A bridge, and a second marked out half over it, its door on the hall's bank.
+    game.place_built(pose(Kind::Bridge, 249.0, 300.5, -1.0, 0.0)).unwrap();
+    let second = game.place(pose(Kind::Bridge, 249.0, 302.5, -1.0, 0.0)).unwrap();
+    let site = game.buildings[second as usize].as_ref().unwrap();
+    assert!(site.trees && site.door.0 < 240, "a tree on the site, the door on the near bank: {:?}", site.door);
+    run(&mut game, 8 * DAY_TICKS);
+    let b = game.buildings[second as usize].as_ref().unwrap();
+    assert!(b.built, "the second bridge is built: {} of {} after eight days", b.progress, Kind::Bridge.build_work());
+}

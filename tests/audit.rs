@@ -63,6 +63,7 @@ fn audit() {
     // Each villager as last seen, to say who it was that starved.
     let mut was: HashMap<u32, (u8, bool, State, f32, f32, u32, u16, u16)> = HashMap::new();
     let mut starved = 0;
+    let mut mapped = false;
     // (id) -> (pos, tick since when it has stood there, state)
     let mut stood: HashMap<u32, ((f32, f32), u64)> = HashMap::new();
     let mut sk_stood: HashMap<u32, ((f32, f32), u64)> = HashMap::new();
@@ -262,6 +263,18 @@ fn audit() {
                 let e = site_seen.entry(i).or_insert((b.serial, today, b.progress));
                 if e.0 != b.serial {
                     *e = (b.serial, today, b.progress);
+                }
+                // (At noon, why: what it waits for, and whether its door can be walked to.)
+                if today >= e.1 + 6 && tick % DAY_TICKS as u64 / 200 == DAY_TICKS as u64 / 400 {
+                    let reach = game.far.as_ref().is_some_and(|f| f.reaches(b.door.0 as f32, b.door.1 as f32));
+                    if k == Kind::Bridge && std::env::var("MAP").is_ok() && !mapped {
+                        mapped = true;
+                        for y in (b.pose.y as i32 - 44)..(b.pose.y as i32 + 44) {
+                            let row: String = ((b.pose.x as i32 - 50)..(b.pose.x as i32 + 50)).map(|x| { let j = w.idx(x as usize, y as usize); if (x, y) == (b.door.0 as i32, b.door.1 as i32) { 'D' } else if w.canopy[j] != 0 { 'T' } else if w.cover[j] >= C_BUILDING { 'S' } else if is_water(w.ground[j]) { '~' } else if w.ground[j] == G_DITCH { 'd' } else { '.' } }).collect();
+                            eprintln!("MAP {y:>4} {row}");
+                        }
+                    }
+                    log.hit(&format!("old site at noon: {k:?} {:?}, door within the hall's reach {reach}", game.why(i)), today, || format!("{k:?} {i} at ({:.0},{:.0}) facing ({:.2},{:.2}) span {} door {:?} cost {} progress {} wood {} of {}", b.pose.x, b.pose.y, b.pose.dx, b.pose.dy, b.pose.span, b.door, game.nav.cost_at(b.door.0 as i32 / CELL as i32, b.door.1 as i32 / CELL as i32), b.progress, b.goods[Cargo::Wood as usize], k.wood_cost()) + &format!(" trees {} on it {:?}", b.trees, game.npcs.iter().filter(|p| p.site == i).map(|p| format!("{:?} at ({:.0},{:.0}) to ({:.0},{:.0})", p.state, p.x, p.y, p.tx, p.ty)).collect::<Vec<_>>()));
                 }
                 if today >= e.1 + 6 && today != day {
                     log.hit(&format!("site 6+ days old: {k:?}"), today, || format!("{k:?} {i} at ({:.0},{:.0}) progress {} of {} builders {} wood {} stone {} why {:?}", b.pose.x, b.pose.y, b.progress, k.build_work(), b.builders, b.goods[Cargo::Wood as usize], b.goods[Cargo::Stone as usize], game.why(i)));
