@@ -524,6 +524,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 257. One kept 600 px from home through every evening of five days, the pantry full: they eat when they come home, and are never more than a day without (`one_home_late_still_has_supper`; before, they starved).
 258. With every store empty and a market 500 px from the houses kept stocked, nobody starves in a week (`with_the_stores_empty_people_eat_at_a_market_however_far`; before, they went 3 days without and starved).
 259. Of 70 guests five days in the town some stay, and none of those starves of the visit (`a_guest_who_stays_does_not_starve_of_the_visit`; before, 16 of 22 did, beside 5,000 food).
+260. No neighbour shuts a door: a house or a town house every 12 px round a stone mine, a fire brigade and a farm, at five headings - 120 ticks on both doors' cells are open to walking (`tests/audit_proofs.rs`, `no_neighbour_shuts_a_door`; before, 16 of 2,975 pairs were shut, a house's door on the mine's horse pen). And test 8's neighbour, `a_pasture_is_never_fenced_round_a_house`, now asks that the house's door is walked to from the hall: the fence used to stand on its cell.
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

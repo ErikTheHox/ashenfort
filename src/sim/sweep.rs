@@ -245,7 +245,10 @@ impl Sweep {
             while s < r {
                 let (x, y) = ((cx + dx * s) as i32, (cy + dy * s) as i32);
                 if world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] >= C_PORCH && !own.contains(x as f32 + 0.5, y as f32 + 0.5, 2.0) {
-                    r = (s - 3.0).max(radius * 0.5);
+                    // (A lane's width short of it: three pixels off, the
+                    // fence stood on the cell the house's door opens onto -
+                    // 2026-11-24.)
+                    r = (s - FENCE_BERTH).max(radius * 0.5);
                     break;
                 }
                 s += 1.0;

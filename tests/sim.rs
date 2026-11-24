@@ -892,9 +892,18 @@ fn a_pasture_is_never_fenced_round_a_house() {
     let sweep = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
     assert!(sweep.crop >= CATTLE && sweep.fenced, "a fenced pasture");
     let h = game.buildings[house as usize].as_ref().unwrap();
-    // Along the way from the barn to the house the fence comes first.
-    let crossed = (0..100).map(|k| k as f32 / 100.0).map(|t| (350.0 + (h.pose.x - 350.0) * t, 256.0 + (h.pose.y - 256.0) * t)).any(|(x, y)| (-1..=1).any(|d| game.world.cover[game.world.idx((x as i32 + d) as usize, y as usize)] == C_FENCE));
-    assert!(crossed, "the fence runs between the barn and the house");
+    // Past the house, on from the barn, there is no fence: the ring ends
+    // before it (since 2026-11-24 a lane short of it - at three pixels the
+    // fence stood on the cell the house's door opens onto, and nobody could
+    // walk in; here the barn's own wall closes the pasture on that side).
+    let beyond = (100..220).map(|k| k as f32 / 100.0).map(|t| (350.0 + (h.pose.x - 350.0) * t, 256.0 + (h.pose.y - 256.0) * t)).any(|(x, y)| (-1..=1).any(|d| game.world.cover[game.world.idx((x as i32 + d) as usize, y as usize)] == C_FENCE));
+    assert!(!beyond, "no fence on the far side of the house");
+    // And its door is walked to from the hall.
+    let nav = final_defense::sim::nav::Nav::new(&game.world);
+    let cell = |d: (u16, u16)| (d.0 as i32 / CELL as i32, d.1 as i32 / CELL as i32);
+    let hall = game.buildings.iter().flatten().find(|b| b.kind() == Kind::TownHall).unwrap().door;
+    let mut way = Vec::new();
+    assert!(nav.search(cell(hall), cell(h.door), 50_000, &mut way) == final_defense::sim::nav::Search::Found, "the house's door is open to the town, no fence before it");
 }
 
 /// On poor grazing land a farm chooses by itself to keep animals: the farmers
