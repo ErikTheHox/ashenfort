@@ -58,7 +58,7 @@ fn audit() {
         game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).expect("hall");
     }
     let mut log = Log { seen: BTreeMap::new() };
-    let mut last: HashMap<u32, (f32, f32)> = HashMap::new();
+    let mut last: HashMap<u32, (f32, f32, State)> = HashMap::new();
     let mut slast: HashMap<u32, (f32, f32)> = HashMap::new();
     // Each villager as last seen, to say who it was that starved.
     let mut was: HashMap<u32, (u8, bool, State, f32, f32, u32, u16, u16)> = HashMap::new();
@@ -101,15 +101,19 @@ fn audit() {
                 log.hit("npc off the map or NaN", today, || format!("npc {} at ({}, {}) state {:?}", p.id, p.x, p.y, p.state));
                 continue;
             }
-            if let Some(&(lx, ly)) = last.get(&p.id) {
+            if let Some(&(lx, ly, was_doing)) = last.get(&p.id) {
                 let d = (p.x - lx).hypot(p.y - ly);
                 let lim = 6.0 * p.lod.max(1) as f32;
                 if d > lim {
-                    let key = format!("npc jump >{lim:.0}px: {:?}", p.state);
-                    log.hit(&key, today, || format!("npc {} {:.1}px ({:.0},{:.0})->({:.0},{:.0}) lod {} cart {} job {:?}", p.id, d, lx, ly, p.x, p.y, p.lod, p.cart, game.buildings.get(p.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind())));
+                    let key = format!("npc jump >{lim:.0}px: {was_doing:?} -> {:?}", p.state);
+                    log.hit(&key, today, || {
+                        // (Onto whose door, if a door it is.)
+                        let door = game.buildings.iter().enumerate().filter_map(|(j, b)| b.as_ref().map(|b| (j, b))).find(|(_, b)| (b.door.0 as f32 - p.x).hypot(b.door.1 as f32 - p.y) < 3.0).map(|(j, b)| format!("{:?} {j} at ({:.0},{:.0}) facing ({:.2},{:.2}) built {}", b.kind(), b.pose.x, b.pose.y, b.pose.dx, b.pose.dy, b.built));
+                        format!("npc {} {:.1}px ({:.0},{:.0})->({:.0},{:.0}), {was_doing:?} the tick before, lod {} cart {} job {:?} at {:?} onto the door of {door:?}", p.id, d, lx, ly, p.x, p.y, p.lod, p.cart, game.buildings.get(p.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind()), game.buildings.get(p.at as usize).and_then(|b| b.as_ref()).map(|b| b.kind()))
+                    });
                 }
             }
-            last.insert(p.id, (p.x, p.y));
+            last.insert(p.id, (p.x, p.y, p.state));
         }
         for s in &game.soldiers {
             if let Some(&(lx, ly)) = slast.get(&s.id) {

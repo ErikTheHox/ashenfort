@@ -1489,7 +1489,7 @@ where the dead come (their next raid's side) - the other side of the map: three
   and not handed over goes with it, and what was not brought stays the town's (the yard sends it
   home). When the trader leaves, its yard stays until the haulers have emptied it.
 - **Travellers** walk in by the old roads by day outside winter, two or three together, rest a night at the tavern (the town
-  hall if there is none) - in one of its 20 beds, at 2 coin a night, while there are beds free - buy provisions at the market if a stall is minded and the village has
+  hall if there is none) - in one of its 20 beds, at 2 coin a night, while there are beds free; one sitting at a table walks to the door to go in (since 2026-11-24: before, they were gone from the table as night fell and stood at the door in the morning) - buy provisions at the market if a stall is minded and the village has
   food to spare, and walk on. Some stay for good: 3% in a hungry village, 10% in a fed one, 20%
   in a fed one with a tavern.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.

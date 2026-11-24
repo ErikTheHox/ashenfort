@@ -10769,3 +10769,44 @@ fn a_guest_who_stays_does_not_starve_of_the_visit() {
     assert!(game.stayed > 0, "some of the 70 stay");
     assert_eq!(game.starved, 0, "none of the {} who stayed starved of their days as guests", game.stayed);
 }
+
+/// A traveller at an inn's table walks to its door before taking a bed
+/// for the night (the audit, 2026-11-24: they were gone from the table as
+/// night fell and stood at the door in the morning, 60 to 80 jumps a game).
+#[test]
+fn a_guest_walks_to_the_inns_door_to_bed() {
+    let mut game = Game::with_world(World::blank(1024), 34);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
+    let inn = game.place_built(pose(Kind::Alehouse, 300.0, 512.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 2_000);
+    game.add_settlers(12);
+    run(&mut game, 10);
+    let day = game.clock.day();
+    for n in game.npcs.iter_mut().skip(4) {
+        (n.guest, n.leave_day) = (true, day + 3);
+    }
+    let door = game.buildings[inn as usize].as_ref().unwrap().door_px();
+    // (Each guest's place the tick before; the furthest from the door a bed was taken at, and risen from.)
+    let mut before: std::collections::HashMap<u32, (f32, f32, State)> = std::collections::HashMap::new();
+    let (mut beds, mut far, mut seated) = (0, 0.0f32, 0.0f32);
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        for n in game.npcs.iter().filter(|n| n.guest && n.at == inn) {
+            if let Some(&(x, y, was)) = before.get(&n.id) {
+                if n.state == State::Home && was != State::Home {
+                    beds += 1;
+                    far = far.max((x - door.0).hypot(y - door.1));
+                }
+                if n.state == State::Loiter {
+                    seated = seated.max((n.x - door.0).hypot(n.y - door.1));
+                }
+            }
+        }
+        before = game.npcs.iter().map(|n| (n.id, (n.x, n.y, n.state))).collect();
+    }
+    assert!(beds >= 2, "guests took beds at the inn: {beds}");
+    assert!(seated > 5.0, "they had sat away from the door: {seated:.1} px");
+    assert!(far <= BED_DOOR, "each went in at the door: the furthest was {far:.1} px from it");
+}

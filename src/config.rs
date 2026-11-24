@@ -430,6 +430,9 @@ pub const INN_RADIUS: usize = 240;
 /// this likely, two or three together.
 pub const TRAVELLER_TICKS: u64 = 900;
 pub const TRAVELLER_CHANCE: f32 = 0.7;
+/// A traveller takes an inn's bed within this of its door (px): from
+/// further off they walk to it first.
+pub const BED_DOOR: f32 = 3.0;
 /// The chance that a traveller stays for good after a night: in a village
 /// that is short of food, in one that is fed, and what a tavern adds.
 pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];

@@ -1402,6 +1402,17 @@ impl Game {
         } else {
             self.taverns.iter().copied().find(|&t| free(self, t)).or(self.taverns.first().copied()).unwrap_or(hall)
         };
+        // (To its door first: one at a table 9 px off was gone from it as
+        // night fell, and stood at the door in the morning - the audit,
+        // 2026-11-24, 60 to 80 such jumps a game. They walk the way there
+        // as anyone coming does, and take the bed as they arrive: `arrive`.)
+        if n.at == inn && phase == Phase::Night && free(self, inn) && self.kind_of(inn).is_some_and(Kind::is_inn) {
+            let door = self.buildings[inn as usize].as_ref().map_or((n.x, n.y), |b| b.door_px());
+            if (door.0 - n.x).hypot(door.1 - n.y) > BED_DOOR && self.route_hub(n, inn) {
+                n.state = State::ToLoiter;
+                return;
+            }
+        }
         // At an inn after dark: a bed for the night, if there is one free.
         if n.at == inn
             && phase == Phase::Night
@@ -3112,6 +3123,11 @@ impl Game {
                 n.at = n.dest;
                 n.state = State::Loiter;
                 self.pick_loiter_spot(n);
+                // (A traveller come to the inn's door at night goes in at
+                // once, before a seat draws them off again.)
+                if n.guest && phase == Phase::Night {
+                    self.decide(n, phase, day);
+                }
             }
             State::ToTent => {
                 n.at = NONE;
