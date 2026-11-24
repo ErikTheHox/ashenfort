@@ -1007,8 +1007,6 @@ pub struct Session {
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
-    /// The town plan turned to the hall's build area (`ArmyAct::PlanSide`).
-    pub plan_zones: bool,
     /// The panels' Xs drawn last frame, and what each closes: a press on
     /// one closes that panel and goes no further.
     closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
@@ -1206,7 +1204,6 @@ impl Session {
             card_scroll: Vec::new(),
             card_grab: None,
             plan_shut: false,
-            plan_zones: false,
             closers: Default::default(),
             pins: Default::default(),
             kept: 0,
@@ -1250,6 +1247,11 @@ impl Session {
     /// frame (x, y, w, h), in the order drawn (for tests).
     pub fn close_spots(&self) -> Vec<(i32, i32, i32, i32)> {
         self.closers.borrow().iter().map(|r| r.0).collect()
+    }
+
+    /// Where the town plan is (x, y, w, h), if it is open (for tests).
+    pub fn plan_rect(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
+        self.plan_panel(fw, fh).map(|p| (p.x, p.y, p.w, p.h))
     }
 
     /// Where the panels' pins were drawn last frame, in the order drawn (for tests).
@@ -1306,14 +1308,14 @@ impl Session {
     /// Draws a panel's X in the top right corner of the panel at (x, y), `w`
     /// wide, lit under the mouse, and keeps it for next frame's press; and
     /// beside it the panel's pin, gold while pinned (not on the start
-    /// message, nor on the town plan, whose pin is the hall card's).
+    /// message; on the town plan since 2026-11-24, the owner's).
     fn close_x(&self, frame: &mut Frame, x: i32, y: i32, w: i32, c: Close) {
         let under = |(bx, by, bw, bh): (i32, i32, i32, i32)| (bx..bx + bw).contains(&self.mouse.0) && (by..by + bh).contains(&self.mouse.1);
         let r @ (cx, cy, cw, ch) = close_spot(x, y, w);
         art::button_box(frame, cx, cy, cw, ch, if under(r) { art::Tone::Lit } else { art::Tone::Plain });
         art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, art::pal::TEXT);
         self.closers.borrow_mut().push((r, c));
-        if !matches!(c, Close::Welcome | Close::Plan) {
+        if c != Close::Welcome {
             let p @ (px, py, pw, ph) = (cx - cw - 2, cy, cw, ch);
             // (Pinned: pressed in, a gold pin in a gold-rimmed recess.)
             if self.kept(c) {
@@ -4790,6 +4792,40 @@ fn draw_trend(frame: &mut Frame, x: i32, y: i32, up: bool, colour: [u8; 3]) {
 mod tests {
     use super::*;
 
+    /// The town plan has a pin of its own (the owner, 2026-11-24): pinned,
+    /// it stays open with the hall's card closed and another building's card
+    /// open; its X closes it, and it is gone till the hall's card is opened.
+    #[test]
+    fn the_town_plan_pinned_stays_open() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let house = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mid = |(x, y, w, h): (i32, i32, i32, i32)| (x + w / 2, y + h / 2);
+        let spot = |list: &std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>| list.borrow().iter().find(|r| r.1 == Close::Plan).map(|r| mid(r.0));
+        let click = |s: &mut Session, (mx, my): (i32, i32), world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx, my, ..Default::default() }, 0.0, world, ui);
+        };
+        s.pinned = Some(hall);
+        s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert!(s.plan_panel(w as i32, h as i32).is_some(), "the plan beside the hall's card");
+        let pin = spot(&s.pins).expect("the plan's pin");
+        click(&mut s, pin, &mut world, &mut ui);
+        assert!(s.kept(Close::Plan), "pinned");
+        // The hall's card closed, a house's opened: the plan stays.
+        s.pinned = Some(house);
+        s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert!(s.plan_panel(w as i32, h as i32).is_some(), "pinned: open with the hall's card closed");
+        let x = spot(&s.closers).expect("the plan's X");
+        click(&mut s, x, &mut world, &mut ui);
+        assert!(s.plan_panel(w as i32, h as i32).is_none() && !s.kept(Close::Plan), "its X closes it and unpins it");
+    }
+
     /// A pinned workplace's star is its priority: clicked, it is put first
     /// (always full), clicked again, back in the work order; it has a tip.
     /// Its troubles are signs: a mill nobody works at shows that one.
@@ -4899,7 +4935,6 @@ mod tests {
             (p.x..p.x + p.w).flat_map(|mx| (p.y..p.y + p.h).map(move |my| (mx, my))).filter_map(|(mx, my)| p.tip_at(mx, my)).collect::<Vec<String>>()
         };
         assert!(tips(&s).iter().any(|t| t.starts_with("FOOD - ")), "food by its icon");
-        s.plan_zones = true;
         assert!(tips(&s).iter().any(|t| t.starts_with("HOMES - ")), "homes by the build menu's tab");
     }
 
@@ -5173,7 +5208,8 @@ mod tests {
         let mid = |(x, y, w, h): (i32, i32, i32, i32)| (x + w / 2, y + h / 2);
         s.pinned = Some(hall);
         at(&mut s, 5, 300, false, vec![]);
-        let (px, py) = mid(*s.pin_spots().last().expect("the hall card's pin"));
+        let pin = s.pins.borrow().iter().find(|r| r.1 == Close::Pinned).map(|r| r.0).expect("the hall card's pin");
+        let (px, py) = mid(pin);
         at(&mut s, px, py, true, vec![]);
         assert_eq!((s.held, s.pinned), (Some(hall), None), "pinned: held");
         // A store clicked: its card opens beside the held one.

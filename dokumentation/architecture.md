@@ -1045,8 +1045,8 @@ of a zone the area of the planner whose turn it is - is asked by `free_ground`,
 is not wasted, the finders look about it then: `plan_centre` (farms, lodges), `plan_anchors`
 (`found_in_town`) and the anchors of `found_house`. `Command::Zone(building, slider, percent)`
 sets a slider. The clerk is a job with nothing to do (`has_work` true, `work` returns by day),
-last in `TRADES`. The UI: `Session::planner_panel`, `zone_rows`, the town plan's two sides
-(`plan_zones`), `draw_zones` for the rings (a planner placed, pointed at or pinned). The tent cities and the roads are not asked.
+last in `TRADES`. The UI: `Session::planner_panel`, `zone_rows`, the town plan (`plan_panel`:
+the work, then the hall's `zone_rows`, in one since 2026-11-24), `draw_zones` for the rings (a planner placed, pointed at or pinned). The tent cities and the roads are not asked.
 
 ## House blocks
 

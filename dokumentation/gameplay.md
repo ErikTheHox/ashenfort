@@ -790,9 +790,13 @@ the hall on the map.
   group is shown by a good's icon (bread, wood, stone, iron, a sword) with its share, and under
   its slider what it holds of its aim, yesterday's change, and the people icon with those at work
   of the places wanted (`3>1`: wants 3, the plan can give it 1) - every figure's words in a tip
-  on hover. The roads show as stone, the free hands by the no-work icon. On the BUILD AREA side
-  the zones are shown by the build menu's tabs (homes, food, industry, storage), and the ring's
-  reach as "Ring 96 px out", its meaning in its tip.
+  on hover. The roads show as stone, the free hands by the no-work icon at the end of the road
+  stone's line. Since 2026-11-24 (the owner's: a key card) the work and the hall's build area are
+  in one view, in that order - no sides to switch between: under WORK the plans, the groups and
+  the roads; below a rule the build area's slider and the zones by the build menu's tabs (homes,
+  food, industry, storage), the ring's reach in the build area's tip ("Ring 96 px out", a line
+  of its own before). The plan has a pin of its own: pinned, it stays open whatever else opens
+  or closes, the hall's card too, till its X.
 - **Roads:** under its own line, the stone a day for stone roads (0 to 50) and how much of it was
   taken today (see *Stone roads*).
 - **Ready-made plans:** Peace (food 30, wood 25, stone 20, metal 15, war 10), Growth (25, 30, 25,
@@ -861,8 +865,7 @@ yourself goes anywhere, as before.
   owner's). 100% to begin with. At 0% that planner has no area: with the hall at
   0% and no town planner the villagers build nothing at all.
 - **Where the sliders are**: a town planner's on the panel that opens with its card; the town
-  hall's on the town plan, which has two sides since then - WORK (the shares and the roads) and
-  BUILD AREA.
+  hall's on the town plan, under its work (two sides to switch between until 2026-11-24).
 - **The ring**: while a planner (the hall too) is pointed at or its card is pinned, every build
   area is ringed on the map, that one in gold; while a town hall or a town planner is being
   placed, its ring at full size.
