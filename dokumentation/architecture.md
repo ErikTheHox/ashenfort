@@ -1915,7 +1915,18 @@ dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE
 `warning` and `ok_sign` signs, and `green_button` (the start message's OK). A panel's X is
 `Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
 what it closes (`Close`) in `Session::closers`; the next frame's press on one closes that panel and
-is taken out of the input, so nothing under it reacts. Dragged panels (`Panel`: the town screen,
+is taken out of the input, so nothing under it reacts. Beside it (not on the start message, nor on
+the town plan, whose pin is the hall card's) `close_x` draws the panel's pin (`art::PIN`, kept in
+`Session::pins`; 2026-11-24): pressed, a panel is pinned (a bit for its `Close` in
+`Session::kept`, not saved), and `keep_pinned` - run after the keys and again after the clicks,
+against `open_panels` taken at the start of the frame - opens again each pinned panel that
+anything but its X closed (one showing a company, a villager or a good may be turned to another).
+A building's card pinned is held instead (`Session::held`, `Close::Held`): `held_card` draws it
+where it would be pinned, `pinned_card` the other card just left of it (not past the left-hand
+buttons); the mouse works the card it is over (`card_i`, the one drawn on top where they
+overlap), each card scrolled for itself (`Session::card_scroll`); an order goes to the card it
+was clicked on (`order_card`); the garrison, planner and plan panels follow either card, the plan
+only while the hall's card is the only one open. Dragged panels (`Panel`: the town screen,
 the war panel, the hall's card, the town plan) keep where they were put in `town_at`, `war_at`,
 `hall_at` and `plan_at`. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
