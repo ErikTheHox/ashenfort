@@ -3472,6 +3472,10 @@ and keep it compatible with current version !
 2026-11-24 22:24 UTC
 or runnable!
 
+2026-11-24 22:42 UTC
+try to build a game that can carry the old game , pull the latest from git to do this
+(Done in PR #465 and the build before this prompt was read: the two saves carried over into the format kept since, the latest main built, and the town of 662 loading in it from the save slot. Nothing new on main since.)
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
