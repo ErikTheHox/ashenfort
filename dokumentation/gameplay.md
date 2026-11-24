@@ -1215,7 +1215,12 @@ tenth of the town's people more make up their minds to come (fewer in winter; ti
 draw from its contentment, half to half again, since 2026-11-19), up to four days' worth
 waiting. They come in one group a day and one more for every 50 people, the day's wave
 split between them, each by its own road; a group sets out while fewer than 8 and one for every
-20 people are without a roof. No one makes up their mind to come to a town the dead have
+20 people are without a roof, and (since 2026-11-24, the owner) only while the food will last:
+those waiting wait while the stores are under the bar, and come once it is met again. Before,
+up to four days of them still came after the bar was missed - 139 people into a town of 239
+with two and a half days of food a head, which a raid then starved. What it costs: a town thin
+on food grows slower. In three games of 40 days after the change nobody starved; one ended
+with 272 people where it had 430 to 520 before, another with 510 where it had 530. No one makes up their mind to come to a town the dead have
 overrun - more of them about than the living in it - nor to one that has fallen. The player can
 lock the population on the town screen: then only grown newcomers come, into free beds, under a
 cap (see *The population lock*).
@@ -1587,8 +1592,8 @@ where the dead come (their next raid's side) - the other side of the map: three
     winter; more to a content town, fewer to an unhappy one), up to 62 waiting or four days'
     worth, whichever is more (since 2026-11-21, the owner: 30% more than the 12 and 10% before,
     so each group is about a third larger).
-  - They come in one wave a day: once at least 4 are waiting and fewer than eight villagers
-    are without a roof, all who are waiting set out together of a morning by one of
+  - They come in one wave a day: once at least 4 are waiting, fewer than eight villagers
+    are without a roof and the stores still hold the food (since 2026-11-24), all who are waiting set out together of a morning by one of
     the old roads, and camp together if night falls on the way. A larger town sends one more
     group a day for every 50 people, the day's wave split between them.
   - About a third of a group are children, when that leaves more than two grown-ups.
