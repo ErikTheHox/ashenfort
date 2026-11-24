@@ -78,7 +78,11 @@ gaps doubled at night, muffled by rain and winter; four takes each, pitch and lo
 Since 2026-11-24 two more beds: `amb_tavern` (-12 dB), an inn heard from outside from work's end
 (`Clock::schedule().1`) till sunrise, as loud as `inn_crowd_on_screen` (villagers in sight within
 `CROWD_REACH` of a tavern or alehouse, full at `CROWD_FEW`); and `amb_wind_winter` (-8 dB), as
-much as snow lies (`Clock::snow`). A company's tramp (`march`, three takes) every `MARCH_GAP`
+much as snow lies (`Clock::snow`). Since 2026-11-24 too `amb_campfire` (-12 dB), a fire pit's
+crackle, as many fire pits alight (`heat` in them) as are on screen, full at `CAMPFIRE_FULL` -
+for now a stand-in, `amb_fire` with its roar filtered out (high-passed at 1 kHz twice, limited),
+till the owner's ElevenLabs key is on the VM (`tools/sounds.txt`). `Audio::life` takes a tune to
+play whatever goes on (the title scene's `tavern`), else the town's own. A company's tramp (`march`, three takes) every `MARCH_GAP`
 while `MARCH_FEW` soldiers are seen walking a path, view 2 at most. The animal heard every
 `ANIMAL_GAP` is one of those kept on screen, in turn (`animal_at`): a farm's fenced cattle or
 sheep, a sheep farm's flock, a pig farm's (`pig`), a horse farm's or war stable's horses (`horse`).

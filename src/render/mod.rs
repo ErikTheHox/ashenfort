@@ -287,11 +287,14 @@ pub struct Renderer {
     /// setting's own size, up to 4 zoomed out where a frame pixel is one
     /// screen pixel. What should keep its size on screen (rain) is drawn by it.
     pub fine: i32,
+    /// Horse carts passing that are no one's: the title scene's on its road
+    /// (`scene::Scene`) - each the horse's place, its heading and its load.
+    pub passing: Vec<(f32, f32, f32, Option<Cargo>)>,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1 }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -313,6 +316,12 @@ impl Renderer {
         life::war_camp_pass(game, cam, frame);
         carts_pass(game, cam, frame);
         caravan_pass(game, cam, frame);
+        // (Before the light: lit as the rest.)
+        for &(x, y, heading, load) in &self.passing {
+            let (wx, wy) = (x - heading.cos() * 11.0, y - heading.sin() * 11.0);
+            sprite(frame, cam, wx, wy, heading, 6.0, |u, v| wagon(u, v, false, load));
+            horse(frame, cam, x, y, heading, 9.0);
+        }
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);
         piles_pass(game, cam, frame);

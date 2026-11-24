@@ -94,6 +94,7 @@ pub fn run(args: &Args) {
     match args.scenario.as_str() {
         "inspect" => return inspect(args),
         "frames" => return frames(args),
+        "title" => return title_scene(args),
         _ => {}
     }
     let t0 = Instant::now();
@@ -2507,6 +2508,35 @@ fn aim(session: &mut Session, x: f32, y: f32) -> (Input, (f32, f32)) {
 
 /// What the player sees: the HUD, a farm's aura, a note on a house. Drives the
 /// same `Session` the window does, with a made-up mouse.
+/// The title screen's scene (`scene::Scene`, 2026-11-24): dry and rainy,
+/// in the window's frame at 1920 x 1080 and 1280 x 720, a few seconds in and
+/// a minute in, the title menu over it.
+fn title_scene(args: &Args) {
+    use crate::ui::menu::{title_menu, CONTINUE};
+    for rain in [false, true] {
+        let mut scene = crate::scene::Scene::new(rain);
+        let mut shown = 0.0;
+        for (secs, name) in [(5.0, "start"), (60.0, "minute")] {
+            while shown < secs {
+                scene.step(1.0 / 30.0);
+                shown += 1.0 / 30.0;
+            }
+            for (w, h) in [(480, 270), (320, 180)] {
+                let (mut frame, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+                scene.draw(&mut frame, 1.0 / 30.0);
+                ui.clear();
+                title_menu(&[None, None], "").draw(&mut ui, Some(CONTINUE));
+                let file = format!("title_{}_{name}_{w}.png", if rain { "rain" } else { "dry" });
+                save_png(&under(&frame, &ui), &Path::new(&args.out).join(file), 1);
+            }
+            let g = &scene.game;
+            let inn = g.buildings.iter().flatten().find(|b| b.kind() == Kind::Tavern).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
+            let near = g.npcs.iter().filter(|n| n.visible() && (n.x - inn.0).hypot(n.y - inn.1) < 60.0).count();
+            println!("{} {name}: day {} {:.3}, rain {:.2} storm {}, villagers {}, by the tavern {near}", if rain { "rain" } else { "dry" }, g.clock.day(), g.clock.day_frac(), g.clock.weather().rain, g.clock.weather().storm, g.villagers());
+        }
+    }
+}
+
 /// Every kind with places to work at (`Kind::jobs`).
 const WORKPLACES: [Kind; 32] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,

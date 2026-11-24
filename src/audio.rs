@@ -85,19 +85,22 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize, view: f32) -> Opt
 /// An inn is heard from outside of an evening, muffled, as loud as people
 /// are seen round it; winter's wind blows while snow lies (the owner,
 /// 2026-11-24).
-const BEDS: [&str; 10] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain", "amb_crowd_small", "amb_crowd", "amb_worksite", "amb_fire", "amb_tavern", "amb_wind_winter"];
+const BEDS: [&str; 11] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain", "amb_crowd_small", "amb_crowd", "amb_worksite", "amb_fire", "amb_tavern", "amb_wind_winter", "amb_campfire"];
 /// Each bed's loudness at its fullest, in dB, by its place in BEDS: the
 /// forest's birds at half, the night's crickets and owls at half again; the
 /// river and the rain as they are; the town's murmur well under them (the
 /// owner, 2026-11-20: lower than the town's old beds, the music kept); the
 /// worksite under them too; a fire a little under the river; an inn as the
-/// worksite; the wind under the river.
-const BED_DB: [f32; 10] = [-6.0, -12.0, 0.0, 0.0, -14.0, -16.0, -12.0, -4.0, -12.0, -8.0];
+/// worksite; the wind under the river; a fire pit's crackle as the worksite.
+const BED_DB: [f32; 11] = [-6.0, -12.0, 0.0, 0.0, -14.0, -16.0, -12.0, -4.0, -12.0, -8.0, -12.0];
 /// Builders seen at work on sites for the worksite bed at full (fewer: the
 /// square root of their share, so one alone is still heard).
 const WORKSITE_FULL: f32 = 4.0;
 /// Buildings seen burning for the fire's bed at full (as the worksite's).
 const FIRE_FULL: f32 = 3.0;
+/// Fire pits seen alight for their crackle at full (2026-11-24, the title
+/// scene's fire; in a town too).
+const CAMPFIRE_FULL: f32 = 2.0;
 /// Seconds between a cart heard rolling, or a door shut, at least (to twice
 /// that, at random) - doubled at night - and how loud each is against a
 /// stroke of work, in dB.
@@ -267,11 +270,6 @@ impl Audio {
         }
     }
 
-    /// On the title menu: the beds out, the title's tune.
-    pub fn title(&mut self, dt: f32) {
-        self.hush_but(Some("title"), dt);
-    }
-
     /// Out of a game: the beds fade out.
     pub fn hush(&mut self) {
         self.hush_but(None, 0.0);
@@ -298,7 +296,10 @@ impl Audio {
     /// The town's life as heard from the camera, each frame of a game: the
     /// beds faded to what is on screen and the hour, the strokes of work
     /// drawn (`Renderer::beats`), and now and then a farm's cattle or sheep.
-    pub fn life(&mut self, game: &Game, beats: &[(Act, Option<Kind>, f32, f32)], cam: &Camera, fw: usize, fh: usize, view: f32, dt: f32) {
+    /// `tune`: the music to play whatever goes on (the title scene's tavern);
+    /// else the town's own, as below.
+    #[allow(clippy::too_many_arguments)]
+    pub fn life(&mut self, game: &Game, beats: &[(Act, Option<Kind>, f32, f32)], cam: &Camera, fw: usize, fh: usize, view: f32, dt: f32, tune: Option<&'static str>) {
         let (_, forest, water) = view_of(game, cam, fw, fh);
         let (rise, set) = game.clock.sun();
         let t = game.clock.day_frac();
@@ -323,13 +324,14 @@ impl Audio {
         let close = (1.0 / view.max(1.0)).max(0.2);
         let building = (builders_on_screen(game, cam, fw, fh) as f32 / WORKSITE_FULL).sqrt().min(1.0) * close * hush;
         let fire = (burning_on_screen(game, cam, fw, fh) as f32 / FIRE_FULL).sqrt().min(1.0) * close;
+        let campfire = (campfires_on_screen(game, cam, fw, fh) as f32 / CAMPFIRE_FULL).sqrt().min(1.0) * close;
         // An inn of an evening (from work's end till sunrise), as loud as
         // people are seen round it; the wind as much as snow lies.
         let late = t >= game.clock.schedule().1 || t < rise;
         let inn = inn_crowd_on_screen(game, cam, fw, fh) as f32;
         let tavern = if late { (inn / CROWD_FEW).min(1.0) * close * hush } else { 0.0 };
         let wind = game.clock.snow() * far;
-        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain, few, many, building, fire, tavern, wind]);
+        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain, few, many, building, fire, tavern, wind, campfire]);
         // The war before the hour: the threat's tunes from the horn while
         // the dead march in, the battle's while they are close; the town's
         // again once it has eased for WAR_COOL seconds.
@@ -346,7 +348,7 @@ impl Audio {
                 }
             }
         }
-        let tunes = match self.war {
+        let tunes = tune.unwrap_or(match self.war {
             War::Battle => "battle",
             War::Threat => "threat",
             // (An inn's tune of an evening, near a busy one; winter's by day while snow lies.)
@@ -354,7 +356,7 @@ impl Audio {
             War::Calm if day >= 0.5 && game.clock.snow() >= 0.5 => "winter_day",
             War::Calm if day >= 0.5 => "town_day",
             War::Calm => "town_night",
-        };
+        });
         self.music(Some(tunes), dt);
         // The strokes of work: one now and then, the nearest the middle of the screen.
         self.work_in -= dt;
@@ -584,6 +586,13 @@ pub fn animal_at(b: &final_defense::sim::building::Building) -> Option<&'static 
         Kind::Stable | Kind::WarStable if b.horses > 0 => Some("horse"),
         _ => None,
     }
+}
+
+/// How many fire pits are seen alight: on screen, with heat in them.
+pub fn campfires_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize {
+    let (x0, y0) = cam.to_world(fw, fh, 0, 0);
+    let (x1, y1) = cam.to_world(fw, fh, fw as i32, fh as i32);
+    game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::FirePit && b.heat > 0 && (x0..x1).contains(&b.pose.x) && (y0..y1).contains(&b.pose.y)).count()
 }
 
 /// How many builders are seen at work: on screen, at their place on a site.
