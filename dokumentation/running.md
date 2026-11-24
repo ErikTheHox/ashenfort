@@ -67,7 +67,9 @@ had saved). Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
 of the game loads (since 2026-11-24): what that build had and this one has not is left out -
 buildings of kinds gone, and when the map maker has changed, buildings that no longer fit the map
 made anew - and a notice says how many. Saves from before 2026-11-24 are listed as TOO OLD TO
-LOAD.
+LOAD. `tests/old_saves.rs` loads every save in `tests/saves/`, each written by an older build;
+after a large change to what a save holds, add one of the game as it is now:
+`FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
