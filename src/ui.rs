@@ -371,6 +371,17 @@ fn welcome_ok((x, y, w, h): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
 
 /// A panel's X: a small plank button in its top right corner, inside the
 /// frame's brass corner (the owner, 2026-11-22).
+/// The wheel's step on a card too tall for the screen, in pixels.
+const CARD_WHEEL: i32 = 16;
+
+/// The scrollbar of a pinned card `w` x `h` at (x, y) when it runs past the
+/// bottom of a frame `fh` high, `first` pixels scrolled: in the card's
+/// right margin, from under its X to above its frame's foot.
+fn card_bar(x: i32, y: i32, (w, h): (i32, i32), fh: i32, first: usize) -> Option<scroll::Bar> {
+    let room = fh - 2 - y;
+    (h > room).then(|| scroll::Bar { x: x + w - PANEL_PAD + 1, y: y + 20, h: room - 30, first: first.min((h - room) as usize), shown: room as usize, total: h as usize })
+}
+
 fn close_spot(x: i32, y: i32, w: i32) -> (i32, i32, i32, i32) {
     const SIZE: i32 = 11;
     (x + w - SIZE - 8, y + 6, SIZE, SIZE)
@@ -927,6 +938,10 @@ pub struct Session {
     /// Where the town hall's card and the town plan were dragged to.
     hall_at: Option<(i32, i32)>,
     plan_at: Option<(i32, i32)>,
+    /// The pinned card scrolled, when it is taller than the room under its
+    /// top (the owner, 2026-11-23): whose card, how many pixels down, and
+    /// how far below its top the scrollbar's thumb is held.
+    card_scroll: (Option<u16>, usize, Option<i32>),
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
@@ -1119,6 +1134,7 @@ impl Session {
             war_at: None,
             hall_at: None,
             plan_at: None,
+            card_scroll: (None, 0, None),
             plan_shut: false,
             plan_zones: false,
             closers: Default::default(),
@@ -1162,6 +1178,14 @@ impl Session {
     /// frame (x, y, w, h), in the order drawn (for tests).
     pub fn close_spots(&self) -> Vec<(i32, i32, i32, i32)> {
         self.closers.borrow().iter().map(|r| r.0).collect()
+    }
+
+    /// The pinned card's scrollbar in a frame `fw` x `fh`, when the card is
+    /// taller than the room under its top.
+    pub fn card_scrollbar(&self, fw: i32, fh: i32) -> Option<scroll::Bar> {
+        let (x, y, card) = self.pinned_card(fw, fh)?;
+        let first = if self.card_scroll.0 == self.pinned { self.card_scroll.1 } else { 0 };
+        card_bar(x, y, card.size(), fh, first)
     }
 
     /// Closes what a panel's X closes.
@@ -1420,19 +1444,44 @@ impl Session {
         }
         // The pinned card: the good under the mouse, and whether it is over the card.
         let pinned = self.pinned_card(fw as i32, fh as i32);
-        let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, input.mx, input.my).map(|cell| cell.cargo));
-        let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, input.mx, input.my));
+        // A card taller than the room under its top shows a band of it
+        // (x, y, w, h), scrolled by its bar; its parts answer the mouse only
+        // inside the band, off the bar (`cmx`, `cmy`), and are found where
+        // they are drawn, `first` pixels up.
+        if self.card_scroll.0 != self.pinned {
+            self.card_scroll = (self.pinned, 0, None);
+        }
+        let card_bar = pinned.as_ref().and_then(|(x, y, card)| card_bar(*x, *y, card.size(), fh as i32, self.card_scroll.1));
+        let band = pinned.as_ref().map(|(x, y, card)| (*x, *y, card.size().0, card_bar.map_or(card.size().1, |b| b.shown as i32)));
+        let bar_hit = card_bar.and_then(|b| b.hit(input.mx, input.my));
+        let on_card = band.is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let (cmx, cmy) = if on_card && bar_hit.is_none() { (input.mx, input.my) } else { (-1000, -1000) };
+        if let Some(bar) = card_bar {
+            let s = &mut self.card_scroll;
+            s.1 = bar.first;
+            match (s.2, bar_hit) {
+                (Some(grab), _) if input.left_down => s.1 = bar.dragged(input.my - grab),
+                (Some(_), _) => s.2 = None,
+                (None, Some(scroll::Hit::Thumb(grab))) if input.left_pressed => s.2 = Some(grab),
+                (None, Some(scroll::Hit::Page(down))) if input.left_pressed => s.1 = bar.paged(down),
+                _ if on_card => s.1 = (bar.first as i32 - input.wheel * CARD_WHEEL).clamp(0, bar.last() as i32) as usize,
+                _ => {}
+            }
+        }
+        let pinned = pinned.map(|(x, y, card)| (x, y - card_bar.map_or(0, |b| b.first as i32), card));
+        let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, cmx, cmy).map(|cell| cell.cargo));
+        let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, cmx, cmy));
         // A mine's or a hauler's upgrade pressed (`Command::Upgrade`).
         if input.left_pressed
             && let Some(i) = self.pinned
-            && pinned.as_ref().is_some_and(|(x, y, card)| card.button_at(*x, *y, input.mx, input.my))
+            && pinned.as_ref().is_some_and(|(x, y, card)| card.button_at(*x, *y, cmx, cmy))
         {
             let _ = self.game.apply(Command::Upgrade(i));
         }
         // A workplace's - and +: the most allowed to work there, down to
         // none, up to all its places (then as the town plan wants).
         if input.left_pressed
-            && let (Some(i), Some(step)) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.step_at(*x, *y, input.mx, input.my)))
+            && let (Some(i), Some(step)) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.step_at(*x, *y, cmx, cmy)))
             && let Some(b) = self.game.buildings[i as usize].as_ref()
         {
             // (Ctrl or Shift held: all the way, to none or all.)
@@ -1446,7 +1495,7 @@ impl Session {
         // + (Shift ten, Ctrl a hundred, both all the way), its figure typed
         // in, its name made here or not.
         if input.left_pressed
-            && let (Some(i), Some((cargo, hit))) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.order_at(*x, *y, input.mx, input.my)))
+            && let (Some(i), Some((cargo, hit))) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.order_at(*x, *y, cmx, cmy)))
             && let Some(b) = self.game.buildings[i as usize].as_ref()
             && let Some(k) = crate::sim::order_goods(b.kind()).iter().position(|&c| c == cargo)
         {
@@ -1471,10 +1520,6 @@ impl Session {
                 }
             }
         }
-        let on_card = pinned.as_ref().is_some_and(|(x, y, card)| {
-            let (w, h) = card.size();
-            (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)
-        });
         let war_hit = self.war_hit(fw as i32, fh as i32, input.mx, input.my);
         // A garrison's panel, and the picked company's order menu above the build menu.
         if self.picked.is_some_and(|c| self.game.company(c).is_none()) {
@@ -1533,7 +1578,7 @@ impl Session {
         let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
         let on_wave = self.game.next_raid().is_some() && inside(wave_plaque(fw as i32));
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || on_card || self.card_scroll.2.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -1586,11 +1631,11 @@ impl Session {
                 self.moving = Some((Panel::Town, input.mx - x, input.my - y));
             } else if let Some(p) = army_panels.iter().find(|p| p.close == Some(Close::Plan) && p.contains(input.mx, input.my)).filter(|_| army_hit.is_none()) {
                 self.moving = Some((Panel::Plan, input.mx - p.x, input.my - p.y));
-            } else if let (true, Some((x, y, card))) = (on_card && self.pinned == self.game.hall, pinned.as_ref()) {
-                // (Not where a click does something on the card.)
-                let busy = card_hit.is_some() || star_hit || card.button_at(*x, *y, input.mx, input.my) || card.step_at(*x, *y, input.mx, input.my).is_some() || card.order_at(*x, *y, input.mx, input.my).is_some();
+            } else if let (true, Some((x, y, card)), Some((_, top, ..))) = (on_card && self.pinned == self.game.hall, pinned.as_ref(), band) {
+                // (Not where a click does something on the card, nor on its bar.)
+                let busy = card_hit.is_some() || star_hit || bar_hit.is_some() || card.button_at(*x, *y, cmx, cmy) || card.step_at(*x, *y, cmx, cmy).is_some() || card.order_at(*x, *y, cmx, cmy).is_some();
                 if !busy {
-                    self.moving = Some((Panel::Hall, input.mx - x, input.my - y));
+                    self.moving = Some((Panel::Hall, input.mx - x, input.my - top));
                 }
             }
             // A site's star clicked: starred - built first - or not; a
@@ -1651,7 +1696,8 @@ impl Session {
             let m = if self.magnified { 2 } else { 1 };
             self.form_from = Some(self.cam.to_world(vw / m, vh / m, wmx / m as i32, wmy / m as i32));
         }
-        self.move_camera(input, (wmx, wmy), input.wheel, dt, vw, vh);
+        let wheel = if on_card && card_bar.is_some() { 0 } else { input.wheel };
+        self.move_camera(input, (wmx, wmy), wheel, dt, vw, vh);
 
         // Tool under the cursor. Magnified, the world is drawn into a frame
         // half the size, so its pixels and the cursor's are halved too.
@@ -2340,10 +2386,14 @@ impl Session {
 
         self.message_time = (self.message_time - dt).max(0.0);
         self.draw_hud(ui, &rows, layouts, hover, speed_hover);
-        if let Some((x, y, card)) = &pinned {
-            self.draw_card(ui, card, *x, *y, card_hit);
-            self.close_x(ui, *x, *y, card.size().0, Close::Pinned);
-            if let Some(lines) = self.card_tip(card, *x, *y, input.mx, input.my) {
+        if let (Some((x, y, card)), Some(b @ (bx, by, bw, bh))) = (&pinned, band) {
+            ui.clipped(b, |ui| self.draw_card(ui, card, *x, *y, card_hit));
+            if let Some(bar) = card_bar {
+                art::library_frame(ui, bx, by, bw, bh, 3);
+                bar.draw(ui, self.card_scroll.2.is_some() || matches!(bar_hit, Some(scroll::Hit::Thumb(_))));
+            }
+            self.close_x(ui, bx, by, bw, Close::Pinned);
+            if let Some(lines) = self.card_tip(card, *x, *y, cmx, cmy) {
                 draw_tip(ui, input.mx, input.my, &lines);
             }
         }
@@ -4585,6 +4635,52 @@ mod tests {
         let tip = s.card_tip(&card, x, y, mx, my).expect("a tip over a good");
         assert!(tip[0].starts_with(cargo.name()), "the good's name first: {tip:?}");
         assert!(s.card_tip(&card, x, y, x - 5, y - 5).is_none(), "none off the card");
+    }
+
+    /// A pinned card taller than the room under it - the town hall's, in the
+    /// window as it opens (320 x 180 UI pixels) - shows a band of itself with
+    /// a scrollbar (the owner, 2026-11-23): the wheel over it scrolls it to
+    /// the end and no further, and leaves the zoom alone; the thumb dragged up
+    /// scrolls it back; a good scrolled into the band is clicked where it is
+    /// drawn.
+    #[test]
+    fn a_card_taller_than_the_screen_scrolls() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(hall);
+        let (fw, fh) = (320, 180);
+        let (mut world, mut ui) = (Frame::new(fw, fh), Frame::layer(fw, fh, crate::config::UI_DETAIL));
+        let (x, y, card) = s.pinned_card(fw as i32, fh as i32).expect("the hall's card");
+        let (w, h) = card.size();
+        let last = card_bar(x, y, (w, h), fh as i32, 0).expect("taller than the room").last();
+        let zoom = s.cam.zoom;
+        let mut at = |s: &mut Session, mx: i32, my: i32, wheel: i32, press: bool, down: bool| {
+            s.frame(&Input { mx, my, wheel, left_pressed: press, left_down: down, ..Default::default() }, 0.0, &mut world, &mut ui);
+        };
+        for _ in 0..h {
+            at(&mut s, x + w / 2, y + 40, -1, false, false);
+        }
+        assert_eq!(s.card_scroll.1, last, "the wheel scrolls it to the end");
+        assert_eq!(s.cam.zoom, zoom, "and does not zoom");
+        // A good drawn in the band now that was below the room before.
+        let room = fh as i32 - 2 - y;
+        let spot = (y + 20..y + room - 4).flat_map(|my| (x..x + w - PANEL_PAD).map(move |mx| (mx, my))).find(|&(mx, my)| my + last as i32 >= y + room && card.cell_at(x, y - last as i32, mx, my).is_some());
+        let (mx, my) = spot.expect("a good scrolled into view");
+        let cargo = card.cell_at(x, y - last as i32, mx, my).unwrap().cargo;
+        let policy = |s: &Session| s.game.buildings[hall as usize].as_ref().unwrap().policy[cargo as usize];
+        let before = policy(&s);
+        at(&mut s, mx, my, 0, true, true);
+        at(&mut s, mx, my, 0, false, false);
+        assert_ne!(policy(&s), before, "{} clicked where it is drawn", cargo.name());
+        // The thumb taken and dragged to the top.
+        let (tx, ty, ..) = card_bar(x, y, (w, h), fh as i32, last).unwrap().thumb();
+        at(&mut s, tx + 2, ty + 2, 0, true, true);
+        at(&mut s, tx + 2, ty - 200, 0, false, true);
+        at(&mut s, tx + 2, ty - 200, 0, false, false);
+        assert_eq!(s.card_scroll.1, 0, "the thumb dragged to the top");
     }
 
     /// No build menu tab under the minimap or the left-hand buttons, from a

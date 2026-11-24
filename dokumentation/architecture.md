@@ -100,7 +100,12 @@ list, `menu::KeyList`, `KeyHit::Slot`). The key list shows as many rows as the s
 for; when not all fit, `ui/scroll.rs` (`Bar`) draws a scrollbar at their right, its thumb as long
 as the share in view, and says what the mouse is on (`Hit::Thumb`, so far below its top, or
 `Hit::Page` above or below it); `app.rs` keeps the thumb held in `Page::Keys` and moves the list
-by `Bar::dragged` (unmoved while the thumb has not moved) and `Bar::paged`. `settings.txt` holds `name = value` lines (`to_text`,
+by `Bar::dragged` (unmoved while the thumb has not moved) and `Bar::paged`. A pinned card taller
+than the room under its top (`ui.rs` `card_bar`) shows a band of itself: drawn `first` pixels up
+inside `Frame::clipped` (a clip box `Frame::each` and `paint_fine` keep to), the frame's ring
+drawn again round the band, its X at the band's top and the bar in its right margin. Its parts
+are hit where they are drawn, the mouse counted only inside the band and off the bar; the wheel
+over it scrolls it instead of zooming (`Session::card_scroll`: whose card, how far, the thumb held). `settings.txt` holds `name = value` lines (`to_text`,
 `from_text`): a key line is `X, DELETE`, NONE for an empty slot; a line with one key (as before
 2026-11-20) sets the main and keeps the game's second, so an emptied second is written out where
 the game has one. What it does not say, or says wrongly, stays as the game comes. The build menu shows

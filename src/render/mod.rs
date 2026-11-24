@@ -35,16 +35,19 @@ pub struct Frame {
     pub detail: usize,
     /// The finer pixels, `w * detail` by `h * detail`, row-major.
     pub px: Vec<[u8; 4]>,
+    /// What may be drawn on (x0, y0, x1, y1, in pixels): the whole frame
+    /// but inside `clipped`.
+    clip: (i32, i32, i32, i32),
 }
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h] }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32) }
     }
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
     pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
-        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail] }
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32) }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
@@ -72,10 +75,20 @@ impl Frame {
         self.px.as_flattened()
     }
 
+    /// Draws with `draw`, nothing it draws landing outside (x, y, w, h):
+    /// a part of a panel too tall for the screen.
+    pub fn clipped(&mut self, (x, y, w, h): (i32, i32, i32, i32), draw: impl FnOnce(&mut Frame)) {
+        let whole = self.clip;
+        self.clip = (x.max(whole.0), y.max(whole.1), (x + w).min(whole.2), (y + h).min(whole.3));
+        draw(self);
+        self.clip = whole;
+    }
+
     /// Each finer pixel of the pixel at (x, y), if it is on the frame.
     #[inline]
     fn each(&mut self, x: i32, y: i32, f: impl Fn(&mut [u8; 4])) {
-        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
+        let (x0, y0, x1, y1) = self.clip;
+        if x >= x0 && y >= y0 && x < x1 && y < y1 {
             let d = self.detail;
             if d == 1 {
                 f(&mut self.px[y as usize * self.w + x as usize]);
@@ -120,7 +133,8 @@ impl Frame {
     /// `paint` on one finer pixel, at (fx, fy) in finer pixels.
     #[inline]
     pub fn paint_fine(&mut self, fx: i32, fy: i32, c: [u8; 4]) {
-        if fx >= 0 && fy >= 0 && (fx as usize) < self.pw() && (fy as usize) < self.ph() {
+        let (d, (x0, y0, x1, y1)) = (self.detail as i32, self.clip);
+        if fx >= x0 * d && fy >= y0 * d && fx < x1 * d && fy < y1 * d {
             let at = fy as usize * self.pw() + fx as usize;
             over(&mut self.px[at], c);
         }
