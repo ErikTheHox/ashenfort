@@ -5376,6 +5376,54 @@ fn farms_keep_two_spare_horses() {
     assert_eq!(held(hall), 4 - FARM_HORSES, "the rest at the hall");
 }
 
+/// Raiders out with empty quivers in a town that has no arrows keep their
+/// places if they have swords, and ride home to wait if they have none -
+/// and stay there. (Until 2026-11-24 each turned for home every tick and
+/// was called back into the line the same tick: a way worked out for every
+/// raider at every tick, most of a tick's cost in the owner's town of 650
+/// with thirty of them.)
+#[test]
+fn raiders_out_of_arrows_stand_or_wait_at_home() {
+    use final_defense::sim::war::{Arm, Duty};
+    let mut game = Game::with_world(World::blank(2048), 52);
+    game.autonomy = false;
+    game.camping = false;
+    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    // Swords for two of the four; bows and arrows for all, to be raised with.
+    for (c, n) in [(Cargo::Swords, 2), (Cargo::Bows, 4), (Cargo::Arrows, 12), (Cargo::Hay, 20)] {
+        game.put(g, c, n);
+    }
+    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
+    game.apply(Command::Hire(g, 4)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.soldiers.iter().filter(|s| s.arm == Arm::Raider && s.duty == Duty::Line).count(), 4, "four raiders out in their line");
+    assert_eq!(game.soldiers.iter().filter(|s| s.sword).count(), 2, "two with swords");
+    // Their quivers shot empty, and not an arrow left in the town.
+    for s in &mut game.soldiers {
+        (s.arrows, s.iron_arrows) = (0, 0);
+    }
+    for c in Cargo::QUIVER {
+        game.set_stock(c, 0);
+    }
+    run(&mut game, 600);
+    for _ in 0..40 {
+        game.tick();
+        let (line, home): (Vec<_>, Vec<_>) = game.soldiers.iter().partition(|s| s.sword);
+        assert!(line.iter().all(|s| s.duty == Duty::Line), "those with swords keep their places: {:?}", line.iter().map(|s| s.duty).collect::<Vec<_>>());
+        assert!(home.iter().all(|s| s.duty == Duty::Garrison), "those without wait at home: {:?}", home.iter().map(|s| s.duty).collect::<Vec<_>>());
+    }
+    // Arrows made again: all four out in the line, with full quivers.
+    game.put(g, Cargo::Arrows, 12);
+    run(&mut game, 1_200);
+    assert!(game.soldiers.iter().all(|s| s.duty == Duty::Line && s.arrows > 0), "out again once there are arrows: {:?}", game.soldiers.iter().map(|s| (s.duty, s.arrows)).collect::<Vec<_>>());
+}
+
 /// A war stable called to arms in the middle of a day is sent its horses
 /// then, not the next morning: with horses kept at the hall and its kit in
 /// its own store, the first raiders have enlisted within four hours, the

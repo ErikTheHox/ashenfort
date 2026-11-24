@@ -3448,14 +3448,20 @@ Why are my current sheep farms not producing wool, they should produce by the nu
 2026-11-24 21:15 UTC
 Why is ther no one rallying to the "war stable" in my current save right now? there is horses in the stable wepons everything exist, people should rally untill no resources exist in this world calls to arm, is the purpose of this game if called the shall rally to the call now no question if any resource exist in the world to be called to arms! find out why check. the stable has horses the war stable has wepons why do they no run to arm themself? if what resources i state exist but they dont arm then fix it!
 
-2026-11-24 22:00 UTC
+2026-11-24 21:40 UTC
 Then check why the fps is low during the night in my saves
 
-2026-11-24 22:20 UTC
+2026-11-24 21:45 UTC
 gussing it has something to to with the infinite Doing: "carting of the dead"
 
-2026-11-24 22:21 UTC
+2026-11-24 21:46 UTC
 find out why this cant ever be finished
+
+2026-11-24 22:05 UTC
+can you build a version that makes my current save still work, i would like to continue testing without restarting the game pelase tell me if you do this, pull the latest and build make it compatible!
+
+2026-11-24 22:12 UTC
+try to carry it over what matter shat
 
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
@@ -4069,3 +4075,4 @@ even during the night it might get stuck at like 80% because that is where the w
 2026-11-24 22:04 UTC  PR #461: The dead are carted in however far from a graveyard they lie (by way of the hall), by no more carts than there are dead
 2026-11-24 21:55 UTC  PR #459: Build menu by the bottom row: < Z X C V B N M open the tabs, digits pick; 1-4 the speeds with no list open; F flips; Delete or G removes
 2026-11-24 22:17 UTC  PR #458: Rings while their kind is in hand; a mine's ring its own, steady over days and nights
+2026-11-24 22:26 UTC  PR #464: Soldiers far from their company find their way by the hall; raiders out of arrows stand or wait at home - the owner's ticks 9 ms of a frame to 1
