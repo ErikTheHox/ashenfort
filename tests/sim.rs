@@ -1659,8 +1659,11 @@ fn a_finished_store_counts_its_leftover_wood() {
     assert_eq!(game.wood, before + 8, "the leftover wood is counted");
     let held = |game: &Game| (0..game.buildings.len()).filter_map(|i| game.buildings[i].as_ref().filter(|b| b.kind().is_store() && (b.built || game.hall == Some(i as u16)))).map(|b| b.goods[Cargo::Wood as usize]).sum::<u32>();
     assert_eq!(game.wood, held(&game));
+    // (Pulled down, what it held goes to the other stores - over their
+    // room if need be: since 2026-11-24 nothing is gone with a store.)
     game.bulldoze(256.0, 370.0).unwrap();
-    assert_eq!(game.wood, before, "pulled down, its wood goes with it and the count is where it was");
+    assert_eq!(game.wood, before + 8, "pulled down, its wood is in the town's other stores");
+    assert_eq!(game.wood, held(&game));
 }
 
 /// The carpenter's targets grow with the people but stop at what is used:
@@ -7019,6 +7022,11 @@ fn a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again() {
         let p = game.buildings[y as usize].as_ref().unwrap().pose;
         game.bulldoze(p.x, p.y).unwrap();
     }
+    // (And nothing to build with: what the yards held went to the hall
+    // when they were pulled down, since 2026-11-24.)
+    for c in [Cargo::Wood, Cargo::Stone] {
+        game.set_stock(c, 0);
+    }
     for y in 0..512 {
         for x in 397..404 {
             game.world.ground[y * 512 + x] = G_ROAD;
@@ -11072,4 +11080,158 @@ fn those_waiting_to_come_wait_for_the_stores() {
         game.tick();
     }
     assert!(people(&game) >= before + 4, "with the stores filled they come: {} grown, {before} before", people(&game));
+}
+
+/// THE COUNT (the owner, 2026-11-24, a corner stone of the game): what is
+/// made is counted from the moment it is made - on the maker's shelf, in a
+/// hauler's hands, in a store - and stays counted until its user has it.
+/// A town with a fletcher and a weaponsmith and no garrison or armory:
+/// tick by tick, each kind of arms in the count is the stores', the
+/// shelves' and the carriers' added up; the count and what is in use never
+/// fall; and what was made was seen on a shelf and in someone's hands.
+#[test]
+fn what_is_made_is_counted_until_its_user_has_it() {
+    let mut game = Game::with_world(World::blank(1024), 41);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    for x in [420.0, 450.0, 574.0, 604.0] {
+        game.place_built(pose(Kind::House, x, 600.0, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::StorageYard, 620.0, 470.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Arrowsmith, 400.0, 470.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Weaponsmith, 340.0, 470.0, 0.0, 1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    for (c, n) in [(Cargo::Food, 900), (Cargo::Wood, 150), (Cargo::Iron, 60), (Cargo::Coal, 40)] {
+        game.set_stock(c, n);
+    }
+    let arms = [Cargo::Bows, Cargo::Swords, Cargo::Shields, Cargo::Mail, Cargo::LeatherArmour];
+    let (mut least, mut on_shelf, mut in_hand) = ([0u32; 5], 0u32, 0u32);
+    for tick in 0..5 * DAY_TICKS {
+        game.tick();
+        for (k, &c) in arms.iter().enumerate() {
+            // (Counted here by hand, building by building and villager by villager.)
+            let stores: u32 = game.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(|b| b.goods[c as usize]).sum();
+            let shelves: u32 = game.buildings.iter().flatten().flat_map(|b| game.held(b)).filter(|&(made, _)| made == c).map(|(_, n)| n as u32).sum();
+            let hands: u32 = game.npcs.iter().filter(|n| n.cargo == c && !n.guest && !n.home_load).map(|n| n.carry as u32).sum();
+            // (The count is taken at the start of a tick: a tick behind what the tick then did.)
+            if tick % 50 == 0 {
+                let parts = game.count_parts(c);
+                assert!((parts.iter().sum::<u32>() as i64 - (stores + shelves + hands) as i64).abs() <= 2, "{c:?}: the count {parts:?} is the stores' {stores}, the shelves' {shelves} and the carriers' {hands}");
+            }
+            let all = stores + shelves + hands + game.in_use(c);
+            assert!(all >= least[k], "{c:?} on day {}: {all} where there were {} - made, and gone with no user", game.clock.day(), least[k]);
+            least[k] = all;
+            (on_shelf, in_hand) = (on_shelf.max(shelves), in_hand.max(hands));
+        }
+    }
+    let made: u32 = least.iter().sum();
+    assert!(made >= 4, "arms were made with no garrison or armory to make them for: {made}");
+    assert!(on_shelf > 0 && in_hand > 0, "and were counted on a shelf ({on_shelf}) and in someone's hands ({in_hand})");
+}
+
+/// A load no store has room for is not lost: it is carried on to a store
+/// that has room, and what none has room for is set down over the room
+/// (the owner, 2026-11-24: till then it was gone on arrival - 116 carts in
+/// 25 days of one game). Twelve villagers each bring ten hides (which
+/// nobody here uses) to a town whose one yard has room for five more:
+/// every hide is in the count after, the stores over their room.
+#[test]
+fn a_load_no_store_has_room_for_is_not_lost() {
+    let mut game = Game::with_world(World::blank(1024), 42);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    let hall = game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 620.0, 470.0, 0.0, 1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 900);
+    run(&mut game, 20);
+    let room = game.capacity(Cargo::Hides);
+    assert!(room > 5, "the yard keeps hides: {room}");
+    game.set_stock(Cargo::Hides, room - 5);
+    for n in game.npcs.iter_mut().filter(|n| n.adult(0)).take(12) {
+        n.take_load(Cargo::Hides, 10);
+        (n.at, n.state) = (hall, State::Wait);
+    }
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.count(Cargo::Hides), room - 5 + 120, "every hide brought is in the count: {:?}", game.count_parts(Cargo::Hides));
+    assert_eq!(game.stock(Cargo::Hides), room + 115, "all of it set down, the yard over its room");
+}
+
+/// One who takes up something else with a load in hand does not turn the
+/// load into it, nor lose it: it goes into the stores (2026-11-24: a hunter
+/// put to foraging with six of meat in hand had six of forage).
+#[test]
+fn a_load_in_hand_is_not_turned_into_another() {
+    let mut game = Game::with_world(World::blank(1024), 43);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Barrels, 40);
+    run(&mut game, 20);
+    let (meat, food) = (game.stock(Cargo::Meat), game.count(Cargo::Food));
+    let id = {
+        let n = game.npcs.iter_mut().find(|n| n.adult(0) && n.carry == 0).unwrap();
+        n.take_load(Cargo::Meat, 6);
+        n.take_up(Cargo::Food, 1);
+        assert_eq!((n.cargo, n.carry), (Cargo::Food, 1), "one of forage in hand, not seven");
+        n.id
+    };
+    run(&mut game, 50);
+    assert!(game.npcs.iter().any(|n| n.id == id));
+    assert_eq!(game.stock(Cargo::Meat), meat + 6, "the six of meat are in the stores");
+    assert!(game.count(Cargo::Food) <= food + 1 + 60, "and no forage came of them");
+}
+
+/// One who dies with a load in hand and a store's cart behind them takes
+/// neither out of the world: both are in the stores after (2026-11-24: a
+/// hauler made a soldier, or dead, took cart and load with them).
+#[test]
+fn a_carriers_load_and_cart_outlive_them() {
+    let mut game = Game::with_world(World::blank(1024), 44);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 620.0, 470.0, 0.0, 1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    run(&mut game, 20);
+    let (wood, carts) = (game.count(Cargo::Wood), game.stock(Cargo::Carts));
+    let id = {
+        let n = game.npcs.iter_mut().find(|n| n.adult(0) && n.carry == 0 && n.cart == 0).unwrap();
+        n.take_load(Cargo::Wood, 9);
+        (n.cart, n.hunger) = (1, STARVE_DAYS);
+        n.id
+    };
+    game.carts_out[0] += 1;
+    run(&mut game, 5);
+    assert!(!game.npcs.iter().any(|n| n.id == id), "they are dead");
+    assert_eq!(game.stock(Cargo::Carts), carts + 1, "their cart is in a store");
+    assert!(game.count(Cargo::Wood) >= wood + 9 - 3, "and their nine of wood in the count: {} of {wood} before (a fire may have burnt a log or two)", game.count(Cargo::Wood));
+}
+
+/// Meat brought to a store with no barrels: a third of the load spoils -
+/// and is counted: come in and used, and named as spoiled (the owner,
+/// 2026-11-24: it was simply gone).
+#[test]
+fn what_spoils_is_counted() {
+    let mut game = Game::with_world(World::blank(1024), 45);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    let hall = game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    run(&mut game, 20);
+    game.set_stock(Cargo::Barrels, 0);
+    game.set_stock(Cargo::Meat, 0);
+    game.set_stock(Cargo::Fish, 0);
+    let used = game.flow[Cargo::Meat as usize][1];
+    {
+        let n = game.npcs.iter_mut().find(|n| n.adult(0) && n.carry == 0).unwrap();
+        n.take_load(Cargo::Meat, 9);
+        (n.at, n.state) = (hall, State::Wait);
+    }
+    run(&mut game, 30);
+    assert_eq!(game.stock(Cargo::Meat), 6, "six of nine kept");
+    assert_eq!(game.spoiled[0], 3, "three spoiled, and said so");
+    assert!(game.flow[Cargo::Meat as usize][1] >= used + 3, "and counted as used");
 }

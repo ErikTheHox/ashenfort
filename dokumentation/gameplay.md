@@ -21,6 +21,65 @@ site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's
 first). A house's people carry its fuel and food home of an evening; a kitchen garden's food goes into its own house's pantry. The town hall
 and the garrisons use what is in their own store. Tools too are carried to the farms, foresters and mines that use them and wear out there (since 2026-11-23; until then they wore out in the store).
 
+## The count: what is made is counted until its user has it
+
+A corner stone of the game (the owner, 2026-11-24): **the figure the player is shown for a good
+is all of it the town has that nobody has yet taken to use.** A thing made is in that figure
+from the moment it is made, wherever it is, and stays in it until its user has it.
+
+**What is in the count**
+
+| Where | Example |
+|---|---|
+| In the stores | the hall, barns, yards, the armory, garrisons, towers, camps' kitchen tents |
+| Waiting where it was made | swords on the weaponsmith's shelf, bows at the fletcher's, stone in a mine's yard, meat and hides at a lodge, a farm's honey and yarn, logs felled on a site |
+| On its way | in a villager's hands or cart: a hauler's load, a forager's basket, a miner's cart |
+
+**What takes it out of the count: its user, and nothing else**
+
+- a soldier draws a sword, a bow, a shield, armour, a quiver of arrows; a villager a bow of
+  their own;
+- a building site has its wood and stone, a workshop what it works on, a fire its logs;
+- a household carries supper and fuel home; a market's stalls are stocked; someone eats;
+- a hauler takes a cart out; a traveller buys provisions; the trader is sold to;
+- meat and fish spoil where a store has no barrels to keep them (a third of the load):
+  counted as used, and said in the food's table (`N OF MEAT AND FISH SPOILED YESTERDAY`);
+- fire and the dead: what a store held when it burnt down or was smashed is lost with it, and
+  counted as used.
+
+**Nothing leaves the count any other way.** Till 2026-11-24 a good could simply be gone, and
+the player saw it made and then nowhere:
+
+- A load brought to a store with no room for it was lost on arrival (in 25 days of one game:
+  116 carts, 36 sheaves of wooden arrows, flour, barrels, iron ore). Now it is carried on to
+  the nearest store with room, and what no store has room for is **set down over the room**
+  where the carrier stands. The figure turns amber; makers stop, as they do when stores are
+  full.
+- A workshop made by the stores' stock alone: a carpenter made ten carts for four places while
+  the first were still on its shelf. Makers go by the count now.
+- A villager put to other work with a load in hand had the load turned into the new thing (six
+  of meat became six of forage) or dropped. The load goes into the stores.
+- A carrier who died, or was made a soldier, took load and cart out of the world. Both go into
+  the stores.
+- A store pulled down took what it held with it. It goes to the other stores. So does what a
+  war camp left behind still holds when it has rotted away.
+- A kiln took only the wood it had room for; the rest stays in the burner's hands.
+
+**What the player sees.** Every figure of the top bar is the count; its green or red is how the
+count changed yesterday, whoever made or used it. The table under a figure gives AVAILABLE (the
+count) and YESTERDAY (its change), and under the rows, for a good not all in the stores, where it
+is: `HONEY: IN STORES 0, WHERE MADE 7, ON THE WAY 3`, with `+N AT MARKETS` and `+N IN USE`
+beside the count - carts out with the haulers, and arms drawn: the bows, swords, shields and
+armour the soldiers hold, and the villagers' own bows. So a bow made and gone from the count is
+found again in IN USE. The statistics panel and the cards' orders show the count too.
+
+Before a town has an armory or a garrison, arms go to the storage yards, which keep them (the
+hall keeps none). They were never uncounted there; what the player missed were those on the
+smith's shelf, those in a hauler's hands, and those the villagers had taken as their own bows.
+
+The villagers' own reckoning (is there food for the winter, may newcomers come) still goes by
+what is in the stores and on the stalls: what is on a shelf across the map feeds nobody tonight.
+
 ## The land
 
 A new game picks its map (since 2026-11-23): how the mountains stand (*Map layouts* below), its
@@ -604,7 +663,7 @@ town with no barn yet had nowhere to put them). People carry
 what they gather to the nearest store with room for it, eat at the nearest store that has food
 (a store with none is no supper: they walk on to one that has - or, with every store empty, to
 a market with food on its stalls however far, since 2026-11-24 - and go hungry only when there
-is none in any store, on any stall or in their own pantry), and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
+is none in any store, on any stall or in their own pantry), and fetch fuel and workshop sacks where there are some. What a full store cannot take is carried on to another, or set down over its room: nothing is lost (since 2026-11-24, "The count").
 Fires, building sites and the like use only what has been carried to them (see "Nothing
 teleports"). Pointing at a store shows its card (see "Building cards").
 
@@ -785,7 +844,7 @@ looks for other work.
 
 Barrels: the first settlers bring ten. Each of the first twenty in a store gives it room for ten
 more food, meat, fish and ale. Each also keeps twenty of fish and meat: of a catch or a load of
-meat handed in at a store whose barrels are already full, a third spoils. A brewery fills one with
+meat handed in at a store whose barrels are already full, a third spoils (counted as used, and shown in the food's table: since 2026-11-24). A brewery fills one with
 every batch, so the barrels go out of the stores with the ale.
 
 ### The build area and its zones (since 2026-11-23, the owner's)
@@ -847,8 +906,8 @@ with the horse hitched. Once 10 of its stone, coal or ore wait, its first miner 
 drives it to the nearest store with room (the yard by the mine, as a rule), and brings it
 back, the horse to the pen. Haulers leave a mine with its own cart alone while its yard has room;
 a full one they fetch from too (since 2026-11-24: with the cart out it once stood full). A horse farm breeds the
-mine's third horse along with its pair; if the driver dies on the road, the cart is lost and the
-mine is sent another horse.
+mine's third horse along with its pair; if the driver dies on the road, the mine's cart is lost and the
+mine is sent another horse (a store's cart, and any load, goes back into the stores: "The count").
 
 **Timber wagons** (since 2026-11-18): a forester's hut keeps a horse cart of its own too, and
 a horse to draw it, sent from a horse farm as a mine's is and fed on hay brought to the hut. While
@@ -1159,7 +1218,8 @@ clear of an animal farm's whole ground (the farm, its pen and the lane).
 
 ## Removing a building
 
-A building removed leaves trodden earth where it stood. A site removed before anyone worked on it
+A building removed leaves trodden earth where it stood. What a store held goes to the other
+stores, over their room if need be (since 2026-11-24, "The count"; before, it went with the store). A site removed before anyone worked on it
 (nothing built, no tree felled) leaves the ground as it was, with no footprint (since 2026-11-20).
 
 ## Farm pens
@@ -1649,7 +1709,7 @@ we should hide behind its own menu like food"): all the food as one figure; the 
 and the other goods (a barrel), each a group shown by its icon and the total of its goods (since
 2026-11-22, the owner: "add a total sum to the side of them so they look like the other fields"),
 green or red by yesterday's change like the others, amber when one of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
-figure or a group shows a table: each good, how much is AVAILABLE, how that changed YESTERDAY
+figure or a group shows a table: each good, how much is AVAILABLE (the count: in the stores, where it was made, on its way - "The count"), how that changed YESTERDAY
 - green up, red down - and its PRODUCTION and CONSUMPTION: what came into the stores and what was
 used a day, on average over the last four days (`FLOW_DAYS`), each with a small arrow when the
 latest two days were above or below the two before (since 2026-11-21, the owner's; green when

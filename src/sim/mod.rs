@@ -509,6 +509,24 @@ pub struct Game {
     pub flow: [[u32; 2]; GOODS],
     #[serde(with = "crate::save::by_good")]
     pub flow_yesterday: [[u32; 2]; GOODS],
+    /// What of each good waits where it was made, and what is in
+    /// someone's hands or cart: with the stores' stock, the town's count
+    /// of it (`Game::count`). Counted once a tick (`take_stock`), not saved.
+    #[serde(skip)]
+    pub waiting: Vec<u32>,
+    #[serde(skip)]
+    pub carried: Vec<u32>,
+    /// Meat and fish spoiled for want of barrels: today so far, and all of
+    /// yesterday (`npc::unload`). Counted as used, and shown.
+    #[serde(default)]
+    pub spoiled: [u32; 2],
+    /// The count of each good at the last midnight, and how it had
+    /// changed over the day before: what the player sees of a good and
+    /// how it moved are one figure's (`changed_yesterday`).
+    #[serde(default)]
+    pub count_at_dawn: Vec<u32>,
+    #[serde(default)]
+    pub count_change: Vec<i32>,
     /// The last FLOW_DAYS whole days' flow, the latest first (each a
     /// [in, out] per good): for the goods table's production and
     /// consumption a day (`flow_per_day`).
@@ -868,6 +886,11 @@ impl Game {
             shoals: Vec::new(),
             flow: [[0; 2]; GOODS],
             flow_yesterday: [[0; 2]; GOODS],
+            waiting: Vec::new(),
+            carried: Vec::new(),
+            spoiled: [0; 2],
+            count_at_dawn: Vec::new(),
+            count_change: Vec::new(),
             flow_days: Vec::new(),
             saplings: Vec::new(),
             arrived: 0,
@@ -1110,6 +1133,7 @@ impl Game {
                 self.rooms[c] += HALL_STORE[c];
             }
         }
+        self.count_the_rest();
         let have: Vec<u32> = Cargo::ALL.iter().map(|&c| self.stock(c)).collect();
         // A full load to fetch (at an arms smith, any: `npc::fetch_least`),
         // with room for it in the stores.
@@ -1860,7 +1884,7 @@ impl Game {
     pub fn food_outlook(&self) -> FoodOutlook {
         let day = self.clock.day();
         let pantries: u32 = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum();
-        let held = self.edible() + pantries;
+        let held = self.edible_count() + pantries;
         let soldiers = self.soldiers.iter().filter(|s| s.stay.is_none()).count() as u32;
         let pigs: u32 = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::PigFarm && b.workers > 0).map(|b| (b.flock as u32).div_ceil(2)).sum();
         let eaten = self.npcs.len() as u32 + soldiers + pigs;
@@ -1886,6 +1910,89 @@ impl Game {
     pub(crate) fn tally(&mut self, cargo: Cargo, gained: u32, used: u32) {
         self.flow[cargo as usize][0] += gained;
         self.flow[cargo as usize][1] += used;
+    }
+
+    /// THE COUNT (the owner, 2026-11-24, a corner stone of the game): what
+    /// the town has of a good is all of it that nobody has taken to use -
+    /// in the stores (`stock`), waiting where it was made (a workshop's
+    /// shelf, a mine's yard, a farm's, a lodge's, logs felled on a site),
+    /// and in a villager's hands or cart on its way. A thing made is in
+    /// the count from the moment it is made, and stays in it until its
+    /// user has it: a soldier their sword, a site its timber, a workshop
+    /// what it works on, a household its supper and its fuel, a market its
+    /// stock. Nothing leaves the count any other way: a load a store has
+    /// no room for is carried on to one that has, or set down over the
+    /// room (`npc::unload`, `put_whole`); only meat and fish with no
+    /// barrels to keep them spoil, and that is counted as used
+    /// (`Game::spoiled`). This is the figure the player is shown.
+    pub fn count(&self, cargo: Cargo) -> u32 {
+        let [stores, waiting, carried] = self.count_parts(cargo);
+        stores + waiting + carried
+    }
+
+    /// By how much the count of a good changed over yesterday: all that
+    /// was made, less all that its users took, whoever they were.
+    pub fn changed_yesterday(&self, cargo: Cargo) -> i32 {
+        self.count_change.get(cargo as usize).copied().unwrap_or(0)
+    }
+
+    /// Everything to eat in the count, and on the markets' stalls: the
+    /// food figure the player is shown (`edible` is the stores' and the
+    /// stalls' alone, which the villagers' own reckoning goes by).
+    pub fn edible_count(&self) -> u32 {
+        Cargo::EDIBLE.iter().map(|&c| self.count(c)).sum::<u32>() + self.market_food
+    }
+
+    /// The count's three parts: in the stores, waiting where it was made,
+    /// being carried.
+    pub fn count_parts(&self, cargo: Cargo) -> [u32; 3] {
+        let k = cargo as usize;
+        [self.stock(cargo), self.waiting.get(k).copied().unwrap_or(0), self.carried.get(k).copied().unwrap_or(0)]
+    }
+
+    /// Counts, once a tick, what waits where it was made and what is being
+    /// carried (`count`). A household's own load - supper, fuel - and a
+    /// traveller's provisions are theirs already.
+    pub(crate) fn count_the_rest(&mut self) {
+        let (mut waiting, mut carried) = (vec![0u32; GOODS], vec![0u32; GOODS]);
+        for b in self.buildings.iter().flatten() {
+            if b.stored > 0
+                && let Some(c) = output_of(b)
+            {
+                waiting[c as usize] += b.stored as u32;
+            }
+            for (c, n) in YARD_GOODS.into_iter().zip(b.yard) {
+                waiting[c as usize] += n as u32;
+            }
+            waiting[Cargo::Wood as usize] += b.felled as u32;
+        }
+        for n in self.npcs.iter().filter(|n| n.carry > 0 && !n.home_load && !n.guest) {
+            carried[n.cargo as usize] += n.carry as u32;
+        }
+        (self.waiting, self.carried) = (waiting, carried);
+    }
+
+    /// Sets `n` of a good down at a store over its room: what no store has
+    /// room for is not lost (the owner, 2026-11-24; a disbanded soldier's
+    /// gear since 2026-11-21, `war::hand_in`). 0 if it is no store.
+    pub(crate) fn put_over(&mut self, store: u16, cargo: Cargo, n: u32) -> u32 {
+        if !self.keeps_stock(store) {
+            return 0;
+        }
+        let Some(b) = self.buildings[store as usize].as_mut() else { return 0 };
+        b.goods[cargo as usize] += n;
+        *self.stock_mut(cargo) += n;
+        n
+    }
+
+    /// Puts all `n` of a good into the stores: those nearest `from` with
+    /// room for it (`put_near`), and what none has room for at `from`
+    /// itself over its room - or at the hall, if `from` is no store.
+    /// Returns what went in: all of it, while there is a hall.
+    pub(crate) fn put_whole(&mut self, from: u16, cargo: Cargo, n: u32) -> u32 {
+        let put = self.put_near(from, cargo, n);
+        let over = if self.keeps_stock(from) { from } else { self.hall.unwrap_or(NONE) };
+        put + self.put_over(over, cargo, n - put)
     }
 
     /// Everything in store that can be eaten. Wheat and flour will do as
@@ -2746,11 +2853,24 @@ impl Game {
                 l.gate_s.remove(k);
             }
         }
-        // What a store held goes with it. (A store's site holds only what it
-        // is built of, never counted in the stock.)
+        // What a store held goes to the other stores - over their room, if
+        // need be (`put_whole`): pulled down by the player, or a camp
+        // struck, nothing it held is gone (the owner, 2026-11-24; till
+        // then it went with it). Burnt down or smashed by the dead it is
+        // lost with the building, and counted as used; a trader's yard is
+        // the trader's. (A store's site holds only what it is built of,
+        // never counted in the stock.)
         if whole && b.kind().is_store() && (b.built || self.hall == Some(idx)) {
+            let lost = b.burning > 0 || b.progress == 0 || b.kind() == Kind::TraderYard;
+            let hall = self.hall.unwrap_or(NONE);
             for c in Cargo::ALL {
-                *self.stock_mut(c) -= b.goods[c as usize];
+                let n = b.goods[c as usize];
+                *self.stock_mut(c) -= n;
+                if n > 0 && lost {
+                    self.tally(c, 0, if b.kind() == Kind::TraderYard { 0 } else { n });
+                } else if n > 0 {
+                    self.put_whole(hall, c, n);
+                }
             }
         }
         if let Some(sweep) = b.sweep.as_mut().filter(|_| whole) {
@@ -3434,6 +3554,10 @@ impl Game {
         let winter_night = day > 0 && ((day - 1) / SEASON_DAYS % 4) as usize == WINTER;
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
+        self.spoiled = [0, self.spoiled[0]];
+        let now: Vec<u32> = Cargo::ALL.iter().map(|&c| self.count(c)).collect();
+        self.count_change = now.iter().enumerate().map(|(k, &n)| self.count_at_dawn.get(k).map_or(0, |&d| n as i32 - d as i32)).collect();
+        self.count_at_dawn = now;
         self.flow_days.insert(0, self.flow_yesterday.to_vec());
         self.flow_days.truncate(FLOW_DAYS);
         self.paved_today = 0;

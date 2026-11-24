@@ -560,6 +560,11 @@ size with easy raids, each plank and both buttons are found where they are drawn
 275. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
 276. Archery and swordsmen are locked until a war stable stands, built or marked (`archery_and_swordsmen_wait_for_a_war_stable`).
 277. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
+278. The count: in a town with a fletcher and a weaponsmith and no garrison or armory, five days, tick by tick - each kind of arms in the count is the stores', the shelves' and the carriers' added up, the count and what is in use never fall, and what was made was seen on a shelf and in someone's hands (`what_is_made_is_counted_until_its_user_has_it`).
+279. Twelve villagers each bring ten hides to a town with room for five more: all 120 are in the count after, the stores over their room (`a_load_no_store_has_room_for_is_not_lost`; before, 115 were gone).
+280. Six of meat in hand and forage taken up: one of forage in hand, the six of meat in the stores (`a_load_in_hand_is_not_turned_into_another`).
+281. A carrier who dies with nine of wood and a store's cart: the cart is in a store, the wood in the count (`a_carriers_load_and_cart_outlive_them`).
+282. Nine of meat brought to a store with no barrels: six kept, three spoiled, counted as used and summed in `Game::spoiled` (`what_spoils_is_counted`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

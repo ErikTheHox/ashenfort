@@ -720,6 +720,41 @@ const GOOD: [u8; 3] = art::pal::SUCCESS;
 /// A figure that fell yesterday (a gain is GOOD).
 const LOSS: [u8; 3] = art::pal::DANGER;
 
+/// Where a good in the count is, for the goods table, when not all of it
+/// is in the stores: "IN STORES 12, WHERE MADE 5, ON THE WAY 3" - and
+/// what is beside the count: on the markets' stalls, and in use (carts
+/// out with the haulers, arms with the soldiers and villagers who drew
+/// them: `Game::in_use`).
+fn where_it_is(g: &Game, c: Cargo) -> String {
+    let [stores, waiting, carried] = g.count_parts(c).map(|n| c.shown(n));
+    let mut parts = Vec::new();
+    if waiting + carried > 0 {
+        parts.push(format!("IN STORES {stores}"));
+        if waiting > 0 {
+            parts.push(format!("WHERE MADE {waiting}"));
+        }
+        if carried > 0 {
+            parts.push(format!("ON THE WAY {carried}"));
+        }
+    }
+    let mut line = parts.join(", ");
+    let mut also = |text: String| {
+        if !line.is_empty() {
+            line.push_str(" ");
+        }
+        line.push_str(&text);
+    };
+    let stalls = c.shown(g.at_markets(c));
+    if stalls > 0 {
+        also(format!("+{stalls} AT MARKETS"));
+    }
+    let out = g.in_use(c);
+    if out > 0 {
+        also(format!("+{out} IN USE"));
+    }
+    line
+}
+
 /// The top bar's arrows (`Game::arrow_count`): every arrow the town has,
 /// and how many full quivers that is for each bowman - red under one,
 /// amber under two. The hover is the goods table as any other good's: iron
@@ -2934,7 +2969,7 @@ impl Session {
         if b.kind().is_store() {
             let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
             let here: Vec<String> = main.iter().filter(|&&c| b.room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.room(c as usize), c.name())).collect();
-            let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
+            let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.count(c), c.name())).collect();
             let named = |flow: Flow| Cargo::ALL.iter().filter(|&&c| b.flow[c as usize] == flow).map(|c| c.name()).collect::<Vec<_>>().join(", ");
             let (pulls, empties) = (named(Flow::Pull), named(Flow::Empty));
             let mut lines = vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
@@ -3414,8 +3449,8 @@ impl Session {
                 m.1 += b.made_days.iter().sum::<u32>();
             }
         }
-        let mut rows = vec![card::Row::Heading("IN STORE - THE LAST 7 DAYS - PAST YEAR".to_string())];
-        rows.extend(Cargo::ALL.iter().map(|&c| (c, g.stock(c), made[c as usize])).filter(|&(c, have, (days, year))| (have > 0 || year > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water).map(|(cargo, held, (days, year))| card::Row::Tally { cargo, held, days, year }));
+        let mut rows = vec![card::Row::Heading("AVAILABLE - THE LAST 7 DAYS - PAST YEAR".to_string())];
+        rows.extend(Cargo::ALL.iter().map(|&c| (c, g.count(c), made[c as usize])).filter(|&(c, have, (days, year))| (have > 0 || year > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water).map(|(cargo, held, (days, year))| card::Row::Tally { cargo, held, days, year }));
         card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
     }
 
@@ -4006,13 +4041,17 @@ impl Session {
     /// (`Game::flow_per_day`; owner, 2026-11-21).
     fn draw_goods_table(&self, frame: &mut Frame, goods: &[Cargo]) {
         let g = &self.game;
-        type FlowRow = (Cargo, String, i64, u32, (f32, i8), (f32, i8));
+        // AVAILABLE is the count (`Game::count`): all the town has of a
+        // good that no user has taken - in the stores, waiting where it
+        // was made, on its way in someone's hands. YESTERDAY is how that
+        // figure changed. Where it is, when not all in the stores, is
+        // written out after the row (`where_it_is`).
+        type FlowRow = (Cargo, String, i64, String, (f32, i8), (f32, i8));
         let rows: Vec<FlowRow> = goods.iter().map(|&c| {
-            let [made, used] = g.flow_yesterday[c as usize];
             // (Arrows by the arrow: `Cargo::shown`.)
             let (k, per) = (c.shown(1), c.shown(1) as f32);
             let scaled = |(v, trend): (f32, i8)| (v * per, trend);
-            (c, c.shown(g.stock(c)).to_string(), (made as i64 - used as i64) * k as i64, c.shown(g.at_markets(c)), scaled(g.flow_per_day(c, 0)), scaled(g.flow_per_day(c, 1)))
+            (c, c.shown(g.count(c)).to_string(), g.changed_yesterday(c) as i64 * k as i64, where_it_is(g, c), scaled(g.flow_per_day(c, 0)), scaled(g.flow_per_day(c, 1)))
         }).collect();
         let heads = ["AVAILABLE", "YESTERDAY", "PRODUCTION", "CONSUMPTION"];
         let change = |d: i64| if d > 0 { (format!("+{d}"), GOOD) } else if d < 0 { (d.to_string(), WARN) } else { ("0".to_string(), DIM) };
@@ -4024,18 +4063,18 @@ impl Session {
         let change_w = rows.iter().map(|r| text_width(&change(r.2).0)).chain([text_width(heads[1])]).max().unwrap_or(0);
         let made_w = rows.iter().map(|r| text_width(&rate(r.4.0)) + ARROW).chain([text_width(heads[2])]).max().unwrap_or(0);
         let used_w = rows.iter().map(|r| text_width(&rate(r.5.0)) + ARROW).chain([text_width(heads[3])]).max().unwrap_or(0);
-        let markets = |m: u32| if m > 0 { format!("+{m} AT MARKETS") } else { String::new() };
-        let market_w = rows.iter().map(|r| text_width(&markets(r.3))).max().unwrap_or(0);
+
         let gap = 2 * CHAR_W;
         // Columns: icon, name, available, change, production, consumption
-        // (each to the right), markets. Too many rows for the screen: two
-        // such columns side by side.
+        // (each to the right). Too many rows for the screen: two such
+        // columns side by side. Where a good is, when not all of it lies
+        // in the stores, is written under the table, a line a good.
         let name_x = art::ICON + 4;
         let have_x = name_x + name_w + gap;
         let change_x = have_x + have_w + gap;
         let made_x = change_x + change_w + gap;
         let used_x = made_x + made_w + gap;
-        let col_w = used_x + used_w + if market_w > 0 { gap + market_w } else { 0 };
+        let col_w = used_x + used_w;
         let row_h = art::ICON + 2;
         let ty = TOP_BAR + 3;
         // The food: whether it sees the town through winter (the owner,
@@ -4046,10 +4085,16 @@ impl Session {
                 Some(days) => (format!("LASTS {days} DAYS - SPRING IN {}", o.spring_in), if days < o.spring_in { WARN } else { GOOD }),
                 None => (format!("LASTS: MORE MADE THAN EATEN - SPRING IN {}", o.spring_in), GOOD),
             };
-            vec![first, (format!("{} TO EAT - {} EATEN A DAY, {} MADE IN WINTER", o.held, o.eaten, o.made), DIM)]
+            let mut lines = vec![first, (format!("{} TO EAT - {} EATEN A DAY, {} MADE IN WINTER", o.held, o.eaten, o.made), DIM)];
+            // (What spoiled for want of barrels: it was made, and it is gone - said, not hidden.)
+            if g.spoiled[1] > 0 {
+                lines.push((format!("{} OF MEAT AND FISH SPOILED YESTERDAY - BARRELS IN THE STORE KEEP THEM", g.spoiled[1]), WARN));
+            }
+            lines
         } else {
             Vec::new()
         };
+        let lasts: Vec<(String, [u8; 3])> = lasts.into_iter().chain(rows.iter().filter(|r| !r.3.is_empty()).map(|r| (format!("{}: {}", r.0.name(), r.3), INK))).collect();
         let extra = lasts.len() as i32 * LINE;
         let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE + extra;
         let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
@@ -4070,7 +4115,7 @@ impl Session {
                 text(frame, x0 + x + w - text_width(h), y0, h, DIM);
             }
         }
-        for (k, (cargo, have, d, m, made, used)) in rows.iter().enumerate() {
+        for (k, (cargo, have, d, _, made, used)) in rows.iter().enumerate() {
             let x0 = left + (k / per) as i32 * (col_w + gap);
             let y = y0 + LINE + (k % per) as i32 * row_h;
             let ty = y + (art::ICON - CHAR_H) / 2;
@@ -4090,7 +4135,6 @@ impl Session {
                     draw_trend(frame, x0 + right - 5, ty + (CHAR_H - 4) / 2, trend > 0, colour);
                 }
             }
-            text(frame, x0 + used_x + used_w + gap, ty, &markets(*m), DIM);
         }
         for (k, (line, colour)) in lasts.iter().enumerate() {
             text(frame, left, y0 + LINE + per as i32 * row_h + k as i32 * LINE, line, *colour);
@@ -4259,19 +4303,22 @@ impl Session {
         let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), by_change(d.coin_change as i64), Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY - YESTERDAY {:+}", g.coin, g.taxed, d.coin_change), "THE TAVERN, THE MARKETS AND SELLING TO THE TRADER BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string(), "CLICK: TRADE WITH THE TRADER".to_string()]))];
         // (A store nearly full shows amber, before the day's change.)
         let full = |have: u32, room: u32| have * 10 >= room * 9;
-        let change = |cs: &[Cargo]| cs.iter().map(|&c| g.flow_yesterday[c as usize][0] as i64 - g.flow_yesterday[c as usize][1] as i64).sum::<i64>();
-        let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
+        // (Every figure is the count, `Game::count`: in the stores, where
+        // it was made, on its way - all that no user has taken yet; and
+        // its colour how that figure changed yesterday.)
+        let change = |cs: &[Cargo]| cs.iter().map(|&c| g.changed_yesterday(c) as i64).sum::<i64>();
+        let food = (g.edible_count(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
         // (With the days it lasts at winter's rate, `Game::food_outlook`: the owner, 2026-11-21.)
         let food_days = g.food_outlook().days.map_or("OK".to_string(), |d| format!("{d}D"));
         goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
-            let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));
-            let total: u32 = group.iter().map(|&c| g.stock(c)).sum();
+            let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
+            let total: u32 = group.iter().map(|&c| g.count(c)).sum();
             goods.push((TopPic::Good(icon as usize), total.to_string(), if warn { WARN } else { by_change(change(&group)) }, Tip::Goods(group)));
         }
         for c in TOP_BASICS {
-            goods.push((TopPic::Good(c as usize), g.stock(c).to_string(), if full(g.stock(c), g.capacity(c)) { WARN } else { by_change(change(&[c])) }, Tip::Goods(vec![c])));
+            goods.push((TopPic::Good(c as usize), g.count(c).to_string(), if full(g.count(c), g.capacity(c)) { WARN } else { by_change(change(&[c])) }, Tip::Goods(vec![c])));
         }
         // Last, the arrows: how close to death the town is (the owner,
         // 2026-11-23).

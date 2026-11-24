@@ -580,7 +580,7 @@ glow), and handles camps left behind (`leave_camp`: their stores' policies set t
 `haul.rs` never sends off for being nearly full; `keep_camps` turns them to `Empty` once
 another company's camp has a kitchen tent or after `CAMP_ROT_DAYS`, and the emptying in
 `plan_hauls` sends a camp store's goods to the nearest pulling camp store first - to the last
-unit - taking the pieces down when empty or after `CAMP_ROT_DAYS + CAMP_LEFT_DAYS`). A left
+unit - taking the pieces down when empty or once it has rotted, `CAMP_ROT_DAYS`: what they still hold then is set down in the stores, `pull_down`). A left
 camp is remembered while `rot < 1`; `plan_camps` asks `camp_to_reuse` (no company, within
 `CAMP_REACH` of the post, tents enough) before `plan_camp`, and `reuse_camp` gives it to the
 company: unbuilt pieces' `done` cleared to be pitched again, the standing ones' policies back
@@ -1125,6 +1125,34 @@ miners are at work, resting in its pen, going about a horse farm's pen in pairs 
 spots and the bales - is only drawn (`horses_pass`), from the time.
 
 ## Stores and carrying
+
+**The count (`Game::count`, the owner's corner stone, 2026-11-24).** What the player is shown of
+a good is `stock` (the stores) + `waiting` (where it was made: `Building::stored` by
+`npc::output_of`, a farm's or lodge's `yard`, `felled` logs) + `carried` (every villager's
+`carry` but a household's own load and a guest's). The last two are counted once a tick in
+`take_stock` (`count_the_rest`, not saved); `count_parts` gives the three, `in_use` what its
+users hold beside it (carts out, arms drawn by soldiers, villagers' bows) and `edible_count`
+the food figure. `count_at_dawn` and `count_change` (saved) give `changed_yesterday`: the day's
+change of the figure itself, not of the tallies. The invariant: **a good leaves the count only
+by a user taking it.** What keeps it:
+
+- `npc::unload` puts what fits, sends the rest on (`Npc::drop` = `nearest_store(Need::Room)`,
+  never a store whose `policy` is `Flow::Empty`) and, with no room anywhere, `put_over`s it
+  where the carrier stands. `put_whole(from, c, n)` does the same for what is set down without
+  a carrier (a wagon's food, logs felled at the hall, a store pulled down).
+- `Npc::take_up` / `take_load` are the only ways a load is taken in hand: what was held of
+  another good goes to `Npc::spill`, which `step_npcs` puts into the stores after the
+  villager's turn. Never assign `cargo` and `carry` directly.
+- `release` (every way a villager is removed: death, enlisting) puts the load and a store's
+  cart into the stores.
+- `pull_down` moves a store's goods to the other stores unless it burnt (`burning > 0`) or was
+  smashed (`progress == 0`): then they are tallied as used.
+- `can_process` and the gatherers' gates in `has_work` ask `count(to) < capacity(to)`.
+- Spoiled meat and fish are tallied gained and used, and summed in `Game::spoiled`.
+
+The villagers' own reckoning (`edible`, `stock` in `plan`, `lean_days`, hauling) still goes by
+the stores. `tests/audit.rs` keeps the books tick by tick (VANISHED): what left the stores, the
+makers and the carriers without being tallied as used or handed to a user.
 
 **Lists by kind (2026-11-22).** `Game::kinds` lists the built buildings of each `Kind`, and
 `Game::roomy` the built stores: made anew in `take_stock` every tick and added to in `finish`, so

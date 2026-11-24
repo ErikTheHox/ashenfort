@@ -1006,8 +1006,10 @@ pub const CAMP_TOWER_DAY: u32 = 4;
 pub const CAMP_CLUTTER_A_DAY: u32 = 2;
 pub const CAMP_CLUTTER_MOST: u32 = 12;
 pub const CAMP_ROT_DAYS: u32 = 6;
-/// A camp left behind: its kitchen tent and wood pile are emptied by the
-/// haulers, and taken down when empty or after CAMP_LEFT_DAYS.
+/// (Till 2026-11-24 a camp left behind was taken down this long after it
+/// had rotted, what no store had room for lost. It is taken down as it
+/// rots now, what it holds set down in the stores: nothing is lost. Kept
+/// for the tests that wait it out.)
 pub const CAMP_LEFT_DAYS: u32 = 2;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
 /// them. Gold buys from the trader and pays mercenaries.
