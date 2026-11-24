@@ -3455,6 +3455,9 @@ Add a feature to the town hall, to lock the population growth, this will stop im
 
 Answers: births - "Births go on (Recommended)"; ways in - "All three (Recommended)"; space - "Free beds (Recommended)".
 
+2026-11-24 10:05 UTC
+run a test to make sure that haulers remove produced wepons from the weponsmiths
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
