@@ -2614,9 +2614,12 @@ impl Session {
             let y = (input.my + 12).min(menu_top - 28 - h).max(TOP_BAR + 1);
             self.draw_card(ui, &card, x, y, None);
         }
-        // (Above and right of the cursor's point, clear of the line under it.)
-        if pulling_down {
-            art::building_icon(ui, menu_picture(Tool::Bulldoze), input.mx + 3, input.my - art::BUILDING_ICON - 1);
+        // The demolish tool in hand: a bold red cross on the cursor itself,
+        // wherever it is over the world - larger over a building a click
+        // pulls down (the owner, 2026-11-24: the pick's picture beside the
+        // cursor was too discreet; "a strong X at least").
+        if self.tool == Tool::Bulldoze && !over_ui {
+            art::pull_down_cross(ui, input.mx, input.my, if pulling_down { 7 } else { 5 });
         }
 
         self.message_time = (self.message_time - dt).max(0.0);
@@ -4527,7 +4530,15 @@ impl Session {
                 };
                 let tone = if locked { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
                 art::button_box(frame, bx, by, w, h, tone);
-                let colour = if locked { [0xA8, 0xA4, 0x9C] } else if short { WARN } else if active { art::pal::TRIM_LIGHT } else { INK };
+                // The demolish tool's button is red: its plank washed red -
+                // deeper once it is in hand - and the cross for its picture
+                // (the owner, 2026-11-24).
+                let pulls_down = *button == Button::Pick(Tool::Bulldoze);
+                if pulls_down {
+                    // (Its picture's square left as wood: red on red is no cross.)
+                    frame.rect_blend(bx + 16, by + 2, w - 18, h - 4, art::PULL_DOWN, if active { 150 } else { 80 });
+                }
+                let colour = if locked { [0xA8, 0xA4, 0x9C] } else if pulls_down { INK } else if short { WARN } else if active { art::pal::TRIM_LIGHT } else { INK };
                 match *button {
                     // Dimmed while the stores cannot pay for it.
                     Button::Pick(tool) => {
@@ -4538,7 +4549,11 @@ impl Session {
                         // (Its digit in the open list.)
                         let digit = item_digit(i);
                         let (key, name) = (digit.as_str(), *label);
-                        art::building_icon(frame, menu_picture(tool), bx + 1, by + 1);
+                        if pulls_down {
+                            art::pull_down_cross(frame, bx + 1 + art::BUILDING_ICON / 2, by + h / 2, 4);
+                        } else {
+                            art::building_icon(frame, menu_picture(tool), bx + 1, by + 1);
+                        }
                         text(frame, bx + 17, by + (h - CHAR_H) / 2, name, colour);
                         // How many of it stand (built or going up), after its name.
                         let standing = kind.map_or(0, |k| g.buildings.iter().flatten().filter(|b| b.kind() == k).count());

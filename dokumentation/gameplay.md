@@ -335,8 +335,11 @@ the logistics center first, then the barn, the trading post, the storage yard, t
 arrow supply (the small barn and small yard were taken out on 2026-11-22, the owner: not worth
 having) - town (last in it CLEAR, the tool that pulls buildings down: with it, a building under
 the cursor is marked red, the line under it says CLICK TO PULL DOWN and the building's name in
-place of its card, and the tool's picture, a pick over rubble, stands at the cursor - since
-2026-11-24, the owner's: it was missed; over the town hall, THE TOWN HALL STAYS) - arms - the
+place of its card - since 2026-11-24, the owner's: it was missed; over the town hall, THE TOWN
+HALL STAYS. While the tool is in hand a bold red cross is drawn on the cursor itself, wherever
+it is over the world, larger over a building a click pulls down; and its button is red, with
+that cross for its picture, deeper red once it is in hand - the owner, 2026-11-24: the pick's
+picture beside the cursor was too discreet, "a strong X at least") - arms - the
 weapon makers and the leatherworker - and military, the war stable first since
 2026-11-21), each
 with a picture; when the screen is too narrow for them all at full width, each tab is only as
