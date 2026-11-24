@@ -948,6 +948,10 @@ pub const TENT_SLEEPS: usize = 2;
 /// A fishery's deck reaches DECK_REACH pixels each way along the water's
 /// edge from where its pier meets the water.
 pub const DECK_REACH: u32 = 25;
+/// No plank of a fishery's deck lies within DECK_FAR_CLEAR of the far bank:
+/// where the river narrows it reached across, a way over (the owner,
+/// 2026-11-24). More than a navigation cell.
+pub const DECK_FAR_CLEAR: i32 = 5;
 /// The homeless's tent cities (`sim::tents`): TENT_PEOPLE to a tent, laid
 /// out as a company's camp round its fire; a city goes on open ground with
 /// nothing of the town within TENT_CITY_CLEAR, from TENT_CITY_FROM out to

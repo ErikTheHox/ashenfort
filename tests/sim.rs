@@ -10357,3 +10357,35 @@ fn swordsmen_break_the_line_to_fight() {
         }
     }
 }
+
+/// A fishery is no way over a river (the owner, 2026-11-24: villagers
+/// crossed on its planks): where the river narrows near it, its deck stops
+/// short of the far bank; and none goes on water so narrow its pier nearly
+/// spans it.
+#[test]
+fn a_fishery_is_no_way_across_the_river() {
+    for (wide, neck) in [(20usize, 4usize), (20, 2)] {
+        let mut world = World::blank(512);
+        for y in 0..512 {
+            let w = if (270..290).contains(&y) { neck } else { wide };
+            for x in 260..260 + w {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 3);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::Dock, 251.5, 256.5, -1.0, 0.0)).expect("a fishery by the river");
+        run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 40) as u32);
+        assert!(!game.far.as_ref().unwrap().reaches(300.0, 256.0), "the far bank out of reach (neck {neck} px)");
+    }
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 260..272 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.check_place(&pose(Kind::Dock, 251.5, 256.5, -1.0, 0.0)).err(), Some("THE WATER IS TOO NARROW FOR A PIER"));
+}
