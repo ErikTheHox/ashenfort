@@ -1766,7 +1766,15 @@ world. At pixel size 4 the steps are (4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1,
 - **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. The light pass's last loop
   and the zoomed-out wear check are on all cores and in one pass, for it. Measured with
   `--scenario bench` on the VM's 4 threads: 4 ms at 480×270, 9 ms at 960×540, and 27-36 ms at
-  1920×1080. The ground pass is most of it, and it scales with cores. The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
+  1920×1080. The ground pass is most of it, and it scales with cores. Since 2026-11-24
+  (`performance-plan.md`, *The steady cost of a frame*) each of the three passes over every
+  pixel does less for a pixel, to the same picture: the ground pass is handed the land's height
+  and slope a row at a time (`World::height_row`: `height`'s own sums, the row's part done
+  once and the points taken a cell of the relief at a time - three heights a pixel were over
+  half the pass), and only for the part of the frame on the map; the light pass looks a
+  pixel's three channels up in tables made once a frame (a pixel's light is one of 10 steps
+  of firelight and 7 of the vignette), and adds up no firelight by day; the cloud pass leaves
+  a pixel under too thin a cloud before its dither is drawn. The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
 always `UI_SCALE` (4) screen pixels to a pixel whatever F2 is, with `UI_DETAIL` (4) finer pixels to
 each: the UI lays out in its pixels as before (`put`, `rect`, text and the painted pieces fill the
 whole block), and the goods icons draw into the finer ones (`Frame::paint_fine`), one icon pixel to a screen
@@ -1782,6 +1790,9 @@ Per frame:
    a one-pixel shadow, as a tree does. Open water flecks with the rain as puddles do (1 to 4 pixels
    in 64 by `Pal::rain`, every frame anew).
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
+   The shading of the slopes and the snow line go by the land's height: `world_pass` works
+   it out for a whole row of the frame at once (`World::height_row`) and hands each pixel its
+   own (`world_pixel`'s `hill` and `slope`).
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
@@ -1831,6 +1842,16 @@ Per frame:
 Every number that shapes the game lives in `src/config.rs`.
 
 ## UI art
+
+**What the UI draws again every frame is kept** (2026-11-24): a plank or a plaque
+(`art::wood_box`, `art::plaque`) fills its whole box, the same at the same place, so `art::kept`
+keeps its finer pixels by what it is and where and lays them back a row at a time
+(`Frame::blit_fine`; taken with `Frame::copy_fine`, only where the piece was drawn whole; all
+let go once 32 MB are kept). `library_frame` keeps its ring's pixels for each size of frame
+(64 sizes at most): before, it looked at every pixel inside the frame to draw its rim. The
+minimap's picture, made again every `MINIMAP_TICKS`, is laid the same way. `Frame::paint_fine`
+copies a solid colour straight over what is under it, and an icon is scaled by stepping along
+its piece, not by two divisions a pixel. Nothing of this changes a pixel.
 
 The UI's boxes are drawn in code (since 2026-11-20) in the look of the owner's component
 library (`dokumentation/ui-art/component-library.png`), its palette in `art::pal`:

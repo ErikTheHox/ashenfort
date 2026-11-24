@@ -6,6 +6,8 @@
 //! decoded once and cropped to what is painted.
 
 use super::Frame;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 /// A decoded piece, cropped to its painted part.
@@ -128,11 +130,30 @@ pub fn note_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
 /// its ring only, stretched round (x, y, w, h) with its corners whole: each
 /// pixel of it `scale` fine pixels across (3 for a window, 2 for a note).
 pub fn library_frame(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, scale: i32) {
+    // The ring's pixels for a frame of each size, worked out once: the
+    // minimap's is drawn every frame, a window's while it is up.
+    thread_local! {
+        static RINGS: RefCell<HashMap<(i32, i32, i32), Vec<(u16, u16, [u8; 4])>>> = RefCell::new(HashMap::new());
+    }
+    let d = frame.detail as i32;
+    let (fx, fy, size) = (x * d, y * d, (w * d, h * d, scale));
+    RINGS.with(|rings| {
+        let mut rings = rings.borrow_mut();
+        if rings.len() >= RINGS_KEPT && !rings.contains_key(&size) {
+            rings.clear();
+        }
+        for &(u, v, c) in rings.entry(size).or_insert_with(|| library_ring(size.0, size.1, scale)).iter() {
+            frame.paint_fine(fx + u as i32, fy + v as i32, c);
+        }
+    });
+}
+
+/// The pixels of `library_frame`'s ring for a frame `fw` x `fh` finer
+/// pixels: where in the frame, and the colour.
+fn library_ring(fw: i32, fh: i32, scale: i32) -> Vec<(u16, u16, [u8; 4])> {
     static FRAME: OnceLock<Sprite> = OnceLock::new();
     // (Its large top-left plate mirrored into every corner.)
     let s = FRAME.get_or_init(|| Sprite::load(include_bytes!("../../assets/ui/library/frame.png")).mirrored_corner(LIBRARY_FRAME_EDGE).cleared_outside(52));
-    let d = frame.detail as i32;
-    let (fx, fy, fw, fh) = (x * d, y * d, w * d, h * d);
     let (sw, sh) = (s.w * scale, s.h * scale);
     let edge = LIBRARY_FRAME_EDGE * scale;
     let (ex, ey) = (edge.min(fw / 2), edge.min(fh / 2));
@@ -146,6 +167,7 @@ pub fn library_frame(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, scale: i
             e + (p - e) * (size - 2 * e).max(1) / (len - 2 * e).max(1)
         }
     };
+    let mut ring = Vec::new();
     for v in 0..fh {
         let sv = src(v, fh, sh, ey) / scale;
         let in_v = v >= ey && v < fh - ey;
@@ -162,13 +184,16 @@ pub fn library_frame(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, scale: i
                 continue;
             }
             if c[3] > 0 {
-                frame.paint_fine(fx + u, fy + v, c);
+                ring.push((u as u16, v as u16, c));
             }
         }
     }
+    ring
 }
 
 /// The library frame's corners (its brass plates), and its band, in its own pixels.
+/// How many sizes of frame have their ring kept (`library_frame`).
+const RINGS_KEPT: usize = 64;
 const LIBRARY_FRAME_EDGE: i32 = 22;
 const LIBRARY_FRAME_BAND: i32 = 9;
 
@@ -250,6 +275,37 @@ pub fn board(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, band: i32, wood:
     }
 }
 
+/// A piece that fills its whole box - a plank, a plaque - kept as it was
+/// drawn: asked for again at the same place, it is laid from memory, a row
+/// at a time (`Frame::blit_fine`), not worked out pixel by pixel again; the
+/// bars and the build menu are the same pieces every frame. (A piece's
+/// grain goes by where it lies, so its place is part of what it is.) Once
+/// more than KEPT_BYTES are kept, all are let go.
+fn kept(frame: &mut Frame, which: u8, (x, y, w, h): (i32, i32, i32, i32), draw: impl FnOnce(&mut Frame)) {
+    // (The pieces by which, the frame's detail and the box; and their bytes in all.)
+    thread_local! {
+        static PIECES: RefCell<(HashMap<(u8, usize, i32, i32, i32, i32), Vec<[u8; 4]>>, usize)> = RefCell::new((HashMap::new(), 0));
+    }
+    let (d, key) = (frame.detail as i32, (which, frame.detail, x, y, w, h));
+    if PIECES.with(|p| p.borrow().0.get(&key).map(|block| frame.blit_fine(x * d, y * d, (w * d) as usize, block)).is_some()) {
+        return;
+    }
+    draw(frame);
+    // (Only a piece drawn whole: none cut by the screen's edge or a window's.)
+    if let Some(block) = frame.copy_fine((x, y, w, h)) {
+        PIECES.with(|p| {
+            let (pieces, bytes) = &mut *p.borrow_mut();
+            if *bytes > KEPT_BYTES {
+                pieces.clear();
+                *bytes = 0;
+            }
+            *bytes += block.len() * 4;
+            pieces.insert(key, block);
+        });
+    }
+}
+const KEPT_BYTES: usize = 32 << 20;
+
 /// A plank button, as the library's buttons: lit when pointed at, darker and
 /// turned in when pressed, grey when it cannot be used.
 pub fn button_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
@@ -266,9 +322,12 @@ pub fn chosen_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
 /// and a bronze rim - bright gold when lit or chosen - and a gold stud in
 /// each corner.
 pub fn wood_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone, chosen: bool) {
-    if w < 3 || h < 3 {
-        return;
+    if w >= 3 && h >= 3 {
+        kept(frame, 1 + tone as u8 * 2 + chosen as u8, (x, y, w, h), |frame| draw_wood_box(frame, x, y, w, h, tone, chosen));
     }
+}
+
+fn draw_wood_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone, chosen: bool) {
     let (base, rim, stud) = match (tone, chosen) {
         (_, true) => ([0x94, 0x5C, 0x30], pal::TRIM_LIGHT, pal::TRIM_LIGHT),
         (Tone::Lit, _) => ([0x7A, 0x48, 0x30], pal::TRIM_LIGHT, pal::TRIM_LIGHT),
@@ -604,9 +663,21 @@ pub fn pic(frame: &mut Frame, which: Pic, x: i32, y: i32) {
 fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32, size: i32) {
     let side = size * frame.detail as i32;
     let (fx, fy) = (x * frame.detail as i32, y * frame.detail as i32);
+    // (The piece's pixel under each finer one - `u * s.w / side`, and so
+    // down - stepped along, not divided out for every pixel.)
+    let (mut sv, mut left_v) = (0, 0);
     for v in 0..side {
+        let (mut su, mut left_u) = (0, 0);
         for u in 0..side {
-            frame.paint_fine(fx + u, fy + v, s.at(u * s.w / side, v * s.h / side));
+            frame.paint_fine(fx + u, fy + v, s.at(su, sv));
+            left_u += s.w;
+            while left_u >= side {
+                (left_u, su) = (left_u - side, su + 1);
+            }
+        }
+        left_v += s.h;
+        while left_v >= side {
+            (left_v, sv) = (left_v - side, sv + 1);
         }
     }
 }
@@ -867,9 +938,12 @@ pub fn dropdown(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, lit: bool) {
 /// a gold stud in each corner - the top bar's figures, the clock, the
 /// build menu's board.
 pub fn plaque(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
-    if w < 6 || h < 6 {
-        return;
+    if w >= 6 && h >= 6 {
+        kept(frame, 0, (x, y, w, h), |frame| draw_plaque(frame, x, y, w, h));
     }
+}
+
+fn draw_plaque(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
     planks(frame, x + 3, y + 3, w - 6, h - 6, [0x2A, 0x1B, 0x13]);
     for v in 0..h {
         for u in 0..w {

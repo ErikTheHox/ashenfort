@@ -140,6 +140,37 @@ impl Frame {
         }
     }
 
+    /// Lays a block of finer pixels, `w` to a row and none of them
+    /// see-through, with its top left at (fx, fy) in finer pixels: a
+    /// picture made before, a row at a time.
+    pub fn blit_fine(&mut self, fx: i32, fy: i32, w: usize, block: &[[u8; 4]]) {
+        let (d, (x0, y0, x1, y1), pw) = (self.detail as i32, self.clip, self.pw());
+        // The part of each row that lands inside the clip.
+        let (from, to) = ((x0 * d - fx).max(0), (x1 * d - fx).min(w as i32));
+        if w == 0 || from >= to {
+            return;
+        }
+        for (v, row) in block.chunks_exact(w).enumerate() {
+            let y = fy + v as i32;
+            if y >= y0 * d && y < y1 * d {
+                let at = y as usize * pw + (fx + from) as usize;
+                self.px[at..at + (to - from) as usize].copy_from_slice(&row[from as usize..to as usize]);
+            }
+        }
+    }
+
+    /// The finer pixels of the box (x, y, w, h), a row after another, to be
+    /// laid again with `blit_fine` - if all of the box may be drawn on.
+    pub fn copy_fine(&self, (x, y, w, h): (i32, i32, i32, i32)) -> Option<Vec<[u8; 4]>> {
+        let (x0, y0, x1, y1) = self.clip;
+        if w <= 0 || h <= 0 || x < x0 || y < y0 || x + w > x1 || y + h > y1 {
+            return None;
+        }
+        let (d, pw) = (self.detail, self.pw());
+        let (x, y, w, h) = (x as usize * d, y as usize * d, w as usize * d, h as usize * d);
+        Some((y..y + h).flat_map(|v| &self.px[v * pw + x..v * pw + x + w]).copied().collect())
+    }
+
     pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
         for yy in y.max(0)..(y + h).min(self.h as i32) {
             for xx in x.max(0)..(x + w).min(self.w as i32) {
@@ -169,7 +200,8 @@ fn over(p: &mut [u8; 4], c: [u8; 4]) {
     if c[3] == 0 {
         return;
     }
-    if p[3] == 0 {
+    // (A solid colour covers what is under it: most of what is painted.)
+    if p[3] == 0 || c[3] == 255 {
         *p = c;
         return;
     }
@@ -241,7 +273,6 @@ pub struct Renderer {
     /// the game's speed. Kept under GUST_WRAP, where the noise repeats.
     gust: (f32, f32),
     noise: Vec<u8>,
-    light: Vec<f32>,
     particles: particles::Particles,
     /// For each mine, how far its horses have walked from the pen to the gin
     /// (0 in the pen, 1 at the gin): they walk over, not jump.
@@ -260,7 +291,7 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1 }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1 }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -301,7 +332,7 @@ impl Renderer {
         clouds_pass(game, cam, &pal, &self.noise, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, &self.noise, gust, self.fine.max(1), frame);
-        light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
+        light::light_pass(game, cam, &pal, flicker, frame);
         if self.war_map {
             war_map_pass(game, cam, frame);
             return;
@@ -324,9 +355,11 @@ impl Default for Renderer {
 }
 
 /// Colour of one world pixel. `wear` is passed in because zoomed-out views use
-/// the maximum over the block they cover.
+/// the maximum over the block they cover; `hill` is the land's height here
+/// and `slope` its fall from 12 pixels to the north-west to 12 to the
+/// south-east, worked out a row at a time (`world_pass`).
 #[inline]
-fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
+fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f32) -> [u8; 4] {
     let Scene { w, pal, noise, flicker, shadow, .. } = *scene;
     let i = y * w.size + x;
     let h = hash2(x as u32, y as u32, 7);
@@ -334,7 +367,6 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     // Smooth noise, so that snow, ripening and ground tone come in patches.
     let patch = noise[(y & (NOISE - 1)) * NOISE + (x & (NOISE - 1))] as u32;
     // The lie of the land: snow comes first to the heights and leaves them last.
-    let hill = w.height(x as f32, y as f32);
     let snow_roll = if pal.snow_ground.max(pal.snow_wall) > 0 { (((patch * 3 + roll) >> 2) as f32 * (1.3 - 0.6 * hill)) as u32 } else { 256 };
     let field_roll = (patch * 3 + roll) >> 2;
     let snow = pal.snow[((h >> 3) & 1) as usize];
@@ -449,7 +481,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 }
             }
         } else if w.ground[i] == G_MOUNTAIN {
-            mountain_pixel(scene, x, y, &mut f, snow, snow_roll)
+            mountain_pixel(scene, x, y, hill, &mut f, snow, snow_roll)
         } else if w.ground[i] == G_PAVED {
             // A stone road: cobbles of 2 x 2 in rows, each row set over by
             // one, between dark joints; each cobble its own shade, lit along
@@ -532,7 +564,6 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     };
     // Shading of the slopes, lit from the north-west, to give the land shape:
     // faint on the lowland, strong high on the mountainsides.
-    let slope = w.height(x as f32 - 12.0, y as f32 - 12.0) - w.height(x as f32 + 12.0, y as f32 + 12.0);
     let steep = smoothstep(0.3, 0.55, hill);
     let most = 0.12 + 0.2 * steep;
     f = (f as f32 * (1.0 + (slope * (2.5 + 7.5 * steep)).clamp(-most, most))) as u32;
@@ -565,11 +596,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
 /// toward the light and dark on the others, a dark line of cliff where it
 /// meets the land, snow on the crests all year and lower down in winter.
 #[inline]
-fn mountain_pixel(scene: &Scene, x: usize, y: usize, f: &mut u32, snow: Rgb, roll: u32) -> Rgb {
+fn mountain_pixel(scene: &Scene, x: usize, y: usize, height: f32, f: &mut u32, snow: Rgb, roll: u32) -> Rgb {
     const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
     let (w, pal) = (scene.w, scene.pal);
     let (fx, fy) = (x as f32, y as f32);
-    let height = w.height(fx, fy);
     let slope = w.height(fx - 6.0, fy - 6.0) - w.height(fx + 6.0, fy + 6.0);
     // The light on the faces in a few steps, dithered between them.
     let light = ((slope * 7.0).clamp(-0.45, 0.45) * 5.0 + BAYER[(y & 3) * 4 + (x & 3)] / 16.0).floor() / 5.0;
@@ -698,8 +728,22 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
     let z = cam.zoom;
     let size = w.size as i32;
     let fw = frame.w;
-    frame.px.par_chunks_mut(fw).enumerate().for_each(|(fy, row)| {
+    // The frame's pixels that lie on the map, along either axis: from far
+    // out most of a frame is the dark beyond its edges.
+    let on_map = |o: i32, n: usize| {
+        let first = |edge: i32| (edge - o - z / 2 + z - 1).div_euclid(z).clamp(0, n as i32) as usize;
+        first(0)..first(size)
+    };
+    let (xs, ys) = (on_map(ox, fw), on_map(oy, frame.h));
+    // (Each thread its own three rows of heights: here, and to either side for the slope.)
+    frame.px.par_chunks_mut(fw).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, row)| {
         let wy = oy + fy as i32 * z;
+        if ys.contains(&fy) {
+            let (x, y) = (ox + xs.start as i32 * z + z / 2, wy + z / 2);
+            w.height_row(x, y, z, &mut hill[xs.clone()]);
+            w.height_row(x - 12, y - 12, z, &mut north[xs.clone()]);
+            w.height_row(x + 12, y + 12, z, &mut south[xs.clone()]);
+        }
         for (fx, px) in row.iter_mut().enumerate() {
             let wx = ox + fx as i32 * z;
             // Sample the middle of the block this framebuffer pixel covers.
@@ -728,7 +772,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                 }
                 if road { m.max(crate::config::WEAR_PACKED) } else { m }
             };
-            *px = world_pixel(&scene, sx as usize, sy as usize, wear);
+            *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], north[fx] - south[fx]);
         }
     });
 }
@@ -771,14 +815,22 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     let edge = 250.0 - pal.cloud * 130.0;
     let depth = 0.2 * pal.daylight;
     let fw = frame.w;
-    let at = |x: f32, y: f32| noise[((y as i64 & (NOISE as i64 - 1)) as usize) * NOISE + (x as i64 & (NOISE as i64 - 1)) as usize] as f32;
+    // (The noise's place for a coordinate: it tiles, NOISE across.)
+    let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
     frame.px.par_chunks_mut(fw).enumerate().for_each(|(fy, row)| {
         let wy = oy as f32 + (fy as f32 + 0.5) * z;
-        for (fx, p) in row.iter_mut().enumerate() {
+        // (The two rows of the noise this row of the frame runs along.)
+        let cy = wy - drift_y;
+        let (fine, broad) = (&noise[cell(cy * 0.25) * NOISE..][..NOISE], &noise[cell(cy * 0.1) * NOISE..][..NOISE]);
+        for (fx, p) in (0u32..).zip(row.iter_mut()) {
             let wx = ox as f32 + (fx as f32 + 0.5) * z;
-            let (cx, cy) = (wx - drift_x, wy - drift_y);
-            let v = at(cx * 0.25, cy * 0.25) * 0.6 + at(cx * 0.1, cy * 0.1) * 0.4;
-            let dither = (hash2(fx as u32, fy as u32, 11) & 15) as f32 - 7.5;
+            let cx = wx - drift_x;
+            let v = fine[cell(cx * 0.25)] as f32 * 0.6 + broad[cell(cx * 0.1)] as f32 * 0.4;
+            // (Too thin a cloud to shade this pixel however the dither falls.)
+            if v + 7.5 <= edge - 14.0 {
+                continue;
+            }
+            let dither = (hash2(fx, fy as u32, 11) & 15) as f32 - 7.5;
             let shade = crate::rng::smoothstep(edge - 14.0, edge + 14.0, v + dither);
             if shade > 0.0 {
                 let m = 1.0 - depth * shade;
