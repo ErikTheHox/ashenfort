@@ -400,6 +400,16 @@ impl Game {
         self.skeletons.iter().any(|s| (s.x - x).powi(2) + (s.y - y).powi(2) < r * r)
     }
 
+    /// How near the dead must be for a villager to run and hide, and stay
+    /// hidden: FEAR_RADIUS - but one gone a day without food slips out for
+    /// supper with the dead no nearer than FEAR_HUNGRY (the owner,
+    /// 2026-11-24: with the dead standing near for days, a hundred starved
+    /// in hiding beside full stores).
+    pub(super) fn fear_of(&self, n: &Npc) -> f32 {
+        let (_, evening, _) = self.clock.schedule();
+        if n.hunger >= 1 && n.fed_day != self.clock.day() && self.clock.day_frac() >= evening { FEAR_HUNGRY } else { FEAR_RADIUS }
+    }
+
     /// Villagers out in the open who see the dead coming run for the nearest
     /// building that is not burning - one with a way in from where they are -
     /// and hide in it.
@@ -408,6 +418,15 @@ impl Game {
         // (Not the guards up on the towers.)
         let towers = self.towers.clone();
         let hall = self.hall;
+        // With crows about, a shelter under a manned tower's bows is run to
+        // before a nearer one, if it is within COVER_RUN: the crows after
+        // them fly into the tower's arrows (the owner, 2026-11-24).
+        let cover: Vec<(f32, f32)> = if self.skeletons.iter().any(|s| s.kind.flies()) {
+            let manned = |t: u16| self.manned_by_soldiers(t) || npcs.iter().any(|n| hall == Some(n.job) && n.state == State::Loiter && n.at == t);
+            towers.iter().filter_map(|&t| self.buildings[t as usize].as_ref().filter(|b| b.kind() == Kind::Tower && manned(t)).map(|b| (b.pose.x, b.pose.y))).collect()
+        } else {
+            Vec::new()
+        };
         for n in npcs.iter_mut().filter(|n| n.visible() && !matches!(n.state, State::Flee | State::Shoot | State::Gone | State::Arrive | State::Leave)) {
             if hall == Some(n.job) && n.state == State::Loiter && towers.contains(&n.at) {
                 continue;
@@ -416,18 +435,20 @@ impl Game {
             if self.takes_aim(n) {
                 continue;
             }
-            if !self.dead_near(n.x, n.y, FEAR_RADIUS) {
+            if !self.dead_near(n.x, n.y, self.fear_of(n)) {
                 continue;
             }
-            let mut shelters: Vec<(f32, u16)> = (0..self.buildings.len())
+            let mut shelters: Vec<(bool, f32, u16)> = (0..self.buildings.len())
                 .filter_map(|i| {
                     let b = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0 && b.kind().is_hub())?;
                     let (dx, dy) = (b.door.0 as f32, b.door.1 as f32);
-                    (!self.dead_near(dx, dy, FEAR_RADIUS / 2.0)).then_some(((dx - n.x).powi(2) + (dy - n.y).powi(2), i as u16))
+                    let d = (dx - n.x).powi(2) + (dy - n.y).powi(2);
+                    let open = d > COVER_RUN * COVER_RUN || !cover.iter().any(|t| (t.0 - dx).hypot(t.1 - dy) < BOW_RANGE * TOWER_REACH);
+                    (!self.dead_near(dx, dy, FEAR_RADIUS / 2.0)).then_some((open, d, i as u16))
                 })
                 .collect();
-            shelters.sort_by(|a, b| a.0.total_cmp(&b.0));
-            for &(_, hub) in shelters.iter().take(3) {
+            shelters.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+            for &(_, _, hub) in shelters.iter().take(3) {
                 let door = self.buildings[hub as usize].as_ref().map(|b| b.door_px()).unwrap_or((n.x, n.y));
                 let Some(field) = self.fields.get(hub as usize).and_then(|f| f.as_ref()) else { continue };
                 let mut path = Vec::new();
@@ -482,6 +503,10 @@ impl Game {
             }
         }
         skeletons.retain(|s| s.hp > 0);
+        // (The ways of those gone forgotten.)
+        if !self.dead_ways.is_empty() && self.clock.tick.is_multiple_of(200) {
+            self.dead_ways.retain(|id, _| skeletons.iter().any(|s| s.id == *id));
+        }
         self.slain += (before - skeletons.len()) as u32;
         // (And those a necromancer raised this tick.)
         skeletons.append(&mut self.skeletons);
@@ -608,7 +633,13 @@ impl Game {
                 s.aim = self.nearest_tinder(s.x, s.y);
             }
             let Some(to) = self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
-            self.shamble(s, to);
+            // By the way the living walk to it, where that is known from
+            // here: round water, a mountain's spur, what stands between
+            // (the owner, 2026-11-24: straight at it, they stood for good
+            // behind a pond or a house already burning). Else straight.
+            if !self.by_its_way(s, s.aim) && !self.by_a_way_round(s) {
+                self.shamble(s, to);
+            }
             return;
         }
         // Far out and out of sight, on along the way DEAD_FAR_CELLS cells a
@@ -1047,13 +1078,107 @@ impl Game {
 
     /// The nearest building that will burn and is not burning yet.
     fn nearest_tinder(&self, x: f32, y: f32) -> u16 {
+        // (One there is a way to from here before a nearer one beyond
+        // water: `by_its_way`.)
+        let way = |i: usize| self.fields.get(i).and_then(|f| f.as_ref()).is_some_and(|f| f.reaches(x, y));
         (0..self.buildings.len())
             .filter_map(|i| {
                 let b = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0 && burns(b.kind()))?;
-                Some(((b.pose.x - x).powi(2) + (b.pose.y - y).powi(2), i as u16))
+                Some((!way(i), (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2), i as u16))
             })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map_or(NONE, |(_, i)| i)
+            .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
+            .map_or(NONE, |(_, _, i)| i)
+    }
+
+    /// May one of the dead not step here while it follows a way over the
+    /// walking grid (`by_its_way`, `by_a_way_round`): into what stops the
+    /// dead (`blocked`: a building, a gatehouse), or a cell shut to
+    /// walking. (By the grid's cells as the living walk them, not pixel by
+    /// pixel as `barred` asks: a cell at a stream's edge or a bridge's end
+    /// is open though a pixel of it is water, and one of the dead held to
+    /// the pixels stood there between its way and the field, 2026-11-24.)
+    fn off_the_way(&self, kind: DeadKind, x: f32, y: f32) -> bool {
+        let c = CELL as f32;
+        !self.world.inside(x as i32, y as i32) || self.blocked(kind, x, y) || self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0
+    }
+
+    /// A step toward building `aim` along its own field (`Game::fields`,
+    /// the way the living walk to its door), as the dead come in along
+    /// theirs: the field's ways smoothed on open ground, cell by cell near
+    /// what is in the way. False where the field does not reach, at its
+    /// goal, or with the next step barred to the dead.
+    fn by_its_way(&self, s: &mut Skeleton, aim: u16) -> bool {
+        let Some(f) = self.fields.get(aim as usize).and_then(|f| f.as_ref()) else { return false };
+        let c = CELL as f32;
+        let (cx, cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
+        let dir = f.dir_at(cx, cy);
+        if dir == DIR_GOAL || dir == DIR_NONE {
+            return false;
+        }
+        let pace = self.pace(s);
+        if let Some((ux, uy)) = smooth_way(f, cx, cy) {
+            let (nx, ny) = (s.x + ux * pace, s.y + uy * pace);
+            if !self.off_the_way(s.kind, nx, ny) && !self.off_the_way(s.kind, nx + ux * c, ny + uy * c) {
+                s.look = (s.x + ux * 8.0, s.y + uy * 8.0);
+                (s.x, s.y) = (nx, ny);
+                return true;
+            }
+        }
+        let (dx, dy) = DIRS[dir as usize];
+        let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
+        let d = (tx - s.x).hypot(ty - s.y).max(0.01);
+        let (nx, ny) = (s.x + (tx - s.x) / d * pace, s.y + (ty - s.y) / d * pace);
+        if self.off_the_way(s.kind, nx, ny) {
+            return false;
+        }
+        s.look = (tx, ty);
+        (s.x, s.y) = (nx, ny);
+        true
+    }
+
+    /// A step toward the building one of the dead aims at along a way
+    /// planned for it over the walking grid (`Nav::search`, as a soldier's
+    /// way round is) to the building's door: for a house, which has no
+    /// field of its own. Planned once for an aim, on the skeleton's turn,
+    /// and kept in `Game::dead_ways`. False with no way planned or found,
+    /// at its end, or with the next step barred to the dead.
+    fn by_a_way_round(&mut self, s: &mut Skeleton) -> bool {
+        let c = CELL as f32;
+        if self.dead_ways.get(&s.id).is_none_or(|w| w.0 != s.aim) {
+            if !(self.clock.tick + s.id as u64).is_multiple_of(20) {
+                return false;
+            }
+            let Some(door) = self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).map(|b| b.door) else { return false };
+            let n = self.nav.n as i32;
+            let cell = |x: f32, y: f32| (((x / c).floor() as i32).clamp(0, n - 1), ((y / c).floor() as i32).clamp(0, n - 1));
+            // (From the nearest open cell: it may stand at a wall's foot.)
+            let (hx, hy) = cell(s.x, s.y);
+            let here = (0..=2i32).flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy)))).map(|(dx, dy)| (hx + dx, hy + dy)).find(|&(x, y)| self.nav.cost_at(x, y) > 0);
+            let mut cells = Vec::new();
+            let found = here.is_some_and(|h| self.nav.search(h, cell(door.0 as f32, door.1 as f32), DEAD_SEARCH_CELLS, &mut cells) == super::nav::Search::Found);
+            // (The way's points last first, to take them off its end.)
+            let way: Vec<(f32, f32)> = if found { cells.iter().rev().map(|&(x, y)| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0)).collect() } else { Vec::new() };
+            self.dead_ways.insert(s.id, (s.aim, way));
+        }
+        let Some((aim, mut way)) = self.dead_ways.remove(&s.id) else { return false };
+        while way.last().is_some_and(|&(x, y)| (x - s.x).hypot(y - s.y) < 1.5) {
+            way.pop();
+        }
+        let step = way.last().copied().and_then(|(tx, ty)| {
+            let d = (tx - s.x).hypot(ty - s.y).max(0.01);
+            let pace = self.pace(s);
+            let (nx, ny) = (s.x + (tx - s.x) / d * pace, s.y + (ty - s.y) / d * pace);
+            (!self.off_the_way(s.kind, nx, ny)).then_some(((tx, ty), (nx, ny)))
+        });
+        // (Barred - a gatehouse on the way, a house gone up since - the
+        // way is dropped: straight on from here, and a new one next aim.)
+        if step.is_none() {
+            way.clear();
+        }
+        self.dead_ways.insert(s.id, (aim, way));
+        let Some((look, at)) = step else { return false };
+        (s.look, s.x, s.y) = (look, at.0, at.1);
+        true
     }
 
     /// A step straight toward `to` - or, with a wall in the way, along it.

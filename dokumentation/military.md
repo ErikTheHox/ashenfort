@@ -393,7 +393,12 @@ other castle-building games; the rules are our own.
   living out of doors they see within 100 px, soldiers up on the walls too: a peck every 90
   ticks kills a villager or wounds a soldier once. With no one to peck they wheel round the town
   90 px out. Swords cannot reach them: only arrows and bolts bring them down
-  (one does), and only a company with bowmen in it goes after them. They burn nothing and leave
+  (one does), and only a company with bowmen in it goes after them. While crows are about, a
+  villager running to hide passes by a nearer shelter for one under a manned tower's bows (within
+  135 px of it), if its door is no more than 100 px off (`COVER_RUN`, 2026-11-24): the crows after them
+  fly into the tower's arrows, so a tower among the workshops is the town's standing guard against
+  them. Point at a tower or ballista, or open its card, and every one's reach is ringed (its own in
+  gold), so the ground no bow covers shows. They burn nothing and leave
   the trader's carts alone.
 - **Necromancers** (since 2026-11-19) walk at the back of every raid from the eighth on: one, one
   more every sixth raid, up to three. A necromancer walks at a skeleton's pace toward the fallen
@@ -453,7 +458,16 @@ other castle-building games; the rules are our own.
      the armory) and what lies on the ground. A fire burns for a day, charring the roof, and the
      building is gone.
    - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
-     in that is not burning, and hide there till the dead are gone.
+     in that is not burning, and hide there till the dead are gone. One who has gone a day
+     without food slips out at supper time to eat, unless the dead are within 24 px, and hides
+     again after (since 2026-11-24: with the dead standing near for days, a hundred starved in
+     hiding beside full stores).
+   - **In the town** (since 2026-11-24): one of the dead that has reached the town goes for the
+     nearest building that will burn by a way round what is between - the way the living walk
+     to that building, or for a house a way of its own over the same ground - and one there is
+     a way to before a nearer one beyond water. (Till then it walked straight at it and stood
+     for good behind a pond, a mountain's spur or a building already alight: four stood so in
+     one town for 25 days, and the town hid and starved.)
    - **Not in tests:** `Game::raids` is on for real games only.
 4. Lances: forming up, hunting, the front line and the bowmen behind it, arrows in flight. *Done*
    (`sim::war`):

@@ -267,8 +267,13 @@ impl Game {
     /// A house's tier up, its new roof done: the wood or tiles used, the
     /// house drawn again under it, a flag up.
     pub(super) fn roofed(&mut self, h: u16, day: u32) {
+        // (A join is done after the villagers' pass, `finish_joins`: this is
+        // called from within it, where `Game::npcs` is empty, and the second
+        // cottage's household was never moved - 2026-11-24.)
         if self.buildings.get(h as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.joining.is_some()) {
-            self.join_houses(h, day);
+            if !self.joins_done.contains(&h) {
+                self.joins_done.push(h);
+            }
             return;
         }
         let Some(b) = self.buildings.get_mut(h as usize).and_then(|b| b.as_mut()).filter(|b| b.roofing) else { return };
@@ -341,6 +346,15 @@ impl Game {
             }
             self.roofs.push(a);
             return;
+        }
+    }
+
+    /// The joins whose work was done in this tick's pass over the villagers
+    /// (`roofed`), carried out now that the villagers are all in their place.
+    pub(super) fn finish_joins(&mut self) {
+        let day = self.clock.day();
+        for h in std::mem::take(&mut self.joins_done) {
+            self.join_houses(h, day);
         }
     }
 

@@ -3063,6 +3063,43 @@ fn guards_man_the_towers() {
     assert!(game.arrows < 20, "with the tower's arrows");
 }
 
+/// With a crow after them, a villager runs past the nearest shelter to one
+/// under a manned tower's bows; from the dead on foot, to the nearest as
+/// ever (the owner, 2026-11-24).
+#[test]
+fn from_crows_villagers_run_to_shelter_under_a_tower() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 90.0, 0.0, 1.0)).unwrap();
+    let t = game.place_built(pose(Kind::Tower, 256.0, 200.0, 0.0, -1.0)).unwrap();
+    let covered = game.place_built(pose(Kind::StorageYard, 256.0, 280.0, 0.0, 1.0)).unwrap();
+    let open = game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    let manned = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        game.npcs.iter().any(|n| game.on_tower(n) == Some(t))
+    });
+    assert!(manned, "a guard should go up the tower");
+    for (kind, to) in [(DeadKind::Skeleton, open), (DeadKind::Crow, covered)] {
+        let i = game.npcs.iter().position(|n| n.visible() && n.job != hall && !n.bow && n.state != State::Flee).expect("a villager about");
+        let id = game.npcs[i].id;
+        // (They take fright every tenth tick: held there till then.)
+        for _ in 0..10 {
+            let mut dead = Skeleton::new(0, 310.0, 370.0, kind);
+            dead.hp = 200;
+            game.skeletons = vec![dead];
+            let n = &mut game.npcs[i];
+            if n.state != State::Flee {
+                (n.x, n.y, n.state) = (256.0, 370.0, State::Wait);
+            }
+            game.tick();
+        }
+        let n = game.npcs.iter().find(|n| n.id == id).unwrap();
+        assert_eq!((n.state, n.dest), (State::Flee, to), "from a {kind:?}: the yard by the tower is {covered}, the nearer one {open}");
+    }
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]
@@ -5994,6 +6031,18 @@ fn an_inn_serves_the_houses_a_walk_away() {
         seen = seen.max(game.npcs.iter().filter(|n| !n.guest && n.at == inn).count());
     }
     assert!(seen > 0, "drinkers at the alehouse of an evening");
+    // And they stay on there an hour longer than they would go in (INN_LATE,
+    // the owner, 2026-11-24) - past midnight too: the latest of them, a
+    // little before their evening ends, still out.
+    let day = game.clock.day();
+    let goer = game.npcs.iter().filter(|n| game.inn_goer(n, day)).max_by(|a, b| game.evening_end(a).total_cmp(&game.evening_end(b))).map(|n| n.id).expect("someone drinks at the alehouse");
+    let end = game.evening_end(game.npcs.iter().find(|n| n.id == goer).unwrap());
+    assert!(end > game.clock.schedule().2, "an inn-goer's evening ends after the common hour");
+    let wait = (((end - 0.01 + 2.0 - game.clock.day_frac()) % 1.0) * DAY_TICKS as f32) as u32;
+    run(&mut game, wait);
+    let n = game.npcs.iter().find(|n| n.id == goer).unwrap();
+    use final_defense::sim::npc::State;
+    assert!(!matches!(n.state, State::Home | State::ToHome | State::Porch), "{} INN_LATE past their own bedtime, still out: {:?} at {:.3}", n.id, n.state, game.clock.day_frac());
     assert_eq!(Kind::Alehouse.inn_beds(), 4);
     assert_eq!(Kind::Alehouse.seats().len() * 2, Kind::Tavern.seats().len(), "half the tavern's drinkers");
 }
@@ -10467,4 +10516,209 @@ fn a_fishery_is_no_way_across_the_river() {
     let mut game = Game::with_world(world, 3);
     game.place_built(pose(Kind::TownHall, 150.0, 256.0, 0.0, 1.0)).unwrap();
     assert_eq!(game.check_place(&pose(Kind::Dock, 251.5, 256.5, -1.0, 0.0)).err(), Some("THE WATER IS TOO NARROW FOR A PIER"));
+}
+
+/// Villagers hiding from the dead do not starve in hiding (the owner,
+/// 2026-11-24): with one of the dead standing 50 px from the hall's door
+/// for a week - on an islet, out of reach - those hiding there slip out at
+/// supper time once they have gone a day without food, and nobody starves.
+#[test]
+fn the_hungry_slip_out_of_hiding_to_eat() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut world = World::blank(512);
+    // An islet before the hall's door, water all round it.
+    let (ix, iy) = (258.0f32, 276.0f32);
+    for y in 256..296 {
+        for x in 238..278 {
+            let d = (x as f32 + 0.5 - ix).hypot(y as f32 + 0.5 - iy);
+            if (4.0..12.0).contains(&d) {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 12);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap();
+    }
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, DAY_TICKS);
+    game.skeletons.push(Skeleton::new(1, ix, iy, DeadKind::Skeleton));
+    let (mut hid, mut hungriest) = (0usize, 0u8);
+    for _ in 0..7 * DAY_TICKS {
+        game.tick();
+        // (It stays on its islet.)
+        if let Some(d) = game.skeletons.first_mut() {
+            (d.x, d.y, d.hp) = (ix, iy, 3);
+        }
+        hid = hid.max(game.npcs.iter().filter(|n| n.state == State::Hide).count());
+        hungriest = hungriest.max(game.npcs.iter().map(|n| n.hunger).max().unwrap_or(0));
+    }
+    assert!(hid >= 2, "villagers hid from it: {hid}");
+    assert_eq!(game.starved, 0, "nobody starved in hiding (the hungriest went {hungriest} days without)");
+    assert!(hungriest < STARVE_DAYS, "the hungriest went {hungriest} days without food");
+}
+
+/// A workshop pulled down while one of its workers is out with its hand
+/// cart: the cart is nobody's own any more and goes into a store, soon
+/// (the audit, 2026-11-24: the baker stood with it for most of a day, and
+/// then it was gone).
+#[test]
+fn a_gone_workshops_cart_goes_to_a_store() {
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let bakery = game.place_built(pose(Kind::Bakery, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Flour, 400);
+    game.buildings[bakery as usize].as_mut().unwrap().goods[Cargo::Carts as usize] = 1;
+    let mut carter = None;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if let Some(n) = game.npcs.iter().find(|n| n.cart == 1 && n.mine_cart == bakery) {
+            carter = Some(n.id);
+            break;
+        }
+    }
+    let id = carter.expect("a baker sets off with the bakery's cart");
+    game.bulldoze(256.0, 330.0).expect("the bakery pulled down");
+    let mut stood = 0;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        let n = game.npcs.iter().find(|n| n.id == id).expect("the baker");
+        stood += (n.cart == 1 && n.state == State::Wait) as u32;
+        if n.cart == 0 {
+            break;
+        }
+    }
+    let n = game.npcs.iter().find(|n| n.id == id).unwrap();
+    assert_eq!(n.cart, 0, "the cart put down within the day (stood waiting with it {stood} ticks)");
+    assert!(stood < 600, "not left standing with it: {stood} ticks");
+    assert_eq!(game.stock(Cargo::Carts), 1, "in a store, not lost");
+}
+
+/// What a store holds with no room for it - the wood left over from
+/// building a barn - is carried to a store that keeps it (the audit,
+/// 2026-11-24: 8 to 60 wood sat in barns and garrisons for good).
+#[test]
+fn wood_left_in_a_barn_is_carried_to_a_store_that_keeps_wood() {
+    let mut game = bare_game(23);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let barn = game.place_built(pose(Kind::Warehouse, 256.0, 340.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    assert_eq!(game.buildings[barn as usize].as_ref().unwrap().room(Cargo::Wood as usize), 0, "a barn keeps no wood");
+    // (As a finished site leaves it: in the barn, and in the town's count.)
+    game.buildings[barn as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = 8;
+    game.wood += 8;
+    let before = game.stock(Cargo::Wood);
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.buildings[barn as usize].as_ref().unwrap().goods[Cargo::Wood as usize], 0, "the wood gone from the barn");
+    let yards: u32 = hall_yards(&game, hall).iter().map(|&y| game.buildings[y as usize].as_ref().unwrap().goods[Cargo::Wood as usize]).sum();
+    let held = game.buildings[hall as usize].as_ref().unwrap().goods[Cargo::Wood as usize] + yards;
+    assert!(held >= 8, "and in the hall's yards: {held}");
+    assert!(game.stock(Cargo::Wood) + 8 >= before, "none of it lost: {} of {before}", game.stock(Cargo::Wood));
+}
+
+/// With no food in any store and plenty on a market's stalls, people eat
+/// at the market - however far from their homes it stands (the audit,
+/// 2026-11-24: out of its 250 px they walked to the hall for supper, found
+/// none, were counted fed and a day hungrier, and starved beside 800 meals).
+#[test]
+fn with_the_stores_empty_people_eat_at_a_market_however_far() {
+    let mut game = Game::with_world(World::blank(1024), 31);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
+    for y in [430.0, 460.0, 560.0, 590.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    // A market 500 px from the houses: out of its reach.
+    let market = game.place_built(Pose { span: 1, ..pose(Kind::Market, 640.0, 512.0, 0.0, 1.0) }).unwrap();
+    // (And a farm and a house by it: a stall is minded by a farming family.)
+    game.place_built(pose(Kind::Farm, 780.0, 512.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 640.0, 580.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    let (mut hungriest, mut kept) = (0, false);
+    for _ in 0..7 * DAY_TICKS {
+        // (Its stalls kept stocked, the stores empty.)
+        let m = game.buildings[market as usize].as_mut().unwrap();
+        m.goods[Cargo::Food as usize] = m.goods[Cargo::Food as usize].max(40);
+        kept |= m.workers > 0;
+        for c in Cargo::EDIBLE {
+            game.set_stock(c, 0);
+        }
+        game.tick();
+        hungriest = hungriest.max(game.npcs.iter().map(|n| n.hunger).max().unwrap_or(0));
+    }
+    assert!(kept, "a keeper minds the stall");
+    assert_eq!(game.starved, 0, "nobody starved beside the market's food (the hungriest went {hungriest} days)");
+    assert!(hungriest < STARVE_DAYS - 1, "nobody near it: the hungriest went {hungriest} days without");
+}
+
+/// One kept out past their evening comes home to a full pantry and eats
+/// (the audit, 2026-11-24: supper was had in the evening hours only, and a
+/// hauler or a hunter far off went to bed unfed beside 23 meals, day after
+/// day).
+#[test]
+fn one_home_late_still_has_supper() {
+    let mut game = Game::with_world(World::blank(1024), 32);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
+    let home = game.place_built(pose(Kind::House, 140.0, 460.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(2);
+    game.set_stock(Cargo::Food, 50);
+    run(&mut game, DAY_TICKS);
+    game.set_stock(Cargo::Food, 0);
+    let id = game.npcs.iter().find(|n| n.home == home && n.adult(game.clock.day())).expect("someone lives there").id;
+    let (_, evening, sleep) = game.clock.schedule();
+    let mut worst = 0;
+    for _ in 0..5 * DAY_TICKS {
+        // (The pantry kept full; nothing in the stores.)
+        game.buildings[home as usize].as_mut().unwrap().goods[Cargo::Food as usize] = 10;
+        let t = game.clock.day_frac();
+        // Kept 600 px off through the evening and the first of the night.
+        if t > evening - 0.02 && t < (sleep + 0.03).min(0.99) {
+            let Some(n) = game.npcs.iter_mut().find(|n| n.id == id) else { break };
+            (n.x, n.y, n.state) = (800.0, 512.0, State::Wait);
+            n.path.clear();
+        }
+        game.tick();
+        worst = worst.max(game.npcs.iter().find(|n| n.id == id).map_or(0, |n| n.hunger));
+    }
+    assert!(game.npcs.iter().any(|n| n.id == id), "still alive: starved {} moved away {} day {}", game.starved, game.moved_away, game.clock.day());
+    assert!(worst <= 1, "never two days without a meal with a full pantry at home: {worst}");
+}
+
+/// A traveller who stays after days as a guest is no hungrier for the visit
+/// (the audit, 2026-11-24: a guest's days are not counted, but on the day
+/// one stayed all of them were at once - four days with a caravan, and the
+/// new villager starved the tick after settling, beside full stores).
+#[test]
+fn a_guest_who_stays_does_not_starve_of_the_visit() {
+    let mut game = Game::with_world(World::blank(1024), 33);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 5_000);
+    game.add_settlers(80);
+    run(&mut game, 10);
+    let day = game.clock.day();
+    for n in game.npcs.iter_mut().skip(10) {
+        n.guest = true;
+        n.leave_day = day + 5;
+    }
+    run(&mut game, 8 * DAY_TICKS);
+    assert!(game.stayed > 0, "some of the 70 stay");
+    assert_eq!(game.starved, 0, "none of the {} who stayed starved of their days as guests", game.stayed);
 }

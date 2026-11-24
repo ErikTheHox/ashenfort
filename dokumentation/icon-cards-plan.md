@@ -145,3 +145,16 @@ small boxes.
    rows; the rules too).
 3. Small icons: **drawn in code**.
 4. Order: **all phases in one go**, a PR each, merged as they finish.
+
+## Follow-up: production blocks (2026-11-24, built)
+
+The owner's: a production building as blocks of inputs > output > progress ring, each good as
+"icon cost here/most" - total information, since a workshop keeps a most of each good, not shared
+space (its input a day's work, `input_target`; each supply its keep, `haul::supplies`; its output
+15, one product at a time). Cost in gold, here/most in white (red short of a batch, amber full or
+the town's stores full); inputs stacked one above the other (`extras_of`: a sword's iron and coal,
+an arrow's iron, a coat's wool, a brewery's barrel); the batch's time moved into the tip. The
+PRODUCTION/NEEDS grids are dropped on workshops and mines (what is left, one grid without names);
+farms and hunters keep theirs (their own case). Mines: output and dig batch. Tools: a block of
+their own, ring = the next tool's wear, "+N%" = how much faster its people work.
+

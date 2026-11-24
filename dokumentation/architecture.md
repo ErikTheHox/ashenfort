@@ -671,7 +671,7 @@ counted every 60 ticks by `count_bowmen` (the smiths ask while `npcs` is taken o
 recruits have claimed, no more than `kit_sources(Bows, NONE)` holds (no garrison's store).
 `bow_errand` is an evening errand after clothes (`Reason::Bow`, `Reason::Arrows`): the nearest
 source, a half sheaf's store first for arrows. `arm_villager` runs in `decide` wherever they stand,
-taking only where `kit_sources` allows (`take_kit`). `take_fright` calls `takes_aim` before fear:
+taking only where `kit_sources` allows (`take_kit`). From the audit of 2026-11-24, in `decide`: a cart whose `mine_cart` building is gone loses it; `cart_back` sends a free hand with a hand cart and no errand to the nearest store with `shed_room`; a supply set down at a built workplace is capped by its keep (`haul::supplies`). `plan_flows` gives a store `Flow::Empty` for a good it holds and has no room for (emptied to the last unit in `plan_hauls`). `step_npc` clamps every position to the map. Nothing called from within `step_npcs` may look for villagers in `Game::npcs`: it is empty for the pass (taken out, `std::mem::take`). A cottage join finished by a roofer is therefore only noted (`roofed` -> `Game::joins_done`) and carried out by `content::finish_joins` right after the pass (2026-11-24: `join_houses` moved nobody, and the second household kept a home that was gone). Meals (2026-11-24): `eat_at_home` runs in the evening, and also for one `late` (home past the evening's end, or `hunger >= 1`) at any hour; `famished` (a day without, not fed today) makes `hungry` true by day and, in `decide`'s `Phase::Day`, sends them to `breakfast` first (home if `pantry > 0`, else `supper_place`, never the place they stand at); `supper_place` is the minded, stocked market within `MARKET_REACH` of home, else `nearest_store(Need::Food)` while any store has food, else the nearest stocked market anywhere, else the hall; `eat()` at a place with nothing counts a hungry day only when no store, no stall (`market_food`) and not their own pantry has any; `pantry_spare` is worked out from the stores alone, not `edible()`. A guest who stays gets `fed_day = u32::MAX` (a newcomer's). `take_fright` (and the way out of `State::Hide`) asks `Game::fear_of`: FEAR_RADIUS, or FEAR_HUNGRY for one a day without food at supper time. In the town the dead go to their `aim` by `dead::by_its_way` (the aim's own `Game::fields` entry, smoothed like `dead_far`) or, for a house, which has none, `by_a_way_round` (a `Nav::search` to its door, kept in `Game::dead_ways` by skeleton id, not saved); both step by `off_the_way` - the walking grid's cells and `blocked`, not `barred`'s pixels - and `shamble` is what is left when neither leads on. `nearest_tinder` takes a building whose field reaches the skeleton first. `take_fright` calls `takes_aim` before fear:
 with arrows and one of the dead within `BOW_RANGE`, `State::Shoot`; `shoot` each tick looses an
 `Arrow` every `SHOOT_TICKS` (led by `lead`), false with none in range or no arrow (then
 `rethink`). Production: `armament_of` returns a bow every other batch at an arrowsmith's whose
@@ -999,7 +999,7 @@ closer (since 2026-11-24: of the spots tried for a smithy, an alehouse or a fire
 ten are; a search that found nowhere took 8-16 ms of a tick and now takes 0.1-1). `blocks_a_door` (in `free_ground`, `free_ground_tight`, the tent cities' `pitchable` and, since 2026-11-23, a war camp's layout in `camp.rs`: a camp with a piece before a door is not laid out there)
 refuses a pose on any nearby building's door lane (`lane`: from its front wall CELL + DOOR_LANE
 out, seven wide) or one whose own lane runs into a building; `doorless` kinds have none.
-`tests/blocks.rs` runs a town for ten days and checks the rows, the backs and that no door is shut.
+`Pose::stamp` finds the door's cell again (`find_door`) and keeps the yard (`Pose::yard`) off it. `tests/blocks.rs` runs a town for ten days and checks that four houses in five stand in a block (half wall to wall, a quarter back to back) and that no door is shut.
 `found_lodge` (the country trades) never searches nearer than the first ring (`out` at least 0, so
 70 px from the hall or planner) and skips spots within `LODGE_FROM_HOMES` of a home. The `settle`
 scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.
@@ -1170,7 +1170,11 @@ point, for the watchers (`watch_site`) and the children's gangs (`pick_play_spot
 
 Each villager's hours are shifted by `Npc::stagger`, from `-T_EARLY` to `1 - T_EARLY` of
 `T_STAGGER`. The night begins at `Npc::bedtime` instead: the same spread, but hashed from the
-villager's fire pit and one of three bands, so a fire's people leave together.
+villager's fire pit and one of three bands, so a fire's people leave together. An inn-goer
+(`Game::inn_goer`: a grown-up with an id divisible by three whose house has an inn) keeps their
+evening `INN_LATE` longer (2026-11-24), on past midnight if it falls so - the "before waking is
+night" rule gives way to it; `Game::evening_end` says when, and `step_npc` asks `inn_goer` only
+inside that window.
 
 ## Groups on the road
 
@@ -1616,7 +1620,8 @@ way-finding, no walls; `fight` sends a blade (`Arm::Sword`, `Cavalry`, a raider 
 `ENGAGE_RANGE` by `go_to` instead of `to_place`; the company's front halts at `ENGAGE_RANGE / 2` and keeps
 its `facing` while the target is within `ENGAGE_RANGE` (2026-11-24). `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a
 bowman's aim), `quarry`/`raid_quarry` leave them out for a company with no bowmen, and a
-ballista never aims at one. `crows_in` is how many a raid brings. `raise_dead` brings each raid's
+ballista never aims at one. `take_fright`, with a flier among the dead, sorts the shelters within `COVER_RUN` whose door a manned tower
+(`manned_by_soldiers`, or a guard up on it) reaches before the rest (2026-11-24). `crows_in` is how many a raid brings. `raise_dead` brings each raid's
 skeletons, `giants_in` giants and `hounds_in` hounds. In `step_skeleton` the kind sets the swing
 and reach, the sight for prey (`HOUND_SIGHT`), the pace (`pace`), whether walls stop it
 (`blocked`: giants and hounds) and whether it sets buildings alight (not hounds). A hound whose

@@ -3444,6 +3444,12 @@ Check for cards/windows with alot of text. plan how to replace those cards with 
 
 Answers: words - "Hover tips on every piece (Recommended)"; headings - "Keep them"; icon art - "Drawn in code (Recommended)"; order - "All phases in one go".
 
+2026-11-24 07:05 UTC
+Lets talk about production buildings with blocks like [INputs > output > progress circkle]. For these buildings we can have storage of tproducsts in the input block like "InptIcon cost#/stock#(Max#)" > ProductIcon output#/stock#(max#)" this would give us total information, assuming we have max stock of a single product and not storage space. so lets talk on this
+
+2026-11-24 07:20 UTC
+Yes drop needs/production grids. i like the design layedout above. farms, hunters are special casses. Mines can have the output and progress as they produce on a fixed scedule. For buildings using tools a consumption with progress can be intresting in a simlar way to the production.
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -3467,12 +3473,6 @@ Answers (fixes): "Horse farm FULL sign (Recommended)", "Haulers help stalled min
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
-
-== Session f561b452 (2026-11-24) ==
-2026-11-24 06:40 UTC
-In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
-
-Answers: when the ring shows - "Placing a new hall (Recommended)", "Hovering the hall", "Clicked hall: no ring today".
 
 2026-11-24
 stone roads are grey?
@@ -3502,12 +3502,39 @@ Are ice walkable?
 2026-11-24
 WHy can npc cross rivers on fishing docks
 
+2026-11-24
+Go thruew the game, check for bugs, odd behaviour. if its a bug, try to prove it. report back with your findings.
+
+2026-11-24
+now lets try to fix them in order. event the unproven if you have a idee how to solve the theoretical issue
+
+Answers: hiding - "Slip out to eat (Recommended)"; founding - "Cap leatherworkers only (Recommended)".
+
+2026-11-24
+the connection where lost
+
+== Session f561b452 (2026-11-24) ==
+2026-11-24 06:40 UTC
+In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
+
+Answers: when the ring shows - "Placing a new hall (Recommended)", "Hovering the hall", "Clicked hall: no ring today".
+
 == Session f561b452 (2026-11-24, continued) ==
 2026-11-24 07:20 UTC
 Lets look into the moving of finished tools from the wepon smith. first do they share the same inventory? (They should ofcourse not, but verify for me they dont). We want the Weponsmiths inventory to be moved on a higher priority to the armories by the "haulers", that wepons are "stuck" in the smiths when the first army is approching is extremly stressfull and iritating and makes the transport system feals unresponsive and that the game is against you.
 Arrow smith, make it so that the arrow production is 1 wood + 1 iron > 2 arrows (i think it is 1 arrow now that is produced)
 
 Answers: smiths - "Weapon + arrow smith (Recommended)"; arrows - "skip this, i thought it produced 1 arrow, maybe another icon, or somthing to indicate it is not an arrow but a "quiver" i assume that is waht a sheave is?"; how to show a sheaf - "Count arrows, not sheaves".
+
+2026-11-24 08:00 UTC
+Now is there some sound missing that can improve the emmersion. Maybe add some more sound track. how is the sounds around the Ale houses (can we make so people stay around slightly longer outside them).
+
+Answers: inn stay - "1 game hour later (Recommended)"; sounds - "Ale house bed (Recommended)", "Pigs and horses (Recommended)", "Winter wind", "Soldiers on the march"; music - "2 more night tunes (Recommended)", "2 winter day tunes", "Title theme", "Tavern tune".
+
+2026-11-24 09:30 UTC
+We have flying enemies in the enemy roster, that can go over mountains and walls, what can we do to defend the town from this flying menece, how should it be doable for player to defend more passively and easy. should we add a new tower or is horse raiders good enough
+
+Answer (to: no new tower - 1 villagers run to shelter under a tower, 2 show every tower's reach, 3 ballista against crows, 4 a tower upgrade): "go for 1,2"
 
 == What came of it: pull requests merged into main ==
 
@@ -3878,3 +3905,12 @@ Answers: smiths - "Weapon + arrow smith (Recommended)"; arrows - "skip this, i t
 2026-11-24 07:34 UTC  PR #411: Blades fight loose (break the line within 40 px of the dead), the guard ring when picked, the dead closer together (8 px)
 2026-11-24 07:52 UTC  PR #413: Arms fetched from a smith first, straight to the armory; arrows counted by the arrow
 2026-11-24 07:57 UTC  PR #415: A fishery is no way over a river: its deck clear of the far bank, no pier on water too narrow
+2026-11-24 08:33 UTC  PR #418: Inn-goers stay an hour longer, on past midnight
+2026-11-24 08:32 UTC  PR #417: Production blocks: workshop and mine cards as inputs > output > ring, each good as cost and here/most; tools as a wear block; PRODUCTION/NEEDS grids dropped on workshops and mines
+2026-11-24 08:45 UTC  PR #420: Audit: the findings of six unattended games (dokumentation/audit-2026-11-24.md), the audit harness and two proofs as ignored tests
+2026-11-24 09:39 UTC  PR #422: The dead in the town find their way round; the hungry slip out of hiding to eat
+2026-11-24 09:49 UTC  PR #423: A joined cottage's household moves into the town house
+2026-11-24 10:11 UTC  PR #424: Doors kept clear of a building's own yard; blocks' back rows count for more
+2026-11-24 10:21 UTC  PR #425: Audit, the smaller things: carts, supplies, stranded goods, the map's edge, leatherworkers
+2026-11-24 11:01 UTC  PR #426: Crows: villagers shelter under manned towers; every tower's reach shown
+2026-11-24 11:30 UTC  PR #428: Hunger beside food: late supper, the stalls asked, guests who stay

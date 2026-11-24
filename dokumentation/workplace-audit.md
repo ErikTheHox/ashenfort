@@ -26,7 +26,7 @@ roads are for a later pass.
 | A mine with its own horse cart was never on the carriers' list: with the cart out and the yard full it stood full | Fixed: a full mine is fetched from too. In the towns audited this was rare (2 looks a year); most of the "full" was the misreport above |
 | Clay pit, tile kiln and potter never built: a clay pit is looked for within 320 px of the hall (`CLAY_SEARCH`), and on all four maps checked the nearest water was 409-1169 px away; 178 of 180 homes on seed 1 were tier 2, all short of pottery | The owner: the villagers keep to their build area in a real game; beyond it is the player's. Each works when placed (`tests/workplaces.rs`) |
 | Iron mine, smelter, smithy, weaponsmith never built: coal beyond the 900 px mine reach (seeds 2 and 4: 921 and 980 px), and on seed 1 iron at 1,361 px, inside `IRON_SEARCH` (1,600) but outside the build area (1,000 since 2026-11-24) | As above: the player's to place; each works when placed |
-| Mass starvation with no raids: newcomers grow the town four- to sixfold in years two and three (218 to 1,299 villagers on seed 1, 229 to 871 on seed 2), the food runs out over the third winter, and 928 and 423 starve | Open: to be looked into next |
+| Mass starvation with no raids: newcomers grow the town four- to sixfold in years two and three (218 to 1,299 villagers on seed 1, 229 to 871 on seed 2), the food runs out over the third winter, and 928 and 423 starve | Open: to be looked into next. The same as "a town that outgrows its food" in `audit-2026-11-24.md` (seen there in a raided game); these runs were before its hunger fixes (PR #428) |
 
 ## Checked and as designed
 

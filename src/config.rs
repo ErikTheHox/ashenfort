@@ -54,6 +54,10 @@ pub const SLEEP_AFTER_SUNSET: f32 = 0.13 + 1.0 / 24.0;
 pub const WORK_EARLIEST: f32 = 0.20 - 1.0 / 24.0;
 pub const WORK_LATEST: f32 = 0.75 + 1.0 / 24.0;
 pub const SLEEP_LATEST: f32 = 0.90 + 1.0 / 24.0;
+/// Those who spend the evening at their inn (a third of the grown-ups,
+/// `Game::inn_goer`) stay on this much longer than the rest, so the inns are
+/// the last places astir (the owner, 2026-11-24).
+pub const INN_LATE: f32 = 1.0 / 24.0;
 /// How long people sit on their porches before going in for the night.
 pub const PORCH_TIME: f32 = 0.09;
 /// Each villager keeps their own hours, spread over this much of the day:
@@ -884,6 +888,9 @@ pub const ARMS_SHARE: f32 = 0.10;
 /// their number; the player builds as many as he likes.
 pub const PEOPLE_PER_WEAPONSMITH: usize = 100;
 pub const PEOPLE_PER_ARROWSMITH: usize = 150;
+/// Nor leatherworkers than one for every PEOPLE_PER_LEATHERWORKER (the
+/// owner, 2026-11-24: four and five stood with nobody at work).
+pub const PEOPLE_PER_LEATHERWORKER: usize = 150;
 /// No armour (mail, leather armour) is made till the stores hold this many
 /// weapons - swords and bows together - unless there are soldiers
 /// already and more than one workshop making weapons (since 2026-11-18).
@@ -1050,6 +1057,9 @@ pub const COMPANY_FIELD_MAX: usize = 600;
 /// Following one, a new way is looked for (every 20th tick) once their
 /// place has moved SOLDIER_REPLAN px from where it leads.
 pub const SOLDIER_SEARCH_CELLS: usize = 20_000;
+/// One of the dead in the town plans its way to the building it aims at
+/// over at most this many cells (`dead::by_a_way_round`).
+pub const DEAD_SEARCH_CELLS: usize = 8_000;
 pub const SOLDIER_REPLAN: f32 = 16.0;
 /// The front line closes with the dead to FRONT_HOLD of them (a swordsman's
 /// strokes are under *Arms*). A bowman looses an arrow at the dead within BOW_RANGE every
@@ -1169,6 +1179,9 @@ pub const CROWS_FROM: u32 = 5;
 pub const CROW_FLOCK: u32 = 6;
 pub const CROW_FLOCK_EVERY: u32 = 2;
 pub const CROW_FLOCK_MOST: u32 = 20;
+/// With crows about, a villager running to hide passes by nearer shelters
+/// for one under a manned tower's bows, if it is within COVER_RUN px.
+pub const COVER_RUN: f32 = 100.0;
 /// The necromancer walks behind its raid at a skeleton's pace toward the
 /// fallen lying within NECRO_SEEK, raises one within NECRO_REACH as a
 /// skeleton every NECRO_RAISE ticks, steps away from soldiers nearer than
@@ -1260,6 +1273,9 @@ pub const BURN_TICKS: u32 = 7200;
 /// nearest building that is not on fire and hides in it for at least
 /// HIDE_TICKS, until none of the dead is that near.
 pub const FEAR_RADIUS: f32 = 64.0;
+/// One gone a day without food comes out of hiding for supper unless the
+/// dead are this near (`Game::fear_of`).
+pub const FEAR_HUNGRY: f32 = 24.0;
 /// Villagers with a bow (the owner, 2026-11-23): every grown villager but the
 /// town's guard fetches a bow, from a store or the arrowsmith's shelf, while
 /// the town holds more bows than the garrisons' reserve wants
@@ -1540,6 +1556,10 @@ pub const ROW_GAP: f32 = 24.0;
 /// summed wear of 81 points around it, at most about 20000): a plot in a row
 /// among other houses beats any plot on its own.
 pub const ROW_WORTH: f32 = 30000.0;
+/// And this much more for a plot back to back with a row, the block's
+/// other row (2026-11-24: plots across a street, by its trodden ground,
+/// won, and of some thirty houses as few as two stood back to back).
+pub const BACK_WORTH: f32 = 8000.0;
 pub const NEIGHBOURHOOD: f32 = 40.0;
 pub const NEIGHBOUR_WORTH: f32 = 2000.0;
 /// A fire pit is founded for homes with none within this many pixels: one

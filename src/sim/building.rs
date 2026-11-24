@@ -2921,7 +2921,15 @@ impl Pose {
                     world.canopy[i] = 0;
                 }
             });
+            // (Nothing of its yard on the cell its door opens onto: an
+            // alehouse's tables and a forager's racks shut their own doors
+            // at some headings, and nobody could walk in - 2026-11-24.)
+            let door = self.find_door(world).map(|(x, y)| (x as i32, y as i32));
+            let half = CELL as i32 / 2;
             self.yard(|x, y, m| {
+                if door.is_some_and(|(dx, dy)| (dx - half..dx + half).contains(&x) && (dy - half..dy + half).contains(&y)) {
+                    return;
+                }
                 let i = world.idx(x as usize, y as usize);
                 if world.inside(x, y) && world.cover[i] < C_BUILDING {
                     world.cover[i] = m;
@@ -4093,6 +4101,17 @@ impl Building {
         }
         let share = self.goods[Cargo::Tools as usize] as f32 / self.jobs().max(1) as f32;
         1.0 + TOOL_BOOST * share.min(1.0)
+    }
+
+    /// How many ticks of its full crew's work wear out one of its tools:
+    /// each tool lasts TOOL_LIFE days of work (WORK_SHARE of a day).
+    pub fn tool_life(&self) -> u32 {
+        (TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * self.jobs().max(1) as u32
+    }
+
+    /// How far the tool wearing out next has gone, 0..1.
+    pub fn tool_worn(&self) -> f32 {
+        (self.tool_wear as f32 / self.tool_life().max(1) as f32).min(1.0)
     }
 
     /// How many units of something used `per_batch` a batch of `ticks` its
