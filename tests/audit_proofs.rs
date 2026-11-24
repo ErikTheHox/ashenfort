@@ -1,7 +1,6 @@
 //! Proofs of the bugs the audit of 2026-11-24 found
-//! (`dokumentation/audit-2026-11-24.md`). Each says what should be; one
-//! whose bug is still open fails, and is ignored till it is fixed
-//! (`cargo test --release --test audit_proofs -- --ignored`).
+//! (`dokumentation/audit-2026-11-24.md`): each says what should be, and
+//! failed till its bug was fixed.
 
 use final_defense::config::*;
 use final_defense::sim::building::{Kind, Pose};
@@ -22,11 +21,11 @@ fn bare_game(world: World, seed: u64) -> Game {
 }
 
 /// Two cottages joined into a town house: the second's household lives in
-/// the town house after. (As it stands they keep the cottage that is gone
-/// as their home: `content::join_houses` looks for them in `Game::npcs`
-/// while `step_npcs` has taken the villagers out of it.)
+/// the town house after. (Fixed 2026-11-24, `content::finish_joins`: till
+/// then they kept the cottage that was gone as their home -
+/// `join_houses` looked for them in `Game::npcs` while `step_npcs` had
+/// taken the villagers out of it.)
 #[test]
-#[ignore = "open bug: the joined cottage's household keeps the gone cottage as its home"]
 fn the_joined_cottages_household_lives_in_the_town_house() {
     let mut game = bare_game(World::blank(512), 5);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();

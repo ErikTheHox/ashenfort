@@ -2591,7 +2591,8 @@ impl Game {
 
     /// Supper at home, from the pantry, if it has food.
     fn eat_at_home(&mut self, n: &mut Npc, day: u32) -> bool {
-        let Some(Some(home)) = self.buildings.get_mut(n.home as usize) else { return false };
+        // (A home: never a store's goods taken past the town's count.)
+        let Some(home) = self.buildings.get_mut(n.home as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().is_home()) else { return false };
         let Some(c) = MEALS.into_iter().find(|&c| home.goods[c as usize] > 0) else { return false };
         home.goods[c as usize] -= 1;
         self.tally(c, 0, 1);

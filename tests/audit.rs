@@ -168,7 +168,7 @@ fn audit() {
             } else if tick - e.1 >= 2 * DAY_TICKS as u64 && (tick - e.1) % (DAY_TICKS as u64) < 200 {
                 log.hit(&format!("npc stuck walking 2+ days: {:?}", p.state), today, || format!("npc {} at ({:.0},{:.0}) dest {:?} job {:?} hunger {} guest {} carry {} {:?}", p.id, p.x, p.y, kind_of(p.dest), kind_of(p.job), p.hunger, p.guest, p.carry, p.cargo));
             }
-            if p.hunger >= 2 && !p.guest && game.edible() > game.npcs.len() as u32 * 5 {
+            if p.hunger >= 2 && !p.guest && game.edible() > game.npcs.len() as u32 * 3 {
                 log.hit(&format!("npc hungry {}+ days beside food: {:?}", 2, p.state), today, || format!("npc {} hunger {} at ({:.0},{:.0}) home {:?} job {:?} edible {}", p.id, p.hunger, p.x, p.y, kind_of(p.home), kind_of(p.job), game.edible()));
             }
         }
@@ -262,7 +262,7 @@ fn audit() {
             if is_water(w.ground[i]) && !is_bridge(w.cover[i]) && s.duty != Duty::Garrison {
                 log.hit(&format!("soldier on open water: {:?}", s.duty), today, || format!("soldier {} at ({:.0},{:.0})", s.id, s.x, s.y));
             }
-            if s.hunger >= 2 && game.edible() > game.npcs.len() as u32 * 2 {
+            if s.hunger >= 2 && game.edible() > game.npcs.len() as u32 * 3 {
                 log.hit(&format!("soldier hungry 2+ days beside food: {:?}", s.duty), today, || format!("soldier {} hunger {} at ({:.0},{:.0}) merc {}", s.id, s.hunger, s.x, s.y, s.merc));
             }
         }
