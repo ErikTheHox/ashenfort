@@ -2647,6 +2647,17 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
+        // In the window as it opens (1280 x 720, 320 x 180 UI pixels) the
+        // card is taller than the room: a band of it, two notches of the
+        // wheel down, its scrollbar's thumb pointed at.
+        let (mut small, mut small_ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
+        let bar = session.card_scrollbar(320, 180).expect("taller than the room");
+        for wheel in [-1, -1] {
+            session.frame(&Input { mx: bar.x - 40, my: bar.y + 20, wheel, ..Default::default() }, 0.0, &mut small, &mut small_ui);
+        }
+        let (tx, ty, ..) = session.card_scrollbar(320, 180).unwrap().thumb();
+        session.frame(&Input { mx: tx + 2, my: ty + 2, ..Default::default() }, 0.0, &mut small, &mut small_ui);
+        save_png(&under(&small, &small_ui), &Path::new(&args.out).join("ui_card_store_window.png"), 1);
     }
     // A logistics center's card: its haulers and upgrade, the hauling the
     // town wants, its storage and what it gathers.

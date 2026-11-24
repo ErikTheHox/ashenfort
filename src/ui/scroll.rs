@@ -1,5 +1,6 @@
-//! A scrollbar for a list taller than the room it has (the owner,
-//! 2026-11-23): a groove at its right with a gold thumb, as long as the
+//! A scrollbar for a list (the key list, by rows) or a card (a pinned
+//! card, by pixels) taller than the room it has (the owner, 2026-11-23): a
+//! groove at its right with a gold thumb, as long as the
 //! share in view and drawn as the slider's knob. The thumb is dragged, a
 //! press on the groove moves a page; the wheel is the caller's.
 
@@ -34,7 +35,7 @@ pub struct Bar {
 
 impl Bar {
     /// The furthest `first` goes: the last rows in view.
-    fn last(&self) -> usize {
+    pub fn last(&self) -> usize {
         self.total.saturating_sub(self.shown)
     }
 
