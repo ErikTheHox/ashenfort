@@ -85,11 +85,18 @@ impl Game {
         if kind == Kind::CharcoalBurner && b.kiln > 0 {
             return Some(Why::Working);
         }
+        // (No places wanted: full only with its yard full - a few units left
+        // in it are not wanted, 2026-11-24, when a mine with five of its
+        // twenty read as full.)
         if b.workers == 0 {
-            return Some(if super::places(b) == 0 { if b.made() > 0 { Why::Full } else { Why::NotWanted } } else { Why::NoWorkers });
+            return Some(if super::places(b) == 0 { if b.made() >= b.yard_room() { Why::Full } else { Why::NotWanted } } else { Why::NoWorkers });
         }
         if self.has_work(i) {
             return Some(Why::Working);
+        }
+        // A horse farm breeds while horses are wanted and its pair is fed.
+        if kind == Kind::Stable {
+            return Some(if b.horsed { Why::NotWanted } else { Why::Short(Cargo::Hay) });
         }
         // A planned industry the town has enough of (`plan`).
         if super::plan::aim(kind).is_some_and(|a| !self.short_of(a)) {

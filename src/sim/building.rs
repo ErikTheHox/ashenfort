@@ -4025,9 +4025,15 @@ impl Building {
     }
 
     /// What a workshop has made and not yet had carried away: for a farm,
-    /// the yarn spun in winter; for anything else its storage slots.
+    /// the yarn spun in winter; for a horse farm nothing (its `stored` counts
+    /// toward the next foal, who walks: until 2026-11-24 it read as a full
+    /// yard); for anything else its storage slots.
     pub fn made(&self) -> u8 {
-        if self.kind() == Kind::Farm { self.yard[3] } else { self.stored }
+        match self.kind() {
+            Kind::Farm => self.yard[3],
+            Kind::Stable => 0,
+            _ => self.stored,
+        }
     }
 
     /// Made `n` of `c`: counted in `made` and in the good's own week.

@@ -1146,9 +1146,12 @@ impl Game {
             if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {
                 self.market = Some(i as u16);
             }
-            // (A mine with its own horse cart carries its own; a forester's
-            // stack is fetched too, besides its hand cart.)
-            let own_cart = b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin || b.cart_away);
+            // (A mine with its own horse cart carries its own - till its yard
+            // is full: then the haulers fetch from it too (2026-11-24: stone
+            // mines stood full a quarter of the working day, the haulers idle,
+            // while their cart was out or unhorsed). A forester's stack is
+            // fetched too, besides its hand cart.)
+            let own_cart = b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin || b.cart_away) && b.stored + b.dug < b.yard_room();
             // (Only a load a store has room for: one that cannot be taken
             // anywhere waits off the list, or every errand would look at it.)
             if (output_of(b).is_some_and(|c| fetch(c, b.stored, npc::fetch_least(b.kind()))) && !own_cart) || fetch(Cargo::Wood, b.felled, SLOT_UNITS) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y, SLOT_UNITS)) {
