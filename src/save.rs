@@ -88,12 +88,49 @@ impl Header {
     }
 }
 
+/// A `Vec<u8>` written and read as one block (`#[serde(with =
+/// "crate::save::bytes")]`). The file holds the same bytes as serde's own
+/// way would put there - a count, then the bytes - but that hands them over
+/// one at a time: a town of 500's 26 MB of flow fields took 30 ms so.
+pub mod bytes {
+    pub fn serialize<S: serde::Serializer>(bytes: &[u8], to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bytes(bytes)
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<u8>, D::Error> {
+        struct Block;
+        impl serde::de::Visitor<'_> for Block {
+            type Value = Vec<u8>;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a block of bytes")
+            }
+            fn visit_byte_buf<E>(self, bytes: Vec<u8>) -> Result<Vec<u8>, E> {
+                Ok(bytes)
+            }
+            fn visit_bytes<E>(self, bytes: &[u8]) -> Result<Vec<u8>, E> {
+                Ok(bytes.to_vec())
+            }
+        }
+        from.deserialize_byte_buf(Block)
+    }
+}
+
+/// A chunk of one of the map's four pixel layers, changed since the map was
+/// made: which chunk, which layer, its pixels.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Chunk {
+    at: u32,
+    layer: u8,
+    #[serde(with = "bytes")]
+    px: Vec<u8>,
+}
+
 /// What follows the header, as written.
 #[derive(serde::Serialize)]
 struct BodyOut<'a> {
     kind: &'static str,
     cam: (f32, f32, i32),
-    chunks: Vec<(u32, u8, Vec<u8>)>,
+    chunks: Vec<Chunk>,
     game: &'a Game,
 }
 
@@ -102,7 +139,7 @@ struct BodyOut<'a> {
 struct BodyIn {
     kind: String,
     cam: (f32, f32, i32),
-    chunks: Vec<(u32, u8, Vec<u8>)>,
+    chunks: Vec<Chunk>,
     game: Game,
 }
 
@@ -113,6 +150,10 @@ pub struct Taken {
     head: Vec<u8>,
     raw: Vec<u8>,
 }
+
+/// The buffer the last save was taken into, kept for the next: fresh memory
+/// for a town of 500's 40 MB costs more than writing them does (16 ms of 25).
+static SPARE: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
 
 /// The session as a save's bytes. Only a world made from a seed can be
 /// saved (`Game::new`, which works out `World::made`).
@@ -125,7 +166,7 @@ pub fn take(session: &Session) -> Taken {
     let (game, world) = (&session.game, &session.game.world);
     assert_eq!(world.made.len(), (world.size / CHUNK).pow(2), "only a map made from a seed can be saved");
     let now = world.chunk_hashes();
-    let chunks = (0..now.len() * 4).filter(|&k| now[k / 4][k % 4] != world.made[k / 4][k % 4]).map(|k| (k as u32 / 4, (k % 4) as u8, world.chunk_bytes(k / 4, k % 4))).collect();
+    let chunks = (0..now.len() * 4).filter(|&k| now[k / 4][k % 4] != world.made[k / 4][k % 4]).map(|k| Chunk { at: k as u32 / 4, layer: (k % 4) as u8, px: world.chunk_bytes(k / 4, k % 4) }).collect();
     let kind = MAP_KINDS.iter().find(|k| k.name == world.kind).map_or("", |k| k.key);
     let c = &game.clock;
     let header = Header {
@@ -138,8 +179,11 @@ pub fn take(session: &Session) -> Taken {
     let head = bincode::serialize(&header).unwrap();
     out.extend_from_slice(&(head.len() as u32).to_le_bytes());
     out.extend_from_slice(&head);
-    // Into memory first: bincode writes byte by byte, too slow into the deflater.
-    Taken { head: out, raw: bincode::serialize(&body).unwrap() }
+    // Into memory first (bincode writes too slowly into the deflater), where the last save was.
+    let mut raw = SPARE.lock().map(|mut spare| std::mem::take(&mut *spare)).unwrap_or_default();
+    raw.clear();
+    bincode::serialize_into(&mut raw, &body).unwrap();
+    Taken { head: out, raw }
 }
 
 impl Taken {
@@ -147,6 +191,9 @@ impl Taken {
     pub fn pack(self) -> Vec<u8> {
         let mut deflate = DeflateEncoder::new(self.head, Compression::fast());
         deflate.write_all(&self.raw).unwrap();
+        if let Ok(mut spare) = SPARE.lock() {
+            *spare = self.raw;
+        }
         deflate.finish().unwrap()
     }
 }
@@ -190,11 +237,11 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
             *t = packed;
         }
     }
-    for (c, layer, chunk) in &body.chunks {
-        if *c as usize >= world.made.len() || *layer >= 4 || chunk.len() != CHUNK * CHUNK {
+    for Chunk { at, layer, px } in &body.chunks {
+        if *at as usize >= world.made.len() || *layer >= 4 || px.len() != CHUNK * CHUNK {
             return Err("THE SAVE IS DAMAGED".to_string());
         }
-        world.put_chunk_bytes(*c as usize, *layer as usize, chunk);
+        world.put_chunk_bytes(*at as usize, *layer as usize, px);
     }
     crate::world::progress(0.97, "MAPPING THE WAYS");
     game.nav = Nav::new(&game.world);

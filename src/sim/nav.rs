@@ -558,6 +558,8 @@ pub struct Field {
     pub y0: usize,
     pub w: usize,
     pub h: usize,
+    /// (Saved as one block: `save::bytes`.)
+    #[serde(with = "crate::save::bytes")]
     pub dir: Vec<u8>,
 }
 

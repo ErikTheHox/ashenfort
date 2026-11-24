@@ -287,6 +287,10 @@ pub struct Game {
     pub far: Option<Field>,
     /// The way the dead go to the hall: over walls and through moats, slowly (`Nav::dead_costs`).
     pub dead_far: Option<Field>,
+    /// For each kind of building: the tick of the villagers' last search for
+    /// somewhere to found one, and how many in a row have found nowhere
+    /// (`Game::seek`: such a kind is left alone a while).
+    pub sought: Vec<(u64, u8)>,
     pub npcs: Vec<Npc>,
     /// Soldiers: villagers no longer, kept by their garrisons.
     pub soldiers: Vec<war::Soldier>,
@@ -748,6 +752,7 @@ impl Game {
             nav,
             buildings: Vec::new(),
             fields: Vec::new(),
+            sought: vec![(0, 0); building::KINDS],
             far: None,
             dead_far: None,
             npcs: Vec::new(),

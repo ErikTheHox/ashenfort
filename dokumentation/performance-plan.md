@@ -490,3 +490,42 @@ At night (`FD_SKIP=4200`): the nearest 7.8 to 3.7 ms, two steps out 18.4 to 9.3,
   frame (8 MB each at 1920 x 1080). `--scenario frames` has no window.
 - **Clearing the interface's layer** every frame could be done only where something was drawn,
   if every way of drawing on a frame kept count; `Frame::px` is open to all, so it was left.
+
+## The searches that find nowhere, and the autosave (2026-11-24)
+
+The owner: "do 1 now" - the first of what *Slow frames in a town of 500* left: a kind of site
+left alone after a search finds nowhere, and the save's flow fields written as blocks. Both
+change what a save holds (`Game::sought`; `save::bytes` on `Field::dir`), so saves from
+before are refused. Measured with the Windows build on the owner's machine, on the owner's
+own save (500 people) read by a copy of the old build with the change laid on.
+
+**The autosave** held a frame for 61 ms; now 16 (45 the first time in a session):
+
+| Part of `save::take` | Before | After | How |
+|---|---|---|---|
+| The game as bincode, 40 MB | 63 ms | 9 | The flow fields (26 MB) and the changed chunks (8 MB) were handed to bincode a byte at a time; now each as one block (`save::bytes`), the same bytes in the file. And 16 of the 25 ms left were fresh memory for the buffer: it is kept for the next save (`save::SPARE`) |
+| The chunks' hashes, the changed chunks copied | 10 ms | 10 | As they were |
+
+(The parts under WSL, the totals on Windows.)
+
+**The searches**: over 1.3 days of the save at x8, 16 searches for a fishing dock found
+nowhere, 3.5 ms each; with the wait (`Game::seek`) there were 4.
+The frames changed little, for there was little left to change on Windows: 2 frames of 3,600
+over a 60th of a second before and after, the slowest 21 ms and 20, the eighth slowest 12.3
+ms and 9.2.
+
+**Does the wait hold the town back?** Not that it can be told: `--scenario village`, a year
+on 11 maps of 2,048 px with nobody playing, ended at 270 people on average with the wait and
+277 without - and between 71 and 476 from map to map. A variant that never waits for houses
+did no better (237 against 242 without any wait, on eight of the maps).
+
+**What is left** in a pass are the searches that find a place: in those 1.3 days a hauler's
+13 ms, a hunter's and a forager's 9 to 10, a farm's 7, a market's and a barn's 3 to 5 - seven
+in all. No wait takes those away; they would have to be made cheaper one by one (a lodge
+looks at the forest about ten spots in each of four rings, a farm weighs the soil of 16).
+
+One test moved to another seed (`haulers_cart_the_dead_and_villagers_found_a_graveyard`): on
+its old one the villagers, by the new draws, marked a site in the street between the dead,
+and a cart goes on to the next of them only by a clear way. Of 12 seeds tried the dead were
+buried on all 12 and carted more than one at a time on 9 (12 without the wait).
+

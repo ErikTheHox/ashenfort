@@ -1524,6 +1524,13 @@ pub const SLOT_UNITS: u8 = 5;
 pub const MINE_YARD_SLOTS: u8 = 4;
 
 // --- Building --------------------------------------------------------------
+/// After a search for somewhere to found a building finds nowhere, its
+/// kind is left alone for SEEK_REST ticks - twice as long for every search
+/// in a row that found nowhere, doubled at most SEEK_DOUBLINGS times: 200,
+/// 400, 800, then 1,600 ticks (a little over five hours of the game's day)
+/// between tries. (The villagers look for sites every 100 ticks.)
+pub const SEEK_REST: u64 = 200;
+pub const SEEK_DOUBLINGS: u8 = 3;
 /// The player marks sites; villagers do the building. Left to themselves they
 /// also found what they lack, but never more than MAX_OPEN_SITES sites at
 /// once and one more for every SITES_PEOPLE people, so what has been started
