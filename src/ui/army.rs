@@ -712,7 +712,9 @@ impl Session {
             };
             p.put(x, y, name_w, LINE, String::new(), if set { INK } else { DIM }, None, Look::Small(icon));
             if let Some(q) = p.pieces.last_mut() {
-                q.tip = Some(format!("{name}: {has} - {price} GOLD EACH"));
+                // (Arrows are dealt in sheaves: the trader counts them so.)
+                let each = if Cargo::QUIVER.contains(&icon) { format!("A SHEAF OF {ARROW_SHEAF}") } else { "EACH".to_string() };
+                q.tip = Some(format!("{name}: {has} - {price} GOLD {each}"));
             }
             p.put(x + name_w, y, cols[0], LINE, has, DIM, None, Look::Text);
             p.put(x + name_w + cols[0], y, cols[1], LINE, price.to_string(), DIM, None, Look::Text);

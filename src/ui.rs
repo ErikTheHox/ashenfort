@@ -433,7 +433,7 @@ const RIGHT_TOP: i32 = TOP_BAR + PLAQUE_H + 2;
 fn kind_makes(kind: Kind) -> Vec<String> {
     // Workshops: straight from their recipes, so the card cannot go stale.
     if let Some((from, to, need, gives, _)) = recipe(kind) {
-        let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {gives} {} FROM {need} {}", to.name(), from.name()) };
+        let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {} {} FROM {need} {}", to.shown(gives as u32), to.name(), from.name()) };
         let extra = match kind {
             Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
             Kind::Well => "WATER FOR THE BUCKET LINES WHEN A FIRE BREAKS OUT".to_string(),
@@ -1318,6 +1318,9 @@ impl Session {
             if keys.contains(&Key::Confirm) {
                 if let Ok(n) = digits.parse::<u32>() {
                     if order {
+                        // (Arrows are typed by the arrow: `Cargo::unshown`.)
+                        let kind = self.pinned.and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
+                        let n = kind.and_then(|k| crate::sim::order_goods(k).get(idx as usize)).map_or(n, |c| c.unshown(n));
                         self.set_order(idx as usize, n);
                     } else {
                         self.set_trade(kind, idx, n);
@@ -2353,7 +2356,7 @@ impl Session {
         if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
             let title = self.game.who(n);
             let lines: Vec<String> = self.game.explain(n).iter().flat_map(|l| wrap(l, (fw as i32 / 2).max(160))).collect();
-            let carry = (n.carry > 0).then(|| (n.cargo, format!("CARRYING {} {}", n.carry, n.cargo.name())));
+            let carry = (n.carry > 0).then(|| (n.cargo, format!("CARRYING {} {}", n.cargo.shown(n.carry as u32), n.cargo.name())));
             let close = "ESC OR A CLICK ELSEWHERE LETS THEM GO";
             const RULE_H: i32 = 5;
             let carry_h = if carry.is_some() { art::ICON + 2 } else { 0 };
@@ -2619,7 +2622,7 @@ impl Session {
         };
         // (Those at work there just now, against its places.)
         let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), b.jobs());
-        let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
+        let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {} {}", cargo.shown(*n as u32), cargo.name())).collect();
         match kind {
             _ if b.burning > 0 => {
                 let crew = index.map_or(0, |i| g.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Fire && n.dest == i).count());
@@ -3811,7 +3814,10 @@ impl Session {
         type FlowRow = (Cargo, String, i64, u32, (f32, i8), (f32, i8));
         let rows: Vec<FlowRow> = goods.iter().map(|&c| {
             let [made, used] = g.flow_yesterday[c as usize];
-            (c, g.stock(c).to_string(), made as i64 - used as i64, g.at_markets(c), g.flow_per_day(c, 0), g.flow_per_day(c, 1))
+            // (Arrows by the arrow: `Cargo::shown`.)
+            let (k, per) = (c.shown(1), c.shown(1) as f32);
+            let scaled = |(v, trend): (f32, i8)| (v * per, trend);
+            (c, c.shown(g.stock(c)).to_string(), (made as i64 - used as i64) * k as i64, c.shown(g.at_markets(c)), scaled(g.flow_per_day(c, 0)), scaled(g.flow_per_day(c, 1)))
         }).collect();
         let heads = ["AVAILABLE", "YESTERDAY", "PRODUCTION", "CONSUMPTION"];
         let change = |d: i64| if d > 0 { (format!("+{d}"), GOOD) } else if d < 0 { (d.to_string(), WARN) } else { ("0".to_string(), DIM) };
@@ -4583,6 +4589,30 @@ mod tests {
         let px = world.px[ry as usize * w + rx as usize];
         let gold = art::pal::TRIM_LIGHT;
         assert!((0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "its ring in gold at {PLAN_REACH} px: {px:?}");
+    }
+
+    /// Arrows are shown and typed by the arrow, kept by the sheaf (the
+    /// owner, 2026-11-24): 45 typed into an arrowsmith's order is three
+    /// sheaves, shown as 60; a store's three sheaves are 60 in its tip.
+    #[test]
+    fn arrows_are_counted_by_the_arrow() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let smith = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Arrowsmith, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(smith);
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let k = crate::sim::order_goods(Kind::Arrowsmith).iter().position(|&c| c == Cargo::Arrows).unwrap();
+        s.typing = Some((ORDER_TYPING, k as u8, "45".to_string()));
+        s.frame(&Input { mx: 5, my: 100, keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.game.buildings[smith as usize].as_ref().unwrap().orders[k], 3, "45 arrows ordered: three sheaves");
+        let (x, y, card) = s.pinned_card(w as i32, h as i32).expect("the arrowsmith's card");
+        let (cw, ch) = card.size();
+        let tip = (x..x + cw).flat_map(|mx| (y..y + ch).map(move |my| (mx, my))).filter_map(|(mx, my)| s.card_tip(&card, x, y, mx, my)).find(|t| t[0].starts_with("ARROWS - "));
+        assert!(tip.as_ref().is_some_and(|t| t[0].ends_with("60 MORE ORDERED")), "the order shown by the arrow: {tip:?}");
     }
 
     /// The statistics are a line a good: its tip names it, with what is in

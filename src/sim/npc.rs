@@ -257,6 +257,19 @@ impl Cargo {
     /// Everything that can be eaten.
     pub const EDIBLE: [Cargo; 7] = [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat];
 
+    /// The figure the player is shown for `n` of this good: arrows by the
+    /// arrow, a unit being a sheaf of ARROW_SHEAF (the owner, 2026-11-24:
+    /// "1 arrow" made from a unit of wood and one of iron read as a waste).
+    pub fn shown(self, n: u32) -> u32 {
+        if Cargo::QUIVER.contains(&self) { n * crate::config::ARROW_SHEAF } else { n }
+    }
+
+    /// The units a figure typed by the player stands for (`shown` back):
+    /// arrows rounded up to whole sheaves.
+    pub fn unshown(self, n: u32) -> u32 {
+        n.div_ceil(self.shown(1))
+    }
+
     pub fn name(self) -> &'static str {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",

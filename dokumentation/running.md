@@ -509,6 +509,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 242. A town of the villagers' own on a 2048 map (seed 2, of six the slowest to stone) has a stone mine and 300 px of stone road by midsummer, day 12 (`tests/roads.rs`).
 243. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; its build area is then ringed in gold at `PLAN_REACH` (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it_and_rings_its_area`).
 244. Two swords at a weaponsmith, under a slot's worth, with a house site waiting: both reach the armory, not the nearer town hall, before the house is built (`arms_at_a_smith_go_to_the_armory_first`).
+245. Arrows by the arrow: 45 typed into an arrowsmith's arrow order is three sheaves, and its tip shows 60 more ordered (`src/ui.rs`, unit test `arrows_are_counted_by_the_arrow`).
 
 ## Measured performance
 
