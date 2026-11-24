@@ -999,7 +999,7 @@ closer (since 2026-11-24: of the spots tried for a smithy, an alehouse or a fire
 ten are; a search that found nowhere took 8-16 ms of a tick and now takes 0.1-1). `blocks_a_door` (in `free_ground`, `free_ground_tight`, the tent cities' `pitchable` and, since 2026-11-23, a war camp's layout in `camp.rs`: a camp with a piece before a door is not laid out there)
 refuses a pose on any nearby building's door lane (`lane`: from its front wall CELL + DOOR_LANE
 out, seven wide) or one whose own lane runs into a building; `doorless` kinds have none.
-`tests/blocks.rs` runs a town for ten days and checks the rows, the backs and that no door is shut.
+`Pose::stamp` finds the door's cell again (`find_door`) and keeps the yard (`Pose::yard`) off it. `tests/blocks.rs` runs a town for ten days and checks that four houses in five stand in a block (half wall to wall, a quarter back to back) and that no door is shut.
 `found_lodge` (the country trades) never searches nearer than the first ring (`out` at least 0, so
 70 px from the hall or planner) and skips spots within `LODGE_FROM_HOMES` of a home. The `settle`
 scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.

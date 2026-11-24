@@ -17,7 +17,7 @@ fn the_villagers_build_their_houses_in_blocks() {
     }
     let homes: Vec<Pose> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).map(|b| b.pose).collect();
     // Each house's neighbours in its own terms: along its front, and out of it.
-    let (mut in_row, mut backs) = (0, 0);
+    let (mut in_row, mut backs, mut in_block) = (0, 0, 0);
     for (i, a) in homes.iter().enumerate() {
         let near = |along_want: f32, across_want: f32, same: bool| {
             homes.iter().enumerate().any(|(j, b)| {
@@ -27,15 +27,18 @@ fn the_villagers_build_their_houses_in_blocks() {
                 j != i && (along.abs() - along_want).abs() < 1.5 && (across - across_want).abs() < 1.5 && if same { dot > 0.99 } else { dot < -0.99 }
             })
         };
-        // (Wall to wall: 19 wide, a pixel between.)
-        in_row += near(20.0, 0.0, true) as usize;
-        // (Back to back: the two gardens a pixel apart.)
-        backs += near(0.0, -44.0, false) as usize;
+        // (Wall to wall: 19 wide, a pixel between. Back to back: the two
+        // gardens a pixel apart.)
+        let (row, back) = (near(20.0, 0.0, true), near(0.0, -44.0, false));
+        in_row += row as usize;
+        backs += back as usize;
+        in_block += (row || back) as usize;
     }
     let n = homes.len();
     assert!(n >= 20, "a town of houses: {n}");
-    assert!(in_row * 3 >= n * 2, "most houses stand wall to wall in a row: {in_row} of {n}");
-    assert!(backs >= 4, "rows stand back to back: {backs} of {n}");
+    assert!(in_block * 5 >= n * 4, "four houses in five stand in a block, wall to wall or back to back with another: {in_block} of {n}");
+    assert!(in_row * 2 >= n, "half of them at least wall to wall in a row: {in_row} of {n}");
+    assert!(backs * 4 >= n, "a quarter at least back to back with the block's other row: {backs} of {n}");
     // (A house marked on its own, on ground behind it that does not grow,
     // may have its garden beside it: no more than one in ten.)
     let beside = homes.iter().filter(|h| h.span != 0).count();

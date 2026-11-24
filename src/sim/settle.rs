@@ -930,6 +930,7 @@ impl Game {
             // (Blocks of their own kind: cottages with cottages, town houses
             // with town houses.)
             let in_row = anchor.kind == kind && k % 3 != 0;
+            let mut back = false;
             let pose = if in_row {
                 // Along the row either way; behind it, back to back, the
                 // block's other row; or across the street, facing it - a new
@@ -942,6 +943,7 @@ impl Game {
                     2 => (0.0, -row_back(kind, kind)),
                     _ => (0.0, row_street(kind, kind)),
                 };
+                back = across < 0.0;
                 let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= most { along + along.signum() * ROW_GAP } else { along };
                 let (x, y) = anchor.world(along, across);
                 let turn = if across != 0.0 { -1.0 } else { 1.0 };
@@ -966,7 +968,10 @@ impl Game {
             // good deal; being near the middle of the village for a little.
             let far = ((x - centre.0).powi(2) + (y - centre.1).powi(2)).sqrt();
             let neighbours = anchors.iter().filter(|(a, _)| (a.x - x).powi(2) + (a.y - y).powi(2) < NEIGHBOURHOOD * NEIGHBOURHOOD).count();
-            let worth = self.traffic(x, y) as f32 + if in_row { ROW_WORTH } else { 0.0 } + neighbours as f32 * NEIGHBOUR_WORTH - far * 2.0;
+            // (A block's other row, behind this one, before a new block
+            // across the street: there the trodden street counts for the
+            // plot, and towns went up in facing rows with few backs.)
+            let worth = self.traffic(x, y) as f32 + if in_row { ROW_WORTH } else { 0.0 } + if back { BACK_WORTH } else { 0.0 } + neighbours as f32 * NEIGHBOUR_WORTH - far * 2.0;
             if best.as_ref().is_none_or(|(most, _)| worth > *most) && self.free_ground(&pose) {
                 best = Some((worth, pose));
             }
