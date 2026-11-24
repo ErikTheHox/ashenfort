@@ -556,8 +556,8 @@ fn the_work_order_decides_who_works_where() {
     }
     assert_eq!(game.order[0], Kind::Mine);
     run(&mut game, DAY_TICKS / 3);
-    assert_eq!(workers(&game, mine), 3, "the mine should now be filled first");
-    assert_eq!(workers(&game, farm), 2);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "the mine should now be filled first");
+    assert_eq!(workers(&game, farm), 5 - Kind::Mine.jobs());
 }
 
 /// A workplace put first (the owner, 2026-11-21: "force people into a coal
@@ -595,11 +595,38 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     assert!(game.apply(Command::Prioritise(game.hall.unwrap(), true)).is_err(), "not the hall");
     game.apply(Command::Prioritise(mine, true)).unwrap();
     run(&mut game, DAY_TICKS / 3);
-    assert_eq!(workers(&game, mine), 3, "the mine put first is filled from the farm");
-    assert_eq!(workers(&game, farm), 2);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "the mine put first is filled from the farm");
+    assert_eq!(workers(&game, farm), 5 - Kind::Mine.jobs());
     game.apply(Command::Prioritise(mine, false)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), 0, "back in the order, the farm takes them again");
+}
+
+/// A mine's yard holds four slots (the owner, 2026-11-24: four miners dig a
+/// third more, and the yard fills no sooner): with three slots' worth
+/// waiting its miners still have work; with four, they wait for carriers.
+#[test]
+fn a_mines_yard_holds_four_slots() {
+    let mut world = World::blank(512);
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
+    // (The town short of stone, so the mine is wanted.)
+    game.set_stock(Cargo::Stone, 0);
+    game.tick();
+    let mut waiting = |g: &mut Game, slots: u8| {
+        g.buildings[mine as usize].as_mut().unwrap().stored = slots * SLOT_UNITS;
+        g.has_work(mine)
+    };
+    assert!(waiting(&mut game, 3), "three slots full (all a yard held before): still room to dig");
+    assert!(!waiting(&mut game, 4), "four: full, waiting for carriers");
 }
 
 /// A mine upgraded for gold (the owner, 2026-11-21): the gold paid, twice
@@ -640,7 +667,7 @@ fn an_upgraded_mine_takes_twice_the_miners() {
     only_the_housed(&mut game);
     run(&mut game, DAY_TICKS / 3);
     let workers = game.buildings[mine as usize].as_ref().unwrap().workers;
-    assert_eq!(workers, 2 * Kind::Mine.jobs(), "six miners");
+    assert_eq!(workers, 2 * Kind::Mine.jobs(), "eight miners");
 }
 
 /// Two cottages side by side in a row are joined into a town house of five
@@ -3966,7 +3993,8 @@ fn a_hauler_is_staffed_first_and_keeps_its_haulers() {
 fn a_hauler_upgraded_takes_twice_the_haulers() {
     let mut game = bare_game(31);
     game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [140.0, 170.0, 200.0, 330.0, 360.0, 390.0] {
+    // (Homes enough for an upgraded center's twelve and the hall's guard.)
+    for y in [80.0, 110.0, 140.0, 170.0, 200.0, 330.0, 360.0, 390.0, 420.0] {
         game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
     }
     let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
