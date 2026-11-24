@@ -1,7 +1,7 @@
-//! Proofs of two open bugs the audit of 2026-11-24 found
-//! (`dokumentation/audit-2026-11-24.md`). Each says what should be, and
-//! fails as the game stands - so they are ignored till the bug is fixed:
-//! `cargo test --release --test audit_proofs -- --ignored`.
+//! Proofs of the bugs the audit of 2026-11-24 found
+//! (`dokumentation/audit-2026-11-24.md`). Each says what should be; one
+//! whose bug is still open fails, and is ignored till it is fixed
+//! (`cargo test --release --test audit_proofs -- --ignored`).
 
 use final_defense::config::*;
 use final_defense::sim::building::{Kind, Pose};
@@ -52,12 +52,11 @@ fn the_joined_cottages_household_lives_in_the_town_house() {
 }
 
 /// One of the dead in the town, a pond between it and the nearest house
-/// that would burn: it finds its way round and sets the house alight. (As
-/// it stands it walks straight at the house, `dead::shamble`, and stands at
-/// the pond for good - as it does at a mountain's spur or a building
-/// already burning.)
+/// that would burn: it finds its way round and sets the house alight.
+/// (Fixed 2026-11-24, `dead::by_its_way` and `by_a_way_round`: till then
+/// it walked straight at the house, `dead::shamble`, and stood at the pond
+/// for good - as at a mountain's spur or a building already burning.)
 #[test]
-#[ignore = "open bug: the dead in the town stand for good behind water, a mountain or a burning building"]
 fn the_dead_find_their_way_round_a_pond() {
     let mut world = World::blank(512);
     for y in 220..290 {

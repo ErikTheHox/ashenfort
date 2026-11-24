@@ -671,7 +671,7 @@ counted every 60 ticks by `count_bowmen` (the smiths ask while `npcs` is taken o
 recruits have claimed, no more than `kit_sources(Bows, NONE)` holds (no garrison's store).
 `bow_errand` is an evening errand after clothes (`Reason::Bow`, `Reason::Arrows`): the nearest
 source, a half sheaf's store first for arrows. `arm_villager` runs in `decide` wherever they stand,
-taking only where `kit_sources` allows (`take_kit`). `take_fright` calls `takes_aim` before fear:
+taking only where `kit_sources` allows (`take_kit`). `take_fright` (and the way out of `State::Hide`) asks `Game::fear_of`: FEAR_RADIUS, or FEAR_HUNGRY for one a day without food at supper time. In the town the dead go to their `aim` by `dead::by_its_way` (the aim's own `Game::fields` entry, smoothed like `dead_far`) or, for a house, which has none, `by_a_way_round` (a `Nav::search` to its door, kept in `Game::dead_ways` by skeleton id, not saved); both step by `off_the_way` - the walking grid's cells and `blocked`, not `barred`'s pixels - and `shamble` is what is left when neither leads on. `nearest_tinder` takes a building whose field reaches the skeleton first. `take_fright` calls `takes_aim` before fear:
 with arrows and one of the dead within `BOW_RANGE`, `State::Shoot`; `shoot` each tick looses an
 `Arrow` every `SHOOT_TICKS` (led by `lead`), false with none in range or no arrow (then
 `rethink`). Production: `armament_of` returns a bow every other batch at an arrowsmith's whose

@@ -513,6 +513,8 @@ size with easy raids, each plank and both buttons are found where they are drawn
 246. Two swords at a weaponsmith, under a slot's worth, with a house site waiting: both reach the armory, not the nearer town hall, before the house is built (`arms_at_a_smith_go_to_the_armory_first`).
 247. Arrows by the arrow: 45 typed into an arrowsmith's arrow order is three sheaves, and its tip shows 60 more ordered (`src/ui.rs`, unit test `arrows_are_counted_by_the_arrow`).
 248. A fishery is no way across: by a 20 px river narrowing to 4 or 2 px beside it the far bank stays out of reach; on a 12 px river none is placed (THE WATER IS TOO NARROW FOR A PIER) (`a_fishery_is_no_way_across_the_river`).
+249. One of the dead in the town finds its way round a pond of 30 x 70 px to the house beyond and sets it alight (`tests/audit_proofs.rs`, `the_dead_find_their_way_round_a_pond`).
+250. With one of the dead standing 50 px from the hall's door for a week, out of reach on an islet, villagers hide, those a day without food slip out at supper time, and nobody starves (`the_hungry_slip_out_of_hiding_to_eat`; before, 68 did).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, two tests that say what should be and fail while the bugs they prove are open (`-- --ignored`).
 

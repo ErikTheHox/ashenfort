@@ -10401,3 +10401,47 @@ fn a_fishery_is_no_way_across_the_river() {
     game.place_built(pose(Kind::TownHall, 150.0, 256.0, 0.0, 1.0)).unwrap();
     assert_eq!(game.check_place(&pose(Kind::Dock, 251.5, 256.5, -1.0, 0.0)).err(), Some("THE WATER IS TOO NARROW FOR A PIER"));
 }
+
+/// Villagers hiding from the dead do not starve in hiding (the owner,
+/// 2026-11-24): with one of the dead standing 50 px from the hall's door
+/// for a week - on an islet, out of reach - those hiding there slip out at
+/// supper time once they have gone a day without food, and nobody starves.
+#[test]
+fn the_hungry_slip_out_of_hiding_to_eat() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut world = World::blank(512);
+    // An islet before the hall's door, water all round it.
+    let (ix, iy) = (258.0f32, 276.0f32);
+    for y in 256..296 {
+        for x in 238..278 {
+            let d = (x as f32 + 0.5 - ix).hypot(y as f32 + 0.5 - iy);
+            if (4.0..12.0).contains(&d) {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 12);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap();
+    }
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, DAY_TICKS);
+    game.skeletons.push(Skeleton::new(1, ix, iy, DeadKind::Skeleton));
+    let (mut hid, mut hungriest) = (0usize, 0u8);
+    for _ in 0..7 * DAY_TICKS {
+        game.tick();
+        // (It stays on its islet.)
+        if let Some(d) = game.skeletons.first_mut() {
+            (d.x, d.y, d.hp) = (ix, iy, 3);
+        }
+        hid = hid.max(game.npcs.iter().filter(|n| n.state == State::Hide).count());
+        hungriest = hungriest.max(game.npcs.iter().map(|n| n.hunger).max().unwrap_or(0));
+    }
+    assert!(hid >= 2, "villagers hid from it: {hid}");
+    assert_eq!(game.starved, 0, "nobody starved in hiding (the hungriest went {hungriest} days without)");
+    assert!(hungriest < STARVE_DAYS, "the hungriest went {hungriest} days without food");
+}

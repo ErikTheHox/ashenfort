@@ -398,6 +398,10 @@ pub struct Game {
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
     pub haulers_free: usize,
+    /// The way planned for one of the dead to the building it aims at
+    /// (`dead::by_a_way_round`): its aim, and the way's points last first.
+    #[serde(skip)]
+    pub(crate) dead_ways: std::collections::HashMap<u32, (u16, Vec<(f32, f32)>)>,
     /// Villagers paving or on their way for road stone (`roads.rs`).
     #[serde(skip)]
     pub(crate) pavers: usize,
@@ -770,6 +774,7 @@ impl Game {
             start: false,
             fellers: 0,
             haulers_free: 0,
+            dead_ways: Default::default(),
             pavers: 0,
             builders_short: false,
             undressed: 0,

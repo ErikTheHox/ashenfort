@@ -1260,8 +1260,10 @@ impl Game {
                 }
             }
             // Out again once the dead have gone by.
+            // (Or sooner, for one gone a day without food, at supper time:
+            // `Game::fear_of`.)
             State::Hide => {
-                if my_turn && now.tick >= n.chat_until && !self.dead_near(n.x, n.y, FEAR_RADIUS) {
+                if my_turn && now.tick >= n.chat_until && !self.dead_near(n.x, n.y, self.fear_of(n)) {
                     (n.state, n.timer) = (State::Wait, 0);
                 }
             }
