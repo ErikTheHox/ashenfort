@@ -3590,6 +3590,28 @@ give me command to set the key
 2026-11-24 11:30 UTC
 the key is not in the .bashrc file, might need to update it for this session
 
+2026-11-24 14:00 UTC
+is it merged?
+
+2026-11-24 14:10 UTC
+7 days statistics, should be for foragers,hunters,fishers as well, but list today as well in those 7 days, that gives a fealing that the building is working and live. totaly missed that when i looked at my stonemine could not understand why it did not work, but it did
+
+2026-11-24 14:30 UTC
+For mines we want info on the hourse bonus as well as the tools, make it the same way, have hay as the consumption instead
+
+2026-11-24 14:32 UTC
+also make the hover effect only show that days and not the entire weeks production, outline the hoverd day as well
+
+2026-11-24 14:45 UTC
+Make it so the only army building in the start is the horse stable, this must be built first.
+
+Answers: which stable - "War stable (Recommended)"; what waits for it - "Archery + swordsmen (Recommended)".
+
+2026-11-24 15:00 UTC
+The first autoplaced tavern(must be placed before alehouse) should be so close to the townhall ass possible.
+
+Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

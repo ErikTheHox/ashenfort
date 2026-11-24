@@ -29,7 +29,8 @@ impl Game {
         }
         let stores: Vec<(f32, f32)> = self.store_list().iter().filter_map(|&s| self.buildings[s as usize].as_ref().map(|b| (b.pose.x, b.pose.y))).collect();
         let stores = if stores.is_empty() { vec![centre] } else { stores };
-        for (kind, people) in [(Kind::Swordsmen, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE)] {
+        // (The war stable first: the other garrisons need one, `Kind::requires`.)
+        for (kind, people) in [(Kind::WarStable, GARRISON_PEOPLE), (Kind::Swordsmen, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE)] {
             if have[kind as usize] == 0 && pop >= people && self.wood >= kind.wood_cost() && self.stone >= kind.stone_cost() && self.found_at(kind, &stores, (60.0, 180.0)) {
                 return;
             }
@@ -264,12 +265,16 @@ impl Game {
         // A tavern for every two hundred people and a market for a village
         // of some size, both where it is busiest.
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect();
-        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.seek(Kind::Tavern, |g| g.found_at(Kind::Tavern, &homes, (48.0, 120.0))) {
+        // The first at ALEHOUSE_PEOPLE, as near the hall as it fits, before
+        // any alehouse (the owner, 2026-11-24).
+        let first_inn = of(Kind::Tavern) == 0;
+        let tavern_due = pop >= if first_inn { ALEHOUSE_PEOPLE } else { (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN };
+        if afford(Kind::Tavern) && tavern_due && self.seek(Kind::Tavern, |g| if first_inn { g.found_by_hall(Kind::Tavern, centre) } else { g.found_at(Kind::Tavern, &homes, (48.0, 120.0)) }) {
             return;
         }
         // An alehouse among the houses with no inn within a walk, in a town
-        // of ALEHOUSE_PEOPLE.
-        if afford(Kind::Alehouse) && pop >= ALEHOUSE_PEOPLE && self.seek(Kind::Alehouse, |g| g.found_alehouse()) {
+        // of ALEHOUSE_PEOPLE with a tavern.
+        if afford(Kind::Alehouse) && !first_inn && pop >= ALEHOUSE_PEOPLE && self.seek(Kind::Alehouse, |g| g.found_alehouse()) {
             return;
         }
         // A fire brigade where houses stand out of reach of every other, in
@@ -571,6 +576,13 @@ impl Game {
             }
         };
         !anchors.is_empty() && self.found_scored(Kind::Logistics, &anchors, (48.0, 120.0), &pull)
+    }
+
+    /// A building as near the hall as it fits: rings out from it, the
+    /// nearest spot tried in the first ring with room. False if none has.
+    pub fn found_by_hall(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
+        let pull = |x: f32, y: f32| -1000.0 * (x - centre.0).hypot(y - centre.1);
+        [(20.0, 45.0), (45.0, 70.0), (70.0, 100.0), (100.0, 140.0), (140.0, 200.0)].into_iter().any(|reach| self.found_scored(kind, &[centre], reach, &pull))
     }
 
     /// An alehouse where the lived-in houses with no inn within a walk
