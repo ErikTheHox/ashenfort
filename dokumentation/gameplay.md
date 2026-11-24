@@ -274,7 +274,11 @@ The bottom of the screen is the build menu, on a panel of its own: a row of cate
 food, resources - the forester, the clay pit and the stone, coal and iron mines - industry, storage -
 the logistics center first, then the barn, the trading post, the storage yard, the armory and the
 arrow supply (the small barn and small yard were taken out on 2026-11-22, the owner: not worth
-having) - town, arms - the weapon makers and the leatherworker - and military, the war stable first since
+having) - town (last in it CLEAR, the tool that pulls buildings down: with it, a building under
+the cursor is marked red, the line under it says CLICK TO PULL DOWN and the building's name in
+place of its card, and the tool's picture, a pick over rubble, stands at the cursor - since
+2026-11-24, the owner's: it was missed; over the town hall, THE TOWN HALL STAYS) - arms - the
+weapon makers and the leatherworker - and military, the war stable first since
 2026-11-21), each
 with a picture; when the screen is too narrow for them all at full width, each tab is only as
 wide as its picture and name; every building is shown by a picture of what it is

@@ -3476,6 +3476,9 @@ Answers: approach - "Full save survives changes"; map maker changed - "Load, dro
 2026-11-24 16:40 UTC
 Fix the rivers that are rendered in the lakes, lakes should not have deep rivers in them
 
+2026-11-24 17:50 UTC
+When the x destruction tool is active show a destroy icon when hovering a building, i have missed it several times now
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
