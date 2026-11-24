@@ -521,6 +521,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 254. Eight wood left in a barn, which keeps none, is carried to the hall's yards within a day, none lost (`wood_left_in_a_barn_is_carried_to_a_store_that_keeps_wood`).
 255. A villager with a crow 54 px off runs past a store yard 30 px away to one 76 px away under a manned tower's bows; from a skeleton, to the nearer (`from_crows_villagers_run_to_shelter_under_a_tower`).
 256. A tower pointed at: its reach ringed in gold, another tower's paler (`src/ui.rs`, unit test `a_tower_pointed_at_shows_every_towers_reach`).
+257. A pig farm with a flock is heard as pigs, a horse farm with horses as horses, neither with none; an inn's crowd is those by the alehouse, not those by the hall (`src/audio.rs`, unit test `pigs_horses_and_an_inns_crowd`; the new beds, takes and tunes are in `the_town_has_its_sounds`, `buildings_have_their_sounds` and `the_town_has_its_tunes`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
