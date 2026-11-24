@@ -913,7 +913,9 @@ impl Session {
         if kind == Kind::Farm && cleared > 0 {
             stats.push(Row::Days { cargo: Cargo::Wood, days: week(&b.cleared_days), year: b.cleared_days.iter().sum() });
         }
-        let made_room = (MINE_SLOTS * SLOT_UNITS) as u32;
+        let made_room = b.yard_room() as u32;
+        // (Arrows by the arrow: `Cargo::shown`.)
+        let stock = |cargo: Cargo, per: u32, have: u32, most: u32| Stock { cargo, per: cargo.shown(per), have: cargo.shown(have), most: cargo.shown(most) };
         // What it makes as a block (the owner, 2026-11-24): what goes in >
         // what comes out, each with what a batch takes or gives and what is
         // here of the most kept here, and the batch at hand as a ring; and
@@ -927,19 +929,19 @@ impl Session {
             let mut ins = Vec::new();
             if need > 0 {
                 let most = if kind == Kind::CharcoalBurner { crate::config::KILN_WOOD } else { g.input_target(i) };
-                ins.push(Stock { cargo: from, per: need as u32, have: b.input as u32 + b.goods[from as usize], most });
+                ins.push(stock(from, need as u32, b.input as u32 + b.goods[from as usize], most));
             }
             // (A brewery's barrel for each brew.)
             let barrel = (kind == Kind::Brewery).then_some((Cargo::Barrels, 1));
             for &(c, per) in g.extras_of(i).iter().chain(barrel.as_ref()) {
-                ins.push(Stock { cargo: c, per, have: b.goods[c as usize], most: keep(c) });
+                ins.push(stock(c, per, b.goods[c as usize], keep(c)));
             }
             let most = if kind == Kind::CharcoalBurner { crate::config::KILN_COAL } else { made_room };
             // (Only a workshop waits for room in the stores: `can_process`.)
             let town_full = g.recipe_of(i).is_some() && g.stock(to) >= g.capacity(to);
             shown.extend(ins.iter().map(|s| s.cargo).chain([to]));
             let secs = (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC;
-            rows.push(Row::Recipe { from: ins, to: Some(Stock { cargo: to, per: gives as u32, have: b.made() as u32, most }), work: Work::Batch { secs, town_full }, progress });
+            rows.push(Row::Recipe { from: ins, to: Some(stock(to, gives as u32, b.made() as u32, most)), work: Work::Batch { secs, town_full }, progress });
         }
         if kind.uses_tools() {
             let have = b.goods[Cargo::Tools as usize];
@@ -1223,7 +1225,7 @@ impl Session {
                 }
                 Row::Tally { cargo, held, days, year } => {
                     art::goods_icon_small(frame, *cargo as usize, px, py);
-                    let h = held.to_string();
+                    let h = cargo.shown(*held).to_string();
                     text(frame, px + art::TOP_ICON + 2, py, &h, if *held > 0 { INK } else { DIM });
                     let (bx, base) = (px + art::TOP_ICON + 2 + TALLY_HELD, py + LINE - 1);
                     let most = days.iter().copied().max().unwrap_or(0).max(1);
@@ -1233,7 +1235,7 @@ impl Session {
                         let t = if n == 0 { 0 } else { (n as i32 * 6 / most as i32).max(1) };
                         frame.rect(x, base - t, TALLY_DAY - 1, t, if k == 6 { GOLD } else { art::pal::WOOD_LIGHT });
                     }
-                    let f = year.to_string();
+                    let f = cargo.shown(*year).to_string();
                     text(frame, px + inner - text_width(&f), py, &f, if *year > 0 { INK } else { DIM });
                 }
                 Row::Stack(parts) => {
@@ -1307,7 +1309,7 @@ impl Session {
                     }
                     text(frame, px + art::ICON + 3, ty, cargo.name(), if *off { DIM } else { INK });
                     let (plus, minus) = order_buttons(px + inner);
-                    let h = have.to_string();
+                    let h = cargo.shown(*have).to_string();
                     text(frame, minus - 2 * CHAR_W - text_width(&h), ty, &h, DIM);
                     let by = py + (ORDER_H - STEP) / 2;
                     for (bx, glyph) in [(minus, &art::MINUS[..]), (plus, &art::PLUS[..])] {
@@ -1316,7 +1318,7 @@ impl Session {
                     }
                     let (fx, fw) = (minus + STEP + 2, plus - minus - STEP - 4);
                     art::slot_box(frame, fx, by, fw, STEP, if typing.is_some() { art::Tone::Lit } else { art::Tone::Plain });
-                    let f = typing.as_ref().map_or(ordered.to_string(), |d| format!("{d}_"));
+                    let f = typing.as_ref().map_or(cargo.shown(*ordered as u32).to_string(), |d| format!("{d}_"));
                     text(frame, fx + (fw - text_width(&f)) / 2, ty, &f, if typing.is_some() || *ordered > 0 { GOLD } else { DIM });
                 }
             }
@@ -1335,9 +1337,11 @@ impl Session {
             art::goods_icon(frame, cell.cargo as usize, cx, cy);
             let near_full = cell.room > 0 && cell.have * 10 >= cell.room * 9;
             let colour = if cell.of { INK } else if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
-            let figure = if cell.of { format!("{}/{}", cell.have, cell.room) } else { cell.have.to_string() };
+            // (Arrows by the arrow: `Cargo::shown`.)
+            let (have, room, per) = (cell.cargo.shown(cell.have), cell.cargo.shown(cell.room), cell.cargo.shown(1) as f32);
+            let figure = if cell.of { format!("{have}/{room}") } else { have.to_string() };
             text(frame, cx + art::ICON + 2, cy + 1, &figure, colour);
-            if let Some(day) = cell.per_day.filter(|_| cell.off != Some(true)) {
+            if let Some(day) = cell.per_day.filter(|_| cell.off != Some(true)).map(|d| d * per) {
                 // (What it makes: the rate a day, in gold, under its figure.)
                 let r = if day >= 10.0 { format!("+{}", day.round() as u32) } else { format!("+{day:.1}") };
                 text(frame, cx + art::ICON + 2, cy + LINE + 1, &r, if day > 0.0 { GOLD } else { DIM });
@@ -1368,16 +1372,17 @@ impl Session {
     /// a capacity bar, an order's good). The words a card leaves out.
     pub(super) fn card_tip(&self, card: &Card, x: i32, y: i32, mx: i32, my: i32) -> Option<Vec<String>> {
         if let Some(cell) = card.cell_at(x, y, mx, my) {
-            let room = if cell.room > 0 { format!("/{}", cell.room) } else { String::new() };
-            let day = cell.per_day.filter(|&d| d > 0.0).map_or(String::new(), |d| format!(" - {d:.1} A DAY"));
+            let (have, per) = (cell.cargo.shown(cell.have), cell.cargo.shown(1) as f32);
+            let room = if cell.room > 0 { format!("/{}", cell.cargo.shown(cell.room)) } else { String::new() };
+            let day = cell.per_day.filter(|&d| d > 0.0).map_or(String::new(), |d| format!(" - {:.1} A DAY", d * per));
             let line = match (cell.flow, self.pinned.and_then(|p| self.game.buildings[p as usize].as_ref())) {
                 (Some(flow), Some(b)) => {
                     let how = if b.policy[cell.cargo as usize] == Flow::Auto { " (AUTO)" } else { " (SET)" };
-                    format!("{} {}{room} - {}{how}", cell.cargo.name(), cell.have, flow_word(flow))
+                    format!("{} {have}{room} - {}{how}", cell.cargo.name(), flow_word(flow))
                 }
                 _ if cell.off == Some(true) => format!("{} - NOT MADE HERE: CLICK TO MAKE IT AGAIN", cell.cargo.name()),
-                _ if cell.off == Some(false) => format!("{} {}{room}{day} - CLICK TO STOP MAKING IT HERE", cell.cargo.name(), cell.have),
-                _ => format!("{} {}{room}{day}", cell.cargo.name(), cell.have),
+                _ if cell.off == Some(false) => format!("{} {have}{room}{day} - CLICK TO STOP MAKING IT HERE", cell.cargo.name()),
+                _ => format!("{} {have}{room}{day}", cell.cargo.name()),
             };
             return Some(vec![line]);
         }
@@ -1441,9 +1446,9 @@ impl Row {
             Row::Built(pct) => Some(vec![format!("UNDER CONSTRUCTION - BUILT {pct}%")]),
             Row::Stack(parts) => Some(parts.iter().map(|p| p.2.clone()).collect()),
             Row::Tally { cargo, held, days, year } => Some(vec![
-                format!("{} - {held} IN STORE", cargo.name()),
-                format!("MADE A DAY, THE LAST 7 DAYS: {}", days.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")),
-                format!("YESTERDAY {} - THE PAST YEAR {year}", days[6]),
+                format!("{} - {} IN STORE", cargo.name(), cargo.shown(*held)),
+                format!("MADE A DAY, THE LAST 7 DAYS: {}", days.iter().map(|&n| cargo.shown(n).to_string()).collect::<Vec<_>>().join(" ")),
+                format!("YESTERDAY {} - THE PAST YEAR {}", cargo.shown(days[6]), cargo.shown(*year)),
             ]),
             Row::Workers { have, most, set } => Some(vec![
                 format!("WORKERS: {have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),
@@ -1451,7 +1456,7 @@ impl Row {
             ]),
             Row::Bar(label, have, room) => Some(vec![format!("{label} {have} OF {room}")]),
             Row::Order { cargo, have, ordered, off, .. } => Some(vec![
-                format!("{} - {have} IN THE STORES, {ordered} MORE ORDERED", cargo.name()),
+                format!("{} - {} IN THE STORES, {} MORE ORDERED", cargo.name(), cargo.shown(*have), cargo.shown(*ordered as u32)),
                 if *off { "NOT MADE HERE - CLICK THE NAME TO MAKE IT AGAIN" } else { "CLICK THE NAME TO STOP MAKING IT HERE" }.to_string(),
             ]),
             _ => None,

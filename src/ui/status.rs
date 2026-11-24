@@ -77,7 +77,7 @@ impl Session {
         if b.horses > 0 && !b.horsed {
             return short(Cargo::Hay, "HORSES NOT FED".to_string());
         }
-        let full = (MINE_SLOTS * SLOT_UNITS) as u32;
+        let full = b.yard_room() as u32;
         if !kind.is_store() && (b.made() as u32 >= full || g.held(b).iter().any(|&(_, n)| n as u32 >= full)) {
             return sign(Sign::Full, "FULL - WAITING FOR CARRIERS");
         }
@@ -187,7 +187,7 @@ impl Session {
                     ui_line(ui, a, b, width, colour);
                     ui.rect(b.0 - 2, b.1 - 2, 5, 5, colour);
                     if near(b, 3) {
-                        pointed = Some(format!("WANTS {} {}{}", h.amount, h.cargo.name(), if h.urgent { " - URGENT" } else { "" }));
+                        pointed = Some(format!("WANTS {} {}{}", h.cargo.shown(h.amount), h.cargo.name(), if h.urgent { " - URGENT" } else { "" }));
                     }
                 }
                 // Loads on their way: from the hauler to where it goes; a

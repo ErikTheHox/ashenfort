@@ -261,7 +261,8 @@ pub const HOUSE_ADULTS: u8 = 2;
 /// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
 /// holds five households (two before 2026-11-21, the owner):
 /// TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups. Villagers
-/// open a stone mine at STONE_MINE_PEOPLE. From TOWN_HOUSE_PEOPLE too, two
+/// open a stone mine at STONE_MINE_PEOPLE (80 until 2026-11-24: the first
+/// stone roads came only late in summer, or not at all). From TOWN_HOUSE_PEOPLE too, two
 /// cottages side by side in a row are joined into one (`Game::plan_joins`),
 /// JOINS_AT_ONCE pairs at a time, for JOIN_WOOD wood (no stone: the town
 /// seldom keeps any).
@@ -270,7 +271,7 @@ pub const TOWN_HOUSE_ADULTS: u8 = 10;
 pub const JOINS_AT_ONCE: usize = 2;
 pub const JOIN_WOOD: u32 = 30;
 pub const TOWN_HOUSE_PEOPLE: usize = 100;
-pub const STONE_MINE_PEOPLE: usize = 80;
+pub const STONE_MINE_PEOPLE: usize = 60;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
 /// Immigrants come in one wave a day. While there is food in store to see
@@ -377,6 +378,12 @@ pub const PAVE_TICKS: u32 = 20;
 /// followed out as far as the path is worn to PAVE_EDGE - packed road, not
 /// a lightly walked one.
 pub const PAVE_WEAR: u8 = 200;
+/// Up to ROAD_PAVERS free hands, and one more for every PEOPLE_PER_PAVER
+/// people, pave before taking any other errand while the day's road stone
+/// lasts (the owner, 2026-11-24: before, paving was the last odd job, and
+/// a growing town never got to it).
+pub const ROAD_PAVERS: usize = 2;
+pub const PEOPLE_PER_PAVER: usize = 50;
 pub const PAVE_EDGE: u8 = WEAR_PACKED;
 /// After a look for a path to pave found none, ticks before the next.
 pub const PAVE_RETRY: u64 = 600;
@@ -592,11 +599,14 @@ pub const HORSE_CART_PACE: f32 = 1.4;
 /// The hauler (`Kind::Logistics`): room for carts, horse carts and hay;
 /// villagers found one for every LOGISTICS_PEOPLE people (since 2026-11-20;
 /// before, one at 120 people once there was a cart).
-pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 8, 60);
+/// Room for 12 horse carts since 2026-11-24 (8 before): one for each of an
+/// upgraded center's haulers.
+pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 12, 60);
 /// A hauler's haulers (owner, 2026-11-20): LOGISTICS_STAFF of its own,
 /// always, first in the work order, never let go for want of work; no temps
 /// (LOGISTICS_TEMPS; until then 2 staff and up to 4 temps from the jobless).
-pub const LOGISTICS_STAFF: u8 = 4;
+/// 6 since 2026-11-24 (4 before; the owner's), 12 upgraded.
+pub const LOGISTICS_STAFF: u8 = 6;
 /// War is on from this many days before a raid (`Game::at_war`): the
 /// soldiers' stores are filled first.
 pub const WAR_WARNING_DAYS: u32 = 1;
@@ -849,6 +859,11 @@ pub const MAIL_TICKS: u32 = 900;
 /// SWORD_HIT blows every SWORD_SWING ticks.
 pub const SWORD_TICKS: u32 = 900;
 pub const SWORD_REACH: f32 = 5.0;
+/// A swordsman or a rider with a blade breaks from the line for the dead
+/// within ENGAGE_RANGE of him and fights on his own, back to his place when
+/// none is that near; his company halts with the dead half that from it and
+/// does not wheel about (the owner, 2026-11-24).
+pub const ENGAGE_RANGE: f32 = 40.0;
 pub const SWORD_HIT: u8 = 2;
 pub const SWORD_SWING: u16 = 28;
 pub const LEATHER_TICKS: u32 = 600;
@@ -933,6 +948,10 @@ pub const TENT_SLEEPS: usize = 2;
 /// A fishery's deck reaches DECK_REACH pixels each way along the water's
 /// edge from where its pier meets the water.
 pub const DECK_REACH: u32 = 25;
+/// No plank of a fishery's deck lies within DECK_FAR_CLEAR of the far bank:
+/// where the river narrows it reached across, a way over (the owner,
+/// 2026-11-24). More than a navigation cell.
+pub const DECK_FAR_CLEAR: i32 = 5;
 /// The homeless's tent cities (`sim::tents`): TENT_PEOPLE to a tent, laid
 /// out as a company's camp round its fire; a city goes on open ground with
 /// nothing of the town within TENT_CITY_CLEAR, from TENT_CITY_FROM out to
@@ -1078,12 +1097,13 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 pub const RAID_EDGE: f32 = 32.0;
 pub const DEAD_FAR_CELLS: u32 = 8;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
-/// are coming): each is pushed away from every other within DEAD_SPREAD of
+/// are coming; 12 until 2026-11-24, when the owner had them come a little
+/// closer together): each is pushed away from every other within DEAD_SPREAD of
 /// it (twice that from a giant), the nearer the harder, by at most
 /// DEAD_PUSH a tick - on the way in and round what they attack. Their
 /// steps wear the ground DEAD_WEAR times as hard as a villager's, so a way
 /// the raids come by widens, turns to dirt and loses its trees.
-pub const DEAD_SPREAD: f32 = 12.0;
+pub const DEAD_SPREAD: f32 = 8.0;
 pub const DEAD_PUSH: f32 = 0.3;
 pub const DEAD_WEAR: u8 = 2;
 /// A giant tramples every tree in its way (the owner, 2026-11-23): one
@@ -1465,11 +1485,16 @@ pub const STORE_REACH: f32 = 240.0;
 pub const PULL_TOWN: f32 = 10.0;
 pub const PULL_KIN: f32 = 20.0;
 pub const PULL_FAR: f32 = 400.0;
-/// A mine keeps what it digs (and an apiary its honey) in MINE_SLOTS storage
-/// slots of SLOT_UNITS each, until someone carries it to a store, one slot's
-/// worth at a time.
+/// A workshop keeps what it makes (an apiary its honey, a mine what it digs:
+/// MINE_YARD_SLOTS of them) in MINE_SLOTS storage slots of SLOT_UNITS each,
+/// until someone carries it to a store, one slot's worth at a time.
 pub const MINE_SLOTS: u8 = 3;
 pub const SLOT_UNITS: u8 = 5;
+/// A mine's own yard (the owner, 2026-11-24): MINE_YARD_SLOTS slots, one more
+/// than other buildings', with its fourth miner (`Kind::jobs`) - it digs a
+/// third more, and its yard fills no sooner than with three. (Drawn two by
+/// two, `Pose::material`: a change here wants a new picture of the yard.)
+pub const MINE_YARD_SLOTS: u8 = 4;
 
 // --- Building --------------------------------------------------------------
 /// The player marks sites; villagers do the building. Left to themselves they
@@ -1617,10 +1642,10 @@ pub const QUENCH_WORK: u32 = 400;
 pub const BRIGADE_REACH: f32 = 400.0;
 
 /// The build area of the town hall or a town planner with its slider at
-/// 100%: as far as the villagers go to open an iron mine (IRON_SEARCH), the
-/// furthest they built before there were planners. The villagers mark out
+/// 100% (1,600 px until 2026-11-24, as far as the villagers go for an iron
+/// mine, IRON_SEARCH; then 1,000, the owner's). The villagers mark out
 /// nothing of their own outside every such area (`Game::planner_at`).
-pub const PLAN_REACH: f32 = 1600.0;
+pub const PLAN_REACH: f32 = 1000.0;
 pub const BRIGADE_STAND: f32 = 8.0;
 pub const BRIGADE_PUMP: u32 = 12;
 pub const BRIGADE_PEOPLE: usize = 100;

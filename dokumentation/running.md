@@ -506,6 +506,13 @@ size with easy raids, each plank and both buttons are found where they are drawn
 239. A wall pulled down section by section: its remembered end moves to the end of what is left, a shared end stays, an empty wall is forgotten and nothing new joins it (`a_wall_pulled_down_moves_its_ends`).
 240. The key list in the window as it opens (320 x 180 UI pixels) has a scrollbar: its thumb at the top, a press on it moves nothing wherever the list stands, dragged to the bottom it shows the last rows, a press under it goes a page down; with room for every row there is none (`tests/menus.rs`).
 241. A pinned card taller than the room under it (the town hall's, at 320 x 180 UI pixels) scrolls: the wheel over it to the end and no further, the zoom left alone; a good scrolled into view is clicked where it is drawn; the thumb dragged up scrolls it back (`src/ui.rs`, unit test `a_card_taller_than_the_screen_scrolls`).
+242. A town of the villagers' own on a 2048 map (seed 2, of six the slowest to stone) has a stone mine and 300 px of stone road by midsummer, day 12 (`tests/roads.rs`).
+243. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; its build area is then ringed in gold at `PLAN_REACH` (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it_and_rings_its_area`).
+244. A mine's yard holds four slots (2026-11-24, with its fourth miner): with three slots' worth waiting its miners still have work, with four it is full (`a_mines_yard_holds_four_slots`).
+245. Swordsmen break the line to fight: three of the dead close before a posted company, at least two swordsmen leave their places for them, the line does not wheel about, the dead are cut down, and every swordsman is back in his place after (`swordsmen_break_the_line_to_fight`).
+246. Two swords at a weaponsmith, under a slot's worth, with a house site waiting: both reach the armory, not the nearer town hall, before the house is built (`arms_at_a_smith_go_to_the_armory_first`).
+247. Arrows by the arrow: 45 typed into an arrowsmith's arrow order is three sheaves, and its tip shows 60 more ordered (`src/ui.rs`, unit test `arrows_are_counted_by_the_arrow`).
+248. A fishery is no way across: by a 20 px river narrowing to 4 or 2 px beside it the far bank stays out of reach; on a 12 px river none is placed (THE WATER IS TOO NARROW FOR A PIER) (`a_fishery_is_no_way_across_the_river`).
 
 ## Measured performance
 

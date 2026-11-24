@@ -556,8 +556,8 @@ fn the_work_order_decides_who_works_where() {
     }
     assert_eq!(game.order[0], Kind::Mine);
     run(&mut game, DAY_TICKS / 3);
-    assert_eq!(workers(&game, mine), 3, "the mine should now be filled first");
-    assert_eq!(workers(&game, farm), 2);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "the mine should now be filled first");
+    assert_eq!(workers(&game, farm), 5 - Kind::Mine.jobs());
 }
 
 /// A workplace put first (the owner, 2026-11-21: "force people into a coal
@@ -595,11 +595,38 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     assert!(game.apply(Command::Prioritise(game.hall.unwrap(), true)).is_err(), "not the hall");
     game.apply(Command::Prioritise(mine, true)).unwrap();
     run(&mut game, DAY_TICKS / 3);
-    assert_eq!(workers(&game, mine), 3, "the mine put first is filled from the farm");
-    assert_eq!(workers(&game, farm), 2);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "the mine put first is filled from the farm");
+    assert_eq!(workers(&game, farm), 5 - Kind::Mine.jobs());
     game.apply(Command::Prioritise(mine, false)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), 0, "back in the order, the farm takes them again");
+}
+
+/// A mine's yard holds four slots (the owner, 2026-11-24: four miners dig a
+/// third more, and the yard fills no sooner): with three slots' worth
+/// waiting its miners still have work; with four, they wait for carriers.
+#[test]
+fn a_mines_yard_holds_four_slots() {
+    let mut world = World::blank(512);
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
+    // (The town short of stone, so the mine is wanted.)
+    game.set_stock(Cargo::Stone, 0);
+    game.tick();
+    let mut waiting = |g: &mut Game, slots: u8| {
+        g.buildings[mine as usize].as_mut().unwrap().stored = slots * SLOT_UNITS;
+        g.has_work(mine)
+    };
+    assert!(waiting(&mut game, 3), "three slots full (all a yard held before): still room to dig");
+    assert!(!waiting(&mut game, 4), "four: full, waiting for carriers");
 }
 
 /// A mine upgraded for gold (the owner, 2026-11-21): the gold paid, twice
@@ -640,7 +667,7 @@ fn an_upgraded_mine_takes_twice_the_miners() {
     only_the_housed(&mut game);
     run(&mut game, DAY_TICKS / 3);
     let workers = game.buildings[mine as usize].as_ref().unwrap().workers;
-    assert_eq!(workers, 2 * Kind::Mine.jobs(), "six miners");
+    assert_eq!(workers, 2 * Kind::Mine.jobs(), "eight miners");
 }
 
 /// Two cottages side by side in a row are joined into a town house of five
@@ -2251,7 +2278,6 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
 /// of it gives up, hands in what they fetched, and is a villager again.
 #[test]
 fn recruits_fetch_their_kit_from_stores_and_smiths() {
-    use final_defense::sim::war::Duty;
     let mut game = bare_game(33);
     game.camping = false;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -2270,14 +2296,13 @@ fn recruits_fetch_their_kit_from_stores_and_smiths() {
     };
     shelf(&mut game, 2);
     game.apply(Command::Hire(g, 3)).unwrap();
-    let mut at_smith = false;
-    for _ in 0..DAY_TICKS / 2 {
-        game.tick();
-        at_smith |= game.soldiers.iter().any(|s| s.duty == Duty::ToKit && s.store == smith);
-    }
+    run(&mut game, DAY_TICKS / 2);
     assert_eq!(game.soldiers.len(), 2, "kit for two: two enlist");
     assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty() && !s.recruit), "both fetched sword and shield and reached the garrison");
-    assert!(at_smith, "a shield is taken straight from the weaponsmith");
+    // (Straight from the weaponsmith by a recruit, or - since 2026-11-24,
+    // arms being fetched from a smith before any civil load - carried out
+    // to them first.)
+    assert_eq!(game.buildings[smith as usize].as_ref().unwrap().stored, 0, "the weaponsmith's shields taken");
     assert_eq!(game.stock(Cargo::Swords), 0, "the armory's swords taken");
     // A third: a sword, but the shield gone before they get it.
     game.put(barn, Cargo::Swords, 1);
@@ -2299,6 +2324,35 @@ fn recruits_fetch_their_kit_from_stores_and_smiths() {
     assert!(game.npcs.iter().any(|n| Some(n.id) == gave_up), "and is a villager again");
     assert_eq!(game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Swords as usize], 1, "their sword handed in at the garrison");
     assert!(game.companies[0].filling && game.companies[0].members.len() == 2, "the company's place open again");
+}
+
+/// Arms at a smith are fetched from the first one made, before civil work,
+/// and carried straight to the armory - not to the nearer town hall (the
+/// owner, 2026-11-24: arms sat at the smiths as the first wave came). Two
+/// swords on the shelf, under a slot's worth, with a house site waiting.
+#[test]
+fn arms_at_a_smith_go_to_the_armory_first() {
+    let mut game = bare_game(34);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let armory = game.place_built(pose(Kind::Armory, 100.0, 320.0, 0.0, 1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 400.0, 300.0, 0.0, 1.0)).unwrap();
+    let site = game.place(pose(Kind::House, 330.0, 260.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    {
+        let b = game.buildings[smith as usize].as_mut().unwrap();
+        (b.making, b.stored) = (Cargo::Swords, 2);
+    }
+    let held = |game: &Game| game.buildings[armory as usize].as_ref().unwrap().goods[Cargo::Swords as usize];
+    let mut ticks = 0;
+    while held(&game) < 2 && ticks < DAY_TICKS / 2 {
+        game.tick();
+        ticks += 1;
+    }
+    assert_eq!(held(&game), 2, "both swords in the armory within half a day");
+    assert!(!game.buildings[site as usize].as_ref().unwrap().built, "before the house site was finished");
 }
 
 /// A company drawn out in a line with the right button (`Command::Form`)
@@ -3966,7 +4020,8 @@ fn a_hauler_is_staffed_first_and_keeps_its_haulers() {
 fn a_hauler_upgraded_takes_twice_the_haulers() {
     let mut game = bare_game(31);
     game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [140.0, 170.0, 200.0, 330.0, 360.0, 390.0] {
+    // (Homes enough for an upgraded center's twelve and the hall's guard.)
+    for y in [80.0, 110.0, 140.0, 170.0, 200.0, 330.0, 360.0, 390.0, 420.0] {
         game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
     }
     let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
@@ -9954,7 +10009,8 @@ fn the_dead_spread_out_and_wear_a_wide_way() {
     assert!(on_way.iter().all(|p| p.1 < 360.0), "still on the way: {on_way:?}");
     assert!(closest(&on_way) > 3.0, "none on top of another on the way: the closest two {:.1} px apart", closest(&on_way));
     let (lo, hi) = on_way.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)));
-    assert!(hi - lo > 15.0, "a band {:.0} px wide, not single file", hi - lo);
+    // (Wider than they keep apart: a band. 15 px when they kept 12 apart.)
+    assert!(hi - lo > DEAD_SPREAD, "a band {:.0} px wide, not single file", hi - lo);
     // Come up against the town hall, round it, apart.
     run(&mut game, 400);
     assert!(closest(&at(&game)) > 2.0, "none on top of another at the hall: {:?}", at(&game));
@@ -10259,4 +10315,77 @@ fn a_foresters_hut_by_a_planner_stands_out_of_its_town() {
         huts = huts.max(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Woodcutter).count());
     }
     assert!(huts >= 1, "a forester's hut was founded");
+}
+
+/// Swordsmen do not fight in their line (the owner, 2026-11-24): with the
+/// dead close, each breaks from his place for the nearest and fights on his
+/// own, the line neither moving on them nor wheeling about; with the dead
+/// gone, all are back in their places.
+#[test]
+fn swordsmen_break_the_line_to_fight() {
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    let (mut game, _) = posted_company(99, |_| {});
+    game.camping = false;
+    let k = 0;
+    let n = game.companies[k].members.len();
+    // (Its own men only: one fallen, or not out yet, has no place.)
+    let place = |game: &Game, id: u32| game.companies[k].members.iter().position(|&m| m == id).map(|p| game.place_in(k, p));
+    let (anchor, facing) = (game.companies[k].anchor, game.companies[k].facing);
+    // Three of the dead come up close in front of the line.
+    for (i, side) in [-14.0f32, 0.0, 14.0].into_iter().enumerate() {
+        let (x, y) = (anchor.0 + facing.0 * 30.0 - facing.1 * side, anchor.1 + facing.1 * 30.0 + facing.0 * side);
+        game.skeletons.push(Skeleton { id: 900 + i as u32, x, y, hp: 40, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    }
+    let (mut broke, mut wheeled) = (0usize, 0.0f32);
+    for _ in 0..3000 {
+        if game.skeletons.is_empty() {
+            break;
+        }
+        game.tick();
+        let out = game.soldiers.iter().filter(|s| place(&game, s.id).is_some_and(|p| (s.x - p.0).hypot(s.y - p.1) > 8.0));
+        broke = broke.max(out.count());
+        let f = game.companies[k].facing;
+        wheeled = wheeled.max(1.0 - (f.0 * facing.0 + f.1 * facing.1));
+    }
+    assert!(game.skeletons.is_empty(), "the dead cut down");
+    assert!(broke >= 2, "swordsmen left their places to fight: {broke} of {n}");
+    assert!(wheeled < 0.05, "the line did not wheel about: {wheeled}");
+    run(&mut game, 600);
+    for s in &game.soldiers {
+        if let Some(p) = place(&game, s.id) {
+            assert!((s.x - p.0).hypot(s.y - p.1) < 4.0, "soldier {} back in his place", s.id);
+        }
+    }
+}
+
+/// A fishery is no way over a river (the owner, 2026-11-24: villagers
+/// crossed on its planks): where the river narrows near it, its deck stops
+/// short of the far bank; and none goes on water so narrow its pier nearly
+/// spans it.
+#[test]
+fn a_fishery_is_no_way_across_the_river() {
+    for (wide, neck) in [(20usize, 4usize), (20, 2)] {
+        let mut world = World::blank(512);
+        for y in 0..512 {
+            let w = if (270..290).contains(&y) { neck } else { wide };
+            for x in 260..260 + w {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 3);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::Dock, 251.5, 256.5, -1.0, 0.0)).expect("a fishery by the river");
+        run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 40) as u32);
+        assert!(!game.far.as_ref().unwrap().reaches(300.0, 256.0), "the far bank out of reach (neck {neck} px)");
+    }
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 260..272 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.check_place(&pose(Kind::Dock, 251.5, 256.5, -1.0, 0.0)).err(), Some("THE WATER IS TOO NARROW FOR A PIER"));
 }

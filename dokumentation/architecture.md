@@ -652,7 +652,7 @@ there the ordinary step goes on.
 dead keep to no road and go round no wood. On open ground the ordinary step goes along
 `smooth_way`, the ways of the 5×5 cells about added up (else, near anything in the way, cell by
 cell as before), so a crowd keeps its width. `step_dead` takes a `Crowd` - the dead by
-`DEAD_SPREAD` square as the tick began - and after each one's step `spread` pushes it from those
+`DEAD_SPREAD` (8 px since 2026-11-24, 12 before) square as the tick began - and after each one's step `spread` pushes it from those
 within `DEAD_SPREAD` (twice that about a giant), weighed against where it stood at the tick's
 start, by at most `DEAD_PUSH`: along its way a third, across it in full, one pressed only from
 before or behind stepping out to its own side by its id; never onto what it may not step on (it
@@ -964,12 +964,12 @@ and takes off `PULL_KIN` points a pixel from the further mine of the nearest pai
 between a pair, else as near the lone mine as there is room.
 
 **Build areas (`Kind::TownPlanner`, 2026-11-23).** `Building::zone` is five percents: the size
-of a planner's build area (of `PLAN_REACH`, 1,600 px) and a weight for each `Zone` (`Kind::zone`
+of a planner's build area (of `PLAN_REACH`, 1,000 px; 1,600 until 2026-11-24) and a weight for each `Zone` (`Kind::zone`
 says which a kind is of, if any). The town hall plans too (built or not); a town planner once
 built. `Game::planner_at(x, y)` is the nearest planner whose circle holds the spot;
 `Game::zone_turn(zone)` draws the planner whose turn it is for a zone, by weight, from a hash of
 the tick (not `rng`: with the hall alone at full weight nothing a town did before is changed,
-unless it built further than 1,600 px out). `Game::zoned(pose)` - inside an area, and for a kind
+unless it built further than `PLAN_REACH` out). `Game::zoned(pose)` - inside an area, and for a kind
 of a zone the area of the planner whose turn it is - is asked by `free_ground`,
 `free_ground_tight` and the bridge search, so every finder obeys it; `clear_ground` is the old
 `free_ground` (a farm's own house asks only that and `planner_at`). So that a town planner's turn
@@ -977,7 +977,7 @@ is not wasted, the finders look about it then: `plan_centre` (farms, lodges), `p
 (`found_in_town`) and the anchors of `found_house`. `Command::Zone(building, slider, percent)`
 sets a slider. The clerk is a job with nothing to do (`has_work` true, `work` returns by day),
 last in `TRADES`. The UI: `Session::planner_panel`, `zone_rows`, the town plan's two sides
-(`plan_zones`), `draw_zones` for the rings. The tent cities and the roads are not asked.
+(`plan_zones`), `draw_zones` for the rings (a planner placed, pointed at or pinned). The tent cities and the roads are not asked.
 
 ## House blocks
 
@@ -1021,6 +1021,11 @@ takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling)
 `State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
 chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to
 PAVE_EDGE (packed road), so lightly walked paths stay unpaved. A look that finds nothing is not made again for PAVE_RETRY ticks (`pave_miss`).
+`decide` sends a free hand to `go_pave` before `claim_errand` while `Game::pavers` (counted with
+the periodic stock-take) is under ROAD_PAVERS + pop / PEOPLE_PER_PAVER; `stop_paving` gives the
+stone still in hand back to the day's `paved_today`; `pave` lays, beside each pixel, the packed
+neighbours with two paved sides (`paved_beside`). `tests/roads.rs`: seed 2's town has a stone mine
+and 300 px of stone road by midsummer (it had none).
 
 ## Horses
 
@@ -1092,7 +1097,8 @@ raise; `feed_horses` serves war stables first. A raider is recruited with the bo
 stable has no sword (`Soldier::sword`); `issue_swords` (daily, in `keep_soldiers`) hands each
 swordless raider one from their stable; without one they never charge, and `dismiss` gives back
 only what they hold. `take_stock` also lists the
-pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for.
+pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for
+(at an arms smith, any of its output: `npc::fetch_least`).
 A load with nowhere to go stays off the list - a full town's every house with logs from its
 clearing, on the list, made each errand look at thousands of them (2026-11-18: a 10,000-villager
 bench went from 2 ms a tick to 250 ms and back). Every change to a store goes through
@@ -1229,6 +1235,8 @@ lists the squares lying, so `find_tree` finds one left lying (first, before stan
 the renderer draws them (`render/life.rs`, only on open ground with no crown over it) without a
 search; `World::trunk` is a lying tree not built over or sown since, and `new_day` drops the
 others. `fell` (clearing, camps) still takes a tree away at once (`fell_tree(cell, None)`).
+
+**A fishery is no way over** (2026-11-24): `Pose::far_bank` floods the land about the deck's root from where the dock stands, in the square the deck can reach; what is not joined is the far bank, and `shore_deck` lays no plank within `DECK_FAR_CLEAR` of it. `can_place` wants water on `DECK_FAR_CLEAR` past the pier's end, all across it.
 
 **A fishery's deck** (`Pose::shore_deck`, 2026-11-18): when a `Kind::Dock` is finished, `finish`
 lays planks over open water along the edge: from the edge pixels within 6 px of where the pier
@@ -1604,7 +1612,9 @@ necromancer's `conjure` comes first in `step_skeleton`: away from a soldier, els
 the raid's way, never striking or burning. `raid_quarry` picks a necromancer first. A crow
 (`DeadKind::flies`) is stepped by `fly` instead: straight at its prey (`nearest_prey` with
 `aloft`: soldiers on walls too, not the trader's carts) or round the town hall on a circle, no
-way-finding, no walls; `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a
+way-finding, no walls; `fight` sends a blade (`Arm::Sword`, `Cavalry`, a raider charging with his sword) after `nearest_dead` within
+`ENGAGE_RANGE` by `go_to` instead of `to_place`; the company's front halts at `ENGAGE_RANGE / 2` and keeps
+its `facing` while the target is within `ENGAGE_RANGE` (2026-11-24). `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a
 bowman's aim), `quarry`/`raid_quarry` leave them out for a company with no bowmen, and a
 ballista never aims at one. `crows_in` is how many a raid brings. `raise_dead` brings each raid's
 skeletons, `giants_in` giants and `hounds_in` hounds. In `step_skeleton` the kind sets the swing
@@ -1649,6 +1659,11 @@ garrisons, field camp, war stable, wood pile, horse pen) - one out of the good f
 `haul_worth`. In peace a starred site still comes before it; in war (`Game::at_war`: dead about,
 or the next raid within `WAR_WARNING_DAYS`) the soldiers' load goes before the star too. An
 errand already taken is finished, not dropped. The villager note says it (`Errand::Military`).
+Then, in the same tier, arms waiting at a weaponsmith or arrowsmith (`npc::arms_smith`): the
+nearest smith with more loads waiting than carriers on the way (`Errand::Arms`, 2026-11-24). A
+smith is a pickup from its first piece (`npc::fetch_least`: 1 there, `SLOT_UNITS` elsewhere, in
+`take_stock` and `waiting`), and `nearest_store` takes arms to the nearest garrison gathering
+them, else the nearest armory or arrow supply - no longer to the hall, to be carried on.
 
 **Soldiers' food** (2026-11-20): garrisons and kitchen tents keep every kind in `npc::MEALS`
 (`Kind::store_room`); `plan_hauls` fills them by their food altogether, from the store holding

@@ -433,7 +433,7 @@ const RIGHT_TOP: i32 = TOP_BAR + PLAQUE_H + 2;
 fn kind_makes(kind: Kind) -> Vec<String> {
     // Workshops: straight from their recipes, so the card cannot go stale.
     if let Some((from, to, need, gives, _)) = recipe(kind) {
-        let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {gives} {} FROM {need} {}", to.name(), from.name()) };
+        let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {} {} FROM {need} {}", to.shown(gives as u32), to.name(), from.name()) };
         let extra = match kind {
             Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
             Kind::Well => "WATER FOR THE BUCKET LINES WHEN A FIRE BREAKS OUT".to_string(),
@@ -1318,6 +1318,9 @@ impl Session {
             if keys.contains(&Key::Confirm) {
                 if let Ok(n) = digits.parse::<u32>() {
                     if order {
+                        // (Arrows are typed by the arrow: `Cargo::unshown`.)
+                        let kind = self.pinned.and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
+                        let n = kind.and_then(|k| crate::sim::order_goods(k).get(idx as usize)).map_or(n, |c| c.unshown(n));
                         self.set_order(idx as usize, n);
                     } else {
                         self.set_trade(kind, idx, n);
@@ -1973,9 +1976,12 @@ impl Session {
                 let hit = self.game.building_at(wx, wy);
                 // A villager under the click: lines to their home and work,
                 // and their note - what they do and why (`Game::explain`);
-                // else a house or a workplace: lines to its grown-ups.
+                // else a house or a workplace: lines to its grown-ups. A click
+                // on the town hall is the hall's, though its people crowd
+                // round it (the owner, 2026-11-24: its card, and its ring).
                 let grab = 6.0 * self.view().max(1.0);
-                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| near(n) < grab).map(|n| n.id);
+                let on_hall = hit.is_some() && hit == self.game.hall;
+                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && near(n) < grab).map(|n| n.id);
                 self.watched = villager;
                 let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
                 self.linked = match (villager, place) {
@@ -2275,10 +2281,12 @@ impl Session {
                     }
                 }
             }
-            // The build areas (`Game::planner_at`), while a town planner is
-            // being placed or a planner's card - the hall's too - is pinned.
-            let placing = ghost.first().filter(|(pose, _)| pose.kind == Kind::TownPlanner).map(|(pose, _)| (pose.x, pose.y));
-            let planning = self.pinned.filter(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner)));
+            // The build areas (`Game::planner_at`), while a planner - the
+            // hall or a town planner - is being placed, pointed at, or has
+            // its card pinned (the one pointed at in gold, else the pinned).
+            let plans = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner));
+            let placing = ghost.first().filter(|(pose, _)| matches!(pose.kind, Kind::TownHall | Kind::TownPlanner)).map(|(pose, _)| (pose.x, pose.y));
+            let planning = hovered.filter(plans).or(self.pinned.filter(plans));
             if placing.is_some() || planning.is_some() {
                 self.draw_zones(target, placing, planning);
             }
@@ -2348,7 +2356,7 @@ impl Session {
         if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
             let title = self.game.who(n);
             let lines: Vec<String> = self.game.explain(n).iter().flat_map(|l| wrap(l, (fw as i32 / 2).max(160))).collect();
-            let carry = (n.carry > 0).then(|| (n.cargo, format!("CARRYING {} {}", n.carry, n.cargo.name())));
+            let carry = (n.carry > 0).then(|| (n.cargo, format!("CARRYING {} {}", n.cargo.shown(n.carry as u32), n.cargo.name())));
             let close = "ESC OR A CLICK ELSEWHERE LETS THEM GO";
             const RULE_H: i32 = 5;
             let carry_h = if carry.is_some() { art::ICON + 2 } else { 0 };
@@ -2614,7 +2622,7 @@ impl Session {
         };
         // (Those at work there just now, against its places.)
         let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), b.jobs());
-        let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
+        let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {} {}", cargo.shown(*n as u32), cargo.name())).collect();
         match kind {
             _ if b.burning > 0 => {
                 let crew = index.map_or(0, |i| g.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Fire && n.dest == i).count());
@@ -2907,7 +2915,7 @@ impl Session {
         self.draw_ring(frame, own, reach, art::pal::TRIM_LIGHT);
     }
 
-    /// Every planner's build area as a ring: the one whose card is pinned
+    /// Every planner's build area as a ring: the one pointed at or pinned
     /// (`planning`) and the one being placed (`placing`, at full size) in
     /// gold, the others paler - the hall's whether built or not, a town
     /// planner's once it stands.
@@ -3622,6 +3630,11 @@ impl Session {
         };
         for c in self.game.companies.iter().filter(|c| c.formed && c.out) {
             flag(frame, c.post, false, if self.picked == Some(c.id) { [240, 196, 70] } else { [196, 48, 40] });
+            // The picked company on guard: its engage range round its post
+            // (the owner, 2026-11-24).
+            if self.picked == Some(c.id) && c.order == crate::sim::war::Order::Guard {
+                self.draw_ring(frame, c.post, GUARD_REACH, [240, 196, 70]);
+            }
         }
         let open = match self.tool {
             Tool::Rally(g) => Some(g),
@@ -3806,7 +3819,10 @@ impl Session {
         type FlowRow = (Cargo, String, i64, u32, (f32, i8), (f32, i8));
         let rows: Vec<FlowRow> = goods.iter().map(|&c| {
             let [made, used] = g.flow_yesterday[c as usize];
-            (c, g.stock(c).to_string(), made as i64 - used as i64, g.at_markets(c), g.flow_per_day(c, 0), g.flow_per_day(c, 1))
+            // (Arrows by the arrow: `Cargo::shown`.)
+            let (k, per) = (c.shown(1), c.shown(1) as f32);
+            let scaled = |(v, trend): (f32, i8)| (v * per, trend);
+            (c, c.shown(g.stock(c)).to_string(), (made as i64 - used as i64) * k as i64, c.shown(g.at_markets(c)), scaled(g.flow_per_day(c, 0)), scaled(g.flow_per_day(c, 1)))
         }).collect();
         let heads = ["AVAILABLE", "YESTERDAY", "PRODUCTION", "CONSUMPTION"];
         let change = |d: i64| if d > 0 { (format!("+{d}"), GOOD) } else if d < 0 { (d.to_string(), WARN) } else { ("0".to_string(), DIM) };
@@ -4591,6 +4607,55 @@ mod tests {
         assert!(tips(&s).iter().any(|t| t.starts_with("FOOD - ")), "food by its icon");
         s.plan_zones = true;
         assert!(tips(&s).iter().any(|t| t.starts_with("HOMES - ")), "homes by the build menu's tab");
+    }
+
+    /// A click on the town hall pins its card though its settlers crowd
+    /// round it (the nearest of them took the click before), and its build
+    /// area is ringed in gold while it is pinned (the owner, 2026-11-24).
+    #[test]
+    fn a_click_on_the_crowded_hall_pins_it_and_rings_its_area() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.add_settlers(20);
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 8 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mouse = |at: (i32, i32), press: bool| Input { mx: at.0, my: at.1, world_mouse: Some(at), left_pressed: press, left_down: press, ..Default::default() };
+        let on_hall = s.cam.to_frame(w, h, 256.0, 256.0);
+        s.frame(&mouse(on_hall, true), 0.0, &mut world, &mut ui);
+        s.frame(&mouse(on_hall, false), 0.0, &mut world, &mut ui);
+        assert_eq!(s.pinned, Some(hall), "the hall's card pinned, not a settler picked");
+        s.frame(&mouse((w as i32 / 2, h as i32 - 20), false), 0.0, &mut world, &mut ui);
+        let (rx, ry) = s.cam.to_frame(w, h, 256.0 + PLAN_REACH, 256.0);
+        let px = world.px[ry as usize * w + rx as usize];
+        let gold = art::pal::TRIM_LIGHT;
+        assert!((0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "its ring in gold at {PLAN_REACH} px: {px:?}");
+    }
+
+    /// Arrows are shown and typed by the arrow, kept by the sheaf (the
+    /// owner, 2026-11-24): 45 typed into an arrowsmith's order is three
+    /// sheaves, shown as 60; a store's three sheaves are 60 in its tip.
+    #[test]
+    fn arrows_are_counted_by_the_arrow() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let smith = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Arrowsmith, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(smith);
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let k = crate::sim::order_goods(Kind::Arrowsmith).iter().position(|&c| c == Cargo::Arrows).unwrap();
+        s.typing = Some((ORDER_TYPING, k as u8, "45".to_string()));
+        s.frame(&Input { mx: 5, my: 100, keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.game.buildings[smith as usize].as_ref().unwrap().orders[k], 3, "45 arrows ordered: three sheaves");
+        let (x, y, card) = s.pinned_card(w as i32, h as i32).expect("the arrowsmith's card");
+        let (cw, ch) = card.size();
+        let tip = (x..x + cw).flat_map(|mx| (y..y + ch).map(move |my| (mx, my))).filter_map(|(mx, my)| s.card_tip(&card, x, y, mx, my)).find(|t| t[0].starts_with("ARROWS - "));
+        assert!(tip.as_ref().is_some_and(|t| t[0].ends_with("60 MORE ORDERED")), "the order shown by the arrow: {tip:?}");
     }
 
     /// The statistics are a line a good: its tip names it, with what is in

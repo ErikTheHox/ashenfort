@@ -257,6 +257,19 @@ impl Cargo {
     /// Everything that can be eaten.
     pub const EDIBLE: [Cargo; 7] = [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat];
 
+    /// The figure the player is shown for `n` of this good: arrows by the
+    /// arrow, a unit being a sheaf of ARROW_SHEAF (the owner, 2026-11-24:
+    /// "1 arrow" made from a unit of wood and one of iron read as a waste).
+    pub fn shown(self, n: u32) -> u32 {
+        if Cargo::QUIVER.contains(&self) { n * crate::config::ARROW_SHEAF } else { n }
+    }
+
+    /// The units a figure typed by the player stands for (`shown` back):
+    /// arrows rounded up to whole sheaves.
+    pub fn unshown(self, n: u32) -> u32 {
+        n.div_ceil(self.shown(1))
+    }
+
     pub fn name(self) -> &'static str {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
@@ -757,8 +770,10 @@ impl Game {
         if n.cart > 0 {
             return;
         }
-        // A horse cart only where a horse is kept to draw it, fed today.
-        let horse = horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
+        // A horse cart only where a horse is kept to draw it, fed today -
+        // and no more out than the fed spare horses (2026-11-24: a horse come
+        // to a center already fed that morning once drew one unfed).
+        let horse = horses && self.carts_out[1] < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
         let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
         if self.take(store, cargo, 1) == 1 {
             n.cart = kind;
@@ -794,7 +809,7 @@ impl Game {
     /// delivered).
     fn cart_for(&self, n: &Npc) -> Option<u16> {
         let has = |i: u16, c: Cargo| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.goods[c as usize] > 0);
-        let drawn = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed);
+        let drawn = self.carts_out[1] < self.spare_horses && self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed);
         if has(n.job, Cargo::Carts) || (drawn && has(n.job, Cargo::HorseCarts)) {
             return Some(n.job);
         }
@@ -1674,7 +1689,7 @@ impl Game {
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
@@ -1994,6 +2009,18 @@ impl Game {
             self.leave_errand(n);
             return;
         }
+        // A few free hands lay the day's road stone before any other errand
+        // (the owner, 2026-11-24: in a growing town every free hand had a
+        // site or a load, and nothing was paved after the first days).
+        if free
+            && self.pavers < ROAD_PAVERS + self.pop / PEOPLE_PER_PAVER
+            && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
+            && self.go_pave(n, at_store, from)
+        {
+            self.leave_errand(n);
+            self.pavers += 1;
+            return;
+        }
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
         // A load given up before it was fetched is nobody's any more.
         if !free && n.carry == 0 {
@@ -2014,18 +2041,8 @@ impl Game {
             // many fell (owner, 2026-11-20): sites and loads came first.
             // Stone roads first, while today's road stone lasts: a load
             // taken at a store with stone, or else to the nearest such.
-            if self.paving_wanted() {
-                if self.start_paving(n, at_store) {
-                    return;
-                }
-                if let Some(store) = self.stone_store(from)
-                    && store != n.at
-                    && self.route_hub(n, store)
-                {
-                    n.state = State::ToStore;
-                    n.reason = super::explain::Reason::Pave;
-                    return;
-                }
+            if self.go_pave(n, at_store, from) {
+                return;
             }
             let wood_wanted = self.wood < self.odd_job_aim(Cargo::Wood);
             let stone_wanted = self.stone < self.odd_job_aim(Cargo::Stone);
@@ -2421,6 +2438,15 @@ impl Game {
                 (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::Military);
             }
         }
+        // So do arms waiting at a smith, from the first one made, one
+        // carrier a load - the nearest smith (the owner, 2026-11-24).
+        if loads && (best == NONE || self.at_war()) && best_d > -2.0 {
+            let away = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
+            let waits = |b: &&Building| arms_smith(b.kind()) && self.waiting(b).is_some_and(|(_, amount)| amount.div_ceil(SLOT_UNITS) > b.builders);
+            if let Some((p, _)) = self.pickups.iter().filter_map(|&p| self.buildings[p as usize].as_ref().filter(waits).map(|b| (p, away(b)))).min_by(|a, b| a.1.total_cmp(&b.1)) {
+                (best, best_d, haul, why) = (p, -2.0, None, super::explain::Errand::Arms);
+            }
+        }
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         // A crew with nothing to do carries out what its own workplace has
         // made before it looks for other work.
@@ -2639,13 +2665,17 @@ impl Game {
     /// good, any food, or fuel. The hall if there is none.
     fn nearest_store(&self, n: &Npc, hall: u16, need: Need) -> u16 {
         // Arms and armour go first to the garrisons that use them: the
-        // nearest one gathering it with room for it.
+        // nearest one gathering it with room for it; else to the nearest
+        // armory or arrow supply gathering it (2026-11-24: not to the hall,
+        // to be carried on from there).
         if let Need::Room(c) = need
             && Cargo::ARMS.contains(&c)
         {
-            let takes = |b: &Building| super::war::is_garrison(b.kind()) && b.built && b.flow[c as usize] == super::building::Flow::Pull && b.goods[c as usize] < b.room(c as usize);
-            let near = self.stores.iter().filter_map(|&s| self.buildings[s as usize].as_ref().filter(|b| takes(b)).map(|b| (s, (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2)))).min_by(|a, b| a.1.total_cmp(&b.1));
-            if let Some((s, _)) = near {
+            let near = |gathers: fn(Kind) -> bool| {
+                let takes = |b: &Building| gathers(b.kind()) && b.built && b.flow[c as usize] == super::building::Flow::Pull && b.goods[c as usize] < b.room(c as usize);
+                self.stores.iter().filter_map(|&s| self.buildings[s as usize].as_ref().filter(|b| takes(b)).map(|b| (s, (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2)))).min_by(|a, b| a.1.total_cmp(&b.1))
+            };
+            if let Some((s, _)) = near(super::war::is_garrison).or_else(|| near(|k| matches!(k, Kind::Armory | Kind::ArrowSupply))) {
                 return s;
             }
         }
@@ -3393,7 +3423,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
-        if phase != Phase::Day || b.stored + b.dug >= SLOTS_FULL {
+        if phase != Phase::Day || b.stored + b.dug >= b.yard_room() {
             return self.rethink(n, phase, day);
         }
         // The first work at a new mine: felling the trees where the horse gin
@@ -4886,6 +4916,13 @@ pub(super) fn due_next(b: &Building) -> (bool, bool) {
 /// A weaponsmith's or an arrowsmith's: the smiths that arm the soldiers.
 pub(super) fn arms_smith(kind: Kind) -> bool {
     matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith)
+}
+
+/// How many of what a workplace made wait there before they are fetched: a
+/// slot's worth - but at an arms smith every one, as soon as it is made
+/// (the owner, 2026-11-24: arms sat at the smiths as the first wave came).
+pub(super) fn fetch_least(kind: Kind) -> u8 {
+    if arms_smith(kind) { 1 } else { SLOT_UNITS }
 }
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot
