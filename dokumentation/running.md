@@ -63,8 +63,11 @@ turn it off: about 0.2 s and 12 MB for a small village. `SAVE` in the game menu 
 `save.fd` and says so in a box, "GAME SAVED" with the day and the people, or "COULD NOT SAVE",
 till `OK` (or `Enter` or `Esc`) goes back to the game menu (since 2026-11-21, the owner: unsure it
 had saved). Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
-`$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by a build whose
-saved types differ is listed as ANOTHER VERSION and cannot be loaded.
+`$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by another build
+of the game loads (since 2026-11-24): what that build had and this one has not is left out -
+buildings of kinds gone, and when the map maker has changed, buildings that no longer fit the map
+made anew - and a notice says how many. Saves from before 2026-11-24 are listed as TOO OLD TO
+LOAD.
 
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
