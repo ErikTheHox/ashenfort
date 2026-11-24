@@ -296,8 +296,8 @@ impl Session {
     /// how much of it is in store; the companies raised there (a click picks
     /// one out); its rally point; a war stable's troop.
     pub(super) fn garrison_panel(&self) -> Option<ArmyPanel> {
-        let g = self.pinned?;
         let game = &self.game;
+        let g = [self.pinned, self.held].into_iter().flatten().find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
         let b = game.buildings.get(g as usize)?.as_ref().filter(|b| b.built && is_garrison(b.kind()))?;
         let arm = arm_of(b);
         let room = game.room_in(g);
@@ -390,7 +390,7 @@ impl Session {
         }
         p.h = y + PANEL_PAD - GAP;
         (p.x, p.y) = (2, TOP_BAR + 2);
-        p.close = Some(Close::Pinned);
+        p.close = Some(if Some(g) == self.held { Close::Held } else { Close::Pinned });
         Some(p)
     }
 
@@ -479,7 +479,9 @@ impl Session {
     /// places it wants and the hands the plan would give it.
     pub(super) fn plan_panel(&self, fw: i32, fh: i32) -> Option<ArmyPanel> {
         let game = &self.game;
-        if self.pinned.is_none() || self.pinned != game.hall || self.plan_shut {
+        // (Beside the hall's card only while it is the only card open: with
+        // another open beside a held one there is no room for it.)
+        if game.hall.is_none() || (self.pinned != game.hall && self.held != game.hall) || self.plan_shut || (self.pinned.is_some() && self.held.is_some()) {
             return None;
         }
         let mut p = ArmyPanel::new(PLAN_W);
@@ -599,8 +601,9 @@ impl Session {
     /// A town planner's panel, while its card is pinned, at the top left:
     /// its build area and zones (`zone_rows`).
     pub(super) fn planner_panel(&self) -> Option<ArmyPanel> {
-        let i = self.pinned?;
-        let b = self.game.buildings.get(i as usize)?.as_ref().filter(|b| b.built && b.kind() == Kind::TownPlanner)?;
+        let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.kind() == Kind::TownPlanner);
+        let i = [self.pinned, self.held].into_iter().flatten().find(planner)?;
+        let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let mut y = PANEL_PAD;
         p.line(&mut y, b.kind().name().to_string(), INK);
@@ -608,7 +611,7 @@ impl Session {
         self.zone_rows(&mut p, &mut y, i);
         p.h = y + PANEL_PAD - GAP;
         (p.x, p.y) = (super::beside_side_buttons(), TOP_BAR + 2);
-        p.close = Some(Close::Pinned);
+        p.close = Some(if Some(i) == self.held { Close::Held } else { Close::Pinned });
         Some(p)
     }
 

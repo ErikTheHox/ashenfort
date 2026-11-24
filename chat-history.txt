@@ -3499,6 +3499,14 @@ Answers: approach - "Audit, then fix (Recommended)"; scope - "Workplaces first (
 
 Answers (fixes): "Horse farm FULL sign (Recommended)", "Haulers help stalled mines (Recommended)", "Building beyond the automated planner area can be done for "Testin" but never for real run. in testing yes ofcourse, like the test can build human only buildings"; starvation - "Investigate after the fixes (Recommended)".
 
+2026-11-24 14:20 UTC
+is it merged?
+
+2026-11-24 14:30 UTC
+I want to be abile to pin key modals/cards like townhall and statistics, a button witha pin beside the clsoe button. will make to the modal does not close on escape, only by clicking the x button
+
+Answers: which - "Every window with an X (Recommended)"; a second card - "Opens beside it (Recommended)"; kept - "Only while it runs (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -3973,4 +3981,5 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out
 2026-11-24 20:20 UTC  PR #447: Rivers no longer cut deep channels across lakes: a river leaves water already there as it was
 2026-11-24 20:21 UTC  PR #448: Reference saves: tests/saves keeps a save of each date, tests/old_saves.rs loads and runs every one
+2026-11-24 20:31 UTC  PR #450: Pin a window beside its X: it closes only by its X; a building's card held by its pin, the next opening beside it
 2026-11-24 20:32 UTC  PR #451: Demolish tool: over a building, the pick's picture at the cursor and CLICK TO PULL DOWN in place of its card
