@@ -262,6 +262,9 @@ impl Game {
                 // A war stable gathers only the kit of the troop it trains.
                 let other_kit = b.kind() == Kind::WarStable && !super::war::stable_wants(b.troop, Cargo::ALL[g]);
                 b.flow[g] = match b.policy[g] {
+                    // (What it has no room for and holds all the same - the
+                    // wood left over from building it - is sent away.)
+                    _ if b.kind().store_room(g) == 0 && !other_kit && b.goods[g] > 0 => Flow::Empty,
                     _ if b.kind().store_room(g) == 0 || other_kit => Flow::Keep,
                     Flow::Auto => Flow::Pull,
                     set => set,
@@ -273,6 +276,10 @@ impl Game {
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
                     // (The trader's yard has room for anything.)
+                    // (What it holds with no room for it - the wood left over
+                    // from building it, what a trader left in its yard - is
+                    // sent to a store that keeps it: the audit, 2026-11-24.)
+                    _ if b.kind().store_room(g) == 0 && !b.trade && b.goods[g] > 0 && b.kind() != Kind::TownHall => Flow::Empty,
                     _ if b.kind().store_room(g) == 0 && !b.trade => Flow::Keep,
                     Flow::Auto if wants[k][g] => Flow::Pull,
                     // The town hall is the middle of the village: it has nowhere to send things.
@@ -368,7 +375,8 @@ impl Game {
             for s in 0..stores.len() {
                 let (si, sb) = stores[s];
                 // (A camp left behind is emptied to the last, to be taken down.)
-                let least = if matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen) { 1 } else { SLOT_UNITS as u32 };
+                // (So is what a store holds with no room for it.)
+                let least = if matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen) || sb.room(g) == 0 { 1 } else { SLOT_UNITS as u32 };
                 if sb.flow[g] != Flow::Empty || left[s] < least {
                     continue;
                 }
