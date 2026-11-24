@@ -3448,6 +3448,15 @@ Why are my current sheep farms not producing wool, they should produce by the nu
 2026-11-24 21:15 UTC
 Why is ther no one rallying to the "war stable" in my current save right now? there is horses in the stable wepons everything exist, people should rally untill no resources exist in this world calls to arm, is the purpose of this game if called the shall rally to the call now no question if any resource exist in the world to be called to arms! find out why check. the stable has horses the war stable has wepons why do they no run to arm themself? if what resources i state exist but they dont arm then fix it!
 
+2026-11-24 22:00 UTC
+Then check why the fps is low during the night in my saves
+
+2026-11-24 22:20 UTC
+gussing it has something to to with the infinite Doing: "carting of the dead"
+
+2026-11-24 22:21 UTC
+find out why this cant ever be finished
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4043,3 +4052,4 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 21:31 UTC  PR #456: The title screen's scene: a little town at dusk behind the menu - tavern by the lake, dock, houses, fire pit, horse carts passing, the tavern's tunes, a thunderstorm half the time
 2026-11-24 21:37 UTC  PR #457: A war stable called to arms is sent its horses at once, not the next morning (Game::lead_horses at every levy)
 2026-11-24 21:59 UTC  PR #460: A wall in hand: a 2 x 2 dot at each killing slit toward the dead, in place of the white line along its inside
+2026-11-24 22:04 UTC  PR #461: The dead are carted in however far from a graveyard they lie (by way of the hall), by no more carts than there are dead

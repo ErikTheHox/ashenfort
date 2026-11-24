@@ -469,6 +469,11 @@ pub struct Game {
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
+    /// The haulers out carting the dead (`State::Cart`), counted as the
+    /// villagers' tick begins and as each sets out: no more go than there
+    /// are dead lying out (`cart_the_dead`).
+    #[serde(skip)]
+    pub(crate) carting: u32,
     pub spare_horses: u32,
     /// Horses raised: each one powers a mine.
     pub horses: u32,
@@ -850,6 +855,7 @@ impl Game {
             roof_tiles: 0,
             pottery: 0,
             carts_out: [0, 0],
+            carting: 0,
             spare_horses: 0,
             horses: 0,
             cheer: 0.0,

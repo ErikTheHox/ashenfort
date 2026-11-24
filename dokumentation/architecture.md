@@ -1603,7 +1603,12 @@ a stage at midnight (`stamp_grave`, which then touches only the grave's own pixe
 `GRAVE_DAYS`, and cleared at `GRAVE_DAYS`, when it leaves `Game::graves` and its plot is free. Haulers with a cart and no haul
 (`Game::cart_the_dead`) go into `State::Cart` (`Game::cart_dead`): to the nearest body not yet
 at a gate (`brought`), on to others within `CART_GATHER` in a straight line while the cart has
-room, then by the graveyard's field to its gate, where they lay the bodies down. Whoever is
+room, then to its gate (`way_to_gate`: by the graveyard's field where that reaches - it is a
+window of `LODGE_RADIUS` cells about the graveyard - else by the hall's map-wide field
+`Game::far`, in to the hall and out again, `way_by_hall`), where they lay the bodies down. A
+cart sets out only for dead who can be brought on so, and only while fewer carts are out than
+dead lie out (`Game::carting`, counted as the villagers' tick begins - they are out of
+`Game::npcs` while they step - and as each sets out). Whoever is
 called away while carrying the dead lays them down where they are (`decide`).
 `Game::graveyards` lists the graveyards and their gates each tick. Villagers found one
 (`found_graveyard`) when the dead wait and no graveyard has room.
