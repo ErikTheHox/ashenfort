@@ -1385,7 +1385,10 @@ else in the village minds the weather: it is for the eye.
   is out once enough water has been thrown on it, more for a bigger building and the further
   the water. With a full line and a well beside it a house is saved in about two hours; with
   three hands it takes most of the day. A building with no water in reach burns down. A building saved stays charred
-  where it burned, and works on.
+  where it burned, and works on. A gatehouse on fire, or saved from one, keeps its way through
+  open (since 2026-11-24: before, the passage charred with the rest and the gate stood shut for
+  good - soldiers behind it could not get out to the dead, nor anyone else through; a save
+  with such a gate has it opened again on loading).
 - **A fire brigade's fire wagon** (since 2026-11-24, the owner's; a hand-pulled water cart
   and one volunteer from 2026-11-22) does away with the line. The brigade keeps the wagon - a
   horse cart with a water tank, its bed painted red - and one horse to draw it, led in from a

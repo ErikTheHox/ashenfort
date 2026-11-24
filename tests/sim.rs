@@ -7263,8 +7263,22 @@ fn a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again() {
     let b = game.buildings[section as usize].as_ref().unwrap();
     assert!(!b.built && b.progress == 0, "torn down to its trench: {} of {work}", b.progress);
     game.skeletons.clear();
-    // The gatehouse finished, then burnt out.
+    // The gatehouse finished; on fire, and the fire put out when it is
+    // nearly burnt out: the way through it open all the while, and after.
+    // (Until 2026-11-24 its passage was charred with the rest and stood
+    // shut for good.)
     game.finish(gate);
+    game.nav.rebuild(&game.world);
+    assert!(crossing_open(&game, 400.0), "open, finished");
+    game.buildings[gate as usize].as_mut().unwrap().burning = 1;
+    while game.buildings[gate as usize].as_ref().unwrap().burning < BURN_TICKS - 2 * BURN_STEP as u32 {
+        game.tick();
+    }
+    game.buildings[gate as usize].as_mut().unwrap().burning = 0;
+    game.nav.rebuild(&game.world);
+    let g = game.buildings[gate as usize].as_ref().unwrap();
+    assert!(g.built && crossing_open(&game, 400.0), "open after a fire put out");
+    // Then burnt out.
     game.buildings[gate as usize].as_mut().unwrap().burning = BURN_TICKS - 1;
     run(&mut game, 2 * BURN_STEP as u32);
     let g = game.buildings[gate as usize].as_ref().expect("the gatehouse is still there, as a site");

@@ -3476,6 +3476,9 @@ or runnable!
 try to build a game that can carry the old game , pull the latest from git to do this
 (Done in PR #465 and the build before this prompt was read: the two saves carried over into the format kept since, the latest main built, and the town of 662 loading in it from the save slot. Nothing new on main since.)
 
+2026-11-24 22:55 UTC
+The guard house was burnt! But was that why the soldiers cold not leave the walls in the latest save! check out why they could not ride out in glory to attack the enemy but ran around inside row n licke a headless checkien! find why the game failed expectations!
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4107,3 +4110,4 @@ make balista tower have 50% more range. arn arrow toekr 30%
 2026-11-24 22:43 UTC  PR #467: Chat history: the old game carried over
 2026-11-24 22:38 UTC  PR #466: Haulers by a road: a side along a road worth ten industry jobs where the villagers found one (54% by a road when founded, 15% before)
 2026-11-24 22:58 UTC  PR #468: The demolish tool: a bold red cross on the cursor, its button red
+2026-11-24 23:16 UTC  PR #471: A gatehouse on fire keeps its passage open; one a fire shut is opened again on loading
