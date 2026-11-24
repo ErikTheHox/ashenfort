@@ -993,7 +993,10 @@ farms, houses and food trades), each scored by `found_scored` as `found_at` scor
 busiest ground, tight against a neighbour for workshops - less `PULL_TOWN` points a pixel from
 the town hall and `PULL_KIN` a pixel from the nearest of its kind (both counted to `PULL_FAR`):
 soft pulls, so a very busy path can still win. A pull of minus infinity rules a spot out.
-`Game::found_alehouse` (since 2026-11-22) scores its spots, 30-90 px from the lived-in houses
+The villagers' first tavern comes at `ALEHOUSE_PEOPLE`, before any alehouse (none is founded
+without a tavern; more taverns one per `PEOPLE_PER_TAVERN`), by `Game::found_by_hall`: rings
+out from the hall, 1000 points off a pixel from it, the first ring with room (2026-11-24, the
+owner's). `Game::found_alehouse` (since 2026-11-22) scores its spots, 30-90 px from the lived-in houses
 whose `needs` lack `TAVERN_BIT`, by how many of those houses stand within `ALEHOUSE_GATHER`
 (100,000 points each, so the houses outweigh any wear), and rules out a spot with fewer than
 `ALEHOUSE_HOUSES` of them within `ALEHOUSE_NEAR` or any inn, built or a site, within
@@ -1072,6 +1075,14 @@ its stone pixels (`World::chunk_stones`, and `stones_left` for the map), so a vi
 once the map is picked clean; a chunk whose stones were built over is found out and marked empty.
 
 ## Stone roads
+
+A stone road is drawn in cobbles (`render::cobble`, since 2026-11-24): the stones are the
+cells about points laid as a honeycomb - rows `COBBLE` (4 px) apart, every other row set over
+by half a stone - each strayed up to `COBBLE_STRAY` of that from its place; a pixel is its
+nearest stone's, or the joint where the next stone is less than `COBBLE_JOINT` further. Each
+stone has its own shade of the paved ground's, lighter on its north-west side and darker on
+the other; snow lies in the joints. Nothing in it goes by the road's direction (until then:
+cobbles of 2 x 2 in rows along the map's axes).
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
@@ -2006,8 +2017,12 @@ before): a product shows its `Cell::per_day` in gold under its figure, a need it
 Since then too: the workers' stepper draws a person per place (`PERSON`, filled at work, up to
 `PIPS_MOST`); the troubles are `Row::Signs` - the status overlay's `Trouble` signs on plates,
 each with its line as its tip, words only for what has no sign (`sim::why`); STATISTICS is a
-`Row::Days` chart per good made (`made_days`, the last seven days, yesterday gold, the year's
-figure) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
+`Row::Days` chart per good made (`card::week_and_today`: `made_days`' last six days and today's
+`made[0] - made_at_dawn`, today gold; the year's figure; its tip, and the outlined bar, the day under the mouse (`day_at`); a mine's
+horses a `Row::Recipe` of hay with `Work::Horses` (pace +50% while `Game::horsed`, the ring the day's
+fraction while fed); the good is `card::charted` - `output_of`,
+or a forager's food, a hunter's meat, a fishery's fish - and the statistics panel's `Row::Tally`
+the same) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
 player's most, gold). A pointed-at card (`Card::glance`) turns the signs back into lines.
 Houses and sites (phase 2): `Row::Pips` (grown-ups and children, `Pip::Adult`/`Child`; a site's
 builders), `Row::Built` (a hammer and a bar), `Mark::Roof(tier)`, `Mark::Face(mood)` and

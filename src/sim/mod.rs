@@ -1425,6 +1425,7 @@ impl Game {
                 let b = self.buildings[i].as_ref().filter(|b| b.built)?;
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
+                    Kind::FireBrigade => BRIGADE_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     // A war stable: a horse for every rider still to be raised.
                     Kind::WarStable => self.to_raise(i as u16),
@@ -1489,7 +1490,7 @@ impl Game {
 
     /// Does this building's pen have grass for its horses: a horse farm's or
     /// a mine's, or a farm's fenced pasture?
-    fn grazes(&self, b: &building::Building) -> bool {
+    pub fn grazes(&self, b: &building::Building) -> bool {
         if let Some(grass) = b.pose.pen_grass(&self.world) {
             return grass;
         }

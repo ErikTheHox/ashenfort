@@ -1133,6 +1133,41 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 290.0, y: 190.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("carry.png"), 6);
         }
+        "paved" => {
+            // Stone roads every way they run - along, across, both slants, a
+            // bend, a square: close, from one and two steps out, and under
+            // snow.
+            let mut world = World::blank(512);
+            let mut pave = |x: i32, y: i32| world.ground[y as usize * 512 + x as usize] = crate::world::G_PAVED;
+            for k in 0..150 {
+                for t in 0..5 {
+                    pave(180 + k, 232 + t);
+                    pave(236 + t, 190 + k % 100);
+                    pave(190 + k * 2 / 3 + t, 196 + k * 2 / 3);
+                    pave(320 - k * 2 / 3 + t, 200 + k * 2 / 3);
+                    // (A bend: a quarter of a ring.)
+                    let a = k as f32 / 150.0 * std::f32::consts::FRAC_PI_2;
+                    pave(290 + (a.cos() * (30.0 + t as f32)) as i32, 215 - (a.sin() * (30.0 + t as f32)) as i32);
+                }
+            }
+            for y in 252..270 {
+                for x in 262..292 {
+                    pave(x, y);
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            game.clock.tick = DAY_TICKS as u64 * 9 + DAY_TICKS as u64 / 2;
+            for (zoom, name) in [(1, "paved"), (2, "paved_z2"), (4, "paved_z4")] {
+                let mut frame = Frame::new(160, 90);
+                renderer.render(&game, &Camera { x: 256.0, y: 236.0, zoom }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            }
+            game.clock.tick = (3 * SEASON_DAYS as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            let mut frame = Frame::new(160, 90);
+            renderer.render(&game, &Camera { x: 256.0, y: 236.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("paved_snow.png"), 6);
+        }
         "tiles" => {
             // A clay pit at a river, its pit toward the water; a tile kiln -
             // the workshop under its tiles, the round kiln, the racks - and a
@@ -1967,16 +2002,20 @@ fn life(renderer: &mut Renderer, args: &Args) {
     close(&fire, renderer, 390.0, 130.0, "life_wildfire_after", &args.out);
     println!("fire scene: house {}, forest fire reach {:?}", if fire.buildings.get(houses[1] as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.burning == 0) { "saved" } else { "lost" }, fire.wildfires.iter().map(|f| f.reach as i32).collect::<Vec<_>>());
 
-    // The fire brigade: no well near, the water cart fetched and pumping.
+    // The fire brigade: no well near, its crew run to it, the fire wagon
+    // driven out with its horse, drawn up and pumping, the crew round it.
     let mut brigade = Game::with_world(World::blank(512), args.seed);
     brigade.autonomy = false;
     brigade.clock.tick = (SEASON_DAYS as u64 + 3) * DAY_TICKS as u64 + DAY_TICKS as u64 * 3 / 10;
     brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.5, y: 300.5, dx: 0.0, dy: 1.0 }).ok();
     let burnt = brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 200.5, y: 370.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE);
-    brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::FireBrigade, x: 130.5, y: 372.5, dx: 0.0, dy: -1.0 }).ok();
+    if let Ok(b) = brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::FireBrigade, x: 130.5, y: 372.5, dx: 0.0, dy: -1.0 }) {
+        brigade.buildings[b as usize].as_mut().map(|b| b.horses = 1);
+    }
     brigade.npcs.clear();
-    brigade.add_settlers(12);
+    brigade.add_settlers(20);
     brigade.set_stock(Cargo::Food, 1_000);
+    brigade.set_stock(Cargo::Hay, 100);
     for _ in 0..300 {
         brigade.tick();
     }
@@ -3077,6 +3116,11 @@ fn ui_shots(game: Game, args: &Args) {
         let pose = session.game.buildings[i].as_ref().map(|b| b.pose).unwrap();
         let (input, was) = aim(&mut session, pose.x, pose.y);
         snap(&mut session, input, "hover_house");
+        // The demolish tool over it: marked red, the line, the pick at the cursor.
+        session.tool = Tool::Bulldoze;
+        let (input, _) = aim(&mut session, pose.x, pose.y);
+        snap(&mut session, input, "demolish_hover");
+        session.tool = Tool::None;
         (session.cam.x, session.cam.y) = was;
         // And pinned.
         session.pinned = Some(i as u16);

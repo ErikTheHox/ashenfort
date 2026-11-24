@@ -2237,6 +2237,9 @@ impl Session {
         let mut note: Option<(String, [u8; 3])> = None;
         let mut details: Vec<String> = Vec::new();
         let mut hover_card: Option<card::Card> = None;
+        // The demolish tool over a building it can pull down: its picture
+        // drawn at the cursor (the owner, 2026-11-24: missed several times).
+        let mut pulling_down = false;
         {
             let target: &mut Frame = if m == 2 {
                 zoomed.resize(wfw, wfh);
@@ -2352,10 +2355,16 @@ impl Session {
                     };
                     note = Some((format!("EFFICIENCY {pct}%{shared}"), if pct >= 60 { GOOD } else if pct >= 30 { INK } else { WARN }));
                 }
+            } else if let (Some(b), Tool::Bulldoze) = (hovered_building, self.tool) {
+                // The demolish tool: the building marked red, what a click does
+                // in red in place of its card, and the tool's picture at the
+                // cursor - the town hall only marked and named as staying.
+                self.draw_ghost(&b.pose, false, target);
+                let hall = hovered.is_some() && hovered == self.game.hall;
+                pulling_down = !hall;
+                note = Some((if hall { "THE TOWN HALL STAYS".to_string() } else { format!("CLICK TO PULL DOWN {}", b.kind().name()) }, WARN));
             } else if let Some(b) = hovered_building {
-                if self.tool == Tool::Bulldoze {
-                    self.draw_ghost(&b.pose, false, target);
-                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista) {
+                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
@@ -2557,6 +2566,10 @@ impl Session {
             let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
             let y = (input.my + 12).min(menu_top - 28 - h).max(TOP_BAR + 1);
             self.draw_card(ui, &card, x, y, None);
+        }
+        // (Above and right of the cursor's point, clear of the line under it.)
+        if pulling_down {
+            art::building_icon(ui, menu_picture(Tool::Bulldoze), input.mx + 3, input.my - art::BUILDING_ICON - 1);
         }
 
         self.message_time = (self.message_time - dt).max(0.0);
@@ -3386,17 +3399,17 @@ impl Session {
 
     /// The statistics panel, as a card (in pictures since 2026-11-23): every
     /// good the town holds or makes, a line each - its icon, what is in
-    /// store, what was made each of the last seven days and over the past
-    /// year (`made_days`) - the words in a tip on hover.
+    /// store, what was made each of the last six days and today so far, and
+    /// over the past year (`made_days`) - the words in a tip on hover.
     fn stats_card(&self) -> card::Card {
         let g = &self.game;
-        let today = g.clock.day() + YEAR_DAYS;
         let mut made = [([0u32; 7], 0u32); GOODS];
         for b in g.buildings.iter().flatten().filter(|b| b.built) {
-            if let Some(c) = crate::sim::npc::output_of(b) {
+            if let Some(c) = card::charted(b) {
                 let m = &mut made[c as usize];
-                for (k, day) in m.0.iter_mut().enumerate() {
-                    *day += b.made_days[((today - 7 + k as u32) % YEAR_DAYS) as usize];
+                let week = card::week_and_today(&b.made_days, g.clock.day(), b.made[0].saturating_sub(b.made_at_dawn));
+                for (day, n) in m.0.iter_mut().zip(week) {
+                    *day += n;
                 }
                 m.1 += b.made_days.iter().sum::<u32>();
             }
@@ -4873,6 +4886,56 @@ mod tests {
         let tips: Vec<String> = (0..h).filter_map(|my| s.card_tip(&card, 0, 0, w / 2, my)).map(|t| t[0].clone()).collect();
         assert!(card.rows.iter().any(|r| matches!(r, card::Row::Tally { cargo: Cargo::Wood, .. })), "the wood the town holds");
         assert!(tips.iter().any(|t| t.starts_with("WOOD - ") && t.ends_with("IN STORE")), "named in its tip: {tips:?}");
+    }
+
+    /// A forager's card charts the food it gathers, today's so far last,
+    /// and so does the statistics panel (the owner, 2026-11-24: a mine
+    /// that worked looked idle with only whole days shown).
+    #[test]
+    fn a_foragers_days_end_with_today() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let hut = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Forager, x: 150.0, y: 350.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.buildings[hut as usize].as_mut().unwrap().count_made(Cargo::Food, 3);
+        let s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let card = s.card(hut, true).expect("the forager's card");
+        let days = card.rows.iter().find_map(|r| match r {
+            card::Row::Days { cargo: Cargo::Food, days, .. } => Some(*days),
+            _ => None,
+        });
+        assert_eq!(days.map(|d| d[6]), Some(3), "its food charted, today's 3 last");
+        let tally = s.stats_card().rows.iter().find_map(|r| match r {
+            card::Row::Tally { cargo: Cargo::Food, days, .. } => Some(days[6]),
+            _ => None,
+        });
+        assert_eq!(tally, Some(3), "the town's food made today counts the forager's");
+    }
+
+    /// A mine's card shows its horses as its tools: the hay they eat, and
+    /// +50% while a fed pair walks the gin, nothing without (the owner,
+    /// 2026-11-24).
+    #[test]
+    fn a_mines_horses_are_shown_as_its_tools() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        // (A mine stands on a node of its ore.)
+        game.world.nodes.push((150.0, 350.0, Kind::Mine.quarries().unwrap()));
+        let mine = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x: 150.0, y: 350.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let horses = |s: &Session| {
+            s.card(mine, true).unwrap().rows.iter().find_map(|r| match r {
+                card::Row::Recipe { from, work: card::Work::Horses { pace, .. }, .. } => Some((from[0].cargo, *pace)),
+                _ => None,
+            })
+        };
+        assert_eq!(horses(&s), Some((Cargo::Hay, 0)), "no horses yet: no boost");
+        let b = s.game.buildings[mine as usize].as_mut().unwrap();
+        (b.horses, b.horsed) = (2, true);
+        assert_eq!(horses(&s), Some((Cargo::Hay, 50)), "a fed pair: +50%");
     }
 
     /// The war panel's figures are marks with tips: the first line's first

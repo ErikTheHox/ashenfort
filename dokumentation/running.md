@@ -209,6 +209,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `tiles` | A clay pit at a river, its pit toward the water, a tile kiln and a potter (`tiles.png`) |
+| `paved` | Stone roads every way they run - along, across, both slants, a bend, a square: close (`paved.png`), from one and two steps out (`paved_z2.png`, `paved_z4.png`) and under snow (`paved_snow.png`); kept in `dokumentation/roads/` |
 | `alehouse` | The alehouse's three shapes - a corner tower, a wing, a lean-to and kitchen - and one turned and mirrored, by day and at night with its lanterns lit (`alehouse_day`, `alehouse_night`; copies in `dokumentation/alehouse/`) |
 | `tiers` | A cottage and a town house at each tier, side by side: thatch, wood shingles, clay tiles (`house_tiers.png`) |
 | `sheep` | A sheep farm with a full flock in its pen, at midday in summer (`sheep_farm.png`) |
@@ -561,6 +562,11 @@ size with easy raids, each plank and both buttons are found where they are drawn
 271. The town hall's card pinned is held; a storage yard's then opens beside it, apart from it; a good clicked on the held card sets its flow at the hall; Esc closes the yard's card, never the held one; the held one's X closes it (`src/ui.rs`, unit test `a_held_card_stays_and_the_next_opens_beside_it`).
 272. The title's scene, dry and in a thunderstorm as asked: its tavern, fire pit, dock and houses stand; for three minutes it stays at dusk, nothing burns, nobody comes or goes, and horse carts pass (`tests/title_scene.rs`).
 272. Forty newcomers waiting and a day of food a head: no group sets out in two days; with the stores filled they come (`those_waiting_to_come_wait_for_the_stores`; before, 28 walked in).
+273. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
+274. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
+275. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
+276. Archery and swordsmen are locked until a war stable stands, built or marked (`archery_and_swordsmen_wait_for_a_war_stable`).
+277. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

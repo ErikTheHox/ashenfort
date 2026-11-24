@@ -172,7 +172,7 @@ impl Game {
     fn cart_why(&self, n: &Npc) -> String {
         let what = if n.cart == 2 { "HORSE CART" } else { "HAND CART" };
         if self.with_water_cart(n) {
-            return "WATER CART: THE FIRE BRIGADE'S, PULLED TO A FIRE AND BACK BY WHOEVER WAS NEAREST".to_string();
+            return "FIRE WAGON: THE FIRE BRIGADE'S, DRIVEN TO A FIRE AND BACK BY THE FIRST TO REACH IT".to_string();
         }
         if n.mine_cart != NONE {
             let name = self.kind_of(n.mine_cart).map_or("WORKPLACE", |k| k.name());
@@ -196,8 +196,9 @@ impl Game {
             State::Flee => return (format!("RUNNING TO {}", place(n.dest)), v("THE DEAD ARE NEAR: TO SHELTER")),
             State::Hide => return (format!("HIDING IN {}", place(n.dest)), v("THE DEAD ARE NEAR, TILL THEY HAVE GONE BY")),
             State::Shoot => return (s("SHOOTING AT THE DEAD"), vec![format!("{} ARROWS LEFT - THEN BACK TO WHAT THEY WERE DOING", n.arrows)]),
-            State::Fire if self.with_water_cart(n) && n.cart == 0 => return (format!("FETCHING THE WATER CART FOR {}", place(n.dest)), v("IT IS ON FIRE: THE NEAREST TO THE FIRE BRIGADE PULLS ITS CART THERE")),
-            State::Fire if self.with_water_cart(n) => return (format!("AT THE WATER CART'S PUMP AT {}", place(n.dest)), v("IT IS ON FIRE: THE FIRE BRIGADE'S CART PUTS IT OUT, NO BUCKET LINE NEEDED")),
+            State::Fire if self.with_water_cart(n) && n.cart == 0 => return (format!("RUNNING TO THE FIRE BRIGADE FOR {}", place(n.dest)), v("IT IS ON FIRE: THE NEAREST TO THE BRIGADE RUN TO IT, THE FIRST DRIVES ITS WAGON THERE")),
+            State::Fire if self.with_water_cart(n) => return (format!("AT THE FIRE WAGON'S PUMP AT {}", place(n.dest)), v("IT IS ON FIRE: THE FIRE BRIGADE'S WAGON PUTS IT OUT, NO BUCKET LINE NEEDED")),
+            State::Fire if self.water_cart_at(n.dest).is_some() => return (format!("WITH THE FIRE WAGON AT {}", place(n.dest)), v("IT IS ON FIRE: THE BRIGADE'S CREW THROW WATER FROM ITS WAGON")),
             State::Fire => return (format!("IN THE BUCKET LINE AT {}", place(n.dest)), v("IT IS ON FIRE: EVERYONE NEAR HELPS PUT IT OUT")),
             State::Chat => return (s("TALKING WITH SOMEONE MET ON THE WAY"), v("A SHORT STOP, THEN ON WITH WHAT THEY WERE DOING")),
             State::Cheer => return (s("LOOKING AT A BUILDING JUST FINISHED"), v("A SHORT STOP, THEN ON WITH WHAT THEY WERE DOING")),
