@@ -2267,10 +2267,10 @@ impl Session {
             }
             if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista)) {
                 self.draw_dead_route(target);
-                // The walls standing: their safe side and ways in.
+                // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
                     let gates = l.gates.iter().filter_map(|&g| self.game.buildings.get(g as usize)?.as_ref().map(|b| b.pose));
-                    self.draw_safe_side(target, &l.samples, &self.game.standing(l), l.outside, &l.stairs, gates);
+                    self.draw_wall_sides(target, &l.samples, &self.game.standing(l), l.outside, &l.stairs, gates);
                 }
             }
             for (pose, problem) in ghost.iter().skip(1) {
@@ -2294,7 +2294,7 @@ impl Session {
                     self.draw_ghost(pose, ok, target);
                 }
                 if plan.kind.wall_line() {
-                    self.draw_safe_side(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
+                    self.draw_wall_sides(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
                 }
             }
             // Why it cannot be built, if it cannot (no tooltip otherwise):
@@ -2980,21 +2980,35 @@ impl Session {
     /// The debug view's rings: the main reach of the building pointed at and
     /// of the one pinned, and the guard reach of every company on guard -
     /// round its post when out, round its garrison when at home.
-    /// A wall's safe side (the owner, 2026-11-23): a white line along its
-    /// inside edge, and a white bar at each way in - the foot of each stair
-    /// up to its walkway, and each gatehouse's inner door.
-    fn draw_safe_side(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+    /// A wall's sides, as one is placed: toward the dead a white dot, 2 x 2,
+    /// before each killing slit of its battlements (the owner, 2026-11-24;
+    /// until then a white line along its inside edge, 2026-11-23); on its safe
+    /// side a white bar at each way in - the foot of each stair up to its
+    /// walkway, and each gatehouse's inner door.
+    fn draw_wall_sides(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+        use crate::sim::wall::{at_s, BATTLEMENT, MERLON};
         let half = WALL_WIDTH / 2.0;
-        let mut dot = |x: f32, y: f32| {
+        // (A dot `size` frame pixels square, centred on (x, y).)
+        let mut dot = |x: f32, y: f32, size: i32| {
             let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
-            frame.blend(fx, fy, [255, 255, 255], 210);
+            for k in 0..size * size {
+                frame.blend(fx - size / 2 + k % size, fy - size / 2 + k / size, [255, 255, 255], 210);
+            }
         };
         // (Along what stands of it, `on`.)
         let on = |s: f32| on.iter().any(|&(a, b)| s >= a && s <= b);
-        for p in samples.iter().filter(|p| on(p.s)) {
-            let (nx, ny) = p.normal();
-            let d = -outside * (half + 1.0);
-            dot(p.x + nx * d, p.y + ny * d);
+        // The slits: the middle of each gap between merlons, just outside
+        // the outer face.
+        let len = samples.last().map_or(0.0, |p| p.s);
+        let mut s = MERLON as f32 + (BATTLEMENT - MERLON) as f32 / 2.0;
+        while s <= len {
+            if on(s) {
+                let p = at_s(samples, s);
+                let (nx, ny) = p.normal();
+                let d = outside * (half + 1.5);
+                dot(p.x + nx * d, p.y + ny * d, 2);
+            }
+            s += BATTLEMENT as f32;
         }
         for &st in stairs.iter().filter(|&&st| on(st)) {
             let p = crate::sim::wall::at_s(samples, st);
@@ -3002,13 +3016,13 @@ impl Session {
             let d = -outside * (half + STAIR_DEPTH + 2.0);
             for k in -6..=6 {
                 let u = k as f32 * 0.5;
-                dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u);
+                dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u, 1);
             }
         }
         for pose in gates {
             for k in -12..=12 {
                 let (x, y) = pose.world(k as f32 * 0.5, -(half + 6.0));
-                dot(x, y);
+                dot(x, y, 1);
             }
         }
     }
@@ -5072,6 +5086,24 @@ mod tests {
         let (cx, cy) = mid(close_spot(hx, hy, hw));
         at(&mut s, cx, cy, true, vec![]);
         assert_eq!(s.held, None, "its X closes it");
+    }
+
+    /// A wall in hand shows its killing slits toward the dead (the owner,
+    /// 2026-11-24): along a straight 60 px wall a white 2 x 2 dot before each
+    /// slit - one every BATTLEMENT pixels - all on the dead's side, none on
+    /// the town's.
+    #[test]
+    fn a_wall_shows_its_slits_toward_the_dead() {
+        use crate::sim::wall::{Sample, BATTLEMENT};
+        let s = Session::with_game(Game::with_world(crate::world::World::blank(512), 3), Camera { x: 80.0, y: 100.0, zoom: 1 });
+        let mut frame = Frame::new(160, 100);
+        let samples: Vec<Sample> = (0..=60).map(|k| Sample { x: 50.0 + k as f32, y: 100.0, tx: 1.0, ty: 0.0, s: k as f32 }).collect();
+        // (Its normal is +y: the dead's side below, `outside` +1.)
+        s.draw_wall_sides(&mut frame, &samples, &[(0.0, 60.0)], 1.0, &[], std::iter::empty());
+        let (_, wy) = s.cam.to_frame(160, 100, 0.0, 100.0);
+        let white: Vec<(i32, i32)> = (0..100).flat_map(|y| (0..160).map(move |x| (x, y))).filter(|&(x, y)| frame.px[(y * 160 + x) as usize][0] > 150).collect();
+        assert!(white.iter().all(|&(_, y)| y > wy), "all on the dead's side: {white:?}");
+        assert_eq!(white.len(), 4 * (60 / BATTLEMENT) as usize, "a 2 x 2 dot at each slit");
     }
 
     /// A pinned card's goods and picture rows say in a hover tip what the
