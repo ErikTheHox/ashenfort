@@ -590,8 +590,9 @@ keeps what a barn does, less of it: 1,000 forage, 800 wheat, 600 potatoes, and a
 hops, honey, ale and hay (those four since 2026-11-22, when the yards stopped keeping them and a
 town with no barn yet had nowhere to put them). People carry
 what they gather to the nearest store with room for it, eat at the nearest store that has food
-(a store with none is no supper: they walk on to one that has, and go hungry only when no store
-has any), and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
+(a store with none is no supper: they walk on to one that has - or, with every store empty, to
+a market with food on its stalls however far, since 2026-11-24 - and go hungry only when there
+is none in any store, on any stall or in their own pantry), and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
 Fires, building sites and the like use only what has been carried to them (see "Nothing
 teleports"). Pointing at a store shows its card (see "Building cards").
 
@@ -931,7 +932,15 @@ Markets are where the village is fed. Each keeps a stock of its own - up to 60 f
 water - which the haulers bring from the nearest store that has it, like any other load: two
 loads at a time, and urgently when the market has run out of what it wants. Households eat
 supper at home from their pantry while it has food, else at the market near them if it has
-food, else at a store, and draw their day's water from it. All of that only while someone minds a stall: a market with nobody at it is brought nothing
+food, else at a store, and draw their day's water from it. (With no food in any store they go to
+the nearest market that has some, whatever the distance - 2026-11-24. Before, whoever lived out
+of a market's reach went to the hall, found nothing, and was counted a day hungrier beside 800
+meals on the stalls.) Supper is had in the evening; one who comes home after it - a hauler, a
+hunter far off - still eats at the door, at any hour of the night, and one who went a whole day
+without eats first thing in the morning: at home, at the market or at a store, before any work
+(2026-11-24: before, they waited for the next evening, and a third of a town of 300 had missed a
+day). Households carry food home only while the stores themselves hold more than a few days of
+it: what stands on the stalls is not counted for that. All of that only while someone minds a stall: a market with nobody at it is brought nothing
 and hands nothing out. Travellers buy their provisions from its stalls.
 
 Ale is drunk at the tavern first: of an evening every grown-up there has a mug while there is
@@ -1479,7 +1488,9 @@ where the dead come (their next raid's side) - the other side of the map: three
   villager is (since 2026-11-21, the owner's): one who cannot reach food, stuck on a mountainside,
   starves though the stores are full. Before, hunger was counted only at a store with the town's
   food all gone, so the stuck lived on for ever. A newcomer counts from the day after they came; a
-  guest is not counted.
+  guest is not counted, and a guest who stays counts from the day they stay (2026-11-24: the days
+  of the visit were all counted at once, and one who came with a caravan four days before starved
+  the moment they settled).
 - **Tent cities** (since 2026-11-18): the homeless sleep in tents of their own ("HOMELESS TENT"
   on its card; a company's are "TENT"), two to a tent,
   six tents round a fire, on the open ground nearest the town hall, every way round looked at (since

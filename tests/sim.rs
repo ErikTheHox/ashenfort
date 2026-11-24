@@ -10512,3 +10512,97 @@ fn wood_left_in_a_barn_is_carried_to_a_store_that_keeps_wood() {
     assert!(held >= 8, "and in the hall's yards: {held}");
     assert!(game.stock(Cargo::Wood) + 8 >= before, "none of it lost: {} of {before}", game.stock(Cargo::Wood));
 }
+
+/// With no food in any store and plenty on a market's stalls, people eat
+/// at the market - however far from their homes it stands (the audit,
+/// 2026-11-24: out of its 250 px they walked to the hall for supper, found
+/// none, were counted fed and a day hungrier, and starved beside 800 meals).
+#[test]
+fn with_the_stores_empty_people_eat_at_a_market_however_far() {
+    let mut game = Game::with_world(World::blank(1024), 31);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
+    for y in [430.0, 460.0, 560.0, 590.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    // A market 500 px from the houses: out of its reach.
+    let market = game.place_built(Pose { span: 1, ..pose(Kind::Market, 640.0, 512.0, 0.0, 1.0) }).unwrap();
+    // (And a farm and a house by it: a stall is minded by a farming family.)
+    game.place_built(pose(Kind::Farm, 780.0, 512.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 640.0, 580.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    let (mut hungriest, mut kept) = (0, false);
+    for _ in 0..7 * DAY_TICKS {
+        // (Its stalls kept stocked, the stores empty.)
+        let m = game.buildings[market as usize].as_mut().unwrap();
+        m.goods[Cargo::Food as usize] = m.goods[Cargo::Food as usize].max(40);
+        kept |= m.workers > 0;
+        for c in Cargo::EDIBLE {
+            game.set_stock(c, 0);
+        }
+        game.tick();
+        hungriest = hungriest.max(game.npcs.iter().map(|n| n.hunger).max().unwrap_or(0));
+    }
+    assert!(kept, "a keeper minds the stall");
+    assert_eq!(game.starved, 0, "nobody starved beside the market's food (the hungriest went {hungriest} days)");
+    assert!(hungriest < STARVE_DAYS - 1, "nobody near it: the hungriest went {hungriest} days without");
+}
+
+/// One kept out past their evening comes home to a full pantry and eats
+/// (the audit, 2026-11-24: supper was had in the evening hours only, and a
+/// hauler or a hunter far off went to bed unfed beside 23 meals, day after
+/// day).
+#[test]
+fn one_home_late_still_has_supper() {
+    let mut game = Game::with_world(World::blank(1024), 32);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
+    let home = game.place_built(pose(Kind::House, 140.0, 460.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(2);
+    game.set_stock(Cargo::Food, 50);
+    run(&mut game, DAY_TICKS);
+    game.set_stock(Cargo::Food, 0);
+    let id = game.npcs.iter().find(|n| n.home == home && n.adult(game.clock.day())).expect("someone lives there").id;
+    let (_, evening, sleep) = game.clock.schedule();
+    let mut worst = 0;
+    for _ in 0..5 * DAY_TICKS {
+        // (The pantry kept full; nothing in the stores.)
+        game.buildings[home as usize].as_mut().unwrap().goods[Cargo::Food as usize] = 10;
+        let t = game.clock.day_frac();
+        // Kept 600 px off through the evening and the first of the night.
+        if t > evening - 0.02 && t < (sleep + 0.03).min(0.99) {
+            let Some(n) = game.npcs.iter_mut().find(|n| n.id == id) else { break };
+            (n.x, n.y, n.state) = (800.0, 512.0, State::Wait);
+            n.path.clear();
+        }
+        game.tick();
+        worst = worst.max(game.npcs.iter().find(|n| n.id == id).map_or(0, |n| n.hunger));
+    }
+    assert!(game.npcs.iter().any(|n| n.id == id), "still alive: starved {} moved away {} day {}", game.starved, game.moved_away, game.clock.day());
+    assert!(worst <= 1, "never two days without a meal with a full pantry at home: {worst}");
+}
+
+/// A traveller who stays after days as a guest is no hungrier for the visit
+/// (the audit, 2026-11-24: a guest's days are not counted, but on the day
+/// one stayed all of them were at once - four days with a caravan, and the
+/// new villager starved the tick after settling, beside full stores).
+#[test]
+fn a_guest_who_stays_does_not_starve_of_the_visit() {
+    let mut game = Game::with_world(World::blank(1024), 33);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 5_000);
+    game.add_settlers(80);
+    run(&mut game, 10);
+    let day = game.clock.day();
+    for n in game.npcs.iter_mut().skip(10) {
+        n.guest = true;
+        n.leave_day = day + 5;
+    }
+    run(&mut game, 8 * DAY_TICKS);
+    assert!(game.stayed > 0, "some of the 70 stay");
+    assert_eq!(game.starved, 0, "none of the {} who stayed starved of their days as guests", game.stayed);
+}

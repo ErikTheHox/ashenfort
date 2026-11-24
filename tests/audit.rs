@@ -60,6 +60,9 @@ fn audit() {
     let mut log = Log { seen: BTreeMap::new() };
     let mut last: HashMap<u32, (f32, f32)> = HashMap::new();
     let mut slast: HashMap<u32, (f32, f32)> = HashMap::new();
+    // Each villager as last seen, to say who it was that starved.
+    let mut was: HashMap<u32, (u8, bool, State, f32, f32, u32, u16, u16)> = HashMap::new();
+    let mut starved = 0;
     // (id) -> (pos, tick since when it has stood there, state)
     let mut stood: HashMap<u32, ((f32, f32), u64)> = HashMap::new();
     let mut sk_stood: HashMap<u32, ((f32, f32), u64)> = HashMap::new();
@@ -79,7 +82,16 @@ fn audit() {
         let today = game.clock.day();
         let w = &game.world;
         let n = w.size as i32;
-        // --- every tick: jumps, positions ---------------------------------
+        // --- every tick: who starved, jumps, positions --------------------
+        if game.starved > starved {
+            starved = game.starved;
+            for (id, w) in was.iter().filter(|(id, _)| !game.npcs.iter().any(|p| p.id == **id)) {
+                let kind_of = |i: u16| game.buildings.get(i as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
+                log.hit(&format!("starved (or gone with it): hunger {} the tick before, guest {}, {:?}", w.0, w.1, w.2), today, || format!("npc {id} at ({:.0},{:.0}) fed day {} home {:?} job {:?} edible {}", w.3, w.4, w.5, kind_of(w.6), kind_of(w.7), game.edible()));
+            }
+        }
+        was.clear();
+        was.extend(game.npcs.iter().map(|p| (p.id, (p.hunger, p.guest, p.state, p.x, p.y, p.fed_day, p.home, p.job))));
         if tick % 50 == 0 {
             last.retain(|id, _| game.npcs.iter().any(|p| p.id == *id));
             slast.retain(|id, _| game.soldiers.iter().any(|p| p.id == *id));
