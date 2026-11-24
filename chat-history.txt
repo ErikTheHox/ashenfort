@@ -3855,3 +3855,4 @@ Answers: break line - "Dead within 40 px of him (Recommended)"; troops - "Swords
 2026-11-24 07:02 UTC  PR #406: Stone roads by midsummer: pavers before errands, unlaid stone refunded, roads laid whole, stone mine at 60 people
 2026-11-24 07:12 UTC  PR #408: Build area 1,000 px; its ring while a hall is placed, pointed at or pinned; a click on the crowded hall is the hall's
 2026-11-24 07:18 UTC  PR #410: More hands: logistics centers 6 haulers (12 upgraded, room for 12 horse carts), mines 4 miners (8 upgraded) digging a third more into a yard of four slots; late-fed horses count as spare at once, no horse cart out without one
+2026-11-24 07:34 UTC  PR #411: Blades fight loose (break the line within 40 px of the dead), the guard ring when picked, the dead closer together (8 px)
