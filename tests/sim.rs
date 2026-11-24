@@ -10567,8 +10567,8 @@ fn a_fishery_is_no_way_across_the_river() {
 
 /// Villagers hiding from the dead do not starve in hiding (the owner,
 /// 2026-11-24): with one of the dead standing 50 px from the hall's door
-/// for a week - on an islet, out of reach - those hiding there slip out at
-/// supper time once they have gone a day without food, and nobody starves.
+/// for a week - on an islet, out of reach - those hiding there slip out to
+/// eat once they have gone a day without food, and nobody starves.
 #[test]
 fn the_hungry_slip_out_of_hiding_to_eat() {
     use final_defense::sim::dead::{DeadKind, Skeleton};
