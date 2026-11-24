@@ -2944,6 +2944,9 @@ fn ui_shots(game: Game, args: &Args) {
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_industry");
     session.menu = Some(4);
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_storage");
+    // (The town tab: CLEAR, the demolish tool, in red.)
+    session.menu = Some(5);
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_town");
     session.menu = Some(6);
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_arms");
     session.menu = Some(7);
@@ -3121,10 +3124,17 @@ fn ui_shots(game: Game, args: &Args) {
         let pose = session.game.buildings[i].as_ref().map(|b| b.pose).unwrap();
         let (input, was) = aim(&mut session, pose.x, pose.y);
         snap(&mut session, input, "hover_house");
-        // The demolish tool over it: marked red, the line, the pick at the cursor.
+        // The demolish tool over it: marked red, the line, the red cross on the cursor.
         session.tool = Tool::Bulldoze;
         let (input, _) = aim(&mut session, pose.x, pose.y);
         snap(&mut session, input, "demolish_hover");
+        // And over open ground, its button's list open: the cross still on
+        // the cursor, the button red.
+        // (The town tab: where CLEAR is.)
+        session.menu = Some(5);
+        let (input, _) = aim(&mut session, pose.x + 60.0, pose.y - 30.0);
+        snap(&mut session, input, "demolish_tool");
+        session.menu = None;
         session.tool = Tool::None;
         (session.cam.x, session.cam.y) = was;
         // And pinned.
