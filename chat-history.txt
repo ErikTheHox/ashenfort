@@ -3556,6 +3556,8 @@ continue if you have things left to look at
 2026-11-24
 continue with everything in the list
 
+Answer: the town that outgrows its food - "Waiting ones wait (Recommended)".
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -3981,5 +3983,6 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out
 2026-11-24 20:20 UTC  PR #447: Rivers no longer cut deep channels across lakes: a river leaves water already there as it was
 2026-11-24 20:21 UTC  PR #448: Reference saves: tests/saves keeps a save of each date, tests/old_saves.rs loads and runs every one
+2026-11-24 20:29 UTC  PR #449: Those waiting to come wait while the stores are under the bar
 2026-11-24 20:31 UTC  PR #450: Pin a window beside its X: it closes only by its X; a building's card held by its pin, the next opening beside it
 2026-11-24 20:32 UTC  PR #451: Demolish tool: over a building, the pick's picture at the cursor and CLICK TO PULL DOWN in place of its card
