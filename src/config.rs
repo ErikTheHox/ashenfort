@@ -1624,10 +1624,10 @@ pub const QUENCH_WORK: u32 = 400;
 pub const BRIGADE_REACH: f32 = 400.0;
 
 /// The build area of the town hall or a town planner with its slider at
-/// 100%: as far as the villagers go to open an iron mine (IRON_SEARCH), the
-/// furthest they built before there were planners. The villagers mark out
+/// 100% (1,600 px until 2026-11-24, as far as the villagers go for an iron
+/// mine, IRON_SEARCH; then 1,000, the owner's). The villagers mark out
 /// nothing of their own outside every such area (`Game::planner_at`).
-pub const PLAN_REACH: f32 = 1600.0;
+pub const PLAN_REACH: f32 = 1000.0;
 pub const BRIGADE_STAND: f32 = 8.0;
 pub const BRIGADE_PUMP: u32 = 12;
 pub const BRIGADE_PEOPLE: usize = 100;
