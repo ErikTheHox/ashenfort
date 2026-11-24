@@ -398,6 +398,10 @@ pub struct Game {
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
     pub haulers_free: usize,
+    /// Cottages whose joining was finished in this tick's pass over the
+    /// villagers (`content::finish_joins`).
+    #[serde(skip)]
+    pub(crate) joins_done: Vec<u16>,
     /// The way planned for one of the dead to the building it aims at
     /// (`dead::by_a_way_round`): its aim, and the way's points last first.
     #[serde(skip)]
@@ -774,6 +778,7 @@ impl Game {
             start: false,
             fellers: 0,
             haulers_free: 0,
+            joins_done: Vec::new(),
             dead_ways: Default::default(),
             pavers: 0,
             builders_short: false,
@@ -1017,6 +1022,7 @@ impl Game {
         self.celebrate();
         self.walk_horses();
         self.step_npcs();
+        self.finish_joins();
         self.step_soldiers();
         self.step_dead();
         self.world.decay_wear(tick);

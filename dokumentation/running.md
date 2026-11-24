@@ -515,8 +515,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 248. A fishery is no way across: by a 20 px river narrowing to 4 or 2 px beside it the far bank stays out of reach; on a 12 px river none is placed (THE WATER IS TOO NARROW FOR A PIER) (`a_fishery_is_no_way_across_the_river`).
 249. One of the dead in the town finds its way round a pond of 30 x 70 px to the house beyond and sets it alight (`tests/audit_proofs.rs`, `the_dead_find_their_way_round_a_pond`).
 250. With one of the dead standing 50 px from the hall's door for a week, out of reach on an islet, villagers hide, those a day without food slip out at supper time, and nobody starves (`the_hungry_slip_out_of_hiding_to_eat`; before, 68 did).
+251. Two cottages joined into a town house: nobody keeps the gone cottage as home, and the town house's residents are the villagers living in it (`tests/audit_proofs.rs`, `the_joined_cottages_household_lives_in_the_town_house`).
 
-Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, two tests that say what should be and fail while the bugs they prove are open (`-- --ignored`).
+Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
 ## Measured performance
 
