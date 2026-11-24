@@ -514,6 +514,8 @@ size with easy raids, each plank and both buttons are found where they are drawn
 247. Arrows by the arrow: 45 typed into an arrowsmith's arrow order is three sheaves, and its tip shows 60 more ordered (`src/ui.rs`, unit test `arrows_are_counted_by_the_arrow`).
 248. A fishery is no way across: by a 20 px river narrowing to 4 or 2 px beside it the far bank stays out of reach; on a 12 px river none is placed (THE WATER IS TOO NARROW FOR A PIER) (`a_fishery_is_no_way_across_the_river`).
 
+Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, two tests that say what should be and fail while the bugs they prove are open (`-- --ignored`).
+
 ## Measured performance
 
 Development machine (24 threads), `--scenario bench` on the 16,384 px map, paced at speed ×8,

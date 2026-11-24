@@ -3461,12 +3461,6 @@ Answers: mines - "All three (Recommended)"; output - "Also a bigger yard"; horse
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
 
-== Session f561b452 (2026-11-24) ==
-2026-11-24 06:40 UTC
-In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
-
-Answers: when the ring shows - "Placing a new hall (Recommended)", "Hovering the hall", "Clicked hall: no ring today".
-
 2026-11-24
 stone roads are grey?
 
@@ -3494,6 +3488,15 @@ Are ice walkable?
 
 2026-11-24
 WHy can npc cross rivers on fishing docks
+
+2026-11-24
+Go thruew the game, check for bugs, odd behaviour. if its a bug, try to prove it. report back with your findings.
+
+== Session f561b452 (2026-11-24) ==
+2026-11-24 06:40 UTC
+In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
+
+Answers: when the ring shows - "Placing a new hall (Recommended)", "Hovering the hall", "Clicked hall: no ring today".
 
 == Session f561b452 (2026-11-24, continued) ==
 2026-11-24 07:20 UTC
