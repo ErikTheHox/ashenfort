@@ -3466,11 +3466,17 @@ fn frames(args: &Args) {
         let ([ms, ticks, drawn], n, first) = rows[k];
         println!("  frame {k}: {ms:.1} ms - {n} ticks from {first} {ticks:.1}, drawing {drawn:.1}, the rest {:.1}", ms - ticks - drawn);
     }
-    let t = Instant::now();
-    let taken = crate::save::take(&session);
-    let took = t.elapsed().as_secs_f64() * 1000.0;
-    let bytes = taken.pack();
-    println!("a save: {:.0} ms, {took:.0} of them on the frame's thread when it is the autosave; {:.1} MB", t.elapsed().as_secs_f64() * 1000.0, bytes.len() as f64 / 1e6);
+    // (Twice: the second is taken into the buffer the first left, as every autosave after a game's first is.)
+    let mut took = [0.0; 2];
+    let (mut all, mut size) = (0.0, 0);
+    for ms in &mut took {
+        let t = Instant::now();
+        let taken = crate::save::take(&session);
+        *ms = t.elapsed().as_secs_f64() * 1000.0;
+        size = taken.pack().len();
+        all = t.elapsed().as_secs_f64() * 1000.0;
+    }
+    println!("a save: {all:.0} ms, {:.0} of them on the frame's thread when it is the autosave ({:.0} the first time); {:.1} MB", took[1], took[0], size as f64 / 1e6);
 }
 
 /// The save inspector (`dokumentation/testing-plan.md`): loads a save - the

@@ -3429,6 +3429,9 @@ look into performance see if there still is some hitches, or frame spikes when a
 do 2 and 3, skip 1 for now
 (Of the three left open after PR #398: 1 - leave a site kind alone after a failed search and write the route fields in blocks, which refuses older saves; 2 - cut the interface's 5 ms a frame; 3 - drawing the world zoomed out.)
 
+2026-11-24 18:16 UTC
+do 1 now
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

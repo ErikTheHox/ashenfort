@@ -4041,8 +4041,10 @@ fn the_gravedigger_buries_the_dead() {
 /// gate, and villagers found a graveyard of their own well out of the town.
 #[test]
 fn haulers_cart_the_dead_and_villagers_found_a_graveyard() {
-    // (A map big enough that a growing village still has room well out of it.)
-    let mut game = Game::with_world(World::blank(1024), 33);
+    // (A map big enough that a growing village still has room well out of it.
+    // On a seed where the villagers mark no site in the street between the
+    // dead: a cart goes on to the next only by a clear way, `cart_dead`.)
+    let mut game = Game::with_world(World::blank(1024), 30);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
     for y in [150.0, 180.0, 330.0, 360.0] {

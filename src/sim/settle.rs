@@ -137,7 +137,7 @@ impl Game {
         // hut costs nothing and is always allowed. One to begin with, and more
         // while wood is short and there are hands for it.
         let short = spare < 24 + hearths as u32 * 2;
-        if short && !waiting(Kind::Woodcutter) && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.found_lodge(Kind::Woodcutter, centre, town) {
+        if short && !waiting(Kind::Woodcutter) && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.seek(Kind::Woodcutter, |g| g.found_lodge(Kind::Woodcutter, centre, town)) {
             return;
         }
         // Beyond that, only while few sites are open: what has been started
@@ -148,13 +148,13 @@ impl Game {
         // The dead are buried: a graveyard when they lie waiting and none has
         // room for them, well out of the town.
         let room_to_bury = self.buildings.iter().flatten().any(|b| b.kind() == Kind::Graveyard && (!b.built || self.free_plot(b).is_some()));
-        if afford(Kind::Graveyard) && !self.bodies.is_empty() && !room_to_bury && self.found_graveyard(centre, town) {
+        if afford(Kind::Graveyard) && !self.bodies.is_empty() && !room_to_bury && self.seek(Kind::Graveyard, |g| g.found_graveyard(centre, town)) {
             return;
         }
         // The fallen dead (the enemy) go into a mass grave: one when a few
         // lie out, another for every MASS_GRAVE_MORE more.
         let pits = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::MassGrave).count();
-        if afford(Kind::MassGrave) && self.foes.len() >= MASS_GRAVE_FOUND && self.foes.len() > pits * MASS_GRAVE_MORE && self.found_graveyard_kind(Kind::MassGrave, centre, town) {
+        if afford(Kind::MassGrave) && self.foes.len() >= MASS_GRAVE_FOUND && self.foes.len() > pits * MASS_GRAVE_MORE && self.seek(Kind::MassGrave, |g| g.found_graveyard_kind(Kind::MassGrave, centre, town)) {
             return;
         }
         // Then food. When the stores will not last to the harvest, the woods
@@ -169,20 +169,20 @@ impl Game {
         } else {
             &[Kind::Forager, Kind::Hunter]
         };
-        if self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && wild.iter().any(|&kind| afford(kind) && self.found_lodge(kind, centre, town)) {
+        if self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && wild.iter().any(|&kind| afford(kind) && self.seek(kind, |g| g.found_lodge(kind, centre, town))) {
             return;
         }
         // Food from the water: a fishing dock for every so many people,
         // wherever there is a bank within reach.
         let docks = of(Kind::Dock);
-        if afford(Kind::Dock) && docks * PEOPLE_PER_DOCK < pop && self.found_dock(centre) {
+        if afford(Kind::Dock) && docks * PEOPLE_PER_DOCK < pop && self.seek(Kind::Dock, |g| g.found_dock(centre)) {
             return;
         }
         // Otherwise a farm where the soil is good, else a lodge or a forager where the forest is.
         if afford(Kind::Farm)
             // A dock counts for half: the water freezes in winter.
             && pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER + docks * PEOPLE_PER_DOCK / 2
-            && (self.found_farm(centre, town, 0.45) || wild.iter().any(|&kind| afford(kind) && self.found_lodge(kind, centre, town)) || self.found_farm(centre, town, 0.2))
+            && (self.seek(Kind::Farm, |g| g.found_farm(centre, town, 0.45)) || wild.iter().any(|&kind| afford(kind) && self.seek(kind, |g| g.found_lodge(kind, centre, town))) || self.seek(Kind::Farm, |g| g.found_farm(centre, town, 0.2)))
         {
             return;
         }
@@ -190,16 +190,16 @@ impl Game {
         // A town house once the village is large and there is stone for it.
         let town_house = pop >= TOWN_HOUSE_PEOPLE && self.stone >= Kind::TownHouse.stone_cost() && afford(Kind::TownHouse);
         let home = if town_house { Kind::TownHouse } else { Kind::House };
-        if afford(home) && homeless > beds && self.found_house(centre, home) {
+        if afford(home) && homeless > beds && self.seek(home, |g| g.found_house(centre, home)) {
             return;
         }
         // A hauler for every LOGISTICS_PEOPLE people: high in the order
         // (owner, 2026-11-20), right after food and shelter.
-        if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.found_logistics(centre) {
+        if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.seek(Kind::Logistics, |g| g.found_logistics(centre)) {
             return;
         }
         // A bridge over the river, and more as the village grows.
-        if afford(Kind::Bridge) && pop >= BRIDGE_PEOPLE + of(Kind::Bridge) * PEOPLE_PER_BRIDGE && self.found_bridge(centre) {
+        if afford(Kind::Bridge) && pop >= BRIDGE_PEOPLE + of(Kind::Bridge) * PEOPLE_PER_BRIDGE && self.seek(Kind::Bridge, |g| g.found_bridge(centre)) {
             return;
         }
         // Room for the harvest: a warehouse before the stores overflow - and
@@ -216,19 +216,19 @@ impl Game {
         // and a small yard by every mine with no store within 90 px.)
         let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
-        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (30.0, 70.0)) {
+        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.seek(Kind::StorageYard, |g| g.found_at(Kind::StorageYard, &remote_bulk, (30.0, 70.0))) {
             return;
         }
         // (A drain mill's crew is there for a while only: it gets neither a
         // barn nor a house beside it.)
         let food = |b: &&Building| matches!(b.kind(), Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::PigFarm | Kind::HayCutter);
         let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(food).map(at).filter(far_off).collect();
-        if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(Kind::Warehouse, &remote, &stores) {
+        if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.seek(Kind::Warehouse, |g| g.found_warehouse(Kind::Warehouse, &remote, &stores)) {
             return;
         }
         let makes = |b: &&Building| !bulk(b) && !food(b) && !super::haul::trades(b).1.is_empty();
         let remote_made: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(makes).map(at).filter(far_off).collect();
-        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_made.is_empty() && self.found_warehouse(Kind::StorageYard, &remote_made, &stores) {
+        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_made.is_empty() && self.seek(Kind::StorageYard, |g| g.found_warehouse(Kind::StorageYard, &remote_made, &stores)) {
             return;
         }
         // A workplace out beyond the town gets a house beside it for its
@@ -243,10 +243,10 @@ impl Game {
             .filter(|p| (p.0 - centre.0).hypot(p.1 - centre.1) > town + REMOTE_HOME && homes_at.iter().all(|h| (h.0 - p.0).hypot(h.1 - p.1) > REMOTE_HOME_NEAR))
             .collect();
         // (Not held back by the town's own houses waiting to be built.)
-        if spare >= Kind::House.wood_cost() && !far_out.is_empty() && self.found_at(Kind::House, &far_out, (26.0, 110.0)) {
+        if spare >= Kind::House.wood_cost() && !far_out.is_empty() && self.seek(Kind::House, |g| g.found_at(Kind::House, &far_out, (26.0, 110.0))) {
             return;
         }
-        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_in_town(Kind::Warehouse, centre, (40.0, 110.0)) {
+        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.seek(Kind::Warehouse, |g| g.found_in_town(Kind::Warehouse, centre, (40.0, 110.0))) {
             return;
         }
         // A good whose stores are nine tenths full, or waiting at its makers
@@ -256,25 +256,25 @@ impl Game {
         // needed").
         if let Some((kind, makers)) = self.store_wanted()
             && afford(kind)
-            && (makers.is_empty() || !self.found_at(kind, &makers, (30.0, 90.0)))
-            && self.found_in_town(kind, centre, (40.0, 110.0))
+            && (makers.is_empty() || !self.seek(kind, |g| g.found_at(kind, &makers, (30.0, 90.0))))
+            && self.seek(kind, |g| g.found_in_town(kind, centre, (40.0, 110.0)))
         {
             return;
         }
         // A tavern for every two hundred people and a market for a village
         // of some size, both where it is busiest.
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect();
-        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (48.0, 120.0)) {
+        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.seek(Kind::Tavern, |g| g.found_at(Kind::Tavern, &homes, (48.0, 120.0))) {
             return;
         }
         // An alehouse among the houses with no inn within a walk, in a town
         // of ALEHOUSE_PEOPLE.
-        if afford(Kind::Alehouse) && pop >= ALEHOUSE_PEOPLE && self.found_alehouse() {
+        if afford(Kind::Alehouse) && pop >= ALEHOUSE_PEOPLE && self.seek(Kind::Alehouse, |g| g.found_alehouse()) {
             return;
         }
         // A fire brigade where houses stand out of reach of every other, in
         // a town of BRIGADE_PEOPLE.
-        if afford(Kind::FireBrigade) && pop >= BRIGADE_PEOPLE && self.found_brigade() {
+        if afford(Kind::FireBrigade) && pop >= BRIGADE_PEOPLE && self.seek(Kind::FireBrigade, |g| g.found_brigade()) {
             return;
         }
         // A market for every so many people, in a neighbourhood that has none.
@@ -284,7 +284,7 @@ impl Game {
             let markets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(at).collect();
             let far = |h: &&(f32, f32)| markets.iter().all(|m| (m.0 - h.0).powi(2) + (m.1 - h.1).powi(2) > MARKET_SPACING * MARKET_SPACING);
             let unserved: Vec<(f32, f32)> = homes.iter().filter(far).copied().collect();
-            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (16.0, 40.0)) {
+            if !unserved.is_empty() && self.seek(Kind::Market, |g| g.found_at(Kind::Market, &unserved, (16.0, 40.0))) {
                 if let Some(first) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Market).map(|b| b.pose) {
                     self.stall_beside(first);
                 }
@@ -294,11 +294,11 @@ impl Game {
         // Once there is grain to grind, a mill out by the farms, and for
         // every mill a bakery in the village.
         let (mills, bakeries) = (of(Kind::Mill), of(Kind::Bakery));
-        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_in_town(Kind::Mill, centre, (48.0, 140.0)) {
+        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.seek(Kind::Mill, |g| g.found_in_town(Kind::Mill, centre, (48.0, 140.0))) {
             return;
         }
         // Workshops stand by the stores they draw on.
-        if afford(Kind::Bakery) && bakeries < mills && self.found_in_town(Kind::Bakery, centre, (48.0, 120.0)) {
+        if afford(Kind::Bakery) && bakeries < mills && self.seek(Kind::Bakery, |g| g.found_in_town(Kind::Bakery, centre, (48.0, 120.0))) {
             return;
         }
         // A horse farm, once there is a mine for its horses to work - or at
@@ -306,14 +306,14 @@ impl Game {
         // (A horse farm is locked till a hay cutter stands, `Kind::requires`:
         // when one is wanted, the hay cutter first.)
         let horse_farm_wanted = of(Kind::Stable) == 0 && ((pop >= HORSE_PEOPLE && self.mines().count() > 0) || of(Kind::WarStable) > 0);
-        if horse_farm_wanted && of(Kind::HayCutter) == 0 && afford(Kind::HayCutter) && self.found_lodge(Kind::HayCutter, centre, town) {
+        if horse_farm_wanted && of(Kind::HayCutter) == 0 && afford(Kind::HayCutter) && self.seek(Kind::HayCutter, |g| g.found_lodge(Kind::HayCutter, centre, town)) {
             return;
         }
-        if afford(Kind::Stable) && horse_farm_wanted && self.found_in_town(Kind::Stable, centre, (80.0, 160.0)) {
+        if afford(Kind::Stable) && horse_farm_wanted && self.seek(Kind::Stable, |g| g.found_in_town(Kind::Stable, centre, (80.0, 160.0))) {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
-        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_in_town(Kind::Brewery, centre, (48.0, 120.0)) {
+        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.seek(Kind::Brewery, |g| g.found_in_town(Kind::Brewery, centre, (48.0, 120.0))) {
             return;
         }
         // A village of some size opens a coal mine and an iron mine, where
@@ -321,14 +321,14 @@ impl Game {
         for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE), (Kind::Mine, STONE_MINE_PEOPLE)] {
             // (No iron mine before a coal mine is marked: the owner, 2026-11-20.)
             let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) > 0;
-            if afford(kind) && of(kind) == 0 && pop >= people && coal_first && self.found_mine(kind, centre) {
+            if afford(kind) && of(kind) == 0 && pop >= people && coal_first && self.seek(kind, |g| g.found_mine(kind, centre)) {
                 return;
             }
         }
         // With iron ore dug, a smelter by the iron mine (`found_smelter`) -
         // and a storage yard beside it at the same time, for its ore, coal
         // and iron.
-        if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && self.found_smelter() {
+        if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && self.seek(Kind::Smelter, |g| g.found_smelter()) {
             if let Some(s) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Smelter).map(at) {
                 self.found_at(Kind::StorageYard, &[s], (30.0, 60.0));
             }
@@ -340,11 +340,11 @@ impl Game {
         // more for each smelter.)
         let coal_short = self.coal < hearths as u32 * COAL_PER_HEARTH;
         let furnaces_wait = self.coal == 0 && self.iron_ore >= SMITHY_MIN_IRON && of(Kind::CharcoalBurner) <= of(Kind::Smelter);
-        if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && (of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop || furnaces_wait) && self.found_lodge(Kind::CharcoalBurner, centre, town) {
+        if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && (of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop || furnaces_wait) && self.seek(Kind::CharcoalBurner, |g| g.found_lodge(Kind::CharcoalBurner, centre, town)) {
             return;
         }
         // A smithy where tools are wanted and none is near (`found_smithy`).
-        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && self.found_smithy() {
+        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && self.seek(Kind::Smithy, |g| g.found_smithy()) {
             return;
         }
         // Garrisons are the player's to raise. Once there is one, the
@@ -354,7 +354,7 @@ impl Game {
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
         for (kind, garrison) in [(Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
             let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
-            if afford(kind) && stone(kind) && wanted && self.found_smith(kind, centre) {
+            if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
                 return;
             }
         }
@@ -366,7 +366,7 @@ impl Game {
         let stables: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::WarStable).map(at).collect();
         for kind in [Kind::Weaponsmith, Kind::Arrowsmith] {
             let riders_want = !stables.is_empty() && of(kind) == 0 && self.arm_wants(kind).iter().any(|&(_, want)| want > 0);
-            if afford(kind) && stone(kind) && riders_want && self.found_at(kind, &stables, (40.0, 110.0)) {
+            if afford(kind) && stone(kind) && riders_want && self.seek(kind, |g| g.found_at(kind, &stables, (40.0, 110.0))) {
                 return;
             }
         }
@@ -379,11 +379,11 @@ impl Game {
                 continue;
             }
             let founded = match kind {
-                Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => self.found_lodge(kind, centre, town),
-                Kind::IronMine => of(Kind::CoalMine) > 0 && self.found_mine(kind, centre),
-                Kind::Mine | Kind::CoalMine => self.found_mine(kind, centre),
-                Kind::Smelter => self.found_smelter(),
-                _ => self.found_smith(kind, centre),
+                Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => self.seek(kind, |g| g.found_lodge(kind, centre, town)),
+                Kind::IronMine => of(Kind::CoalMine) > 0 && self.seek(kind, |g| g.found_mine(kind, centre)),
+                Kind::Mine | Kind::CoalMine => self.seek(kind, |g| g.found_mine(kind, centre)),
+                Kind::Smelter => self.seek(Kind::Smelter, |g| g.found_smelter()),
+                _ => self.seek(kind, |g| g.found_smith(kind, centre)),
             };
             if founded {
                 return;
@@ -391,60 +391,84 @@ impl Game {
         }
         // A hay cutter on open ground outside the town while the horses want
         // more hay than there is, one for every HORSES_PER_HAY_CUTTER horses.
-        if afford(Kind::HayCutter) && !waiting(Kind::HayCutter) && self.clock.season() != crate::time::WINTER && self.stock(super::npc::Cargo::Hay) < self.hay_target() && (of(Kind::HayCutter) as u32) < 1 + self.horses / HORSES_PER_HAY_CUTTER && self.found_lodge(Kind::HayCutter, centre, town) {
+        if afford(Kind::HayCutter) && !waiting(Kind::HayCutter) && self.clock.season() != crate::time::WINTER && self.stock(super::npc::Cargo::Hay) < self.hay_target() && (of(Kind::HayCutter) as u32) < 1 + self.horses / HORSES_PER_HAY_CUTTER && self.seek(Kind::HayCutter, |g| g.found_lodge(Kind::HayCutter, centre, town)) {
             return;
         }
         // A pig farm on open ground outside the town from PIG_PEOPLE people,
         // one more for every PIG_PEOPLE more, while there is grain to feed
         // pigs and the stores are short of meat.
-        if afford(Kind::PigFarm) && !waiting(Kind::PigFarm) && pop >= PIG_PEOPLE * (of(Kind::PigFarm) as usize + 1) && super::npc::PIG_FEED.iter().any(|&c| self.stock(c) > 0) && self.stock(super::npc::Cargo::Meat) < self.capacity(super::npc::Cargo::Meat) / 2 && self.found_lodge(Kind::PigFarm, centre, town) {
+        if afford(Kind::PigFarm) && !waiting(Kind::PigFarm) && pop >= PIG_PEOPLE * (of(Kind::PigFarm) as usize + 1) && super::npc::PIG_FEED.iter().any(|&c| self.stock(c) > 0) && self.stock(super::npc::Cargo::Meat) < self.capacity(super::npc::Cargo::Meat) / 2 && self.seek(Kind::PigFarm, |g| g.found_lodge(Kind::PigFarm, centre, town)) {
             return;
         }
         // A sheep farm on open ground outside the town, from SHEEP_PEOPLE
         // people, one more for every SHEEP_PEOPLE more, while wool is short.
-        if afford(Kind::SheepFarm) && !waiting(Kind::SheepFarm) && pop >= SHEEP_PEOPLE * (of(Kind::SheepFarm) as usize + 1) && self.wool < WOOL_WANTED && self.found_lodge(Kind::SheepFarm, centre, town) {
+        if afford(Kind::SheepFarm) && !waiting(Kind::SheepFarm) && pop >= SHEEP_PEOPLE * (of(Kind::SheepFarm) as usize + 1) && self.wool < WOOL_WANTED && self.seek(Kind::SheepFarm, |g| g.found_lodge(Kind::SheepFarm, centre, town)) {
             return;
         }
         // A leatherworker for coats, once there is wool, and hides or leather,
         // and people will have nothing warm to wear by spring.
-        if afford(Kind::Leatherworker) && of(Kind::Leatherworker) == 0 && self.wool > 0 && self.leather + self.hides > 0 && self.undressed > 0 && self.found_in_town(Kind::Leatherworker, centre, (48.0, 120.0)) {
+        if afford(Kind::Leatherworker) && of(Kind::Leatherworker) == 0 && self.wool > 0 && self.leather + self.hides > 0 && self.undressed > 0 && self.seek(Kind::Leatherworker, |g| g.found_in_town(Kind::Leatherworker, centre, (48.0, 120.0))) {
             return;
         }
         // A weaver once there is yarn to weave and people will have nothing
         // warm to wear by spring.
-        if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.found_in_town(Kind::Weaver, centre, (48.0, 120.0)) {
+        if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.seek(Kind::Weaver, |g| g.found_in_town(Kind::Weaver, centre, (48.0, 120.0))) {
             return;
         }
         // A tile kiln once houses are reaching tier 2 (shingles), and a clay
         // pit by the water for it.
         let shingled = self.buildings.iter().flatten().any(|b| b.built && b.kind().is_home() && b.tier >= 2);
-        if afford(Kind::TileKiln) && self.stone >= Kind::TileKiln.stone_cost() && of(Kind::TileKiln) == 0 && shingled && self.found_in_town(Kind::TileKiln, centre, (48.0, 120.0)) {
+        if afford(Kind::TileKiln) && self.stone >= Kind::TileKiln.stone_cost() && of(Kind::TileKiln) == 0 && shingled && self.seek(Kind::TileKiln, |g| g.found_in_town(Kind::TileKiln, centre, (48.0, 120.0))) {
             return;
         }
         // A potter too, for the pottery a house of tier 2 wants.
-        if afford(Kind::Potter) && of(Kind::Potter) == 0 && shingled && self.found_in_town(Kind::Potter, centre, (48.0, 120.0)) {
+        if afford(Kind::Potter) && of(Kind::Potter) == 0 && shingled && self.seek(Kind::Potter, |g| g.found_in_town(Kind::Potter, centre, (48.0, 120.0))) {
             return;
         }
         // The clay pit first: the kiln and the potter are locked till it stands.
-        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && (of(Kind::TileKiln) + of(Kind::Potter) > 0 || shingled) && self.found_clay_pit(centre) {
+        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && (of(Kind::TileKiln) + of(Kind::Potter) > 0 || shingled) && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
             return;
         }
         // A tannery once a leatherworker is wanted (wool, and people with
         // nothing warm to wear) or stands, and hides to tan: the leatherworker
         // is locked till it does (`Kind::requires`).
-        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (self.wool > 0 && self.undressed > 0)) && self.hides > 0 && self.found_in_town(Kind::Tannery, centre, (48.0, 120.0)) {
+        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (self.wool > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
             return;
         }
-        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_in_town(Kind::Armory, centre, (48.0, 120.0)) {
+        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
             return;
         }
         // A carpenter's, once there are people for carts and stores for barrels.
-        if afford(Kind::Carpenter) && of(Kind::Carpenter) == 0 && pop >= CARPENTER_PEOPLE && self.found_in_town(Kind::Carpenter, centre, (48.0, 120.0)) {
+        if afford(Kind::Carpenter) && of(Kind::Carpenter) == 0 && pop >= CARPENTER_PEOPLE && self.seek(Kind::Carpenter, |g| g.found_in_town(Kind::Carpenter, centre, (48.0, 120.0))) {
             return;
         }
+        // (Not through `seek`: with fires enough it looks nowhere, and that is no reason to wait.)
         if afford(Kind::FirePit) {
             self.found_fire();
         }
+    }
+
+    /// A search for somewhere to found a `kind` (`search`) - unless the last
+    /// one found nowhere and it is too soon to look again: SEEK_REST ticks,
+    /// doubled with every search in a row that found nowhere, up to
+    /// SEEK_DOUBLINGS times. Where there was no room a moment ago there
+    /// seldom is now, and a search that finds nowhere costs as much as one
+    /// that finds a place: in a town of 500, 3 to 4 ms of a tick for a
+    /// fishing dock with no water in reach. A search not made counts as
+    /// one that found nowhere. (Another search for the same kind in the
+    /// same pass is the pass's own, and is made.)
+    fn seek(&mut self, kind: Kind, search: impl FnOnce(&mut Game) -> bool) -> bool {
+        let (now, (last, row)) = (self.clock.tick, self.sought[kind as usize]);
+        if row > 0 && last != now && now < last + (SEEK_REST << (row - 1).min(SEEK_DOUBLINGS)) {
+            return false;
+        }
+        let found = search(self);
+        self.sought[kind as usize] = match found {
+            true => (now, 0),
+            false if last == now && row > 0 => (now, row),
+            false => (now, row.saturating_add(1)),
+        };
+        found
     }
 
     /// The first settlers do not all crowd round the hall: while some build
@@ -1695,4 +1719,50 @@ fn works_iron(kind: Kind) -> bool {
 fn stall_beside_at(first: &Pose, side: f32) -> Pose {
     let (x, y) = first.world(side * 15.0, 0.0);
     Pose { x: x.floor() + 0.5, y: y.floor() + 0.5, ..*first }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A search for a dock that finds a place or none: whether it was made.
+    fn dock(game: &mut Game, finds: bool) -> bool {
+        let mut made = false;
+        game.seek(Kind::Dock, |_| {
+            made = true;
+            finds
+        });
+        made
+    }
+
+    /// How many ticks go by, a pass every 100, until the next search for a dock is made.
+    fn wait(game: &mut Game, finds: bool) -> u64 {
+        let from = game.clock.tick;
+        loop {
+            game.clock.tick += 100;
+            // (Another kind is looked for all the while.)
+            assert!(game.seek(Kind::Farm, |_| true));
+            if dock(game, finds) {
+                return game.clock.tick - from;
+            }
+        }
+    }
+
+    /// A kind that found nowhere is not looked for again for SEEK_REST
+    /// ticks, twice as long after each search in a row that found nowhere,
+    /// doubled SEEK_DOUBLINGS times at most; a second search in the same
+    /// pass is made; a place found ends the wait.
+    #[test]
+    fn a_kind_that_found_nowhere_is_left_alone_a_while() {
+        let mut game = Game::with_world(World::blank(256), 1);
+        assert!(dock(&mut game, false), "the first search is made");
+        assert!(dock(&mut game, false), "and another in the same pass");
+        let waits: Vec<u64> = (0..5).map(|_| wait(&mut game, false)).collect();
+        let doubled: Vec<u64> = (0..5u8).map(|k| SEEK_REST << k.min(SEEK_DOUBLINGS)).collect();
+        assert_eq!(waits, doubled, "each search in the row found nowhere");
+        // A place found: looked for again at the next pass, and the row begins anew.
+        assert_eq!(wait(&mut game, true), SEEK_REST << SEEK_DOUBLINGS);
+        assert_eq!(wait(&mut game, false), 100);
+        assert_eq!(wait(&mut game, false), SEEK_REST);
+    }
 }

@@ -127,7 +127,10 @@ One save and one autosave (`Slot`), each a file: `FDSAVE` and a short bincode `H
 layout, "Y1 SUMMER 4, 42 PEOPLE", when written) that the menus read alone (`peek`), then the
 body deflated (fast level): the map kind's key, the camera, the changed chunks, and the whole
 `Game` as bincode. Nearly every sim type derives serde's `Serialize` and `Deserialize`; the
-arrays of 35 goods go through `serde-big-array`.
+arrays of 35 goods go through `serde-big-array`. The large blocks of bytes - a flow field's
+directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go through
+`save::bytes` (`#[serde(with = ...)]`): a count and the bytes, as serde's own way writes a
+`Vec<u8>`, but handed over whole and not a byte at a time.
 
 - **The map** is 16384 x 16384 in four pixel layers (ground, cover, wear, canopy, about 1 GB),
   and most of it never changes. `Game::new` notes each 64 px chunk's hash in each layer as made
@@ -151,10 +154,12 @@ arrays of 35 goods go through `serde-big-array`.
   spoils the one before. Encoding goes into memory first (bincode writes byte by byte), then
   through the deflater: about 0.2 s for a small village, on the main thread.
 - **The autosave** (`app.rs`): written when the day number changes, at midnight; not in a
-  selftest. Since 2026-11-24 only taking it holds up the frame (`save::take`: the changed
-  chunks and the game as bincode, about 75 ms in a town of 500 on a 4,096 px map - 26 of its
-  31 MB are the flow fields); packing it and writing the file (`Taken::pack`, 150 ms) are done
-  on a thread of its own (`save::write_behind`). A game quit in that moment keeps the autosave
+  selftest. Since 2026-11-24 only taking it holds up the frame (`save::take`: the chunks'
+  hashes, the changed chunks and the game as bincode - in a town of 500 on a 4,096 px map
+  16 ms on the owner's machine, 45 the first time in a session: 26 of its 40 MB are the flow
+  fields, written as blocks, and the buffer it is taken into is kept for the next,
+  `save::SPARE`, fresh memory costing more than the writing); packing it and writing the file
+  (`Taken::pack`, 150 ms) are done on a thread of its own (`save::write_behind`). A game quit in that moment keeps the autosave
   from the day before.
 
 ## World
@@ -929,6 +934,18 @@ That is what makes a field ripen pixel by pixel instead of all at once.
 
 Placing a building only marks a **site**, stamped as bare earth in a timber frame. Each builder
 adds a tick of labour per tick; the footprint is re-stamped in stages as it rises.
+
+**A kind that found nowhere is left alone a while** (`Game::seek`, since 2026-11-24): every
+search of the pass (`settle`, every 100 ticks) goes through it, by the kind looked for. It
+keeps, in `Game::sought`, the tick of each kind's last search and how many in a row found
+nowhere; while fewer than `SEEK_REST` ticks have gone since - doubled for each in the row, at
+most `SEEK_DOUBLINGS` times - the search is not made and counts as one that found nowhere, so
+the pass goes on down its list as it did. A second search for the same kind in the same pass
+is made (a farm is looked for twice, on good soil and then on any), and counted once. Fire
+pits do not go through it: with fires enough `found_fire` looks nowhere, which is no reason to
+wait. A search that finds nowhere costs as much as one that finds a place (3 to 4 ms for a
+fishing dock with no water in reach, each time the pass comes to it), and it draws from the dice: with the wait a town grows by
+other draws than without.
 
 `sim/settle.rs` lets villagers found sites themselves, and `sim/land.rs` gives the numbers both
 they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground of

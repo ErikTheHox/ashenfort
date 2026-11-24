@@ -432,6 +432,14 @@ is time to lay the village out (no countdown on screen since 2026-11-20).
 Since 2026-11-23 they build only inside a build area - the town hall's and any town planner's
 (*The build area and its zones*, below).
 
+They look for sites every 100 ticks of the working day. When a search for a kind of building
+finds nowhere to put it, they leave that kind alone for a while before looking again (since
+2026-11-24): 200 ticks, twice as long each time in a row it finds nowhere - 400, 800 - and at
+most 1,600 (a little over five hours of the day); the wait is over once a place is found.
+Fire pits are looked for at every pass. (`SEEK_REST`, `SEEK_DOUBLINGS`. On 11 maps a town left
+to itself for a year came to 270 people on average with the wait and 277 without, between 71
+and 476 from map to map: no difference that can be told from the dice.)
+
 One site at a time, never more than eight open and one more for every 20 people (since
 2026-11-19: 16 at 160 people; before, eight whatever the size), yours first, and nothing is
 started that the woodpile cannot pay for. Nor do they found another building of a kind while one
