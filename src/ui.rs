@@ -2237,6 +2237,9 @@ impl Session {
         let mut note: Option<(String, [u8; 3])> = None;
         let mut details: Vec<String> = Vec::new();
         let mut hover_card: Option<card::Card> = None;
+        // The demolish tool over a building it can pull down: its picture
+        // drawn at the cursor (the owner, 2026-11-24: missed several times).
+        let mut pulling_down = false;
         {
             let target: &mut Frame = if m == 2 {
                 zoomed.resize(wfw, wfh);
@@ -2352,10 +2355,16 @@ impl Session {
                     };
                     note = Some((format!("EFFICIENCY {pct}%{shared}"), if pct >= 60 { GOOD } else if pct >= 30 { INK } else { WARN }));
                 }
+            } else if let (Some(b), Tool::Bulldoze) = (hovered_building, self.tool) {
+                // The demolish tool: the building marked red, what a click does
+                // in red in place of its card, and the tool's picture at the
+                // cursor - the town hall only marked and named as staying.
+                self.draw_ghost(&b.pose, false, target);
+                let hall = hovered.is_some() && hovered == self.game.hall;
+                pulling_down = !hall;
+                note = Some((if hall { "THE TOWN HALL STAYS".to_string() } else { format!("CLICK TO PULL DOWN {}", b.kind().name()) }, WARN));
             } else if let Some(b) = hovered_building {
-                if self.tool == Tool::Bulldoze {
-                    self.draw_ghost(&b.pose, false, target);
-                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista) {
+                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
@@ -2557,6 +2566,10 @@ impl Session {
             let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
             let y = (input.my + 12).min(menu_top - 28 - h).max(TOP_BAR + 1);
             self.draw_card(ui, &card, x, y, None);
+        }
+        // (Above and right of the cursor's point, clear of the line under it.)
+        if pulling_down {
+            art::building_icon(ui, menu_picture(Tool::Bulldoze), input.mx + 3, input.my - art::BUILDING_ICON - 1);
         }
 
         self.message_time = (self.message_time - dt).max(0.0);

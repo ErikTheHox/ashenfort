@@ -3082,6 +3082,11 @@ fn ui_shots(game: Game, args: &Args) {
         let pose = session.game.buildings[i].as_ref().map(|b| b.pose).unwrap();
         let (input, was) = aim(&mut session, pose.x, pose.y);
         snap(&mut session, input, "hover_house");
+        // The demolish tool over it: marked red, the line, the pick at the cursor.
+        session.tool = Tool::Bulldoze;
+        let (input, _) = aim(&mut session, pose.x, pose.y);
+        snap(&mut session, input, "demolish_hover");
+        session.tool = Tool::None;
         (session.cam.x, session.cam.y) = was;
         // And pinned.
         session.pinned = Some(i as u16);
