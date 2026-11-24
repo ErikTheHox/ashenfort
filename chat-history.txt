@@ -3819,3 +3819,4 @@ Lets look into the stone pathing, simulate a few games and expect stones, to be 
 2026-11-23 23:39 UTC  PR #403: Icon cards phase 5: trade goods as icons with tips, the deal's account in a line; statistics as a tally a good with day bars
 2026-11-23 23:46 UTC  PR #404: Icon cards phase 6: the town plan's groups and zones as icons with tips
 2026-11-24 06:00 UTC  PR #405: Pinned cards taller than the screen scroll: a band in its frame, the scrollbar in its margin; the wheel over it scrolls, the thumb drags, the groove pages
+2026-11-24 07:02 UTC  PR #406: Stone roads by midsummer: pavers before errands, unlaid stone refunded, roads laid whole, stone mine at 60 people
