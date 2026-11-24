@@ -632,6 +632,13 @@ pub const LOGISTICS_PEOPLE: usize = 80;
 /// LOGISTICS_SPACING px of another hauler.
 pub const LOGISTICS_GATHER: f32 = 200.0;
 pub const LOGISTICS_SPACING: f32 = 250.0;
+/// And with at least one side along a road (the owner, 2026-11-24): a side
+/// of its outline is on the road where at least half of it has road within
+/// ROADSIDE_GAP px outside it - past the 5 px of open ground the villagers
+/// leave round what they build. Such a spot is worth LOGISTICS_ROADSIDE
+/// industry jobs more within LOGISTICS_GATHER than one without.
+pub const ROADSIDE_GAP: i32 = 10;
+pub const LOGISTICS_ROADSIDE: f32 = 10.0;
 /// A logistics center upgraded (on its card, for LOGISTICS_UPGRADE_GOLD)
 /// takes twice LOGISTICS_STAFF haulers of its own (owner, 2026-11-21).
 pub const LOGISTICS_UPGRADE_GOLD: u32 = 100;

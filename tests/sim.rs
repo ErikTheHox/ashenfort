@@ -10152,6 +10152,31 @@ fn a_hauler_goes_by_the_most_industry_away_from_other_haulers() {
     assert!(!game.found_logistics(hall), "no spot far enough from both: none founded");
 }
 
+/// A hauler goes with a side along a road where it can (the owner,
+/// 2026-11-24): by the same workshops, a worn road running past them, it is
+/// set down with a side on the road.
+#[test]
+fn a_hauler_goes_beside_a_road() {
+    let hall = (256.0, 470.0);
+    let mut game = bare_game(47);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+    for k in 0..4 {
+        game.place_built(pose(Kind::Carpenter, 80.0 + (k % 2) as f32 * 60.0, 85.0 + (k / 2) as f32 * 50.0, 0.0, 1.0)).unwrap();
+    }
+    // A road worn in, east to west below the workshops.
+    let n = game.world.size;
+    for y in 214..220 {
+        for x in 20..400 {
+            game.world.wear[y * n + x] = 255;
+        }
+    }
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    assert!(game.found_logistics(hall), "a hauler founded");
+    let b = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Logistics).unwrap();
+    assert!(game.road_sides(&b.pose) >= 1, "a side along the road: {:?}", (b.pose.x, b.pose.y, b.pose.dx, b.pose.dy));
+}
+
 /// A mass grave (the owner, 2026-11-22): its two diggers dig the pit out,
 /// fetch the fallen dead lying round and throw them in; at twenty the pit
 /// is covered with earth and dug again for the next. Those thrown in are
