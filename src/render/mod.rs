@@ -483,17 +483,15 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
         } else if w.ground[i] == G_MOUNTAIN {
             mountain_pixel(scene, x, y, hill, &mut f, snow, snow_roll)
         } else if w.ground[i] == G_PAVED {
-            // A stone road: cobbles of 2 x 2 in rows, each row set over by
-            // one, between dark joints; each cobble its own shade, lit along
-            // its top. Snow lies in the joints.
-            let (row, by) = (y / 3, y % 3);
-            let (col, bx) = ((x + (row & 1)) / 3, (x + (row & 1)) % 3);
+            // A stone road: round cobbles, each a little out of its row,
+            // between darker joints (`cobble`); each its own shade, lit on
+            // the side toward the light and shaded on the other. Snow lies
+            // in the joints.
             let shades = &pal.ground[G_PAVED as usize];
-            if bx == 2 || by == 2 {
-                if snow_roll < pal.snow_road { pal.snow_trodden } else { shades[2] }
-            } else {
-                let shade = 7 + (hash2(col as u32, row as u32, 91) % 6) as usize;
-                shades[if by == 0 { shade + 3 } else { shade }]
+            match cobble(x, y) {
+                None if snow_roll < pal.snow_road => pal.snow_trodden,
+                None => shades[3],
+                Some((stone, lit)) => shades[(9 + (stone % 4) as i32 + lit * 2) as usize],
             }
         } else {
             let g = w.ground[i];
@@ -590,6 +588,51 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
         ((c[2] as u32 * f) >> 8).min(255) as u8,
         alpha,
     ]
+}
+
+/// A cobble's width, in pixels (a pixel of it the joint); how far a stone
+/// may lie from its place in the rows, as a share of that; and how much
+/// nearer its own stone than the next a pixel must be not to be the joint
+/// between them.
+const COBBLE: f32 = 4.0;
+const COBBLE_STRAY: f32 = 0.6;
+const COBBLE_JOINT: f32 = 0.7;
+
+/// Where a pixel of a stone road lies among its cobbles: None in a joint,
+/// else the stone's own number and how it lies to the light, which comes
+/// from the north-west - 1 on the stone's lit side, -1 on its far side, 0
+/// between. The stones are laid as a honeycomb - rows COBBLE apart, every
+/// other row set over by half a stone - and each strays from its place, so
+/// they are round, of a size, and run no one way: a road looks the same
+/// whichever way it goes. A pixel is its nearest stone's.
+#[inline]
+fn cobble(x: usize, y: usize) -> Option<(u32, i32)> {
+    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+    let rise = COBBLE * 0.866;
+    let row = (py / rise) as i32;
+    // The nearest stone (how far, squared; its number; where), and how far the next.
+    let (mut near, mut next) = ((f32::MAX, 0, (0.0, 0.0)), f32::MAX);
+    for j in row - 1..=row + 1 {
+        let over = 0.5 * (j & 1) as f32;
+        let col = (px / COBBLE - over).floor() as i32;
+        for i in col - 1..=col + 1 {
+            let h = hash2(i as u32, j as u32, 91);
+            let stray = |h: u32| ((h & 255) as f32 / 255.0 - 0.5) * COBBLE_STRAY;
+            let at = ((i as f32 + over + 0.5 + stray(h)) * COBBLE, (j as f32 + 0.5 + stray(h >> 8)) * rise);
+            let d = (at.0 - px).powi(2) + (at.1 - py).powi(2);
+            if d < near.0 {
+                (next, near) = (near.0, (d, h >> 16, at));
+            } else if d < next {
+                next = d;
+            }
+        }
+    }
+    if next.sqrt() - near.0.sqrt() < COBBLE_JOINT {
+        return None;
+    }
+    // (Its lit side: toward the light from the stone's middle.)
+    let toward = (near.2.0 - px) + (near.2.1 - py);
+    Some((near.1, if toward > 1.2 { 1 } else if toward < -1.2 { -1 } else { 0 }))
 }
 
 /// A pixel of a mountain range: bare rock, lit strongly on the faces turned

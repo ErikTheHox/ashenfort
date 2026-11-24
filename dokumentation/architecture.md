@@ -1072,6 +1072,14 @@ once the map is picked clean; a chunk whose stones were built over is found out 
 
 ## Stone roads
 
+A stone road is drawn in cobbles (`render::cobble`, since 2026-11-24): the stones are the
+cells about points laid as a honeycomb - rows `COBBLE` (4 px) apart, every other row set over
+by half a stone - each strayed up to `COBBLE_STRAY` of that from its place; a pixel is its
+nearest stone's, or the joint where the next stone is less than `COBBLE_JOINT` further. Each
+stone has its own shade of the paved ground's, lighter on its north-west side and darker on
+the other; snow lies in the joints. Nothing in it goes by the road's direction (until then:
+cobbles of 2 x 2 in rows along the map's axes).
+
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
 `World::pace_at` gives it `PAVED_PACE`. `sim/roads.rs`: `Game::road_budget` (the plan's ROADS

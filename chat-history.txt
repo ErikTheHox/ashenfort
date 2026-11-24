@@ -3435,6 +3435,12 @@ do 1 now
 2026-11-24 19:24 UTC
 pull latest and build
 
+2026-11-24 20:05 UTC
+Can we make the paved stone road hexagons instead to make them less direction dependents, or some comples coble stone like pattern. Cobble stone pattern is the most wanted one.
+
+2026-11-24 20:50 UTC
+should be highest zoomed in level
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3552,6 +3558,8 @@ continue if you have things left to look at
 
 2026-11-24
 continue with everything in the list
+
+Answer: the town that outgrows its food - "Waiting ones wait (Recommended)".
 
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
@@ -4000,4 +4008,6 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out
 2026-11-24 20:20 UTC  PR #447: Rivers no longer cut deep channels across lakes: a river leaves water already there as it was
 2026-11-24 20:21 UTC  PR #448: Reference saves: tests/saves keeps a save of each date, tests/old_saves.rs loads and runs every one
+2026-11-24 20:29 UTC  PR #449: Those waiting to come wait while the stores are under the bar
 2026-11-24 20:31 UTC  PR #450: Pin a window beside its X: it closes only by its X; a building's card held by its pin, the next opening beside it
+2026-11-24 20:40 UTC  PR #452: Stone roads in cobbles: round stones laid as a honeycomb, each strayed from its place - the same whichever way the road runs; --scenario paved
