@@ -553,6 +553,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 269. A group that spends a night in camp on its way in is not a day without food on the road (`newcomers_on_the_road_do_not_go_hungry`; before, a day hungry as they broke camp).
 270. A panel pinned by the pin beside its X closes only by its X: the statistics stay open on Esc, which goes on to the game menu; the town screen unpinned closes on Esc, pinned neither on Esc nor on Tab (`a_pinned_panel_closes_only_by_its_x`).
 271. The town hall's card pinned is held; a storage yard's then opens beside it, apart from it; a good clicked on the held card sets its flow at the hall; Esc closes the yard's card, never the held one; the held one's X closes it (`src/ui.rs`, unit test `a_held_card_stays_and_the_next_opens_beside_it`).
+272. Forty newcomers waiting and a day of food a head: no group sets out in two days; with the stores filled they come (`those_waiting_to_come_wait_for_the_stores`; before, 28 walked in).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
