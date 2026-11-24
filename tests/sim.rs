@@ -10970,3 +10970,30 @@ fn a_hound_in_the_town_roams_from_building_to_building() {
     assert!(!game.skeletons.is_empty(), "the hound is still about");
     assert!(longest <= HOUND_ROAM as u32 * 2, "it moves on: it stood {longest} ticks in one place");
 }
+
+/// Newcomers a night on the road are not a day hungry when they walk in:
+/// on the way they eat what they brought, and their days without count
+/// from the day they arrive (the audit, 2026-11-24: groups two nights out
+/// in winter stood in their camp two days without food, 39 samples).
+#[test]
+fn newcomers_on_the_road_do_not_go_hungry() {
+    let mut game = Game::with_world(World::blank(2048), 23);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    run(&mut game, DAY_TICKS);
+    // Shortly before bedtime, a group sets out from a long way off: a night in camp.
+    while game.clock.day_frac() < game.clock.schedule().2 - 0.03 {
+        game.tick();
+    }
+    assert_eq!(game.spawn_group(60.0, 1024.0, 6, None), 6);
+    let (mut camped, mut hungriest) = (false, 0);
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        camped |= !game.camps.is_empty();
+        hungriest = hungriest.max(game.npcs.iter().filter(|n| n.party > 0 && n.on_the_way()).map(|n| n.hunger).max().unwrap_or(0));
+    }
+    assert!(camped && game.arriving() == 0, "a night in camp, and in by day: {} still on the way", game.arriving());
+    assert_eq!(hungriest, 0, "nobody a day without food on the road");
+}

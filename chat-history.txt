@@ -3963,4 +3963,5 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 19:12 UTC  PR #441: A kind of site that found nowhere is left alone a while (Game::seek); a save's flow fields and chunks written as blocks - the autosave 61 ms of a frame to 16; saves from before refused
 2026-11-24 19:25 UTC  PR #442: Chat history: pull latest and build
 2026-11-24 19:45 UTC  PR #443: A hound in the town roams; the dead are not held by a crate on an open cell
+2026-11-24 20:01 UTC  PR #445: Newcomers do not go hungry on the road; doors cleared every 20 ticks
 2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out

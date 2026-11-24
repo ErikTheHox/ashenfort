@@ -1019,7 +1019,9 @@ impl Game {
         if tick % 100 == 53 && self.autonomy {
             self.settle();
         }
-        if tick % 100 == 71 {
+        // (Every twenty ticks: a mine redrawn lays its pen's fence on a
+        // neighbour's door again, and at a hundred the door was shut that long.)
+        if tick % 20 == 11 {
             self.clear_doors();
         }
         if tick % TRAVELLER_TICKS == 401 {

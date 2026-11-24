@@ -176,7 +176,10 @@ fn audit() {
             if deep && !fisher && !matches!(p.state, State::Home | State::Tent) {
                 log.hit(&format!("npc on open water: {:?}", p.state), today, || format!("npc {} at ({:.0},{:.0}) ground {g} cover {cv} job {:?} guest {}", p.id, p.x, p.y, kind_of(p.job), p.guest));
             }
-            if g == G_MOUNTAIN {
+            // (In the rock, 3 px of it all round: a cell at a mountain's
+            // foot is open to walking with a few pixels of rock in it.)
+            let rock = g == G_MOUNTAIN && (-3i32..=3).all(|dy| (-3i32..=3).all(|dx| w.inside(x as i32 + dx, y as i32 + dy) && w.ground[w.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)] == G_MOUNTAIN));
+            if rock {
                 log.hit(&format!("npc on a mountain: {:?}", p.state), today, || format!("npc {} at ({:.0},{:.0}) job {:?} guest {}", p.id, p.x, p.y, kind_of(p.job), p.guest));
             }
             // Standing still while meant to be walking.
