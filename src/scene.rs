@@ -1,9 +1,13 @@
-//! The title screen's scene (the owner, 2026-11-24): not a game, a little
-//! town of its own behind the menu - a tavern by a lake, its fishing dock,
-//! a few houses, a fire pit, a road along the shore - at dusk, its people
-//! about. The same every start but for the weather: half the time a summer
-//! thunderstorm, rain and far thunder, never a strike. Nothing in it grows,
-//! no one comes, the dead never do.
+//! The title screen's scene (the owner, 2026-11-24): not a game, a town of
+//! its own behind the menu, at dusk, its people about. Built out (the
+//! owner, later the same day: "a lot more built out", "more dynamic angles
+//! for buildings and roads"): a road that swings across it, lanes off the
+//! road at their own angles, rows of houses turned along them, a tavern by
+//! a lake with its fishing dock, the hall and its market, workshops,
+//! stores, pens, fire pits, watchtowers, a wood all round. The same every
+//! start but for the weather: half the time a summer thunderstorm, rain
+//! and far thunder, never a strike. Nothing in it grows, no one comes, the
+//! dead never do.
 
 use crate::config::*;
 use crate::render::{Camera, Frame, Renderer};
@@ -31,9 +35,113 @@ const CART_GAP: (f32, f32) = (9.0, 16.0);
 /// Seconds of the scene run before it is first shown: its people come from
 /// the hall in that time, and most gather at the tavern.
 const WARM_SECONDS: u32 = 110;
-/// Where the road runs at `x`.
-fn road_y(x: f32) -> f32 {
-    290.0 + IN + 5.0 * ((x - IN) / 80.0).sin()
+/// Where the road runs at `x`: no straight line - it swings down across
+/// the town from the north-west to the south-east, with a small waver on it.
+pub fn road_y(x: f32) -> f32 {
+    let t = x - IN;
+    300.0 + IN + 38.0 * ((t - 320.0) / 125.0).sin() + 5.0 * (t / 31.0).sin()
+}
+
+/// The lanes off the road (the owner, 2026-11-24: "more dynamic angles for
+/// buildings and roads"), each a run of points in the town's own terms:
+/// north-east up to the hall, a back lane north off it, one south-east to
+/// the far houses, one north-west past the tavern's neighbours, a path
+/// down to the dock, and one north behind the menu to the top of the frame.
+const LANES: [&[(f32, f32)]; 8] = [
+    &[(432.0, 331.0), (470.0, 292.0), (522.0, 252.0), (588.0, 208.0), (680.0, 178.0)],
+    &[(470.0, 292.0), (452.0, 244.0), (428.0, 198.0), (418.0, 140.0)],
+    &[(458.0, 338.0), (482.0, 382.0), (528.0, 424.0), (600.0, 452.0)],
+    &[(216.0, 274.0), (182.0, 236.0), (128.0, 206.0), (40.0, 186.0)],
+    &[(122.0, 259.0), (104.0, 300.0), (118.0, 338.0)],
+    &[(300.0, 296.0), (318.0, 244.0), (346.0, 204.0), (396.0, 160.0)],
+    // South along the lake's east shore, and a short one east of the hall.
+    &[(352.0, 309.0), (342.0, 362.0), (318.0, 410.0), (296.0, 480.0)],
+    &[(600.0, 333.0), (640.0, 372.0), (700.0, 392.0)],
+];
+
+/// The rows of houses along the lanes: the lane, the side they stand on
+/// (1 its left as it runs, -1 its right), how far along it the row starts
+/// and ends, and the kind. Each faces the lane, turned as it turns.
+const ROWS: [(usize, f32, f32, f32, Kind); 16] = [
+    (0, 1.0, 22.0, 150.0, Kind::House),
+    (0, -1.0, 60.0, 250.0, Kind::House),
+    (0, 1.0, 190.0, 270.0, Kind::TownHouse),
+    (1, 1.0, 30.0, 150.0, Kind::House),
+    (1, -1.0, 40.0, 150.0, Kind::House),
+    (2, 1.0, 14.0, 150.0, Kind::House),
+    (2, -1.0, 30.0, 170.0, Kind::House),
+    (3, 1.0, 10.0, 180.0, Kind::House),
+    (3, -1.0, 20.0, 170.0, Kind::House),
+    (5, 1.0, 30.0, 150.0, Kind::House),
+    (5, -1.0, 60.0, 150.0, Kind::House),
+    (2, 1.0, 160.0, 230.0, Kind::House),
+    (6, 1.0, 24.0, 170.0, Kind::House),
+    (6, -1.0, 36.0, 170.0, Kind::House),
+    (7, 1.0, 20.0, 100.0, Kind::House),
+    (7, -1.0, 30.0, 100.0, Kind::House),
+];
+
+/// The town's other buildings: the kind, where, and the way its front
+/// faces in degrees (0 east, 90 south, 270 north) - none square to the
+/// frame but the tavern's neighbour the dock, which the shore sets.
+const TOWN: [(Kind, f32, f32, f32); 30] = [
+    // The tavern between the road and the water, its door to the road.
+    (Kind::Tavern, 196.0, 316.0, 285.0),
+    (Kind::FirePit, 236.0, 258.0, 100.0),
+    // The hall at the head of the north-east lane, the market before it.
+    (Kind::TownHall, 640.0, 232.0, 205.0),
+    (Kind::Market, 492.0, 300.0, 315.0),
+    (Kind::Market, 508.0, 288.0, 315.0),
+    (Kind::Market, 444.0, 296.0, 240.0),
+    (Kind::Well, 478.0, 318.0, 135.0),
+    // Workshops south of the road at the right, their backs to the wood.
+    (Kind::Smithy, 410.0, 372.0, 290.0),
+    (Kind::Bakery, 528.0, 362.0, 255.0),
+    (Kind::Mill, 566.0, 392.0, 240.0),
+    (Kind::Carpenter, 440.0, 420.0, 320.0),
+    (Kind::Brewery, 612.0, 290.0, 200.0),
+    (Kind::Weaver, 632.0, 414.0, 280.0),
+    (Kind::Tannery, 676.0, 300.0, 210.0),
+    (Kind::Potter, 156.0, 296.0, 280.0),
+    // Stores by the road.
+    (Kind::Warehouse, 372.0, 220.0, 150.0),
+    (Kind::StorageYard, 548.0, 318.0, 285.0),
+    (Kind::StorageYard, 268.0, 222.0, 110.0),
+    (Kind::Stable, 590.0, 440.0, 250.0),
+    // Sheep in their pen south of the lake lane, pigs up by the wood.
+    (Kind::SheepFarm, 392.0, 446.0, 285.0),
+    (Kind::PigFarm, 168.0, 152.0, 100.0),
+    (Kind::Bakery, 286.0, 262.0, 20.0),
+    // The north-west end: an alehouse for the houses there, a forager and
+    // a woodcutter at the wood's edge.
+    (Kind::Alehouse, 96.0, 232.0, 120.0),
+    (Kind::Woodcutter, 60.0, 150.0, 100.0),
+    (Kind::Forager, 250.0, 170.0, 80.0),
+    (Kind::FirePit, 500.0, 214.0, 60.0),
+    (Kind::FirePit, 516.0, 398.0, 300.0),
+    // Watch over the road at either end, and the graves on the hill.
+    (Kind::Tower, 30.0, 246.0, 180.0),
+    (Kind::Tower, 690.0, 352.0, 0.0),
+    (Kind::Graveyard, 560.0, 150.0, 170.0),
+];
+
+/// How many live in it.
+const PEOPLE: u32 = 120;
+
+/// How near a point is to a lane's line, and the lane's heading there
+/// (None beyond its ends' reach).
+fn lane_at(lane: &[(f32, f32)], along: f32) -> Option<((f32, f32), (f32, f32))> {
+    let mut left = along;
+    for w in lane.windows(2) {
+        let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+        let len = dx.hypot(dy);
+        if left <= len {
+            let t = left / len;
+            return Some(((w[0].0 + dx * t, w[0].1 + dy * t), (dx / len, dy / len)));
+        }
+        left -= len;
+    }
+    None
 }
 
 pub struct Scene {
@@ -70,7 +178,8 @@ impl Scene {
         let mut world = World::blank(SIZE);
         // The menu stands over the middle (world x 233 to 407, y 242 to
         // 397, at any window): the tavern, the lake and its dock at the left,
-        // the houses at the right, the road across between them, woods about.
+        // the hall, the market and the workshops at the right, houses along
+        // every lane, the road swinging across between them, woods about.
         // The lake south of the road at the left, deep in its middle.
         let (lx, ly, rx, ry) = (150.0 + IN, 405.0 + IN, 125.0f32, 58.0f32);
         for y in 0..SIZE {
@@ -91,39 +200,72 @@ impl Scene {
                 world.ground[(y as i32 + dy) as usize * SIZE + x] = G_ROAD;
             }
         }
-        // Woods along the top, and off at the bottom right.
-        for k in 0..320u32 {
-            let h = |s: u32| crate::rng::hash01(k, s, 0x7E);
-            let (x, y) = if k % 2 == 0 { (40.0 + h(1) * 600.0, 150.0 + h(2) * 85.0) } else { (420.0 + h(1) * 220.0, 372.0 + h(2) * 110.0) };
-            world.plant(x + IN, y + IN, 3.0 + h(3) * 3.0);
+        // The lanes, narrower: trodden three wide.
+        for lane in LANES {
+            let mut along = 0.0;
+            while let Some(((x, y), _)) = lane_at(lane, along) {
+                for (ox, oy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    world.ground[((y + IN) as i32 + oy) as usize * SIZE + ((x + IN) as i32 + ox) as usize] = G_ROAD;
+                }
+                along += 0.5;
+            }
         }
-        // Sparser woods farther out, for a frame wider than the town: not on
-        // the town, nor the road.
-        for k in 0..900u32 {
+        // Is a point clear of the road and the lanes by `d`?
+        let off_the_ways = |x: f32, y: f32, d: f32| {
+            (road_y(x + IN) - IN - y).abs() >= d
+                && LANES.iter().all(|lane| {
+                    let mut along = 0.0;
+                    while let Some(((lx, ly), _)) = lane_at(lane, along) {
+                        if (lx - x).hypot(ly - y) < d {
+                            return false;
+                        }
+                        along += 6.0;
+                    }
+                    true
+                })
+        };
+        // Trees: a wood all round, thinning into the town - single trees
+        // and clumps between its houses (a building's own ground is cleared
+        // as it is put up), none on the ways.
+        for k in 0..30_000u32 {
             let h = |s: u32| crate::rng::hash01(k, s, 0x7F);
             let (x, y) = (-700.0 + h(1) * 2040.0, -700.0 + h(2) * 2040.0);
-            if ((40.0..640.0).contains(&x) && (140.0..490.0).contains(&y)) || (road_y(x + IN) - IN - y).abs() < 14.0 {
+            // (How far out of the town's middle, the frame's shape: 0 in it, 1 at its edge.)
+            let out = ((x - 340.0) / 380.0).powi(2) + ((y - 310.0) / 210.0).powi(2);
+            if h(4) > 0.035 + out * 0.5 || !off_the_ways(x, y, 9.0) {
                 continue;
             }
             world.plant(x + IN, y + IN, 3.0 + h(3) * 3.0);
         }
         let mut game = Game::with_world(world, 7);
         (game.autonomy, game.raids, game.trader_day, game.settlers_due) = (false, false, u32::MAX, -1.0e9);
-        // The town hall far off to the right, out of sight: the stores.
-        let _ = game.place_built(pose(Kind::TownHall, 900.0, 330.0, -1.0, 0.0));
+        let face = |deg: f32| (deg.to_radians().cos(), deg.to_radians().sin());
         let mut stocked = Vec::new();
-        // The tavern between the road and the water, its door to the road.
-        stocked.extend(game.place_built(pose(Kind::Tavern, 200.0, 318.0, 0.0, -1.0)).ok());
-        stocked.extend(game.place_built(pose(Kind::FirePit, 212.0, 266.0, 0.0, 1.0)).ok());
-        // (Its hut on the shore, the pier out over the lake.)
-        let dock = game.fit_dock(pose(Kind::Dock, 135.0, 335.0, 0.0, -1.0));
-        let _ = game.place_built(dock);
-        for (x, y, dy) in [(440.0, 262.0, 1.0), (478.0, 258.0, 1.0), (520.0, 264.0, 1.0), (450.0, 322.0, -1.0), (495.0, 328.0, -1.0), (160.0, 262.0, 1.0), (110.0, 258.0, 1.0)] {
-            stocked.extend(game.place_built(pose(Kind::House, x, y, 0.0, dy)).ok());
+        // The hall first (the first building must be it), then the rest.
+        for (kind, x, y, deg) in TOWN.iter().copied().filter(|t| t.0 == Kind::TownHall).chain(TOWN.iter().copied().filter(|t| t.0 != Kind::TownHall)) {
+            let (dx, dy) = face(deg);
+            stocked.extend(game.place_built(pose(kind, x, y, dx, dy)).ok());
         }
-        // Its people: a dozen, not the hall's start.
+        // (Its hut on the shore, the pier out over the lake.)
+        let dock = game.fit_dock(pose(Kind::Dock, 132.0, 338.0, 0.0, -1.0));
+        let _ = game.place_built(dock);
+        // The rows: a house every plot along its lane, set back from it and
+        // facing it; where something stands already, none.
+        for (lane, side, from, to, kind) in ROWS {
+            let (plot, back) = if kind == Kind::TownHouse { (44.0, 20.0) } else { (23.0, 17.0) };
+            let mut along = from;
+            while along <= to {
+                if let Some(((x, y), (ux, uy))) = lane_at(LANES[lane], along) {
+                    // (Left of the lane as it runs is (uy, -ux); the house faces back at it.)
+                    let (nx, ny) = (uy * side, -ux * side);
+                    stocked.extend(game.place_built(pose(kind, x + nx * back, y + ny * back, -nx, -ny)).ok());
+                }
+                along += plot;
+            }
+        }
+        // Its people: not the hall's start.
         game.npcs.clear();
-        game.add_settlers(12);
+        game.add_settlers(PEOPLE);
         let day = Scene::evening(rain);
         game.clock = Clock { tick: day as u64 * DAY_TICKS as u64 + (DUSK.0 * DAY_TICKS as f32) as u64 };
         // (One already on its way, in sight at the left.)
