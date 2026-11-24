@@ -3468,6 +3468,14 @@ Answers: births - "Births go on (Recommended)"; ways in - "All three (Recommende
 2026-11-24 10:05 UTC
 run a test to make sure that haulers remove produced wepons from the weponsmiths
 
+2026-11-24 15:20 UTC
+Work on making thing backward compatible, sacrifices like none fitting buildings and alot of compromisses for beeing able to load old files are warented, before final product
+
+Answers: approach - "Full save survives changes"; map maker changed - "Load, drop what doesn't fit (Recommended)"; soldiers - "Back to their garrisons (Recommended)"; plan - "Go, as planned (Recommended)".
+
+2026-11-24 16:40 UTC
+Fix the rivers that are rendered in the lakes, lakes should not have deep rivers in them
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -3541,6 +3549,9 @@ the connection where lost
 
 2026-11-24
 continue if you have things left to look at
+
+2026-11-24
+continue with everything in the list
 
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
@@ -3962,3 +3973,8 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 18:12 UTC  PR #440: The steady cost of a frame: the land's heights a row at a time, the light from tables, the interface's pieces kept - a frame zoomed out 18 ms to 9
 2026-11-24 19:12 UTC  PR #441: A kind of site that found nowhere is left alone a while (Game::seek); a save's flow fields and chunks written as blocks - the autosave 61 ms of a frame to 16; saves from before refused
 2026-11-24 19:25 UTC  PR #442: Chat history: pull latest and build
+2026-11-24 19:45 UTC  PR #443: A hound in the town roams; the dead are not held by a crate on an open cell
+2026-11-24 20:01 UTC  PR #445: Newcomers do not go hungry on the road; doors cleared every 20 ticks
+2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out
+2026-11-24 20:20 UTC  PR #447: Rivers no longer cut deep channels across lakes: a river leaves water already there as it was
+2026-11-24 20:21 UTC  PR #448: Reference saves: tests/saves keeps a save of each date, tests/old_saves.rs loads and runs every one

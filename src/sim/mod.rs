@@ -505,14 +505,14 @@ pub struct Game {
     pub shoals: Vec<f32>,
     /// What came into the stores and what was used, per kind of goods: so far
     /// today, and over the whole of yesterday. Each is [in, out].
-    #[serde(with = "serde_big_array::BigArray")]
+    #[serde(with = "crate::save::by_good")]
     pub flow: [[u32; 2]; GOODS],
-    #[serde(with = "serde_big_array::BigArray")]
+    #[serde(with = "crate::save::by_good")]
     pub flow_yesterday: [[u32; 2]; GOODS],
     /// The last FLOW_DAYS whole days' flow, the latest first (each a
     /// [in, out] per good): for the goods table's production and
     /// consumption a day (`flow_per_day`).
-    #[serde(default)]
+    #[serde(with = "crate::save::days_by_good")]
     pub flow_days: Vec<Vec<[u32; 2]>>,
     /// Young trees on their way up: position and the day they were planted.
     pub saplings: Vec<(u16, u16, i32)>,
@@ -601,7 +601,7 @@ pub struct Game {
     pub(crate) pickups: Vec<u16>,
     /// The stores' room for each good, as worked out by `take_stock` this
     /// tick: `capacity` adds up every building, too slow for the hot paths.
-    #[serde(with = "serde_big_array::BigArray")]
+    #[serde(with = "crate::save::by_good")]
     rooms: [u32; GOODS],
     /// The food the markets hold, counted once a tick.
     #[serde(skip)]
@@ -1019,7 +1019,9 @@ impl Game {
         if tick % 100 == 53 && self.autonomy {
             self.settle();
         }
-        if tick % 100 == 71 {
+        // (Every twenty ticks: a mine redrawn lays its pen's fence on a
+        // neighbour's door again, and at a hundred the door was shut that long.)
+        if tick % 20 == 11 {
             self.clear_doors();
         }
         if tick % TRAVELLER_TICKS == 401 {
@@ -2724,7 +2726,15 @@ impl Game {
 
     /// Removes a building by its index, and everything that leans on it.
     pub(super) fn demolish(&mut self, idx: u16) -> Result<(), &'static str> {
-        if Some(idx) == self.hall {
+        self.pull_down(idx, true)
+    }
+
+    /// `demolish`; not `whole`, a building of a kind the game has no more
+    /// (`after_load`) is only taken away: its ground left as it is, nothing
+    /// it held taken from the stock - its kind, read as the first, is not
+    /// what it was.
+    fn pull_down(&mut self, idx: u16, whole: bool) -> Result<(), &'static str> {
+        if Some(idx) == self.hall && whole {
             return Err("THE TOWN HALL STAYS");
         }
         let Some(mut b) = self.buildings[idx as usize].take() else { return Ok(()) };
@@ -2738,12 +2748,12 @@ impl Game {
         }
         // What a store held goes with it. (A store's site holds only what it
         // is built of, never counted in the stock.)
-        if b.kind().is_store() && (b.built || self.hall == Some(idx)) {
+        if whole && b.kind().is_store() && (b.built || self.hall == Some(idx)) {
             for c in Cargo::ALL {
                 *self.stock_mut(c) -= b.goods[c as usize];
             }
         }
-        if let Some(sweep) = b.sweep.as_mut() {
+        if let Some(sweep) = b.sweep.as_mut().filter(|_| whole) {
             sweep.unfence(&mut self.world);
             b.pose.set_hives(&mut self.world, false);
         }
@@ -2753,14 +2763,16 @@ impl Game {
         self.garrison_gone(idx);
         // (A site nobody has worked on leaves the ground as it was.)
         let untouched = !b.built && b.progress == 0 && b.felled == 0;
-        match b.line.as_deref() {
-            Some(p) => p.unstamp(&mut self.world),
-            None => b.pose.unstamp_as(&mut self.world, !untouched),
+        if whole {
+            match b.line.as_deref() {
+                Some(p) => p.unstamp(&mut self.world),
+                None => b.pose.unstamp_as(&mut self.world, !untouched),
+            }
+            self.stamp_deck(&b.deck, false);
+            self.rebuild_nav_around(&b.pose);
         }
-        self.stamp_deck(&b.deck, false);
-        self.rebuild_nav_around(&b.pose);
         // (A trading post's fire and tents go with it.)
-        if b.kind() == Kind::TradingPost {
+        if whole && b.kind() == Kind::TradingPost {
             for p in trader::camp_poses(b.pose.post_ring()) {
                 if self.building_at(p.x, p.y).and_then(|i| self.buildings[i as usize].as_ref()).is_some_and(|t| t.kind() == p.kind) {
                     let _ = self.bulldoze(p.x, p.y);
@@ -2798,6 +2810,55 @@ impl Game {
             }
         }
         Ok(())
+    }
+
+    /// A save loaded (`save::decode`), perhaps another build's: the
+    /// buildings whose kind this build has no more taken away (`lost`: for
+    /// each building read, in order, whether it was one); and, the map made
+    /// anew from its seed by a newer map maker (`map_changed`), those that no
+    /// longer fit it pulled down and the rest laid on it again. Then what
+    /// this build keeps whole made whole: the work order holds every trade
+    /// once, the searches one for each kind. How many buildings went.
+    pub fn after_load(&mut self, lost: &[bool], map_changed: bool) -> usize {
+        let present: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].is_some()).collect();
+        let mut gone = 0;
+        for (&i, _) in present.iter().zip(lost).filter(|&(_, &l)| l) {
+            gone += self.pull_down(i, false).is_ok() as usize;
+        }
+        if map_changed {
+            for &i in &present {
+                let Some(b) = self.buildings[i as usize].as_ref() else { continue };
+                let (pose, style, built) = (b.pose, b.style, b.built);
+                let fits = b.line.is_some() || pose.can_place(&self.world, &[]).is_ok();
+                if !fits && self.hall != Some(i) {
+                    gone += self.demolish(i).is_ok() as usize;
+                    continue;
+                }
+                let finished = if built { 1.0 } else { 0.0 };
+                match b.line.as_deref() {
+                    Some(p) => p.stamp(&mut self.world, finished),
+                    None => {
+                        if built {
+                            pose.clear_canopy(&mut self.world);
+                        }
+                        pose.stamp(&mut self.world, style, finished, 0);
+                    }
+                }
+                let deck = b.deck.clone();
+                self.stamp_deck(&deck, true);
+            }
+            self.nav = nav::Nav::new(&self.world);
+        }
+        let mut seen = [false; building::KINDS];
+        self.order.retain(|&k| TRADES.contains(&k) && !std::mem::replace(&mut seen[k as usize], true));
+        for (k, &trade) in TRADES.iter().enumerate() {
+            if !self.order.contains(&trade) {
+                self.order.insert(k.min(self.order.len()), trade);
+            }
+        }
+        self.sought.resize(building::KINDS, (0, 0));
+        self.kinds_ready = false;
+        gone
     }
 
     pub fn building_at(&self, x: f32, y: f32) -> Option<u16> {

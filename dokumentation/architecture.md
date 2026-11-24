@@ -123,11 +123,14 @@ the bound keys (`Session::keys`).
 
 ## Saves (`save.rs`)
 
-One save and one autosave (`Slot`), each a file: `FDSAVE` and a short bincode `Header` (the
-layout, "Y1 SUMMER 4, 42 PEOPLE", when written) that the menus read alone (`peek`), then the
-body deflated (fast level): the map kind's key, the camera, the changed chunks, and the whole
-`Game` as bincode. Nearly every sim type derives serde's `Serialize` and `Deserialize`; the
-arrays of 35 goods go through `serde-big-array`. The large blocks of bytes - a flow field's
+One save and one autosave (`Slot`), each a file: `FDSAVE\0\2` and a short CBOR `Header`
+("Y1 SUMMER 4, 42 PEOPLE", when written, the map maker's turn, the build) that the menus read
+alone (`peek`), then the body deflated (fast level): the map kind's key, the camera, the changed
+chunks, and the whole `Game` as CBOR (`ciborium`) - every struct a map of its fields by name,
+every enum by its variant's name. Nearly every sim type derives serde's `Serialize` and
+`Deserialize`; the arrays indexed by good (a building's goods, policy and flow, the town's
+flows and their days, the store room, a workshop's goods switched off, a farm's yard) are kept by
+each good's name (`save::by_good`, `days_by_good`, `good_bits`, `by_yard`). The large blocks of bytes - a flow field's
 directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go through
 `save::bytes` (`#[serde(with = ...)]`): a count and the bytes, as serde's own way writes a
 `Vec<u8>`, but handed over whole and not a byte at a time.
@@ -143,19 +146,42 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   fresher than the running game's patched grid) and the flow fields being worked out on other
   threads (`refresh`, `far_refresh`: the next refresh starts when due). The flow fields already
   installed are saved.
-- **The layout:** `build.rs` hashes the source of every item that derives `serde::Deserialize`,
-  and every type alias, without comments and spaces, into `SAVE_LAYOUT` (`save::LAYOUT`). A save
-  with another layout is refused ("MADE WITH ANOTHER VERSION"), so changing the game's types
-  never misreads an old save, and changing its code elsewhere keeps old saves loadable. One
-  thing the hash cannot see: a save keeps its map as a seed, so a change to what a seed makes
-  (the mountains of 2026-11-23) would lay an old town on another map. `save::LAYOUT` therefore
-  ends in the map maker's turn (`-map3`), raised by hand with every such change.
+- **Another build's save** (since 2026-11-24, the owner's: "sacrifices like non-fitting
+  buildings and a lot of compromises for being able to load old files are warranted"; before,
+  `build.rs` hashed the saved types and any change refused every save). The body is read whole
+  into a CBOR `Value` and the game's types are made from it by `lenient::Lenient`, a
+  deserializer that never refuses: a field the save has not got is zero (0, false, empty, None,
+  an enum's first variant), a field the game no longer has is passed over, an unknown variant is
+  the enum's first and noted (`lenient::Report`), an array of another length is cut or made up
+  with zeros, a number is clamped into the field's type. A building whose kind is gone is noted
+  as it is read and taken away once loaded (`Game::after_load`, `pull_down` not whole: its
+  ground and the stock left as they are), and the player told in a notice. `after_load` also
+  puts every trade in the work order once and sizes the searches by kind.
+- **The map maker's turn** (`save::MAP_TURN`, 3): a save keeps its map as a seed, so a change to
+  what a seed makes (the mountains of 2026-11-23) raises it by hand. A save of an older turn
+  loads on the map made anew from its seed: its changed chunks and tree edits are not laid back,
+  the buildings that no longer fit (`Pose::can_place` on the bare map) are pulled down and the
+  rest stamped on it again.
+- **Keeping old saves loading:** a field whose meaning changes gets a new name (the old one is
+  then passed over, the new one zero) - a field kept under its name with another meaning is
+  read as the old. A new field whose zero would be wrong for a town under way is set right in
+  `after_load`. Saves from before 2026-11-24 (bincode, `FDSAVE\0\1`) cannot be read: the
+  menus show them as TOO OLD TO LOAD. `tests/save.rs` writes a save as another build would have
+  (fields missing and extra, a kind and a good gone, the map maker changed) and loads it.
+- **Reference saves** (`tests/saves/`, `tests/old_saves.rs`): a save written by the game as it
+  stood on the date in its name (a village a day old on a 1,024 px map, about 330 KB), never
+  changed or taken away, and a line beside it of its buildings and people. Every one must load
+  with the build under test - at least 80% of its buildings standing, all its people - and run
+  half a day. A change that fails it breaks old saves: read more leniently or mend in
+  `after_load`. After a large change to what a save holds, add one:
+  `FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
-  spoils the one before. Encoding goes into memory first (bincode writes byte by byte), then
-  through the deflater: about 0.2 s for a small village, on the main thread.
+  spoils the one before. Encoding goes into memory first (writing into the deflater is slower),
+  then through the deflater. In a town of 562 people (2026-11-24): taking it 5 ms (2 as
+  bincode), packing 23 ms, loading 344 ms (298), 2.1 MB (2.07).
 - **The autosave** (`app.rs`): written when the day number changes, at midnight; not in a
   selftest. Since 2026-11-24 only taking it holds up the frame (`save::take`: the chunks'
-  hashes, the changed chunks and the game as bincode - in a town of 500 on a 4,096 px map
+  hashes, the changed chunks and the game as CBOR - in a town of 500 on a 4,096 px map
   16 ms on the owner's machine, 45 the first time in a session: 26 of its 40 MB are the flow
   fields, written as blocks, and the buffer it is taken into is kept for the next,
   `save::SPARE`, fresh memory costing more than the writing); packing it and writing the file
@@ -275,8 +301,11 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
    chain is smoothed (`terrain::smooth`, Catmull-Rom through every third square and every join)
    and wiggled by the same noise for all, so joins still meet. Its half width runs from
    `STREAM_HW` (trickle to brook) up to `river_flow`, then from `RIVER_HW_LEAST` growing with
-   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over the
-   sea: from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
+   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over
+   water already there - the sea, a lake, a river laid before (since 2026-11-24, the owner's:
+   a river laid deep down its middle across a lake's shallows drew a deep channel through the
+   lake; what a river lays is now worked out against the ground as it stood before it, then
+   laid, so it never deepens water it crosses): from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
    as water, and nothing above; below the mountain or from the source, the first `FORD_LEN` px
    no wider than `FORD_HW` is `G_DITCH` (passable, slow), the rest water. Only river-wide points
    stamp the bank grid, so only the land along rivers is moister. The renderer draws water between mountain
@@ -686,7 +715,7 @@ counted every 60 ticks by `count_bowmen` (the smiths ask while `npcs` is taken o
 recruits have claimed, no more than `kit_sources(Bows, NONE)` holds (no garrison's store).
 `bow_errand` is an evening errand after clothes (`Reason::Bow`, `Reason::Arrows`): the nearest
 source, a half sheaf's store first for arrows. `arm_villager` runs in `decide` wherever they stand,
-taking only where `kit_sources` allows (`take_kit`). From the audit of 2026-11-24, in `decide`: a cart whose `mine_cart` building is gone loses it; `cart_back` sends a free hand with a hand cart and no errand to the nearest store with `shed_room`; a supply set down at a built workplace is capped by its keep (`haul::supplies`). `plan_flows` gives a store `Flow::Empty` for a good it holds and has no room for (emptied to the last unit in `plan_hauls`). `step_npc` clamps every position to the map. Nothing called from within `step_npcs` may look for villagers in `Game::npcs`: it is empty for the pass (taken out, `std::mem::take`). A cottage join finished by a roofer is therefore only noted (`roofed` -> `Game::joins_done`) and carried out by `content::finish_joins` right after the pass (2026-11-24: `join_houses` moved nobody, and the second household kept a home that was gone). Meals (2026-11-24): `eat_at_home` runs in the evening, and also for one `late` (home past the evening's end, or `hunger >= 1`) at any hour; `famished` (a day without, not fed today) makes `hungry` true by day and, in `decide`'s `Phase::Day`, sends them to `breakfast` first (home if `pantry > 0`, else `supper_place`, never the place they stand at); `supper_place` is the minded, stocked market within `MARKET_REACH` of home, else `nearest_store(Need::Food)` while any store has food, else the nearest stocked market anywhere, else the hall; `eat()` at a place with nothing counts a hungry day only when no store, no stall (`market_food`) and not their own pantry has any; `pantry_spare` is worked out from the stores alone, not `edible()`. A guest who stays gets `fed_day = u32::MAX` (a newcomer's). `take_fright` (and the way out of `State::Hide`) asks `Game::fear_of`: FEAR_RADIUS, or FEAR_HUNGRY for one a day without food (at any hour, as `breakfast` is). In the town the dead go to their `aim` by `dead::by_its_way` (the aim's own `Game::fields` entry, smoothed like `dead_far`) or, for a house, which has none, `by_a_way_round` (a `Nav::search` to its door, kept in `Game::dead_ways` by skeleton id, not saved); both step by `off_the_way` - the walking grid's cells and `blocked`, not `barred`'s pixels - and `shamble` is what is left when neither leads on. `nearest_tinder` takes a building whose field reaches the skeleton first. `burns` leaves out what the dead cannot come up beside (`building_beside` wants a `blocked` pixel): a mass grave too since 2026-11-24. `take_fright` takes its shelters from `shelters(kind)`: a hub, not a graveyard or a mass grave. `take_fright` calls `takes_aim` before fear:
+taking only where `kit_sources` allows (`take_kit`). From the audit of 2026-11-24, in `decide`: a cart whose `mine_cart` building is gone loses it; `cart_back` sends a free hand with a hand cart and no errand to the nearest store with `shed_room`; a supply set down at a built workplace is capped by its keep (`haul::supplies`). `plan_flows` gives a store `Flow::Empty` for a good it holds and has no room for (emptied to the last unit in `plan_hauls`). `step_npc` clamps every position to the map. Nothing called from within `step_npcs` may look for villagers in `Game::npcs`: it is empty for the pass (taken out, `std::mem::take`). A cottage join finished by a roofer is therefore only noted (`roofed` -> `Game::joins_done`) and carried out by `content::finish_joins` right after the pass (2026-11-24: `join_houses` moved nobody, and the second household kept a home that was gone). Meals (2026-11-24): `eat_at_home` runs in the evening, and also for one `late` (home past the evening's end, or `hunger >= 1`) at any hour; `famished` (a day without, not fed today) makes `hungry` true by day and, in `decide`'s `Phase::Day`, sends them to `breakfast` first (home if `pantry > 0`, else `supper_place`, never the place they stand at); `supper_place` is the minded, stocked market within `MARKET_REACH` of home, else `nearest_store(Need::Food)` while any store has food, else the nearest stocked market anywhere, else the hall; `eat()` at a place with nothing counts a hungry day only when no store, no stall (`market_food`) and not their own pantry has any; `pantry_spare` is worked out from the stores alone, not `edible()`. A guest who stays gets `fed_day = u32::MAX` (a newcomer's). `take_fright` (and the way out of `State::Hide`) asks `Game::fear_of`: FEAR_RADIUS, or FEAR_HUNGRY for one a day without food (at any hour, as `breakfast` is). In the town the dead go to their `aim` by `dead::by_its_way` (the aim's own `Game::fields` entry, smoothed like `dead_far`) or, for a house, which has none, `by_a_way_round` (a `Nav::search` to its door, kept in `Game::dead_ways` by skeleton id, not saved); both step by `off_the_way` - the walking grid's cells and `blocked`, not `barred`'s pixels - and `shamble` is what is left when neither leads on. `nearest_tinder` takes a building whose field reaches the skeleton first. A hound's aim in the town is `roam_to` (a hub within `HOUND_ROAM_REACH`, another than the one it is at, by `hash2` of its id and `tick / HOUND_ROAM`), not `nearest_tinder`. `off_the_way` goes by the cell's walking cost; what stands on a pixel of an open cell stops only one that can burn the building it belongs to (and a gatehouse all, a wall the hounds, giants and bloated): held to every standing pixel, one of the dead went to and fro between `by_its_way` and `shamble` at a crate behind the hall. `by_its_way` takes the smoothed way only within sixty degrees of the cell's own. `burns` leaves out what the dead cannot come up beside (`building_beside` wants a `blocked` pixel): a mass grave too since 2026-11-24. `take_fright` takes its shelters from `shelters(kind)`: a hub, not a graveyard or a mass grave. `take_fright` calls `takes_aim` before fear:
 with arrows and one of the dead within `BOW_RANGE`, `State::Shoot`; `shoot` each tick looses an
 `Arrow` every `SHOOT_TICKS` (led by `lead`), false with none in range or no arrow (then
 `rethink`). Production: `armament_of` returns a bow every other batch at an arrowsmith's whose
@@ -1026,7 +1055,7 @@ closer (since 2026-11-24: of the spots tried for a smithy, an alehouse or a fire
 ten are; a search that found nowhere took 8-16 ms of a tick and now takes 0.1-1). `blocks_a_door` (in `free_ground`, `free_ground_tight`, the tent cities' `pitchable` and, since 2026-11-23, a war camp's layout in `camp.rs`: a camp with a piece before a door is not laid out there)
 refuses a pose on any nearby building's door lane (`lane`: from its front wall CELL + DOOR_LANE
 out, seven wide) or one whose own lane runs into a building; `doorless` kinds have none.
-`Pose::stamp` finds the door's cell again (`find_door`) and keeps the yard (`Pose::yard`) off it. `find_door` gives no door where a fence (`C_FENCE`) lies before it, and passes over a cell with a mountain's rock (2026-11-24: its "free" was "no building, no water", which a fence and rock both are, while `nav::scan_cell` shuts a cell on either). `settle::clear_doors` (every 100 ticks, from `tick`) takes up what lies loose on the cell of every door - `C_FENCE`, or a building material that is no floor, wall, moat, trench, gate or bridge, on a pixel in no building's footprint (`Pose::contains`) - and rebuilds the cell's cost: a site's door can gather a neighbour's things between its marking and its building, after which `stamp`'s `find_door` no longer gives the stored door and the yard is laid on it. `Sweep::begin_fence` stops `FENCE_BERTH` short of a building. A guest takes an inn's bed (`decide_guest`: `State::Home`, not drawn; set on the door in the morning) only within `BED_DOOR` of its door: from a seat they are routed to it (`route_hub`, `State::ToLoiter`) and `arrive` has a guest come at night decide at once. `tests/blocks.rs` runs a town for ten days and checks that four houses in five stand in a block (half wall to wall, a quarter back to back) and that no door is shut.
+`Pose::stamp` finds the door's cell again (`find_door`) and keeps the yard (`Pose::yard`) off it. `find_door` gives no door where a fence (`C_FENCE`) lies before it, and passes over a cell with a mountain's rock (2026-11-24: its "free" was "no building, no water", which a fence and rock both are, while `nav::scan_cell` shuts a cell on either). `settle::clear_doors` (every 20 ticks, from `tick`) takes up what lies loose on the cell of every door - `C_FENCE`, or a building material that is no floor, wall, moat, trench, gate or bridge, on a pixel in no building's footprint (`Pose::contains`) - and rebuilds the cell's cost: a site's door can gather a neighbour's things between its marking and its building, after which `stamp`'s `find_door` no longer gives the stored door and the yard is laid on it. `Sweep::begin_fence` stops `FENCE_BERTH` short of a building. A guest takes an inn's bed (`decide_guest`: `State::Home`, not drawn; set on the door in the morning) only within `BED_DOOR` of its door: from a seat they are routed to it (`route_hub`, `State::ToLoiter`) and `arrive` has a guest come at night decide at once. `tests/blocks.rs` runs a town for ten days and checks that four houses in five stand in a block (half wall to wall, a quarter back to back) and that no door is shut.
 `found_lodge` (the country trades) never searches nearer than the first ring (`out` at least 0, so
 70 px from the hall or planner) and skips spots within `LODGE_FROM_HOMES` of a home. The `settle`
 scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.

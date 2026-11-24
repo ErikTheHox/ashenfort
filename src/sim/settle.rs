@@ -1558,7 +1558,7 @@ impl Game {
         })
     }
 
-    /// Every hundred ticks: whatever lies loose on the cell a door opens
+    /// Every twenty ticks: whatever lies loose on the cell a door opens
     /// onto - a neighbour's woodbox, a crate, a garden's posts, a pen's
     /// fence, nobody's walls - is taken up, so the door can be walked to
     /// (the audit, 2026-11-24: a fire brigade's door under the woodbox of

@@ -63,8 +63,13 @@ turn it off: about 0.2 s and 12 MB for a small village. `SAVE` in the game menu 
 `save.fd` and says so in a box, "GAME SAVED" with the day and the people, or "COULD NOT SAVE",
 till `OK` (or `Enter` or `Esc`) goes back to the game menu (since 2026-11-21, the owner: unsure it
 had saved). Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
-`$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by a build whose
-saved types differ is listed as ANOTHER VERSION and cannot be loaded.
+`$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by another build
+of the game loads (since 2026-11-24): what that build had and this one has not is left out -
+buildings of kinds gone, and when the map maker has changed, buildings that no longer fit the map
+made anew - and a notice says how many. Saves from before 2026-11-24 are listed as TOO OLD TO
+LOAD. `tests/old_saves.rs` loads every save in `tests/saves/`, each written by an older build;
+after a large change to what a save holds, add one of the game as it is now:
+`FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
@@ -544,8 +549,10 @@ size with easy raids, each plank and both buttons are found where they are drawn
 265. Eight guests at an alehouse over two nights: they sit more than 5 px from its door, and each takes a bed within 3 px of it (`a_guest_walks_to_the_inns_door_to_bed`; before, from 16.9 px off: gone from the table, at the door in the morning).
 266. A second bridge marked out half over a first, a tree at its far end: its builders cannot walk to the tree, leave it, and the bridge is built within eight days (`a_site_whose_tree_cannot_be_walked_to_is_built`; before, 0 of 9,600 for as long as the game ran).
 267. One of the dead in the town with a mass grave nearest and a barn beyond: it does not make for the grave, sets the barn alight within the day, and of six villagers beside the grave none hides in it (`a_mass_grave_is_neither_tinder_nor_shelter`; before, it stood at the grave and 8 hid there).
-268. A panel pinned by the pin beside its X closes only by its X: the statistics stay open on Esc, which goes on to the game menu; the town screen unpinned closes on Esc, pinned neither on Esc nor on Tab (`a_pinned_panel_closes_only_by_its_x`).
-269. The town hall's card pinned is held; a storage yard's then opens beside it, apart from it; a good clicked on the held card sets its flow at the hall; Esc closes the yard's card, never the held one; the held one's X closes it (`src/ui.rs`, unit test `a_held_card_stays_and_the_next_opens_beside_it`).
+268. A hound in a town of a hall and three barns with nobody about: over a day it is never more than 1,200 ticks in one place (`a_hound_in_the_town_roams_from_building_to_building`; before, 5,600 and counting).
+269. A group that spends a night in camp on its way in is not a day without food on the road (`newcomers_on_the_road_do_not_go_hungry`; before, a day hungry as they broke camp).
+270. A panel pinned by the pin beside its X closes only by its X: the statistics stay open on Esc, which goes on to the game menu; the town screen unpinned closes on Esc, pinned neither on Esc nor on Tab (`a_pinned_panel_closes_only_by_its_x`).
+271. The town hall's card pinned is held; a storage yard's then opens beside it, apart from it; a good clicked on the held card sets its flow at the hall; Esc closes the yard's card, never the held one; the held one's X closes it (`src/ui.rs`, unit test `a_held_card_stays_and_the_next_opens_beside_it`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

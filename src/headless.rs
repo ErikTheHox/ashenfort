@@ -541,13 +541,13 @@ pub fn run(args: &Args) {
             // The title menu (the mouse on CONTINUE) with a save and an
             // autosave from another version; the load list LOAD opens; the
             // loading screen part way through making the world.
-            use crate::save::{Header, LAYOUT};
+            use crate::save::{Header, MAP_TURN};
             use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, title_menu, Confirm, KeyHit, Notice, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, CONTINUE, MUSIC, SAVE, SETUP_FIRST, YES};
             use crate::ui::sounds::{Played, SoundList, Voice};
             let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
             let saves = [
-                Some(Header { layout: LAYOUT.to_string(), label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2 }),
-                Some(Header { layout: "older".to_string(), label: "Y1 SPRING 2, 30 PEOPLE".to_string(), written: 1 }),
+                Some(Header { label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2, map: MAP_TURN, build: String::new(), old: false }),
+                Some(Header { label: "FROM BEFORE SAVES CARRIED OVER".to_string(), written: 0, map: 0, build: String::new(), old: true }),
             ];
             draw_backdrop(&mut frame);
             ui.clear();

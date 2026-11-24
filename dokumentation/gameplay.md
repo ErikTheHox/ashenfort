@@ -1164,7 +1164,7 @@ lane to walk between.
 
 **Doors stay open** (2026-11-24). The cell a door opens onto is kept clear: no door is found on
 a fence - a neighbour's pen, a pasture - or on a mountain's rock (the place is refused, "NO ROOM
-FOR THE DOOR", or the villagers found elsewhere), and every hundred ticks whatever lies loose on
+FOR THE DOOR", or the villagers found elsewhere), and every twenty ticks whatever lies loose on
 any door's cell - a neighbour's woodbox, a crate, a garden's posts, a pen's fence - is taken up.
 Before, a house could be founded with its door on a stone mine's horse pen, a fire brigade's
 door could end under the woodbox of the town house joined beside it, and a farm's under one of
@@ -1508,7 +1508,9 @@ where the dead come (their next raid's side) - the other side of the map: three
 - **Hunger:** four days with nothing to eat kills. The days without a supper count wherever the
   villager is (since 2026-11-21, the owner's): one who cannot reach food, stuck on a mountainside,
   starves though the stores are full. Before, hunger was counted only at a store with the town's
-  food all gone, so the stuck lived on for ever. A newcomer counts from the day after they came; a
+  food all gone, so the stuck lived on for ever. A newcomer counts from the day they walk in (on the road they eat what they brought: since
+  2026-11-24; before, from the day after they set out, and a group two nights out in the snow
+  came in two days hungry); a
   guest is not counted, and a guest who stays counts from the day they stay (2026-11-24: the days
   of the visit were all counted at once, and one who came with a caravan four days before starved
   the moment they settled).
