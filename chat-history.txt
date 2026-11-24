@@ -3595,6 +3595,11 @@ continue with everything in the list
 
 Answer: the town that outgrows its food - "Waiting ones wait (Recommended)".
 
+2026-11-24
+Checkout why it feals like bows and wepons go missing before the first armory / military building is built? Check why it is not listed in the top menu? this feals buggy we want to list any produced item in the main menu! if a player sees it is produced and it is not counted it feals buggy! this should be a corner stone of the game! make it documentad well! if it is produced it is in stock somewhere in the world, including in inventory as a hauler keep it in the stock number in the top menu until a soldier picks it(or anotehr end user picks it). we want to count every possible number that the worl has available. right now there is a slugish fealing, building builts we produce and product disapers, bugs out. but i dont think so but the player will see it jsut disaper, we produce but then it is gone, jsut gone. fix this fealing make the numbers real!
+
+Answers: a load no store has room for - "Set down over the limit (Recommended)"; meat and fish spoiling - "Keep it, show it (Recommended)".
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4053,3 +4058,4 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 21:37 UTC  PR #457: A war stable called to arms is sent its horses at once, not the next morning (Game::lead_horses at every levy)
 2026-11-24 21:59 UTC  PR #460: A wall in hand: a 2 x 2 dot at each killing slit toward the dead, in place of the white line along its inside
 2026-11-24 22:04 UTC  PR #461: The dead are carted in however far from a graveyard they lie (by way of the hall), by no more carts than there are dead
+2026-11-24 22:20 UTC  PR #462: The count: what is made is counted until its user has it, and nothing is lost on the way
