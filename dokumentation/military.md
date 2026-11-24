@@ -386,7 +386,10 @@ other castle-building games; the rules are our own.
   scent the living out in the open from 120 px (a skeleton sees 48). A bite every 40 ticks kills
   a villager or wounds a soldier once; one blow or arrow fells a hound. They burn nothing and
   cannot climb a wall: at one they run along it, one way for a while and then the other, nosing
-  for a way in, so bowmen on the wall or riders outside it deal with them.
+  for a way in, so bowmen on the wall or riders outside it deal with them. In the town with
+  nobody in sight a hound roams: on to another building within 400 px every 600 ticks (since
+  2026-11-24; before, it went to the nearest building that would burn, burnt nothing and stood
+  there - nine days on a fire brigade in one game, the eight hiding inside starving).
 - **Carrion crows** (since 2026-11-19) come with every raid from the fifth on: a flock of 6, one
   more every second raid, up to 20. They fly straight over anything - walls, ditches, water,
   buildings - at 1.2 px a tick, a few pixels up (their shadows on the ground), and peck at the

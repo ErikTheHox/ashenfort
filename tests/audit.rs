@@ -59,7 +59,7 @@ fn audit() {
     }
     let mut log = Log { seen: BTreeMap::new() };
     let mut last: HashMap<u32, (f32, f32, State)> = HashMap::new();
-    let mut slast: HashMap<u32, (f32, f32)> = HashMap::new();
+    let mut slast: HashMap<u32, (f32, f32, bool, Duty)> = HashMap::new();
     // Each villager as last seen, to say who it was that starved.
     let mut was: HashMap<u32, (u8, bool, State, f32, f32, u32, u16, u16)> = HashMap::new();
     let mut starved = 0;
@@ -117,14 +117,16 @@ fn audit() {
             last.insert(p.id, (p.x, p.y, p.state));
         }
         for s in &game.soldiers {
-            if let Some(&(lx, ly)) = slast.get(&s.id) {
+            if let Some(&(lx, ly, seen, was)) = slast.get(&s.id) {
                 let d = (s.x - lx).hypot(s.y - ly);
-                if d > 8.0 {
-                    let key = format!("soldier jump: {:?}", s.duty);
-                    log.hit(&key, today, || format!("soldier {} {:.1}px ({:.0},{:.0})->({:.0},{:.0}) arm {:?}", s.id, d, lx, ly, s.x, s.y, s.arm));
+                // (In sight before and after: one indoors comes out of a
+                // door, the front or the drill yard's, wherever they went in.)
+                if d > 8.0 && seen && s.visible() {
+                    let key = format!("soldier jump: {was:?} -> {:?}", s.duty);
+                    log.hit(&key, today, || format!("soldier {} {:.1}px ({:.0},{:.0})->({:.0},{:.0}) arm {:?} recruit {} merc {} company {} garrison {:?}", s.id, d, lx, ly, s.x, s.y, s.arm, s.recruit, s.merc, s.company, game.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| (b.kind(), b.pose.x, b.pose.y, b.door))));
                 }
             }
-            slast.insert(s.id, (s.x, s.y));
+            slast.insert(s.id, (s.x, s.y, s.visible(), s.duty));
         }
         if tick % 200 != 0 {
             continue;

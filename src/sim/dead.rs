@@ -630,7 +630,14 @@ impl Game {
         s.reached |= dir == DIR_GOAL || dir == DIR_NONE;
         if s.reached {
             // There: on to the nearest building that will burn.
-            if (self.clock.tick + s.id as u64).is_multiple_of(40) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
+            if hound {
+                // (A hound burns nothing: it roams, on to another building
+                // every HOUND_ROAM ticks - 2026-11-24: one stood on a fire
+                // brigade for nine days, and those hiding in it starved.)
+                if (self.clock.tick + s.id as u64).is_multiple_of(HOUND_ROAM) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none() {
+                    s.aim = self.roam_to(s);
+                }
+            } else if (self.clock.tick + s.id as u64).is_multiple_of(40) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
                 s.aim = self.nearest_tinder(s.x, s.y);
             }
             let Some(to) = self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
@@ -1077,6 +1084,20 @@ impl Game {
         }
     }
 
+    /// Where a hound in the town goes next: one of the buildings within
+    /// HOUND_ROAM_REACH of it, another than the one it is at, by its id and
+    /// the hour (no dice: the same game on every machine). The nearest that
+    /// will burn if there is none.
+    fn roam_to(&self, s: &Skeleton) -> u16 {
+        let near: Vec<u16> = (0..self.buildings.len() as u16)
+            .filter(|&i| i != s.aim && self.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_hub() && (b.pose.x - s.x).hypot(b.pose.y - s.y) < HOUND_ROAM_REACH))
+            .collect();
+        if near.is_empty() {
+            return self.nearest_tinder(s.x, s.y);
+        }
+        near[crate::rng::hash2(s.id, (self.clock.tick / HOUND_ROAM) as u32, 0x40D) as usize % near.len()]
+    }
+
     /// The nearest building that will burn and is not burning yet.
     fn nearest_tinder(&self, x: f32, y: f32) -> u16 {
         // (One there is a way to from here before a nearer one beyond
@@ -1098,9 +1119,23 @@ impl Game {
     /// pixel as `barred` asks: a cell at a stream's edge or a bridge's end
     /// is open though a pixel of it is water, and one of the dead held to
     /// the pixels stood there between its way and the field, 2026-11-24.)
+    /// (Nor by what stands on a pixel of a cell that is open: a crate in a
+    /// yard, a barrel by a door - the living walk through that cell, and
+    /// one of the dead held to the pixel went to and fro there between its
+    /// way and the straight line, a hound behind the hall for 2,000 ticks.
+    /// A gatehouse still stops them, and a wall those that do not climb.)
     fn off_the_way(&self, kind: DeadKind, x: f32, y: f32) -> bool {
         let c = CELL as f32;
-        !self.world.inside(x as i32, y as i32) || self.blocked(kind, x, y) || self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0
+        if !self.world.inside(x as i32, y as i32) || self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0 {
+            return true;
+        }
+        let m = self.world.cover[self.world.idx(x as usize, y as usize)];
+        if m == M_GATE || matches!(kind, DeadKind::Giant | DeadKind::Hound | DeadKind::Bloated) && is_wall(m) {
+            return true;
+        }
+        // (What it has come to burn does stop it: it stands beside it and
+        // sets it alight. A hound burns nothing.)
+        kind != DeadKind::Hound && self.walled(x, y) && self.building_at(x, y).and_then(|i| self.buildings[i as usize].as_ref()).is_some_and(|b| b.built && b.burning == 0 && burns(b.kind()))
     }
 
     /// A step toward building `aim` along its own field (`Game::fields`,
@@ -1117,7 +1152,14 @@ impl Game {
             return false;
         }
         let pace = self.pace(s);
-        if let Some((ux, uy)) = smooth_way(f, cx, cy) {
+        // (The smoothed way only where it bends this cell's own, within
+        // sixty degrees of it: where the field parts round a building the
+        // cells about lead both ways, their sum straight at it or over to
+        // the other side, and one of the dead went to and fro between two
+        // cells there for good - a hound behind the hall, 2026-11-24.)
+        let own = DIRS.get(dir as usize).map(|&(dx, dy)| (dx as f32, dy as f32, ((dx * dx + dy * dy) as f32).sqrt().max(1.0)));
+        let bends = |ux: f32, uy: f32| own.is_some_and(|(dx, dy, l)| (ux * dx + uy * dy) / l > 0.5);
+        if let Some((ux, uy)) = smooth_way(f, cx, cy).filter(|&(ux, uy)| bends(ux, uy)) {
             let (nx, ny) = (s.x + ux * pace, s.y + uy * pace);
             if !self.off_the_way(s.kind, nx, ny) && !self.off_the_way(s.kind, nx + ux * c, ny + uy * c) {
                 s.look = (s.x + ux * 8.0, s.y + uy * 8.0);
