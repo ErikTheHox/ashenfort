@@ -420,6 +420,12 @@ pub struct Npc {
     pub arrows: u8,
     #[serde(default)]
     pub iron_arrows: u8,
+    /// Loads set aside when something else was taken up (`take_up`,
+    /// `take_load`): each a good, how much, and whether it is still to be
+    /// counted as come in. Put into the stores when the villager's turn
+    /// is over (`Game::step_npcs`): never just gone.
+    #[serde(skip)]
+    pub spill: Vec<(Cargo, u8, bool)>,
 }
 
 impl Npc {
@@ -439,6 +445,7 @@ impl Npc {
             next: 0,
             cargo: Cargo::Food,
             carry: 0,
+            spill: Vec::new(),
             hunger: 0,
             cold: 0,
             fed_day: u32::MAX,
@@ -491,6 +498,32 @@ impl Npc {
     /// Children do not work; they grow up after CHILD_DAYS.
     pub fn adult(&self, day: u32) -> bool {
         day as i32 - self.born >= CHILD_DAYS
+    }
+
+    /// Sets aside whatever is in hand (`spill`): it is not theirs to carry
+    /// any more, and goes into the stores.
+    fn set_aside(&mut self) {
+        if self.carry > 0 {
+            self.spill.push((self.cargo, self.carry, self.drop == NONE && !self.home_load));
+            (self.carry, self.drop, self.home_load) = (0, NONE, false);
+        }
+    }
+
+    /// Takes up `more` of a good, on top of what they hold of it. What
+    /// they held of another is set aside, not turned into this one (the
+    /// owner, 2026-11-24: a hunter put to foraging with six of meat in
+    /// hand had six of forage; the count of both was wrong).
+    pub fn take_up(&mut self, cargo: Cargo, more: u8) {
+        if self.cargo != cargo {
+            self.set_aside();
+        }
+        (self.cargo, self.carry) = (cargo, self.carry.saturating_add(more));
+    }
+
+    /// Takes a new load in hand. Whatever they held is set aside.
+    pub fn take_load(&mut self, cargo: Cargo, load: u8) {
+        self.set_aside();
+        (self.cargo, self.carry) = (cargo, load);
     }
 
     /// How much they can carry at once: more with a cart.
@@ -669,6 +702,7 @@ impl Game {
                 self.npcs[staff[k].2].rank = rank;
             }
         }
+        self.carting = self.npcs.iter().filter(|n| n.state == State::Cart).count() as u32;
         let mut npcs = std::mem::take(&mut self.npcs);
         // Who is on the road far from the town (`Now::road`) - looked for in
         // the same pass over everyone that moves the walkers ahead.
@@ -698,7 +732,19 @@ impl Game {
                 i += 1;
                 continue;
             }
-            if self.step_npc(&mut npcs[i], &now) {
+            let alive = self.step_npc(&mut npcs[i], &now);
+            // What they set aside to take up something else goes into the
+            // stores (`Npc::take_up`).
+            if !npcs[i].spill.is_empty() {
+                let hall = self.hall.unwrap_or(NONE);
+                for (cargo, load, fresh) in std::mem::take(&mut npcs[i].spill) {
+                    let put = self.put_whole(hall, cargo, load as u32);
+                    if fresh {
+                        self.tally(cargo, put, 0);
+                    }
+                }
+            }
+            if alive {
                 i += 1;
             } else {
                 let gone = npcs.swap_remove(i);
@@ -974,7 +1020,7 @@ impl Game {
         let Some(t) = self.world.tree(cell) else { return self.rethink(n, phase, day) };
         self.world.set_tree(cell, None);
         let wood = t.wood();
-        (n.cargo, n.carry) = (Cargo::Wood, n.carry.saturating_add(wood));
+        n.take_up(Cargo::Wood, wood);
         if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
             b.count_made(Cargo::Wood, wood as u32);
             b.note_work(t.cx(), t.cy());
@@ -1082,10 +1128,23 @@ impl Game {
 
     /// Frees the villager's bed, job and errand.
     pub(super) fn release(&mut self, n: &Npc) {
-        // A cart left with nobody to pull it is lost - but a horse cart's
-        // horse goes home.
+        // What they carried, and a store's cart they pulled, go into the
+        // stores: nothing made is gone with the one who had it in hand
+        // (the owner, 2026-11-24; till then a hauler let go to be a soldier
+        // took cart and load out of the world). A horse cart's horse goes
+        // home. (A household's own load, a traveller's, are theirs.)
+        let hall = self.hall.unwrap_or(NONE);
+        if n.carry > 0 && !n.home_load && !n.guest {
+            let put = self.put_whole(hall, n.cargo, n.carry as u32);
+            if n.drop == NONE {
+                self.tally(n.cargo, put, 0);
+            }
+        }
         if n.cart > 0 {
             self.carts_out[n.cart as usize - 1] -= 1;
+            if n.mine_cart == NONE {
+                self.put_whole(hall, if n.cart == 2 { Cargo::HorseCarts } else { Cargo::Carts }, 1);
+            }
         }
         if n.cart == 2 {
             self.horses -= 1;
@@ -1473,7 +1532,7 @@ impl Game {
                 m.goods[cargo as usize] -= 1;
                 self.flow[cargo as usize][1] += 1;
                 self.coin += PRICE[cargo as usize];
-                (n.cargo, n.carry) = (cargo, n.carry + 1);
+                n.take_up(cargo, 1);
             }
         }
     }
@@ -1547,8 +1606,8 @@ impl Game {
     }
 
     /// The ticks this miner takes to dig a unit at this mine.
-    fn dig_ticks(&self, b: &Building, n: &Npc) -> u32 {
-        ((MINE_TICKS as f32 / (self.mine_pace(b) * self.pace_of(n))) as u32).max(1)
+    fn dig_ticks(&self, b: &Building, n: &Npc) -> f32 {
+        (MINE_TICKS as f32 / (self.mine_pace(b) * self.pace_of(n))).max(1.0)
     }
 
     /// What a producer's card shows of its work (the band and its ring):
@@ -1567,12 +1626,11 @@ impl Game {
         };
         match b.kind() {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
-                // The batch: the units dug toward it, and the furthest
-                // miner's way into the next.
+                // The batch: the units dug toward it and the work toward
+                // the next - the mine's own, so steady and kept overnight.
                 let c = output_of(b)?;
                 let ticks = (MINE_TICKS as f32 / self.mine_pace(b)) as u32 * MINE_BATCH as u32;
-                let along = furthest(&|n| self.dig_ticks(b, n)).map(|f| ((b.dug as f32 + f) / MINE_BATCH as f32).min(1.0));
-                Some(((c, c, 0, MINE_BATCH, ticks), along))
+                Some(((c, c, 0, MINE_BATCH, ticks), Some(((b.dug as f32 + b.dig) / MINE_BATCH as f32).min(1.0))))
             }
             Kind::CharcoalBurner => {
                 let burn = KILN_DAYS * DAY_TICKS;
@@ -1587,9 +1645,12 @@ impl Game {
     }
 
     /// Can a workshop work: something to work on, and room for what it makes?
+    /// (Room by the count - what is on shelves and on its way to a store
+    /// takes up room there too: by the stores' stock alone a carpenter
+    /// made ten carts for four places, 2026-11-24.)
     fn can_process(&self, b: &Building, recipe: Option<Recipe>) -> bool {
         recipe.is_some_and(|(from, to, need, gives, _)| {
-            b.made() + gives <= SLOTS_FULL && self.stock(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some())
+            b.made() + gives <= SLOTS_FULL && self.count(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some())
         })
     }
 
@@ -1747,23 +1808,23 @@ impl Game {
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
-            Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
+            Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.count(Cargo::Wood) < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
-            Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
+            Kind::Forager => self.clock.season() != WINTER && self.count(Cargo::Food) < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
             // Mows while the horses want more hay than the stores hold (not in winter).
             Kind::HayCutter => self.cutting_hay(),
             // Hunters hunt all year - and stop while the lodge has more meat
             // waiting than the haulers have taken.
-            Kind::Hunter => b.yard[0] < LODGE_YARD && self.stock(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
+            Kind::Hunter => b.yard[0] < LODGE_YARD && self.count(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
             // The river always gives, but not in winter, when it is frozen.
-            Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
+            Kind::Dock => self.clock.season() != WINTER && self.count(Cargo::Fish) < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
             // The smithy forges only as many tools as there are hands to use them.
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
             Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             // A tannery tans every hide there is while there is room for the
             // leather (the owner, 2026-11-20: it stopped at 20 leather before).
-            Kind::Tannery => self.stock(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
+            Kind::Tannery => self.count(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
             // A weaver weaves while people will go without by spring.
             Kind::Weaver => self.clothes < self.undressed as u32 + CLOTHES_KEEP && self.can_process(b, recipe(b.kind())),
             // A clay pit digs while the stores are short of clay; a tile kiln
@@ -1876,6 +1937,8 @@ impl Game {
             let edible = Cargo::EDIBLE.contains(&n.cargo);
             if n.carry > 0 && edible && phase != Phase::Day && n.fed_day != day {
                 n.carry -= 1;
+                // (Come in and eaten, both.)
+                self.tally(n.cargo, 1, 1);
                 n.fed_day = day;
                 n.hunger = 0;
             }
@@ -1915,13 +1978,15 @@ impl Game {
                 let cargo = if self.held_at(n.at, Cargo::Wood) > 0 { Cargo::Wood } else { Cargo::Coal };
                 let load = self.take(n.at, cargo, CARRY_MAX as u32);
                 self.tally(cargo, 0, load);
-                (n.cargo, n.carry, n.home_load) = (cargo, load as u8, true);
+                n.take_load(cargo, load as u8);
+                n.home_load = true;
             } else if phase == Phase::Evening
                 && let Some(room) = self.pantry_room(n, day)
                 && let Some(cargo) = MEALS.into_iter().find(|&c| self.held_at(n.at, c) > 0)
             {
                 let load = self.take(n.at, cargo, room.min(CARRY_MAX as u32));
-                (n.cargo, n.carry, n.home_load) = (cargo, load as u8, true);
+                n.take_load(cargo, load as u8);
+                n.home_load = true;
                 if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
                     home.pantry_due += load;
                 }
@@ -1935,7 +2000,8 @@ impl Game {
                     if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
                         home.pots_until = day as i32 + POTTERY_DAYS;
                     }
-                    (n.cargo, n.carry, n.home_load) = (Cargo::Pottery, 1, true);
+                    n.take_load(Cargo::Pottery, 1);
+                    n.home_load = true;
                 }
             }
         }
@@ -2057,7 +2123,7 @@ impl Game {
             let sack = if at_store { self.take(n.at, from, most) } else { self.take_made(n.at, from, most) };
             self.tally(from, 0, if at_store { sack } else { 0 });
             if sack > 0 {
-                (n.cargo, n.carry) = (from, sack as u8);
+                n.take_load(from, sack as u8);
                 // A supply goes in with the workshop's supplies, as a hauler's load would.
                 if !input_short {
                     n.drop = n.job;
@@ -2724,7 +2790,7 @@ impl Game {
                 Some(k) => b.yard[k] -= load as u8,
                 None => *b.made_mut() -= load as u8,
             }
-            (n.cargo, n.carry) = (cargo, load as u8);
+            n.take_load(cargo, load as u8);
         }
         n.home_load = true;
         if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
@@ -2778,7 +2844,10 @@ impl Game {
             }
         }
         let serves = |b: &Building| match need {
-            Need::Room(c) => b.goods[c as usize] < b.room(c as usize),
+            // (Not one told to give it up - a camp left behind, a store the
+            // player empties, `Building::policy`: a load carried on from a
+            // full store went back into the camp it had come out of.)
+            Need::Room(c) => b.goods[c as usize] < b.room(c as usize) && b.policy[c as usize] != super::building::Flow::Empty,
             Need::Food => Cargo::EDIBLE.iter().any(|&c| b.goods[c as usize] > 0),
             Need::Fuel => b.goods[Cargo::Coal as usize] + b.goods[Cargo::Wood as usize] > 0,
             Need::Clothes => b.goods[Cargo::Clothes as usize] + b.goods[Cargo::Coats as usize] > 0,
@@ -2796,27 +2865,45 @@ impl Game {
         best.0
     }
 
-    /// At a store: hand in what was gathered. What this store cannot hold is lost.
+    /// At a store: hand in what is carried. What this store has no room
+    /// for is carried on to the nearest that has; what none has room for
+    /// is set down here, over its room (`Game::put_over`). Nothing is lost
+    /// (the owner, 2026-11-24: till then what did not fit was gone - 116
+    /// carts in 25 days of one game, a sheaf of arrows carried to a hall
+    /// that keeps none - and the player saw things made and then nowhere).
     fn unload(&mut self, n: &mut Npc) {
-        // A load moved from another store was counted when it first came
-        // in; what does not fit here after all is carried on.
-        if n.drop != NONE {
-            n.carry -= self.put(n.at, n.cargo, n.carry as u32) as u8;
-            n.drop = NONE;
-            return;
-        }
+        // A load moved from another store, or carried on from one that was
+        // full, was counted as come in when it first came.
+        let fresh = n.drop == NONE;
+        n.drop = NONE;
         let mut carry = n.carry as u32;
         // Fish and meat keep in barrels: what the store's barrels have no room
-        // for, a third of it spoils.
-        if matches!(n.cargo, Cargo::Fish | Cargo::Meat) {
+        // for, a third of it spoils - come in and used, both (`Game::spoiled`).
+        if fresh && matches!(n.cargo, Cargo::Fish | Cargo::Meat) {
             let kept = self.held_at(n.at, Cargo::Barrels) * BARREL_KEEPS;
             let held = self.held_at(n.at, Cargo::Fish) + self.held_at(n.at, Cargo::Meat);
             let open = carry.saturating_sub(kept.saturating_sub(held));
-            carry -= (open + 1) / 3;
+            let spoilt = (open + 1) / 3;
+            carry -= spoilt;
+            self.tally(n.cargo, spoilt, spoilt);
+            self.spoiled[0] += spoilt;
         }
-        let taken = self.put(n.at, n.cargo, carry);
-        self.tally(n.cargo, taken, 0);
+        if fresh {
+            self.tally(n.cargo, carry, 0);
+        }
+        let left = carry - self.put(n.at, n.cargo, carry);
         n.carry = 0;
+        if left == 0 {
+            return;
+        }
+        let hall = self.hall.unwrap_or(NONE);
+        let on = self.nearest_store(n, hall, Need::Room(n.cargo));
+        let room = on != n.at && self.buildings.get(on as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.goods[n.cargo as usize] < b.room(n.cargo as usize) && b.policy[n.cargo as usize] != super::building::Flow::Empty);
+        if room {
+            (n.carry, n.drop) = (left as u8, on);
+        } else {
+            self.put_over(n.at, n.cargo, left);
+        }
     }
 
     /// Where one a day without food goes to eat, by day: home (`Some(None)`)
@@ -3183,7 +3270,7 @@ impl Game {
                             }
                         }
                     }
-                    (n.cargo, n.carry) = (cargo, take);
+                    n.take_load(cargo, take);
                 } else if n.dest == n.site && n.drop != NONE {
                     // A load to carry on: with a cart from here, if there is
                     // one - a horse cart only for a logistics hauler (owner,
@@ -3253,8 +3340,10 @@ impl Game {
                     && n.cargo == Cargo::Wood
                     && let Some(Some(b)) = self.buildings.get_mut(n.job as usize).filter(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::CharcoalBurner))
                 {
-                    b.input = (b.input as u32 + n.carry as u32).min(KILN_WOOD) as u8;
-                    n.carry = 0;
+                    // (What the kiln has no room for stays in hand, for a store.)
+                    let stacked = (n.carry as u32).min(KILN_WOOD.saturating_sub(b.input as u32)) as u8;
+                    b.input += stacked;
+                    n.carry -= stacked;
                 }
                 if n.dest == n.job && self.has_work(n.job) && self.farm_hand(n) {
                     self.start_work(n);
@@ -3307,9 +3396,9 @@ impl Game {
                     self.arrived += 1;
                     // The group's wagon is unloaded; its horse and the wagon stay.
                     if std::mem::take(&mut n.wagon) {
-                        let food = self.put_near(n.at, Cargo::Food, WAGON_FOOD);
+                        let food = self.put_whole(n.at, Cargo::Food, WAGON_FOOD);
                         self.tally(Cargo::Food, food, 0);
-                        self.put_near(n.at, Cargo::HorseCarts, 1);
+                        self.put_whole(n.at, Cargo::HorseCarts, 1);
                         self.stable_horse((n.x, n.y));
                     }
                     // A horse led in goes to be kept.
@@ -3449,7 +3538,7 @@ impl Game {
                     self.take_own_cart(n);
                 }
                 let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
-                (n.cargo, n.carry) = (to, (b.made() as u32).min(n.capacity()) as u8);
+                n.take_load(to, (b.made() as u32).min(n.capacity()) as u8);
                 *b.made_mut() -= n.carry;
             }
             return self.rethink(n, phase, day);
@@ -3589,11 +3678,16 @@ impl Game {
         // The miners go round: down the shaft, the ore cart to the yard, the pick.
         self.walk_spots(n, MINE_ROUND);
         n.work += 1;
-        // A unit dug toward the mine's batch; a whole batch comes up into
-        // the yard at once.
-        if n.work.is_multiple_of(every)
-            && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+        // The mine's work toward its next unit, a tick of this miner's at
+        // their pace; a unit dug toward the mine's batch; a whole batch
+        // comes up into the yard at once.
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            b.dig += 1.0 / every;
+        }
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+            && b.dig >= 1.0
         {
+            b.dig -= 1.0;
             b.dug += 1;
             if b.dug >= MINE_BATCH {
                 b.stored += b.dug;
@@ -3629,7 +3723,8 @@ impl Game {
             b.restamp(&mut self.world);
         }
         self.carts_out[cart as usize - 1] += 1;
-        (n.cart, n.mine_cart, n.cargo, n.carry, n.drop) = (cart, n.job, cargo, load, NONE);
+        n.take_load(cargo, load);
+        (n.cart, n.mine_cart, n.drop) = (cart, n.job, NONE);
         true
     }
 
@@ -3939,25 +4034,70 @@ impl Game {
         self.bodies.iter().map(|d| (d.x, d.y)).filter(|&d| !self.brought(d)).min_by(|a, b| (a.0 - x).hypot(a.1 - y).total_cmp(&(b.0 - x).hypot(b.1 - y)))
     }
 
+    /// A way for a cart from `from` to graveyard `g`'s gate, into `out`: by
+    /// the graveyard's own field where that reaches, else by the town
+    /// hall's, which covers the whole map - in to the hall and out again to
+    /// the gate. (A hub's field is a window about the hub: the dead may lie
+    /// well outside every graveyard's.)
+    fn way_to_gate(&self, from: (f32, f32), (g, gate): (u16, (f32, f32)), seed: u32, out: &mut Vec<(f32, f32)>) -> bool {
+        if let Some(Some(f)) = self.fields.get(g as usize)
+            && self.nav.route(f, from, gate, false, seed, CART_STRAY, out)
+        {
+            return true;
+        }
+        self.way_by_hall(from, gate, seed, CART_STRAY, out)
+    }
+
+    /// A way from `from` to `to` by the town hall's field over
+    /// the whole map (`Game::far`): in to the hall's door, and out again.
+    pub(super) fn way_by_hall(&self, from: (f32, f32), to: (f32, f32), seed: u32, stray: f32, out: &mut Vec<(f32, f32)>) -> bool {
+        let hall = self.hall.and_then(|h| self.buildings.get(h as usize)).and_then(|b| b.as_ref()).map(|b| b.door_px());
+        let (Some(far), Some(hall)) = (self.far.as_ref(), hall) else { return false };
+        let mut on = Vec::new();
+        let ok = self.nav.route(far, from, hall, false, seed, stray, out) && self.nav.route(far, to, to, true, seed, stray, &mut on);
+        out.extend(on);
+        ok
+    }
+
     /// A hauler with a cart and nothing to haul sets out for the nearest of
     /// the dead lying out, if there is a graveyard with room to take them
-    /// to: by the way-field of the hub where they stand, else a graveyard's.
+    /// to and a way there from where they lie (`way_to_gate`): by the
+    /// way-field of the hub where the hauler stands, else a graveyard's,
+    /// else the hall's. No more carts go than there are dead lying out:
+    /// the rest have loads to haul. (Until 2026-11-24 every free cart went
+    /// for the same nearest of the dead, and where no graveyard's field
+    /// reached them each lifted them, found no way to a gate, laid them
+    /// down again and left them to the next - 29 carts at a time after two
+    /// of the dead, all day, in the owner's town.)
     fn cart_the_dead(&mut self, n: &mut Npc) -> bool {
         if self.bodies.is_empty() {
             return false;
         }
+        let lying = self.bodies.iter().filter(|d| !self.brought((d.x, d.y))).count();
+        if self.carting as usize >= lying {
+            return false;
+        }
         let (Some(body), Some((g, gate))) = (self.nearest_body((n.x, n.y)), self.graveyard_gate((n.x, n.y))) else { return false };
         let seed = hash2(n.id, self.clock.tick as u32, 11);
+        // (Only the dead who can be brought on from where they lie.)
+        if !self.way_to_gate(body, (g, gate), seed, &mut n.path) {
+            n.path.clear();
+            return false;
+        }
         let here = self.fields.get(n.at as usize).and_then(|f| f.as_ref()).is_some_and(|f| f.reaches(body.0, body.1) && self.nav.route(f, body, body, true, seed, CART_STRAY, &mut n.path));
-        let ok = here || {
-            let Some(Some(f)) = self.fields.get(g as usize) else { return false };
-            let mut there = Vec::new();
-            let ok = self.nav.route(f, (n.x, n.y), gate, false, seed, CART_STRAY, &mut n.path) && self.nav.route(f, body, body, true, seed, CART_STRAY, &mut there);
-            n.path.extend(there);
-            ok
-        };
+        let ok = here
+            || {
+                let mut there = Vec::new();
+                let ok = self.fields.get(g as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (n.x, n.y), gate, false, seed, CART_STRAY, &mut n.path) && self.nav.route(f, body, body, true, seed, CART_STRAY, &mut there));
+                n.path.extend(there);
+                ok
+            }
+            || self.way_by_hall((n.x, n.y), body, seed, CART_STRAY, &mut n.path);
         if ok {
             (n.state, n.at, n.next) = (State::Cart, NONE, 0);
+            self.carting += 1;
+        } else {
+            n.path.clear();
         }
         ok
     }
@@ -4001,9 +4141,8 @@ impl Game {
         }
         if n.corpses > 0 {
             let seed = hash2(n.id, self.clock.tick as u32, 12);
-            if let Some((g, at)) = gate
-                && let Some(Some(f)) = self.fields.get(g as usize)
-                && self.nav.route(f, here, at, false, seed, CART_STRAY, &mut n.path)
+            if let Some(gate) = gate
+                && self.way_to_gate(here, gate, seed, &mut n.path)
             {
                 n.next = 0;
                 return;
@@ -4091,7 +4230,7 @@ impl Game {
             {
                 b.fishing_at = water;
             }
-            n.cargo = Cargo::Fish;
+            n.take_up(Cargo::Fish, 0);
             n.carry = (n.carry + catch).min(CARRY_MAX);
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.count_made(Cargo::Fish, catch as u32);
@@ -4199,8 +4338,10 @@ impl Game {
                     }
                     if Some(crop) == second && crop != main {
                         b.stored = (b.stored + 1).min(SLOTS_FULL);
-                    } else if n.carry == 0 || n.cargo == crop_cargo(crop) {
-                        (n.cargo, n.carry) = (crop_cargo(crop), n.carry + 1);
+                    } else {
+                        // (With something else in hand too: that is set
+                        // aside, the crop not left lying.)
+                        n.take_up(crop_cargo(crop), 1);
                     }
                 }
             }
@@ -4281,8 +4422,7 @@ impl Game {
         let spot = self.felled_spot(n.tx, n.ty);
         let wood = self.fell(n.tx, n.ty);
         if wood > 0 {
-            n.cargo = Cargo::Wood;
-            n.carry = n.carry.saturating_add(wood);
+            n.take_up(Cargo::Wood, wood);
             if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.count_made(Cargo::Wood, wood as u32);
                 b.note_work(spot.0, spot.1);
@@ -4360,7 +4500,7 @@ impl Game {
             n.reaped += 1;
             if n.reaped >= STONE_PIXELS as u32 {
                 n.reaped = 0;
-                (n.cargo, n.carry) = (Cargo::Stone, n.carry + 1);
+                n.take_up(Cargo::Stone, 1);
             }
         }
         match self.stones_near(n.x, n.y) {
@@ -4394,7 +4534,7 @@ impl Game {
             n.reaped += 1;
             if n.reaped >= MOW_PX_PER_HAY {
                 n.reaped = 0;
-                (n.cargo, n.carry) = (Cargo::Hay, n.carry + 1);
+                n.take_up(Cargo::Hay, 1);
                 if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                     b.count_made(Cargo::Hay, 1);
                 }
@@ -4434,8 +4574,7 @@ impl Game {
             self.gather(n.x, n.y)
         };
         if found > 0 {
-            n.cargo = if hunting { Cargo::Meat } else { Cargo::Food };
-            n.carry += found;
+            n.take_up(if hunting { Cargo::Meat } else { Cargo::Food }, found);
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.count_made(n.cargo, found as u32);
                 // (A hunter's spots go on the list as they are picked; a
@@ -4598,7 +4737,7 @@ impl Game {
         self.world.canopy[i] = 0;
         if wood > 0 {
             if self.keeps_stock(site) {
-                let put = self.put_near(site, Cargo::Wood, wood);
+                let put = self.put_whole(site, Cargo::Wood, wood);
                 self.tally(Cargo::Wood, put, 0);
             } else if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
                 b.felled = (b.felled as u32 + wood).min(u8::MAX as u32) as u8;

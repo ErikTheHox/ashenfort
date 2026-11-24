@@ -12,6 +12,7 @@ use final_defense::headless::build_village;
 use final_defense::render::Frame;
 use final_defense::save::{self, Header, Slot};
 use final_defense::settings::{Action, Settings};
+use final_defense::scene::Scene;
 use final_defense::sim::Setup;
 use final_defense::ui::menu::*;
 use final_defense::ui::scroll::Hit as ScrollHit;
@@ -51,7 +52,7 @@ pub fn run(setup: Setup, fixed: bool, selftest: Option<String>) {
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc and
 /// the arrow keys are not: Esc opens the menus, the arrows always move the view.)
-const KEY_NAMES: [(KeyCode, &str); 63] = [
+const KEY_NAMES: [(KeyCode, &str); 64] = [
     (KeyCode::A, "A"), (KeyCode::B, "B"), (KeyCode::C, "C"), (KeyCode::D, "D"), (KeyCode::E, "E"), (KeyCode::F, "F"),
     (KeyCode::G, "G"), (KeyCode::H, "H"), (KeyCode::I, "I"), (KeyCode::J, "J"), (KeyCode::K, "K"), (KeyCode::L, "L"),
     (KeyCode::M, "M"), (KeyCode::N, "N"), (KeyCode::O, "O"), (KeyCode::P, "P"), (KeyCode::Q, "Q"), (KeyCode::R, "R"),
@@ -64,7 +65,8 @@ const KEY_NAMES: [(KeyCode, &str); 63] = [
     (KeyCode::Space, "SPACE"), (KeyCode::Enter, "ENTER"), (KeyCode::Tab, "TAB"), (KeyCode::Period, "PERIOD"),
     (KeyCode::Comma, "COMMA"), (KeyCode::Slash, "SLASH"), (KeyCode::Minus, "MINUS"), (KeyCode::Equal, "EQUAL"),
     (KeyCode::Semicolon, "SEMICOLON"), (KeyCode::Apostrophe, "APOSTROPHE"),
-    (KeyCode::Delete, "DELETE"), (KeyCode::Up, "UP"), (KeyCode::Down, "DOWN"), (KeyCode::Left, "LEFT"), (KeyCode::Right, "RIGHT"),
+    // (The key left of Z on a European keyboard, < and >.)
+    (KeyCode::World2, "LESS"), (KeyCode::Delete, "DELETE"), (KeyCode::Up, "UP"), (KeyCode::Down, "DOWN"), (KeyCode::Left, "LEFT"), (KeyCode::Right, "RIGHT"),
 ];
 
 fn code(name: &str) -> Option<KeyCode> {
@@ -334,6 +336,8 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
     };
     // The new game page's picks, kept from game to game while the window is open.
     let mut picks = SETUP_FIRST;
+    // The title's scene, while the title is up.
+    let mut scene: Option<Scene> = None;
     let mut screen = if selftest.is_some() { new_game(setup) } else { title("") };
     let mut frame = Frame::new(1, 1);
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
@@ -394,16 +398,25 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
         let mut next: Option<Option<Screen>> = None;
         let mut open_menu = false;
         let mut open_over: Option<Page> = None;
-        // (Out of a game - the title, the world being made - the town and its work fall quiet.)
-        // (On the title menu, its tune.)
-        if matches!(screen, Screen::Title { .. }) {
-            audio.title(get_frame_time().min(0.1));
-        } else if !matches!(screen, Screen::Playing { .. }) {
-            audio.hush();
+        // (Out of a game - the world being made - the town and its work fall
+        // quiet; the title has its scene's, below.)
+        if !matches!(screen, Screen::Title { .. }) {
+            scene = None;
+            if !matches!(screen, Screen::Playing { .. }) {
+                audio.hush();
+            }
         }
         match &mut screen {
             Screen::Title { saves, note, page } => {
-                draw_backdrop(&mut frame);
+                // The scene behind the menu (the owner, 2026-11-24): a little
+                // town at dusk, rain and thunder half the time; heard as a
+                // town is, with the tavern's tunes.
+                let s = scene.get_or_insert_with(|| Scene::new(fresh_seed() % 2 == 0));
+                let dt = get_frame_time().min(0.1);
+                s.step(dt);
+                s.draw(&mut frame, dt);
+                audio.hear(&mut s.game.sounds, &s.cam, frame.w, frame.h, 1.0);
+                audio.life(&s.game, &s.renderer.beats, &s.cam, frame.w, frame.h, 1.0, dt, Some("tavern"));
                 ui.clear();
                 let load = |slot: Slot| loading(move || save::read(slot));
                 if let Page::Main = page {
@@ -482,7 +495,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                 }
                 let view = session.view();
                 audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h, view);
-                audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, view, get_frame_time().min(0.1));
+                audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, view, get_frame_time().min(0.1), None);
                 // The sound list: what was started, what goes on, and what it asks to hear.
                 for p in audio.notes.drain(..) {
                     sounds.heard(p, now);

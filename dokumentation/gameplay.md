@@ -21,6 +21,65 @@ site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's
 first). A house's people carry its fuel and food home of an evening; a kitchen garden's food goes into its own house's pantry. The town hall
 and the garrisons use what is in their own store. Tools too are carried to the farms, foresters and mines that use them and wear out there (since 2026-11-23; until then they wore out in the store).
 
+## The count: what is made is counted until its user has it
+
+A corner stone of the game (the owner, 2026-11-24): **the figure the player is shown for a good
+is all of it the town has that nobody has yet taken to use.** A thing made is in that figure
+from the moment it is made, wherever it is, and stays in it until its user has it.
+
+**What is in the count**
+
+| Where | Example |
+|---|---|
+| In the stores | the hall, barns, yards, the armory, garrisons, towers, camps' kitchen tents |
+| Waiting where it was made | swords on the weaponsmith's shelf, bows at the fletcher's, stone in a mine's yard, meat and hides at a lodge, a farm's honey and yarn, logs felled on a site |
+| On its way | in a villager's hands or cart: a hauler's load, a forager's basket, a miner's cart |
+
+**What takes it out of the count: its user, and nothing else**
+
+- a soldier draws a sword, a bow, a shield, armour, a quiver of arrows; a villager a bow of
+  their own;
+- a building site has its wood and stone, a workshop what it works on, a fire its logs;
+- a household carries supper and fuel home; a market's stalls are stocked; someone eats;
+- a hauler takes a cart out; a traveller buys provisions; the trader is sold to;
+- meat and fish spoil where a store has no barrels to keep them (a third of the load):
+  counted as used, and said in the food's table (`N OF MEAT AND FISH SPOILED YESTERDAY`);
+- fire and the dead: what a store held when it burnt down or was smashed is lost with it, and
+  counted as used.
+
+**Nothing leaves the count any other way.** Till 2026-11-24 a good could simply be gone, and
+the player saw it made and then nowhere:
+
+- A load brought to a store with no room for it was lost on arrival (in 25 days of one game:
+  116 carts, 36 sheaves of wooden arrows, flour, barrels, iron ore). Now it is carried on to
+  the nearest store with room, and what no store has room for is **set down over the room**
+  where the carrier stands. The figure turns amber; makers stop, as they do when stores are
+  full.
+- A workshop made by the stores' stock alone: a carpenter made ten carts for four places while
+  the first were still on its shelf. Makers go by the count now.
+- A villager put to other work with a load in hand had the load turned into the new thing (six
+  of meat became six of forage) or dropped. The load goes into the stores.
+- A carrier who died, or was made a soldier, took load and cart out of the world. Both go into
+  the stores.
+- A store pulled down took what it held with it. It goes to the other stores. So does what a
+  war camp left behind still holds when it has rotted away.
+- A kiln took only the wood it had room for; the rest stays in the burner's hands.
+
+**What the player sees.** Every figure of the top bar is the count; its green or red is how the
+count changed yesterday, whoever made or used it. The table under a figure gives AVAILABLE (the
+count) and YESTERDAY (its change), and under the rows, for a good not all in the stores, where it
+is: `HONEY: IN STORES 0, WHERE MADE 7, ON THE WAY 3`, with `+N AT MARKETS` and `+N IN USE`
+beside the count - carts out with the haulers, and arms drawn: the bows, swords, shields and
+armour the soldiers hold, and the villagers' own bows. So a bow made and gone from the count is
+found again in IN USE. The statistics panel and the cards' orders show the count too.
+
+Before a town has an armory or a garrison, arms go to the storage yards, which keep them (the
+hall keeps none). They were never uncounted there; what the player missed were those on the
+smith's shelf, those in a hauler's hands, and those the villagers had taken as their own bows.
+
+The villagers' own reckoning (is there food for the winter, may newcomers come) still goes by
+what is in the stores and on the stalls: what is on a shelf across the map feeds nobody tonight.
+
 ## The land
 
 A new game picks its map (since 2026-11-23): how the mountains stand (*Map layouts* below), its
@@ -358,9 +417,9 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 | Tile kiln | `4 7` | A workshop under red clay tiles; at one side a round brick kiln - a rim of stone, a ring of mortar, the smoke hole and the fire mouth glowing in front - at the other racks of tiles drying (since 2026-11-19) | 2 | 25 and 15 stone | Fires 2 clay into 2 roof tiles, with a unit of wood a batch, while the stores hold fewer tiles than the houses earning tiled roofs still want, and 10 more. Villagers found one with the industry once a house has reached tier 2 |
 | Potter | `4 8` | A workshop under wood shingles with an open plank porch before it, a post at each front corner and the potter's wheel on it, clay on the wheel; behind the workshop its small round kiln, the fire mouth glowing at the back; along one side shelves of pots drying (since 2026-11-21, the owner: unlike the tile kiln, whose kiln and racks stand at its sides; before, the same plan as the tile kiln). The door is at the porch's front edge | 2 | 25 | Throws and fires 2 clay into 2 pottery, with a unit of wood a batch, while the stores hold fewer than the houses of tier 2 or more whose pottery is gone or will be within a season, and 5 more. Villagers found one with the industry once a house has reached tier 2 |
 | Swordsmen's garrison | `8 3` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Raises companies of swordsmen (sword and shield), who are the front line, and houses up to 60. Needs a war stable first (since 2026-11-24, as the bowmen's garrison: the war stable is the only army building at the start). Hired in its panel, as a bowmen's garrison; keeps its soldiers' kit and food |
-| War stable | `8 1` | A long stable roof over the stalls, the riding ground behind it fenced with rails and a hay rack at its back; the horses waiting for riders stand at the rack | - | 50 | Raises companies of raiders (the first troop: bow and sword, shooting from a distance, riding back alone for arrows when out, and drawing the sword only when cornered; on guard they ride out by themselves against the dead anywhere within 500 px of the town (2026-11-19); since 2026-11-19 a raider is raised with the bow, its arrows and a horse, and issued the sword when one is made - the weaponsmith counts their swords as wanted), cavalry or horse archers - up to 60 of whichever, as any garrison (since 2026-11-21; raiders were held to 10 before) - hired in its panel; each rider needs a horse brought to it. With nothing else asked of them the villagers found its weaponsmith, arrowsmith and a horse farm at once, its kit is carried straight to it and its riders are mounted before the mines get horses: the headless `warstable` scenario follows a party of 10 raised from the third day (2026-11-19: from none by the end of summer to ten in most towns). See [military](military.md) |
+| War stable | `8 1` | A long stable roof over the stalls, the riding ground behind it fenced with rails and a hay rack at its back; the horses waiting for riders stand at the rack | - | 50 | Raises companies of raiders (the first troop: bow and sword, shooting from a distance, riding back alone for arrows when out (with no arrows anywhere in the town, one with a sword keeps their place in the line and one without waits at the stable: since 2026-11-24), and drawing the sword only when cornered; on guard they ride out by themselves against the dead anywhere within 500 px of the town (2026-11-19); since 2026-11-19 a raider is raised with the bow, its arrows and a horse, and issued the sword when one is made - the weaponsmith counts their swords as wanted), cavalry or horse archers - up to 60 of whichever, as any garrison (since 2026-11-21; raiders were held to 10 before) - hired in its panel; each rider needs a horse brought to it - led over from the horse farm (which keeps its pair) as soon as riders are to be raised, at every levy (since 2026-11-24; before, only as a day began, so a stable called at ten in the morning had no rider till after midnight). With nothing else asked of them the villagers found its weaponsmith, arrowsmith and a horse farm at once, its kit is carried straight to it and its riders are mounted before the mines get horses: the headless `warstable` scenario follows a party of 10 raised from the third day (2026-11-19: from none by the end of summer to ten in most towns). See [military](military.md) |
 | Chamber of war | `8 9` | A tiled hall within stone walls, a banner over the door, and a round stone tower with a banner on top | - | 30 + 20 stone | Click it for the war panel: the war's figures, the spawn point, and every company - its size, order and whereabouts - to find it, rehire it or disband it. Not needed to hire |
-| Stone wall | `8 4` | A stone wall 16 px across along a smooth curve, casting a shadow: battlements along the face toward the dead (a merlon every other three pixels), a flagstone walkway, masonry on the inside | - | 20 stone a section, no wood | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple: an earthwork with a palisade, 10 wood a section, which the dead climbed at a crawl). Drawn out with markers: with the tool in hand a square round the cursor shows where it would start; press there and drag (or click) to where its first length ends; from then on the next length is drawn on to the cursor, fainter, and each click ends one there, so a wall is drawn out length after length, end to end. Every point it runs through has a square to drag, and each length a marker halfway along to bend it through that point - a joint dragged takes both its lengths along. With the cursor on a length already drawn out, as on one of its markers, no next length is offered and a click ends none there (since 2026-11-23, the owner's): move off the wall to carry it on. Nothing is laid until it is built from its window (since 2026-11-23, the owner's): from the first length on a window above the build bar shows its length and the stone it takes, and in red why it cannot be built, if it cannot; its BUILD (or Enter) builds all of it at once - greyed while any length cannot be built - and DROP (or Esc) drops it. A right click no longer builds it (2026-11-22 to 23 it did; before, one length at a time). The square round the cursor is red where no wall can start - the mountains, water, a building, the map's edge. Taking the wall in hand closes the build list, as every building does - by a key of its own too (since 2026-11-23). The safe side is shown while the wall, a gatehouse, a tower or a ballista is in hand: a white line along the inside of every wall, standing or drawn out, and a white bar at each way in - the foot of each stair up to the walkway and each gatehouse's inner door. The ghost shows the very pixels it will lay (red where something is in the way) and its gatehouses; a note shows only when it cannot be built, and why. Up to 640 px a length, cut into sections about 32 px long, each a building of its own (so one clubbed down leaves its neighbours whole). An end within 12 px of another wall joins it exactly; an end within 24 px of rock or water is carried into it and 6 px further, filling the pocket between, so no gap is left (rock and water wider than a river are never built on). Where a road crosses it a gatehouse goes in by itself. F turns which side faces the dead (by default, the side away from the middle of the village). Going up, each section is a trench with the wall rising along it from one end. Stairs up to the walkway stand on its inside: by each gatehouse put in with it, near each end and none 160 px from the next. Nobody walks through it - the living and the soldiers go by the gatehouses. Soldiers go up by the stairs when their company is moved onto the wall, and hold there out of reach of the dead below (see [military](military.md)). The dead cannot climb it: it stops them as a building does, and their way goes by a gatehouse instead - which they stop at and strike till it burns; where there is none it leads them to the wall, for a giant. A giant clubs a section down to its trench and walks through, and the builders raise the section again before anything else once the dead are gone from it ([military](military.md)). It crosses a river up to 60 px wide, standing in it (since 2026-11-23, the owner's; `WALL_WATER_SPAN`, as far as the longest bridge): wider water is refused with THE WATER IS TOO WIDE, and the sea always. An end near the river it crosses is no longer turned back along the wall into it. Refused over buildings, across a bridge, across wider water or mountains between its ends, if bent tighter than 12 px or shorter than 24 px. Yours to place only |
+| Stone wall | `8 4` | A stone wall 16 px across along a smooth curve, casting a shadow: battlements along the face toward the dead (a merlon every other three pixels), a flagstone walkway, masonry on the inside | - | 20 stone a section, no wood | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple: an earthwork with a palisade, 10 wood a section, which the dead climbed at a crawl). Drawn out with markers: with the tool in hand a square round the cursor shows where it would start; press there and drag (or click) to where its first length ends; from then on the next length is drawn on to the cursor, fainter, and each click ends one there, so a wall is drawn out length after length, end to end. Every point it runs through has a square to drag, and each length a marker halfway along to bend it through that point - a joint dragged takes both its lengths along. With the cursor on a length already drawn out, as on one of its markers, no next length is offered and a click ends none there (since 2026-11-23, the owner's): move off the wall to carry it on. Nothing is laid until it is built from its window (since 2026-11-23, the owner's): from the first length on a window above the build bar shows its length and the stone it takes, and in red why it cannot be built, if it cannot; its BUILD (or Enter) builds all of it at once - greyed while any length cannot be built - and DROP (or Esc) drops it. A right click no longer builds it (2026-11-22 to 23 it did; before, one length at a time). The square round the cursor is red where no wall can start - the mountains, water, a building, the map's edge. Taking the wall in hand closes the build list, as every building does - by a key of its own too (since 2026-11-23). While the wall, a gatehouse, a tower or a ballista is in hand, every wall, standing or drawn out, shows which way it faces: a white dot, 2 x 2 px, before each killing slit of its battlements on the side toward the dead (since 2026-11-24, the owner's; until then a white line along the safe side); and a white bar at each way in - the foot of each stair up to the walkway and each gatehouse's inner door. The ghost shows the very pixels it will lay (red where something is in the way) and its gatehouses; a note shows only when it cannot be built, and why. Up to 640 px a length, cut into sections about 32 px long, each a building of its own (so one clubbed down leaves its neighbours whole). An end within 12 px of another wall joins it exactly; an end within 24 px of rock or water is carried into it and 6 px further, filling the pocket between, so no gap is left (rock and water wider than a river are never built on). Where a road crosses it a gatehouse goes in by itself. F turns which side faces the dead (by default, the side away from the middle of the village). Going up, each section is a trench with the wall rising along it from one end. Stairs up to the walkway stand on its inside: by each gatehouse put in with it, near each end and none 160 px from the next. Nobody walks through it - the living and the soldiers go by the gatehouses. Soldiers go up by the stairs when their company is moved onto the wall, and hold there out of reach of the dead below (see [military](military.md)). The dead cannot climb it: it stops them as a building does, and their way goes by a gatehouse instead - which they stop at and strike till it burns; where there is none it leads them to the wall, for a giant. A giant clubs a section down to its trench and walks through, and the builders raise the section again before anything else once the dead are gone from it ([military](military.md)). It crosses a river up to 60 px wide, standing in it (since 2026-11-23, the owner's; `WALL_WATER_SPAN`, as far as the longest bridge): wider water is refused with THE WATER IS TOO WIDE, and the sea always. An end near the river it crosses is no longer turned back along the wall into it. Refused over buildings, across a bridge, across wider water or mountains between its ends, if bent tighter than 12 px or shorter than 24 px. Yours to place only |
 | Moat | `8 5` | Water between muddy banks, 10 px across, along a line before the wall | - | 0 | Click a wall to dig it along the whole of it, outside, 2 px out from its face, a gap left before each gatehouse; or draw it as a wall is drawn (its ends carried into rock or water the same way, a gap left where a road crosses). The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it. Yours to place only. See [military](military.md) |
 | Gatehouse | `8 6` | A passage of trodden earth through the wall between two heavy posts, its leaves swung back at both faces, a timber tower either side standing proud of both faces; the way worn in on both sides | - | 15 | Put in by itself wherever a road crosses a wall as it is laid (crossings within 48 px are one); or cut into a wall by hand where it is clicked (not within 16 px of its ends, nor on another). 24 px along the wall. The living pass through from either side; the dead stop at it and strike it till it burns; a giant clubs it down, and it is raised again as a broken wall section is. Yours to place only |
 | Tower | `8 7` | A wooden platform 22 px square within a parapet of stakes, the ladder's hatch in the middle, standing well proud of a wall on every side; a square bastion of logs at each corner and a box at the middle of each edge but the door's, further out still | - | 60 | Manned by its own crew of 4 bowmen if you staff it (its panel: `STAFF TOWER`, `DISBAND`); else by the bowmen of a company posted within 60 px; else by the town guards on duty. 4 bows on top, shooting half as far again. Villagers running from crows make for a shelter within its reach. Pointed at, or with its card open, every tower's reach is ringed. Keeps 1200 arrows (5 times what its archers carry) and 4 bows, and gathers them. Set down by a wall it goes onto it, its door inside, the walkway running through it - onto a wall still to be built too (since 2026-11-22: until then SOMETHING IS IN THE WAY). While it is placed its range shows as a ring (since 2026-11-23; a ballista's too). Yours to place only |
@@ -604,7 +663,7 @@ town with no barn yet had nowhere to put them). People carry
 what they gather to the nearest store with room for it, eat at the nearest store that has food
 (a store with none is no supper: they walk on to one that has - or, with every store empty, to
 a market with food on its stalls however far, since 2026-11-24 - and go hungry only when there
-is none in any store, on any stall or in their own pantry), and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
+is none in any store, on any stall or in their own pantry), and fetch fuel and workshop sacks where there are some. What a full store cannot take is carried on to another, or set down over its room: nothing is lost (since 2026-11-24, "The count").
 Fires, building sites and the like use only what has been carried to them (see "Nothing
 teleports"). Pointing at a store shows its card (see "Building cards").
 
@@ -785,7 +844,7 @@ looks for other work.
 
 Barrels: the first settlers bring ten. Each of the first twenty in a store gives it room for ten
 more food, meat, fish and ale. Each also keeps twenty of fish and meat: of a catch or a load of
-meat handed in at a store whose barrels are already full, a third spoils. A brewery fills one with
+meat handed in at a store whose barrels are already full, a third spoils (counted as used, and shown in the food's table: since 2026-11-24). A brewery fills one with
 every batch, so the barrels go out of the stores with the ale.
 
 ### The build area and its zones (since 2026-11-23, the owner's)
@@ -847,8 +906,8 @@ with the horse hitched. Once 10 of its stone, coal or ore wait, its first miner 
 drives it to the nearest store with room (the yard by the mine, as a rule), and brings it
 back, the horse to the pen. Haulers leave a mine with its own cart alone while its yard has room;
 a full one they fetch from too (since 2026-11-24: with the cart out it once stood full). A horse farm breeds the
-mine's third horse along with its pair; if the driver dies on the road, the cart is lost and the
-mine is sent another horse.
+mine's third horse along with its pair; if the driver dies on the road, the mine's cart is lost and the
+mine is sent another horse (a store's cart, and any load, goes back into the stores: "The count").
 
 **Timber wagons** (since 2026-11-18): a forester's hut keeps a horse cart of its own too, and
 a horse to draw it, sent from a horse farm as a mine's is and fed on hay brought to the hut. While
@@ -1080,7 +1139,10 @@ as the batch at hand has gone (`art::ring`, a piece any card or panel can use). 
 the mines (24S > STONE 1, a miner's unit at the mine's own pace) and the charcoal kiln (WOOD 50 >
 4 DAYS > COAL 25, its burn) have the band and ring too; the time is the place's own (a windmill's
 by the wind, a mine's by its deposit) and the ring the furthest worker's, at their own pace, so it
-comes round just as a unit is made (`Game::batch`). Those who gather out in the open - foresters,
+comes round just as a unit is made (`Game::batch`). A mine's ring is the mine's own (since
+2026-11-24, the owner's: with several miners it jumped and lost its place): each miner at work adds
+to it at their pace, so it fills steadily, holds its place overnight, and comes round to empty at
+the very tick its batch comes up into the yard. Those who gather out in the open - foresters,
 foragers, hunters, fishers, hay cutters, farms and the sheep and pig farms - have none: there is no
 batch to show. A store's card,
 pinned, is one page under headings (since 2026-11-21; two tabs before): STORAGE - its capacity as
@@ -1159,7 +1221,8 @@ clear of an animal farm's whole ground (the farm, its pen and the lane).
 
 ## Removing a building
 
-A building removed leaves trodden earth where it stood. A site removed before anyone worked on it
+A building removed leaves trodden earth where it stood. What a store held goes to the other
+stores, over their room if need be (since 2026-11-24, "The count"; before, it went with the store). A site removed before anyone worked on it
 (nothing built, no tree felled) leaves the ground as it was, with no footprint (since 2026-11-20).
 
 ## Farm pens
@@ -1289,6 +1352,10 @@ else in the village minds the weather: it is for the eye.
   logistics center's - goes out for the nearest of the dead not yet at a graveyard, lifts on any
   others lying within 60 px while the cart has room (three on a hand cart, six on a horse cart),
   and lays them down outside the gate of the nearest graveyard with room, for its gravedigger.
+  No more carts go than there are dead lying out, and however far from a graveyard they lie
+  they are brought in - by way of the town hall, where no graveyard's own roads reach (since
+  2026-11-24: before, every free cart went for the same nearest of the dead, and those lying
+  beyond a graveyard's reach were lifted, laid down again and left to the next cart, for good).
 - **Graves** are mounds of earth with a wooden cross at the head, in rows across the fenced
   ground, all lying head to the back. A grave grows over in a season. In its last season, two
   years after it was dug, its cross is gone and the mound sinks to a strip; then the grave is
@@ -1656,7 +1723,7 @@ we should hide behind its own menu like food"): all the food as one figure; the 
 and the other goods (a barrel), each a group shown by its icon and the total of its goods (since
 2026-11-22, the owner: "add a total sum to the side of them so they look like the other fields"),
 green or red by yesterday's change like the others, amber when one of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
-figure or a group shows a table: each good, how much is AVAILABLE, how that changed YESTERDAY
+figure or a group shows a table: each good, how much is AVAILABLE (the count: in the stores, where it was made, on its way - "The count"), how that changed YESTERDAY
 - green up, red down - and its PRODUCTION and CONSUMPTION: what came into the stores and what was
 used a day, on average over the last four days (`FLOW_DAYS`), each with a small arrow when the
 latest two days were above or below the two before (since 2026-11-21, the owner's; green when

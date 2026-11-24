@@ -985,7 +985,7 @@ impl Session {
             }
             let most = if kind == Kind::CharcoalBurner { crate::config::KILN_COAL } else { made_room };
             // (Only a workshop waits for room in the stores: `can_process`.)
-            let town_full = g.recipe_of(i).is_some() && g.stock(to) >= g.capacity(to);
+            let town_full = g.recipe_of(i).is_some() && g.count(to) >= g.capacity(to);
             shown.extend(ins.iter().map(|s| s.cargo).chain([to]));
             let secs = (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC;
             rows.push(Row::Recipe { from: ins, to: Some(stock(to, gives as u32, b.made() as u32, most)), work: Work::Batch { secs, town_full }, progress });
@@ -1131,7 +1131,7 @@ impl Session {
             out.push(Row::Heading("ORDER".to_string()));
             for (k, &c) in orderable.iter().enumerate() {
                 let typing = self.typing.as_ref().filter(|t| (t.0, t.1) == (ORDER_TYPING, k as u8)).map(|t| t.2.clone());
-                out.push(Row::Order { cargo: c, have: g.stock(c), ordered: b.orders[k], off: b.off & (1 << c as u64) != 0, typing });
+                out.push(Row::Order { cargo: c, have: g.count(c), ordered: b.orders[k], off: b.off & (1 << c as u64) != 0, typing });
             }
         }
         let (mut makes, needs): (Vec<Cell>, Vec<Cell>) = cells.into_iter().partition(|c| made.contains(&c.cargo) || c.off.is_some());

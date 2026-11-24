@@ -67,6 +67,8 @@ door_3|0.8|0|a wooden hut door closing gently, a short muffled thump
 door_4|0.8|0|a rustic wooden door shutting with a latch falling into place, short and soft
 # 2026-11-24 (the owner's choice): an inn heard from outside of an evening, winter's wind, pigs and horses, a company on the march:
 amb_tavern|20|1|a busy medieval tavern heard from outside at night through a closed door and thick walls, muffled laughter and indistinct cheerful voices, wooden mugs knocking on tables, no music, no clear words
+# amb_campfire.ogg is for now a stand-in, amb_fire with its roar filtered out (2026-11-24): make it with `python3 tools/elevenlabs.py batch amb_campfire`.
+amb_campfire|20|1|a small campfire outdoors at night heard from a few steps away, gentle crackling and popping of burning logs, a soft hiss, now and then a log settling, no roar, no wind, no voices, no music
 amb_wind_winter|20|1|a cold winter wind blowing steadily across open snow-covered fields, low soft howling gusts rising and falling, bleak and empty, no birds, no music
 pig_1|2|0|a farm pig grunting twice in a muddy pen, low and short, outdoors
 pig_2|2|0|a pig snuffling and giving one short squeal in a farmyard sty

@@ -256,14 +256,19 @@ pub fn raster(samples: &[Sample], width: f32) -> Vec<Px> {
         .collect()
 }
 
+/// The battlements along a stone wall's outer face: every BATTLEMENT pixels
+/// along, a merlon MERLON pixels long, then a killing slit to the next.
+pub const BATTLEMENT: i32 = 6;
+pub const MERLON: i32 = 3;
+
 /// What a band pixel of a stone wall is made of, `o` across from the middle
-/// toward the dead: battlements along the outer face - a merlon, lit, every
-/// other three pixels along - flagstones on the walkway, a joint every four
-/// along and down the middle, and masonry on the inner face.
+/// toward the dead: battlements along the outer face - a merlon, lit, then a
+/// killing slit (`BATTLEMENT`, `MERLON`) - flagstones on the walkway, a joint
+/// every four along and down the middle, and masonry on the inner face.
 fn stone_material(s: f32, o: f32, half: f32) -> u8 {
     let along = s.floor() as i32;
     if o > half - 3.0 {
-        if along.rem_euclid(6) < 3 { M_MASONRY + 1 } else { M_MASONRY }
+        if along.rem_euclid(BATTLEMENT) < MERLON { M_MASONRY + 1 } else { M_MASONRY }
     } else if o < -(half - 2.0) {
         M_MASONRY
     } else if along.rem_euclid(4) == 0 || (o - (-1.5)).abs() < 0.5 {

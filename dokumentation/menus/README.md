@@ -4,6 +4,7 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 
 | File | What it shows |
 |---|---|
+| `title_scene.png`, `title_scene_rain.png` | The title menu over its scene (`--scenario title`, 2026-11-24): the little town at dusk as it opens - its people by the tavern, lit by the road, its fire pit, the dock out over the lake, houses at the right, a horse cart on the road - dry, and in a thunderstorm. |
 | `title.png` | The title menu at start-up with a save and an autosave there, the mouse on CONTINUE. SETTINGS and KEY BINDINGS are greyed until the Esc menu is in. |
 | `load.png` | The list LOAD opens: the save, with its day and people; the autosave, from before saves carried over (2026-11-24), greyed: TOO OLD TO LOAD. |
 | `new_game.png` | The new game page as it opens (2026-11-23): the map, its size and the dead, each a row of three with the one picked rimmed in gold - a valley, normal, easy - what is picked in four lines, and START (the mouse on it) and BACK. |

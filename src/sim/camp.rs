@@ -572,7 +572,9 @@ impl Game {
                     self.go_to(s, door);
                     return true;
                 }
-                self.put(pile, Cargo::Wood, s.wood as u32);
+                // (All of it: what the pile has no room for lies beside it.)
+                let put = self.put(pile, Cargo::Wood, s.wood as u32);
+                self.put_over(pile, Cargo::Wood, s.wood as u32 - put);
                 (s.wood, s.work) = (0, None);
                 true
             }
@@ -587,7 +589,7 @@ impl Game {
     /// pile (and out by day); a camp whose company is gone left behind; a
     /// camp left behind loses its tents and fires at once, its kitchen tent
     /// and wood pile are emptied by the haulers and taken down when empty
-    /// (or after CAMP_LEFT_DAYS, what is left in them lost),
+    /// (or once it has rotted, what is left in them set down in the stores),
     /// and once nothing of it stands it is forgotten.
     pub(super) fn keep_camps(&mut self) {
         let night = self.night();
@@ -603,20 +605,21 @@ impl Game {
                 k.rot = (k.rot + 100.0 / (CAMP_ROT_DAYS * DAY_TICKS) as f32).min(1.0);
                 // Kept for a company to move into for CAMP_ROT_DAYS, what is
                 // in it with it (the owner, 2026-11-23) - but carried off to
-                // another camp while one is pitched, and to the stores once
-                // it has rotted; then taken down when empty (what no store
-                // has room for lost CAMP_LEFT_DAYS on).
+                // another camp while one is pitched; and once it has rotted
+                // it is taken down, what it still holds set down in the
+                // stores (`pull_down`: nothing it held is gone - till
+                // 2026-11-24 what no store had room for was lost
+                // CAMP_LEFT_DAYS on).
                 let left = self.war_camps[ci].left;
                 let rotted = self.clock.day() >= left.saturating_add(CAMP_ROT_DAYS);
                 let other = self.war_camps.iter().any(|k| k.company != NO_COMPANY && k.built(Kind::FieldCamp).next().is_some());
                 let moving = rotted || other;
-                let late = self.clock.day() >= left.saturating_add(CAMP_ROT_DAYS + CAMP_LEFT_DAYS);
                 let flow = if moving { Flow::Empty } else { Flow::Keep };
                 for p in 0..self.war_camps[ci].pieces.len() {
                     let pc = self.war_camps[ci].pieces[p];
                     let Some(b) = pc.built else { continue };
                     let empty = self.buildings[b as usize].as_ref().is_none_or(|b| b.goods.iter().all(|&g| g == 0));
-                    if matches!(pc.pose.kind, Kind::Tent | Kind::CampFire) || (empty && moving) || late {
+                    if matches!(pc.pose.kind, Kind::Tent | Kind::CampFire) || (empty && moving) || rotted {
                         let _ = self.bulldoze(pc.pose.x, pc.pose.y);
                         self.war_camps[ci].pieces[p].built = None;
                     } else if let Some(b) = self.buildings[b as usize].as_mut().filter(|b| b.policy[0] != flow) {

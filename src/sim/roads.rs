@@ -220,7 +220,8 @@ impl Game {
         }
         self.tally(Cargo::Stone, 0, load);
         self.paved_today += load;
-        (n.cargo, n.carry, n.reaped) = (Cargo::Stone, load as u8, 0);
+        n.take_load(Cargo::Stone, load as u8);
+        n.reaped = 0;
         n.state = State::ToPave;
         n.reason = super::explain::Reason::Pave;
         true

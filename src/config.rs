@@ -917,6 +917,9 @@ pub const ARMOUR_AFTER_WEAPONS: u32 = 10;
 /// carries up to ARROWS_CARRIED arrows.
 pub const GARRISON_SIZE: u32 = 60;
 pub const ARROWS_CARRIED: u32 = 60;
+/// A raider with an empty quiver looks for a store with arrows every
+/// QUIVER_LOOK ticks, each on a tick of their own.
+pub const QUIVER_LOOK: u64 = 20;
 /// The arrowsmiths keep this many quivers' worth in store for every bowman
 /// (`Game::arm_wants`). (One: in a long game, with a raid every two days,
 /// the town ran out and a third of its bowmen stood with empty quivers;
@@ -1013,8 +1016,10 @@ pub const CAMP_TOWER_DAY: u32 = 4;
 pub const CAMP_CLUTTER_A_DAY: u32 = 2;
 pub const CAMP_CLUTTER_MOST: u32 = 12;
 pub const CAMP_ROT_DAYS: u32 = 6;
-/// A camp left behind: its kitchen tent and wood pile are emptied by the
-/// haulers, and taken down when empty or after CAMP_LEFT_DAYS.
+/// (Till 2026-11-24 a camp left behind was taken down this long after it
+/// had rotted, what no store had room for lost. It is taken down as it
+/// rots now, what it holds set down in the stores: nothing is lost. Kept
+/// for the tests that wait it out.)
 pub const CAMP_LEFT_DAYS: u32 = 2;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
 /// them. Gold buys from the trader and pays mercenaries.
@@ -1079,6 +1084,9 @@ pub const SOLDIER_SEARCH_CELLS: usize = 20_000;
 /// over at most this many cells (`dead::by_a_way_round`).
 pub const DEAD_SEARCH_CELLS: usize = 8_000;
 pub const SOLDIER_REPLAN: f32 = 16.0;
+/// After a search that found a soldier no way, none is made for them for
+/// SOLDIER_LOST ticks.
+pub const SOLDIER_LOST: u64 = 200;
 /// The front line closes with the dead to FRONT_HOLD of them (a swordsman's
 /// strokes are under *Arms*). A bowman looses an arrow at the dead within BOW_RANGE every
 /// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where

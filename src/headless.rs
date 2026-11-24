@@ -94,6 +94,7 @@ pub fn run(args: &Args) {
     match args.scenario.as_str() {
         "inspect" => return inspect(args),
         "frames" => return frames(args),
+        "title" => return title_scene(args),
         _ => {}
     }
     let t0 = Instant::now();
@@ -2546,6 +2547,35 @@ fn aim(session: &mut Session, x: f32, y: f32) -> (Input, (f32, f32)) {
 
 /// What the player sees: the HUD, a farm's aura, a note on a house. Drives the
 /// same `Session` the window does, with a made-up mouse.
+/// The title screen's scene (`scene::Scene`, 2026-11-24): dry and rainy,
+/// in the window's frame at 1920 x 1080 and 1280 x 720, a few seconds in and
+/// a minute in, the title menu over it.
+fn title_scene(args: &Args) {
+    use crate::ui::menu::{title_menu, CONTINUE};
+    for rain in [false, true] {
+        let mut scene = crate::scene::Scene::new(rain);
+        let mut shown = 0.0;
+        for (secs, name) in [(5.0, "start"), (60.0, "minute")] {
+            while shown < secs {
+                scene.step(1.0 / 30.0);
+                shown += 1.0 / 30.0;
+            }
+            for (w, h) in [(480, 270), (320, 180)] {
+                let (mut frame, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+                scene.draw(&mut frame, 1.0 / 30.0);
+                ui.clear();
+                title_menu(&[None, None], "").draw(&mut ui, Some(CONTINUE));
+                let file = format!("title_{}_{name}_{w}.png", if rain { "rain" } else { "dry" });
+                save_png(&under(&frame, &ui), &Path::new(&args.out).join(file), 1);
+            }
+            let g = &scene.game;
+            let inn = g.buildings.iter().flatten().find(|b| b.kind() == Kind::Tavern).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
+            let near = g.npcs.iter().filter(|n| n.visible() && (n.x - inn.0).hypot(n.y - inn.1) < 60.0).count();
+            println!("{} {name}: day {} {:.3}, rain {:.2} storm {}, villagers {}, by the tavern {near}", if rain { "rain" } else { "dry" }, g.clock.day(), g.clock.day_frac(), g.clock.weather().rain, g.clock.weather().storm, g.villagers());
+        }
+    }
+}
+
 /// Every kind with places to work at (`Kind::jobs`).
 const WORKPLACES: [Kind; 32] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
@@ -2839,17 +2869,22 @@ fn ui_shots(game: Game, args: &Args) {
         session.held = session.game.hall;
         snap(&mut session, Input { mx: 60, my: 250, ..Default::default() }, "card_held");
         session.held = None;
-        // In the window as it opens (1280 x 720, 320 x 180 UI pixels) the
-        // card is taller than the room: a band of it, two notches of the
-        // wheel down, its scrollbar's thumb pointed at.
+        // In the window as it opens (1280 x 720, 320 x 180 UI pixels), if
+        // the card is taller than the room: a band of it, two notches of the
+        // wheel down, its scrollbar's thumb pointed at. (Since the icon cards,
+        // 2026-11-24, a store's fits.)
         let (mut small, mut small_ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
-        let bar = session.card_scrollbar(320, 180).expect("taller than the room");
-        for wheel in [-1, -1] {
-            session.frame(&Input { mx: bar.x - 40, my: bar.y + 20, wheel, ..Default::default() }, 0.0, &mut small, &mut small_ui);
+        match session.card_scrollbar(320, 180) {
+            Some(bar) => {
+                for wheel in [-1, -1] {
+                    session.frame(&Input { mx: bar.x - 40, my: bar.y + 20, wheel, ..Default::default() }, 0.0, &mut small, &mut small_ui);
+                }
+                let (tx, ty, ..) = session.card_scrollbar(320, 180).unwrap().thumb();
+                session.frame(&Input { mx: tx + 2, my: ty + 2, ..Default::default() }, 0.0, &mut small, &mut small_ui);
+                save_png(&under(&small, &small_ui), &Path::new(&args.out).join("ui_card_store_window.png"), 1);
+            }
+            None => println!("  the store's card fits 320 x 180: no ui_card_store_window"),
         }
-        let (tx, ty, ..) = session.card_scrollbar(320, 180).unwrap().thumb();
-        session.frame(&Input { mx: tx + 2, my: ty + 2, ..Default::default() }, 0.0, &mut small, &mut small_ui);
-        save_png(&under(&small, &small_ui), &Path::new(&args.out).join("ui_card_store_window.png"), 1);
     }
     // A logistics center's card: its haulers and upgrade, the hauling the
     // town wants, its storage and what it gathers.

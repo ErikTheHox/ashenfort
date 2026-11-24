@@ -141,7 +141,7 @@ pub enum Key {
     People,
     /// Turns the house tool's snapping into rows on or off.
     Snap,
-    /// C: flips the building in hand side to side - or, if it looks
+    /// F: flips the building in hand side to side - or, if it looks
     /// the same flipped, turns it a quarter, one way or the other.
     Flip,
     /// The war map on or off.
@@ -150,10 +150,12 @@ pub enum Key {
     Confirm,
     /// The debug view on or off: ranges of buildings and companies on guard.
     Debug,
-    /// A build menu tab opened from the keyboard (1 to 8, as the tabs
-    /// stand); with a list open a digit picks from it instead.
+    /// A build menu tab opened from the keyboard (< Z X C V B N M, as the
+    /// tabs stand); with a list open a digit picks from it.
+    /// (`Speed(i)`: 1 to 4 while no list is open.)
     Category(usize),
-    /// F: the game a speed faster, after the fastest the slowest again.
+    /// The game a speed faster, after the fastest the slowest again (no key
+    /// of its own since 2026-11-24: the speeds are 1 to 4).
     NextSpeed,
 }
 
@@ -697,17 +699,17 @@ const HELP: [&str; 18] = [
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
-    "1-8, THEN 1-9 0              A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
-    "X                            REMOVE A BUILDING OR SITE",
+    "< Z X C V B N M, THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
+    "DEL / G                      REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
-    "C                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
+    "F                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
     "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
     "T                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
-    "SPACE  PAUSE                 F  SPEED X1 X2 X4 X8, THEN X1 AGAIN",
+    "SPACE  PAUSE                 1-4  SPEED X1 X2 X4 X8 (NO BUILD LIST OPEN)",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
     "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
 ];
@@ -719,6 +721,41 @@ const WARN: [u8; 3] = art::pal::WARNING;
 const GOOD: [u8; 3] = art::pal::SUCCESS;
 /// A figure that fell yesterday (a gain is GOOD).
 const LOSS: [u8; 3] = art::pal::DANGER;
+
+/// Where a good in the count is, for the goods table, when not all of it
+/// is in the stores: "IN STORES 12, WHERE MADE 5, ON THE WAY 3" - and
+/// what is beside the count: on the markets' stalls, and in use (carts
+/// out with the haulers, arms with the soldiers and villagers who drew
+/// them: `Game::in_use`).
+fn where_it_is(g: &Game, c: Cargo) -> String {
+    let [stores, waiting, carried] = g.count_parts(c).map(|n| c.shown(n));
+    let mut parts = Vec::new();
+    if waiting + carried > 0 {
+        parts.push(format!("IN STORES {stores}"));
+        if waiting > 0 {
+            parts.push(format!("WHERE MADE {waiting}"));
+        }
+        if carried > 0 {
+            parts.push(format!("ON THE WAY {carried}"));
+        }
+    }
+    let mut line = parts.join(", ");
+    let mut also = |text: String| {
+        if !line.is_empty() {
+            line.push_str(" ");
+        }
+        line.push_str(&text);
+    };
+    let stalls = c.shown(g.at_markets(c));
+    if stalls > 0 {
+        also(format!("+{stalls} AT MARKETS"));
+    }
+    let out = g.in_use(c);
+    if out > 0 {
+        also(format!("+{out} IN USE"));
+    }
+    line
+}
 
 /// The top bar's arrows (`Game::arrow_count`): every arrow the town has,
 /// and how many full quivers that is for each bowman - red under one,
@@ -1452,13 +1489,16 @@ impl Session {
             }
             keys.clear();
         }
-        // The build menu by digits (the owner, 2026-11-23): with a list open
-        // - a tab's, or the town hall's alone before there is one - a digit
-        // picks from it, 1 the top, 0 the tenth; else it opens a tab.
+        // The build menu's lists by digits (the owner, 2026-11-23): with a
+        // list open - a tab's, or the town hall's alone before there is one -
+        // a digit picks from it, 1 the top, 0 the tenth; with none, 1 to 4
+        // are the speeds (the tabs are the bottom row of letters since
+        // 2026-11-24).
         let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { self.menu.map(|c| MENU[c].1) };
         // (Not the digits of a figure being typed.)
         if let (false, Some(list), Some(&d)) = (typed_figure, list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
-            keys.retain(|k| !matches!(k, Key::Category(_)));
+            // (A digit picks from the list, not a speed.)
+            keys.retain(|k| !matches!(k, Key::Speed(_)));
             if let Some(&tool) = list.get((d as usize - '0' as usize + 9) % 10) {
                 let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
                 self.pick(tool);
@@ -1514,7 +1554,7 @@ impl Session {
                     self.picked = None;
                 }
                 Key::Category(_) => {}
-                // C flips the building in hand front to back, across the
+                // F flips the building in hand front to back, across the
                 // line along its front: mirrored side to side and given a
                 // half turn, so its door is on the other side. (For a wall
                 // or moat it flips which side faces the dead.)
@@ -2262,10 +2302,10 @@ impl Session {
             }
             if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista)) {
                 self.draw_dead_route(target);
-                // The walls standing: their safe side and ways in.
+                // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
                     let gates = l.gates.iter().filter_map(|&g| self.game.buildings.get(g as usize)?.as_ref().map(|b| b.pose));
-                    self.draw_safe_side(target, &l.samples, &self.game.standing(l), l.outside, &l.stairs, gates);
+                    self.draw_wall_sides(target, &l.samples, &self.game.standing(l), l.outside, &l.stairs, gates);
                 }
             }
             for (pose, problem) in ghost.iter().skip(1) {
@@ -2289,7 +2329,7 @@ impl Session {
                     self.draw_ghost(pose, ok, target);
                 }
                 if plan.kind.wall_line() {
-                    self.draw_safe_side(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
+                    self.draw_wall_sides(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
                 }
             }
             // Why it cannot be built, if it cannot (no tooltip otherwise):
@@ -2343,7 +2383,10 @@ impl Session {
                 if pose.kind.quarries().is_some() {
                     self.draw_nodes(pose.kind, target);
                 }
-                self.draw_reaches(pose.kind, (pose.x, pose.y), target);
+                // (Its own reach in gold; the others' are drawn while it is in hand.)
+                if let Some(r) = self.reach(pose.kind, (pose.x, pose.y), None) {
+                    self.draw_ring(target, (pose.x, pose.y), r, art::pal::TRIM_LIGHT);
+                }
                 self.draw_ghost(pose, problem.is_none(), target);
                 // A hunter's lodge or forager's hut: how good the spot is
                 // (the owner, 2026-11-21).
@@ -2404,10 +2447,13 @@ impl Session {
                 Tool::Build(kind) => Some(kind),
                 _ => None,
             };
-            if let Some(kind) = pointed.or(placing) {
+            // And their reach, wherever the cursor is (the owner, 2026-11-24).
+            let kin = pointed.or(placing);
+            if let Some(kind) = kin {
                 for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.line.is_none()) {
                     self.draw_ghost(&b.pose, true, target);
                 }
+                self.draw_kin(kind, None, target);
             }
             // Sites still under the trees: outlined over the canopy, so one
             // marked in the forest shows until it is cleared.
@@ -2463,8 +2509,9 @@ impl Session {
             let plans = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner));
             let placing = ghost.first().filter(|(pose, _)| matches!(pose.kind, Kind::TownHall | Kind::TownPlanner)).map(|(pose, _)| (pose.x, pose.y));
             let planning = hovered.filter(plans).or(self.pinned.filter(plans)).or(self.held.filter(plans));
-            if placing.is_some() || planning.is_some() {
-                self.draw_zones(target, placing, planning);
+            let planner_in_hand = kin.is_some_and(|k| matches!(k, Kind::TownHall | Kind::TownPlanner));
+            if placing.is_some() || planning.is_some() || planner_in_hand {
+                self.draw_zones(target, placing, planning, planner_in_hand);
             }
             if self.debug {
                 self.draw_ranges(target, hovered);
@@ -2934,7 +2981,7 @@ impl Session {
         if b.kind().is_store() {
             let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
             let here: Vec<String> = main.iter().filter(|&&c| b.room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.room(c as usize), c.name())).collect();
-            let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
+            let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.count(c), c.name())).collect();
             let named = |flow: Flow| Cargo::ALL.iter().filter(|&&c| b.flow[c as usize] == flow).map(|c| c.name()).collect::<Vec<_>>().join(", ");
             let (pulls, empties) = (named(Flow::Pull), named(Flow::Empty));
             let mut lines = vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
@@ -2975,21 +3022,35 @@ impl Session {
     /// The debug view's rings: the main reach of the building pointed at and
     /// of the one pinned, and the guard reach of every company on guard -
     /// round its post when out, round its garrison when at home.
-    /// A wall's safe side (the owner, 2026-11-23): a white line along its
-    /// inside edge, and a white bar at each way in - the foot of each stair
-    /// up to its walkway, and each gatehouse's inner door.
-    fn draw_safe_side(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+    /// A wall's sides, as one is placed: toward the dead a white dot, 2 x 2,
+    /// before each killing slit of its battlements (the owner, 2026-11-24;
+    /// until then a white line along its inside edge, 2026-11-23); on its safe
+    /// side a white bar at each way in - the foot of each stair up to its
+    /// walkway, and each gatehouse's inner door.
+    fn draw_wall_sides(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+        use crate::sim::wall::{at_s, BATTLEMENT, MERLON};
         let half = WALL_WIDTH / 2.0;
-        let mut dot = |x: f32, y: f32| {
+        // (A dot `size` frame pixels square, centred on (x, y).)
+        let mut dot = |x: f32, y: f32, size: i32| {
             let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
-            frame.blend(fx, fy, [255, 255, 255], 210);
+            for k in 0..size * size {
+                frame.blend(fx - size / 2 + k % size, fy - size / 2 + k / size, [255, 255, 255], 210);
+            }
         };
         // (Along what stands of it, `on`.)
         let on = |s: f32| on.iter().any(|&(a, b)| s >= a && s <= b);
-        for p in samples.iter().filter(|p| on(p.s)) {
-            let (nx, ny) = p.normal();
-            let d = -outside * (half + 1.0);
-            dot(p.x + nx * d, p.y + ny * d);
+        // The slits: the middle of each gap between merlons, just outside
+        // the outer face.
+        let len = samples.last().map_or(0.0, |p| p.s);
+        let mut s = MERLON as f32 + (BATTLEMENT - MERLON) as f32 / 2.0;
+        while s <= len {
+            if on(s) {
+                let p = at_s(samples, s);
+                let (nx, ny) = p.normal();
+                let d = outside * (half + 1.5);
+                dot(p.x + nx * d, p.y + ny * d, 2);
+            }
+            s += BATTLEMENT as f32;
         }
         for &st in stairs.iter().filter(|&&st| on(st)) {
             let p = crate::sim::wall::at_s(samples, st);
@@ -2997,13 +3058,13 @@ impl Session {
             let d = -outside * (half + STAIR_DEPTH + 2.0);
             for k in -6..=6 {
                 let u = k as f32 * 0.5;
-                dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u);
+                dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u, 1);
             }
         }
         for pose in gates {
             for k in -12..=12 {
                 let (x, y) = pose.world(k as f32 * 0.5, -(half + 6.0));
-                dot(x, y);
+                dot(x, y, 1);
             }
         }
     }
@@ -3025,18 +3086,7 @@ impl Session {
     fn draw_ranges(&self, frame: &mut Frame, hovered: Option<u16>) {
         for i in [hovered, self.pinned, self.held].into_iter().flatten() {
             let Some(b) = self.game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
-            let reach = match b.kind() {
-                Kind::Farm => Some(self.game.farm_land(b.pose.x, b.pose.y, Some(i)).1 as f32),
-                Kind::Dock => Some(DOCK_REACH),
-                Kind::Market => Some(MARKET_REACH),
-                Kind::FireBrigade => Some(BRIGADE_REACH),
-                Kind::Tower => Some(BOW_RANGE * TOWER_REACH),
-                Kind::Ballista => Some(BALLISTA_RANGE),
-                k if crate::sim::war::is_garrison(k) => Some(GUARD_REACH),
-                k if k.is_store() => Some(STORE_REACH),
-                _ => None,
-            };
-            if let Some(r) = reach {
+            if let Some(r) = self.reach(b.kind(), (b.pose.x, b.pose.y), Some(i)) {
                 self.draw_ring(frame, (b.pose.x, b.pose.y), r, [120, 220, 250]);
             }
         }
@@ -3086,34 +3136,56 @@ impl Session {
     /// `at` in gold, and the rings of the others of its kind in a paler
     /// tone, so overlaps show (the owner, 2026-11-20).
     fn draw_reaches(&self, kind: Kind, at: (f32, f32), frame: &mut Frame) {
-        let (reach, middle): (f32, fn(&crate::sim::building::Building) -> (f32, f32)) = match kind {
-            Kind::Hunter | Kind::Forager => (WOODS_REACH, |b| (b.pose.x, b.pose.y)),
-            Kind::Dock => (DOCK_REACH, |b| b.pose.pier_tip()),
-            Kind::FireBrigade => (BRIGADE_REACH, |b| (b.pose.x, b.pose.y)),
+        self.draw_kin(kind, Some(at), frame);
+        let own = self.game.buildings.iter().enumerate().find_map(|(i, b)| b.as_ref().filter(|b| b.kind() == kind && b.pose.x == at.0 && b.pose.y == at.1).map(|b| (i as u16, b)));
+        let (centre, i) = own.map_or((at, None), |(i, b)| (reach_centre(b), Some(i)));
+        if let Some(r) = self.reach(kind, at, i) {
+            self.draw_ring(frame, centre, r, art::pal::TRIM_LIGHT);
+        }
+    }
+
+    /// How far a building of `kind` at `at` reaches - the woods a lodge
+    /// works, a dock's water, a brigade's, market's or store's round, a
+    /// tower's bows, a ballista's bolts, a garrison's guard, a farm's land
+    /// (`i`: the farm itself, if it stands) - or None for a kind with no
+    /// ring (a planner's is its build area: `draw_zones`).
+    fn reach(&self, kind: Kind, at: (f32, f32), i: Option<u16>) -> Option<f32> {
+        Some(match kind {
+            Kind::Hunter | Kind::Forager => WOODS_REACH,
+            Kind::Dock => DOCK_REACH,
+            Kind::FireBrigade => BRIGADE_REACH,
             // (How far its bowmen shoot, and the ballista's bolts: the owner, 2026-11-23.)
-            Kind::Tower => (BOW_RANGE * TOWER_REACH, |b| (b.pose.x, b.pose.y)),
-            Kind::Ballista => (BALLISTA_RANGE, |b| (b.pose.x, b.pose.y)),
-            _ => return,
-        };
-        // (A dock's reach is from its pier's tip; for the one being placed,
-        // its middle.)
-        for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind) {
-            let m = middle(b);
-            if (m.0 - at.0).hypot(m.1 - at.1) > 1.0 && (b.pose.x - at.0).hypot(b.pose.y - at.1) > 1.0 {
-                self.draw_ring(frame, m, reach, [200, 170, 120]);
+            Kind::Tower => BOW_RANGE * TOWER_REACH,
+            Kind::Ballista => BALLISTA_RANGE,
+            Kind::Market => MARKET_REACH,
+            Kind::Farm => self.game.farm_land(at.0, at.1, i).1 as f32,
+            Kind::TownHall | Kind::TownPlanner => return None,
+            k if crate::sim::war::is_garrison(k) => GUARD_REACH,
+            k if k.is_store() => STORE_REACH,
+            _ => return None,
+        })
+    }
+
+    /// Every building of `kind`'s reach, sites too, in a paler tone -
+    /// but the one at `except` (the owner, 2026-11-24: always seen while
+    /// one is placed).
+    fn draw_kin(&self, kind: Kind, except: Option<(f32, f32)>, frame: &mut Frame) {
+        for (i, b) in self.game.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.kind() == kind && except.is_none_or(|at| (b.pose.x - at.0).hypot(b.pose.y - at.1) > 1.0)) else { continue };
+            if let Some(r) = self.reach(kind, (b.pose.x, b.pose.y), Some(i as u16)) {
+                self.draw_ring(frame, reach_centre(b), r, [200, 170, 120]);
             }
         }
-        let own = self.game.buildings.iter().flatten().find(|b| b.kind() == kind && b.pose.x == at.0 && b.pose.y == at.1).map_or(at, middle);
-        self.draw_ring(frame, own, reach, art::pal::TRIM_LIGHT);
     }
 
     /// Every planner's build area as a ring: the one pointed at or pinned
     /// (`planning`) and the one being placed (`placing`, at full size) in
     /// gold, the others paler - the hall's whether built or not, a town
-    /// planner's once it stands.
-    fn draw_zones(&self, frame: &mut Frame, placing: Option<(f32, f32)>, planning: Option<u16>) {
+    /// planner's once it stands, or as a site too while one is in hand
+    /// (`sites`, the owner, 2026-11-24).
+    fn draw_zones(&self, frame: &mut Frame, placing: Option<(f32, f32)>, planning: Option<u16>, sites: bool) {
         for (i, b) in self.game.buildings.iter().enumerate() {
-            let Some(b) = b.as_ref().filter(|b| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built)) else { continue };
+            let Some(b) = b.as_ref().filter(|b| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && (b.built || sites))) else { continue };
             if b.zone[0] > 0 {
                 self.draw_ring(frame, (b.pose.x, b.pose.y), b.plan_reach(), if planning == Some(i as u16) { art::pal::TRIM_LIGHT } else { [200, 170, 120] });
             }
@@ -3414,8 +3486,8 @@ impl Session {
                 m.1 += b.made_days.iter().sum::<u32>();
             }
         }
-        let mut rows = vec![card::Row::Heading("IN STORE - THE LAST 7 DAYS - PAST YEAR".to_string())];
-        rows.extend(Cargo::ALL.iter().map(|&c| (c, g.stock(c), made[c as usize])).filter(|&(c, have, (days, year))| (have > 0 || year > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water).map(|(cargo, held, (days, year))| card::Row::Tally { cargo, held, days, year }));
+        let mut rows = vec![card::Row::Heading("AVAILABLE - THE LAST 7 DAYS - PAST YEAR".to_string())];
+        rows.extend(Cargo::ALL.iter().map(|&c| (c, g.count(c), made[c as usize])).filter(|&(c, have, (days, year))| (have > 0 || year > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water).map(|(cargo, held, (days, year))| card::Row::Tally { cargo, held, days, year }));
         card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
     }
 
@@ -4006,13 +4078,17 @@ impl Session {
     /// (`Game::flow_per_day`; owner, 2026-11-21).
     fn draw_goods_table(&self, frame: &mut Frame, goods: &[Cargo]) {
         let g = &self.game;
-        type FlowRow = (Cargo, String, i64, u32, (f32, i8), (f32, i8));
+        // AVAILABLE is the count (`Game::count`): all the town has of a
+        // good that no user has taken - in the stores, waiting where it
+        // was made, on its way in someone's hands. YESTERDAY is how that
+        // figure changed. Where it is, when not all in the stores, is
+        // written out after the row (`where_it_is`).
+        type FlowRow = (Cargo, String, i64, String, (f32, i8), (f32, i8));
         let rows: Vec<FlowRow> = goods.iter().map(|&c| {
-            let [made, used] = g.flow_yesterday[c as usize];
             // (Arrows by the arrow: `Cargo::shown`.)
             let (k, per) = (c.shown(1), c.shown(1) as f32);
             let scaled = |(v, trend): (f32, i8)| (v * per, trend);
-            (c, c.shown(g.stock(c)).to_string(), (made as i64 - used as i64) * k as i64, c.shown(g.at_markets(c)), scaled(g.flow_per_day(c, 0)), scaled(g.flow_per_day(c, 1)))
+            (c, c.shown(g.count(c)).to_string(), g.changed_yesterday(c) as i64 * k as i64, where_it_is(g, c), scaled(g.flow_per_day(c, 0)), scaled(g.flow_per_day(c, 1)))
         }).collect();
         let heads = ["AVAILABLE", "YESTERDAY", "PRODUCTION", "CONSUMPTION"];
         let change = |d: i64| if d > 0 { (format!("+{d}"), GOOD) } else if d < 0 { (d.to_string(), WARN) } else { ("0".to_string(), DIM) };
@@ -4024,18 +4100,18 @@ impl Session {
         let change_w = rows.iter().map(|r| text_width(&change(r.2).0)).chain([text_width(heads[1])]).max().unwrap_or(0);
         let made_w = rows.iter().map(|r| text_width(&rate(r.4.0)) + ARROW).chain([text_width(heads[2])]).max().unwrap_or(0);
         let used_w = rows.iter().map(|r| text_width(&rate(r.5.0)) + ARROW).chain([text_width(heads[3])]).max().unwrap_or(0);
-        let markets = |m: u32| if m > 0 { format!("+{m} AT MARKETS") } else { String::new() };
-        let market_w = rows.iter().map(|r| text_width(&markets(r.3))).max().unwrap_or(0);
+
         let gap = 2 * CHAR_W;
         // Columns: icon, name, available, change, production, consumption
-        // (each to the right), markets. Too many rows for the screen: two
-        // such columns side by side.
+        // (each to the right). Too many rows for the screen: two such
+        // columns side by side. Where a good is, when not all of it lies
+        // in the stores, is written under the table, a line a good.
         let name_x = art::ICON + 4;
         let have_x = name_x + name_w + gap;
         let change_x = have_x + have_w + gap;
         let made_x = change_x + change_w + gap;
         let used_x = made_x + made_w + gap;
-        let col_w = used_x + used_w + if market_w > 0 { gap + market_w } else { 0 };
+        let col_w = used_x + used_w;
         let row_h = art::ICON + 2;
         let ty = TOP_BAR + 3;
         // The food: whether it sees the town through winter (the owner,
@@ -4046,10 +4122,16 @@ impl Session {
                 Some(days) => (format!("LASTS {days} DAYS - SPRING IN {}", o.spring_in), if days < o.spring_in { WARN } else { GOOD }),
                 None => (format!("LASTS: MORE MADE THAN EATEN - SPRING IN {}", o.spring_in), GOOD),
             };
-            vec![first, (format!("{} TO EAT - {} EATEN A DAY, {} MADE IN WINTER", o.held, o.eaten, o.made), DIM)]
+            let mut lines = vec![first, (format!("{} TO EAT - {} EATEN A DAY, {} MADE IN WINTER", o.held, o.eaten, o.made), DIM)];
+            // (What spoiled for want of barrels: it was made, and it is gone - said, not hidden.)
+            if g.spoiled[1] > 0 {
+                lines.push((format!("{} OF MEAT AND FISH SPOILED YESTERDAY - BARRELS IN THE STORE KEEP THEM", g.spoiled[1]), WARN));
+            }
+            lines
         } else {
             Vec::new()
         };
+        let lasts: Vec<(String, [u8; 3])> = lasts.into_iter().chain(rows.iter().filter(|r| !r.3.is_empty()).map(|r| (format!("{}: {}", r.0.name(), r.3), INK))).collect();
         let extra = lasts.len() as i32 * LINE;
         let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE + extra;
         let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
@@ -4070,7 +4152,7 @@ impl Session {
                 text(frame, x0 + x + w - text_width(h), y0, h, DIM);
             }
         }
-        for (k, (cargo, have, d, m, made, used)) in rows.iter().enumerate() {
+        for (k, (cargo, have, d, _, made, used)) in rows.iter().enumerate() {
             let x0 = left + (k / per) as i32 * (col_w + gap);
             let y = y0 + LINE + (k % per) as i32 * row_h;
             let ty = y + (art::ICON - CHAR_H) / 2;
@@ -4090,7 +4172,6 @@ impl Session {
                     draw_trend(frame, x0 + right - 5, ty + (CHAR_H - 4) / 2, trend > 0, colour);
                 }
             }
-            text(frame, x0 + used_x + used_w + gap, ty, &markets(*m), DIM);
         }
         for (k, (line, colour)) in lasts.iter().enumerate() {
             text(frame, left, y0 + LINE + per as i32 * row_h + k as i32 * LINE, line, *colour);
@@ -4259,19 +4340,22 @@ impl Session {
         let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), by_change(d.coin_change as i64), Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY - YESTERDAY {:+}", g.coin, g.taxed, d.coin_change), "THE TAVERN, THE MARKETS AND SELLING TO THE TRADER BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string(), "CLICK: TRADE WITH THE TRADER".to_string()]))];
         // (A store nearly full shows amber, before the day's change.)
         let full = |have: u32, room: u32| have * 10 >= room * 9;
-        let change = |cs: &[Cargo]| cs.iter().map(|&c| g.flow_yesterday[c as usize][0] as i64 - g.flow_yesterday[c as usize][1] as i64).sum::<i64>();
-        let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
+        // (Every figure is the count, `Game::count`: in the stores, where
+        // it was made, on its way - all that no user has taken yet; and
+        // its colour how that figure changed yesterday.)
+        let change = |cs: &[Cargo]| cs.iter().map(|&c| g.changed_yesterday(c) as i64).sum::<i64>();
+        let food = (g.edible_count(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
         // (With the days it lasts at winter's rate, `Game::food_outlook`: the owner, 2026-11-21.)
         let food_days = g.food_outlook().days.map_or("OK".to_string(), |d| format!("{d}D"));
         goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
-            let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));
-            let total: u32 = group.iter().map(|&c| g.stock(c)).sum();
+            let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
+            let total: u32 = group.iter().map(|&c| g.count(c)).sum();
             goods.push((TopPic::Good(icon as usize), total.to_string(), if warn { WARN } else { by_change(change(&group)) }, Tip::Goods(group)));
         }
         for c in TOP_BASICS {
-            goods.push((TopPic::Good(c as usize), g.stock(c).to_string(), if full(g.stock(c), g.capacity(c)) { WARN } else { by_change(change(&[c])) }, Tip::Goods(vec![c])));
+            goods.push((TopPic::Good(c as usize), g.count(c).to_string(), if full(g.count(c), g.capacity(c)) { WARN } else { by_change(change(&[c])) }, Tip::Goods(vec![c])));
         }
         // Last, the arrows: how close to death the town is (the owner,
         // 2026-11-23).
@@ -4580,7 +4664,7 @@ impl Session {
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
             } else {
-                "CLICK TO MARK - Q/E TO TURN - C TO FLIP"
+                "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
         }
@@ -4647,6 +4731,11 @@ impl Session {
 
 /// What a building makes, for the list of where a good is made: its own
 /// output, a farm's crops and herd, a house's garden, a woodcutter's wood.
+/// Where a building's reach is from: a dock's pier tip, else its middle.
+fn reach_centre(b: &crate::sim::building::Building) -> (f32, f32) {
+    if b.kind() == Kind::Dock { b.pose.pier_tip() } else { (b.pose.x, b.pose.y) }
+}
+
 fn makes(g: &Game, b: &crate::sim::building::Building) -> Vec<Cargo> {
     // (A woodcutter's wood is its output: the logs stacked for its wagon.)
     let mut v: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().collect();
@@ -4845,6 +4934,35 @@ mod tests {
             let (rx, ry) = s.cam.to_frame(w, h, x, 256.0 + BOW_RANGE * TOWER_REACH);
             let px = world.px[ry as usize * w + rx as usize];
             assert!((0..3).all(|c| (px[c] as i32 - tone[c] as i32).abs() < 30), "the ring of the tower at {x}: {px:?}, not {tone:?}");
+        }
+    }
+
+    /// With a town planner or a tower in hand, every one's ring shows -
+    /// a planner's site too - wherever the cursor is, off the map as well
+    /// (the owner, 2026-11-24).
+    #[test]
+    fn rings_show_while_their_kind_is_in_hand() {
+        use crate::sim::building::Pose;
+        let at = |kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        let town = || {
+            let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+            game.autonomy = false;
+            game.locks_off = true;
+            game.place_built(at(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+            game.place(at(Kind::TownPlanner, 700.0, 1100.0)).expect("a planner's site");
+            game.place_built(at(Kind::Tower, 1300.0, 1024.0)).unwrap();
+            game
+        };
+        let pale = [200, 170, 120];
+        for (kind, cam, ring) in [(Kind::TownPlanner, Camera { x: 1024.0, y: 1024.0, zoom: 8 }, (700.0, 1100.0 - PLAN_REACH)), (Kind::Tower, Camera { x: 1300.0, y: 1024.0, zoom: 2 }, (1300.0, 1024.0 + BOW_RANGE * TOWER_REACH))] {
+            let mut s = Session::with_game(town(), cam);
+            s.tool = Tool::Build(kind);
+            let (w, h) = (480, 270);
+            let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+            s.frame(&Input { mx: w as i32 / 2, my: 2, world_mouse: None, ..Default::default() }, 0.0, &mut world, &mut ui);
+            let (rx, ry) = s.cam.to_frame(w, h, ring.0, ring.1);
+            let px = world.px[ry as usize * w + rx as usize];
+            assert!((0..3).all(|c| (px[c] as i32 - pale[c] as i32).abs() < 30), "{kind:?} in hand: the ring at {ring:?} is {px:?}");
         }
     }
 
@@ -5067,6 +5185,24 @@ mod tests {
         let (cx, cy) = mid(close_spot(hx, hy, hw));
         at(&mut s, cx, cy, true, vec![]);
         assert_eq!(s.held, None, "its X closes it");
+    }
+
+    /// A wall in hand shows its killing slits toward the dead (the owner,
+    /// 2026-11-24): along a straight 60 px wall a white 2 x 2 dot before each
+    /// slit - one every BATTLEMENT pixels - all on the dead's side, none on
+    /// the town's.
+    #[test]
+    fn a_wall_shows_its_slits_toward_the_dead() {
+        use crate::sim::wall::{Sample, BATTLEMENT};
+        let s = Session::with_game(Game::with_world(crate::world::World::blank(512), 3), Camera { x: 80.0, y: 100.0, zoom: 1 });
+        let mut frame = Frame::new(160, 100);
+        let samples: Vec<Sample> = (0..=60).map(|k| Sample { x: 50.0 + k as f32, y: 100.0, tx: 1.0, ty: 0.0, s: k as f32 }).collect();
+        // (Its normal is +y: the dead's side below, `outside` +1.)
+        s.draw_wall_sides(&mut frame, &samples, &[(0.0, 60.0)], 1.0, &[], std::iter::empty());
+        let (_, wy) = s.cam.to_frame(160, 100, 0.0, 100.0);
+        let white: Vec<(i32, i32)> = (0..100).flat_map(|y| (0..160).map(move |x| (x, y))).filter(|&(x, y)| frame.px[(y * 160 + x) as usize][0] > 150).collect();
+        assert!(white.iter().all(|&(_, y)| y > wy), "all on the dead's side: {white:?}");
+        assert_eq!(white.len(), 4 * (60 / BATTLEMENT) as usize, "a 2 x 2 dot at each slit");
     }
 
     /// A pinned card's goods and picture rows say in a hover tip what the
