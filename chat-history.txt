@@ -3959,3 +3959,4 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 18:12 UTC  PR #440: The steady cost of a frame: the land's heights a row at a time, the light from tables, the interface's pieces kept - a frame zoomed out 18 ms to 9
 2026-11-24 19:12 UTC  PR #441: A kind of site that found nowhere is left alone a while (Game::seek); a save's flow fields and chunks written as blocks - the autosave 61 ms of a frame to 16; saves from before refused
 2026-11-24 19:25 UTC  PR #442: Chat history: pull latest and build
+2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out
