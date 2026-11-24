@@ -5338,6 +5338,42 @@ fn farms_keep_two_spare_horses() {
     assert_eq!(held(hall), 4 - FARM_HORSES, "the rest at the hall");
 }
 
+/// A war stable called to arms in the middle of a day is sent its horses
+/// then, not the next morning: with horses kept at the hall and its kit in
+/// its own store, the first raiders have enlisted within four hours, the
+/// same day. (Until 2026-11-24 horses were led only as a day began: the
+/// owner's stable stood without a rider from ten in the morning to
+/// midnight, 19 horses at the horse farm.)
+#[test]
+fn a_war_stable_called_to_arms_has_its_horses_the_same_day() {
+    use final_defense::sim::war::Arm;
+    let mut game = Game::with_world(World::blank(2048), 52);
+    game.autonomy = false;
+    game.camping = false;
+    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
+        game.put(g, c, n);
+    }
+    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
+    // Ten in the morning, the day's horses long since sent where they were wanted.
+    while game.clock.day_frac() < 10.0 / 24.0 {
+        game.tick();
+    }
+    let day = game.clock.day();
+    assert_eq!(game.buildings[g as usize].as_ref().unwrap().horses, 0, "no horse at the stable while nobody is to be raised");
+    game.apply(Command::Hire(g, 4)).unwrap();
+    run(&mut game, DAY_TICKS / 6);
+    assert_eq!(game.clock.day(), day, "the same day");
+    let raiders = game.soldiers.iter().filter(|s| s.arm == Arm::Raider).count();
+    assert!(raiders >= 2, "{raiders} raiders four hours after the call");
+}
+
 /// A war stable raises raiders, each on a horse walked over to it from
 /// where horses are kept. Ordered to attack, they ride out against the dead
 /// anywhere, at a rider's pace; the troop cannot change while the stable

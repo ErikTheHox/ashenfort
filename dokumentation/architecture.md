@@ -1160,7 +1160,10 @@ it is built of and is not counted; `finish` counts what is left of that once it 
 (`tests/sim.rs`: `a_finished_store_counts_its_leftover_wood`). Arms and armour made go first to
 the nearest garrison gathering them with room (`nearest_store`), and a garrison draws its kit
 from any store holding a load (`plan_hauls`). `horses_wanted` counts a war stable's riders still to
-raise; `feed_horses` serves war stables first. A raider is recruited with the bow alone if the
+raise; `feed_horses` serves war stables first. The sending is `Game::lead_horses`: every
+morning for all who want horses, and for war stables alone at every levy (`LEVY_TICKS`, just
+before `recruit`), each horse led then taken off `spare_horses` till the morning's count - so
+a stable called to arms has horses as soon as they can walk there (2026-11-24). A raider is recruited with the bow alone if the
 stable has no sword (`Soldier::sword`); `issue_swords` (daily, in `keep_soldiers`) hands each
 swordless raider one from their stable; without one they never charge, and `dismiss` gives back
 only what they hold. `take_stock` also lists the

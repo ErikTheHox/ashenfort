@@ -3445,6 +3445,9 @@ should be highest zoomed in level
 Why are my current sheep farms not producing wool, they should produce by the nuber of sheep?
 (Answered from the owner's autosave, day 17: a sheep is shorn once a year, in summer, one wool a head - the three farms with 6, 8 and 6 sheep gave 20 wool that summer, the two built since have 4 sheep each and none; nothing is shorn in autumn.)
 
+2026-11-24 21:15 UTC
+Why is ther no one rallying to the "war stable" in my current save right now? there is horses in the stable wepons everything exist, people should rally untill no resources exist in this world calls to arm, is the purpose of this game if called the shall rally to the call now no question if any resource exist in the world to be called to arms! find out why check. the stable has horses the war stable has wepons why do they no run to arm themself? if what resources i state exist but they dont arm then fix it!
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

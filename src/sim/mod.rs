@@ -1034,6 +1034,7 @@ impl Game {
             self.nearer_hands();
         }
         if tick % LEVY_TICKS == 29 {
+            self.lead_horses(true);
             self.recruit();
         }
         if self.stand_in && tick % 100 == 61 {
@@ -1408,15 +1409,17 @@ impl Game {
         }
     }
 
-    /// Each morning, first the horses are sent where they are wanted: a mine
-    /// short of its pair is given one from the nearest horse farm with more
-    /// than its breeding pair, or one that came with a wagon - and keeps it
-    /// for good. Then every horse is fed where it stands: a unit of hay, or
-    /// of grain if there is no hay, from the stores nearest. A mine's pair
-    /// walks its capstan today only if both were fed; a horse farm breeds
-    /// only while its herd is fed; fed horses beyond the pairs may draw the
-    /// horse carts.
-    fn feed_horses(&mut self) {
+    /// Horses sent where they are wanted - a pair at every mine whose gin is
+    /// cleared and one for its horse cart, one for each horse cart a
+    /// logistics center keeps, and one for every rider a war stable has
+    /// still to raise - each from the nearest horse farm with more than its
+    /// breeding pair, or one kept at a logistics center, a farm or the hall.
+    /// Every morning for all of them (`feed_horses`); and for the riders
+    /// alone (`riders_only`) at every levy, so a war stable called to arms
+    /// has its horses as soon as they can walk there, not the next morning
+    /// (the owner, 2026-11-24: a stable of 19 horses, and nobody enlisted
+    /// till midnight).
+    fn lead_horses(&mut self, riders_only: bool) {
         // Where horses are wanted: a pair at every mine whose gin is cleared
         // and one for its horse cart, and at a logistics center one for each
         // horse cart it keeps.
@@ -1424,8 +1427,8 @@ impl Game {
             .filter_map(|i| {
                 let b = self.buildings[i].as_ref().filter(|b| b.built)?;
                 let want = match b.kind() {
-                    k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
-                    Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
+                    k if k.quarries().is_some() && b.yard_clear && !riders_only => HORSES_PER_MINE + MINE_CART_HORSES,
+                    Kind::Logistics if !riders_only => b.goods[Cargo::HorseCarts as usize],
                     // A war stable: a horse for every rider still to be raised.
                     Kind::WarStable => self.to_raise(i as u16),
                     _ => return None,
@@ -1449,15 +1452,31 @@ impl Game {
                     d(a).total_cmp(&d(b))
                 });
                 let Some(f) = from else { break };
-                let Some(door) = self.buildings[f].as_mut().map(|b| {
+                let Some((door, drew)) = self.buildings[f].as_mut().map(|b| {
                     b.horses -= 1;
-                    b.door_px()
+                    (b.door_px(), b.horsed && b.kind().own_cart().is_none())
                 }) else {
                     break;
                 };
+                // (Between the mornings' counts: one fewer to draw a horse cart.)
+                if riders_only && drew {
+                    self.spare_horses = self.spare_horses.saturating_sub(1);
+                }
                 self.send_horse(door, to as u16);
             }
         }
+    }
+
+    /// Each morning, first the horses are sent where they are wanted: a mine
+    /// short of its pair is given one from the nearest horse farm with more
+    /// than its breeding pair, or one that came with a wagon - and keeps it
+    /// for good. Then every horse is fed where it stands: a unit of hay, or
+    /// of grain if there is no hay, from the stores nearest. A mine's pair
+    /// walks its capstan today only if both were fed; a horse farm breeds
+    /// only while its herd is fed; fed horses beyond the pairs may draw the
+    /// horse carts.
+    fn feed_horses(&mut self) {
+        self.lead_horses(false);
         // (Counting the horses on their way, and those drawing horse carts.)
         // (And those the riders ride.)
         let riders = self.soldiers.iter().filter(|s| s.arm.mounted()).count() as u32;
