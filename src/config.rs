@@ -1280,12 +1280,13 @@ pub const GIANT_WOUNDS: u8 = 2;
 pub const REPAIR_SAFE: f32 = FEAR_RADIUS;
 
 /// A ballista (`Kind::Ballista`): manned by two town guards, it looses a
-/// bolt at once at the nearest giant within BALLISTA_RANGE - twice a bow's -
+/// bolt at once at the nearest giant within BALLISTA_RANGE - three times a
+/// bow's (twice until 2026-11-24, the owner: half as far again) -
 /// else at the nearest of the dead, and is wound again in BOLT_RELOAD ticks
 /// (twice that with one at it). A bolt does BOLT_HIT where it comes down
 /// within BOLT_REACH of one (a giant is broad).
 pub const BALLISTA_CREW: usize = 2;
-pub const BALLISTA_RANGE: f32 = 2.0 * BOW_RANGE;
+pub const BALLISTA_RANGE: f32 = 3.0 * BOW_RANGE;
 pub const BOLT_RELOAD: u16 = 160;
 pub const BOLT_HIT: u8 = 10;
 pub const BOLT_REACH: f32 = 6.0;
@@ -1414,11 +1415,12 @@ pub const GATEHOUSE_MERGE: f32 = 48.0;
 /// A wooden tower, as big as a house, has places on top for TOWER_ARCHERS,
 /// and keeps arrows for them five times over (TOWER_ARROWS sheaves). The
 /// town guards on duty man the towers, shooting with the tower's own bows
-/// TOWER_REACH times as far as from the ground. A bowman standing on a wall
+/// TOWER_REACH times as far as from the ground (1.5 until 2026-11-24, the
+/// owner: 30% further). A bowman standing on a wall
 /// shoots WALL_REACH times as far.
 pub const TOWER_ARCHERS: usize = 4;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
-pub const TOWER_REACH: f32 = 1.5;
+pub const TOWER_REACH: f32 = 1.95;
 /// A tower with no crew of its own is manned by bowmen of a company posted
 /// within TOWER_NEAR of it.
 pub const TOWER_NEAR: f32 = 60.0;
