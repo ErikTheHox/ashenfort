@@ -3445,6 +3445,9 @@ should be highest zoomed in level
 Why are my current sheep farms not producing wool, they should produce by the nuber of sheep?
 (Answered from the owner's autosave, day 17: a sheep is shorn once a year, in summer, one wool a head - the three farms with 6, 8 and 6 sheep gave 20 wool that summer, the two built since have 4 sheep each and none; nothing is shorn in autumn.)
 
+2026-11-24 21:15 UTC
+Why is ther no one rallying to the "war stable" in my current save right now? there is horses in the stable wepons everything exist, people should rally untill no resources exist in this world calls to arm, is the purpose of this game if called the shall rally to the call now no question if any resource exist in the world to be called to arms! find out why check. the stable has horses the war stable has wepons why do they no run to arm themself? if what resources i state exist but they dont arm then fix it!
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4038,4 +4041,5 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 20:32 UTC  PR #451: Demolish tool: over a building, the pick's picture at the cursor and CLICK TO PULL DOWN in place of its card
 2026-11-24 21:12 UTC  PR #455: Fire wagon: a brigade's 15 nearest run to it, the first drives its horse-drawn wagon to the fire, all throw water from it
 2026-11-24 21:31 UTC  PR #456: The title screen's scene: a little town at dusk behind the menu - tavern by the lake, dock, houses, fire pit, horse carts passing, the tavern's tunes, a thunderstorm half the time
+2026-11-24 21:37 UTC  PR #457: A war stable called to arms is sent its horses at once, not the next morning (Game::lead_horses at every levy)
 2026-11-24 21:55 UTC  PR #459: Build menu by the bottom row: < Z X C V B N M open the tabs, digits pick; 1-4 the speeds with no list open; F flips; Delete or G removes
