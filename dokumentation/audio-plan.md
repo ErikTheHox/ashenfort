@@ -13,8 +13,12 @@ Phase 3 (music) built the same day: `town_day` and `town_night` (2.5 min each, E
 prompts in `tools/music.txt`), streamed on a music track, a 6 s fade from one to the other when
 the hour turns, none out of a game; a music volume. The threat and battle tunes (two each,
 2026-11-19): from the raid's horn while the dead march in, and while they are close to the town
-or its soldiers; back to the town's 20 s after (`architecture.md`, Sound). Still to do: a title
-theme, seasons.
+or its soldiers; back to the town's 20 s after (`architecture.md`, Sound). Since 2026-11-24 (the
+owner's choice, all of what was offered): two more night tunes (`town_night_2`, `_3`), two for
+winter days while snow lies (`winter_day`, `_2`), the title menu's (`title`) and an inn's of an
+evening (`tavern`); and the sounds `amb_tavern`, `amb_wind_winter`, `pig`, `horse` and `march`
+(three takes each). None of them has been listened to yet: the owner's pass on Windows (F8) is
+still to come.
 
 Changed 2026-11-19 at the owner's ask ("the early game's sounds: no music; doors, a voice and
 a single walker that sound bad - better music in their place"): the town's day and night beds

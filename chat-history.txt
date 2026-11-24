@@ -3541,6 +3541,12 @@ We have flying enemies in the enemy roster, that can go over mountains and walls
 
 Answer (to: no new tower - 1 villagers run to shelter under a tower, 2 show every tower's reach, 3 ballista against crows, 4 a tower upgrade): "go for 1,2"
 
+2026-11-24 11:20 UTC
+give me command to set the key
+
+2026-11-24 11:30 UTC
+the key is not in the .bashrc file, might need to update it for this session
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3920,5 +3926,6 @@ Answer (to: no new tower - 1 villagers run to shelter under a tower, 2 show ever
 2026-11-24 11:01 UTC  PR #426: Crows: villagers shelter under manned towers; every tower's reach shown
 2026-11-24 11:30 UTC  PR #428: Hunger beside food: late supper, the stalls asked, guests who stay
 2026-11-24 13:43 UTC  PR #429: Workplace audit: --scenario audit and every workplace on its own (tests/workplaces.rs); a horse farm never full, why() full only when full, a full mine fetched from
+2026-11-24 13:52 UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
   UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
 2026-11-24 13:48 UTC  PR #432: Population lock on the town screen: newcomers grown only, into free beds, under a cap moved by -100/+100 or typed; births go on

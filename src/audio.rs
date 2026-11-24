@@ -82,13 +82,17 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize, view: f32) -> Opt
 /// are a worksite bed (mallets, a saw, timber set down), as loud as builders
 /// are seen at work: single hammer strokes sounded poor (the owner, 2026-11-23).
 /// A burning building roars and crackles while it is on screen (the same day).
-const BEDS: [&str; 8] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain", "amb_crowd_small", "amb_crowd", "amb_worksite", "amb_fire"];
+/// An inn is heard from outside of an evening, muffled, as loud as people
+/// are seen round it; winter's wind blows while snow lies (the owner,
+/// 2026-11-24).
+const BEDS: [&str; 10] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain", "amb_crowd_small", "amb_crowd", "amb_worksite", "amb_fire", "amb_tavern", "amb_wind_winter"];
 /// Each bed's loudness at its fullest, in dB, by its place in BEDS: the
 /// forest's birds at half, the night's crickets and owls at half again; the
 /// river and the rain as they are; the town's murmur well under them (the
 /// owner, 2026-11-20: lower than the town's old beds, the music kept); the
-/// worksite under them too; a fire a little under the river.
-const BED_DB: [f32; 8] = [-6.0, -12.0, 0.0, 0.0, -14.0, -16.0, -12.0, -4.0];
+/// worksite under them too; a fire a little under the river; an inn as the
+/// worksite; the wind under the river.
+const BED_DB: [f32; 10] = [-6.0, -12.0, 0.0, 0.0, -14.0, -16.0, -12.0, -4.0, -12.0, -8.0];
 /// Builders seen at work on sites for the worksite bed at full (fewer: the
 /// square root of their share, so one alone is still heard).
 const WORKSITE_FULL: f32 = 4.0;
@@ -101,6 +105,12 @@ const CART_GAP: f32 = 10.0;
 const DOOR_GAP: f32 = 10.0;
 const CART_DB: f32 = -12.0;
 const DOOR_DB: f32 = -14.0;
+/// A company on the march: MARCH_FEW soldiers seen walking for its tramp to
+/// be heard, every MARCH_GAP seconds while they go (a take's length), and
+/// how loud against a stroke of work, in dB.
+const MARCH_FEW: usize = 3;
+const MARCH_GAP: f32 = 4.0;
+const MARCH_DB: f32 = -10.0;
 /// A crowd: villagers in sight within CROWD_REACH of a market, tavern or
 /// town hall; CROWD_FEW of them a full murmur of a few voices, CROWD_MANY
 /// more the many-voiced one at full.
@@ -155,6 +165,7 @@ pub struct Audio {
     /// the last look (a door is heard as one goes in).
     cart_in: f32,
     door_in: f32,
+    march_in: f32,
     indoors: std::collections::HashSet<u32>,
     /// Tunes started, to take each set's (the day's, the night's) in turn.
     played: usize,
@@ -198,7 +209,7 @@ impl Audio {
                 }
             }
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, saw_in: 0.0, cart_in: 3.0, door_in: 5.0, indoors: std::collections::HashSet::new(), played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9, notes: Vec::new(), audition: None };
+        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, saw_in: 0.0, cart_in: 3.0, door_in: 5.0, march_in: 0.0, indoors: std::collections::HashSet::new(), played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9, notes: Vec::new(), audition: None };
         audio.set_volumes(settings);
         audio
     }
@@ -256,10 +267,19 @@ impl Audio {
         }
     }
 
+    /// On the title menu: the beds out, the title's tune.
+    pub fn title(&mut self, dt: f32) {
+        self.hush_but(Some("title"), dt);
+    }
+
     /// Out of a game: the beds fade out.
     pub fn hush(&mut self) {
+        self.hush_but(None, 0.0);
+    }
+
+    fn hush_but(&mut self, tune: Option<&str>, dt: f32) {
         self.fade(&[0.0; BEDS.len()]);
-        self.music(None, 0.0);
+        self.music(tune, dt);
         (self.war, self.cooling, self.war_in) = (War::Calm, 0.0, 0.0);
         self.indoors.clear();
     }
@@ -303,7 +323,13 @@ impl Audio {
         let close = (1.0 / view.max(1.0)).max(0.2);
         let building = (builders_on_screen(game, cam, fw, fh) as f32 / WORKSITE_FULL).sqrt().min(1.0) * close * hush;
         let fire = (burning_on_screen(game, cam, fw, fh) as f32 / FIRE_FULL).sqrt().min(1.0) * close;
-        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain, few, many, building, fire]);
+        // An inn of an evening (from work's end till sunrise), as loud as
+        // people are seen round it; the wind as much as snow lies.
+        let late = t >= game.clock.schedule().1 || t < rise;
+        let inn = inn_crowd_on_screen(game, cam, fw, fh) as f32;
+        let tavern = if late { (inn / CROWD_FEW).min(1.0) * close * hush } else { 0.0 };
+        let wind = game.clock.snow() * far;
+        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain, few, many, building, fire, tavern, wind]);
         // The war before the hour: the threat's tunes from the horn while
         // the dead march in, the battle's while they are close; the town's
         // again once it has eased for WAR_COOL seconds.
@@ -323,6 +349,9 @@ impl Audio {
         let tunes = match self.war {
             War::Battle => "battle",
             War::Threat => "threat",
+            // (An inn's tune of an evening, near a busy one; winter's by day while snow lies.)
+            War::Calm if late && view <= 2.0 && inn >= CROWD_FEW => "tavern",
+            War::Calm if day >= 0.5 && game.clock.snow() >= 0.5 => "winter_day",
             War::Calm if day >= 0.5 => "town_day",
             War::Calm => "town_night",
         };
@@ -391,20 +420,31 @@ impl Audio {
             self.indoors = inside;
             self.door_in = self.door_in.max(0.5);
         }
+        // A company on the march: its tramp while soldiers are seen walking,
+        // from the one nearest the middle of the screen.
+        self.march_in -= dt;
+        if self.march_in <= 0.0 && view <= 2.0 {
+            let near = |x: f32, y: f32| (x - cam.x).hypot(y - cam.y);
+            let walking: Vec<(f32, f32)> = game.soldiers.iter().filter(|m| m.visible() && m.next < m.path.len()).map(|m| (m.x, m.y)).filter(|&(x, y)| heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh, view).is_some()).collect();
+            if walking.len() >= MARCH_FEW
+                && let Some(&(x, y)) = walking.iter().min_by(|a, b| near(a.0, a.1).total_cmp(&near(b.0, b.1)))
+                && let Some((db, pan)) = heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh, view)
+                && self.play_on(true, "march", db + MARCH_DB + muffle, pan)
+            {
+                self.march_in = MARCH_GAP;
+            }
+        }
         // Now and then an animal - only where there is one to see: cattle or
-        // sheep by a farm that keeps them, zoomed in a little; at night,
-        // NIGHT_ANIMAL_DB quieter.
+        // sheep by a farm that keeps them, a sheep or pig farm's flock, a
+        // horse farm's or war stable's horses, zoomed in a little - one of
+        // those on screen, in turn; at night, NIGHT_ANIMAL_DB quieter.
         self.animal_in -= dt;
         if self.animal_in <= 0.0 {
             self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             self.animal_in = ANIMAL_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
             let on_screen = |x: f32, y: f32| heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh, view);
-            let herd = (view <= 2.0).then(|| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Farm).filter_map(|b| b.sweep.as_ref().filter(|s| s.fenced && s.herd > 0).map(|s| (s.animals, b.pose.x, b.pose.y))).find(|&(_, x, y)| on_screen(x, y).is_some())).flatten();
-            let pick = match herd {
-                Some((CATTLE, x, y)) => Some(("cow", x, y)),
-                Some((SHEEP, x, y)) => Some(("sheep", x, y)),
-                _ => None,
-            };
+            let kept: Vec<(&str, f32, f32)> = if view <= 2.0 { game.buildings.iter().flatten().filter_map(|b| animal_at(b).map(|a| (a, b.pose.x, b.pose.y))).filter(|&(_, x, y)| on_screen(x, y).is_some()).collect() } else { Vec::new() };
+            let pick = (!kept.is_empty()).then(|| kept[(self.seed >> 16) as usize % kept.len()]);
             if let Some((name, x, y)) = pick
                 && let Some((db, pan)) = on_screen(x, y)
             {
@@ -520,6 +560,32 @@ pub fn crowd_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize
         .count()
 }
 
+/// As `crowd_on_screen`, of those by an inn (a tavern or an alehouse).
+pub fn inn_crowd_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize {
+    let inns: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_inn()).map(|b| (b.pose.x, b.pose.y)).collect();
+    let (x0, y0) = cam.to_world(fw, fh, 0, 0);
+    let (x1, y1) = cam.to_world(fw, fh, fw as i32, fh as i32);
+    game.npcs.iter().filter(|n| n.visible() && (x0..x1).contains(&n.x) && (y0..y1).contains(&n.y)).filter(|n| inns.iter().any(|&(x, y)| (n.x - x).hypot(n.y - y) < CROWD_REACH)).count()
+}
+
+/// The animal heard at a building that keeps some: a farm's fenced cattle
+/// or sheep, a sheep or pig farm's flock, a horse farm's or war stable's
+/// horses.
+pub fn animal_at(b: &final_defense::sim::building::Building) -> Option<&'static str> {
+    match b.kind() {
+        _ if !b.built => None,
+        Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.herd > 0).and_then(|s| match s.animals {
+            CATTLE => Some("cow"),
+            SHEEP => Some("sheep"),
+            _ => None,
+        }),
+        Kind::SheepFarm if b.flock > 0 => Some("sheep"),
+        Kind::PigFarm if b.flock > 0 => Some("pig"),
+        Kind::Stable | Kind::WarStable if b.horses > 0 => Some("horse"),
+        _ => None,
+    }
+}
+
 /// How many builders are seen at work: on screen, at their place on a site.
 pub fn builders_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize {
     let (x0, y0) = cam.to_world(fw, fh, 0, 0);
@@ -584,7 +650,7 @@ mod tests {
     /// each of a cart, a horse cart and a door.
     #[test]
     fn the_town_has_its_sounds() {
-        for name in ["amb_crowd_small", "amb_crowd", "amb_worksite", "amb_fire"] {
+        for name in ["amb_crowd_small", "amb_crowd", "amb_worksite", "amb_fire", "amb_tavern", "amb_wind_winter"] {
             assert!(SFX.iter().any(|(n, _)| *n == name), "no {name}.ogg");
         }
         for name in ["cart", "horse_cart", "door"] {
@@ -641,10 +707,35 @@ mod tests {
         assert_eq!(burning_on_screen(&game, &away, 480, 270), 0);
     }
 
+    /// Pigs are heard at a pig farm with a flock, horses at a horse farm
+    /// that keeps some; an inn's crowd is those by the inn, not the hall.
+    #[test]
+    fn pigs_horses_and_an_inns_crowd() {
+        use final_defense::sim::building::Pose;
+        use final_defense::world::World;
+        let mut game = Game::with_world(World::blank(1024), 5);
+        game.autonomy = false;
+        let at = |kind, x: f32| Pose { mirror: false, span: 0, kind, x, y: 512.0, dx: 0.0, dy: 1.0 };
+        game.place_built(at(Kind::TownHall, 512.0)).unwrap();
+        let pigs = game.place_built(at(Kind::PigFarm, 300.0)).unwrap() as usize;
+        let horses = game.place_built(at(Kind::Stable, 700.0)).unwrap() as usize;
+        game.place_built(Pose { y: 700.0, ..at(Kind::Alehouse, 512.0) }).unwrap();
+        (game.buildings[pigs].as_mut().unwrap().flock, game.buildings[horses].as_mut().unwrap().horses) = (0, 0);
+        assert_eq!((animal_at(game.buildings[pigs].as_ref().unwrap()), animal_at(game.buildings[horses].as_ref().unwrap())), (None, None), "none kept, none heard");
+        (game.buildings[pigs].as_mut().unwrap().flock, game.buildings[horses].as_mut().unwrap().horses) = (2, 1);
+        assert_eq!((animal_at(game.buildings[pigs].as_ref().unwrap()), animal_at(game.buildings[horses].as_ref().unwrap())), (Some("pig"), Some("horse")));
+        game.add_settlers(1);
+        for (k, n) in game.npcs.iter_mut().enumerate() {
+            (n.x, n.y) = if k % 2 == 0 { (530.0, 720.0) } else { (530.0, 540.0) };
+        }
+        let cam = Camera { x: 512.0, y: 620.0, zoom: 1 };
+        assert_eq!(inn_crowd_on_screen(&game, &cam, 480, 270), game.npcs.len().div_ceil(2), "those by the alehouse, not those by the hall");
+    }
+
     /// Each building heard at work has a sound built in, and it opens.
     #[test]
     fn buildings_have_their_sounds() {
-        for name in ["mill", "mine"] {
+        for name in ["mill", "mine", "pig", "horse", "march"] {
             let (_, bytes) = SFX.iter().find(|(n, _)| n.strip_prefix(name).is_some_and(|r| r.starts_with('_'))).unwrap_or_else(|| panic!("no {name}_1.ogg"));
             assert!(StaticSoundData::from_cursor(Cursor::new(*bytes)).is_ok(), "{name} does not open");
         }
@@ -654,7 +745,7 @@ mod tests {
     /// (two each) are built in, and open as streams.
     #[test]
     fn the_town_has_its_tunes() {
-        for name in ["town_day", "town_day_2", "town_day_3", "town_day_4", "town_night", "threat", "threat_2", "battle", "battle_2"] {
+        for name in ["town_day", "town_day_2", "town_day_3", "town_day_4", "town_night", "town_night_2", "town_night_3", "winter_day", "winter_day_2", "title", "tavern", "threat", "threat_2", "battle", "battle_2"] {
             let (_, bytes) = MUSIC.iter().find(|(n, _)| *n == name).unwrap_or_else(|| panic!("no {name}.ogg"));
             assert!(StreamingSoundData::from_cursor(Cursor::new(*bytes)).is_ok(), "{name}.ogg does not open");
         }
