@@ -3452,6 +3452,11 @@ Answers: scope - "Key list, then cards (Recommended)"; behaviour - "Wheel, drag,
 
 Answers (phase 2, the cards, with the icon-cards work going on beside it): "Scroll around the card (Recommended)".
 
+2026-11-24 06:10 UTC
+Lets increase the amount of worker in the "Logistic center" from 4 workers to 6. and upgraded from 8 to 12. increase the amount of workers in the mine from 3 to 4 and increase output based on this.
+
+Answers: mines - "All three (Recommended)"; output - "Also a bigger yard"; horse carts - "Raise to 12 (Recommended)".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

@@ -1138,7 +1138,8 @@ impl Kind {
             Kind::Farm => 4,
             Kind::Logistics => LOGISTICS_STAFF + LOGISTICS_TEMPS,
             Kind::Woodcutter => 4,
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
+            // (4 since 2026-11-24, the owner's; 3 before.)
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => 4,
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner => 1,
@@ -2031,11 +2032,12 @@ impl Pose {
                 }
             }
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3 | 4 | 5) => gable_v(1),
-            // The yard: three slots, each a square block of what was dug once it is full.
+            // The yard: MINE_YARD_SLOTS slots, two by two, each a block of
+            // what was dug once it is full (three in a row before 2026-11-24).
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => {
-                let slot = ((pu + 9.0) / 6.0).floor().clamp(0.0, 2.0);
-                let middle = (pu - (slot * 6.0 - 6.0)).abs() < 1.5 && pv.abs() < 1.5;
-                if slot as u8 >= slots {
+                let slot = (pu >= 0.0) as u8 + 2 * (pv >= 0.0) as u8;
+                let middle = (pu.abs() - 3.25).abs() < 1.5 && (pv.abs() - 2.25).abs() < 1.0;
+                if slot >= slots {
                     M_SITE
                 } else {
                     match self.kind {
@@ -4020,6 +4022,12 @@ impl Building {
     /// How many of a mine's storage slots are full.
     pub fn slots(&self) -> u8 {
         self.stored / SLOT_UNITS
+    }
+
+    /// How much its yard holds before its workers stop and wait for
+    /// carriers: a mine's MINE_YARD_SLOTS slots, anything else's MINE_SLOTS.
+    pub fn yard_room(&self) -> u8 {
+        SLOT_UNITS * if self.kind().quarries().is_some() { MINE_YARD_SLOTS } else { MINE_SLOTS }
     }
 
     /// How many work here at most: its kind's places, twice as many once

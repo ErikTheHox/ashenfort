@@ -77,7 +77,7 @@ impl Session {
         if b.horses > 0 && !b.horsed {
             return short(Cargo::Hay, "HORSES NOT FED".to_string());
         }
-        let full = (MINE_SLOTS * SLOT_UNITS) as u32;
+        let full = b.yard_room() as u32;
         if !kind.is_store() && (b.made() as u32 >= full || g.held(b).iter().any(|&(_, n)| n as u32 >= full)) {
             return sign(Sign::Full, "FULL - WAITING FOR CARRIERS");
         }
