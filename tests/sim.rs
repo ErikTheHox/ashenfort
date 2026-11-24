@@ -9954,7 +9954,8 @@ fn the_dead_spread_out_and_wear_a_wide_way() {
     assert!(on_way.iter().all(|p| p.1 < 360.0), "still on the way: {on_way:?}");
     assert!(closest(&on_way) > 3.0, "none on top of another on the way: the closest two {:.1} px apart", closest(&on_way));
     let (lo, hi) = on_way.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)));
-    assert!(hi - lo > 15.0, "a band {:.0} px wide, not single file", hi - lo);
+    // (Wider than they keep apart: a band. 15 px when they kept 12 apart.)
+    assert!(hi - lo > DEAD_SPREAD, "a band {:.0} px wide, not single file", hi - lo);
     // Come up against the town hall, round it, apart.
     run(&mut game, 400);
     assert!(closest(&at(&game)) > 2.0, "none on top of another at the hall: {:?}", at(&game));
@@ -10259,4 +10260,45 @@ fn a_foresters_hut_by_a_planner_stands_out_of_its_town() {
         huts = huts.max(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Woodcutter).count());
     }
     assert!(huts >= 1, "a forester's hut was founded");
+}
+
+/// Swordsmen do not fight in their line (the owner, 2026-11-24): with the
+/// dead close, each breaks from his place for the nearest and fights on his
+/// own, the line neither moving on them nor wheeling about; with the dead
+/// gone, all are back in their places.
+#[test]
+fn swordsmen_break_the_line_to_fight() {
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    let (mut game, _) = posted_company(99, |_| {});
+    game.camping = false;
+    let k = 0;
+    let n = game.companies[k].members.len();
+    // (Its own men only: one fallen, or not out yet, has no place.)
+    let place = |game: &Game, id: u32| game.companies[k].members.iter().position(|&m| m == id).map(|p| game.place_in(k, p));
+    let (anchor, facing) = (game.companies[k].anchor, game.companies[k].facing);
+    // Three of the dead come up close in front of the line.
+    for (i, side) in [-14.0f32, 0.0, 14.0].into_iter().enumerate() {
+        let (x, y) = (anchor.0 + facing.0 * 30.0 - facing.1 * side, anchor.1 + facing.1 * 30.0 + facing.0 * side);
+        game.skeletons.push(Skeleton { id: 900 + i as u32, x, y, hp: 40, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    }
+    let (mut broke, mut wheeled) = (0usize, 0.0f32);
+    for _ in 0..3000 {
+        if game.skeletons.is_empty() {
+            break;
+        }
+        game.tick();
+        let out = game.soldiers.iter().filter(|s| place(&game, s.id).is_some_and(|p| (s.x - p.0).hypot(s.y - p.1) > 8.0));
+        broke = broke.max(out.count());
+        let f = game.companies[k].facing;
+        wheeled = wheeled.max(1.0 - (f.0 * facing.0 + f.1 * facing.1));
+    }
+    assert!(game.skeletons.is_empty(), "the dead cut down");
+    assert!(broke >= 2, "swordsmen left their places to fight: {broke} of {n}");
+    assert!(wheeled < 0.05, "the line did not wheel about: {wheeled}");
+    run(&mut game, 600);
+    for s in &game.soldiers {
+        if let Some(p) = place(&game, s.id) {
+            assert!((s.x - p.0).hypot(s.y - p.1) < 4.0, "soldier {} back in his place", s.id);
+        }
+    }
 }
