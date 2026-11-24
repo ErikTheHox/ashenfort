@@ -511,8 +511,12 @@ impl Game {
         // then go on.
         let folk = self.next_party;
         self.spawn_group(centre.0, centre.1, pairs as u32, Some(gate));
-        let settlers = self.next_party;
-        self.spawn_group(centre.0, centre.1, CARAVAN_SETTLERS * pairs as u32, None);
+        // (The population locked: only as many as there is room for.)
+        let coming = self.room_to_come().map_or(CARAVAN_SETTLERS * pairs as u32, |room| room.min(CARAVAN_SETTLERS * pairs as u32));
+        let settlers = if coming > 0 { self.next_party } else { folk };
+        if coming > 0 {
+            self.spawn_group(centre.0, centre.1, coming, None);
+        }
         let trees = self.trees_on(centre.0, centre.1);
         if trees > 0 {
             self.camps.push(super::Camp { x: centre.0, y: centre.1, party: folk, people: 0, trees, logs: 0, guests: [settlers, 0, 0], hold: true });

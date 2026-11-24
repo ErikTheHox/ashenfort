@@ -3137,6 +3137,44 @@ fn newcomers_come_in_groups() {
     assert!(game.horse_carts >= 1 && game.horses > game.horse_carts, "{} horses, {} horse carts", game.horses, game.horse_carts);
 }
 
+/// The population locked (the owner, 2026-11-24): newcomers come grown
+/// only, no more than the room under the cap; the cap raised, no more than
+/// the free beds - nobody arrives homeless.
+#[test]
+fn a_locked_population_takes_only_grown_newcomers_into_free_beds() {
+    let mut game = bare_game(22);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+    }
+    game.set_stock(Cargo::Food, 3000);
+    game.apply(Command::LockPopulation(true)).unwrap();
+    assert_eq!(game.pop_cap, 100, "locked the first time: the villagers rounded up to the next 100");
+    game.apply(Command::PopulationCap(5)).unwrap();
+    game.settlers_due = 30.0;
+    let settled = |g: &Game| g.npcs.iter().filter(|n| !n.guest && n.party > 0).count();
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        assert!(game.villagers() <= 5, "{} villagers over a cap of 5: {:?}", game.villagers(), game.npcs.iter().map(|n| (n.party, n.guest, n.state, n.born)).collect::<Vec<_>>());
+    }
+    let day = game.clock.day();
+    assert_eq!(settled(&game), 5, "up to the cap");
+    // The cap raised far: only as many more as there are free grown beds.
+    let beds = game.housing().1 + game.arriving() + game.homeless();
+    game.apply(Command::PopulationCap(1000)).unwrap();
+    game.settlers_due = 30.0;
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+    }
+    let came = settled(&game);
+    assert!(came > 5 && came <= 5 + beds, "{came} came, with {beds} beds free");
+    assert!(game.npcs.iter().filter(|n| !n.guest && n.party > 0).all(|n| n.adult(day)), "no children among them");
+    // Unlocked, they come as before, children and all.
+    game.apply(Command::LockPopulation(false)).unwrap();
+    assert_eq!(game.room_to_come(), None);
+}
+
 /// A group still far from the village at bedtime makes camp, and walks on
 /// in the morning.
 #[test]

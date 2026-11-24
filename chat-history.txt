@@ -3450,6 +3450,11 @@ Lets talk about production buildings with blocks like [INputs > output > progres
 2026-11-24 07:20 UTC
 Yes drop needs/production grids. i like the design layedout above. farms, hunters are special casses. Mines can have the output and progress as they produce on a fixed scedule. For buildings using tools a consumption with progress can be intresting in a simlar way to the production.
 
+2026-11-24 08:40 UTC
+Add a feature to the town hall, to lock the population growth, this will stop imigrants to enter town, unless its bellowe the set limit of population, imigrants may enter of there is enough space, but once locked, only grownup may imigragte in to the town. There should be a button to unlock it, and a button to increase the cap with +100 and a minus-100 (the number input field)
+
+Answers: births - "Births go on (Recommended)"; ways in - "All three (Recommended)"; space - "Free beds (Recommended)".
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -3922,3 +3927,5 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 11:30 UTC  PR #428: Hunger beside food: late supper, the stalls asked, guests who stay
 2026-11-24 13:43 UTC  PR #429: Workplace audit: --scenario audit and every workplace on its own (tests/workplaces.rs); a horse farm never full, why() full only when full, a full mine fetched from
 2026-11-24 13:52 UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
+  UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
+2026-11-24 13:48 UTC  PR #432: Population lock on the town screen: newcomers grown only, into free beds, under a cap moved by -100/+100 or typed; births go on

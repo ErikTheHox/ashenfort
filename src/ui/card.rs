@@ -98,6 +98,10 @@ pub(super) enum Row {
     /// hold, and - its figure + how many more are ordered (the figure
     /// clicked: typed in; `typing`: the digits so far).
     Order { cargo: Cargo, have: u32, ordered: u16, off: bool, typing: Option<String> },
+    /// The population lock on the town screen (the owner, 2026-11-24): a
+    /// padlock button, lit while locked; and - [cap] + at the right, the cap
+    /// typed in when clicked, red once the villagers have reached it.
+    Cap { locked: bool, people: u32, cap: u32, typing: Option<String> },
 }
 
 /// A small mark drawn in code before a figure (`Row::Marks`).
@@ -278,7 +282,7 @@ impl Row {
             Row::Rule => 5,
             Row::Recipe { from, .. } => RECIPE_H.max(from.len() as i32 * STOCK_H + 6),
             Row::Bar(..) | Row::Workers { .. } | Row::Button(..) => LINE + 3,
-            Row::Order { .. } => ORDER_H,
+            Row::Order { .. } | Row::Cap { .. } => ORDER_H,
             Row::Signs(_) => SIGN_W + 3,
             Row::Days { .. } => DAYS_H,
             Row::Marks(_) => LINE + 1,
@@ -308,6 +312,7 @@ impl Row {
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
             Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999"),
+            Row::Cap { .. } => lock_button_w() + 2 * CHAR_W + 2 * STEP + cap_figure_w() + 6,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
     }
@@ -541,6 +546,29 @@ impl Card {
         None
     }
 
+    /// Where on the population lock's row (mx, my) falls, for a card drawn
+    /// at (x, y): its padlock button (`Name`), -, the figure or +.
+    pub fn cap_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<OrderHit> {
+        let (ry, _) = self.row_top(y, |r| matches!(r, Row::Cap { .. }))?;
+        let (left, right) = (x + self.pad(), x + self.size().0 - self.pad());
+        let (plus, minus) = cap_buttons(right);
+        let by = ry + (ORDER_H - STEP) / 2;
+        if !(by..by + STEP).contains(&my) {
+            return None;
+        }
+        if (plus..plus + STEP).contains(&mx) {
+            Some(OrderHit::More)
+        } else if (minus..minus + STEP).contains(&mx) {
+            Some(OrderHit::Less)
+        } else if (minus + STEP..plus).contains(&mx) {
+            Some(OrderHit::Field)
+        } else if (left..left + lock_button_w()).contains(&mx) {
+            Some(OrderHit::Name)
+        } else {
+            None
+        }
+    }
+
     /// The cell at (mx, my), for a card drawn at (x, y).
     pub fn cell_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<&Cell> {
         let (cx, cy) = (mx - x - self.pad(), my - y - self.pad() - self.cells_top());
@@ -553,6 +581,18 @@ impl Card {
 /// An order row's - and + buttons' left edges, for the card's inner right edge.
 fn order_buttons(right: i32) -> (i32, i32) {
     (right - STEP, right - 2 * STEP - order_figure_w() - 4)
+}
+
+/// The population lock's figure, its padlock button's width, and its - and
+/// + buttons' left edges for the card's inner right edge.
+fn cap_figure_w() -> i32 {
+    text_width("99999_") + 4
+}
+fn lock_button_w() -> i32 {
+    STEP + 2 + text_width("LOCKED") + 3
+}
+fn cap_buttons(right: i32) -> (i32, i32) {
+    (right - STEP, right - 2 * STEP - cap_figure_w() - 4)
 }
 
 /// What a store does with a good, in a word.
@@ -1295,6 +1335,26 @@ impl Session {
                     let fx = minus + STEP + 3 + (stepper_figure_w() - text_width(&f)) / 2;
                     text(frame, fx, py + 2, &f, if *set { GOLD } else { INK });
                 }
+                Row::Cap { locked, people, cap, typing } => {
+                    // The padlock button - lit and "LOCKED" while on - and
+                    // - [cap] + at the right.
+                    let by = py + (ORDER_H - STEP) / 2;
+                    let ty = py + (ORDER_H - CHAR_H) / 2;
+                    art::button_box(frame, px, by, lock_button_w(), STEP, if *locked { art::Tone::Pressed } else { art::Tone::Plain });
+                    art::glyph(frame, &ALLOW_MARK, px + (STEP - 5) / 2 + 1, by + (STEP - ALLOW_MARK.len() as i32) / 2, if *locked { GOLD } else { DIM });
+                    text(frame, px + STEP + 2, ty, if *locked { "LOCKED" } else { "OPEN" }, if *locked { GOLD } else { INK });
+                    let (plus, minus) = cap_buttons(px + inner);
+                    // (The cap red once the villagers have reached it.)
+                    let full = *locked && people >= cap;
+                    for (bx, glyph) in [(minus, &art::MINUS[..]), (plus, &art::PLUS[..])] {
+                        art::button_box(frame, bx, by, STEP, STEP, art::Tone::Plain);
+                        art::glyph(frame, glyph, bx + (STEP - 5) / 2, by + (STEP - glyph.len() as i32) / 2, GOLD);
+                    }
+                    let (fx, fw) = (minus + STEP + 2, plus - minus - STEP - 4);
+                    art::slot_box(frame, fx, by, fw, STEP, if typing.is_some() { art::Tone::Lit } else { art::Tone::Plain });
+                    let f = typing.as_ref().map_or(cap.to_string(), |d| format!("{d}_"));
+                    text(frame, fx + (fw - text_width(&f)) / 2, ty, &f, if full && typing.is_none() { art::pal::DANGER } else if typing.is_some() || *locked { GOLD } else { DIM });
+                }
                 Row::Order { cargo, have, ordered, off, typing } => {
                     // The icon and name (crossed out while not made here),
                     // the stores' figure, then - [ordered] + at the right.
@@ -1455,6 +1515,15 @@ impl Row {
                 "- AND +: HOW MANY MAY WORK HERE".to_string(),
             ]),
             Row::Bar(label, have, room) => Some(vec![format!("{label} {have} OF {room}")]),
+            Row::Cap { locked, people, cap, .. } => Some(vec![
+                if *locked {
+                    format!("POPULATION LOCKED AT {cap}: {people} NOW - NEWCOMERS ONLY GROWN, INTO FREE BEDS, WHILE UNDER IT")
+                } else {
+                    format!("POPULATION OPEN: NEWCOMERS COME AS THEY WILL ({people} NOW)")
+                },
+                "THE PADLOCK LOCKS OR OPENS IT - AND + MOVE THE CAP BY 100, CLICK THE FIGURE TO TYPE IT".to_string(),
+                "BIRTHS GO ON".to_string(),
+            ]),
             Row::Order { cargo, have, ordered, off, .. } => Some(vec![
                 format!("{} - {} IN THE STORES, {} MORE ORDERED", cargo.name(), cargo.shown(*have), cargo.shown(*ordered as u32)),
                 if *off { "NOT MADE HERE - CLICK THE NAME TO MAKE IT AGAIN" } else { "CLICK THE NAME TO STOP MAKING IT HERE" }.to_string(),

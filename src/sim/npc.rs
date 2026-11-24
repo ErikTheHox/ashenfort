@@ -1345,8 +1345,12 @@ impl Game {
             let fed = self.edible() > self.pop as u32 * self.lean_days() / 2;
             // (More if the town is content, fewer if not.)
             let chance = (if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] }) * self.draw();
-            if n.leave_day != 0 && self.rng.f32() < chance {
+            // (Not while the population is locked and there is no room.)
+            if n.leave_day != 0 && self.rng.f32() < chance && self.come_room != Some(0) {
                 n.guest = false;
+                if let Some(room) = self.come_room.as_mut() {
+                    *room -= 1;
+                }
                 // (Their hunger counts from today, as a newcomer's: a
                 // guest's days were not counted, and all of the visit came
                 // at once - four days with a caravan, and they starved the
