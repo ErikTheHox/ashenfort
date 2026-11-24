@@ -3627,6 +3627,11 @@ impl Session {
         };
         for c in self.game.companies.iter().filter(|c| c.formed && c.out) {
             flag(frame, c.post, false, if self.picked == Some(c.id) { [240, 196, 70] } else { [196, 48, 40] });
+            // The picked company on guard: its engage range round its post
+            // (the owner, 2026-11-24).
+            if self.picked == Some(c.id) && c.order == crate::sim::war::Order::Guard {
+                self.draw_ring(frame, c.post, GUARD_REACH, [240, 196, 70]);
+            }
         }
         let open = match self.tool {
             Tool::Rally(g) => Some(g),

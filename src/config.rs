@@ -859,6 +859,11 @@ pub const MAIL_TICKS: u32 = 900;
 /// SWORD_HIT blows every SWORD_SWING ticks.
 pub const SWORD_TICKS: u32 = 900;
 pub const SWORD_REACH: f32 = 5.0;
+/// A swordsman or a rider with a blade breaks from the line for the dead
+/// within ENGAGE_RANGE of him and fights on his own, back to his place when
+/// none is that near; his company halts with the dead half that from it and
+/// does not wheel about (the owner, 2026-11-24).
+pub const ENGAGE_RANGE: f32 = 40.0;
 pub const SWORD_HIT: u8 = 2;
 pub const SWORD_SWING: u16 = 28;
 pub const LEATHER_TICKS: u32 = 600;
@@ -1088,12 +1093,13 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 pub const RAID_EDGE: f32 = 32.0;
 pub const DEAD_FAR_CELLS: u32 = 8;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
-/// are coming): each is pushed away from every other within DEAD_SPREAD of
+/// are coming; 12 until 2026-11-24, when the owner had them come a little
+/// closer together): each is pushed away from every other within DEAD_SPREAD of
 /// it (twice that from a giant), the nearer the harder, by at most
 /// DEAD_PUSH a tick - on the way in and round what they attack. Their
 /// steps wear the ground DEAD_WEAR times as hard as a villager's, so a way
 /// the raids come by widens, turns to dirt and loses its trees.
-pub const DEAD_SPREAD: f32 = 12.0;
+pub const DEAD_SPREAD: f32 = 8.0;
 pub const DEAD_PUSH: f32 = 0.3;
 pub const DEAD_WEAR: u8 = 2;
 /// A giant tramples every tree in its way (the owner, 2026-11-23): one

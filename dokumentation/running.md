@@ -509,6 +509,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 242. A town of the villagers' own on a 2048 map (seed 2, of six the slowest to stone) has a stone mine and 300 px of stone road by midsummer, day 12 (`tests/roads.rs`).
 243. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; its build area is then ringed in gold at `PLAN_REACH` (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it_and_rings_its_area`).
 244. A mine's yard holds four slots (2026-11-24, with its fourth miner): with three slots' worth waiting its miners still have work, with four it is full (`a_mines_yard_holds_four_slots`).
+245. Swordsmen break the line to fight: three of the dead close before a posted company, at least two swordsmen leave their places for them, the line does not wheel about, the dead are cut down, and every swordsman is back in his place after (`swordsmen_break_the_line_to_fight`).
 
 ## Measured performance
 

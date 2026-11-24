@@ -1899,8 +1899,14 @@ impl Game {
                 self.companies[k].charging = false;
             }
             let charging = self.companies[k].charging;
-            let hold = if front || charging { FRONT_HOLD } else { BOW_RANGE * 0.7 };
-            self.companies[k].facing = (dx / d, dy / d);
+            // (A line of blades halts with the dead in reach of its men, who
+            // break from it to fight, and does not wheel about while they
+            // do: `fight`.)
+            let blades = members.iter().any(|s| matches!(s.arm, Arm::Sword | Arm::Cavalry)) || charging;
+            let hold = if blades { ENGAGE_RANGE / 2.0 } else if front { FRONT_HOLD } else { BOW_RANGE * 0.7 };
+            if !blades || d > ENGAGE_RANGE {
+                self.companies[k].facing = (dx / d, dy / d);
+            }
             if holding {
             } else if riders && d < KEEP_OFF {
                 // Too close: fall back, away from them - straight back, or
@@ -2278,7 +2284,18 @@ impl Game {
                 }
             }
         }
-        if watch.is_none() {
+        // A blade breaks from the line for the nearest of the dead within
+        // ENGAGE_RANGE of him, and fights on his own - back to his place
+        // when none is that near (the owner, 2026-11-24: the line kept its
+        // shape and wheeled about, striking).
+        let blade = matches!(s.arm, Arm::Sword | Arm::Cavalry) || (s.arm == Arm::Raider && s.sword && self.companies[k].charging);
+        let chase = if watch.is_none() && blade && s.up.is_none() { self.nearest_dead(s.x, s.y, ENGAGE_RANGE, false) } else { None };
+        if let Some(d) = chase {
+            let at = (self.skeletons[d].x, self.skeletons[d].y);
+            if (at.0 - s.x).hypot(at.1 - s.y) > SWORD_REACH * 0.8 {
+                self.go_to(s, at);
+            }
+        } else if watch.is_none() {
             self.to_place(s, k, place);
         }
         // Posted at a ballista: they work it, turned to its aim.
@@ -2288,7 +2305,9 @@ impl Game {
         }
         let company = &self.companies[k];
         let facing = watch.unwrap_or(company.facing);
-        if !s.up.is_some_and(|u| u.moving) {
+        if let Some(d) = chase {
+            s.look = (self.skeletons[d].x, self.skeletons[d].y);
+        } else if !s.up.is_some_and(|u| u.moving) {
             s.look = (s.x + facing.0 * 10.0, s.y + facing.1 * 10.0);
         }
         // Up on a wall, a bowman sees and shoots further.
