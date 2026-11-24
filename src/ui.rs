@@ -2195,7 +2195,7 @@ impl Session {
             } else if let Some(b) = hovered_building {
                 if self.tool == Tool::Bulldoze {
                     self.draw_ghost(&b.pose, false, target);
-                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock) {
+                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
@@ -2216,6 +2216,11 @@ impl Session {
             // The store whose goods are showing is marked.
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
+                // (A tower's or ballista's card open: every one's reach, so
+                // the ground no bow covers shows - the owner, 2026-11-24.)
+                if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+                    self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
+                }
             }
             // A building pointed at in the build menu, or one being placed:
             // every one of its kind marked on the map, sites too (the owner,
@@ -4632,6 +4637,30 @@ mod tests {
         let px = world.px[ry as usize * w + rx as usize];
         let gold = art::pal::TRIM_LIGHT;
         assert!((0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "its ring in gold at {PLAN_REACH} px: {px:?}");
+    }
+
+    /// A tower pointed at shows every tower's reach: its own in gold, the
+    /// others' paler, so the ground no bow covers shows (the owner,
+    /// 2026-11-24).
+    #[test]
+    fn a_tower_pointed_at_shows_every_towers_reach() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 60.0, dx: 0.0, dy: 1.0 }).unwrap();
+        for x in [200.0, 330.0] {
+            game.place_built(Pose { mirror: false, span: 0, kind: Kind::Tower, x, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        }
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 2 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let at = s.cam.to_frame(w, h, 200.0, 256.0);
+        s.frame(&Input { mx: at.0, my: at.1, world_mouse: Some(at), ..Default::default() }, 0.0, &mut world, &mut ui);
+        for (x, tone) in [(200.0, art::pal::TRIM_LIGHT), (330.0, [200, 170, 120])] {
+            let (rx, ry) = s.cam.to_frame(w, h, x, 256.0 + BOW_RANGE * TOWER_REACH);
+            let px = world.px[ry as usize * w + rx as usize];
+            assert!((0..3).all(|c| (px[c] as i32 - tone[c] as i32).abs() < 30), "the ring of the tower at {x}: {px:?}, not {tone:?}");
+        }
     }
 
     /// Arrows are shown and typed by the arrow, kept by the sheaf (the

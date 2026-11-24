@@ -393,7 +393,12 @@ other castle-building games; the rules are our own.
   living out of doors they see within 100 px, soldiers up on the walls too: a peck every 90
   ticks kills a villager or wounds a soldier once. With no one to peck they wheel round the town
   90 px out. Swords cannot reach them: only arrows and bolts bring them down
-  (one does), and only a company with bowmen in it goes after them. They burn nothing and leave
+  (one does), and only a company with bowmen in it goes after them. While crows are about, a
+  villager running to hide passes by a nearer shelter for one under a manned tower's bows (within
+  135 px of it), if its door is no more than 100 px off (`COVER_RUN`, 2026-11-24): the crows after them
+  fly into the tower's arrows, so a tower among the workshops is the town's standing guard against
+  them. Point at a tower or ballista, or open its card, and every one's reach is ringed (its own in
+  gold), so the ground no bow covers shows. They burn nothing and leave
   the trader's carts alone.
 - **Necromancers** (since 2026-11-19) walk at the back of every raid from the eighth on: one, one
   more every sixth raid, up to three. A necromancer walks at a skeleton's pace toward the fallen
