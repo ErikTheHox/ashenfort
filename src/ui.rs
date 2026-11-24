@@ -141,7 +141,7 @@ pub enum Key {
     People,
     /// Turns the house tool's snapping into rows on or off.
     Snap,
-    /// C: flips the building in hand side to side - or, if it looks
+    /// F: flips the building in hand side to side - or, if it looks
     /// the same flipped, turns it a quarter, one way or the other.
     Flip,
     /// The war map on or off.
@@ -150,10 +150,12 @@ pub enum Key {
     Confirm,
     /// The debug view on or off: ranges of buildings and companies on guard.
     Debug,
-    /// A build menu tab opened from the keyboard (1 to 8, as the tabs
-    /// stand); with a list open a digit picks from it instead.
+    /// A build menu tab opened from the keyboard (< Z X C V B N M, as the
+    /// tabs stand); with a list open a digit picks from it.
+    /// (`Speed(i)`: 1 to 4 while no list is open.)
     Category(usize),
-    /// F: the game a speed faster, after the fastest the slowest again.
+    /// The game a speed faster, after the fastest the slowest again (no key
+    /// of its own since 2026-11-24: the speeds are 1 to 4).
     NextSpeed,
 }
 
@@ -697,17 +699,17 @@ const HELP: [&str; 18] = [
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
-    "1-8, THEN 1-9 0              A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
-    "X                            REMOVE A BUILDING OR SITE",
+    "< Z X C V B N M, THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
+    "DEL / G                      REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
-    "C                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
+    "F                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
     "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
     "T                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
-    "SPACE  PAUSE                 F  SPEED X1 X2 X4 X8, THEN X1 AGAIN",
+    "SPACE  PAUSE                 1-4  SPEED X1 X2 X4 X8 (NO BUILD LIST OPEN)",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
     "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
 ];
@@ -1452,13 +1454,16 @@ impl Session {
             }
             keys.clear();
         }
-        // The build menu by digits (the owner, 2026-11-23): with a list open
-        // - a tab's, or the town hall's alone before there is one - a digit
-        // picks from it, 1 the top, 0 the tenth; else it opens a tab.
+        // The build menu's lists by digits (the owner, 2026-11-23): with a
+        // list open - a tab's, or the town hall's alone before there is one -
+        // a digit picks from it, 1 the top, 0 the tenth; with none, 1 to 4
+        // are the speeds (the tabs are the bottom row of letters since
+        // 2026-11-24).
         let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { self.menu.map(|c| MENU[c].1) };
         // (Not the digits of a figure being typed.)
         if let (false, Some(list), Some(&d)) = (typed_figure, list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
-            keys.retain(|k| !matches!(k, Key::Category(_)));
+            // (A digit picks from the list, not a speed.)
+            keys.retain(|k| !matches!(k, Key::Speed(_)));
             if let Some(&tool) = list.get((d as usize - '0' as usize + 9) % 10) {
                 let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
                 self.pick(tool);
@@ -1514,7 +1519,7 @@ impl Session {
                     self.picked = None;
                 }
                 Key::Category(_) => {}
-                // C flips the building in hand front to back, across the
+                // F flips the building in hand front to back, across the
                 // line along its front: mirrored side to side and given a
                 // half turn, so its door is on the other side. (For a wall
                 // or moat it flips which side faces the dead.)
@@ -4580,7 +4585,7 @@ impl Session {
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
             } else {
-                "CLICK TO MARK - Q/E TO TURN - C TO FLIP"
+                "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
         }
