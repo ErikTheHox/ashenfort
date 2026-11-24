@@ -168,6 +168,13 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   `after_load`. Saves from before 2026-11-24 (bincode, `FDSAVE\0\1`) cannot be read: the
   menus show them as TOO OLD TO LOAD. `tests/save.rs` writes a save as another build would have
   (fields missing and extra, a kind and a good gone, the map maker changed) and loads it.
+- **Reference saves** (`tests/saves/`, `tests/old_saves.rs`): a save written by the game as it
+  stood on the date in its name (a village a day old on a 1,024 px map, about 330 KB), never
+  changed or taken away, and a line beside it of its buildings and people. Every one must load
+  with the build under test - at least 80% of its buildings standing, all its people - and run
+  half a day. A change that fails it breaks old saves: read more leniently or mend in
+  `after_load`. After a large change to what a save holds, add one:
+  `FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
   spoils the one before. Encoding goes into memory first (writing into the deflater is slower),
   then through the deflater. In a town of 562 people (2026-11-24): taking it 5 ms (2 as
