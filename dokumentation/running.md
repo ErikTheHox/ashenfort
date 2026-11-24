@@ -544,6 +544,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 266. A second bridge marked out half over a first, a tree at its far end: its builders cannot walk to the tree, leave it, and the bridge is built within eight days (`a_site_whose_tree_cannot_be_walked_to_is_built`; before, 0 of 9,600 for as long as the game ran).
 267. One of the dead in the town with a mass grave nearest and a barn beyond: it does not make for the grave, sets the barn alight within the day, and of six villagers beside the grave none hides in it (`a_mass_grave_is_neither_tinder_nor_shelter`; before, it stood at the grave and 8 hid there).
 268. A hound in a town of a hall and three barns with nobody about: over a day it is never more than 1,200 ticks in one place (`a_hound_in_the_town_roams_from_building_to_building`; before, 5,600 and counting).
+269. A group that spends a night in camp on its way in is not a day without food on the road (`newcomers_on_the_road_do_not_go_hungry`; before, a day hungry as they broke camp).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
