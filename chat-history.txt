@@ -4016,3 +4016,4 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 20:31 UTC  PR #450: Pin a window beside its X: it closes only by its X; a building's card held by its pin, the next opening beside it
 2026-11-24 20:40 UTC  PR #452: Stone roads in cobbles: round stones laid as a honeycomb, each strayed from its place - the same whichever way the road runs; --scenario paved
 2026-11-24 20:50 UTC  PR #446: Card statistics: today in the week, foragers/hunters/fisheries charted, a mine's horses, per-day tips; the war stable first; the first tavern by the hall
+2026-11-24 20:51 UTC  PR #454: Chat history: why the sheep farms give no wool
