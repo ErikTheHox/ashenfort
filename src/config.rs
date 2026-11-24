@@ -297,6 +297,11 @@ pub const IMMIGRATION_TICKS: u64 = 600;
 pub const IMMIGRANTS_PER_DAY: f32 = 15.6;
 pub const IMMIGRANTS_WAITING: f32 = 62.4;
 pub const GROUP_MIN: u32 = 4;
+
+/// The population lock's cap goes up and down by this on the town screen
+/// (the owner, 2026-11-24), and no higher than POP_CAP_MOST.
+pub const POP_CAP_STEP: u32 = 100;
+pub const POP_CAP_MOST: u32 = 99_900;
 pub const GROUPS_PER_DAY: u8 = 1;
 /// Immigration grows with the town (owner, 2026-11-19): IMMIGRANT_SHARE of
 /// its people more a day, up to IMMIGRANT_DAYS days' worth waiting, one

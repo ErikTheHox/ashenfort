@@ -75,6 +75,16 @@ cart) every `CART_GAP` to twice that, and a door shut as one goes in (`State::Ho
 look, `Audio::indoors`) every `DOOR_GAP` to twice that - both zoomed in a little (view 2 at most),
 gaps doubled at night, muffled by rain and winter; four takes each, pitch and loudness varied by
 `play_on`. The crowd beds were low-passed at 2.2 kHz (twice) after generation, to sound far off.
+Since 2026-11-24 two more beds: `amb_tavern` (-12 dB), an inn heard from outside from work's end
+(`Clock::schedule().1`) till sunrise, as loud as `inn_crowd_on_screen` (villagers in sight within
+`CROWD_REACH` of a tavern or alehouse, full at `CROWD_FEW`); and `amb_wind_winter` (-8 dB), as
+much as snow lies (`Clock::snow`). A company's tramp (`march`, three takes) every `MARCH_GAP`
+while `MARCH_FEW` soldiers are seen walking a path, view 2 at most. The animal heard every
+`ANIMAL_GAP` is one of those kept on screen, in turn (`animal_at`): a farm's fenced cattle or
+sheep, a sheep farm's flock, a pig farm's (`pig`), a horse farm's or war stable's horses (`horse`).
+The tunes when calm: `tavern` of an evening with `CROWD_FEW` by an inn in sight (view 2 at most),
+else `winter_day` by day with snow at half or more, else `town_day` or `town_night`. On the title
+menu `Audio::title` plays `title` (the beds out); other screens out of a game are quiet (`hush`).
 
 **The music follows the war** (2026-11-19). Once a second `Audio::life` asks `Game::war(300.0)`
 (`sim/dead.rs`): `Battle` while any of the dead stands within about 300 px of a building or a
@@ -1990,7 +2000,11 @@ no workers, workers with nothing to do, the fields growing, short of an input, f
 waiting for wood or stone, or for builders. The cards show the two the rest of the card does not
 say (workers with nothing to do; a site holding its material and nobody building it); the save
 inspector (`headless::inspect`) lists them all; the tests assert them
-(`dokumentation/testing-plan.md`).
+(`dokumentation/testing-plan.md`). Full means its yard is full (`Building::yard_room`); a
+workplace with no places wanted and a few units left is not needed (2026-11-24); a horse farm not
+breeding is not needed, or short of hay with its pair unfed (its `stored` counts toward the next
+foal, so `Building::made` is nothing there). `--scenario audit` (`dokumentation/workplace-audit.md`)
+asks every workplace each working hour for a year and sums the answers by kind.
 
 **The status overlay** (`ui::status`, R held): `trouble` gives each building's worst trouble;
 `draw_troubles` draws the signs and returns the one pointed at (a click pins its card);

@@ -65,3 +65,15 @@ door_1|0.8|0|a heavy wooden cottage door closing, one soft thud and a latch clic
 door_2|0.8|0|an old plank door pulled shut, a dull wooden knock and the creak of iron hinges
 door_3|0.8|0|a wooden hut door closing gently, a short muffled thump
 door_4|0.8|0|a rustic wooden door shutting with a latch falling into place, short and soft
+# 2026-11-24 (the owner's choice): an inn heard from outside of an evening, winter's wind, pigs and horses, a company on the march:
+amb_tavern|20|1|a busy medieval tavern heard from outside at night through a closed door and thick walls, muffled laughter and indistinct cheerful voices, wooden mugs knocking on tables, no music, no clear words
+amb_wind_winter|20|1|a cold winter wind blowing steadily across open snow-covered fields, low soft howling gusts rising and falling, bleak and empty, no birds, no music
+pig_1|2|0|a farm pig grunting twice in a muddy pen, low and short, outdoors
+pig_2|2|0|a pig snuffling and giving one short squeal in a farmyard sty
+pig_3|2|0|two pigs grunting contentedly while rooting in straw, soft and low
+horse_1|2|0|a horse whinnying once in a paddock, clear and short, outdoors
+horse_2|2|0|a horse snorting and blowing through its nostrils, then a stamp of a hoof on earth
+horse_3|2|0|a soft low nicker of a horse in a stable yard, short and calm
+march_1|4|0|a troop of medieval soldiers marching past in step on a dirt road, heavy boots on earth, leather straps and mail rattling, no voices
+march_2|4|0|a company of armed men marching by on a village track, steady tramp of many feet, shields and scabbards knocking softly, no voices
+march_3|4|0|medieval infantry walking past in formation on packed earth, rhythmic footfalls and the clink of kit and buckles, no voices, no music

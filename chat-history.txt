@@ -3450,6 +3450,11 @@ Lets talk about production buildings with blocks like [INputs > output > progres
 2026-11-24 07:20 UTC
 Yes drop needs/production grids. i like the design layedout above. farms, hunters are special casses. Mines can have the output and progress as they produce on a fixed scedule. For buildings using tools a consumption with progress can be intresting in a simlar way to the production.
 
+2026-11-24 08:40 UTC
+Add a feature to the town hall, to lock the population growth, this will stop imigrants to enter town, unless its bellowe the set limit of population, imigrants may enter of there is enough space, but once locked, only grownup may imigragte in to the town. There should be a button to unlock it, and a button to increase the cap with +100 and a minus-100 (the number input field)
+
+Answers: births - "Births go on (Recommended)"; ways in - "All three (Recommended)"; space - "Free beds (Recommended)".
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -3462,6 +3467,13 @@ Answers (phase 2, the cards, with the icon-cards work going on beside it): "Scro
 Lets increase the amount of worker in the "Logistic center" from 4 workers to 6. and upgraded from 8 to 12. increase the amount of workers in the mine from 3 to 4 and increase output based on this.
 
 Answers: mines - "All three (Recommended)"; output - "Also a bigger yard"; horse carts - "Raise to 12 (Recommended)".
+
+2026-11-24 08:20 UTC
+Test each building, try to make sure it behave as it should
+
+Answers: approach - "Audit, then fix (Recommended)"; scope - "Workplaces first (Recommended)"; keep it - "Yes, as a test (Recommended)".
+
+Answers (fixes): "Horse farm FULL sign (Recommended)", "Haulers help stalled mines (Recommended)", "Building beyond the automated planner area can be done for "Testin" but never for real run. in testing yes ofcourse, like the test can build human only buildings"; starvation - "Investigate after the fixes (Recommended)".
 
 == Session cceac610 (2026-11-24) ==
 2026-11-24
@@ -3528,6 +3540,12 @@ Answers: inn stay - "1 game hour later (Recommended)"; sounds - "Ale house bed (
 We have flying enemies in the enemy roster, that can go over mountains and walls, what can we do to defend the town from this flying menece, how should it be doable for player to defend more passively and easy. should we add a new tower or is horse raiders good enough
 
 Answer (to: no new tower - 1 villagers run to shelter under a tower, 2 show every tower's reach, 3 ballista against crows, 4 a tower upgrade): "go for 1,2"
+
+2026-11-24 11:20 UTC
+give me command to set the key
+
+2026-11-24 11:30 UTC
+the key is not in the .bashrc file, might need to update it for this session
 
 == What came of it: pull requests merged into main ==
 
@@ -3907,3 +3925,7 @@ Answer (to: no new tower - 1 villagers run to shelter under a tower, 2 show ever
 2026-11-24 10:21 UTC  PR #425: Audit, the smaller things: carts, supplies, stranded goods, the map's edge, leatherworkers
 2026-11-24 11:01 UTC  PR #426: Crows: villagers shelter under manned towers; every tower's reach shown
 2026-11-24 11:30 UTC  PR #428: Hunger beside food: late supper, the stalls asked, guests who stay
+2026-11-24 13:43 UTC  PR #429: Workplace audit: --scenario audit and every workplace on its own (tests/workplaces.rs); a horse farm never full, why() full only when full, a full mine fetched from
+2026-11-24 13:52 UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
+  UTC  PR #430: More sound: inn bed and tune, winter wind and tunes, pigs, horses, marching, night tunes, title theme
+2026-11-24 13:48 UTC  PR #432: Population lock on the town screen: newcomers grown only, into free beds, under a cap moved by -100/+100 or typed; births go on

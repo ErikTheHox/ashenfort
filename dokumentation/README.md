@@ -41,6 +41,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 | [camps-plan.md](camps-plan.md) | Plan (2026-11-18): companies' camps at night, camps that grow and rot, horse pens, towers on walls with their own crews |
 | [ui-and-clearance-plan.md](ui-and-clearance-plan.md) | Plan (2026-11-18): start with 50, clearing sites as work, and a leaner interface - pictures and colours in place of text |
+| [workplace-audit.md](workplace-audit.md) | The workplaces audited (2026-11-24): a town of its own asked hourly why each workplace is not working, each workplace on its own; what was wrong and fixed, what is the player's, the starvation still open |
 | [testing-plan.md](testing-plan.md) | Testing small parts of the game: why things are not working, the save inspector, chain tests, a year of a town (2026-11-20) |
 | [audit-2026-11-24.md](audit-2026-11-24.md) | Audit (2026-11-24): the game gone through for bugs with `tests/audit.rs` - three proved (joined cottages' households left homeless in the books, the dead standing for good behind water, doors shut by a building's own barrels), smaller ones, and what was odd |
 | [owner-backlog.md](owner-backlog.md) | The owner's asks not yet built (2026-11-19), for any agent to take |

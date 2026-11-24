@@ -395,7 +395,10 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
         let mut open_menu = false;
         let mut open_over: Option<Page> = None;
         // (Out of a game - the title, the world being made - the town and its work fall quiet.)
-        if !matches!(screen, Screen::Playing { .. }) {
+        // (On the title menu, its tune.)
+        if matches!(screen, Screen::Title { .. }) {
+            audio.title(get_frame_time().min(0.1));
+        } else if !matches!(screen, Screen::Playing { .. }) {
             audio.hush();
         }
         match &mut screen {

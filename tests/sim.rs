@@ -602,6 +602,28 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     assert_eq!(workers(&game, mine), 0, "back in the order, the farm takes them again");
 }
 
+/// A horse farm's count toward its next foal is not goods waiting to be
+/// carried (2026-11-24: it read as a full yard, so the status overlay showed
+/// FULL over a horse farm most of the time): with no horses wanted it is
+/// not wanted, with its pair unfed short of hay - never full.
+#[test]
+fn a_horse_farm_breeding_is_never_full() {
+    use final_defense::sim::why::Why;
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Stable, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    let set = |g: &mut Game, horsed: bool| {
+        let b = g.buildings[farm as usize].as_mut().unwrap();
+        (b.yard_clear, b.workers, b.horsed, b.stored) = (true, 2, horsed, 60);
+    };
+    set(&mut game, true);
+    assert_eq!(game.horses_wanted(), 0);
+    assert_eq!(game.buildings[farm as usize].as_ref().unwrap().made(), 0, "nothing waits at a horse farm");
+    assert_eq!(game.why(farm), Some(Why::NotWanted), "no horses wanted");
+    set(&mut game, false);
+    assert_eq!(game.why(farm), Some(Why::Short(Cargo::Hay)), "its pair unfed");
+}
+
 /// A mine's yard holds four slots (the owner, 2026-11-24: four miners dig a
 /// third more, and the yard fills no sooner): with three slots' worth
 /// waiting its miners still have work; with four, they wait for carriers.
@@ -627,6 +649,16 @@ fn a_mines_yard_holds_four_slots() {
     };
     assert!(waiting(&mut game, 3), "three slots full (all a yard held before): still room to dig");
     assert!(!waiting(&mut game, 4), "four: full, waiting for carriers");
+    // With no miners wanted, a slot's worth left in the yard is not full
+    // (2026-11-24: it read as full); four slots are.
+    use final_defense::sim::why::Why;
+    let why_with = |g: &mut Game, slots: u8| {
+        let b = g.buildings[mine as usize].as_mut().unwrap();
+        (b.workers, b.wanted, b.stored) = (0, 0, slots * SLOT_UNITS);
+        g.why(mine)
+    };
+    assert_eq!(why_with(&mut game, 1), Some(Why::NotWanted), "a slot left: not wanted");
+    assert_eq!(why_with(&mut game, 4), Some(Why::Full), "four: full");
 }
 
 /// A mine upgraded for gold (the owner, 2026-11-21): the gold paid, twice
@@ -3112,6 +3144,44 @@ fn newcomers_come_in_groups() {
     // Groups of six and more bring a wagon: its horse and the wagon stay;
     // the ten led a second horse in besides.
     assert!(game.horse_carts >= 1 && game.horses > game.horse_carts, "{} horses, {} horse carts", game.horses, game.horse_carts);
+}
+
+/// The population locked (the owner, 2026-11-24): newcomers come grown
+/// only, no more than the room under the cap; the cap raised, no more than
+/// the free beds - nobody arrives homeless.
+#[test]
+fn a_locked_population_takes_only_grown_newcomers_into_free_beds() {
+    let mut game = bare_game(22);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+    }
+    game.set_stock(Cargo::Food, 3000);
+    game.apply(Command::LockPopulation(true)).unwrap();
+    assert_eq!(game.pop_cap, 100, "locked the first time: the villagers rounded up to the next 100");
+    game.apply(Command::PopulationCap(5)).unwrap();
+    game.settlers_due = 30.0;
+    let settled = |g: &Game| g.npcs.iter().filter(|n| !n.guest && n.party > 0).count();
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        assert!(game.villagers() <= 5, "{} villagers over a cap of 5: {:?}", game.villagers(), game.npcs.iter().map(|n| (n.party, n.guest, n.state, n.born)).collect::<Vec<_>>());
+    }
+    let day = game.clock.day();
+    assert_eq!(settled(&game), 5, "up to the cap");
+    // The cap raised far: only as many more as there are free grown beds.
+    let beds = game.housing().1 + game.arriving() + game.homeless();
+    game.apply(Command::PopulationCap(1000)).unwrap();
+    game.settlers_due = 30.0;
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+    }
+    let came = settled(&game);
+    assert!(came > 5 && came <= 5 + beds, "{came} came, with {beds} beds free");
+    assert!(game.npcs.iter().filter(|n| !n.guest && n.party > 0).all(|n| n.adult(day)), "no children among them");
+    // Unlocked, they come as before, children and all.
+    game.apply(Command::LockPopulation(false)).unwrap();
+    assert_eq!(game.room_to_come(), None);
 }
 
 /// A group still far from the village at bedtime makes camp, and walks on
@@ -7016,7 +7086,8 @@ fn smoke_rises_from_the_chimney() {
 
 /// A mine keeps its own horse cart and a third horse: once a load waits, its
 /// first miner drives it to the nearest store with room and brings the cart
-/// back to the mine, its horse to the pen - and haulers leave it alone.
+/// back to the mine, its horse to the pen - and haulers leave it alone while
+/// its yard has room (`a_full_mine_is_fetched_from_by_the_haulers`).
 #[test]
 fn a_miner_drives_the_mines_own_horse_cart() {
     let mut world = World::blank(512);
@@ -7070,6 +7141,52 @@ fn a_miner_drives_the_mines_own_horse_cart() {
     assert!(drove, "a miner drove the cart off with a load");
     assert!(held(&game) > before, "the load reached the yard: {} -> {}", before, held(&game));
     assert!(parked, "and the cart came back to the mine");
+}
+
+/// A full mine is fetched from (2026-11-24): its own horse cart out and its
+/// yard full, the carriers - the haulers, or free hands - take its stone
+/// away; before, it stood full till the cart came back and a miner happened
+/// to be at work to drive it, its crew carrying a load or two by hand.
+#[test]
+fn a_full_mine_is_fetched_from_by_the_haulers() {
+    let mut world = World::blank(512);
+    for y in 300..440 {
+        for x in 300..440 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 71);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.world.nodes = vec![(370.5, 370.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 130.0, 200.0, 1.0, 0.0)).unwrap();
+    for y in [80.0, 110.0, 140.0, 170.0, 230.0, 260.0, 290.0] {
+        game.place_built(pose(Kind::House, 70.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::Mine, 370.5, 370.5, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Logistics, 200.0, 330.0, 0.0, -1.0)).unwrap();
+    {
+        let b = game.buildings[mine as usize].as_mut().unwrap();
+        (b.horsed, b.horses, b.yard_clear, b.cart_away) = (true, HORSES_PER_MINE as u8, true, true);
+        b.stored = b.yard_room();
+    }
+    // (No miners: nobody digs, nobody of its own carries a load by hand -
+    // only carriers can empty its yard.)
+    game.apply(Command::Staff(mine, Some(0))).unwrap();
+    game.add_settlers(14);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Hay, 200);
+    let stored = |g: &Game| g.buildings[mine as usize].as_ref().unwrap().stored;
+    let full = stored(&game);
+    let mut fetched = false;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if stored(&game) < full {
+            fetched = true;
+            break;
+        }
+    }
+    assert!(fetched, "the carriers fetched from the full mine");
 }
 
 /// A workshop's work yard (smithy, weaponsmith, smelter, carpenter,

@@ -533,6 +533,7 @@ pub fn run(args: &Args) {
             shot(&game, &mut renderer, 250.0, 240.0, 1, "felled", &args.out);
         }
         "logistics" => logistics(&mut game, &mut renderer, args),
+        "audit" => audit(&mut game, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
         "style" => style_sheet(args),
@@ -2506,6 +2507,148 @@ fn aim(session: &mut Session, x: f32, y: f32) -> (Input, (f32, f32)) {
 
 /// What the player sees: the HUD, a farm's aura, a note on a house. Drives the
 /// same `Session` the window does, with a made-up mouse.
+/// Every kind with places to work at (`Kind::jobs`).
+const WORKPLACES: [Kind; 32] = [
+    Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
+    Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
+    Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
+    Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::Graveyard, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner, Kind::MassGrave,
+];
+
+/// The workplaces audited (the owner, 2026-11-24: "test each building"):
+/// a town of the villagers' own, from the town hall alone, run `--ticks`
+/// (a year by default) with no raids. Each working hour every built workplace is asked
+/// why it is not working (`sim::why`); per kind, the share of the looks in
+/// each answer, how full its places were while at work, and what it made
+/// against what its card says it makes a year, scaled to the hours it was
+/// at work and the hands it had.
+fn audit(game: &mut Game, args: &Args) {
+    use crate::sim::why::Why;
+    use std::collections::BTreeMap;
+    game.stand_in = true;
+    // (The buildings, not the war: no raid burns the town down.)
+    game.raids = false;
+    let (sx, sy) = game.world.start();
+    if game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx, y: sy, dx: 0.0, dy: 1.0 }).is_err() {
+        println!("no room for the town hall at the start");
+        return;
+    }
+    // The seams within reach of the hall: the nearest node of each ore.
+    for (name, ore) in [("stone", crate::world::G_ROCK), ("coal", crate::world::G_COAL), ("iron", crate::world::G_IRON)] {
+        let near = game.world.nodes.iter().filter(|n| n.2 == ore).map(|n| (n.0 - sx).hypot(n.1 - sy)).fold(f32::MAX, f32::min);
+        let n = game.world.nodes.iter().filter(|n| n.2 == ore).count();
+        println!("{name} nodes: {n}, the nearest {near:.0} px from the hall (reach {:.0})", if ore == crate::world::G_IRON { IRON_SEARCH } else { MINE_SEARCH });
+    }
+    // Water near the hall, for a clay pit (`found_clay_pit`: a shore within CLAY_SEARCH).
+    {
+        let w = &game.world;
+        let wet = |x: i32, y: i32| w.inside(x, y) && crate::world::is_water(w.ground[w.idx(x as usize, y as usize)]);
+        let mut near = f32::MAX;
+        for y in (sy as i32 - 1000..sy as i32 + 1000).step_by(4) {
+            for x in (sx as i32 - 1000..sx as i32 + 1000).step_by(4) {
+                if wet(x, y) {
+                    near = near.min((x as f32 - sx).hypot(y as f32 - sy));
+                }
+            }
+        }
+        println!("water: the nearest {near:.0} px from the hall (a clay pit looks within {CLAY_SEARCH:.0})");
+    }
+    const ANSWERS: [&str; 9] = ["work", "noworkers", "idle", "short", "full", "notwanted", "winter", "growing", "other"];
+    let answer = |w: Why| match w {
+        Why::Working => 0,
+        Why::NoWorkers => 1,
+        Why::Idle => 2,
+        Why::Short(_) => 3,
+        Why::Full => 4,
+        Why::NotWanted => 5,
+        Why::Winter => 6,
+        Why::Growing => 7,
+        _ => 8,
+    };
+    #[derive(Default)]
+    struct Tally {
+        looks: [u32; 9],
+        short: BTreeMap<String, u32>,
+        hands: f64,
+        places: f64,
+        expected: f64,
+    }
+    let mut tally: BTreeMap<String, Tally> = BTreeMap::new();
+    let hour = (DAY_TICKS / 24) as u64;
+    let total = if args.ticks == 0 { YEAR_TICKS as u64 - DAY_TICKS as u64 } else { args.ticks };
+    let start = game.clock.tick;
+    let mut work_hours = 0u64;
+    let mut season_shown = u32::MAX;
+    while game.clock.tick - start < total {
+        game.tick();
+        if game.clock.tick % hour != 0 || game.at_rest() {
+            continue;
+        }
+        work_hours += 1;
+        // Each season's first working hour: how the town stands.
+        if game.clock.day() % SEASON_DAYS == 0 && game.clock.day() != season_shown {
+            season_shown = game.clock.day();
+            println!(
+                "day {:>3}: villagers {} homeless {} edible {} | arrived {} born {} starved {} frozen {} old {} moved away {}",
+                game.clock.day(), game.villagers(), game.homeless(), game.edible(), game.arrived, game.born, game.starved, game.frozen, game.died_old, game.moved_away
+            );
+        }
+        for i in 0..game.buildings.len() as u16 {
+            let Some(b) = game.buildings[i as usize].as_ref().filter(|b| b.built && b.kind().jobs() > 0) else { continue };
+            let Some(why) = game.why(i) else { continue };
+            let t = tally.entry(b.kind().name().to_string()).or_default();
+            t.looks[answer(why)] += 1;
+            if let Why::Short(c) = why {
+                *t.short.entry(c.name().to_string()).or_default() += 1;
+            }
+            // Full: with the stores full of it too, or with a load the
+            // carriers may fetch (one the stores have room for, `Game::waiting`).
+            if why == Why::Full {
+                let line = if game.waiting(b).is_some() { "FULL, A LOAD TO FETCH" } else { "FULL, STORES FULL" };
+                *t.short.entry(line.to_string()).or_default() += 1;
+            }
+            if why == Why::Working {
+                t.hands += b.workers as f64;
+                t.places += b.jobs() as f64;
+                // (Its card's year, for the hands it has.)
+                let year = game.expected_year(b, i).unwrap_or(0) as f64;
+                t.expected += year * b.workers as f64 / b.kind().jobs().max(1) as f64;
+            }
+        }
+    }
+    let per_day = work_hours as f64 / (total as f64 / DAY_TICKS as f64);
+    println!("audit: {} days, {:.1} working hours a day, {} villagers", total / DAY_TICKS as u64, per_day, game.villagers());
+    println!("{:<22} {:>5} {:>6} {:>8} {:>8} {:>7} {:>9}  {}", "kind", "built", "sites", "made", "expected", "ratio", "hand-day", "share of working-hour looks (hands/places while at work) [short of / full]");
+    for (name, t) in &tally {
+        let all: u32 = t.looks.iter().sum();
+        let kind_of = |b: &&crate::sim::building::Building| b.kind().name() == name.as_str();
+        let built = game.buildings.iter().flatten().filter(kind_of).filter(|b| b.built).count();
+        let made: u32 = game.buildings.iter().flatten().filter(kind_of).map(|b| b.made[0] + b.made[1]).sum();
+        let expected = t.expected / (YEAR_DAYS as f64 * per_day.max(1.0));
+        let ratio = if expected > 0.5 { format!("{:.2}", made as f64 / expected) } else { "-".to_string() };
+        // What a hand made in a working day at it (the day's working hours).
+        let per_hand = if t.hands > 0.0 { format!("{:.1}", made as f64 / (t.hands / per_day.max(1.0))) } else { "-".to_string() };
+        let shares: Vec<String> = ANSWERS.iter().zip(t.looks).filter(|(_, n)| *n > 0).map(|(a, n)| format!("{a} {:.0}%", n as f64 * 100.0 / all.max(1) as f64)).collect();
+        let fill = if t.places > 0.0 { format!(" ({:.1}/{:.1})", t.hands / t.looks[0].max(1) as f64, t.places / t.looks[0].max(1) as f64) } else { String::new() };
+        let short = if t.short.is_empty() { String::new() } else { format!(" {:?}", t.short) };
+        let sites = game.buildings.iter().flatten().filter(kind_of).filter(|b| !b.built).count();
+        println!("{:<22} {:>5} {:>6} {:>8} {:>8.0} {:>7} {:>9}  {}{fill}{short}", name, built, sites, made, expected, ratio, per_hand, shares.join(", "));
+    }
+    // The homes: how many at each tier, and what those not content lack.
+    let mut tiers: BTreeMap<u8, u32> = BTreeMap::new();
+    let mut lacking: BTreeMap<String, u32> = BTreeMap::new();
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0) {
+        *tiers.entry(b.tier).or_default() += 1;
+        for n in b.wants() {
+            *lacking.entry(n.name().to_string()).or_default() += 1;
+        }
+    }
+    println!("homes by tier {tiers:?}; lacking {lacking:?}");
+    // The workplaces the town never built.
+    let never: Vec<&str> = WORKPLACES.iter().filter(|k| !tally.contains_key(k.name())).map(|k| k.name()).collect();
+    println!("never built: {never:?}");
+}
+
 fn ui_shots(game: Game, args: &Args) {
     let c = game.world.size as f32 / 2.0;
     let mut session = Session::new(64, args.seed);
@@ -2756,6 +2899,11 @@ fn ui_shots(game: Game, args: &Args) {
     (session.linked, session.cam.x, session.cam.y) = (None, c, c);
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
+    // The population locked, the cap at the villagers: the cap red.
+    let _ = session.game.apply(crate::sim::Command::LockPopulation(true));
+    let _ = session.game.apply(crate::sim::Command::PopulationCap(session.game.villagers() as u32));
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people_locked");
+    let _ = session.game.apply(crate::sim::Command::LockPopulation(false));
     // The work order's panel beside it, the mouse on the second trade's up arrow.
     session.orders = true;
     let at = session.work_order_arrows(480, 270).get(1).map_or((200, 100), |a| (a[0].0 + 3, a[0].1 + 3));
