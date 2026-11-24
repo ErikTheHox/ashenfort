@@ -833,7 +833,8 @@ hand carts on one side and a horse cart on the other, where there is room.
 Every mine also keeps a horse cart of its own and a third horse to draw it, parked at its side
 with the horse hitched. Once 10 of its stone, coal or ore wait, its first miner loads the cart,
 drives it to the nearest store with room (the yard by the mine, as a rule), and brings it
-back, the horse to the pen. Haulers leave a mine with its own cart alone. A horse farm breeds the
+back, the horse to the pen. Haulers leave a mine with its own cart alone while its yard has room;
+a full one they fetch from too (since 2026-11-24: with the cart out it once stood full). A horse farm breeds the
 mine's third horse along with its pair; if the driver dies on the road, the cart is lost and the
 mine is sent another horse.
 
