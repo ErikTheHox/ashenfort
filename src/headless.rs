@@ -2624,13 +2624,19 @@ fn audit(game: &mut Game, args: &Args) {
             // Full: with the stores full of it too, or with room in them (then
             // the carriers have not come).
             if why == Why::Full {
-                let room = crate::sim::npc::output_of(b).is_some_and(|c| game.stock(c) < game.capacity(c));
+                // (A load the carriers may fetch: one the stores have room for, `Game::waiting`.)
+                let room = game.waiting(b).is_some();
+                if room {
+                    let idle = game.npcs.iter().filter(|n| n.site == crate::sim::building::NONE && n.carry == 0 && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Logistics)).count();
+                    *t.short.entry(format!("IDLE HAULERS THEN: {}", idle.min(5))).or_default() += 1;
+                }
                 *t.short.entry(if room { "FULL, STORES WITH ROOM" } else { "FULL, STORES FULL" }.to_string()).or_default() += 1;
             }
             if b.kind() == Kind::Logistics {
                 for n in game.npcs.iter().filter(|n| n.job == i) {
                     t.crew += 1;
-                    t.carrying += (n.carry > 0) as u32;
+                    // (On no errand at all: nothing fetched, nothing to fetch.)
+                    t.carrying += (n.site == crate::sim::building::NONE && n.carry == 0) as u32;
                 }
             }
             if why == Why::Working {
@@ -2658,7 +2664,7 @@ fn audit(game: &mut Game, args: &Args) {
         let shares: Vec<String> = ANSWERS.iter().zip(t.looks).filter(|(_, n)| *n > 0).map(|(a, n)| format!("{a} {:.0}%", n as f64 * 100.0 / all.max(1) as f64)).collect();
         let fill = if t.places > 0.0 { format!(" ({:.1}/{:.1})", t.hands / t.looks[0].max(1) as f64, t.places / t.looks[0].max(1) as f64) } else { String::new() };
         let short = if t.short.is_empty() { String::new() } else { format!(" {:?}", t.short) };
-        let short = if t.crew > 0 { format!("{short} haulers carrying {:.0}% of the looks", t.carrying as f64 * 100.0 / t.crew as f64) } else { short };
+        let short = if t.crew > 0 { format!("{short} haulers on no errand {:.0}% of the looks", t.carrying as f64 * 100.0 / t.crew as f64) } else { short };
         let sites = game.buildings.iter().flatten().filter(kind_of).filter(|b| !b.built).count();
         rows.push((name.clone(), format!("{:<22} {:>5} {:>6} {:>8} {:>8.0} {:>7} {:>9}  {}{fill}{short}", name, built, sites, made, expected, ratio, per_hand, shares.join(", "))));
     }

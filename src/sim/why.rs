@@ -91,6 +91,10 @@ impl Game {
         if self.has_work(i) {
             return Some(Why::Working);
         }
+        // A horse farm breeds while horses are wanted and its pair is fed.
+        if kind == Kind::Stable {
+            return Some(if b.horsed { Why::NotWanted } else { Why::Short(Cargo::Hay) });
+        }
         // A planned industry the town has enough of (`plan`).
         if super::plan::aim(kind).is_some_and(|a| !self.short_of(a)) {
             return Some(Why::NotWanted);
