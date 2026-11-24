@@ -5,8 +5,10 @@ mod army;
 mod badge;
 mod card;
 
-/// `Session::typing`'s kind for a carpenter's order figure (0-2 are the trader's).
+/// `Session::typing`'s kind for a carpenter's order figure (0-2 are the trader's),
+/// and for the population lock's cap on the town screen.
 pub const ORDER_TYPING: u8 = 3;
+pub const CAP_TYPING: u8 = 4;
 pub mod sounds;
 pub mod status;
 pub mod menu;
@@ -21,7 +23,7 @@ use crate::sim::war::Order;
 use crate::sim::{Command, Game, Setup};
 
 /// The town screen's row that opens the work order's panel.
-const ORDER_LINE: i32 = 2;
+const ORDER_LINE: i32 = 3;
 /// The work order's panel (the owner, 2026-11-21: a panel of its own, up
 /// and down arrows): the lines above the trades, the side of an arrow
 /// button, the space between its columns, and its heading.
@@ -84,7 +86,7 @@ fn side_short(side: &str) -> String {
 }
 
 /// The town screen's line that opens the war panel.
-const WAR_LINE: i32 = 1;
+const WAR_LINE: i32 = 2;
 /// A store's panel: how many goods to a column, a column's width, and the
 /// lines above the goods.
 use crate::time::SEASON_NAMES;
@@ -1306,6 +1308,7 @@ impl Session {
         // A figure being typed takes the keys: digits, Backspace, Enter to
         // set it, Escape to leave it - and nothing else reacts to them.
         let mut keys = input.keys.clone();
+        let typed_figure = self.typing.is_some();
         if let Some((kind, idx, mut digits)) = self.typing.take() {
             for &ch in &input.typed {
                 if ch == '\u{8}' {
@@ -1315,9 +1318,12 @@ impl Session {
                 }
             }
             let order = kind == ORDER_TYPING;
+            let cap = kind == CAP_TYPING;
             if keys.contains(&Key::Confirm) {
                 if let Ok(n) = digits.parse::<u32>() {
-                    if order {
+                    if cap {
+                        let _ = self.game.apply(Command::PopulationCap(n));
+                    } else if order {
                         // (Arrows are typed by the arrow: `Cargo::unshown`.)
                         let kind = self.pinned.and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
                         let n = kind.and_then(|k| crate::sim::order_goods(k).get(idx as usize)).map_or(n, |c| c.unshown(n));
@@ -1326,7 +1332,7 @@ impl Session {
                         self.set_trade(kind, idx, n);
                     }
                 }
-            } else if !keys.contains(&Key::Cancel) && (if order { self.pinned.is_some() } else { self.trading }) {
+            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else if order { self.pinned.is_some() } else { self.trading }) {
                 self.typing = Some((kind, idx, digits));
             }
             keys.clear();
@@ -1335,7 +1341,8 @@ impl Session {
         // - a tab's, or the town hall's alone before there is one - a digit
         // picks from it, 1 the top, 0 the tenth; else it opens a tab.
         let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { self.menu.map(|c| MENU[c].1) };
-        if let (Some(list), Some(&d)) = (list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
+        // (Not the digits of a figure being typed.)
+        if let (false, Some(list), Some(&d)) = (typed_figure, list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
             keys.retain(|k| !matches!(k, Key::Category(_)));
             if let Some(&tool) = list.get((d as usize - '0' as usize + 9) % 10) {
                 let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
@@ -1441,6 +1448,7 @@ impl Session {
         let town = self.town_panel(fw as i32, fh as i32);
         let on_people = !on_orders && town.as_ref().is_some_and(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let town_row = town.as_ref().and_then(|(_, y, _, _, card)| card.row_at(*y, input.my)).map_or(-1, |k| k as i32);
+        let cap_hit = town.as_ref().filter(|_| on_people).and_then(|(x, y, _, _, card)| card.cap_at(*x, *y, input.mx, input.my));
         // A store's panel: a click on a good's line moves it on to the next setting.
         if self.pinned.is_some() && self.pinned_card(fw as i32, fh as i32).is_none() {
             self.pinned = None;
@@ -1620,6 +1628,21 @@ impl Session {
             if on_people && town_row == ORDER_LINE {
                 self.orders = !self.orders;
             }
+            // The population lock: the padlock locks or opens it, - and +
+            // move the cap by POP_CAP_STEP, the figure is typed in.
+            match cap_hit {
+                Some(card::OrderHit::Name) => _ = self.game.apply(Command::LockPopulation(!self.game.pop_locked)),
+                Some(hit @ (card::OrderHit::Less | card::OrderHit::More)) => {
+                    let (now, step) = (self.game.pop_cap, crate::config::POP_CAP_STEP);
+                    let to = if hit == card::OrderHit::More { now + step } else { now.saturating_sub(step) };
+                    let _ = self.game.apply(Command::PopulationCap(to));
+                }
+                Some(card::OrderHit::Field) => {
+                    self.typing = Some((CAP_TYPING, 0, String::new()));
+                    self.say("TYPE THE CAP - ENTER SETS IT, ESCAPE LEAVES IT");
+                }
+                None => {}
+            }
             match order_hit {
                 Some(OrderAct::Up(kind)) => _ = self.game.apply(Command::Promote(kind)),
                 Some(OrderAct::Down(kind)) => _ = self.game.apply(Command::Demote(kind)),
@@ -1630,7 +1653,7 @@ impl Session {
                 self.moving = Some((Panel::War, input.mx - x, input.my - y));
             } else if let (true, None, Some(b)) = (on_orders, order_hit, orders.as_ref()) {
                 self.moving = Some((Panel::Orders, input.mx - b.x, input.my - b.y));
-            } else if let (true, Some((x, y, ..))) = (on_people && town_row != WAR_LINE && town_row != ORDER_LINE, town.as_ref()) {
+            } else if let (true, Some((x, y, ..))) = (on_people && town_row != WAR_LINE && town_row != ORDER_LINE && cap_hit.is_none(), town.as_ref()) {
                 self.moving = Some((Panel::Town, input.mx - x, input.my - y));
             } else if let Some(p) = army_panels.iter().find(|p| p.close == Some(Close::Plan) && p.contains(input.mx, input.my)).filter(|_| army_hit.is_none()) {
                 self.moving = Some((Panel::Plan, input.mx - p.x, input.my - p.y));
@@ -3042,6 +3065,7 @@ impl Session {
                 mark(Mark::Child, c.children.to_string(), INK, format!("CHILDREN {}", c.children)),
                 mark(Mark::Good(Cargo::HorseCarts), g.guests().to_string(), DIM, format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed)),
             ]),
+            Row::Cap { locked: g.pop_locked, people: g.villagers() as u32, cap: g.pop_cap, typing: self.typing.as_ref().filter(|t| t.0 == CAP_TYPING).map(|t| t.2.clone()) },
             Row::Line("WAR - CLICK FOR THE WAR PANEL".to_string(), WARN),
             Row::Line(if self.orders { "WORK ORDER - CLICK TO HIDE" } else { "WORK ORDER - CLICK TO OPEN" }.to_string(), DIM),
             Row::Rule,
@@ -4747,6 +4771,43 @@ mod tests {
         assert!(s.war, "the war panel opened");
         let tip = (x..x + tw).flat_map(|mx| (y..y + th).map(move |my| (mx, my))).find_map(|(mx, my)| s.card_tip(&card, x, y, mx, my));
         assert!(tip.is_some_and(|t| t[0].starts_with("PEOPLE")), "the first figure's tip: the people");
+    }
+
+    /// The town screen's population lock: the padlock locks it (the cap the
+    /// villagers rounded up to 100), + and - move the cap by 100, the
+    /// figure clicked takes a typed cap, and the padlock opens it again.
+    #[test]
+    fn the_town_screen_locks_the_population() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.add_settlers(1);
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.people = true;
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let (x, y, tw, th, card) = s.town_panel(w as i32, h as i32).expect("the town screen");
+        let spot = |hit: card::OrderHit| (x..x + tw).flat_map(|mx| (y..y + th).map(move |my| (mx, my))).find(|&(mx, my)| card.cap_at(x, y, mx, my) == Some(hit)).expect("a spot on the lock's row");
+        let (lock, less, more, field) = (spot(card::OrderHit::Name), spot(card::OrderHit::Less), spot(card::OrderHit::More), spot(card::OrderHit::Field));
+        let click = |s: &mut Session, (mx, my): (i32, i32), world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx, my, ..Default::default() }, 0.0, world, ui);
+        };
+        click(&mut s, lock, &mut world, &mut ui);
+        assert!(s.game.pop_locked && s.game.pop_cap == 100, "locked at 100");
+        click(&mut s, more, &mut world, &mut ui);
+        click(&mut s, more, &mut world, &mut ui);
+        click(&mut s, less, &mut world, &mut ui);
+        assert_eq!(s.game.pop_cap, 200);
+        click(&mut s, field, &mut world, &mut ui);
+        s.frame(&Input { typed: vec!['4', '5', '0'], keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.game.pop_cap, 450, "typed in");
+        assert!(s.typing.is_none());
+        let (lx, ly) = lock;
+        assert!(s.card_tip(&card, x, y, lx, ly).is_some_and(|t| t[0].starts_with("POPULATION")), "its tip");
+        click(&mut s, lock, &mut world, &mut ui);
+        assert!(!s.game.pop_locked, "opened again");
     }
 
     /// A pinned card's goods and picture rows say in a hover tip what the

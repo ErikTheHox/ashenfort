@@ -2756,6 +2756,11 @@ fn ui_shots(game: Game, args: &Args) {
     (session.linked, session.cam.x, session.cam.y) = (None, c, c);
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
+    // The population locked, the cap at the villagers: the cap red.
+    let _ = session.game.apply(crate::sim::Command::LockPopulation(true));
+    let _ = session.game.apply(crate::sim::Command::PopulationCap(session.game.villagers() as u32));
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people_locked");
+    let _ = session.game.apply(crate::sim::Command::LockPopulation(false));
     // The work order's panel beside it, the mouse on the second trade's up arrow.
     session.orders = true;
     let at = session.work_order_arrows(480, 270).get(1).map_or((200, 100), |a| (a[0].0 + 3, a[0].1 + 3));

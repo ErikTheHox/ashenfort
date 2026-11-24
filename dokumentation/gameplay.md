@@ -1197,7 +1197,9 @@ draw from its contentment, half to half again, since 2026-11-19), up to four day
 waiting. They come in one group a day and one more for every 50 people, the day's wave
 split between them, each by its own road; a group sets out while fewer than 8 and one for every
 20 people are without a roof. No one makes up their mind to come to a town the dead have
-overrun - more of them about than the living in it - nor to one that has fallen.
+overrun - more of them about than the living in it - nor to one that has fallen. The player can
+lock the population on the town screen: then only grown newcomers come, into free beds, under a
+cap (see *The population lock*).
 
 ## The end of a town
 
@@ -1714,7 +1716,21 @@ people, children and travellers as icons with their figures; under WORK those wi
 the market and on guard, and one bar split into building (gold), carrying and idle (red); under
 HOUSES a face for happy, content and unhappy houses and those who left, a roof for each tier and
 the clothes for those with nothing warm; under YESTERDAY food and wood; under THIS YEAR people,
-the days food lasts, the days to harvest, and fuel against what winter needs (green or red). It, the war panel, the town hall's
+the days food lasts, the days to harvest, and fuel against what winter needs (green or red).
+
+**The population lock** (since 2026-11-24, the owner's) is the line under the people: a padlock
+button, OPEN or LOCKED, and the cap with a - and a + either side that move it by 100 (no lower
+than 0, no higher than 99,900); the cap clicked takes a typed figure (Enter sets it, Escape
+leaves it). Locked the first time, the cap is the villagers rounded up to the next 100. While
+locked, newcomers come grown only - no children in their groups - and only so many as there is
+room for under the cap and free grown-ups' beds in the houses not already spoken for by the
+homeless and those on the road in (`Game::room_to_come`): a group comes no bigger than that, of
+one if that is all, and none when there is no room. The same holds for a trader's settlers and
+travellers deciding to stay. Births go on, so the town can grow past the cap of itself. The cap
+shows red once the villagers have reached it. The padlock clicked again opens the town to
+newcomers as before; the cap is kept for the next lock.
+
+It, the war panel, the town hall's
 card and the town plan can be dragged anywhere by any part that is not clicked; where they were
 put is kept until the game is closed.
 

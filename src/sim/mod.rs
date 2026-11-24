@@ -198,6 +198,12 @@ pub enum Command {
     /// filled before every trade's, all of them, whatever the town plan
     /// wants (`Building::first`).
     Prioritise(u16, bool),
+    /// Locks the population (newcomers grown only, into free beds, under
+    /// the cap) or unlocks it; locked the first time, the cap is the
+    /// villagers rounded up to the next POP_CAP_STEP.
+    LockPopulation(bool),
+    /// Sets the population lock's cap.
+    PopulationCap(u32),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -533,6 +539,19 @@ pub struct Game {
     /// group of them, how many groups have set out today, the number the
     /// next group goes by, and the camps on the roads tonight.
     pub settlers_due: f32,
+    /// The player's population lock (the owner, 2026-11-24): while on,
+    /// newcomers - groups, a caravan's settlers, travellers who stay - come
+    /// grown only, and only into free beds while the villagers are under
+    /// `pop_cap` (`Game::room_to_come`). Births go on.
+    #[serde(default)]
+    pub pop_locked: bool,
+    #[serde(default)]
+    pub pop_cap: u32,
+    /// `room_to_come` as it stood at the start of this tick, less those
+    /// who have stayed since: for the villagers' step, when they are out
+    /// of `npcs` and cannot be counted.
+    #[serde(skip)]
+    pub(super) come_room: Option<u32>,
     groups_today: u8,
     /// The stores hold food enough to fill the pantries (set each tick,
     /// before the villagers are stepped).
@@ -861,6 +880,9 @@ impl Game {
             hearths: 0,
             stores: Vec::new(),
             settlers_due: 0.0,
+            pop_locked: false,
+            pop_cap: 0,
+            come_room: None,
             groups_today: 0,
             pantry_spare: false,
             next_party: 1,
@@ -1033,6 +1055,7 @@ impl Game {
     /// Counts what the villagers need to know this tick.
     fn take_stock(&mut self) {
         self.pop = self.npcs.len() + self.soldiers.len();
+        self.come_room = self.room_to_come();
         self.hearths = 0;
         self.stores.clear();
         self.pickups.clear();
@@ -1984,6 +2007,17 @@ impl Game {
                 Ok(())
             }
             Command::Upgrade(i) => self.upgrade(i),
+            Command::LockPopulation(on) => {
+                if on && self.pop_cap == 0 {
+                    self.pop_cap = (self.villagers() as u32 + 1).next_multiple_of(POP_CAP_STEP);
+                }
+                self.pop_locked = on;
+                Ok(())
+            }
+            Command::PopulationCap(cap) => {
+                self.pop_cap = cap.min(POP_CAP_MOST);
+                Ok(())
+            }
             Command::Prioritise(i, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 if b.jobs() == 0 || matches!(b.kind(), Kind::Logistics | Kind::TownHall | Kind::Market) {
@@ -3936,6 +3970,18 @@ impl Game {
         }
     }
 
+    /// How many newcomers may still come while the population is locked:
+    /// the room under the cap, and the free grown-ups' beds not spoken for
+    /// by the homeless and those on the road in. None: not locked.
+    pub fn room_to_come(&self) -> Option<u32> {
+        if !self.pop_locked {
+            return None;
+        }
+        let under = self.pop_cap.saturating_sub(self.villagers() as u32);
+        let beds = self.housing().1.saturating_sub(self.homeless() + self.arriving()) as u32;
+        Some(under.min(beds))
+    }
+
     /// Is it day, with the given part of it (0..1 of the working day) on?
     fn daytime(&self, part: Range<f32>) -> bool {
         let (wake, evening, _) = self.clock.schedule();
@@ -3956,10 +4002,18 @@ impl Game {
         // the town, each its share.
         let groups = (GROUPS_PER_DAY as usize + self.pop / GROUP_PEOPLE).min(u8::MAX as usize) as u8;
         let left = groups.saturating_sub(self.groups_today).max(1) as u32;
-        let size = (self.settlers_due as u32).div_ceil(left).max(GROUP_MIN.min(self.settlers_due as u32));
+        let mut size = (self.settlers_due as u32).div_ceil(left).max(GROUP_MIN.min(self.settlers_due as u32));
         let unhoused = self.homeless() + self.arriving();
         if !self.daytime(0.0..0.5) || self.groups_today >= groups || size < GROUP_MIN || !self.hall_built() || unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE {
             return;
+        }
+        // (Locked: no more than there is room and beds for - a group of
+        // one if that is all.)
+        if let Some(room) = self.room_to_come() {
+            size = size.min(room);
+            if size == 0 {
+                return;
+            }
         }
         let edge = self.world.size as f32;
         for attempt in 0..12 {
@@ -4009,7 +4063,8 @@ impl Game {
         if !self.far.as_ref().is_some_and(|f| f.reaches(x, y)) {
             return 0;
         }
-        let children = if exit.is_none() && size - size / 3 > 2 { size / 3 } else { 0 };
+        // (No children while the population is locked.)
+        let children = if exit.is_none() && !self.pop_locked && size - size / 3 > 2 { size / 3 } else { 0 };
         let (party, day) = (self.next_party, self.clock.day() as i32);
         let first = self.npcs.len();
         // In a column toward the village, the first of them - who drives the
