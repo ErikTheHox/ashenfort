@@ -572,10 +572,79 @@ impl Game {
                 f32::NEG_INFINITY
             } else {
                 let jobs: f32 = industry.iter().filter(|(p, _)| d2(p, x, y) < LOGISTICS_GATHER * LOGISTICS_GATHER).map(|&(_, j)| j).sum();
-                jobs * 100_000.0 - PULL_TOWN * d2(&centre, x, y).sqrt().min(PULL_FAR)
+                jobs * PER_JOB - PULL_TOWN * d2(&centre, x, y).sqrt().min(PULL_FAR)
             }
         };
-        !anchors.is_empty() && self.found_scored(Kind::Logistics, &anchors, (48.0, 120.0), &pull)
+        // Along a road where it can (the owner, 2026-11-24): the best spot
+        // facing a road among the industry, its front a little back from it,
+        // against the best among the industry as before - a side along a road
+        // worth LOGISTICS_ROADSIDE jobs more (`best_scored` counts it too).
+        let roads = self.roads_near(&anchors, LOGISTICS_GATHER);
+        let by_road = if roads.is_empty() { None } else { self.best_by_road(Kind::Logistics, &roads, &pull) };
+        let among = if anchors.is_empty() { None } else { self.best_scored(Kind::Logistics, &anchors, (48.0, 120.0), &pull) };
+        let best = [by_road, among].into_iter().flatten().max_by(|a, b| a.0.total_cmp(&b.0));
+        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// A building facing a road: from a point of road, out a little more
+    /// than its depth to the front, in one of the eight ways, turned back to
+    /// face the point - where it stands clear (`free_ground`) with a side
+    /// along the road (`road_sides`), the best by `pull` (with the road's
+    /// worth, as `best_scored` adds it), and its worth. None if none.
+    fn best_by_road(&mut self, kind: Kind, roads: &[(f32, f32)], pull: &dyn Fn(f32, f32) -> f32) -> Option<(f32, Pose)> {
+        let deep = kind.front();
+        let mut best: Option<(f32, Pose)> = None;
+        for _ in 0..96 {
+            let (rx, ry) = roads[self.rng.below(roads.len() as u32) as usize];
+            let a = self.rng.below(8) as f32 * std::f32::consts::FRAC_PI_4;
+            let (ux, uy) = (a.cos(), a.sin());
+            // (Clear of the road by the open ground left round a building.)
+            let d = deep + self.rng.range(6.0, ROADSIDE_GAP as f32 + 2.0);
+            let (x, y) = ((rx + ux * d).floor() + 0.5, (ry + uy * d).floor() + 0.5);
+            let pose = Pose { mirror: self.rng.below(2) == 0, span: 0, kind, x, y, dx: -ux, dy: -uy };
+            if self.over_water((rx, ry), (x, y)) {
+                continue;
+            }
+            let worth = pull(x, y) + self.traffic(x, y) as f32 + roadside_worth(kind);
+            if worth == f32::NEG_INFINITY || best.as_ref().is_some_and(|(most, _)| worth <= *most) {
+                continue;
+            }
+            if self.free_ground(&pose) && self.road_sides(&pose) > 0 {
+                best = Some((worth, pose));
+            }
+        }
+        best
+    }
+
+    /// Road (`is_road`) within `reach` of any of the points: a point of it
+    /// every ROAD_GRID px, at most ROAD_POINTS of them.
+    fn roads_near(&mut self, around: &[(f32, f32)], reach: f32) -> Vec<(f32, f32)> {
+        const ROAD_GRID: i32 = 8;
+        const ROAD_POINTS: usize = 400;
+        let w = &self.world;
+        let mut seen = std::collections::HashSet::new();
+        let mut out = Vec::new();
+        let r = (reach as i32 / ROAD_GRID) * ROAD_GRID;
+        for &(ax, ay) in around {
+            let (gx, gy) = ((ax as i32 / ROAD_GRID) * ROAD_GRID, (ay as i32 / ROAD_GRID) * ROAD_GRID);
+            for y in (gy - r..=gy + r).step_by(ROAD_GRID as usize) {
+                for x in (gx - r..=gx + r).step_by(ROAD_GRID as usize) {
+                    if !w.inside(x, y) || ((x - ax as i32).pow(2) + (y - ay as i32).pow(2)) as f32 > reach * reach || !seen.insert((x, y)) {
+                        continue;
+                    }
+                    let i = w.idx(x as usize, y as usize);
+                    if is_road(w.ground[i], w.wear[i]) {
+                        out.push((x as f32 + 0.5, y as f32 + 0.5));
+                    }
+                }
+            }
+        }
+        // (A fair share of them, if there are many.)
+        while out.len() > ROAD_POINTS {
+            let k = self.rng.below(out.len() as u32) as usize;
+            out.swap_remove(k);
+        }
+        out
     }
 
     /// A building as near the hall as it fits: rings out from it, the
@@ -719,6 +788,12 @@ impl Game {
     /// `found_at`, with `pull` added to how busy a place is (a spot it puts
     /// at minus infinity is not taken).
     fn found_scored(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32), pull: &dyn Fn(f32, f32) -> f32) -> bool {
+        let best = self.best_scored(kind, anchors, reach, pull);
+        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// `found_scored`'s choice, and its worth, not yet placed.
+    fn best_scored(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32), pull: &dyn Fn(f32, f32) -> f32) -> Option<(f32, Pose)> {
         let mut best: Option<(f32, Pose)> = None;
         for _ in 0..48.min(anchors.len() * 48) {
             let (ax, ay) = anchors[self.rng.below(anchors.len() as u32) as usize];
@@ -752,25 +827,65 @@ impl Game {
             // pit, a storage yard and a mill on its wheel.
             let tight = !wheel && !matches!(kind, Kind::Market | Kind::Well | Kind::FirePit | Kind::StorageYard);
             let snug = if tight { self.snug(pose) } else { None };
-            let (busy, pose) = match snug {
-                Some(snug) => (busy * 2 + 1, snug),
-                None if self.free_ground(&pose) => (busy, pose),
-                None => continue,
-            };
-            // A market stall only where its pair can stand beside it.
-            if kind == Kind::Market && ![1.0, -1.0].iter().any(|&side| self.free_ground(&stall_beside_at(&pose, side))) {
-                continue;
-            }
-            // (A spot the pull rules out is no choice at all.)
-            let worth = busy as f32 + pull(pose.x, pose.y);
-            if worth == f32::NEG_INFINITY {
-                continue;
-            }
-            if best.as_ref().is_none_or(|(most, _)| worth > *most) {
-                best = Some((worth, pose));
+            // (A hauler is weighed where it was put too, if it stands there:
+            // tight against a neighbour may take it off its road.)
+            let as_put = (snug.is_none() || kind == Kind::Logistics) && self.free_ground(&pose);
+            let options = snug.map(|snug| (busy * 2 + 1, snug)).into_iter().chain(as_put.then_some((busy, pose)));
+            for (busy, pose) in options {
+                // A market stall only where its pair can stand beside it.
+                if kind == Kind::Market && ![1.0, -1.0].iter().any(|&side| self.free_ground(&stall_beside_at(&pose, side))) {
+                    continue;
+                }
+                // (A spot the pull rules out is no choice at all.) A hauler with
+                // a side along a road before any without (the owner, 2026-11-24).
+                let roadside = if roadside_worth(kind) > 0.0 && self.road_sides(&pose) > 0 { roadside_worth(kind) } else { 0.0 };
+                let worth = busy as f32 + pull(pose.x, pose.y) + roadside;
+                if worth == f32::NEG_INFINITY {
+                    continue;
+                }
+                if best.as_ref().is_none_or(|(most, _)| worth > *most) {
+                    best = Some((worth, pose));
+                }
             }
         }
-        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+        best
+    }
+
+    /// How many sides of a building's outline (the box round all its parts)
+    /// run along a road: at least half of the side with road (`is_road`)
+    /// within ROADSIDE_GAP px outside it.
+    pub fn road_sides(&self, pose: &Pose) -> usize {
+        let (mut u0, mut u1, mut v0, mut v1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+        for p in pose.parts() {
+            let (hw, hd) = match p.shape {
+                Shape::Rect(hw, hd) => (hw, hd),
+                Shape::Disc(r) => (r, r),
+            };
+            (u0, u1, v0, v1) = (u0.min(p.u - hw), u1.max(p.u + hw), v0.min(p.v - hd), v1.max(p.v + hd));
+        }
+        let w = &self.world;
+        let road = |(x, y): (f32, f32)| {
+            let (x, y) = (x as i32, y as i32);
+            w.inside(x, y) && is_road(w.ground[w.idx(x as usize, y as usize)], w.wear[w.idx(x as usize, y as usize)])
+        };
+        // Each side: points along it every 2 px, and whether any spot just
+        // outside it, out to ROADSIDE_GAP, is road.
+        let side = |from: (f32, f32), to: (f32, f32), out: (f32, f32)| {
+            let len = (to.0 - from.0).hypot(to.1 - from.1);
+            let steps = (len / 2.0).ceil().max(1.0) as usize;
+            let on = (0..=steps)
+                .filter(|&k| {
+                    let t = k as f32 / steps as f32;
+                    let (u, v) = (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+                    (1..=ROADSIDE_GAP).any(|d| road(pose.world(u + out.0 * d as f32, v + out.1 * d as f32)))
+                })
+                .count();
+            on * 2 >= steps + 1
+        };
+        [((u0, v1), (u1, v1), (0.0, 1.0)), ((u0, v0), (u1, v0), (0.0, -1.0)), ((u0, v0), (u0, v1), (-1.0, 0.0)), ((u1, v0), (u1, v1), (1.0, 0.0))]
+            .into_iter()
+            .filter(|&(a, b, out)| side(a, b, out))
+            .count()
     }
 
     /// A second market stall beside the first, side by side, facing the same
@@ -1777,4 +1892,15 @@ mod tests {
         assert_eq!(wait(&mut game, false), 100);
         assert_eq!(wait(&mut game, false), SEEK_REST);
     }
+}
+
+/// What a hauler's industry job near is worth where it is founded
+/// (`found_logistics`).
+const PER_JOB: f32 = 100_000.0;
+
+/// What a side along a road adds to a spot (`road_sides`): for a hauler
+/// LOGISTICS_ROADSIDE jobs' worth (the owner, 2026-11-24); nothing for the
+/// rest.
+fn roadside_worth(kind: Kind) -> f32 {
+    if kind == Kind::Logistics { LOGISTICS_ROADSIDE * PER_JOB } else { 0.0 }
 }

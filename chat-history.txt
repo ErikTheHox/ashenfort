@@ -3494,6 +3494,9 @@ When a building burns and there is a firebrigade, that building will lose a hors
 
 Answers: wagon and horse - "Like a mine's cart (Recommended)"; crew - "All throw water (Recommended)"; reach - "Within the brigade's reach (Recommended)".
 
+2026-11-24 19:40 UTC
+Try to place haulers close to existing roads, at least one side of it
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
