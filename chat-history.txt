@@ -4125,3 +4125,4 @@ make balista tower have 50% more range. arn arrow toekr 30%
 2026-11-24 23:16 UTC  PR #471: A gatehouse on fire keeps its passage open; one a fire shut is opened again on loading
 2026-11-24 23:13 UTC  PR #469: Ballista range +50% (270 px), tower bows +30% (175 px)
 2026-11-24 23:15 UTC  PR #470: Town plan: its own pin, and the work and the build area in one view
+2026-11-24 23:37 UTC  PR #473: The title's town built out: a swinging road, lanes at angles, sixty houses turned along them
