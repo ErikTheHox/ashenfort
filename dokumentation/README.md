@@ -26,6 +26,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
 | [world-types/](world-types/README.md) | Screenshots of the generated maps: the four kinds of map, fjords, peaks, trickles and fords |
+| [roads/](roads/README.md) | Stone roads: the cobbles, by day and under snow, and the rows they were before |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |
 | [art-todo.md](art-todo.md) | Images in the game that are stand-ins and still need generating with PixelLab - what each is, its command and how to check it, for whoever (or whatever AI) does it |
