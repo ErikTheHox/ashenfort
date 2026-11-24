@@ -888,6 +888,9 @@ pub const ARMS_SHARE: f32 = 0.10;
 /// their number; the player builds as many as he likes.
 pub const PEOPLE_PER_WEAPONSMITH: usize = 100;
 pub const PEOPLE_PER_ARROWSMITH: usize = 150;
+/// Nor leatherworkers than one for every PEOPLE_PER_LEATHERWORKER (the
+/// owner, 2026-11-24: four and five stood with nobody at work).
+pub const PEOPLE_PER_LEATHERWORKER: usize = 150;
 /// No armour (mail, leather armour) is made till the stores hold this many
 /// weapons - swords and bows together - unless there are soldiers
 /// already and more than one workshop making weapons (since 2026-11-18).

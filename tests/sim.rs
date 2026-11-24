@@ -10445,3 +10445,70 @@ fn the_hungry_slip_out_of_hiding_to_eat() {
     assert_eq!(game.starved, 0, "nobody starved in hiding (the hungriest went {hungriest} days without)");
     assert!(hungriest < STARVE_DAYS, "the hungriest went {hungriest} days without food");
 }
+
+/// A workshop pulled down while one of its workers is out with its hand
+/// cart: the cart is nobody's own any more and goes into a store, soon
+/// (the audit, 2026-11-24: the baker stood with it for most of a day, and
+/// then it was gone).
+#[test]
+fn a_gone_workshops_cart_goes_to_a_store() {
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let bakery = game.place_built(pose(Kind::Bakery, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Flour, 400);
+    game.buildings[bakery as usize].as_mut().unwrap().goods[Cargo::Carts as usize] = 1;
+    let mut carter = None;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if let Some(n) = game.npcs.iter().find(|n| n.cart == 1 && n.mine_cart == bakery) {
+            carter = Some(n.id);
+            break;
+        }
+    }
+    let id = carter.expect("a baker sets off with the bakery's cart");
+    game.bulldoze(256.0, 330.0).expect("the bakery pulled down");
+    let mut stood = 0;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        let n = game.npcs.iter().find(|n| n.id == id).expect("the baker");
+        stood += (n.cart == 1 && n.state == State::Wait) as u32;
+        if n.cart == 0 {
+            break;
+        }
+    }
+    let n = game.npcs.iter().find(|n| n.id == id).unwrap();
+    assert_eq!(n.cart, 0, "the cart put down within the day (stood waiting with it {stood} ticks)");
+    assert!(stood < 600, "not left standing with it: {stood} ticks");
+    assert_eq!(game.stock(Cargo::Carts), 1, "in a store, not lost");
+}
+
+/// What a store holds with no room for it - the wood left over from
+/// building a barn - is carried to a store that keeps it (the audit,
+/// 2026-11-24: 8 to 60 wood sat in barns and garrisons for good).
+#[test]
+fn wood_left_in_a_barn_is_carried_to_a_store_that_keeps_wood() {
+    let mut game = bare_game(23);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let barn = game.place_built(pose(Kind::Warehouse, 256.0, 340.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    assert_eq!(game.buildings[barn as usize].as_ref().unwrap().room(Cargo::Wood as usize), 0, "a barn keeps no wood");
+    // (As a finished site leaves it: in the barn, and in the town's count.)
+    game.buildings[barn as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = 8;
+    game.wood += 8;
+    let before = game.stock(Cargo::Wood);
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.buildings[barn as usize].as_ref().unwrap().goods[Cargo::Wood as usize], 0, "the wood gone from the barn");
+    let yards: u32 = hall_yards(&game, hall).iter().map(|&y| game.buildings[y as usize].as_ref().unwrap().goods[Cargo::Wood as usize]).sum();
+    let held = game.buildings[hall as usize].as_ref().unwrap().goods[Cargo::Wood as usize] + yards;
+    assert!(held >= 8, "and in the hall's yards: {held}");
+    assert!(game.stock(Cargo::Wood) + 8 >= before, "none of it lost: {} of {before}", game.stock(Cargo::Wood));
+}

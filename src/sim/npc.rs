@@ -1315,6 +1315,10 @@ impl Game {
                 }
             }
         }
+        // (Nobody steps off the map: one stood at y 2048.015 on a map of
+        // 2048, a child at play at x -0.5 - the audit, 2026-11-24.)
+        let edge = self.world.size as f32 - 0.01;
+        (n.x, n.y) = (n.x.clamp(0.0, edge), n.y.clamp(0.0, edge));
         n.hunger < STARVE_DAYS && n.state != State::Gone
     }
 
@@ -1804,6 +1808,12 @@ impl Game {
         if n.cart == 0 && n.mine_cart != NONE {
             n.mine_cart = NONE;
         }
+        // A cart whose workplace is gone is nobody's own any more: it goes
+        // to a store as any cart does. (Its baker stood with it for most of
+        // a day when the bakery was pulled down - the audit, 2026-11-24.)
+        if n.cart > 0 && n.mine_cart != NONE && self.buildings.get(n.mine_cart as usize).and_then(|b| b.as_ref()).is_none() {
+            n.mine_cart = NONE;
+        }
         // Whoever was carrying the dead and was called away lays them down.
         if n.corpses > 0 && !matches!(n.state, State::Work | State::Cart) {
             let foe = self.kind_of(n.job) == Some(Kind::MassGrave);
@@ -1916,8 +1926,14 @@ impl Game {
         {
             // So does a building's supply (`haul::supplies`), a site's wood and stone.
             if b.kind() == Kind::Market || super::haul::supplies(b).iter().any(|&(c, _)| c == n.cargo) || (super::haul::pig_feed(b) > 0 && PIG_FEED.contains(&n.cargo)) {
-                b.goods[n.cargo as usize] += n.carry as u32;
-                n.carry = 0;
+                // (No more of a supply than a built workplace keeps: two
+                // loads on their way at once left a mine with ten tools for
+                // its eight - the audit, 2026-11-24. The rest goes back to a
+                // store, in hand.)
+                let keep = super::haul::supplies(b).iter().find(|&&(c, _)| c == n.cargo).map(|&(_, keep)| keep).filter(|_| b.built);
+                let put = keep.map_or(n.carry as u32, |keep| (n.carry as u32).min(keep.saturating_sub(b.goods[n.cargo as usize])));
+                b.goods[n.cargo as usize] += put;
+                n.carry -= put as u8;
             } else {
                 let set_down = n.carry.min(u8::MAX - b.input);
                 b.input += set_down;
@@ -2119,6 +2135,12 @@ impl Game {
         } else if n.cart == 1 && n.mine_cart != NONE && n.carry == 0 && n.drop == NONE && !(working && short && n.mine_cart == n.job) {
             // (A workshop's cart, not while it is taken off to fetch with.)
             Some(n.mine_cart)
+        } else if n.cart == 1 && free && errand == NONE && !dedicated {
+            // A free hand with a hand cart and nothing to do with it puts it
+            // in the nearest store with room for one (where they stand, the
+            // hall say, there may be none: the audit, 2026-11-24).
+            let d = |s: u16| self.buildings[s as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).hypot(b.pose.y - n.y));
+            self.stores.iter().copied().filter(|&s| s != n.at && self.shed_room(s, 1)).min_by(|&a, &b| d(a).total_cmp(&d(b)))
         } else {
             None
         };

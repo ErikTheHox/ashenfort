@@ -480,6 +480,14 @@ on past a 24 px gap, a cross street; the next block across the street faces it d
 2 to 5 degrees against it, as is a block begun on its own. Cottages and town houses keep to blocks of
 their own kind. A plot behind a row, the block's other row, counts for more than one across the street (`BACK_WORTH`, since 2026-11-24: of some thirty houses as few as two stood back to back; now 17 to 26 on six maps).
 
+**Tidied away** (since 2026-11-24, from the audit): what a store holds with no room for it - the
+wood left over from building a barn, a garrison or an armory, a trader's goods left in the yard -
+is carried to a store that keeps it, to the last unit; a supply brought to a built workplace is
+set down only up to what it keeps, the rest taken back to a store; a workshop's hand cart
+whose workshop is gone, and any hand cart in the hands of someone with nothing to do with it,
+is put in the nearest store with room for one; the villagers found no more leatherworkers than
+one for every 150 people.
+
 **Out of town**: the country trades the villagers found - a forester's hut, forager's, hunter's lodge,
 charcoal burner's, hay cutter's, sheep and pig farms - stand at least 48 px from every home, and never
 nearer the hall (or the town planner whose turn it is) than 70 px past the town's edge (since

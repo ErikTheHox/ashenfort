@@ -417,6 +417,7 @@ impl Game {
             let people = match smith {
                 Kind::Weaponsmith => PEOPLE_PER_WEAPONSMITH,
                 Kind::Arrowsmith => PEOPLE_PER_ARROWSMITH,
+                Kind::Leatherworker => PEOPLE_PER_LEATHERWORKER,
                 _ => 0,
             };
             let many = self.buildings.iter().flatten().filter(|b| b.kind() == smith).count() * people >= self.pop && people > 0;
