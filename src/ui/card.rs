@@ -27,6 +27,24 @@ pub(super) struct Cell {
     pub per_day: Option<f32>,
 }
 
+/// A good in a block: its icon, what a batch takes or gives (or a tool's
+/// wear uses up), how much is here and the most kept here.
+pub(super) struct Stock {
+    pub cargo: Cargo,
+    pub per: u32,
+    pub have: u32,
+    pub most: u32,
+}
+
+/// What a block's ring stands for, for its words.
+pub(super) enum Work {
+    /// A batch of `secs`; `town_full`: the town's stores are full of what
+    /// it makes, so it waits.
+    Batch { secs: u32, town_full: bool },
+    /// Tools wearing out, and how much faster its people work for them (%).
+    Wear { pace: u32 },
+}
+
 /// A line of a card above its goods.
 pub(super) enum Row {
     /// A label at the left, its value at the right.
@@ -37,10 +55,12 @@ pub(super) enum Row {
     Heading(String),
     /// A rule between sections.
     Rule,
-    /// What a workshop makes, as Whisker Wood shows it: what goes in (if
-    /// anything) > how long a batch takes > what comes out, and how far
-    /// along the batch at hand is, as a ring (0..=1; None: idle).
-    Recipe { from: Option<(Cargo, u32)>, secs: u32, to: (Cargo, u32), progress: Option<f32> },
+    /// A block, as the owner laid it out (2026-11-24): what goes in, each
+    /// as its icon, what a batch takes and "here/most" > what comes out the
+    /// same way, and how far along the batch at hand is, as a ring (0..=1;
+    /// None: idle). A workshop's or a mine's batch, or its tools wearing
+    /// out (`to` none: the ring is the next tool's wear).
+    Recipe { from: Vec<Stock>, to: Option<Stock>, work: Work, progress: Option<f32> },
     /// A bar: a label, how much against how much (a store's capacity).
     Bar(String, u32, u32),
     /// A workplace's workers against the most it takes, with a - and a +
@@ -256,7 +276,7 @@ impl Row {
     fn height(&self) -> i32 {
         match self {
             Row::Rule => 5,
-            Row::Recipe { .. } => RECIPE_H,
+            Row::Recipe { from, .. } => RECIPE_H.max(from.len() as i32 * STOCK_H + 6),
             Row::Bar(..) | Row::Workers { .. } | Row::Button(..) => LINE + 3,
             Row::Order { .. } => ORDER_H,
             Row::Signs(_) => SIGN_W + 3,
@@ -274,7 +294,11 @@ impl Row {
             Row::Pair(l, v, _) => text_width(l) + 3 * CHAR_W + text_width(v),
             Row::Line(t, _) | Row::Heading(t) => text_width(t),
             Row::Rule => 0,
-            Row::Recipe { .. } => 2 * (art::ICON + 2 + 3 * CHAR_W) + 2 * 3 * CHAR_W + 5 * CHAR_W + RECIPE_H + 4,
+            Row::Recipe { from, to, work, .. } => {
+                let ins = from.iter().map(stock_w).max().unwrap_or(0);
+                let out = to.as_ref().map_or_else(|| text_width(&wear_figure(work)), stock_w);
+                3 + ins + if from.is_empty() { 0 } else { 3 * CHAR_W } + out + 4 + RECIPE_H + 4
+            }
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Workers { most, .. } => pips_w(*most).max(text_width("WORKERS")) + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) => text_width(t) + 4 * CHAR_W,
@@ -307,8 +331,49 @@ pub(super) struct Card {
 /// A cell's size: the icon, its figure beside it, a fill bar under that.
 const CELL_W: i32 = art::ICON + 2 + 4 * CHAR_W + 3;
 const CELL_H: i32 = art::ICON + 3;
-/// A recipe row's height: room for its ring.
+/// A recipe row's height: room for its ring; and a good's line in it.
 const RECIPE_H: i32 = 26;
+const STOCK_H: i32 = art::ICON + 1;
+
+/// A good's width in a block: icon, what a batch takes, "here/most".
+fn stock_w(s: &Stock) -> i32 {
+    art::ICON + 2 + text_width(&s.per.to_string()) + CHAR_W + text_width(&format!("{}/{}", s.have, s.most))
+}
+
+/// A tools block's figure in place of a product: how much faster.
+fn wear_figure(work: &Work) -> String {
+    match work {
+        Work::Wear { pace } => format!("+{pace}%"),
+        Work::Batch { .. } => String::new(),
+    }
+}
+
+/// A batch's time in words: a kiln's burn in days, else seconds.
+fn batch_time(secs: u32) -> String {
+    let day = crate::config::DAY_TICKS / crate::config::TICKS_PER_SEC;
+    match secs / day {
+        d if d > 0 && secs % day == 0 => format!("{d} DAY{}", if d == 1 { "" } else { "S" }),
+        _ => format!("{secs} S"),
+    }
+}
+
+/// A good drawn in a block at (x, y), the line's top: its icon, what a
+/// batch takes in gold, then "here/most" - red if short of a batch (an
+/// input), amber at its most (or `full`).
+fn draw_stock(frame: &mut Frame, s: &Stock, x: i32, y: i32, input: bool, full: bool) {
+    art::goods_icon(frame, s.cargo as usize, x, y);
+    let ty = y + (art::ICON - CHAR_H) / 2;
+    let per = s.per.to_string();
+    text(frame, x + art::ICON + 2, ty, &per, GOLD);
+    let colour = if input && s.have < s.per.max(1) {
+        art::pal::DANGER
+    } else if full || (s.most > 0 && s.have >= s.most && !input) {
+        art::pal::WARNING
+    } else {
+        BRIGHT
+    };
+    text(frame, x + art::ICON + 2 + text_width(&per) + CHAR_W, ty, &format!("{}/{}", s.have, s.most), colour);
+}
 
 /// A site's star, seven pixels square.
 const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
@@ -848,9 +913,45 @@ impl Session {
         if kind == Kind::Farm && cleared > 0 {
             stats.push(Row::Days { cargo: Cargo::Wood, days: week(&b.cleared_days), year: b.cleared_days.iter().sum() });
         }
-        // What it makes: in > time > out, and the batch at hand as a ring.
-        if let Some(((from, to, need, gives, ticks), progress)) = g.batch(i) {
-            rows.push(Row::Recipe { from: (need > 0).then_some((from, need as u32)), secs: (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC, to: (to, gives as u32), progress });
+        let made_room = (MINE_SLOTS * SLOT_UNITS) as u32;
+        // What it makes as a block (the owner, 2026-11-24): what goes in >
+        // what comes out, each with what a batch takes or gives and what is
+        // here of the most kept here, and the batch at hand as a ring; and
+        // its tools wearing out the same way. The goods a block shows leave
+        // the grids below.
+        let mut shown: Vec<Cargo> = Vec::new();
+        let batch = g.batch(i);
+        if let Some(((from, to, need, gives, ticks), progress)) = batch {
+            let supplied = g.supplies_at(i, b);
+            let keep = |c: Cargo| supplied.iter().find(|s| s.0 == c).map_or(0, |s| s.1);
+            let mut ins = Vec::new();
+            if need > 0 {
+                let most = if kind == Kind::CharcoalBurner { crate::config::KILN_WOOD } else { g.input_target(i) };
+                ins.push(Stock { cargo: from, per: need as u32, have: b.input as u32 + b.goods[from as usize], most });
+            }
+            // (A brewery's barrel for each brew.)
+            let barrel = (kind == Kind::Brewery).then_some((Cargo::Barrels, 1));
+            for &(c, per) in g.extras_of(i).iter().chain(barrel.as_ref()) {
+                ins.push(Stock { cargo: c, per, have: b.goods[c as usize], most: keep(c) });
+            }
+            let most = if kind == Kind::CharcoalBurner { crate::config::KILN_COAL } else { made_room };
+            // (Only a workshop waits for room in the stores: `can_process`.)
+            let town_full = g.recipe_of(i).is_some() && g.stock(to) >= g.capacity(to);
+            shown.extend(ins.iter().map(|s| s.cargo).chain([to]));
+            let secs = (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC;
+            rows.push(Row::Recipe { from: ins, to: Some(Stock { cargo: to, per: gives as u32, have: b.made() as u32, most }), work: Work::Batch { secs, town_full }, progress });
+        }
+        if kind.uses_tools() {
+            let have = b.goods[Cargo::Tools as usize];
+            let tools = Stock { cargo: Cargo::Tools, per: 1, have, most: crate::config::TOOLS_PER_JOB * b.jobs() as u32 };
+            let pace = ((b.tool_pace() - 1.0) * 100.0).round() as u32;
+            rows.push(Row::Recipe { from: vec![tools], to: None, work: Work::Wear { pace }, progress: (have > 0).then(|| b.tool_worn()) });
+            shown.push(Cargo::Tools);
+        }
+        // (A farm keeps its grids but for its tools: its own case.)
+        let blocked = batch.is_some() && kind != Kind::Farm;
+        if !blocked {
+            shown.retain(|&c| c == Cargo::Tools);
         }
         // Its troubles, each as the status overlay's sign where there is
         // one (a good's icon for what it is short of), else in words.
@@ -859,7 +960,6 @@ impl Session {
             problems.push((Some(Trouble::Sign(art::Sign::Fire)), "ON FIRE".to_string()));
         }
         let mut cells = Vec::new();
-        let made_room = (MINE_SLOTS * SLOT_UNITS) as u32;
         let cell = |cargo: Cargo, have: u32, room: u32| Cell { cargo, have, room, flow: None, off: None, of: false, per_day: None };
         // A workshop: its sacks to work on, and what it has made.
         if let Some((from, to, need, _, _)) = g.recipe_of(i) {
@@ -931,6 +1031,7 @@ impl Session {
             rows.push(Row::Signs(signs));
         }
         rows.extend(problems.into_iter().filter(|(t, _)| t.is_none()).map(|(_, line)| Row::Line(line, WARN)));
+        cells.retain(|c: &Cell| !shown.contains(&c.cargo));
         if !pinned {
             // Pointed at: the glance (`Card::glance`) takes what it needs.
             return Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() };
@@ -974,7 +1075,11 @@ impl Session {
             }
         }
         let (mut makes, needs): (Vec<Cell>, Vec<Cell>) = cells.into_iter().partition(|c| made.contains(&c.cargo) || c.off.is_some());
-        // (Each product listed, though none of it waits here now.)
+        // (Each product listed, though none of it waits here now - but what
+        // a block shows: the rest in one grid without names.)
+        if blocked {
+            made.clear();
+        }
         for &c in &made {
             if !makes.iter().any(|cell| cell.cargo == c) {
                 makes.push(cell(c, 0, 0));
@@ -985,10 +1090,12 @@ impl Session {
             cell.per_day = Some(b.per_day(cell.cargo));
         }
         let mut groups = Vec::new();
-        if !makes.is_empty() {
+        if blocked {
+            // (One grid.)
+        } else if !makes.is_empty() {
             groups.push((0, "PRODUCTION"));
         }
-        if !needs.is_empty() {
+        if !needs.is_empty() && !blocked {
             groups.push((makes.len(), if kind == Kind::Market { "STALLS" } else { "NEEDS" }));
         }
         let cells: Vec<Cell> = makes.into_iter().chain(needs).collect();
@@ -1049,34 +1156,30 @@ impl Session {
                 Row::Line(t, colour) => text(frame, px, py, t, *colour),
                 Row::Heading(t) => text(frame, px, py, t, DIM),
                 Row::Rule => frame.rect(px, py + 2, inner, 1, art::pal::WOOD_LIGHT),
-                Row::Recipe { from, secs, to, progress } => {
-                    // In > time > out, in a dark band; the ring at the right.
+                Row::Recipe { from, to, work, progress } => {
+                    // In > out, in a dark band, the inputs one above the
+                    // other; the ring at the right.
+                    let h = row.height();
                     let ring_r = RECIPE_H / 2 - 1;
                     let band_w = inner - 2 * ring_r - 4;
-                    art::slot_box(frame, px, py, band_w, RECIPE_H - 2, art::Tone::Plain);
-                    let iy = py + (RECIPE_H - 2 - art::ICON) / 2;
-                    let ty = py + (RECIPE_H - 2 - CHAR_H) / 2;
+                    art::slot_box(frame, px, py, band_w, h - 2, art::Tone::Plain);
+                    let mid = py + (h - 2) / 2;
                     let mut x = px + 3;
-                    if let Some((c, n)) = from {
-                        art::goods_icon(frame, *c as usize, x, iy);
-                        text(frame, x + art::ICON + 1, ty, &n.to_string(), BRIGHT);
-                        x += art::ICON + 2 + text_width(&n.to_string()) + CHAR_W;
-                        text(frame, x, ty, ">", GOLD);
+                    let top = mid - from.len() as i32 * STOCK_H / 2;
+                    for (k, st) in from.iter().enumerate() {
+                        draw_stock(frame, st, x, top + k as i32 * STOCK_H, true, false);
+                    }
+                    if !from.is_empty() {
+                        x += from.iter().map(stock_w).max().unwrap_or(0) + CHAR_W;
+                        text(frame, x, mid - CHAR_H / 2, ">", GOLD);
                         x += 2 * CHAR_W;
                     }
-                    // (A kiln's burn in days.)
-                    let day = crate::config::DAY_TICKS / crate::config::TICKS_PER_SEC;
-                    let t = match secs / day {
-                        d if d > 0 && secs % day == 0 => format!("{d} DAY{}", if d == 1 { "" } else { "S" }),
-                        _ => format!("{secs}S"),
-                    };
-                    text(frame, x, ty, &t, BRIGHT);
-                    x += text_width(&t) + CHAR_W;
-                    text(frame, x, ty, ">", GOLD);
-                    x += 2 * CHAR_W;
-                    art::goods_icon(frame, to.0 as usize, x, iy);
-                    text(frame, x + art::ICON + 1, ty, &to.1.to_string(), BRIGHT);
-                    let (rx, ry) = (px + inner - ring_r - 1, py + RECIPE_H / 2 - 1);
+                    match (to, work) {
+                        (Some(st), Work::Batch { town_full, .. }) => draw_stock(frame, st, x, mid - art::ICON / 2, false, *town_full),
+                        (Some(st), _) => draw_stock(frame, st, x, mid - art::ICON / 2, false, false),
+                        (None, w) => text(frame, x, mid - CHAR_H / 2, &wear_figure(w), GOLD),
+                    }
+                    let (rx, ry) = (px + inner - ring_r - 1, mid);
                     art::ring(frame, rx, ry, ring_r, progress.unwrap_or(0.0), art::pal::TRIM_LIGHT);
                     let pct = progress.map_or("-".to_string(), |p| format!("{}", (p * 100.0) as u32));
                     text(frame, rx - text_width(&pct) / 2, ry - CHAR_H / 2, &pct, BRIGHT);
@@ -1312,11 +1415,27 @@ impl Row {
                 format!("YESTERDAY {} - THE PAST YEAR {year}", days[6]),
             ]),
             Row::Marks(marks) => marks_tip(marks, rx),
-            Row::Recipe { from, secs, to, progress } => {
-                let input = from.map_or(String::new(), |(c, n)| format!("{n} {} ", c.name()));
-                let made = format!("{input}MAKES {} {} IN {secs} S", to.1, to.0.name());
-                let batch = progress.map_or("NO BATCH UNDER WAY".to_string(), |p| format!("THIS BATCH {}% DONE", (p * 100.0) as u32));
-                Some(vec![made, batch])
+            Row::Recipe { from, to, work, progress } => {
+                let pct = progress.map(|p| (p * 100.0) as u32);
+                let mut lines = Vec::new();
+                match (to, work) {
+                    (Some(to), Work::Batch { secs, town_full }) => {
+                        let input = from.iter().map(|s| format!("{} {}", s.per, s.cargo.name())).collect::<Vec<_>>().join(" + ");
+                        let makes = format!("MAKES {} {} IN {}", to.per, to.cargo.name(), batch_time(*secs));
+                        lines.push(if input.is_empty() { makes } else { format!("{input} - {makes}") });
+                        lines.push(pct.map_or("NO BATCH UNDER WAY".to_string(), |p| format!("THIS BATCH {p}% DONE")));
+                        if *town_full {
+                            lines.push(format!("WAITING: THE STORES ARE FULL OF {}", to.cargo.name()));
+                        }
+                    }
+                    (_, Work::Wear { pace }) => {
+                        lines.push(format!("TOOLS: ONE A WORKER MAKES THEM WORK {}% FASTER - THEY HAVE {pace}%", (crate::config::TOOL_BOOST * 100.0) as u32));
+                        lines.push(pct.map_or("NO TOOLS IN USE".to_string(), |p| format!("THE NEXT TOOL IS {p}% WORN OUT")));
+                    }
+                    (None, Work::Batch { .. }) => {}
+                }
+                lines.extend(from.iter().chain(to.as_ref()).map(|s| format!("{}: {} HERE, KEEPS UP TO {}", s.cargo.name(), s.have, s.most)));
+                Some(lines)
             }
             Row::Pips(_, tip) => Some(tip.clone()),
             Row::Built(pct) => Some(vec![format!("UNDER CONSTRUCTION - BUILT {pct}%")]),

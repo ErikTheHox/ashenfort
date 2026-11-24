@@ -4039,6 +4039,17 @@ impl Building {
         1.0 + TOOL_BOOST * share.min(1.0)
     }
 
+    /// How many ticks of its full crew's work wear out one of its tools:
+    /// each tool lasts TOOL_LIFE days of work (WORK_SHARE of a day).
+    pub fn tool_life(&self) -> u32 {
+        (TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * self.jobs().max(1) as u32
+    }
+
+    /// How far the tool wearing out next has gone, 0..1.
+    pub fn tool_worn(&self) -> f32 {
+        (self.tool_wear as f32 / self.tool_life().max(1) as f32).min(1.0)
+    }
+
     /// How many units of something used `per_batch` a batch of `ticks` its
     /// full crew gets through in a day's work (WORK_SHARE of a day each):
     /// what a workshop keeps on hand (the owner, 2026-11-23).

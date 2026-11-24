@@ -3444,6 +3444,12 @@ Check for cards/windows with alot of text. plan how to replace those cards with 
 
 Answers: words - "Hover tips on every piece (Recommended)"; headings - "Keep them"; icon art - "Drawn in code (Recommended)"; order - "All phases in one go".
 
+2026-11-24 07:05 UTC
+Lets talk about production buildings with blocks like [INputs > output > progress circkle]. For these buildings we can have storage of tproducsts in the input block like "InptIcon cost#/stock#(Max#)" > ProductIcon output#/stock#(max#)" this would give us total information, assuming we have max stock of a single product and not storage space. so lets talk on this
+
+2026-11-24 07:20 UTC
+Yes drop needs/production grids. i like the design layedout above. farms, hunters are special casses. Mines can have the output and progress as they produce on a fixed scedule. For buildings using tools a consumption with progress can be intresting in a simlar way to the production.
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
