@@ -3968,3 +3968,4 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 19:45 UTC  PR #443: A hound in the town roams; the dead are not held by a crate on an open cell
 2026-11-24 20:01 UTC  PR #445: Newcomers do not go hungry on the road; doors cleared every 20 ticks
 2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out
+2026-11-24 20:20 UTC  PR #447: Rivers no longer cut deep channels across lakes: a river leaves water already there as it was
