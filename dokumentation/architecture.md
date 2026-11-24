@@ -936,7 +936,11 @@ there, as docks share their water, and settlers found one no nearer another of i
 `WOODS_APART`. Game and forage grow only by `forest_share`, so a hut among fields, grass or houses
 finds nothing; `GAME_REGROWTH` (1.25) and `FORAGE_REGROWTH` (2.5) were raised so a lone hut by the
 woods makes what it did when it roamed 1,500 px. `Session::draw_reaches` rings the area of the
-hunter, forager or dock being placed or pointed at, and paler those of the others of its kind.
+building being placed or pointed at, and `draw_kin` paler those of the others of its kind, sites
+too, whenever that kind is in hand or pointed at in the build menu, wherever the cursor is
+(2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock, brigade,
+tower, ballista, market, farm, garrisons, stores; a planner's is `draw_zones`, its sites included
+while one is in hand).
 A hunter's spots are points under trees
 (`spot_under_trees`) at least `HUNT_SPACING` from every spot on its lodge's list
 (`Building::trail`, the last `TRAIL_LENGTH`); each goes on the list the moment it is picked
