@@ -586,7 +586,11 @@ their watch post (`night_place`) or walk to their tent's door and turn in (`Duty
 not drawn). `wakes` brings them out at dawn, on an alarm or when the camp comes down.
 `advance` (the only thing that moves a company's anchor), `call_home` and standing down all go
 through `strike_camp`: with tents or fires standing the camp is marked striking and the company
-waits. `keep_camps` lights the fires from the wood pile at night (`set_heat`, so the embers
+waits. So a tent that cannot be struck holds its company at its post for good: a soldier works
+on a piece from its standing spot, or from as near as they get - no nearer for a step and
+within 16 px of the piece, or, striking, with no way there found (`Soldier::lost`) - and once at work
+stays at it (2026-11-24: the owner's bowmen were held for days by their last tent, a soldier
+1.5 and 1.8 px from its spot by turns, moving at every tick and never beginning). `keep_camps` lights the fires from the wood pile at night (`set_heat`, so the embers
 glow), and handles camps left behind (`leave_camp`: their stores' policies set to `Keep`, which
 `haul.rs` never sends off for being nearly full; `keep_camps` turns them to `Empty` once
 another company's camp has a kitchen tent or after `CAMP_ROT_DAYS`, and the emptying in
@@ -1838,7 +1842,10 @@ past the place: a way round by a bridge 270 px off was never found.) `step_to` l
 onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` - open ground,
 roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water - and, since
 2026-11-22, not into a cell the grid has shut (its few open pixels beside a house or at a river's
-edge led into pockets), except that one stranded on a shut pixel or cell may step off it.
+edge led into pockets), except that one stranded on a shut pixel or cell may step off it. A step
+that cannot be taken straight slides along one axis - no further than the place lies along it
+(since 2026-11-24: a full step took a soldier past the place and back again at every tick,
+before a spot they could not step onto).
 `Game::place_in` takes a place up on the company's side (`near_side`): where the straight way out
 to it from the company's middle crosses shut ground - a river, a house, a fence, a shut cell - at
 the last open ground before it, so nobody is sent round a river or a block of houses to stand

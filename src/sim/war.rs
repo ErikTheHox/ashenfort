@@ -2559,7 +2559,10 @@ impl Game {
         let shut = |x: f32, y: f32| self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0;
         let in_shut = shut(s.x, s.y);
         let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || self.open_to_soldiers(x, y) && (in_shut || !shut(x, y));
-        for (ox, oy) in [(mx, my), (step * dx.signum(), 0.0), (0.0, step * dy.signum())] {
+        // (Sliding along one way only, no further than `to` lies that way:
+        // a full step each time took a soldier past it and back again, tick
+        // after tick, before a spot they could not step onto.)
+        for (ox, oy) in [(mx, my), (step.min(dx.abs()) * dx.signum(), 0.0), (0.0, step.min(dy.abs()) * dy.signum())] {
             if (ox != 0.0 || oy != 0.0) && free(s.x + ox, s.y + oy) {
                 (s.x, s.y) = (s.x + ox, s.y + oy);
                 return;
@@ -2702,4 +2705,33 @@ fn walk(s: &mut Soldier, speed: f32) -> bool {
         (s.x, s.y) = (s.x + dx / d * speed, s.y + dy / d * speed);
     }
     s.next >= s.path.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A soldier before a spot they cannot step onto - an open pixel in a
+    /// cell the walking grid has shut - slides up beside it and stands: no
+    /// further along than the spot lies, never past it and back again. (A
+    /// full step each way took the owner's bowman to and fro before his
+    /// tent's standing spot at every tick, 1.5 and 1.8 px off, for days.)
+    #[test]
+    fn a_soldier_slides_up_beside_a_shut_spot_and_stands() {
+        let mut game = Game::with_world(World::blank(256), 1);
+        // (One post shuts its cell of the grid: x 104..108, y 100..104.)
+        let i = game.world.idx(107, 103);
+        game.world.cover[i] = C_FENCE;
+        game.nav.rebuild(&game.world);
+        let to = (104.5, 101.5);
+        assert!(game.open_to_soldiers(to.0, to.1) && game.nav.cost_at(26, 25) == 0, "an open pixel in a shut cell");
+        let mut s = Soldier::new(1, 103.0, 100.5, NONE, Arm::Bow, NO_COMPANY);
+        let mut off = Vec::new();
+        for _ in 0..8 {
+            game.step_to(&mut s, to);
+            off.push((s.x - to.0).hypot(s.y - to.1));
+        }
+        assert!(off.windows(2).all(|w| w[1] <= w[0] + 1e-4), "never further off again: {off:?}");
+        assert!((s.x, s.y) == (103.0, 101.5), "standing beside it: {:?}", (s.x, s.y));
+    }
 }

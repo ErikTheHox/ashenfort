@@ -3479,6 +3479,12 @@ try to build a game that can carry the old game , pull the latest from git to do
 2026-11-24 22:55 UTC
 The guard house was burnt! But was that why the soldiers cold not leave the walls in the latest save! check out why they could not ride out in glory to attack the enemy but ran around inside row n licke a headless checkien! find why the game failed expectations!
 
+2026-11-24 23:24 UTC
+I am aunable to move the bowmens garison, they mvoe but only around a single point on the map
+
+2026-11-24 23:27 UTC
+check curent save
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4126,3 +4132,4 @@ make balista tower have 50% more range. arn arrow toekr 30%
 2026-11-24 23:13 UTC  PR #469: Ballista range +50% (270 px), tower bows +30% (175 px)
 2026-11-24 23:15 UTC  PR #470: Town plan: its own pin, and the work and the build area in one view
 2026-11-24 23:37 UTC  PR #473: The title's town built out: a swinging road, lanes at angles, sixty houses turned along them
+2026-11-24 23:49 UTC  PR #474: A tent is struck from as near as a soldier gets; the sideways step no longer overshoots - the owner's bowmen move again

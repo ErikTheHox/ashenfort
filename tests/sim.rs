@@ -8334,6 +8334,30 @@ fn a_camp_is_struck_before_the_company_moves() {
     assert!(game.war_camps.is_empty(), "no camp with the dead in reach");
 }
 
+/// A tent whose standing spot cannot be stepped onto - a post driven in
+/// there - is struck from beside it, and the company moves off. (Until
+/// 2026-11-24 a soldier sliding to and fro before such a spot, moving at
+/// every tick and no nearer, never began: the owner's bowmen were held at
+/// their camp for days by their last tent.)
+#[test]
+fn a_tent_is_struck_from_beside_a_spot_that_cannot_be_stood_on() {
+    let (mut game, c) = posted_company(94, |_| {});
+    to_midnight(&mut game);
+    let spots: Vec<(f32, f32)> = game.war_camps[0].pieces.iter().filter(|p| p.built.is_some()).map(|p| p.pose.world(0.0, p.pose.kind.front() + 2.0)).collect();
+    assert!(spots.len() >= 3, "tents and fires pitched: {}", spots.len());
+    for (x, y) in spots {
+        let i = game.world.idx(x as usize, y as usize);
+        game.world.cover[i] = C_FENCE;
+        game.world.touch(x as usize, y as usize);
+    }
+    game.nav.rebuild(&game.world);
+    game.apply(Command::Move(c, (900.0, 1300.0))).unwrap();
+    run(&mut game, 3000);
+    assert!(!game.war_camps[0].standing(), "every tent of that camp struck");
+    let a = game.companies[0].anchor;
+    assert!((a.0 - 900.0).hypot(a.1 - 1300.0) < 3.0, "and the company off where it was sent: {a:?}");
+}
+
 /// A company posted on a wall comes down at night and camps on the wall's
 /// inside, never on the dead's side.
 #[test]
