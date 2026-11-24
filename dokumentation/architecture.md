@@ -78,7 +78,11 @@ gaps doubled at night, muffled by rain and winter; four takes each, pitch and lo
 Since 2026-11-24 two more beds: `amb_tavern` (-12 dB), an inn heard from outside from work's end
 (`Clock::schedule().1`) till sunrise, as loud as `inn_crowd_on_screen` (villagers in sight within
 `CROWD_REACH` of a tavern or alehouse, full at `CROWD_FEW`); and `amb_wind_winter` (-8 dB), as
-much as snow lies (`Clock::snow`). A company's tramp (`march`, three takes) every `MARCH_GAP`
+much as snow lies (`Clock::snow`). Since 2026-11-24 too `amb_campfire` (-12 dB), a fire pit's
+crackle, as many fire pits alight (`heat` in them) as are on screen, full at `CAMPFIRE_FULL` -
+for now a stand-in, `amb_fire` with its roar filtered out (high-passed at 1 kHz twice, limited),
+till the owner's ElevenLabs key is on the VM (`tools/sounds.txt`). `Audio::life` takes a tune to
+play whatever goes on (the title scene's `tavern`), else the town's own. A company's tramp (`march`, three takes) every `MARCH_GAP`
 while `MARCH_FEW` soldiers are seen walking a path, view 2 at most. The animal heard every
 `ANIMAL_GAP` is one of those kept on screen, in turn (`animal_at`): a farm's fenced cattle or
 sheep, a sheep farm's flock, a pig farm's (`pig`), a horse farm's or war stable's horses (`horse`).
@@ -488,7 +492,9 @@ at `climb_pace`. A skeleton's blow on a wall's section or gatehouse going up is 
 `SKELETON_BLOW`; `breach` is the fall to a site, shared with a gatehouse burnt out (`burn`).
 A gatehouse site stamps its passage `C_PORCH` till it rises (`Pose::stamp`). `Game::standing`
 gives what of a line stands; `trim_line` (after `Command::Bulldoze`) forgets an empty line and
-moves `wall_nodes`; `snap_end` and the safe side's drawing go by `standing`.
+moves `wall_nodes`; `snap_end` and `ui::draw_wall_sides` (a 2 x 2 dot before each killing slit
+toward the dead, every `wall::BATTLEMENT` px past `MERLON`; a bar at each way in) go by
+`standing`.
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
@@ -1188,7 +1194,10 @@ it is built of and is not counted; `finish` counts what is left of that once it 
 (`tests/sim.rs`: `a_finished_store_counts_its_leftover_wood`). Arms and armour made go first to
 the nearest garrison gathering them with room (`nearest_store`), and a garrison draws its kit
 from any store holding a load (`plan_hauls`). `horses_wanted` counts a war stable's riders still to
-raise; `feed_horses` serves war stables first. A raider is recruited with the bow alone if the
+raise; `feed_horses` serves war stables first. The sending is `Game::lead_horses`: every
+morning for all who want horses, and for war stables alone at every levy (`LEVY_TICKS`, just
+before `recruit`), each horse led then taken off `spare_horses` till the morning's count - so
+a stable called to arms has horses as soon as they can walk there (2026-11-24). A raider is recruited with the bow alone if the
 stable has no sword (`Soldier::sword`); `issue_swords` (daily, in `keep_soldiers`) hands each
 swordless raider one from their stable; without one they never charge, and `dismiss` gives back
 only what they hold. `take_stock` also lists the
@@ -1622,7 +1631,12 @@ a stage at midnight (`stamp_grave`, which then touches only the grave's own pixe
 `GRAVE_DAYS`, and cleared at `GRAVE_DAYS`, when it leaves `Game::graves` and its plot is free. Haulers with a cart and no haul
 (`Game::cart_the_dead`) go into `State::Cart` (`Game::cart_dead`): to the nearest body not yet
 at a gate (`brought`), on to others within `CART_GATHER` in a straight line while the cart has
-room, then by the graveyard's field to its gate, where they lay the bodies down. Whoever is
+room, then to its gate (`way_to_gate`: by the graveyard's field where that reaches - it is a
+window of `LODGE_RADIUS` cells about the graveyard - else by the hall's map-wide field
+`Game::far`, in to the hall and out again, `way_by_hall`), where they lay the bodies down. A
+cart sets out only for dead who can be brought on so, and only while fewer carts are out than
+dead lie out (`Game::carting`, counted as the villagers' tick begins - they are out of
+`Game::npcs` while they step - and as each sets out). Whoever is
 called away while carrying the dead lays them down where they are (`decide`).
 `Game::graveyards` lists the graveyards and their gates each tick. Villagers found one
 (`found_graveyard`) when the dead wait and no graveyard has room.

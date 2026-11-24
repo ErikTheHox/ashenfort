@@ -41,7 +41,12 @@ The Windows `.exe` lands in the cargo target directory under
 `x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
 from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 
-The game opens on a title menu. NEW GAME opens the new game page (since 2026-11-23): three rows
+The game opens on a title menu, over a little town of its own at dusk (since 2026-11-24, the
+owner's; `src/scene.rs`): a tavern by a lake with its fishing dock, houses, a fire pit, villagers
+about (the scene is run 110 s before it is shown: they are by the tavern from the first frame),
+horse carts passing on the road - and half the time a thunderstorm, rain and far thunder,
+never a strike. It is heard as a town is, its fire crackling, with the tavern's tunes. Not a game:
+nothing grows, no one comes, the dead never do. NEW GAME opens the new game page (since 2026-11-23): three rows
 of three, the one picked rimmed in gold, with a few lines on what is picked -
 
 | Row | Picks | Opens on |
@@ -229,6 +234,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `FD_HOUSES=n` sets its size; `FD_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
 | `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
+| `title` | The title screen's scene (`scene::Scene`, 2026-11-24), dry and rainy, at 480 x 270 and 320 x 180, 5 s and a minute in, the title menu over it (`title_{dry,rain}_{start,minute}_{480,320}.png`); prints the hour, the weather and how many are by the tavern |
 
 `final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
@@ -270,7 +276,7 @@ Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=
 
 ## Tests
 
-`cargo test` runs 288 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 296 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -554,17 +560,21 @@ size with easy raids, each plank and both buttons are found where they are drawn
 269. A group that spends a night in camp on its way in is not a day without food on the road (`newcomers_on_the_road_do_not_go_hungry`; before, a day hungry as they broke camp).
 270. A panel pinned by the pin beside its X closes only by its X: the statistics stay open on Esc, which goes on to the game menu; the town screen unpinned closes on Esc, pinned neither on Esc nor on Tab (`a_pinned_panel_closes_only_by_its_x`).
 271. The town hall's card pinned is held; a storage yard's then opens beside it, apart from it; a good clicked on the held card sets its flow at the hall; Esc closes the yard's card, never the held one; the held one's X closes it (`src/ui.rs`, unit test `a_held_card_stays_and_the_next_opens_beside_it`).
+272. The title's scene, dry and in a thunderstorm as asked: its tavern, fire pit, dock and houses stand; for three minutes it stays at dusk, nothing burns, nobody comes or goes, and horse carts pass (`tests/title_scene.rs`).
 272. Forty newcomers waiting and a day of food a head: no group sets out in two days; with the stores filled they come (`those_waiting_to_come_wait_for_the_stores`; before, 28 walked in).
 273. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
 274. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
 275. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
 276. Archery and swordsmen are locked until a war stable stands, built or marked (`archery_and_swordsmen_wait_for_a_war_stable`).
 277. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
-278. The count: in a town with a fletcher and a weaponsmith and no garrison or armory, five days, tick by tick - each kind of arms in the count is the stores', the shelves' and the carriers' added up, the count and what is in use never fall, and what was made was seen on a shelf and in someone's hands (`what_is_made_is_counted_until_its_user_has_it`).
-279. Twelve villagers each bring ten hides to a town with room for five more: all 120 are in the count after, the stores over their room (`a_load_no_store_has_room_for_is_not_lost`; before, 115 were gone).
-280. Six of meat in hand and forage taken up: one of forage in hand, the six of meat in the stores (`a_load_in_hand_is_not_turned_into_another`).
-281. A carrier who dies with nine of wood and a store's cart: the cart is in a store, the wood in the count (`a_carriers_load_and_cart_outlive_them`).
-282. Nine of meat brought to a store with no barrels: six kept, three spoiled, counted as used and summed in `Game::spoiled` (`what_spoils_is_counted`).
+278. A war stable called to arms at ten in the morning has horses led over and its first raiders enlisted within four hours, the same day (`a_war_stable_called_to_arms_has_its_horses_the_same_day`).
+279. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
+280. Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
+281. The count: in a town with a fletcher and a weaponsmith and no garrison or armory, five days, tick by tick - each kind of arms in the count is the stores', the shelves' and the carriers' added up, the count and what is in use never fall, and what was made was seen on a shelf and in someone's hands (`what_is_made_is_counted_until_its_user_has_it`).
+282. Twelve villagers each bring ten hides to a town with room for five more: all 120 are in the count after, the stores over their room (`a_load_no_store_has_room_for_is_not_lost`; before, 115 were gone).
+283. Six of meat in hand and forage taken up: one of forage in hand, the six of meat in the stores (`a_load_in_hand_is_not_turned_into_another`).
+284. A carrier who dies with nine of wood and a store's cart: the cart is in a store, the wood in the count (`a_carriers_load_and_cart_outlive_them`).
+285. Nine of meat brought to a store with no barrels: six kept, three spoiled, counted as used and summed in `Game::spoiled` (`what_spoils_is_counted`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

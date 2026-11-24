@@ -4077,6 +4077,44 @@ fn the_gravedigger_buries_the_dead() {
     assert_eq!(game.free_plots(game.buildings[yard as usize].as_ref().unwrap()), free + 2, "both plots free again");
 }
 
+/// The dead lying beyond the reach of every graveyard's way-field are
+/// carted in all the same, by way of the hall, and buried; and no more
+/// carts go for them than there are dead lying out. (Until 2026-11-24
+/// every free cart went: each lifted them, found no way to a gate, laid
+/// them down again and left them to the next, for good - 29 carts at a
+/// time after two of the dead in the owner's town, 3,300 px from its
+/// graveyards.)
+#[test]
+fn the_dead_far_from_any_graveyard_are_carted_in_and_buried() {
+    let mut game = Game::with_world(World::blank(4096), 34);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 2000.0, 2048.0, 1.0, 0.0)).unwrap();
+    for y in [1950.0, 1980.0, 2110.0, 2140.0] {
+        game.place_built(pose(Kind::House, 1940.0, y, 1.0, 0.0)).unwrap();
+    }
+    // The graveyard far to the west, the dead far to the east: 3,000 px
+    // apart, twice as far as a graveyard's field reaches.
+    let yard = game.place_built(pose(Kind::Graveyard, 700.0, 2048.0, 1.0, 0.0)).unwrap();
+    let center = game.place_built(pose(Kind::Logistics, 2060.0, 2160.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    game.put(center, Cargo::Carts, 4);
+    for k in 0..2 {
+        game.bodies.push(final_defense::sim::remember::Body { x: 3700.0 + k as f32 * 8.0, y: 2048.0, day: 0 });
+    }
+    let mut most = 0;
+    for _ in 0..4 * DAY_TICKS / 20 {
+        run(&mut game, 20);
+        most = most.max(game.npcs.iter().filter(|n| n.state == State::Cart).count());
+        if game.graves.len() == 2 {
+            break;
+        }
+    }
+    assert!(most >= 1 && most <= 2, "{most} carts out after two of the dead at the most");
+    let free = game.free_plots(game.buildings[yard as usize].as_ref().unwrap());
+    assert_eq!(game.graves.len(), 2, "both buried within four days ({} still lying, {free} plots free)", game.bodies.len());
+}
+
 /// Haulers with a cart and nothing to haul cart the dead to the graveyard's
 /// gate, and villagers found a graveyard of their own well out of the town.
 #[test]
@@ -5341,6 +5379,42 @@ fn farms_keep_two_spare_horses() {
     assert_eq!(held(hall), 4 - FARM_HORSES, "the rest at the hall");
 }
 
+/// A war stable called to arms in the middle of a day is sent its horses
+/// then, not the next morning: with horses kept at the hall and its kit in
+/// its own store, the first raiders have enlisted within four hours, the
+/// same day. (Until 2026-11-24 horses were led only as a day began: the
+/// owner's stable stood without a rider from ten in the morning to
+/// midnight, 19 horses at the horse farm.)
+#[test]
+fn a_war_stable_called_to_arms_has_its_horses_the_same_day() {
+    use final_defense::sim::war::Arm;
+    let mut game = Game::with_world(World::blank(2048), 52);
+    game.autonomy = false;
+    game.camping = false;
+    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
+        game.put(g, c, n);
+    }
+    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
+    // Ten in the morning, the day's horses long since sent where they were wanted.
+    while game.clock.day_frac() < 10.0 / 24.0 {
+        game.tick();
+    }
+    let day = game.clock.day();
+    assert_eq!(game.buildings[g as usize].as_ref().unwrap().horses, 0, "no horse at the stable while nobody is to be raised");
+    game.apply(Command::Hire(g, 4)).unwrap();
+    run(&mut game, DAY_TICKS / 6);
+    assert_eq!(game.clock.day(), day, "the same day");
+    let raiders = game.soldiers.iter().filter(|s| s.arm == Arm::Raider).count();
+    assert!(raiders >= 2, "{raiders} raiders four hours after the call");
+}
+
 /// A war stable raises raiders, each on a horse walked over to it from
 /// where horses are kept. Ordered to attack, they ride out against the dead
 /// anywhere, at a rider's pace; the troop cannot change while the stable
@@ -5664,51 +5738,74 @@ fn a_bucket_line_puts_out_a_fire_near_water() {
     assert!(lost.is_none(), "with no water in reach it burns down");
 }
 
-/// A fire brigade's water cart puts a fire out with no water near and no
-/// bucket line: one volunteer goes to the brigade for the cart, pulls it to
-/// the burning house and pumps; the house stands, and the cart is taken
-/// home. With two houses alight the one cart puts out one after the other.
+/// A fire brigade's wagon puts a fire out with no water near and no bucket
+/// line (the owner, 2026-11-24): the BRIGADE_CREW nearest the brigade run
+/// there, the first drives the wagon - its horse in the shafts - to the
+/// burning house, the rest go on to it and throw water from it; the house
+/// stands, and the wagon and its horse go home. With two houses alight the
+/// one wagon puts out one after the other.
 #[test]
-fn a_fire_brigades_water_cart_puts_out_a_fire() {
+fn a_fire_brigades_wagon_puts_out_a_fire() {
     let mut game = bare_game(34);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     let houses: Vec<u16> = [200.0, 256.0, 312.0].into_iter().map(|x| game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap()).collect();
     let brigade = game.place_built(pose(Kind::FireBrigade, 150.0, 256.0, 0.0, 1.0)).unwrap();
+    game.buildings[brigade as usize].as_mut().unwrap().horses = 1;
     game.add_settlers(12);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Water, 1_000);
+    game.set_stock(Cargo::Hay, 100);
     run(&mut game, DAY_TICKS / 8);
     let at = |game: &Game, h: u16| game.buildings[h as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
     let burning = |game: &Game, h: u16| game.buildings[h as usize].as_ref().map(|b| b.burning);
     let away = |game: &Game| game.buildings[brigade as usize].as_ref().unwrap().cart_away;
+    let horses = |game: &Game| game.buildings[brigade as usize].as_ref().unwrap().horses;
     let carts = |game: &Game| game.npcs.iter().filter(|n| n.cart > 0 && game.with_water_cart(n)).count();
     assert!(game.fire_line(houses[1]).is_none(), "no water in reach of the house");
     let (x, y) = at(&game, houses[1]);
     game.strike_at(x, y);
-    let (mut crew, mut out, mut pumping) = (0, 0, false);
+    let (mut crew, mut out, mut pumping, mut horsed) = (0, 0, false, false);
     for k in 0..DAY_TICKS / 40 {
         run(&mut game, 20);
         crew = crew.max(game.npcs.iter().filter(|n| n.state == State::Fire).count());
         pumping |= game.water_cart_at(houses[1]) == Some(true);
-        assert!(carts(&game) <= 1 && (carts(&game) == 0 || away(&game)), "one cart, and it is not at the brigade while it is out");
+        horsed |= game.npcs.iter().any(|n| n.cart == 2 && game.with_water_cart(n));
+        assert!(carts(&game) <= 1 && (carts(&game) == 0 || away(&game)), "one wagon, and it is not at the brigade while it is out");
         if out == 0 && burning(&game, houses[1]) == Some(0) {
             out = (k + 1) * 20;
         }
     }
-    assert_eq!(crew, 1, "one volunteer with the cart, no bucket line");
-    assert!(pumping, "the cart should be drawn up at the house, pumping");
-    assert!(out > 0 && out < DAY_TICKS / 4, "the house should be saved within hours (after {out} ticks)");
-    assert!(!away(&game) && carts(&game) == 0, "the cart should be home again");
-    // Two at once: the one cart, one fire after the other.
+    println!("out after {out} ticks, {crew} answered");
+    assert_eq!(crew, BRIGADE_CREW, "the nearest {BRIGADE_CREW} answer, no bucket line");
+    assert!(horsed, "the wagon drawn by its horse");
+    assert!(pumping, "the wagon should be drawn up at the house, pumping");
+    assert!(out > 0 && out < DAY_TICKS / 8, "the house should be saved within the hour or so (after {out} ticks)");
+    assert!(!away(&game) && carts(&game) == 0 && horses(&game) == 1, "the wagon and its horse should be home again");
+    // Two at once: the one wagon, one fire after the other.
     for h in [houses[0], houses[2]] {
         let (x, y) = at(&game, h);
         game.strike_at(x, y);
     }
     run(&mut game, 60);
-    assert_eq!(game.npcs.iter().filter(|n| n.state == State::Fire).count(), 1, "one cart: one volunteer, the other fire waits");
+    let fires: std::collections::BTreeSet<u16> = game.npcs.iter().filter(|n| n.state == State::Fire).map(|n| n.dest).collect();
+    assert_eq!(fires.len(), 1, "one wagon: its crew at one fire, the other waits");
     run(&mut game, DAY_TICKS / 2);
     assert_eq!((burning(&game, houses[0]), burning(&game, houses[2])), (Some(0), Some(0)), "both should be saved, one after the other");
-    assert!(!away(&game) && carts(&game) == 0, "the cart should be home again");
+    assert!(!away(&game) && carts(&game) == 0, "the wagon should be home again");
+}
+
+/// A fire brigade has its wagon's horse led in from a horse farm, and fed.
+#[test]
+fn a_fire_brigade_gets_its_wagon_horse() {
+    let mut game = bare_game(35);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let brigade = game.place_built(pose(Kind::FireBrigade, 150.0, 256.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Stable, 380.0, 256.0, 0.0, 1.0)).unwrap();
+    game.buildings[farm as usize].as_mut().unwrap().horses = 4;
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Hay, 100);
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.buildings[brigade as usize].as_ref().unwrap().horses, 1, "its wagon horse, led in");
 }
 
 /// The villagers found a fire brigade among houses that stand out of reach
