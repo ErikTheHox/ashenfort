@@ -2278,7 +2278,6 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
 /// of it gives up, hands in what they fetched, and is a villager again.
 #[test]
 fn recruits_fetch_their_kit_from_stores_and_smiths() {
-    use final_defense::sim::war::Duty;
     let mut game = bare_game(33);
     game.camping = false;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -2297,14 +2296,13 @@ fn recruits_fetch_their_kit_from_stores_and_smiths() {
     };
     shelf(&mut game, 2);
     game.apply(Command::Hire(g, 3)).unwrap();
-    let mut at_smith = false;
-    for _ in 0..DAY_TICKS / 2 {
-        game.tick();
-        at_smith |= game.soldiers.iter().any(|s| s.duty == Duty::ToKit && s.store == smith);
-    }
+    run(&mut game, DAY_TICKS / 2);
     assert_eq!(game.soldiers.len(), 2, "kit for two: two enlist");
     assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty() && !s.recruit), "both fetched sword and shield and reached the garrison");
-    assert!(at_smith, "a shield is taken straight from the weaponsmith");
+    // (Straight from the weaponsmith by a recruit, or - since 2026-11-24,
+    // arms being fetched from a smith before any civil load - carried out
+    // to them first.)
+    assert_eq!(game.buildings[smith as usize].as_ref().unwrap().stored, 0, "the weaponsmith's shields taken");
     assert_eq!(game.stock(Cargo::Swords), 0, "the armory's swords taken");
     // A third: a sword, but the shield gone before they get it.
     game.put(barn, Cargo::Swords, 1);
@@ -2326,6 +2324,35 @@ fn recruits_fetch_their_kit_from_stores_and_smiths() {
     assert!(game.npcs.iter().any(|n| Some(n.id) == gave_up), "and is a villager again");
     assert_eq!(game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Swords as usize], 1, "their sword handed in at the garrison");
     assert!(game.companies[0].filling && game.companies[0].members.len() == 2, "the company's place open again");
+}
+
+/// Arms at a smith are fetched from the first one made, before civil work,
+/// and carried straight to the armory - not to the nearer town hall (the
+/// owner, 2026-11-24: arms sat at the smiths as the first wave came). Two
+/// swords on the shelf, under a slot's worth, with a house site waiting.
+#[test]
+fn arms_at_a_smith_go_to_the_armory_first() {
+    let mut game = bare_game(34);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let armory = game.place_built(pose(Kind::Armory, 100.0, 320.0, 0.0, 1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 400.0, 300.0, 0.0, 1.0)).unwrap();
+    let site = game.place(pose(Kind::House, 330.0, 260.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    {
+        let b = game.buildings[smith as usize].as_mut().unwrap();
+        (b.making, b.stored) = (Cargo::Swords, 2);
+    }
+    let held = |game: &Game| game.buildings[armory as usize].as_ref().unwrap().goods[Cargo::Swords as usize];
+    let mut ticks = 0;
+    while held(&game) < 2 && ticks < DAY_TICKS / 2 {
+        game.tick();
+        ticks += 1;
+    }
+    assert_eq!(held(&game), 2, "both swords in the armory within half a day");
+    assert!(!game.buildings[site as usize].as_ref().unwrap().built, "before the house site was finished");
 }
 
 /// A company drawn out in a line with the right button (`Command::Form`)

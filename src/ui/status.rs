@@ -187,7 +187,7 @@ impl Session {
                     ui_line(ui, a, b, width, colour);
                     ui.rect(b.0 - 2, b.1 - 2, 5, 5, colour);
                     if near(b, 3) {
-                        pointed = Some(format!("WANTS {} {}{}", h.amount, h.cargo.name(), if h.urgent { " - URGENT" } else { "" }));
+                        pointed = Some(format!("WANTS {} {}{}", h.cargo.shown(h.amount), h.cargo.name(), if h.urgent { " - URGENT" } else { "" }));
                     }
                 }
                 // Loads on their way: from the hauler to where it goes; a

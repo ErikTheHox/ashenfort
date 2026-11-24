@@ -101,6 +101,9 @@ pub enum Errand {
     UrgentHaul,
     /// One of the haulers' loads.
     Haul,
+    /// Arms waiting at a smith, fetched for the soldiers before any civil
+    /// load (2026-11-24).
+    Arms,
 }
 
 use super::building::{Kind, NONE};
@@ -323,6 +326,7 @@ impl Game {
             Errand::Pickup => format!("GOODS WAIT AT {} FOR A STORE", place(n.site)),
             Errand::UrgentHaul => format!("{to} IS OUT OF {cargo}: AN URGENT LOAD ON THE HAULERS' LIST"),
             Errand::Haul => format!("{to} WANTS {cargo}: A LOAD ON THE HAULERS' LIST"),
+            Errand::Arms => format!("ARMS WAIT AT {}: FETCHED FOR THE SOLDIERS BEFORE ANY CIVIL LOAD", place(n.site)),
             Errand::Same | Errand::None => "AN ERRAND TAKEN ON EARLIER".to_string(),
         }];
         if n.job != NONE && self.kind_of(n.job) != Some(Kind::Logistics) {

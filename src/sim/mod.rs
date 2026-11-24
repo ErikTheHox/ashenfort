@@ -1067,8 +1067,9 @@ impl Game {
             }
         }
         let have: Vec<u32> = Cargo::ALL.iter().map(|&c| self.stock(c)).collect();
-        // A full load to fetch, with room for it in the stores.
-        let fetch = |c: Cargo, amount: u8| amount >= SLOT_UNITS && have[c as usize] < self.rooms[c as usize];
+        // A full load to fetch (at an arms smith, any: `npc::fetch_least`),
+        // with room for it in the stores.
+        let fetch = |c: Cargo, amount: u8, least: u8| amount >= least && have[c as usize] < self.rooms[c as usize];
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             self.kinds[b.kind() as usize].push(i as u16);
@@ -1116,7 +1117,7 @@ impl Game {
             let own_cart = b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin || b.cart_away);
             // (Only a load a store has room for: one that cannot be taken
             // anywhere waits off the list, or every errand would look at it.)
-            if (output_of(b).is_some_and(|c| fetch(c, b.stored)) && !own_cart) || fetch(Cargo::Wood, b.felled) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y)) {
+            if (output_of(b).is_some_and(|c| fetch(c, b.stored, npc::fetch_least(b.kind()))) && !own_cart) || fetch(Cargo::Wood, b.felled, SLOT_UNITS) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y, SLOT_UNITS)) {
                 self.pickups.push(i as u16);
             }
         }
@@ -1877,7 +1878,7 @@ impl Game {
         own.into_iter()
             .chain(YARD_GOODS.into_iter().zip(b.yard))
             .chain([(Cargo::Wood, b.felled)])
-            .filter(|&(cargo, amount)| amount >= SLOT_UNITS && self.stock(cargo) < self.rooms[cargo as usize])
+            .filter(|&(cargo, amount)| amount >= npc::fetch_least(b.kind()) && self.stock(cargo) < self.rooms[cargo as usize])
             .max_by_key(|&(_, amount)| amount)
     }
 
