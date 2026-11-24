@@ -45,7 +45,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [testing-plan.md](testing-plan.md) | Testing small parts of the game: why things are not working, the save inspector, chain tests, a year of a town (2026-11-20) |
 | [audit-2026-11-24.md](audit-2026-11-24.md) | Audit (2026-11-24): the game gone through for bugs with `tests/audit.rs` - three proved (joined cottages' households left homeless in the books, the dead standing for good behind water, doors shut by a building's own barrels), smaller ones, and what was odd |
 | [owner-backlog.md](owner-backlog.md) | The owner's asks not yet built (2026-11-19), for any agent to take |
-| [performance-plan.md](performance-plan.md) | Research and plan (2026-11-18): 100,000 villagers on 16+ cores - measured costs, lies off screen and zoomed out, a parallel villager step |
+| [performance-plan.md](performance-plan.md) | Research and plan (2026-11-18): 100,000 villagers on 16+ cores - measured costs, lies off screen and zoomed out, a parallel villager step; slow frames in a town of 500 and the steady cost of a frame (2026-11-24) |
 | [audio-plan.md](audio-plan.md) | Research and plan (2026-11-18): music and sound effects generated with AI (ElevenLabs), played with kira |
 | [giants-plan.md](giants-plan.md) | Plan (2026-11-18): giants that break walls, ballistas and their bolts, repairs |
 | [enemies-plan.md](enemies-plan.md) | Plan (2026-11-19): more kinds of dead (hounds, carrion crows, the necromancer, armoured and bloated dead, demons in the trees) and raids that grow with the town |

@@ -431,3 +431,62 @@ frames:
 - **Drawing the world zoomed out** is 20 ms at 1920 x 1080 (9 at 960 x 540, 6 at 480 x 270), the
   same over empty land as over the town: two steps out or more no frame is done within a 60th
   of a second on this machine, until the window halves the detail (`DRAW_SLOW_MS`).
+
+## The steady cost of a frame (2026-11-24)
+
+The owner, of what the section above left: "do 2 and 3, skip 1 for now" - the interface's 5 ms
+of every frame, and drawing the world zoomed out. Nothing here is a lie: every change draws
+the same pixels as before with less work. Checked by drawing 136 pictures with the build
+before and the build after and comparing the files byte for byte (`--scenario village`, a
+year at two zooms; `map`, all six zooms and the four seasons; `gallery`, with its nights;
+`ui`, every panel): all the same but the one that prints how long drawing took. No saved type
+changed.
+
+**Measured on the owner's Windows itself**, not under WSL: the Windows build's `--scenario
+frames` run from WSL (`running.md`) on a town made ready (`FD_TOWN=100`: 560 people on a 4,096
+map), 600 frames at x8, as on a 1920 x 1080 screen at pixel size 4. (Under WSL a pass over a
+small frame on all 24 threads took 2 ms where Windows takes 0.3: the section above, measured
+there, overstated the near views' drawing.)
+
+| View, by day | A frame before | After | The world | The interface | Frames over a 60th, of 600 |
+|---|---|---|---|---|---|
+| Nearest (480 x 270) | 7.0 ms | 3.7 | 2.0 to 1.6 | 4.6 to 1.7 | 2 to 1 |
+| One step out (960 x 540) | 9.3 | 5.2 | 4.3 to 3.0 | 4.5 to 1.8 | 3 to 1 |
+| Two (1920 x 1080, 1:1) | 18.1 | 9.4 | 12.8 to 7.1 | 4.9 to 1.8 | 567 to 7 |
+| Three (1:2) | 19.7 | 11.5 | 14.3 to 9.1 | 4.9 to 1.9 | 600 to 17 |
+| Four (1:4) | 15.5 | 9.1 | 10.3 to 6.9 | 4.8 to 1.8 | 56 to 4 |
+| Five (1:8) | 10.4 | 5.6 | 5.4 to 3.7 | 4.7 to 1.6 | 10 to 1 |
+
+At night (`FD_SKIP=4200`): the nearest 7.8 to 3.7 ms, two steps out 18.4 to 9.3, three 19.0 to
+10.6. (On a 4,096 map the two furthest views are mostly the dark beyond the map's edges.)
+
+**The world** - three passes go over every pixel of the frame, on all cores:
+
+| Pass | On one core, 1920 x 1080 | After | How |
+|---|---|---|---|
+| The ground (`world_pass`) | 120 ms | 54 | The land's height was asked three times of every pixel (`World::height`: where it stands, and to either side for the slope) - 68 of the 120 ms. Now a row at a time (`World::height_row`), the row's part of the sums once, the points a cell of the relief at a time, and only for the part of the frame on the map |
+| The light (`light_pass`) | 22 ms | 8 | A pixel's light is one of 10 steps of firelight and 7 of the vignette: what each makes of a channel's 256 values is worked out once a frame, and a pixel is three look-ups. By day no firelight is added up; by night each row adds up the lights that reach it on its own core (`Lamp::shine`) - before, one core did them all into a buffer the size of the frame |
+| The clouds' shadows (`clouds_pass`) | 21 ms | 15 | The row's part of the noise once; a pixel under too thin a cloud left before its dither is drawn |
+
+**The interface** drew the same pieces again every frame, a pixel at a time:
+
+| Piece | Before | After | How |
+|---|---|---|---|
+| The minimap | 2.0 ms | 0.4 | Its frame (`art::library_frame`) looked at each of the 166,000 finer pixels inside it to draw its rim - that, not the map, was most of it; the ring's pixels are now kept for each size of frame. The map itself is laid a row at a time (`Frame::blit_fine`) |
+| The build menu | 0.9 ms | 0.3 | A plank or a plaque is kept as it was drawn, by what it is and where (`art::kept`), and laid back a row at a time |
+| The top bar, the left-hand buttons | 0.5 ms | 0.2 | The same; an icon scaled by stepping, a solid pixel copied straight (`Frame::paint_fine`) |
+| A card under the mouse | 0.5 ms | 0.2 | Its frame's ring kept |
+
+**What is left**, two steps out by day, of 9.4 ms: the world 7.1 (on one core the ground is
+54 ms of its 78, the clouds 15, the light 8), the interface 1.8 (0.5 of it clearing its layer,
+8 MB), the ticks 0.5.
+
+- **The ground pass is still half a frame.** Of its 54 ms on one core, the shadows are 9 (up
+  to eight looks toward the sun for every pixel of open ground) and the ruts 4; the rest is
+  the pixel itself. The next step is the lie: the ground changes little from frame to frame,
+  so a frame could keep the last one's ground and draw only what the view moved onto and what
+  changed - a larger piece of work, and one that can show (a path worn a moment late).
+- **The window's own part is not in these figures**: the two textures sent to the screen each
+  frame (8 MB each at 1920 x 1080). `--scenario frames` has no window.
+- **Clearing the interface's layer** every frame could be done only where something was drawn,
+  if every way of drawing on a frame kept count; `Frame::px` is open to all, so it was left.

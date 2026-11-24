@@ -1859,6 +1859,38 @@ impl World {
         (top + (bottom - top) * ty) / 255.0
     }
 
+    /// `height` at each point of a row: `out[k]` at (x + k * step, y), for
+    /// a step of 1 or more. The same sums as `height`, so the same heights -
+    /// but the row's part of them done once, and the points taken a cell of
+    /// the relief at a time (drawing asks three heights of every pixel on
+    /// screen: this was most of drawing the land).
+    pub fn height_row(&self, x: i32, y: i32, step: i32, out: &mut [f32]) {
+        let (cell, cells) = (RELIEF_CELL as i32, self.size / RELIEF_CELL);
+        let gy = (y as f32 / RELIEF_CELL as f32 - 0.5).max(0.0);
+        let y0 = (gy as usize).min(cells - 1);
+        let y1 = (y0 + 1).min(cells - 1);
+        let ty = gy - y0 as f32;
+        let (upper, lower) = (&self.relief[y0 * cells..(y0 + 1) * cells], &self.relief[y1 * cells..(y1 + 1) * cells]);
+        let mut k = 0;
+        while k < out.len() {
+            // The cell this point is in (`gx as usize` in `height`), and
+            // how many of the points from it on are in the same one.
+            let at = x + k as i32 * step;
+            let x0 = (at - cell / 2).div_euclid(cell).clamp(0, cells as i32 - 1) as usize;
+            let x1 = (x0 + 1).min(cells - 1);
+            let n = if x1 == x0 { out.len() - k } else { (((x1 as i32 * cell + cell / 2 - at + step - 1) / step) as usize).min(out.len() - k) };
+            let (left, right) = ((upper[x0] as f32, upper[x1] as f32 - upper[x0] as f32), (lower[x0] as f32, lower[x1] as f32 - lower[x0] as f32));
+            for (j, h) in (0i32..).zip(&mut out[k..k + n]) {
+                let gx = ((at as f32 + j as f32 * step as f32) / RELIEF_CELL as f32 - 0.5).max(0.0);
+                let tx = gx - x0 as f32;
+                let top = left.0 + left.1 * tx;
+                let bottom = right.0 + right.1 * tx;
+                *h = (top + (bottom - top) * ty) / 255.0;
+            }
+            k += n;
+        }
+    }
+
     #[inline]
     pub fn idx(&self, x: usize, y: usize) -> usize {
         y * self.size + x
@@ -2622,5 +2654,23 @@ impl Tree {
             state,
             fall: (packed >> 14 & 3) as u8,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A row of heights is `height` at each of its points: on the map and
+    /// off either edge of it, a pixel at a time and many.
+    #[test]
+    fn a_row_of_heights_is_each_points() {
+        let w = World::generate(512, 3);
+        for (x, y, step) in [(0, 0, 1), (-40, 7, 1), (300, 200, 1), (5, 511, 2), (-100, 250, 4), (-900, 96, 8), (3, -20, 32), (490, 600, 3)] {
+            let mut row = vec![0.0; 150];
+            w.height_row(x, y, step, &mut row);
+            let each: Vec<f32> = (0..150).map(|k| w.height((x + k * step) as f32, y as f32)).collect();
+            assert_eq!(row, each, "from {x},{y} by {step}");
+        }
     }
 }

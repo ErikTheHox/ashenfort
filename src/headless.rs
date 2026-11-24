@@ -3407,17 +3407,31 @@ fn load_save() -> Result<Session, String> {
 /// and the rest (the interface) - how many ran over a 60th of a second, and
 /// the slowest; then how long a save takes, and how much of it the
 /// autosave leaves on the frame's thread (`save::write_behind`).
+/// With FD_TOWN (so many houses) it loads no save but makes a world and a
+/// town ready on it; FD_SKIP steps the game so many ticks first.
 fn frames(args: &Args) {
-    let mut session = match load_save() {
-        Ok(s) => s,
-        Err(e) => return println!("cannot load the save: {e}"),
-    };
     let env = |name: &str, or: usize| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    // (FD_TOWN: no save, but a town of so many houses made ready, `ready_town`.)
+    let mut session = match env("FD_TOWN", 0) {
+        0 => match load_save() {
+            Ok(s) => s,
+            Err(e) => return println!("cannot load the save: {e}"),
+        },
+        houses => {
+            let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, difficulty: args.difficulty, seed: args.seed });
+            let Some(((x, y), _)) = ready_town(&mut game, houses as u32, true) else { return println!("no ground for a town") };
+            Session::with_game(game, Camera { x, y, zoom: 1 })
+        }
+    };
     let ladder = crate::render::view_ladder(4, 1);
     let (scale, zoom) = ladder[env("FD_VIEW", 0).min(ladder.len() - 1)];
     session.set_view(4, 1);
     (session.scale, session.cam.zoom) = (scale, zoom);
     (session.speed, session.paused) = (env("FD_SPEED", SPEEDS.len() - 1).min(SPEEDS.len() - 1), false);
+    // (FD_SKIP: so many ticks stepped first - 3,600 from a new town's dawn is dusk.)
+    for _ in 0..env("FD_SKIP", 0) {
+        session.game.tick();
+    }
     // (As in the window: no tick waits for the fields, the unseen stepped less often.)
     (session.game.never_wait, session.game.lod) = (true, true);
     let mut frame = Frame::new(1920 / scale as usize, 1080 / scale as usize);

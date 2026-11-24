@@ -909,7 +909,7 @@ pub struct Session {
     /// Q or E held: which way, and for how long (seconds).
     turn_held: Option<(f32, f32)>,
     /// The minimap as last drawn (fine pixels, a row at a time) and when.
-    minimap: std::cell::RefCell<(u64, Vec<[u8; 3]>)>,
+    minimap: std::cell::RefCell<(u64, Vec<[u8; 4]>)>,
     raids_seen: u32,
     /// The trader as last seen: 0 none, 1 on its way, 2 camped, 3 leaving.
     trader_seen: u8,
@@ -3148,7 +3148,7 @@ impl Session {
         let mut cache = self.minimap.borrow_mut();
         if cache.1.len() != (fw * fh) as usize || tick.abs_diff(cache.0) >= MINIMAP_TICKS {
             let size = wld.size;
-            cache.1 = (0..fw * fh)
+            let mut map: Vec<[u8; 3]> = (0..fw * fh)
                 .map(|k| {
                     let (u, v) = (k % fw, k / fw);
                     let (wx, wy) = ((u as usize * size) / fw as usize, (v as usize * size) / fh as usize);
@@ -3201,15 +3201,12 @@ impl Session {
                 if built > 0 {
                     let share = (built as f32 / (n * n) as f32 * MINIMAP_BUILT_FULL).min(1.0);
                     let strength = MINIMAP_BUILT.0 + (MINIMAP_BUILT.1 - MINIMAP_BUILT.0) * share;
-                    cache.1[k] = crate::render::palette::mix(cache.1[k], MINIMAP_ROOF, strength);
+                    map[k] = crate::render::palette::mix(map[k], MINIMAP_ROOF, strength);
                 }
             }
-            cache.0 = tick;
+            *cache = (tick, map.into_iter().map(|c| [c[0], c[1], c[2], 255]).collect());
         }
-        for (k, c) in cache.1.iter().enumerate() {
-            let (u, v) = (k as i32 % fw, k as i32 / fw);
-            frame.paint_fine(x * d + u, y * d + v, [c[0], c[1], c[2], 255]);
-        }
+        frame.blit_fine(x * d, y * d, fw as usize, &cache.1);
         // The view: where the screen looks.
         let size = wld.size as f32;
         let (vw, vh) = (frame.w as f32 * self.view(), frame.h as f32 * self.view());

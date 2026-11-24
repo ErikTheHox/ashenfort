@@ -3425,6 +3425,10 @@ Check why bad performance in my current save if you can or why the pathing is me
 2026-11-23 21:49 UTC
 look into performance see if there still is some hitches, or frame spikes when around 500 vilagers, if you find any then lookinto fixing those
 
+2026-11-24 17:00 UTC
+do 2 and 3, skip 1 for now
+(Of the three left open after PR #398: 1 - leave a site kind alone after a failed search and write the route fields in blocks, which refuses older saves; 2 - cut the interface's 5 ms a frame; 3 - drawing the world zoomed out.)
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3941,3 +3945,4 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 14:54 UTC  PR #437: A site's tree that cannot be walked to is given up; no bridge into the water
 2026-11-24 15:02 UTC  PR #438: Test: the hauler's haulers clear a weaponsmith's full shelf of swords into the armory within a day
 2026-11-24 15:11 UTC  PR #439: A mass grave is neither tinder nor shelter
+2026-11-24 18:12 UTC  PR #440: The steady cost of a frame: the land's heights a row at a time, the light from tables, the interface's pieces kept - a frame zoomed out 18 ms to 9

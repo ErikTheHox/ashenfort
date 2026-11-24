@@ -1,4 +1,5 @@
-//! Night and firelight. Fires add warm light into a per-pixel buffer; the result
+//! Night and firelight. Fires add warm light to the pixels they reach, added
+//! up a row of the frame at a time (`Lamp::shine`); the result
 //! is cut into a few dithered bands so the glow reads as pixel art, then
 //! multiplied into the picture together with the ambient light and a vignette.
 
@@ -15,27 +16,52 @@ const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 
 const WARM: [f32; 3] = [1.0, 0.62, 0.28];
 const BANDS: f32 = 7.0;
 
-/// Adds one light's falloff into the buffer. Position and radius in framebuffer pixels.
-fn stamp(buf: &mut [f32], fw: usize, fh: usize, cx: f32, cy: f32, radius: f32, strength: f32) {
-    let (x0, x1) = ((cx - radius).floor().max(0.0) as usize, ((cx + radius).ceil() as i32).clamp(0, fw as i32) as usize);
-    let (y0, y1) = ((cy - radius).floor().max(0.0) as usize, ((cy + radius).ceil() as i32).clamp(0, fh as i32) as usize);
-    for y in y0..y1 {
-        for x in x0..x1 {
+/// One light: its middle and radius in framebuffer pixels, its strength,
+/// and the box of pixels it can reach (x0, x1, y0, y1).
+struct Lamp {
+    at: (f32, f32),
+    radius: f32,
+    strength: f32,
+    reach: (usize, usize, usize, usize),
+}
+
+impl Lamp {
+    fn new(fw: usize, fh: usize, cx: f32, cy: f32, radius: f32, strength: f32) -> Lamp {
+        let (x0, x1) = ((cx - radius).floor().max(0.0) as usize, ((cx + radius).ceil() as i32).clamp(0, fw as i32) as usize);
+        let (y0, y1) = ((cy - radius).floor().max(0.0) as usize, ((cy + radius).ceil() as i32).clamp(0, fh as i32) as usize);
+        Lamp { at: (cx, cy), radius, strength, reach: (x0, x1, y0, y1) }
+    }
+
+    /// Adds the light's falloff into row `y` of the frame's firelight.
+    fn shine(&self, y: usize, row: &mut [f32]) {
+        let ((cx, cy), (x0, x1, y0, y1)) = (self.at, self.reach);
+        if y < y0 || y >= y1 {
+            return;
+        }
+        for (x, glow) in row.iter_mut().enumerate().take(x1).skip(x0) {
             let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
-            let d = (dx * dx + dy * dy).sqrt() / radius;
+            let d = (dx * dx + dy * dy).sqrt() / self.radius;
             if d < 1.0 {
-                buf[y * fw + x] += (1.0 - d) * (1.0 - d) * strength;
+                *glow += (1.0 - d) * (1.0 - d) * self.strength;
             }
         }
     }
 }
 
-pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut Vec<f32>, frame: &mut Frame) {
+/// The light of one pixel is one of `GLOWS` steps of firelight and one of
+/// `MURKS` of the vignette: what each makes of a channel's 256 values.
+const GLOWS: usize = 10;
+const MURKS: usize = 7;
+
+pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mut Frame) {
     let (fw, fh) = (frame.w, frame.h);
-    buf.clear();
-    buf.resize(fw * fh, 0.0);
     let dark = 1.0 - pal.daylight;
-    if dark > 0.03 {
+    // (By day there is no firelight to add up.)
+    let lit = dark > 0.03;
+    // The lights, in the order they are lit: each row of the frame adds
+    // up those that reach it, on its own core.
+    let mut lamps: Vec<Lamp> = Vec::new();
+    if lit {
         let z = cam.zoom as f32;
         let t = game.clock.day_frac();
         let (rise, set) = game.clock.sun();
@@ -70,7 +96,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 for &(u, v) in lanterns {
                     let (lx, ly) = b.pose.world(u, b.kind().front() + v);
                     let (fx, fy) = cam.to_frame(fw, fh, lx, ly);
-                    stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, (20.0 / z).max(1.5), 0.85 * dark.powf(0.7));
+                    lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, (20.0 / z).max(1.5), 0.85 * dark.powf(0.7)));
                 }
             }
             let (x, y, radius, strength) = match b.kind() {
@@ -112,11 +138,11 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             }
             // Each fire flickers on its own.
             let f = 0.86 + (hash2(i as u32, flicker, 41) & 255) as f32 / 255.0 * 0.14;
-            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, strength * f * dark.powf(0.7));
+            lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, strength * f * dark.powf(0.7)));
             // Light spills out of an open door, a little way down the path.
             if !matches!(b.kind(), Kind::FirePit | Kind::Bakery | Kind::Smithy) {
                 let (sx, sy) = (fx as f32 + 0.5 + b.pose.dx * 6.0 / z, fy as f32 + 0.5 + b.pose.dy * 6.0 / z);
-                stamp(buf, fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7);
+                lamps.push(Lamp::new(fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7));
             }
         }
         // A forest fire's burning edge.
@@ -126,7 +152,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
                 continue;
             }
-            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 1.2 * dark.powf(0.7));
+            lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 1.2 * dark.powf(0.7)));
         }
         // A camp's fire on the road.
         for (i, c) in game.camps.iter().enumerate().filter(|(_, c)| c.people > 0) {
@@ -136,7 +162,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 continue;
             }
             let f = 0.86 + (hash2(i as u32 + 7919, flicker, 41) & 255) as f32 / 255.0 * 0.14;
-            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, f * dark.powf(0.7));
+            lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, f * dark.powf(0.7)));
         }
         // A necromancer's staff glows.
         for s in game.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer) {
@@ -145,7 +171,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
                 continue;
             }
-            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 0.8 * dark.powf(0.7));
+            lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 0.8 * dark.powf(0.7)));
         }
         // Guards on the night shift carry lamps: brightest on the walker, the
         // light falling off along the way behind them.
@@ -161,29 +187,51 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             let d = ((tx - n.x).powi(2) + (ty - n.y).powi(2)).sqrt().max(0.001);
             let (bx, by) = ((n.x - tx) / d / z, (n.y - ty) / d / z);
             for (back, strength) in [(0.0, 0.9), (6.0, 0.45), (12.0, 0.22)] {
-                stamp(buf, fw, fh, fx as f32 + 0.5 + bx * back, fy as f32 + 0.5 + by * back, r * (1.0 - back / 30.0), strength * dark.powf(0.7));
+                lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5 + bx * back, fy as f32 + 0.5 + by * back, r * (1.0 - back / 30.0), strength * dark.powf(0.7)));
             }
         }
     }
 
+    // What a step of firelight and a step of murk make of each value a
+    // channel can have, worked out once: a pixel is then three look-ups.
+    let glows = if lit { GLOWS } else { 1 };
+    let mut shades = vec![[[0u8; 256]; 3]; glows * MURKS];
+    for (i, shade) in shades.iter_mut().enumerate() {
+        let glow = (i / MURKS) as f32 / BANDS;
+        let vignette = 1.0 - ((i % MURKS) as f32 / 12.0).min(0.5);
+        for k in 0..3 {
+            let m = (pal.ambient[k] + WARM[k] * glow) * vignette;
+            for (v, out) in shade[k].iter_mut().enumerate() {
+                *out = (v as f32 * m).min(255.0) as u8;
+            }
+        }
+    }
     let (hx, hy) = (fw as f32 / 2.0, fh as f32 / 2.0);
-    // (Row by row on every core: a frame one screen pixel to a pixel is big.)
-    frame.px.par_chunks_mut(fw).zip(buf.par_chunks(fw)).enumerate().for_each(|(y, (row, light))| {
-        for (x, p) in row.iter_mut().enumerate() {
+    let row = |y: usize, px: &mut [[u8; 4]], light: &mut [f32]| {
+        light.fill(0.0);
+        for lamp in &lamps {
+            lamp.shine(y, light);
+        }
+        let dy = (y as f32 - hy) / hy;
+        for (x, p) in px.iter_mut().enumerate() {
             if p[3] == EMISSIVE {
                 p[3] = 255;
                 continue;
             }
             let dither = BAYER[(y & 3) * 4 + (x & 3)] / 16.0;
-            let glow = ((light[x].min(1.2) * BANDS + dither).floor() / BANDS).max(0.0);
+            // (Neither sum is below 0: cut short, they are rounded down.)
+            let glow = light.get(x).map_or(0, |l| (l.min(1.2) * BANDS + dither) as usize);
             // Vignette: the corners fall away into murk.
-            let (dx, dy) = ((x as f32 - hx) / hx, (y as f32 - hy) / hy);
+            let dx = (x as f32 - hx) / hx;
             let edge = ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0);
-            let vignette = 1.0 - ((edge * 12.0 + dither).floor() / 12.0).min(0.5);
+            let murk = ((edge * 12.0 + dither) as usize).min(MURKS - 1);
+            let shade = &shades[glow * MURKS + murk];
             for k in 0..3 {
-                let m = (pal.ambient[k] + WARM[k] * glow) * vignette;
-                p[k] = (p[k] as f32 * m).min(255.0) as u8;
+                p[k] = shade[k][p[k] as usize];
             }
         }
-    });
+    };
+    // (Row by row on every core, each with a row of firelight of its own
+    // - none by day: a frame one screen pixel to a pixel is big.)
+    frame.px.par_chunks_mut(fw).enumerate().for_each_init(|| vec![0.0f32; if lit { fw } else { 0 }], |light, (y, px)| row(y, px, light));
 }
