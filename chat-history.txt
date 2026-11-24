@@ -3455,6 +3455,9 @@ Add a feature to the town hall, to lock the population growth, this will stop im
 
 Answers: births - "Births go on (Recommended)"; ways in - "All three (Recommended)"; space - "Free beds (Recommended)".
 
+2026-11-24 10:05 UTC
+run a test to make sure that haulers remove produced wepons from the weponsmiths
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -3936,3 +3939,4 @@ the key is not in the .bashrc file, might need to update it for this session
 2026-11-24 14:21 UTC  PR #435: The hungry leave hiding at any hour
 2026-11-24 14:35 UTC  PR #436: A guest walks to the inn's door before taking a bed
 2026-11-24 14:54 UTC  PR #437: A site's tree that cannot be walked to is given up; no bridge into the water
+2026-11-24 15:02 UTC  PR #438: Test: the hauler's haulers clear a weaponsmith's full shelf of swords into the armory within a day
