@@ -54,6 +54,10 @@ pub const SLEEP_AFTER_SUNSET: f32 = 0.13 + 1.0 / 24.0;
 pub const WORK_EARLIEST: f32 = 0.20 - 1.0 / 24.0;
 pub const WORK_LATEST: f32 = 0.75 + 1.0 / 24.0;
 pub const SLEEP_LATEST: f32 = 0.90 + 1.0 / 24.0;
+/// Those who spend the evening at their inn (a third of the grown-ups,
+/// `Game::inn_goer`) stay on this much longer than the rest, so the inns are
+/// the last places astir (the owner, 2026-11-24).
+pub const INN_LATE: f32 = 1.0 / 24.0;
 /// How long people sit on their porches before going in for the night.
 pub const PORCH_TIME: f32 = 0.09;
 /// Each villager keeps their own hours, spread over this much of the day:

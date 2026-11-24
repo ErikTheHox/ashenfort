@@ -1130,7 +1130,16 @@ impl Game {
             n.doze = None;
         }
         let o = n.stagger();
-        let phase = if now.t < now.wake + o || now.t >= now.sleep + n.bedtime() {
+        let bed = now.sleep + n.bedtime();
+        // An inn-goer's evening runs on INN_LATE past their bedtime - on past
+        // midnight, if it falls so (`Game::evening_end`). (Asked only then.)
+        let late = (now.t >= bed || now.t < now.wake + o) && {
+            let end = bed + INN_LATE;
+            ((now.t >= bed && now.t < end) || (end > 1.0 && now.t < end - 1.0)) && self.inn_goer(n, now.day)
+        };
+        let phase = if late {
+            Phase::Evening
+        } else if now.t < now.wake + o || now.t >= bed {
             Phase::Night
         } else if now.t < now.evening + o {
             Phase::Day
@@ -1646,6 +1655,21 @@ impl Game {
         stores.chain(made).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i)
     }
 
+    /// When a villager's evening ends, as a fraction of the day (past 1 if
+    /// it runs on past midnight): the common hour, their own band, and
+    /// INN_LATE more for an inn-goer (`inn_goer`).
+    pub fn evening_end(&self, n: &Npc) -> f32 {
+        self.clock.schedule().2 + n.bedtime() + if self.inn_goer(n, self.clock.day()) { INN_LATE } else { 0.0 }
+    }
+
+    /// Whether a villager spends the evening at their house's inn: a third
+    /// of the grown-ups, those whose house has one (`Building::inn`).
+    pub fn inn_goer(&self, n: &Npc, day: u32) -> bool {
+        n.id.is_multiple_of(3)
+            && n.adult(day)
+            && self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).is_some_and(|b| self.buildings.get(b.inn as usize).and_then(|t| t.as_ref()).is_some_and(|t| t.kind().is_inn()))
+    }
+
     /// Takes up to `n` of a good waiting where it was made (`producer_with`).
     pub(super) fn take_made(&mut self, i: u16, cargo: Cargo, n: u32) -> u32 {
         let Some(b) = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).filter(|b| producer(b) && output_of(b) == Some(cargo)) else { return 0 };
@@ -1920,12 +1944,7 @@ impl Game {
         // inn (`Building::inn`: the nearest within a walk with a seat for
         // them), if it has one; the rest to their fire. From there they may
         // wander over to a neighbouring one - which is what wears the cross streets.
-        let tavern = self
-            .buildings
-            .get(n.home as usize)
-            .and_then(|b| b.as_ref())
-            .map(|b| b.inn)
-            .filter(|&t| adult && n.id.is_multiple_of(3) && phase == Phase::Evening && self.buildings.get(t as usize).is_some_and(|b| b.as_ref().is_some_and(|b| b.kind().is_inn())));
+        let tavern = self.inn_goer(n, day).then(|| self.buildings[n.home as usize].as_ref().map_or(NONE, |b| b.inn)).filter(|_| phase == Phase::Evening);
         let own_fire = tavern.unwrap_or(if n.pit != NONE { n.pit } else { hall });
         if phase == Phase::Evening && adult && n.state == State::Loiter && hash2(n.id, self.clock.tick as u32, 12).is_multiple_of(STROLL_ODDS) {
             n.stroll = self.neighbour(n).unwrap_or(n.stroll);
