@@ -4074,6 +4074,44 @@ fn the_gravedigger_buries_the_dead() {
     assert_eq!(game.free_plots(game.buildings[yard as usize].as_ref().unwrap()), free + 2, "both plots free again");
 }
 
+/// The dead lying beyond the reach of every graveyard's way-field are
+/// carted in all the same, by way of the hall, and buried; and no more
+/// carts go for them than there are dead lying out. (Until 2026-11-24
+/// every free cart went: each lifted them, found no way to a gate, laid
+/// them down again and left them to the next, for good - 29 carts at a
+/// time after two of the dead in the owner's town, 3,300 px from its
+/// graveyards.)
+#[test]
+fn the_dead_far_from_any_graveyard_are_carted_in_and_buried() {
+    let mut game = Game::with_world(World::blank(4096), 34);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 2000.0, 2048.0, 1.0, 0.0)).unwrap();
+    for y in [1950.0, 1980.0, 2110.0, 2140.0] {
+        game.place_built(pose(Kind::House, 1940.0, y, 1.0, 0.0)).unwrap();
+    }
+    // The graveyard far to the west, the dead far to the east: 3,000 px
+    // apart, twice as far as a graveyard's field reaches.
+    let yard = game.place_built(pose(Kind::Graveyard, 700.0, 2048.0, 1.0, 0.0)).unwrap();
+    let center = game.place_built(pose(Kind::Logistics, 2060.0, 2160.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    game.put(center, Cargo::Carts, 4);
+    for k in 0..2 {
+        game.bodies.push(final_defense::sim::remember::Body { x: 3700.0 + k as f32 * 8.0, y: 2048.0, day: 0 });
+    }
+    let mut most = 0;
+    for _ in 0..4 * DAY_TICKS / 20 {
+        run(&mut game, 20);
+        most = most.max(game.npcs.iter().filter(|n| n.state == State::Cart).count());
+        if game.graves.len() == 2 {
+            break;
+        }
+    }
+    assert!(most >= 1 && most <= 2, "{most} carts out after two of the dead at the most");
+    let free = game.free_plots(game.buildings[yard as usize].as_ref().unwrap());
+    assert_eq!(game.graves.len(), 2, "both buried within four days ({} still lying, {free} plots free)", game.bodies.len());
+}
+
 /// Haulers with a cart and nothing to haul cart the dead to the graveyard's
 /// gate, and villagers found a graveyard of their own well out of the town.
 #[test]
