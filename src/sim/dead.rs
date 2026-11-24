@@ -1375,9 +1375,13 @@ impl Game {
             b.burning += BURN_STEP as u32;
             let charred = b.burning as f32 / BURN_TICKS as f32;
             let world = &mut self.world;
+            // (Not a gatehouse's passage: ash stands in the way as any
+            // building does, and a gatehouse whose fire was put out stood
+            // shut for good - the owner's, 2026-11-24, his raiders behind it
+            // with the dead outside.)
             let mut char = |x: i32, y: i32| {
                 let k = world.idx(x as usize, y as usize);
-                if stands_up(world.cover[k]) && hash01(x as u32, y as u32, 0xF1) < charred {
+                if stands_up(world.cover[k]) && world.cover[k] != M_GATE && hash01(x as u32, y as u32, 0xF1) < charred {
                     world.cover[k] = M_ASH;
                 }
             };
