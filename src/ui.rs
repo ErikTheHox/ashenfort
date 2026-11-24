@@ -4749,6 +4749,31 @@ mod tests {
         assert_eq!(tally, Some(3), "the town's food made today counts the forager's");
     }
 
+    /// A mine's card shows its horses as its tools: the hay they eat, and
+    /// +50% while a fed pair walks the gin, nothing without (the owner,
+    /// 2026-11-24).
+    #[test]
+    fn a_mines_horses_are_shown_as_its_tools() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        // (A mine stands on a node of its ore.)
+        game.world.nodes.push((150.0, 350.0, Kind::Mine.quarries().unwrap()));
+        let mine = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x: 150.0, y: 350.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let horses = |s: &Session| {
+            s.card(mine, true).unwrap().rows.iter().find_map(|r| match r {
+                card::Row::Recipe { from, work: card::Work::Horses { pace, .. }, .. } => Some((from[0].cargo, *pace)),
+                _ => None,
+            })
+        };
+        assert_eq!(horses(&s), Some((Cargo::Hay, 0)), "no horses yet: no boost");
+        let b = s.game.buildings[mine as usize].as_mut().unwrap();
+        (b.horses, b.horsed) = (2, true);
+        assert_eq!(horses(&s), Some((Cargo::Hay, 50)), "a fed pair: +50%");
+    }
+
     /// The war panel's figures are marks with tips: the first line's first
     /// is the soldiers, and the losses' line says what was lost.
     #[test]

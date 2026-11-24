@@ -1489,7 +1489,7 @@ impl Game {
 
     /// Does this building's pen have grass for its horses: a horse farm's or
     /// a mine's, or a farm's fenced pasture?
-    fn grazes(&self, b: &building::Building) -> bool {
+    pub fn grazes(&self, b: &building::Building) -> bool {
         if let Some(grass) = b.pose.pen_grass(&self.world) {
             return grass;
         }

@@ -979,7 +979,10 @@ farms, houses and food trades), each scored by `found_scored` as `found_at` scor
 busiest ground, tight against a neighbour for workshops - less `PULL_TOWN` points a pixel from
 the town hall and `PULL_KIN` a pixel from the nearest of its kind (both counted to `PULL_FAR`):
 soft pulls, so a very busy path can still win. A pull of minus infinity rules a spot out.
-`Game::found_alehouse` (since 2026-11-22) scores its spots, 30-90 px from the lived-in houses
+The villagers' first tavern comes at `ALEHOUSE_PEOPLE`, before any alehouse (none is founded
+without a tavern; more taverns one per `PEOPLE_PER_TAVERN`), by `Game::found_by_hall`: rings
+out from the hall, 1000 points off a pixel from it, the first ring with room (2026-11-24, the
+owner's). `Game::found_alehouse` (since 2026-11-22) scores its spots, 30-90 px from the lived-in houses
 whose `needs` lack `TAVERN_BIT`, by how many of those houses stand within `ALEHOUSE_GATHER`
 (100,000 points each, so the houses outweigh any wear), and rules out a spot with fewer than
 `ALEHOUSE_HOUSES` of them within `ALEHOUSE_NEAR` or any inn, built or a site, within
@@ -1982,7 +1985,9 @@ Since then too: the workers' stepper draws a person per place (`PERSON`, filled 
 `PIPS_MOST`); the troubles are `Row::Signs` - the status overlay's `Trouble` signs on plates,
 each with its line as its tip, words only for what has no sign (`sim::why`); STATISTICS is a
 `Row::Days` chart per good made (`card::week_and_today`: `made_days`' last six days and today's
-`made[0] - made_at_dawn`, today gold; the year's figure; the good is `card::charted` - `output_of`,
+`made[0] - made_at_dawn`, today gold; the year's figure; its tip, and the outlined bar, the day under the mouse (`day_at`); a mine's
+horses a `Row::Recipe` of hay with `Work::Horses` (pace +50% while `Game::horsed`, the ring the day's
+fraction while fed); the good is `card::charted` - `output_of`,
 or a forager's food, a hunter's meat, a fishery's fish - and the statistics panel's `Row::Tally`
 the same) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
 player's most, gold). A pointed-at card (`Card::glance`) turns the signs back into lines.

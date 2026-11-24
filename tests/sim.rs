@@ -3164,6 +3164,43 @@ fn from_crows_villagers_run_to_shelter_under_a_tower() {
     }
 }
 
+/// The war stable is the only army building at the start: archery and
+/// swordsmen wait for one, built or marked (the owner, 2026-11-24).
+#[test]
+fn archery_and_swordsmen_wait_for_a_war_stable() {
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for kind in [Kind::Archery, Kind::Swordsmen] {
+        assert!(game.locked(kind).is_some(), "{kind:?} locked with no war stable");
+    }
+    assert!(game.locked(Kind::Tower).is_none(), "a tower is not");
+    game.place(pose(Kind::WarStable, 256.0, 360.0, 0.0, -1.0)).unwrap();
+    for kind in [Kind::Archery, Kind::Swordsmen] {
+        assert!(game.locked(kind).is_none(), "{kind:?} open once a war stable is marked");
+    }
+}
+
+/// The villagers' first tavern goes as near the hall as it fits: houses
+/// all round it 60-120 px out, it is still put inside them, not out past
+/// them (the owner, 2026-11-24).
+#[test]
+fn the_first_tavern_goes_by_the_hall() {
+    let mut game = bare_game(43);
+    let hall = (256.0, 256.0);
+    game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, 1.0)).unwrap();
+    for k in 0..12 {
+        let a = k as f32 * std::f32::consts::TAU / 12.0;
+        let _ = game.place_built(pose(Kind::House, hall.0 + 100.0 * a.cos(), hall.1 + 100.0 * a.sin(), 0.0, 1.0));
+    }
+    game.locks_off = true;
+    // (The ground the villagers can reach, worked out.)
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    assert!(game.found_by_hall(Kind::Tavern, hall), "a tavern founded");
+    let t = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Tavern).unwrap();
+    let d = (t.pose.x - hall.0).hypot(t.pose.y - hall.1);
+    assert!(d < 75.0, "by the hall, inside the houses: {d:.0} px");
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]

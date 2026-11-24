@@ -43,6 +43,9 @@ pub(super) enum Work {
     Batch { secs: u32, town_full: bool },
     /// Tools wearing out, and how much faster its people work for them (%).
     Wear { pace: u32 },
+    /// A mine's horses at its gin: how much faster it digs for them (%),
+    /// how many there are, and whether they graze today (no hay eaten).
+    Horses { pace: u32, horses: u8, grazing: bool },
 }
 
 /// A line of a card above its goods.
@@ -318,6 +321,13 @@ impl Row {
     }
 }
 
+/// A one-pixel frame round a box.
+fn outline(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
+    for (rx, ry, rw, rh) in [(x, y, w, 1), (x, y + h - 1, w, 1), (x, y, 1, h), (x + w - 1, y, 1, h)] {
+        frame.rect(rx, ry, rw, rh, BRIGHT);
+    }
+}
+
 /// A card, laid out: the title, its rows, the cells (goods) in rows, and
 /// - over a good on a pinned card - a closing line saying what it is.
 pub(super) struct Card {
@@ -348,7 +358,7 @@ fn stock_w(s: &Stock) -> i32 {
 /// A tools block's figure in place of a product: how much faster.
 fn wear_figure(work: &Work) -> String {
     match work {
-        Work::Wear { pace } => format!("+{pace}%"),
+        Work::Wear { pace } | Work::Horses { pace, .. } => format!("+{pace}%"),
         Work::Batch { .. } => String::new(),
     }
 }
@@ -987,10 +997,21 @@ impl Session {
             rows.push(Row::Recipe { from: vec![tools], to: None, work: Work::Wear { pace }, progress: (have > 0).then(|| b.tool_worn()) });
             shown.push(Cargo::Tools);
         }
+        // A mine's horses as its tools are (the owner, 2026-11-24): the hay
+        // they eat, a unit a horse a day, of what it keeps; how much faster
+        // a fed pair at the gin digs; the ring the day their feed lasts.
+        if kind.quarries().is_some() {
+            let hay = Stock { cargo: Cargo::Hay, per: b.horses as u32, have: b.goods[Cargo::Hay as usize], most: crate::sim::haul::supplies(b).iter().find(|s| s.0 == Cargo::Hay).map_or(0, |s| s.1) };
+            let fed = g.horsed(b);
+            let pace = if fed { ((crate::config::HORSE_BOOST - 1.0) * 100.0).round() as u32 } else { 0 };
+            let grazing = matches!(g.clock.season(), crate::time::SPRING | crate::time::SUMMER) && g.grazes(b);
+            rows.push(Row::Recipe { from: vec![hay], to: None, work: Work::Horses { pace, horses: b.horses, grazing }, progress: fed.then(|| g.clock.day_frac()) });
+            shown.push(Cargo::Hay);
+        }
         // (A farm keeps its grids but for its tools: its own case.)
         let blocked = batch.is_some() && kind != Kind::Farm;
         if !blocked {
-            shown.retain(|&c| c == Cargo::Tools);
+            shown.retain(|&c| matches!(c, Cargo::Tools | Cargo::Hay));
         }
         // Its troubles, each as the status overlay's sign where there is
         // one (a good's icon for what it is short of), else in words.
@@ -1272,6 +1293,11 @@ impl Session {
                         let t = if n == 0 { 0 } else { (n as i32 * 6 / most as i32).max(1) };
                         frame.rect(x, base - t, TALLY_DAY - 1, t, if k == 6 { GOLD } else { art::pal::WOOD_LIGHT });
                     }
+                    if (py..py + row.height()).contains(&self.mouse.1)
+                        && let Some(k) = day_at(self.mouse.0 - px, art::TOP_ICON + 2 + TALLY_HELD, TALLY_DAY)
+                    {
+                        outline(frame, bx + k as i32 * TALLY_DAY - 1, base - 7, TALLY_DAY + 1, 8);
+                    }
                     let f = cargo.shown(*year).to_string();
                     text(frame, px + inner - text_width(&f), py, &f, if *year > 0 { INK } else { DIM });
                 }
@@ -1308,6 +1334,12 @@ impl Session {
                         frame.rect(x, base - tall, DAY_W - 1, tall, BAR_BACK);
                         let h = if n == 0 { 0 } else { (n as i32 * tall / most as i32).max(1) };
                         frame.rect(x, base - h, DAY_W - 1, h, if k == 6 { GOLD } else { art::pal::WOOD_LIGHT });
+                    }
+                    // The day pointed at, outlined (the owner, 2026-11-24).
+                    if (py..py + row.height()).contains(&self.mouse.1)
+                        && let Some(k) = day_at(self.mouse.0 - px, art::ICON + 4, DAY_W)
+                    {
+                        outline(frame, bx + k as i32 * DAY_W - 1, base - tall - 1, DAY_W + 1, tall + 2);
                     }
                     let f = year.to_string();
                     text(frame, px + inner - text_width(&f), py + (DAYS_H - CHAR_H) / 2, &f, INK);
@@ -1466,6 +1498,21 @@ impl Session {
     }
 }
 
+/// The bar of a chart of seven days under `rx` (from the row's left), its
+/// bars `w` apart from `start`.
+fn day_at(rx: i32, start: i32, w: i32) -> Option<usize> {
+    (rx >= start && rx < start + 7 * w).then(|| ((rx - start) / w) as usize)
+}
+
+/// A bar of a chart of seven days by its place: today's last.
+fn day_name(k: usize) -> String {
+    match 6 - k {
+        0 => "TODAY SO FAR".to_string(),
+        1 => "YESTERDAY".to_string(),
+        n => format!("{n} DAYS AGO"),
+    }
+}
+
 /// The good a building's chart of the days is of: what it makes, or a
 /// forager's food, a hunter's meat, a fishery's fish (the owner, 2026-11-24).
 pub fn charted(b: &crate::sim::building::Building) -> Option<Cargo> {
@@ -1491,10 +1538,10 @@ impl Row {
     fn tip(&self, rx: i32) -> Option<Vec<String>> {
         match self {
             Row::Signs(signs) => signs.get((rx / (SIGN_W + SIGN_GAP)).max(0) as usize).map(|(_, line)| vec![line.clone()]),
-            Row::Days { cargo, days, year } => Some(vec![
-                format!("{} MADE A DAY, THE LAST 7 DAYS: {}", cargo.name(), days.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")),
-                format!("TODAY SO FAR {} - YESTERDAY {} - THE PAST YEAR {year}", days[6], days[5]),
-            ]),
+            Row::Days { cargo, days, year } => Some(vec![match day_at(rx, art::ICON + 4, DAY_W) {
+                Some(k) => format!("{} MADE {}: {}", cargo.name(), day_name(k), days[k]),
+                None => format!("{} MADE THE PAST YEAR: {year}", cargo.name()),
+            }]),
             Row::Marks(marks) => marks_tip(marks, rx),
             Row::Recipe { from, to, work, progress } => {
                 let pct = progress.map(|p| (p * 100.0) as u32);
@@ -1513,6 +1560,19 @@ impl Row {
                         lines.push(format!("TOOLS: ONE A WORKER MAKES THEM WORK {}% FASTER - THEY HAVE {pace}%", (crate::config::TOOL_BOOST * 100.0) as u32));
                         lines.push(pct.map_or("NO TOOLS IN USE".to_string(), |p| format!("THE NEXT TOOL IS {p}% WORN OUT")));
                     }
+                    (_, Work::Horses { pace, horses, grazing }) => {
+                        let most = crate::config::HORSES_PER_MINE;
+                        lines.push(format!("HORSES: A FED PAIR AT THE GIN MAKES ITS MINERS DIG {}% FASTER - THEY HAVE +{pace}%", ((crate::config::HORSE_BOOST - 1.0) * 100.0).round() as u32));
+                        lines.push(if (*horses as u32) < most {
+                            format!("{horses} OF THE {most} HORSES AT THE GIN - ONE COMES FROM A HORSE FARM")
+                        } else if progress.is_none() {
+                            "NOT FED TODAY: NO HAY HERE THIS MORNING".to_string()
+                        } else if *grazing {
+                            format!("{horses} HORSES, GRAZING THEIR PEN TODAY")
+                        } else {
+                            format!("{horses} HORSES, FED THIS MORNING - THE DAY {}% GONE", pct.unwrap_or(0))
+                        });
+                    }
                     (None, Work::Batch { .. }) => {}
                 }
                 lines.extend(from.iter().chain(to.as_ref()).map(|s| format!("{}: {} HERE, KEEPS UP TO {}", s.cargo.name(), s.have, s.most)));
@@ -1523,8 +1583,10 @@ impl Row {
             Row::Stack(parts) => Some(parts.iter().map(|p| p.2.clone()).collect()),
             Row::Tally { cargo, held, days, year } => Some(vec![
                 format!("{} - {} IN STORE", cargo.name(), cargo.shown(*held)),
-                format!("MADE A DAY, THE LAST 7 DAYS: {}", days.iter().map(|&n| cargo.shown(n).to_string()).collect::<Vec<_>>().join(" ")),
-                format!("TODAY SO FAR {} - YESTERDAY {} - THE PAST YEAR {}", cargo.shown(days[6]), cargo.shown(days[5]), cargo.shown(*year)),
+                match day_at(rx, art::TOP_ICON + 2 + TALLY_HELD, TALLY_DAY) {
+                    Some(k) => format!("MADE {}: {}", day_name(k), cargo.shown(days[k])),
+                    None => format!("MADE THE PAST YEAR: {}", cargo.shown(*year)),
+                },
             ]),
             Row::Workers { have, most, set } => Some(vec![
                 format!("WORKERS: {have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),
@@ -1557,5 +1619,22 @@ pub(super) fn products(kind: Kind) -> &'static [Cargo] {
         Kind::Weaponsmith => &[Cargo::Shields, Cargo::Swords, Cargo::Mail],
         Kind::Arrowsmith => &[Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts],
         _ => &[],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pointed at, a chart of the days names that day alone; off its bars,
+    /// the year (the owner, 2026-11-24).
+    #[test]
+    fn a_days_tip_is_the_day_pointed_at() {
+        let row = Row::Days { cargo: Cargo::Stone, days: [1, 2, 3, 4, 5, 6, 7], year: 90 };
+        let at = |k: i32| row.tip(art::ICON + 4 + k * DAY_W + 1).unwrap();
+        assert_eq!(at(6), vec!["STONE MADE TODAY SO FAR: 7"]);
+        assert_eq!(at(5), vec!["STONE MADE YESTERDAY: 6"]);
+        assert_eq!(at(0), vec!["STONE MADE 6 DAYS AGO: 1"]);
+        assert_eq!(row.tip(0).unwrap(), vec!["STONE MADE THE PAST YEAR: 90"]);
     }
 }
