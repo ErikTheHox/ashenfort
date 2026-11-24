@@ -455,10 +455,10 @@ other castle-building games; the rules are our own.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
      villager; a soldier falls to 3.
    - **Fire:** every building they pass within reach is set alight, except stone (the town hall,
-     the armory) and what lies on the ground. A fire burns for a day, charring the roof, and the
+     the armory) and what lies on the ground - a fire pit, a well, a moat, a graveyard and, since 2026-11-24, a mass grave (one of the dead sent to burn that pit stood at it for good). A fire burns for a day, charring the roof, and the
      building is gone.
    - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
-     in that is not burning, and hide there till the dead are gone. One who has gone a day
+     in that is not burning, and hide there till the dead are gone (not among the graves: a graveyard or a mass grave is no shelter, since 2026-11-24). One who has gone a day
      without food slips out to eat, at any hour, unless the dead are within 24 px, and hides
      again after (since 2026-11-24: with the dead standing near for days, a hundred starved in
      hiding beside full stores; at first only from supper time on, and in a raided valley town

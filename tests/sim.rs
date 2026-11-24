@@ -10900,3 +10900,39 @@ fn a_site_whose_tree_cannot_be_walked_to_is_built() {
     let b = game.buildings[second as usize].as_ref().unwrap();
     assert!(b.built, "the second bridge is built: {} of {} after eight days", b.progress, Kind::Bridge.build_work());
 }
+
+/// One of the dead in the town does not go to set a mass grave alight,
+/// and nobody hides in one (the audit, 2026-11-24: a pit will not burn, so
+/// the skeleton stood at it for thirteen days; seven villagers "hid" in
+/// the same pit, two pixels from it, and starved there).
+#[test]
+fn a_mass_grave_is_neither_tinder_nor_shelter() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = Game::with_world(World::blank(512), 35);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 150.0, 0.0, 1.0)).unwrap();
+    let grave = game.place_built(pose(Kind::MassGrave, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let barn = game.place_built(pose(Kind::Warehouse, 256.0, 430.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 500);
+    run(&mut game, 200);
+    // (In the town already, nearest the grave; the villagers stood beside it.)
+    let mut dead = Skeleton::new(1, 256.0, 362.0, DeadKind::Skeleton);
+    dead.reached = true;
+    game.skeletons.push(dead);
+    for (k, n) in game.npcs.iter_mut().enumerate() {
+        (n.x, n.y, n.state) = (236.0 + k as f32 * 4.0, 300.0, State::Wait);
+        n.path.clear();
+    }
+    let (mut hid_in_it, mut aimed_at_it, mut alight) = (0usize, false, false);
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        hid_in_it = hid_in_it.max(game.npcs.iter().filter(|n| matches!(n.state, State::Hide | State::Flee) && (n.at == grave || n.dest == grave)).count());
+        aimed_at_it |= game.skeletons.iter().any(|s| s.aim == grave);
+        alight |= game.buildings[barn as usize].as_ref().is_none_or(|b| b.burning > 0);
+    }
+    assert_eq!(hid_in_it, 0, "nobody hides in a mass grave");
+    assert!(!aimed_at_it, "the dead do not make for a mass grave to burn it");
+    assert!(alight, "it went on to the barn and set it alight");
+}
