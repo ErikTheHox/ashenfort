@@ -1063,11 +1063,21 @@ AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
 A workplace's card, pinned, is one page under headings (tabs until 2026-11-21, the owner's), in
 pictures since 2026-11-23 (the owner: cards with less text, faster to read; every picture's words
 in a tip on hover): WORK - a person per place, filled for each at work, with a - and a +; what it
-makes as the band and ring; its pen; its problems as the status overlay's signs (on fire, nobody
+makes as a block (since 2026-11-24, the owner's): every good that goes in, one above the other -
+its icon, what a batch takes in gold and what is here of the most kept here ("2 14/20": red when
+short of a batch) - > what comes out the same way ("1 3/15": amber at its most, or while the
+town's stores are full of it and the workshop waits), and the batch at hand as a ring with its
+percentage; the batch's time, what each good is and why it waits are in the block's tip. A mine
+shows its ore out and its dig batch; a charcoal burner its kiln (50 wood > 25 coal). Where tools
+are used (mines, woodcutters, foresters, farms) a second block: the tools, one used up at a time,
+here of the most kept (two a place), > how much faster its people work for them ("+50%" with one
+a worker), and the ring how far the next tool has worn out; its pen; its problems as the status overlay's signs (on fire, nobody
 works here, full, a good crossed for what it is out of or short of; words only for what has no
 sign). STATISTICS - a bar chart of what it made each of the last seven days, yesterday's in gold,
 and the past year's total at the right; then a ringed dot with how many the town plan wants
-there, and a gold padlock with the most the player allows. Then its goods as icons:
+there, and a gold padlock with the most the player allows. Then its goods as icons - on a
+workshop or a mine (since 2026-11-24) only what the blocks do not show (a hand cart, hay for its
+horses), in one grid without names; elsewhere, as farms and hunters, under two names:
 PRODUCTION - every good it makes, by-products too (a hunter's hides, a farm's straw), each with
 what it made a day over the last seven whole days in gold under its figure, so a farm that
 harvests all at once shows its week's harvest spread over the week (a product clicked is

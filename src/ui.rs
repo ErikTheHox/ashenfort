@@ -4527,6 +4527,44 @@ mod tests {
         assert!(!first(&s), "clicked again: back in the work order");
     }
 
+    /// A workshop's card shows what it makes as a block: every good that
+    /// goes in (a tannery's hides and its wood for the bark), each with what
+    /// a batch takes and what is here of the most kept, > what comes out;
+    /// those goods leave the grid, which has no PRODUCTION or NEEDS names.
+    /// A woodcutter's: its tools wearing out as a block of their own.
+    #[test]
+    fn a_workshop_card_is_a_block_of_ins_and_outs() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let tannery = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Tannery, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mine = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodcutter, x: 330.0, y: 180.0, dx: 0.0, dy: 1.0 }).unwrap();
+        if let Some(b) = game.buildings[tannery as usize].as_mut() {
+            b.input = 4;
+            b.goods[Cargo::Wood as usize] = 2;
+        }
+        if let Some(b) = game.buildings[mine as usize].as_mut() {
+            b.goods[Cargo::Tools as usize] = 1;
+        }
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(tannery);
+        let (_, _, card) = s.pinned_card(480, 270).expect("the tannery's card");
+        let block = card.rows.iter().find_map(|r| match r {
+            card::Row::Recipe { from, to: Some(to), .. } => Some((from.iter().map(|s| (s.cargo, s.per, s.have)).collect::<Vec<_>>(), to.cargo)),
+            _ => None,
+        });
+        let (ins, out) = block.expect("a block");
+        assert_eq!(ins, vec![(Cargo::Hides, 3, 4), (Cargo::Wood, 1, 2)], "hides and wood, each with what a batch takes and what is here");
+        assert_eq!(out, Cargo::Leather);
+        assert!(card.groups.is_empty(), "no PRODUCTION or NEEDS");
+        assert!(!card.cells.iter().any(|c| matches!(c.cargo, Cargo::Hides | Cargo::Wood | Cargo::Leather)), "the block's goods leave the grid");
+        s.pinned = Some(mine);
+        let (_, _, card) = s.pinned_card(480, 270).expect("the woodcutter's card");
+        assert!(card.rows.iter().any(|r| matches!(r, card::Row::Recipe { from, to: None, progress: Some(_), .. } if from[0].cargo == Cargo::Tools && from[0].have == 1)), "its tools, wearing");
+        assert!(!card.cells.iter().any(|c| c.cargo == Cargo::Tools));
+    }
+
     /// A house's card: its people as pips, an empty pantry as the no-food
     /// sign; pointed at, the pips and the words. A site's: its builders as
     /// pips and how far built, both on its hover card too.
