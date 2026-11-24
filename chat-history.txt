@@ -3876,3 +3876,4 @@ Answers: inn stay - "1 game hour later (Recommended)"; sounds - "Ale house bed (
 2026-11-24 07:34 UTC  PR #411: Blades fight loose (break the line within 40 px of the dead), the guard ring when picked, the dead closer together (8 px)
 2026-11-24 07:52 UTC  PR #413: Arms fetched from a smith first, straight to the armory; arrows counted by the arrow
 2026-11-24 07:57 UTC  PR #415: A fishery is no way over a river: its deck clear of the far bank, no pier on water too narrow
+2026-11-24 08:33 UTC  PR #418: Inn-goers stay an hour longer, on past midnight
