@@ -1550,6 +1550,10 @@ pub const ROW_GAP: f32 = 24.0;
 /// summed wear of 81 points around it, at most about 20000): a plot in a row
 /// among other houses beats any plot on its own.
 pub const ROW_WORTH: f32 = 30000.0;
+/// And this much more for a plot back to back with a row, the block's
+/// other row (2026-11-24: plots across a street, by its trodden ground,
+/// won, and of some thirty houses as few as two stood back to back).
+pub const BACK_WORTH: f32 = 8000.0;
 pub const NEIGHBOURHOOD: f32 = 40.0;
 pub const NEIGHBOUR_WORTH: f32 = 2000.0;
 /// A fire pit is founded for homes with none within this many pixels: one

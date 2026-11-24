@@ -2921,7 +2921,15 @@ impl Pose {
                     world.canopy[i] = 0;
                 }
             });
+            // (Nothing of its yard on the cell its door opens onto: an
+            // alehouse's tables and a forager's racks shut their own doors
+            // at some headings, and nobody could walk in - 2026-11-24.)
+            let door = self.find_door(world).map(|(x, y)| (x as i32, y as i32));
+            let half = CELL as i32 / 2;
             self.yard(|x, y, m| {
+                if door.is_some_and(|(dx, dy)| (dx - half..dx + half).contains(&x) && (dy - half..dy + half).contains(&y)) {
+                    return;
+                }
                 let i = world.idx(x as usize, y as usize);
                 if world.inside(x, y) && world.cover[i] < C_BUILDING {
                     world.cover[i] = m;

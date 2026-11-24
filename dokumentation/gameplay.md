@@ -478,7 +478,7 @@ last, wall to wall a pixel apart (two before), the block's other row behind it, 
 and woodboxes a pixel apart, doors facing out onto the streets either side. A block full, the row goes
 on past a 24 px gap, a cross street; the next block across the street faces it door to door, turned
 2 to 5 degrees against it, as is a block begun on its own. Cottages and town houses keep to blocks of
-their own kind.
+their own kind. A plot behind a row, the block's other row, counts for more than one across the street (`BACK_WORTH`, since 2026-11-24: of some thirty houses as few as two stood back to back; now 17 to 26 on six maps).
 
 **Out of town**: the country trades the villagers found - a forester's hut, forager's, hunter's lodge,
 charcoal burner's, hay cutter's, sheep and pig farms - stand at least 48 px from every home, and never
@@ -492,7 +492,7 @@ brewery, carpenter's, mill and barn were), square to it or, one in three, 2 to 5
 before). Market stalls, wells, fire pits, storage yards and a mill on its wheel keep their own rules.
 Nothing the villagers mark out, and no tent of a tent city, stands on the lane before a door - seven
 pixels wide, from the front wall out past the cell the door opens onto and six more - and no building is
-put with its own door facing into another (storage yards, walked into from any side, have no lane).
+put with its own door facing into another (storage yards, walked into from any side, have no lane). A farm's own house obeys it too, and nothing of a building's own yard - an alehouse's tables, a forager's racks - is laid on the cell its door opens onto (since 2026-11-24: at some headings they shut the door, and nobody could walk in).
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | 100 people, and 6 houses or more outside every fire brigade's reach (400 px) | A fire brigade where the most such houses are within its reach (since 2026-11-22) |
 | The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
