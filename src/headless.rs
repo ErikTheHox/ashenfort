@@ -2869,17 +2869,22 @@ fn ui_shots(game: Game, args: &Args) {
         session.held = session.game.hall;
         snap(&mut session, Input { mx: 60, my: 250, ..Default::default() }, "card_held");
         session.held = None;
-        // In the window as it opens (1280 x 720, 320 x 180 UI pixels) the
-        // card is taller than the room: a band of it, two notches of the
-        // wheel down, its scrollbar's thumb pointed at.
+        // In the window as it opens (1280 x 720, 320 x 180 UI pixels), if
+        // the card is taller than the room: a band of it, two notches of the
+        // wheel down, its scrollbar's thumb pointed at. (Since the icon cards,
+        // 2026-11-24, a store's fits.)
         let (mut small, mut small_ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
-        let bar = session.card_scrollbar(320, 180).expect("taller than the room");
-        for wheel in [-1, -1] {
-            session.frame(&Input { mx: bar.x - 40, my: bar.y + 20, wheel, ..Default::default() }, 0.0, &mut small, &mut small_ui);
+        match session.card_scrollbar(320, 180) {
+            Some(bar) => {
+                for wheel in [-1, -1] {
+                    session.frame(&Input { mx: bar.x - 40, my: bar.y + 20, wheel, ..Default::default() }, 0.0, &mut small, &mut small_ui);
+                }
+                let (tx, ty, ..) = session.card_scrollbar(320, 180).unwrap().thumb();
+                session.frame(&Input { mx: tx + 2, my: ty + 2, ..Default::default() }, 0.0, &mut small, &mut small_ui);
+                save_png(&under(&small, &small_ui), &Path::new(&args.out).join("ui_card_store_window.png"), 1);
+            }
+            None => println!("  the store's card fits 320 x 180: no ui_card_store_window"),
         }
-        let (tx, ty, ..) = session.card_scrollbar(320, 180).unwrap().thumb();
-        session.frame(&Input { mx: tx + 2, my: ty + 2, ..Default::default() }, 0.0, &mut small, &mut small_ui);
-        save_png(&under(&small, &small_ui), &Path::new(&args.out).join("ui_card_store_window.png"), 1);
     }
     // A logistics center's card: its haulers and upgrade, the hauling the
     // town wants, its storage and what it gathers.

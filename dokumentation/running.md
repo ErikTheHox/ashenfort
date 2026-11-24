@@ -568,8 +568,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 276. Archery and swordsmen are locked until a war stable stands, built or marked (`archery_and_swordsmen_wait_for_a_war_stable`).
 277. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 278. A war stable called to arms at ten in the morning has horses led over and its first raiders enlisted within four hours, the same day (`a_war_stable_called_to_arms_has_its_horses_the_same_day`).
-279. With a town planner or a tower in hand and the cursor off the map, a planner's site and a tower are ringed (`src/ui.rs`, unit test `rings_show_while_their_kind_is_in_hand`).
-280. A mine with four miners over four days and nights, tools coming and wearing: its ring is always there, never goes back, moves at most a sliver a tick, holds still while nobody digs, and goes from full to empty at the tick a whole batch comes up into the yard; the stone reaches the stores (`a_mines_ring_fills_steadily_with_many_miners_over_days`; on the old ring it failed, jumping back and forth).
+279. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
+280. With a town planner or a tower in hand and the cursor off the map, a planner's site and a tower are ringed (`src/ui.rs`, unit test `rings_show_while_their_kind_is_in_hand`).
+281. A mine with four miners over four days and nights, tools coming and wearing: its ring is always there, never goes back, moves at most a sliver a tick, holds still while nobody digs, and goes from full to empty at the tick a whole batch comes up into the yard; the stone reaches the stores (`a_mines_ring_fills_steadily_with_many_miners_over_days`; on the old ring it failed, jumping back and forth).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
