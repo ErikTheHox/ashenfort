@@ -652,7 +652,7 @@ there the ordinary step goes on.
 dead keep to no road and go round no wood. On open ground the ordinary step goes along
 `smooth_way`, the ways of the 5×5 cells about added up (else, near anything in the way, cell by
 cell as before), so a crowd keeps its width. `step_dead` takes a `Crowd` - the dead by
-`DEAD_SPREAD` square as the tick began - and after each one's step `spread` pushes it from those
+`DEAD_SPREAD` (8 px since 2026-11-24, 12 before) square as the tick began - and after each one's step `spread` pushes it from those
 within `DEAD_SPREAD` (twice that about a giant), weighed against where it stood at the tick's
 start, by at most `DEAD_PUSH`: along its way a third, across it in full, one pressed only from
 before or behind stepping out to its own side by its id; never onto what it may not step on (it
@@ -1610,7 +1610,9 @@ necromancer's `conjure` comes first in `step_skeleton`: away from a soldier, els
 the raid's way, never striking or burning. `raid_quarry` picks a necromancer first. A crow
 (`DeadKind::flies`) is stepped by `fly` instead: straight at its prey (`nearest_prey` with
 `aloft`: soldiers on walls too, not the trader's carts) or round the town hall on a circle, no
-way-finding, no walls; `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a
+way-finding, no walls; `fight` sends a blade (`Arm::Sword`, `Cavalry`, a raider charging with his sword) after `nearest_dead` within
+`ENGAGE_RANGE` by `go_to` instead of `to_place`; the company's front halts at `ENGAGE_RANGE / 2` and keeps
+its `facing` while the target is within `ENGAGE_RANGE` (2026-11-24). `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a
 bowman's aim), `quarry`/`raid_quarry` leave them out for a company with no bowmen, and a
 ballista never aims at one. `crows_in` is how many a raid brings. `raise_dead` brings each raid's
 skeletons, `giants_in` giants and `hounds_in` hounds. In `step_skeleton` the kind sets the swing

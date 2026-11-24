@@ -770,8 +770,10 @@ impl Game {
         if n.cart > 0 {
             return;
         }
-        // A horse cart only where a horse is kept to draw it, fed today.
-        let horse = horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
+        // A horse cart only where a horse is kept to draw it, fed today -
+        // and no more out than the fed spare horses (2026-11-24: a horse come
+        // to a center already fed that morning once drew one unfed).
+        let horse = horses && self.carts_out[1] < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
         let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
         if self.take(store, cargo, 1) == 1 {
             n.cart = kind;
@@ -807,7 +809,7 @@ impl Game {
     /// delivered).
     fn cart_for(&self, n: &Npc) -> Option<u16> {
         let has = |i: u16, c: Cargo| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.goods[c as usize] > 0);
-        let drawn = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed);
+        let drawn = self.carts_out[1] < self.spare_horses && self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed);
         if has(n.job, Cargo::Carts) || (drawn && has(n.job, Cargo::HorseCarts)) {
             return Some(n.job);
         }
@@ -1687,7 +1689,7 @@ impl Game {
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
@@ -3421,7 +3423,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
-        if phase != Phase::Day || b.stored + b.dug >= SLOTS_FULL {
+        if phase != Phase::Day || b.stored + b.dug >= b.yard_room() {
             return self.rethink(n, phase, day);
         }
         // The first work at a new mine: felling the trees where the horse gin

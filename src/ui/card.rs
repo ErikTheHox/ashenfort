@@ -859,7 +859,7 @@ impl Session {
             problems.push((Some(Trouble::Sign(art::Sign::Fire)), "ON FIRE".to_string()));
         }
         let mut cells = Vec::new();
-        let made_room = (MINE_SLOTS * SLOT_UNITS) as u32;
+        let made_room = b.yard_room() as u32;
         let cell = |cargo: Cargo, have: u32, room: u32| Cell { cargo, have, room, flow: None, off: None, of: false, per_day: None };
         // A workshop: its sacks to work on, and what it has made.
         if let Some((from, to, need, _, _)) = g.recipe_of(i) {

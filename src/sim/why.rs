@@ -4,7 +4,6 @@
 use super::Game;
 use super::building::Kind;
 use super::npc::{Cargo, State};
-use crate::config::*;
 use crate::time::WINTER;
 
 /// What a building is doing, or why not.
@@ -96,7 +95,7 @@ impl Game {
         if super::plan::aim(kind).is_some_and(|a| !self.short_of(a)) {
             return Some(Why::NotWanted);
         }
-        if b.made() >= MINE_SLOTS * SLOT_UNITS {
+        if b.made() >= b.yard_room() {
             return Some(Why::Full);
         }
         // A farm between sowing and reaping.

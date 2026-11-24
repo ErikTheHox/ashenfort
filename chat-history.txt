@@ -3452,6 +3452,11 @@ Answers: scope - "Key list, then cards (Recommended)"; behaviour - "Wheel, drag,
 
 Answers (phase 2, the cards, with the icon-cards work going on beside it): "Scroll around the card (Recommended)".
 
+2026-11-24 06:10 UTC
+Lets increase the amount of worker in the "Logistic center" from 4 workers to 6. and upgraded from 8 to 12. increase the amount of workers in the mine from 3 to 4 and increase output based on this.
+
+Answers: mines - "All three (Recommended)"; output - "Also a bigger yard"; horse carts - "Raise to 12 (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -3462,6 +3467,29 @@ In findal defense make the Auto planner only 1000px in size instead of the curre
 
 Answers: when the ring shows - "Placing a new hall (Recommended)", "Hovering the hall", "Clicked hall: no ring today".
 
+2026-11-24
+stone roads are grey?
+
+2026-11-24
+give me a command to copy the image like this "scp -r -J erik@192.168.1.202 claude@192.168.122.34:final-defense-shots ~/"
+
+2026-11-24
+put the paved shot in final-defense-shots instead
+
+2026-11-24
+cant see it in my folder is it the right place, gets a few images but no "life_paved.png"
+
+2026-11-24
+got it, roads look grey now
+
+2026-11-24
+Lets talk about the army formations. Swordsmen, should not keep formation once they engage with the enemy, they should just attack individual. Right now i saw that the keep the line and rotate around the line attacking the enemy, looking super unnatural. If in Guard mode, haveing a crickle outlineling there "Engage range" would be nice if the group is selected.
+Enemy soldiers should be slightly closer grouped, give them a smaller "push range" that keeps them appart.
+Also can soldiers be mounted on the walls?
+
+Answers: break line - "Dead within 40 px of him (Recommended)"; troops - "Swordsmen and cavalry (Recommended)"; guard ring - "When the company is selected (Recommended)"; dead spread - "8 px (Recommended)".
+
+== Session f561b452 (2026-11-24, continued) ==
 2026-11-24 07:20 UTC
 Lets look into the moving of finished tools from the wepon smith. first do they share the same inventory? (They should ofcourse not, but verify for me they dont). We want the Weponsmiths inventory to be moved on a higher priority to the armories by the "haulers", that wepons are "stuck" in the smiths when the first army is approching is extremly stressfull and iritating and makes the transport system feals unresponsive and that the game is against you.
 Arrow smith, make it so that the arrow production is 1 wood + 1 iron > 2 arrows (i think it is 1 arrow now that is produced)
@@ -3833,3 +3861,5 @@ Answers: smiths - "Weapon + arrow smith (Recommended)"; arrows - "skip this, i t
 2026-11-24 06:00 UTC  PR #405: Pinned cards taller than the screen scroll: a band in its frame, the scrollbar in its margin; the wheel over it scrolls, the thumb drags, the groove pages
 2026-11-24 07:02 UTC  PR #406: Stone roads by midsummer: pavers before errands, unlaid stone refunded, roads laid whole, stone mine at 60 people
 2026-11-24 07:12 UTC  PR #408: Build area 1,000 px; its ring while a hall is placed, pointed at or pinned; a click on the crowded hall is the hall's
+2026-11-24 07:18 UTC  PR #410: More hands: logistics centers 6 haulers (12 upgraded, room for 12 horse carts), mines 4 miners (8 upgraded) digging a third more into a yard of four slots; late-fed horses count as spare at once, no horse cart out without one
+2026-11-24 07:34 UTC  PR #411: Blades fight loose (break the line within 40 px of the dead), the guard ring when picked, the dead closer together (8 px)

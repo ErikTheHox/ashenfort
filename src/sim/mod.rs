@@ -1343,8 +1343,10 @@ impl Game {
     }
 
     /// The horses at a logistics center or the hall not fed this morning
-    /// (no hay there yet) are fed once enough has been carried in - their
-    /// horse carts can go out the same day.
+    /// (no hay there yet, or none there then) are fed once enough has been
+    /// carried in - their horse carts can go out the same day, and they count
+    /// among the spare horses from then on (2026-11-24: before, only from the
+    /// next morning, so a horse cart could be out with no spare horse counted).
     fn feed_late(&mut self) {
         for i in 0..self.buildings.len() {
             let Some(horses) = self.buildings[i].as_ref().filter(|b| b.built && !b.horsed && b.horses > 0 && matches!(b.kind(), Kind::Logistics | Kind::TownHall) && b.goods[Cargo::Hay as usize] >= b.horses as u32).map(|b| b.horses as u32) else { continue };
@@ -1352,6 +1354,9 @@ impl Game {
             self.tally(Cargo::Hay, 0, hay);
             if let Some(b) = self.buildings[i].as_mut() {
                 b.horsed = hay == horses;
+            }
+            if hay == horses {
+                self.spare_horses += horses;
             }
         }
     }

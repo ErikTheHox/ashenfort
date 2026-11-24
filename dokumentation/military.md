@@ -79,8 +79,15 @@ other castle-building games; the rules are our own.
 - **Orders** (click the company's soldiers, or its flag, for a small menu at the bottom left;
   the chamber of war lists every company):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
+  - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
+    about, striking): under any order a swordsman, a cavalryman, or a raider with his sword drawn
+    breaks from his place for the nearest of the dead within 40 px of him (`ENGAGE_RANGE`),
+    fights it on his own, and walks back to his place once none is that near. A company with
+    blades halts when the dead are 20 px from its middle and does not wheel about while they are
+    within 40. Bowmen and horse archers keep their places and shoot.
   - `GUARD` (a new company's order) - keep the ground round where it stands: go out against the
-    dead within 500 px of it, then back. **Raiders on guard** (since 2026-11-19) ride out by
+    dead within 500 px of it, then back. Picked, a company on guard shows that reach as a gold
+    ring round its post (since 2026-11-24; at a close zoom it lies beyond the screen). **Raiders on guard** (since 2026-11-19) ride out by
     themselves against the dead anywhere within 500 px of any building of the town (sites too),
     the nearest first, from home or from their post; when none are left they ride back to their
     post. Those further out are left alone.
@@ -339,7 +346,8 @@ other castle-building games; the rules are our own.
   the safe land behind it); through the passes by the eastmost for the first two raids, the next for two more, then
   any of them.
 - **They come spread out** (since 2026-11-23, the owner: so the player sees how many are
-  coming). Each of the dead is pushed away from every other within 12 px (24 from a giant),
+  coming). Each of the dead is pushed away from every other within 8 px (16 from a giant; 12 and 24 until
+  2026-11-24, when the owner had them come a little closer together),
   the nearer the harder - on the move mostly aside, so a raid comes on as a wide crowd, not in
   single file, and round what it attacks they stand apart. They keep to no road and go round no
   wood: every open cell costs them alike, so they come the straight way, over fields and
