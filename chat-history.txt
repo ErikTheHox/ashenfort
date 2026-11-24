@@ -3506,6 +3506,11 @@ When a building burns and there is a firebrigade, that building will lose a hors
 
 Answers: wagon and horse - "Like a mine's cart (Recommended)"; crew - "All throw water (Recommended)"; reach - "Within the brigade's reach (Recommended)".
 
+2026-11-24 20:30 UTC
+Change the build menu again. <,x,v,b,n,m for the build menu options. then 1,2,4.. for the buildings in that menu. lets go to you old recomendation. you where right. and 1,2,3,4 for speed if a mneu is not open. change "F" for flip again. is tehre somthing else you recomend, you where totaly right the last time so that is hy i am asking.
+
+Answers: tab keys - "< Z X C V B N M (Recommended)"; demolish - "Delete and G".
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -4062,3 +4067,4 @@ even during the night it might get stuck at like 80% because that is where the w
 2026-11-24 21:37 UTC  PR #457: A war stable called to arms is sent its horses at once, not the next morning (Game::lead_horses at every levy)
 2026-11-24 21:59 UTC  PR #460: A wall in hand: a 2 x 2 dot at each killing slit toward the dead, in place of the white line along its inside
 2026-11-24 22:04 UTC  PR #461: The dead are carted in however far from a graveyard they lie (by way of the hall), by no more carts than there are dead
+2026-11-24 21:55 UTC  PR #459: Build menu by the bottom row: < Z X C V B N M open the tabs, digits pick; 1-4 the speeds with no list open; F flips; Delete or G removes

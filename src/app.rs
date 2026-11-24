@@ -52,7 +52,7 @@ pub fn run(setup: Setup, fixed: bool, selftest: Option<String>) {
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc and
 /// the arrow keys are not: Esc opens the menus, the arrows always move the view.)
-const KEY_NAMES: [(KeyCode, &str); 63] = [
+const KEY_NAMES: [(KeyCode, &str); 64] = [
     (KeyCode::A, "A"), (KeyCode::B, "B"), (KeyCode::C, "C"), (KeyCode::D, "D"), (KeyCode::E, "E"), (KeyCode::F, "F"),
     (KeyCode::G, "G"), (KeyCode::H, "H"), (KeyCode::I, "I"), (KeyCode::J, "J"), (KeyCode::K, "K"), (KeyCode::L, "L"),
     (KeyCode::M, "M"), (KeyCode::N, "N"), (KeyCode::O, "O"), (KeyCode::P, "P"), (KeyCode::Q, "Q"), (KeyCode::R, "R"),
@@ -65,7 +65,8 @@ const KEY_NAMES: [(KeyCode, &str); 63] = [
     (KeyCode::Space, "SPACE"), (KeyCode::Enter, "ENTER"), (KeyCode::Tab, "TAB"), (KeyCode::Period, "PERIOD"),
     (KeyCode::Comma, "COMMA"), (KeyCode::Slash, "SLASH"), (KeyCode::Minus, "MINUS"), (KeyCode::Equal, "EQUAL"),
     (KeyCode::Semicolon, "SEMICOLON"), (KeyCode::Apostrophe, "APOSTROPHE"),
-    (KeyCode::Delete, "DELETE"), (KeyCode::Up, "UP"), (KeyCode::Down, "DOWN"), (KeyCode::Left, "LEFT"), (KeyCode::Right, "RIGHT"),
+    // (The key left of Z on a European keyboard, < and >.)
+    (KeyCode::World2, "LESS"), (KeyCode::Delete, "DELETE"), (KeyCode::Up, "UP"), (KeyCode::Down, "DOWN"), (KeyCode::Left, "LEFT"), (KeyCode::Right, "RIGHT"),
 ];
 
 fn code(name: &str) -> Option<KeyCode> {
