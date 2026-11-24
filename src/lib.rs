@@ -3,6 +3,7 @@
 
 pub mod config;
 pub mod headless;
+pub mod lenient;
 pub mod render;
 pub mod rng;
 pub mod save;

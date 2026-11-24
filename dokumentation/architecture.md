@@ -123,11 +123,14 @@ the bound keys (`Session::keys`).
 
 ## Saves (`save.rs`)
 
-One save and one autosave (`Slot`), each a file: `FDSAVE` and a short bincode `Header` (the
-layout, "Y1 SUMMER 4, 42 PEOPLE", when written) that the menus read alone (`peek`), then the
-body deflated (fast level): the map kind's key, the camera, the changed chunks, and the whole
-`Game` as bincode. Nearly every sim type derives serde's `Serialize` and `Deserialize`; the
-arrays of 35 goods go through `serde-big-array`. The large blocks of bytes - a flow field's
+One save and one autosave (`Slot`), each a file: `FDSAVE\0\2` and a short CBOR `Header`
+("Y1 SUMMER 4, 42 PEOPLE", when written, the map maker's turn, the build) that the menus read
+alone (`peek`), then the body deflated (fast level): the map kind's key, the camera, the changed
+chunks, and the whole `Game` as CBOR (`ciborium`) - every struct a map of its fields by name,
+every enum by its variant's name. Nearly every sim type derives serde's `Serialize` and
+`Deserialize`; the arrays indexed by good (a building's goods, policy and flow, the town's
+flows and their days, the store room, a workshop's goods switched off, a farm's yard) are kept by
+each good's name (`save::by_good`, `days_by_good`, `good_bits`, `by_yard`). The large blocks of bytes - a flow field's
 directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go through
 `save::bytes` (`#[serde(with = ...)]`): a count and the bytes, as serde's own way writes a
 `Vec<u8>`, but handed over whole and not a byte at a time.
@@ -143,19 +146,35 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   fresher than the running game's patched grid) and the flow fields being worked out on other
   threads (`refresh`, `far_refresh`: the next refresh starts when due). The flow fields already
   installed are saved.
-- **The layout:** `build.rs` hashes the source of every item that derives `serde::Deserialize`,
-  and every type alias, without comments and spaces, into `SAVE_LAYOUT` (`save::LAYOUT`). A save
-  with another layout is refused ("MADE WITH ANOTHER VERSION"), so changing the game's types
-  never misreads an old save, and changing its code elsewhere keeps old saves loadable. One
-  thing the hash cannot see: a save keeps its map as a seed, so a change to what a seed makes
-  (the mountains of 2026-11-23) would lay an old town on another map. `save::LAYOUT` therefore
-  ends in the map maker's turn (`-map3`), raised by hand with every such change.
+- **Another build's save** (since 2026-11-24, the owner's: "sacrifices like non-fitting
+  buildings and a lot of compromises for being able to load old files are warranted"; before,
+  `build.rs` hashed the saved types and any change refused every save). The body is read whole
+  into a CBOR `Value` and the game's types are made from it by `lenient::Lenient`, a
+  deserializer that never refuses: a field the save has not got is zero (0, false, empty, None,
+  an enum's first variant), a field the game no longer has is passed over, an unknown variant is
+  the enum's first and noted (`lenient::Report`), an array of another length is cut or made up
+  with zeros, a number is clamped into the field's type. A building whose kind is gone is noted
+  as it is read and taken away once loaded (`Game::after_load`, `pull_down` not whole: its
+  ground and the stock left as they are), and the player told in a notice. `after_load` also
+  puts every trade in the work order once and sizes the searches by kind.
+- **The map maker's turn** (`save::MAP_TURN`, 3): a save keeps its map as a seed, so a change to
+  what a seed makes (the mountains of 2026-11-23) raises it by hand. A save of an older turn
+  loads on the map made anew from its seed: its changed chunks and tree edits are not laid back,
+  the buildings that no longer fit (`Pose::can_place` on the bare map) are pulled down and the
+  rest stamped on it again.
+- **Keeping old saves loading:** a field whose meaning changes gets a new name (the old one is
+  then passed over, the new one zero) - a field kept under its name with another meaning is
+  read as the old. A new field whose zero would be wrong for a town under way is set right in
+  `after_load`. Saves from before 2026-11-24 (bincode, `FDSAVE\0\1`) cannot be read: the
+  menus show them as TOO OLD TO LOAD. `tests/save.rs` writes a save as another build would have
+  (fields missing and extra, a kind and a good gone, the map maker changed) and loads it.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
-  spoils the one before. Encoding goes into memory first (bincode writes byte by byte), then
-  through the deflater: about 0.2 s for a small village, on the main thread.
+  spoils the one before. Encoding goes into memory first (writing into the deflater is slower),
+  then through the deflater. In a town of 562 people (2026-11-24): taking it 5 ms (2 as
+  bincode), packing 23 ms, loading 344 ms (298), 2.1 MB (2.07).
 - **The autosave** (`app.rs`): written when the day number changes, at midnight; not in a
   selftest. Since 2026-11-24 only taking it holds up the frame (`save::take`: the chunks'
-  hashes, the changed chunks and the game as bincode - in a town of 500 on a 4,096 px map
+  hashes, the changed chunks and the game as CBOR - in a town of 500 on a 4,096 px map
   16 ms on the owner's machine, 45 the first time in a session: 26 of its 40 MB are the flow
   fields, written as blocks, and the buffer it is taken into is kept for the next,
   `save::SPARE`, fresh memory costing more than the writing); packing it and writing the file
@@ -275,8 +294,11 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
    chain is smoothed (`terrain::smooth`, Catmull-Rom through every third square and every join)
    and wiggled by the same noise for all, so joins still meet. Its half width runs from
    `STREAM_HW` (trickle to brook) up to `river_flow`, then from `RIVER_HW_LEAST` growing with
-   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over the
-   sea: from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
+   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over
+   water already there - the sea, a lake, a river laid before (since 2026-11-24, the owner's:
+   a river laid deep down its middle across a lake's shallows drew a deep channel through the
+   lake; what a river lays is now worked out against the ground as it stood before it, then
+   laid, so it never deepens water it crosses): from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
    as water, and nothing above; below the mountain or from the source, the first `FORD_LEN` px
    no wider than `FORD_HW` is `G_DITCH` (passable, slow), the rest water. Only river-wide points
    stamp the bank grid, so only the land along rivers is moister. The renderer draws water between mountain

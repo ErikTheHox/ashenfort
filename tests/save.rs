@@ -1,5 +1,5 @@
 //! Saves: a game saved and loaded is the game it was saved from, and a save
-//! from a build whose types differ is refused.
+//! from another build of the game loads as much of it as fits.
 
 use final_defense::config::DAY_TICKS;
 use final_defense::headless::build_village;
@@ -49,13 +49,101 @@ fn a_saved_game_loads_as_it_was() {
     }
 }
 
-/// A save whose layout is not this build's is refused, and its header still
-/// reads, so the menus can say why.
+/// A save from before saves carried over (bincode, by position) is
+/// refused, and its header still reads, so the menus can say why.
 #[test]
-fn a_save_from_another_version_is_refused() {
+fn a_save_from_before_saves_carried_over_is_refused() {
     let mut bytes = save::encode(&Session::new(256, 3));
-    let at = bytes.windows(save::LAYOUT.len()).position(|w| w == save::LAYOUT.as_bytes()).unwrap();
-    bytes[at] = if bytes[at] == b'0' { b'1' } else { b'0' };
-    assert_eq!(save::decode(&bytes).err().as_deref(), Some("MADE WITH ANOTHER VERSION"));
+    bytes[7] = 1;
+    assert_eq!(save::decode(&bytes).err().as_deref(), Some("TOO OLD: MADE BEFORE SAVES CARRIED OVER"));
     assert_eq!(save::decode(b"not a save at all").err().as_deref(), Some("NOT A SAVE"));
+}
+
+/// A save's header and body as CBOR values, and back.
+fn unpack(bytes: &[u8]) -> (ciborium::Value, ciborium::Value) {
+    use std::io::Read;
+    let n = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+    let head = ciborium::from_reader(&bytes[12..12 + n]).unwrap();
+    let mut raw = Vec::new();
+    flate2::read::DeflateDecoder::new(&bytes[12 + n..]).read_to_end(&mut raw).unwrap();
+    (head, ciborium::from_reader(&raw[..]).unwrap())
+}
+
+fn pack(head: &ciborium::Value, body: &ciborium::Value) -> Vec<u8> {
+    use std::io::Write;
+    let mut h = Vec::new();
+    ciborium::into_writer(head, &mut h).unwrap();
+    let mut out = b"FDSAVE\x00\x02".to_vec();
+    out.extend_from_slice(&(h.len() as u32).to_le_bytes());
+    out.extend_from_slice(&h);
+    let mut raw = Vec::new();
+    ciborium::into_writer(body, &mut raw).unwrap();
+    let mut z = flate2::write::DeflateEncoder::new(out, flate2::Compression::fast());
+    z.write_all(&raw).unwrap();
+    z.finish().unwrap()
+}
+
+/// A map value's entry by its key's name.
+fn entry<'a>(v: &'a mut ciborium::Value, key: &str) -> &'a mut ciborium::Value {
+    let ciborium::Value::Map(m) = v else { panic!("not a map: {key}") };
+    &mut m.iter_mut().find(|(k, _)| k.as_text() == Some(key)).unwrap_or_else(|| panic!("no {key}")).1
+}
+
+/// A save as another build of the game would have written it - a field it
+/// had not got yet, fields it had that this one has not, a building of a
+/// kind this one has not (spearmen's garrisons, taken out 2026-11-23), a good
+/// this one has not and one it had not - loads: the rest of the town as it
+/// was, that building pulled down, and the game runs on. With the map maker
+/// changed since, it loads on a map made anew, the buildings that no longer
+/// fit it left out.
+#[test]
+fn a_save_from_another_build_loads() {
+    use ciborium::Value;
+    let mut s = Session::new(1024, 3);
+    build_village(&mut s.game, 512.0, 512.0);
+    for _ in 0..DAY_TICKS / 2 {
+        s.game.tick();
+    }
+    let built = s.game.buildings.iter().flatten().count();
+    let people = s.game.npcs.len();
+    let (mut head, mut body) = unpack(&save::encode(&s));
+    let game = entry(&mut body, "game");
+    // Fields this build has that the save has not, and the save's own.
+    let Value::Array(npcs) = entry(game, "npcs") else { panic!() };
+    for n in npcs.iter_mut() {
+        let Value::Map(m) = n else { panic!() };
+        m.retain(|(k, _)| k.as_text() != Some("worn_out"));
+        m.push((Value::Text("mood_of_old".into()), Value::Integer(3.into())));
+    }
+    let Value::Map(g) = game else { panic!() };
+    g.push((Value::Text("a_field_long_gone".into()), Value::Array(vec![Value::Bool(true)])));
+    // A building of a kind gone, and goods this build has not and had not.
+    let Value::Array(buildings) = entry(game, "buildings") else { panic!() };
+    let last = buildings.iter_mut().rev().find(|b| !b.is_null()).unwrap();
+    *entry(entry(last, "pose"), "kind") = Value::Text("Spearmen".into());
+    let Value::Map(goods) = entry(last, "goods") else { panic!() };
+    goods.retain(|(k, _)| k.as_text() != Some("Wood"));
+    goods.push((Value::Text("Spears".into()), Value::Integer(9.into())));
+    let mut loaded = save::decode(&pack(&head, &body)).expect("another build's save loads");
+    assert_eq!(loaded.game.buildings.iter().flatten().count(), built - 1, "the spearmen's garrison pulled down, the rest standing");
+    assert_eq!(loaded.game.npcs.len(), people, "everyone back");
+    assert!(loaded.notes.iter().any(|n| n.line.contains("1 BUILDINGS")), "the player told");
+    for _ in 0..DAY_TICKS / 2 {
+        loaded.game.tick();
+    }
+    assert!(loaded.game.npcs.len() >= people - 2, "the town runs on");
+    // The map maker changed since: a map made anew from the seed, where one
+    // more building no longer fits (moved to the map's edge).
+    *entry(&mut head, "map") = Value::Integer(2.into());
+    let game = entry(&mut body, "game");
+    let Value::Array(buildings) = entry(game, "buildings") else { panic!() };
+    let first = buildings.iter_mut().filter(|b| !b.is_null()).nth(1).unwrap();
+    *entry(entry(first, "pose"), "x") = Value::Float(4.0);
+    let mut anew = save::decode(&pack(&head, &body)).expect("loads on a map made anew");
+    let kept = anew.game.buildings.iter().flatten().count();
+    assert_eq!(kept, built - 2, "all but the spearmen's and the one at the edge");
+    assert!(anew.notes.iter().any(|n| n.line.contains("MAP MADE ANEW")));
+    for _ in 0..DAY_TICKS / 2 {
+        anew.game.tick();
+    }
 }

@@ -2,11 +2,17 @@
 //! in the player's own folder. A file is a short header the menus can read
 //! alone (`peek`), then the game deflated: the camera, the changed chunks of
 //! the map's four pixel layers, and the `Game` (with its world's small
-//! parts) as bincode. Loading makes the map again from its seed and lays the
-//! changed chunks back on; the navigation grid is worked out again.
+//! parts) as CBOR - every struct a map of its fields by name, every enum by
+//! its variant's name. Loading makes the map again from its seed and lays
+//! the changed chunks back on; the navigation grid is worked out again.
 //!
-//! A save carries `LAYOUT`, worked out from the source of every type it
-//! holds (`build.rs`). A save whose layout is not this build's is refused.
+//! A save from another build loads (the owner, 2026-11-24: "sacrifices ...
+//! are warranted"): it is read leniently (`lenient`) - fields added are
+//! zero, fields gone passed over, a building of a kind gone pulled down
+//! (`Game::after_load`). When the map maker has changed since
+//! (`MAP_TURN`), the map is made anew from the seed: the changed chunks are
+//! not laid back, and the buildings that no longer fit it are pulled down.
+//! Saves from before 2026-11-24 (bincode, by position) cannot be read.
 
 use crate::config::CHUNK;
 use crate::render::Camera;
@@ -19,12 +25,17 @@ use flate2::{read::DeflateDecoder, write::DeflateEncoder, Compression};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
-/// The layout of what a save holds, for this build; and after it the map
-/// maker's turn - a save keeps its map as a seed, so when a seed makes
-/// another map than it did (`world.rs`), the turn is raised and the saves
-/// from before are refused like those of another layout.
-pub const LAYOUT: &str = concat!(env!("SAVE_LAYOUT"), "-map3");
-const MAGIC: &[u8; 8] = b"FDSAVE\x00\x01";
+/// The map maker's turn: a save keeps its map as a seed, so when a seed
+/// makes another map than it did (`world.rs`), the turn is raised, and a
+/// save from before has its map made anew (see above). Not for a change a
+/// town would not notice under it: the rivers no longer deepening the
+/// lakes they cross (2026-11-24) changed only water's depth away from the
+/// towns, and a save's own changed chunks are laid back as they were.
+pub const MAP_TURN: u32 = 3;
+/// A save's first bytes: those since 2026-11-24, CBOR; and those from
+/// before, bincode, which cannot be read.
+const MAGIC: &[u8; 8] = b"FDSAVE\x00\x02";
+const MAGIC_BINCODE: &[u8; 8] = b"FDSAVE\x00\x01";
 
 /// The player's save and the one made each day.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -74,17 +85,141 @@ pub fn record(score: crate::sim::score::Score) -> (Vec<crate::sim::score::Score>
 /// What the menus show of a save without loading it.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct Header {
-    pub layout: String,
     /// The day and the people: "Y2 SUMMER 4, 120 PEOPLE".
     pub label: String,
     /// When it was written, in seconds since 1970.
     pub written: u64,
+    /// The map maker's turn its map was made with (`MAP_TURN`).
+    pub map: u32,
+    /// The build that wrote it (the crate's version), for the inspector.
+    pub build: String,
+    /// A save from before 2026-11-24, which cannot be read.
+    #[serde(skip)]
+    pub old: bool,
 }
 
 impl Header {
-    /// Whether this build can load it.
+    /// Whether this build can load it: any save since 2026-11-24.
     pub fn fits(&self) -> bool {
-        self.layout == LAYOUT
+        !self.old
+    }
+}
+
+/// A goods' array, `[T; GOODS]` indexed by `Cargo`, kept by each good's
+/// name (`#[serde(with = "crate::save::by_good")]`): a good added, taken
+/// out or moved does not shift the rest; one added reads as zero.
+pub mod by_good {
+    use crate::config::GOODS;
+    use crate::sim::npc::Cargo;
+    use serde::ser::SerializeMap;
+
+    /// Each good's name as a save keeps it.
+    pub fn name(c: Cargo) -> String {
+        format!("{c:?}")
+    }
+
+    /// The good of a name a save keeps, if the game still has it.
+    pub fn named(name: &str) -> Option<Cargo> {
+        Cargo::ALL.into_iter().find(|&c| self::name(c) == name)
+    }
+
+    pub fn serialize<S: serde::Serializer, T: serde::Serialize>(goods: &[T; GOODS], to: S) -> Result<S::Ok, S::Error> {
+        let mut map = to.serialize_map(Some(GOODS))?;
+        for c in Cargo::ALL {
+            map.serialize_entry(&name(c), &goods[c as usize])?;
+        }
+        map.end()
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>, T: serde::Deserialize<'de> + Default + Copy>(from: D) -> Result<[T; GOODS], D::Error> {
+        let saved: Vec<(String, T)> = super::pairs(from)?;
+        let mut goods = [T::default(); GOODS];
+        for (n, t) in saved {
+            if let Some(c) = named(&n) {
+                goods[c as usize] = t;
+            }
+        }
+        Ok(goods)
+    }
+}
+
+/// A map's entries as pairs, in order.
+fn pairs<'de, D: serde::Deserializer<'de>, K: serde::Deserialize<'de>, V: serde::Deserialize<'de>>(from: D) -> Result<Vec<(K, V)>, D::Error> {
+    struct Pairs<K, V>(std::marker::PhantomData<(K, V)>);
+    impl<'de, K: serde::Deserialize<'de>, V: serde::Deserialize<'de>> serde::de::Visitor<'de> for Pairs<K, V> {
+        type Value = Vec<(K, V)>;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a map")
+        }
+        fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+            let mut out = Vec::new();
+            while let Some(entry) = map.next_entry()? {
+                out.push(entry);
+            }
+            Ok(out)
+        }
+    }
+    from.deserialize_map(Pairs(std::marker::PhantomData))
+}
+
+/// Days of the goods' arrays (`Game::flow_days`), each kept by the goods'
+/// names as `by_good`.
+pub mod days_by_good {
+    use crate::config::GOODS;
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Day(#[serde(with = "super::by_good")] [[u32; 2]; GOODS]);
+
+    pub fn serialize<S: serde::Serializer>(days: &[Vec<[u32; 2]>], to: S) -> Result<S::Ok, S::Error> {
+        let days: Vec<Day> = days.iter().map(|d| Day(std::array::from_fn(|k| d.get(k).copied().unwrap_or_default()))).collect();
+        serde::Serialize::serialize(&days, to)
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<Vec<[u32; 2]>>, D::Error> {
+        let days: Vec<Day> = serde::Deserialize::deserialize(from)?;
+        Ok(days.into_iter().map(|d| d.0.to_vec()).collect())
+    }
+}
+
+/// A set of goods kept as a bit for each (`Building::off`), kept as the
+/// goods' names.
+pub mod good_bits {
+    use crate::sim::npc::Cargo;
+
+    pub fn serialize<S: serde::Serializer>(bits: &u64, to: S) -> Result<S::Ok, S::Error> {
+        let names: Vec<String> = Cargo::ALL.into_iter().filter(|&c| bits & (1 << c as u64) != 0).map(super::by_good::name).collect();
+        serde::Serialize::serialize(&names, to)
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(from: D) -> Result<u64, D::Error> {
+        let names: Vec<String> = serde::Deserialize::deserialize(from)?;
+        Ok(names.iter().filter_map(|n| super::by_good::named(n)).fold(0, |bits, c| bits | 1 << c as u64))
+    }
+}
+
+/// A farm's yard (`Building::yard`), indexed as `sim::YARD_GOODS`, kept by
+/// the goods' names.
+pub mod by_yard {
+    use crate::sim::YARD_GOODS;
+    use serde::ser::SerializeMap;
+
+    pub fn serialize<S: serde::Serializer>(yard: &[u8; 5], to: S) -> Result<S::Ok, S::Error> {
+        let mut map = to.serialize_map(Some(yard.len()))?;
+        for (c, n) in YARD_GOODS.iter().zip(yard) {
+            map.serialize_entry(&super::by_good::name(*c), n)?;
+        }
+        map.end()
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(from: D) -> Result<[u8; 5], D::Error> {
+        let saved: Vec<(String, u8)> = super::pairs(from)?;
+        let mut yard = [0; 5];
+        for (n, v) in saved {
+            if let Some(k) = YARD_GOODS.iter().position(|&c| super::by_good::name(c) == n) {
+                yard[k] = v;
+            }
+        }
+        Ok(yard)
     }
 }
 
@@ -144,7 +279,7 @@ struct BodyIn {
 }
 
 /// A session's save taken, not yet packed: the magic and the header, and
-/// what follows them as bincode. Taking it needs the game, and so the
+/// what follows them as CBOR. Taking it needs the game, and so the
 /// frame's thread; packing it (`Taken::pack`, most of the work) does not.
 pub struct Taken {
     head: Vec<u8>,
@@ -170,19 +305,22 @@ pub fn take(session: &Session) -> Taken {
     let kind = MAP_KINDS.iter().find(|k| k.name == world.kind).map_or("", |k| k.key);
     let c = &game.clock;
     let header = Header {
-        layout: LAYOUT.to_string(),
         label: format!("Y{} {} {}, {} PEOPLE", c.year() + 1, SEASON_NAMES[c.season()], c.day_of_season() + 1, game.npcs.len()),
         written: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()),
+        map: MAP_TURN,
+        build: env!("CARGO_PKG_VERSION").to_string(),
+        old: false,
     };
     let body = BodyOut { kind, cam: (session.cam.x, session.cam.y, session.cam.zoom), chunks, game };
     let mut out = MAGIC.to_vec();
-    let head = bincode::serialize(&header).unwrap();
+    let mut head = Vec::new();
+    ciborium::into_writer(&header, &mut head).unwrap();
     out.extend_from_slice(&(head.len() as u32).to_le_bytes());
     out.extend_from_slice(&head);
-    // Into memory first (bincode writes too slowly into the deflater), where the last save was.
+    // Into memory first (writing into the deflater is slower), where the last save was.
     let mut raw = SPARE.lock().map(|mut spare| std::mem::take(&mut *spare)).unwrap_or_default();
     raw.clear();
-    bincode::serialize_into(&mut raw, &body).unwrap();
+    ciborium::into_writer(&body, &mut raw).unwrap();
     Taken { head: out, raw }
 }
 
@@ -201,11 +339,15 @@ impl Taken {
 /// The header at the start of a save's bytes.
 fn header(bytes: &[u8]) -> Result<(Header, usize), String> {
     let bad = || "NOT A SAVE".to_string();
+    if bytes.get(..8) == Some(MAGIC_BINCODE) {
+        return Ok((Header { label: "FROM BEFORE SAVES CARRIED OVER".to_string(), written: 0, map: 0, build: String::new(), old: true }, bytes.len()));
+    }
     if bytes.get(..8) != Some(MAGIC) {
         return Err(bad());
     }
     let len = u32::from_le_bytes(bytes.get(8..12).ok_or_else(bad)?.try_into().unwrap()) as usize;
-    let header: Header = bincode::deserialize(bytes.get(12..12 + len).ok_or_else(bad)?).map_err(|_| bad())?;
+    let value: ciborium::Value = ciborium::from_reader(bytes.get(12..12 + len).ok_or_else(bad)?).map_err(|_| bad())?;
+    let (header, _) = crate::lenient::read::<Header>(&value).map_err(|_| bad())?;
     Ok((header, 12 + len))
 }
 
@@ -214,15 +356,25 @@ fn header(bytes: &[u8]) -> Result<(Header, usize), String> {
 pub fn decode(bytes: &[u8]) -> Result<Session, String> {
     let (header, at) = header(bytes)?;
     if !header.fits() {
-        return Err("MADE WITH ANOTHER VERSION".to_string());
+        return Err("TOO OLD: MADE BEFORE SAVES CARRIED OVER".to_string());
     }
+    let damaged = || "THE SAVE IS DAMAGED".to_string();
     let mut raw = Vec::new();
-    DeflateDecoder::new(&bytes[at..]).read_to_end(&mut raw).map_err(|_| "THE SAVE IS DAMAGED".to_string())?;
-    let body: BodyIn = bincode::deserialize(&raw).map_err(|_| "THE SAVE IS DAMAGED".to_string())?;
+    DeflateDecoder::new(&bytes[at..]).read_to_end(&mut raw).map_err(|_| damaged())?;
+    let value: ciborium::Value = ciborium::from_reader(&raw[..]).map_err(|_| damaged())?;
     drop(raw);
+    let (body, report) = crate::lenient::read::<BodyIn>(&value).map_err(|_| damaged())?;
+    drop(value);
     let mut game = body.game;
     let (size, seed) = (game.world.size, game.world.map_seed);
-    let kind = MAP_KINDS.iter().find(|k| k.key == body.kind).ok_or("THE SAVE IS DAMAGED")?;
+    // (A map kind gone: the first.)
+    let kind = MAP_KINDS.iter().find(|k| k.key == body.kind).unwrap_or(&MAP_KINDS[0]);
+    // The map made anew when the map maker has changed since: nothing laid
+    // back on it of what was done to the old one.
+    let map_changed = header.map != MAP_TURN;
+    if map_changed {
+        game.world.tree_edits.clear();
+    }
     let mut made = World::generate_laid(size, seed, kind, game.world.layout);
     // As `Game::new` left it when it noted each chunk's hashes.
     made.find_nodes();
@@ -237,16 +389,27 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
             *t = packed;
         }
     }
-    for Chunk { at, layer, px } in &body.chunks {
+    for Chunk { at, layer, px } in body.chunks.iter().filter(|_| !map_changed) {
         if *at as usize >= world.made.len() || *layer >= 4 || px.len() != CHUNK * CHUNK {
-            return Err("THE SAVE IS DAMAGED".to_string());
+            return Err(damaged());
         }
         world.put_chunk_bytes(*at as usize, *layer as usize, px);
     }
     crate::world::progress(0.97, "MAPPING THE WAYS");
     game.nav = Nav::new(&game.world);
+    // What another build's save brought that this one has not: buildings of
+    // kinds gone, and (the map made anew) those that no longer fit.
+    let left_out = game.after_load(&report.lost_buildings, map_changed);
+    for (e, name) in &report.unknown {
+        eprintln!("the save's {e} {name:?} is not known: read as the first");
+    }
     let (x, y, zoom) = body.cam;
-    Ok(Session::with_game(game, Camera { x, y, zoom }))
+    let mut session = Session::with_game(game, Camera { x, y, zoom });
+    if left_out > 0 || map_changed {
+        let line = if map_changed { format!("THE MAP MADE ANEW - {left_out} BUILDINGS LEFT OUT") } else { format!("{left_out} BUILDINGS OF KINDS GONE LEFT OUT") };
+        session.notes.push(crate::ui::Note { title: "A SAVE FROM ANOTHER VERSION".to_string(), line, warn: true, at: None });
+    }
+    Ok(session)
 }
 
 /// Writes the session to `slot`: to a file beside it first, so a save
