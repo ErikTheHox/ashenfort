@@ -3463,6 +3463,15 @@ can you build a version that makes my current save still work, i would like to c
 2026-11-24 22:12 UTC
 try to carry it over what matter shat
 
+2026-11-24 22:20 UTC
+build a new version of the game with the latest version now! lookin to perofrmance later plz
+
+2026-11-24 22:24 UTC
+and keep it compatible with current version !
+
+2026-11-24 22:24 UTC
+or runnable!
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

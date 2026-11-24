@@ -76,6 +76,21 @@ LOAD. `tests/old_saves.rs` loads every save in `tests/saves/`, each written by a
 after a large change to what a save holds, add one of the game as it is now:
 `FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 
+**Carrying an old save over.** A save from just before the change of format - one written by
+the last build that kept saves as bincode (commit `7c259a5`, layout `a623d9423c67bb30-map3`:
+the owner's town of 660, 2026-11-24) - is carried over by that build itself, with
+`tools/carry-old-saves.patch` laid on it: `git worktree add ../carry 7c259a5`, `git apply
+tools/carry-old-saves.patch` there, build it (for Windows: `cargo xwin build --release --target
+x86_64-pc-windows-msvc`), and run `final-defense --headless --scenario carry`. It reads each of
+the two slots' saves in the old format with the types that wrote it, and writes it again as the
+format kept since (CBOR, the goods' arrays by the goods' names, as `save.rs` writes them),
+which this build reads leniently; the old file is kept beside it as `save.old-format.fd`.
+`FD_SAVE=in FD_OUT=out` carries one file to another. Checked on the owner's save: read back by
+this build, every kind of building (how many, how many built, their goods, horses and people),
+the villagers, the soldiers and their kit, the companies, walls, coin, graves, camps and sites
+counted the same as in the build that wrote it. A save from an older layout than that cannot be
+carried.
+
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
