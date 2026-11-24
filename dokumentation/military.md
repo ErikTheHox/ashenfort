@@ -459,9 +459,10 @@ other castle-building games; the rules are our own.
      building is gone.
    - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
      in that is not burning, and hide there till the dead are gone. One who has gone a day
-     without food slips out at supper time to eat, unless the dead are within 24 px, and hides
+     without food slips out to eat, at any hour, unless the dead are within 24 px, and hides
      again after (since 2026-11-24: with the dead standing near for days, a hundred starved in
-     hiding beside full stores).
+     hiding beside full stores; at first only from supper time on, and in a raided valley town
+     three more starved waiting for the evening).
    - **In the town** (since 2026-11-24): one of the dead that has reached the town goes for the
      nearest building that will burn by a way round what is between - the way the living walk
      to that building, or for a house a way of its own over the same ground - and one there is

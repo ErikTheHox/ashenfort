@@ -401,13 +401,14 @@ impl Game {
     }
 
     /// How near the dead must be for a villager to run and hide, and stay
-    /// hidden: FEAR_RADIUS - but one gone a day without food slips out for
-    /// supper with the dead no nearer than FEAR_HUNGRY (the owner,
+    /// hidden: FEAR_RADIUS - but one gone a day without food slips out to
+    /// eat with the dead no nearer than FEAR_HUNGRY (the owner,
     /// 2026-11-24: with the dead standing near for days, a hundred starved
-    /// in hiding beside full stores).
+    /// in hiding beside full stores). At any hour, as one a day without
+    /// eats at any hour (`npc::breakfast`); at first only from the evening
+    /// on, and three more starved waiting for it.
     pub(super) fn fear_of(&self, n: &Npc) -> f32 {
-        let (_, evening, _) = self.clock.schedule();
-        if n.hunger >= 1 && n.fed_day != self.clock.day() && self.clock.day_frac() >= evening { FEAR_HUNGRY } else { FEAR_RADIUS }
+        if n.hunger >= 1 && n.fed_day != self.clock.day() { FEAR_HUNGRY } else { FEAR_RADIUS }
     }
 
     /// Villagers out in the open who see the dead coming run for the nearest
