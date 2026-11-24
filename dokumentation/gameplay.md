@@ -1289,6 +1289,10 @@ else in the village minds the weather: it is for the eye.
   logistics center's - goes out for the nearest of the dead not yet at a graveyard, lifts on any
   others lying within 60 px while the cart has room (three on a hand cart, six on a horse cart),
   and lays them down outside the gate of the nearest graveyard with room, for its gravedigger.
+  No more carts go than there are dead lying out, and however far from a graveyard they lie
+  they are brought in - by way of the town hall, where no graveyard's own roads reach (since
+  2026-11-24: before, every free cart went for the same nearest of the dead, and those lying
+  beyond a graveyard's reach were lifted, laid down again and left to the next cart, for good).
 - **Graves** are mounds of earth with a wooden cross at the head, in rows across the fenced
   ground, all lying head to the back. A grave grows over in a season. In its last season, two
   years after it was dug, its cross is gone and the mound sinks to a strip; then the grave is
