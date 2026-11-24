@@ -2001,16 +2001,20 @@ fn life(renderer: &mut Renderer, args: &Args) {
     close(&fire, renderer, 390.0, 130.0, "life_wildfire_after", &args.out);
     println!("fire scene: house {}, forest fire reach {:?}", if fire.buildings.get(houses[1] as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.burning == 0) { "saved" } else { "lost" }, fire.wildfires.iter().map(|f| f.reach as i32).collect::<Vec<_>>());
 
-    // The fire brigade: no well near, the water cart fetched and pumping.
+    // The fire brigade: no well near, its crew run to it, the fire wagon
+    // driven out with its horse, drawn up and pumping, the crew round it.
     let mut brigade = Game::with_world(World::blank(512), args.seed);
     brigade.autonomy = false;
     brigade.clock.tick = (SEASON_DAYS as u64 + 3) * DAY_TICKS as u64 + DAY_TICKS as u64 * 3 / 10;
     brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.5, y: 300.5, dx: 0.0, dy: 1.0 }).ok();
     let burnt = brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 200.5, y: 370.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE);
-    brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::FireBrigade, x: 130.5, y: 372.5, dx: 0.0, dy: -1.0 }).ok();
+    if let Ok(b) = brigade.place_built(Pose { mirror: false, span: 0, kind: Kind::FireBrigade, x: 130.5, y: 372.5, dx: 0.0, dy: -1.0 }) {
+        brigade.buildings[b as usize].as_mut().map(|b| b.horses = 1);
+    }
     brigade.npcs.clear();
-    brigade.add_settlers(12);
+    brigade.add_settlers(20);
     brigade.set_stock(Cargo::Food, 1_000);
+    brigade.set_stock(Cargo::Hay, 100);
     for _ in 0..300 {
         brigade.tick();
     }
