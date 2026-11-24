@@ -221,7 +221,7 @@ pub fn newest(saves: &[Option<Header>; 2]) -> Option<Slot> {
 pub fn load_menu(saves: &[Option<Header>; 2]) -> Menu {
     let row = |name: &str, h: &Option<Header>| match h {
         Some(h) if h.fits() => (format!("{name}: {}", h.label), true),
-        Some(_) => (format!("{name}: ANOTHER VERSION"), false),
+        Some(_) => (format!("{name}: TOO OLD TO LOAD"), false),
         None => (format!("{name}: NONE"), false),
     };
     let items = vec![row("SAVE", &saves[0]), row("AUTOSAVE", &saves[1]), ("BACK".to_string(), true)];

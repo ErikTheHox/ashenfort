@@ -135,8 +135,9 @@ fn no_building() -> u16 {
 /// What a store does with one kind of goods, besides taking what is handed
 /// in. `Auto` is the player's default: the store works out which of the
 /// other three it is from what stands around it (`Game::plan_flows`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum Flow {
+    #[default]
     Auto,
     /// Gather it here: haulers bring it from stores that keep or empty it.
     Pull,
@@ -3841,7 +3842,7 @@ pub struct Building {
     pub quench: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).
-    #[serde(with = "serde_big_array::BigArray")]
+    #[serde(with = "crate::save::by_good")]
     pub goods: [u32; GOODS],
     /// The middle of the water a dock last fished, where its boats go out to.
     pub fishing_at: (f32, f32),
@@ -3892,9 +3893,9 @@ pub struct Building {
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it
     /// comes to (never `Auto`).
-    #[serde(with = "serde_big_array::BigArray")]
+    #[serde(with = "crate::save::by_good")]
     pub policy: [Flow; GOODS],
-    #[serde(with = "serde_big_array::BigArray")]
+    #[serde(with = "crate::save::by_good")]
     pub flow: [Flow; GOODS],
     /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
     pub line: Option<Box<super::wall::Piece>>,
@@ -3928,6 +3929,7 @@ pub struct Building {
     pub inn: u16,
     /// The goods a workshop that makes several is not to make (a bit for
     /// each `Cargo`), switched off by the player on its card.
+    #[serde(with = "crate::save::good_bits")]
     pub off: u64,
     /// A carpenter's, weaponsmith's or arrowsmith's order (`order_goods`,
     /// in that order): how many more of each the player has asked for, made
@@ -3944,6 +3946,7 @@ pub struct Building {
     pub planting: bool,
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: meat, hides, honey, yarn, hay.
+    #[serde(with = "crate::save::by_yard")]
     pub yard: [u8; 5],
     /// Wood lying at the building to be fetched: trees felled clearing its
     /// site, its yard or its land. A site's builders use it first.
