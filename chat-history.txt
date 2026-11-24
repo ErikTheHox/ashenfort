@@ -3525,11 +3525,13 @@ When a building burns and there is a firebrigade, that building will lose a hors
 
 Answers: wagon and horse - "Like a mine's cart (Recommended)"; crew - "All throw water (Recommended)"; reach - "Within the brigade's reach (Recommended)".
 
+2026-11-24 19:40 UTC
+Try to place haulers close to existing roads, at least one side of it
+
 2026-11-24 20:30 UTC
 Change the build menu again. <,x,v,b,n,m for the build menu options. then 1,2,4.. for the buildings in that menu. lets go to you old recomendation. you where right. and 1,2,3,4 for speed if a mneu is not open. change "F" for flip again. is tehre somthing else you recomend, you where totaly right the last time so that is hy i am asking.
 
 Answers: tab keys - "< Z X C V B N M (Recommended)"; demolish - "Delete and G".
-
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -4100,3 +4102,4 @@ make balista tower have 50% more range. arn arrow toekr 30%
 2026-11-24 22:26 UTC  PR #464: Soldiers far from their company find their way by the hall; raiders out of arrows stand or wait at home - the owner's ticks 9 ms of a frame to 1
 2026-11-24 22:37 UTC  PR #465: Carrying an old save over: tools/carry-old-saves.patch makes the last bincode build write the format kept since
 2026-11-24 22:43 UTC  PR #467: Chat history: the old game carried over
+2026-11-24 22:38 UTC  PR #466: Haulers by a road: a side along a road worth ten industry jobs where the villagers found one (54% by a road when founded, 15% before)
