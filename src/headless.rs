@@ -2568,6 +2568,18 @@ fn title_scene(args: &Args) {
                 let file = format!("title_{}_{name}_{w}.png", if rain { "rain" } else { "dry" });
                 save_png(&under(&frame, &ui), &Path::new(&args.out).join(file), 1);
             }
+            // (And the town by itself, wider than any window shows it: to
+            // look the layout over.)
+            if name == "minute" {
+                let mut frame = Frame::new(720, 405);
+                scene.draw(&mut frame, 1.0 / 30.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("title_{}_town.png", if rain { "rain" } else { "dry" })), 1);
+                let mut kinds: std::collections::BTreeMap<String, u32> = Default::default();
+                for b in scene.game.buildings.iter().flatten() {
+                    *kinds.entry(format!("{:?}", b.kind())).or_default() += 1;
+                }
+                println!("buildings: {kinds:?}");
+            }
             let g = &scene.game;
             let inn = g.buildings.iter().flatten().find(|b| b.kind() == Kind::Tavern).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
             let near = g.npcs.iter().filter(|n| n.visible() && (n.x - inn.0).hypot(n.y - inn.1) < 60.0).count();
@@ -2911,11 +2923,9 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(planner);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_planner");
         (session.cam.x, session.cam.y) = cam;
-        // The hall plans too: the town plan turned to its build area.
+        // The hall plans too: the town plan's build area, under its work.
         session.pinned = session.game.hall;
-        session.plan_zones = true;
         snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan_area");
-        session.plan_zones = false;
     }
     session.pinned = None;
     session.trading = false;

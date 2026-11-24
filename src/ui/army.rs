@@ -33,9 +33,6 @@ pub(super) enum ArmyAct {
     /// A planner's slider set (`Command::Zone`): the building, which
     /// slider, the percent.
     Zone(u16, u8, u8),
-    /// The town plan turned to its other side: the work (false) or the
-    /// hall's build area (true).
-    PlanSide(bool),
     /// The trade panel's deal in the making (`Session::trade_draft`): of a good
     /// (its place in `Cargo::ALL`), sell one fewer or more; buy one fewer or
     /// more; of a rarer thing (`trader::RARES`), one fewer or more.
@@ -480,22 +477,21 @@ impl Session {
     pub(super) fn plan_panel(&self, fw: i32, fh: i32) -> Option<ArmyPanel> {
         let game = &self.game;
         // (Beside the hall's card only while it is the only card open: with
-        // another open beside a held one there is no room for it.)
-        if game.hall.is_none() || (self.pinned != game.hall && self.held != game.hall) || self.plan_shut || (self.pinned.is_some() && self.held.is_some()) {
+        // another open beside a held one there is no room for it. Pinned, it
+        // stays open whatever else is opened or closed, the hall's card too,
+        // till its X - the owner, 2026-11-24.)
+        let unpinned_shut = (self.pinned != game.hall && self.held != game.hall) || self.plan_shut || (self.pinned.is_some() && self.held.is_some());
+        if game.hall.is_none() || (unpinned_shut && !self.kept(Close::Plan)) {
             return None;
         }
         let mut p = ArmyPanel::new(PLAN_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
         p.line(&mut y, "TOWN PLAN".to_string(), INK);
-        // Its two sides: the work, and the hall's build area (the hall
-        // plans as a town planner does).
-        p.planks(&mut y, &[("WORK".to_string(), 0, ArmyAct::PlanSide(false), !self.plan_zones), ("BUILD AREA".to_string(), 0, ArmyAct::PlanSide(true), self.plan_zones)]);
-        if let Some(hall) = game.hall.filter(|_| self.plan_zones) {
-            p.rule(&mut y);
-            self.zone_rows(&mut p, &mut y, hall);
-            return Some(self.plan_placed(p, y, fw, fh));
-        }
+        // The work, then the hall's build area, in one (the owner,
+        // 2026-11-24: a key card - two sides to switch between before; the
+        // hall plans its area as a town planner does).
+        p.line(&mut y, "WORK".to_string(), DIM);
         let presets: Vec<(String, i32, ArmyAct, bool)> = PRESETS.iter().enumerate().map(|(k, (name, shares))| (name.to_string(), 0, ArmyAct::Preset(k as u8), game.plan == *shares)).collect();
         p.planks(&mut y, &presets);
         p.rule(&mut y);
@@ -537,7 +533,6 @@ impl Session {
             p.figure(x, y, work, colour, Look::Pic(art::Pic::People), tip);
             y += LINE;
         }
-        p.rule(&mut y);
         // Stone a day for stone roads, and how much of it went today.
         let roads = game.road_budget;
         p.figure(PANEL_PAD, y, roads.to_string(), INK, Look::Small(Cargo::Stone), format!("ROADS: {roads} STONE A DAY FOR STONE ROADS"));
@@ -545,10 +540,16 @@ impl Session {
         y += LINE + 1;
         let today = game.paved_today.min(roads as u32);
         p.figure(PANEL_PAD + art::TOP_ICON + 2, y, format!("{today}/{roads}"), DIM, Look::Text, format!("ROAD STONE TODAY: {today} OF {roads}"));
+        // (The free hands on the same line, at its right.)
+        let free = game.free_hands().to_string();
+        p.figure(PANEL_PAD + inner - art::TOP_ICON - 2 - text_width(&free), y, free.clone(), DIM, Look::Pic(art::Pic::NoWork), format!("FREE HANDS: {free}"));
         y += LINE;
-        p.rule(&mut y);
-        p.figure(PANEL_PAD, y, game.free_hands().to_string(), DIM, Look::Pic(art::Pic::NoWork), format!("FREE HANDS: {}", game.free_hands()));
-        y += LINE;
+        // (Its first row is named BUILD AREA: no heading of its own, the
+        // plan as short as it can be over the build menu.)
+        if let Some(hall) = game.hall {
+            p.rule(&mut y);
+            self.zone_rows(&mut p, &mut y, hall);
+        }
         Some(self.plan_placed(p, y, fw, fh))
     }
 
@@ -577,24 +578,18 @@ impl Session {
         for k in 0..=ZONE_NAMES.len() {
             let percent = b.zone[k];
             if k == 0 {
+                // (How far out its ring is, in the tip: the owner's, 2026-11-24 -
+                // a line of its own before, the town plan too tall.)
+                let reach = b.plan_reach() as u32;
                 p.put(PANEL_PAD, *y, label_w, LINE, format!("BUILD AREA {percent}%"), INK, None, Look::Text);
+                if let Some(q) = p.pieces.last_mut() {
+                    q.tip = Some(if reach == 0 { "THE VILLAGERS BUILD NOTHING HERE".to_string() } else { format!("VILLAGERS BUILD INSIDE THE RING, {reach} PX OUT\nBELOW: HOW MUCH OF EACH GOES HERE") });
+                }
             } else {
                 p.figure(PANEL_PAD, *y, format!("{percent}%"), INK, Look::Tab(TABS[k - 1]), format!("{} - {percent}% OF ALL THAT GOES HERE", ZONE_NAMES[k - 1]));
             }
             p.put(PANEL_PAD + label_w, *y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Zone(planner, k as u8, percent)), Look::Slider(percent));
             *y += LINE + 1;
-            if k == 0 {
-                let reach = b.plan_reach() as u32;
-                let (line, tip) = if reach == 0 {
-                    ("NOTHING BUILT HERE".to_string(), "THE VILLAGERS BUILD NOTHING HERE".to_string())
-                } else {
-                    (format!("RING {reach} PX OUT"), format!("VILLAGERS BUILD INSIDE THE RING, {reach} PX OUT\nBELOW: HOW MUCH OF EACH GOES HERE"))
-                };
-                p.line(y, line, DIM);
-                if let Some(q) = p.pieces.last_mut() {
-                    q.tip = Some(tip);
-                }
-            }
         }
     }
 
@@ -895,10 +890,6 @@ impl Session {
             ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
             ArmyAct::Roads(stone) => self.game.apply(Command::Roads(stone)),
             ArmyAct::Zone(planner, slider, percent) => self.game.apply(Command::Zone(planner, slider, percent)),
-            ArmyAct::PlanSide(zones) => {
-                self.plan_zones = zones;
-                Ok(())
-            }
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == Some(c) { None } else { Some(c) };
                 Ok(())
