@@ -398,7 +398,7 @@ pixels). Builders choose such a site as any other (`b.trees || can_build`); `bui
 `clear_site` (state `Chop`) while a tree stands: each walks to the nearest crown - across its own
 site's ground, which `building_at` lets it on - and after CHOP_TICKS fells it (`fell`), the wood
 going to `Building::felled` (or a town hall's yards). With no tree left, `trees` goes false and
-they build. Of an evening the site waits. `finish` clears whatever canopy is left over a building
+they build; so too when the straight way to the nearest crown is shut (not `open_px`, nor their own site by `building_at` - which gives the first building whose box holds the pixel, so ground an older building's box also covers is not theirs): the tree is given up (2026-11-24; till then `rethink`, and they came back for it every day). `settle::found_bridge` wants its far end on a cell with a walking cost, not only out of `far`'s reach. Of an evening the site waits. `finish` clears whatever canopy is left over a building
 (one put up whole was never cleared). Builders clearing are not counted among `fellers`.
 
 ## Giants

@@ -1300,6 +1300,14 @@ impl Game {
                 (false, true) => (-ux, -uy),
                 _ => continue,
             };
+            // (Land at its far end, that is: ground to walk on which the
+            // village cannot reach - not water or a shore's edge, which it
+            // cannot reach either. 2026-11-24: a second bridge was marked
+            // out beside the first, along the bank and out into the bay.)
+            let (fx, fy) = (mx - dx * end, my - dy * end);
+            if self.nav.cost_at(fx as i32 / CELL as i32, fy as i32 / CELL as i32) == 0 {
+                continue;
+            }
             let pose = Pose { mirror: false, span: half, kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
             if self.zoned(&pose) && self.check_place(&pose).is_ok() {
                 best = Some((score, pose));

@@ -505,7 +505,7 @@ put with its own door facing into another (storage yards, walked into from any s
 | 100 people, and 6 houses or more outside every fire brigade's reach (400 px) | A fire brigade where the most such houses are within its reach (since 2026-11-22) |
 | The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
-| 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
+| 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet: ground to walk on at its far end, not water or a shore's edge (since 2026-11-24; a second bridge was marked out beside the first, out into the bay) |
 | The town plan short (since 2026-11-18): an industry holding under half its aim, every place in it filled and none a site, and free hands to work another | Another of its workplaces: a forester, a hunter's lodge or forager's hut, a stone, coal or iron mine (or a charcoal burner for coal), a smelter by the iron mine - only while every smelter that stands has ore to smelt and the stores hold a day's ore (27) for another (since 2026-11-23) - or the weaponsmith's, arrowsmith's or leatherworker's whose arms are short: short of what the stores hold the metal for, and only while every one of its kind that stands has work, a weaponsmith's for every 100 people and an arrowsmith's for every 150 at most (since 2026-11-23) |
 
 Workshops and warehouses are built tight: a site is turned square to the nearest building (the
@@ -566,7 +566,7 @@ when the work is done it lets them go again, to fetch and carry or take other wo
 Marking a site leaves its trees standing: clearing them is work. Builders - whoever takes up
 the site, idle villagers among them - fell every tree on it and 2 px round it first, with axes,
 and the logs lie on the site as its first timber (a town hall's go into its yards); nothing goes
-up until it is clear, and of an evening the site waits. Until it is clear, its outline shows over
+up until it is clear, and of an evening the site waits. A tree the builders cannot walk to - water or another building's ground in their way - is left standing and the building is got on with; it goes when the building is finished (since 2026-11-24: before, the site waited for it for ever, its builders walking out and back each day). Until it is clear, its outline shows over
 the trees - a light dashed line, faintly filled - so a site marked in the forest can be seen
 (since 2026-11-18). A building put up whole has its trees gone at once. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
 uses gets no builders: those on it leave at once for other work - most often carrying that
