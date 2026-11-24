@@ -3629,6 +3629,9 @@ Checkout why it feals like bows and wepons go missing before the first armory / 
 
 Answers: a load no store has room for - "Set down over the limit (Recommended)"; meat and fish spoiling - "Keep it, show it (Recommended)".
 
+2026-11-24
+Make the destruction button more red and dirtecton the cursor, currenct hammer is to descreet, make it a strong X atleast
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4103,3 +4106,4 @@ even during the night it might get stuck at like 80% because that is where the w
 2026-11-24 22:37 UTC  PR #465: Carrying an old save over: tools/carry-old-saves.patch makes the last bincode build write the format kept since
 2026-11-24 22:43 UTC  PR #467: Chat history: the old game carried over
 2026-11-24 22:38 UTC  PR #466: Haulers by a road: a side along a road worth ten industry jobs where the villagers found one (54% by a road when founded, 15% before)
+2026-11-24 22:58 UTC  PR #468: The demolish tool: a bold red cross on the cursor, its button red

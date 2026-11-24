@@ -786,6 +786,34 @@ pub fn glyph(frame: &mut Frame, rows: &[&str], x: i32, y: i32, c: pal::Rgb) {
     }
 }
 
+/// The red of pulling down: stronger than the palette's danger, which
+/// reads as a warning; and its light, for the cross's core.
+pub const PULL_DOWN: pal::Rgb = [0xE6, 0x1E, 0x1E];
+pub const PULL_DOWN_LIGHT: pal::Rgb = [0xFF, 0x78, 0x6A];
+
+/// The demolish tool's cross (the owner, 2026-11-24: "more red, directly
+/// on the cursor ... a strong X at least" - the pick's picture beside the
+/// cursor was too discreet): a bold red X centred on (cx, cy), its arms
+/// `r` out, three pixels thick, edged dark so it reads on grass, roofs and
+/// snow alike.
+pub fn pull_down_cross(frame: &mut Frame, cx: i32, cy: i32, r: i32) {
+    for (thick, colour) in [(2, pal::EDGE), (1, PULL_DOWN)] {
+        for t in -r..=r {
+            // (The dark edge a pixel past each arm's end too.)
+            for d in -thick..=thick {
+                for (x, y) in [(t + d, t), (t, t + d), (t + d, -t), (t, -t + d)] {
+                    frame.put(cx + x, cy + y, colour);
+                }
+            }
+        }
+    }
+    // (A lighter line down the middle of each arm: it catches the eye.)
+    for t in -(r - 1)..r {
+        frame.put(cx + t, cy + t, PULL_DOWN_LIGHT);
+        frame.put(cx + t, cy - t, PULL_DOWN_LIGHT);
+    }
+}
+
 pub const CHECK: [&str; 6] = ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."];
 pub const CROSS: [&str; 5] = ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"];
 /// A pushpin: its head, the plate under it and the needle.
