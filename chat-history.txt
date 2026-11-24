@@ -3527,6 +3527,11 @@ We need a ingame menu scene i mean when you start the game the games background 
 
 Answers: music - "Tavern tunes instead (Recommended)"; scene - "A fixed little town, alive (Recommended)"; look - "Dusk, menu in the middle (Recommended)".
 
+2026-11-24 21:40 UTC
+When placin the wall make the White line toward the enemy make it doted. like the "Killing slits, that exist on the wall" make it 2x2 px for those slots, that are toward the enemy!
+
+Answers: line side - "Dots on the enemy side (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
