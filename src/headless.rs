@@ -2764,6 +2764,11 @@ fn ui_shots(game: Game, args: &Args) {
     // The statistics panel (a left-hand button).
     session.stats = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats");
+    // Pinned by the pin beside its X: the pin in gold (2026-11-24).
+    if let Some(&(px, py, pw, ph)) = session.pin_spots().first() {
+        snap(&mut session, Input { mx: px + pw / 2, my: py + ph / 2, left_pressed: true, left_down: true, ..Default::default() }, "stats_pinned");
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats_pinned");
+    }
     session.stats = false;
     // Cards as Whisker Wood's: a workshop's (in > time > out, the batch's
     // ring) and a store's (its tabs, its capacity, what it holds).
@@ -2790,6 +2795,11 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
+        // The town hall's card held by its pin (2026-11-24), the store's
+        // opened beside it.
+        session.held = session.game.hall;
+        snap(&mut session, Input { mx: 60, my: 250, ..Default::default() }, "card_held");
+        session.held = None;
         // In the window as it opens (1280 x 720, 320 x 180 UI pixels) the
         // card is taller than the room: a band of it, two notches of the
         // wheel down, its scrollbar's thumb pointed at.

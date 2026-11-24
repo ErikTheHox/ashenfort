@@ -3473,6 +3473,9 @@ Work on making thing backward compatible, sacrifices like none fitting buildings
 
 Answers: approach - "Full save survives changes"; map maker changed - "Load, drop what doesn't fit (Recommended)"; soldiers - "Back to their garrisons (Recommended)"; plan - "Go, as planned (Recommended)".
 
+2026-11-24 16:40 UTC
+Fix the rivers that are rendered in the lakes, lakes should not have deep rivers in them
+
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -3492,6 +3495,14 @@ Test each building, try to make sure it behave as it should
 Answers: approach - "Audit, then fix (Recommended)"; scope - "Workplaces first (Recommended)"; keep it - "Yes, as a test (Recommended)".
 
 Answers (fixes): "Horse farm FULL sign (Recommended)", "Haulers help stalled mines (Recommended)", "Building beyond the automated planner area can be done for "Testin" but never for real run. in testing yes ofcourse, like the test can build human only buildings"; starvation - "Investigate after the fixes (Recommended)".
+
+2026-11-24 14:20 UTC
+is it merged?
+
+2026-11-24 14:30 UTC
+I want to be abile to pin key modals/cards like townhall and statistics, a button witha pin beside the clsoe button. will make to the modal does not close on escape, only by clicking the x button
+
+Answers: which - "Every window with an X (Recommended)"; a second card - "Opens beside it (Recommended)"; kept - "Only while it runs (Recommended)".
 
 == Session cceac610 (2026-11-24) ==
 2026-11-24
@@ -3987,3 +3998,6 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 19:45 UTC  PR #443: A hound in the town roams; the dead are not held by a crate on an open cell
 2026-11-24 20:01 UTC  PR #445: Newcomers do not go hungry on the road; doors cleared every 20 ticks
 2026-11-24 19:56 UTC  PR #444: Saves carry over between builds: CBOR by name, read leniently; buildings of kinds gone and (map maker changed) those that no longer fit left out
+2026-11-24 20:20 UTC  PR #447: Rivers no longer cut deep channels across lakes: a river leaves water already there as it was
+2026-11-24 20:21 UTC  PR #448: Reference saves: tests/saves keeps a save of each date, tests/old_saves.rs loads and runs every one
+2026-11-24 20:31 UTC  PR #450: Pin a window beside its X: it closes only by its X; a building's card held by its pin, the next opening beside it

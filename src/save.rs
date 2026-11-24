@@ -27,7 +27,10 @@ use std::path::PathBuf;
 
 /// The map maker's turn: a save keeps its map as a seed, so when a seed
 /// makes another map than it did (`world.rs`), the turn is raised, and a
-/// save from before has its map made anew (see above).
+/// save from before has its map made anew (see above). Not for a change a
+/// town would not notice under it: the rivers no longer deepening the
+/// lakes they cross (2026-11-24) changed only water's depth away from the
+/// towns, and a save's own changed chunks are laid back as they were.
 pub const MAP_TURN: u32 = 3;
 /// A save's first bytes: those since 2026-11-24, CBOR; and those from
 /// before, bincode, which cannot be read.

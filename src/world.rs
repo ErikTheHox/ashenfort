@@ -1677,7 +1677,11 @@ impl World {
     /// the sea's own water, and not over a mountain - but for a trickle's
     /// last MOUNT_CREEP px down a mountainside. Below the mountain (or from its
     /// source) its first FORD_LEN px, while no wider than FORD_HW either side,
-    /// is shallow enough to wade (a ditch); after that it is water.
+    /// is shallow enough to wade (a ditch); after that it is water. Where
+    /// there was water before it - a lake, a river laid before - it leaves
+    /// that water as it was (the owner, 2026-11-24: no deep river channels
+    /// across the lakes): what it lays is worked out against the ground as
+    /// it stood before it, then laid.
     fn lay_river(&mut self, course: &[(f32, f32, f32)]) {
         let on_mountain = |w: &World, (x, y, _): (f32, f32, f32)| w.inside(x as i32, y as i32) && w.ground[w.idx(x as usize, y as usize)] == G_MOUNTAIN;
         // How far up a mountain it may run: from the mouth up, a trickle's
@@ -1695,6 +1699,14 @@ impl World {
             }
         }
         let mut waded = 0.0;
+        // What it lays, pixel by pixel: deep water over shallow, shallow over
+        // a ford's ditch.
+        let mut laid: std::collections::HashMap<usize, u8> = std::collections::HashMap::new();
+        let rank = |g: u8| match g {
+            G_DEEP => 2,
+            G_WATER => 1,
+            _ => 0,
+        };
         for pair in course[from..].windows(2) {
             let ((ax, ay, aw), (bx, by, bw)) = (pair[0], pair[1]);
             let len = (bx - ax).hypot(by - ay);
@@ -1716,19 +1728,26 @@ impl World {
                         let d = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
                         let i = self.idx(x as usize, y as usize);
                         let g = self.ground[i];
-                        if d > hw || g == G_SEA || g == G_DEEP || (g == G_MOUNTAIN && !up) {
+                        if d > hw || is_water(g) || (g == G_MOUNTAIN && !up) {
                             continue;
                         }
-                        self.ground[i] = if ford {
-                            if is_water(g) { g } else { G_DITCH }
+                        let lay = if ford {
+                            G_DITCH
                         } else if hw > 5.0 && d < hw * 0.55 {
                             G_DEEP
                         } else {
                             G_WATER
                         };
+                        let at = laid.entry(i).or_insert(lay);
+                        if rank(lay) > rank(*at) {
+                            *at = lay;
+                        }
                     }
                 }
             }
+        }
+        for (i, g) in laid {
+            self.ground[i] = g;
         }
     }
 
@@ -2660,6 +2679,24 @@ impl Tree {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A river laid across a lake leaves the lake's water as it was - no
+    /// deep channel through its shallows (the owner, 2026-11-24) - and is
+    /// deep down its middle on the land either side.
+    #[test]
+    fn a_river_does_not_deepen_the_lake_it_crosses() {
+        let mut w = World::blank(256);
+        for y in 100..156 {
+            for x in 100..156 {
+                let i = w.idx(x, y);
+                w.ground[i] = G_WATER;
+            }
+        }
+        w.lay_river(&[(20.0, 128.0, 8.0), (128.0, 128.0, 8.0), (236.0, 128.0, 8.0)]);
+        assert!((100..156).all(|x| w.ground[w.idx(x, 128)] == G_WATER), "the lake's shallows as they were");
+        assert_eq!(w.ground[w.idx(60, 128)], G_DEEP, "deep in its middle on land");
+        assert_eq!(w.ground[w.idx(60, 135)], G_WATER, "shallow at its sides");
+    }
 
     /// A row of heights is `height` at each of its points: on the map and
     /// off either edge of it, a pixel at a time and many.

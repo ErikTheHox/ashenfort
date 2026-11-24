@@ -168,6 +168,13 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   `after_load`. Saves from before 2026-11-24 (bincode, `FDSAVE\0\1`) cannot be read: the
   menus show them as TOO OLD TO LOAD. `tests/save.rs` writes a save as another build would have
   (fields missing and extra, a kind and a good gone, the map maker changed) and loads it.
+- **Reference saves** (`tests/saves/`, `tests/old_saves.rs`): a save written by the game as it
+  stood on the date in its name (a village a day old on a 1,024 px map, about 330 KB), never
+  changed or taken away, and a line beside it of its buildings and people. Every one must load
+  with the build under test - at least 80% of its buildings standing, all its people - and run
+  half a day. A change that fails it breaks old saves: read more leniently or mend in
+  `after_load`. After a large change to what a save holds, add one:
+  `FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
   spoils the one before. Encoding goes into memory first (writing into the deflater is slower),
   then through the deflater. In a town of 562 people (2026-11-24): taking it 5 ms (2 as
@@ -294,8 +301,11 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
    chain is smoothed (`terrain::smooth`, Catmull-Rom through every third square and every join)
    and wiggled by the same noise for all, so joins still meet. Its half width runs from
    `STREAM_HW` (trickle to brook) up to `river_flow`, then from `RIVER_HW_LEAST` growing with
-   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over the
-   sea: from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
+   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over
+   water already there - the sea, a lake, a river laid before (since 2026-11-24, the owner's:
+   a river laid deep down its middle across a lake's shallows drew a deep channel through the
+   lake; what a river lays is now worked out against the ground as it stood before it, then
+   laid, so it never deepens water it crosses): from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
    as water, and nothing above; below the mountain or from the source, the first `FORD_LEN` px
    no wider than `FORD_HW` is `G_DITCH` (passable, slow), the rest water. Only river-wide points
    stamp the bank grid, so only the land along rivers is moister. The renderer draws water between mountain
@@ -1908,7 +1918,18 @@ dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE
 `warning` and `ok_sign` signs, and `green_button` (the start message's OK). A panel's X is
 `Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
 what it closes (`Close`) in `Session::closers`; the next frame's press on one closes that panel and
-is taken out of the input, so nothing under it reacts. Dragged panels (`Panel`: the town screen,
+is taken out of the input, so nothing under it reacts. Beside it (not on the start message, nor on
+the town plan, whose pin is the hall card's) `close_x` draws the panel's pin (`art::PIN`, kept in
+`Session::pins`; 2026-11-24): pressed, a panel is pinned (a bit for its `Close` in
+`Session::kept`, not saved), and `keep_pinned` - run after the keys and again after the clicks,
+against `open_panels` taken at the start of the frame - opens again each pinned panel that
+anything but its X closed (one showing a company, a villager or a good may be turned to another).
+A building's card pinned is held instead (`Session::held`, `Close::Held`): `held_card` draws it
+where it would be pinned, `pinned_card` the other card just left of it (not past the left-hand
+buttons); the mouse works the card it is over (`card_i`, the one drawn on top where they
+overlap), each card scrolled for itself (`Session::card_scroll`); an order goes to the card it
+was clicked on (`order_card`); the garrison, planner and plan panels follow either card, the plan
+only while the hall's card is the only one open. Dragged panels (`Panel`: the town screen,
 the war panel, the hall's card, the town plan) keep where they were put in `town_at`, `war_at`,
 `hall_at` and `plan_at`. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game

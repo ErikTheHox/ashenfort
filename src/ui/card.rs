@@ -1165,17 +1165,36 @@ impl Session {
         Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups }
     }
 
-    /// Where the pinned card is drawn: at the right, under the top bar.
+    /// Where the pinned card is drawn: at the right, under the top bar -
+    /// or, with a card held there (`held_card`), just left of it, though
+    /// never past the left-hand buttons (on a narrow screen over the held
+    /// card's edge: it is drawn over it, and the mouse works it there).
     pub(super) fn pinned_card(&self, fw: i32, fh: i32) -> Option<(i32, i32, Card)> {
-        let card = self.card(self.pinned?, true)?;
+        let i = self.pinned?;
+        let card = self.card(i, true)?;
         let (w, h) = card.size();
-        // (The town hall's where it was dragged to.)
-        match self.hall_at.filter(|_| self.pinned == self.game.hall) {
-            Some(at) => {
-                let (x, y) = super::on_screen(at, w, h, fw, fh);
-                Some((x, y, card))
-            }
-            None => Some((fw - w - 2, RIGHT_TOP, card)),
+        let (x, y) = self.card_place(i, (w, h), fw, fh);
+        match self.held.filter(|&h| h != i).and_then(|h| self.card(h, true).map(|c| (h, c.size()))) {
+            Some((h, size)) if self.card_place(h, size, fw, fh) == (fw - size.0 - 2, RIGHT_TOP) && (x, y) == (fw - w - 2, RIGHT_TOP) => Some(((fw - size.0 - 2 - w - 4).max(super::beside_side_buttons()), RIGHT_TOP, card)),
+            _ => Some((x, y, card)),
+        }
+    }
+
+    /// Where the card held by its pin is drawn (`Session::held`): where it
+    /// would be pinned.
+    pub(super) fn held_card(&self, fw: i32, fh: i32) -> Option<(i32, i32, Card)> {
+        let i = self.held?;
+        let card = self.card(i, true)?;
+        let (x, y) = self.card_place(i, card.size(), fw, fh);
+        Some((x, y, card))
+    }
+
+    /// A card's place, `size` big: at the right, under the top bar; the
+    /// town hall's where it was dragged to.
+    fn card_place(&self, i: u16, (w, h): (i32, i32), fw: i32, fh: i32) -> (i32, i32) {
+        match self.hall_at.filter(|_| Some(i) == self.game.hall) {
+            Some(at) => super::on_screen(at, w, h, fw, fh),
+            None => (fw - w - 2, RIGHT_TOP),
         }
     }
 
@@ -1460,11 +1479,16 @@ impl Session {
     /// a click does - or a row drawn as a picture (the recipe, the workers,
     /// a capacity bar, an order's good). The words a card leaves out.
     pub(super) fn card_tip(&self, card: &Card, x: i32, y: i32, mx: i32, my: i32) -> Option<Vec<String>> {
+        self.card_tip_for(self.pinned, card, x, y, mx, my)
+    }
+
+    /// `card_tip` for the card of building `at`.
+    pub(super) fn card_tip_for(&self, at: Option<u16>, card: &Card, x: i32, y: i32, mx: i32, my: i32) -> Option<Vec<String>> {
         if let Some(cell) = card.cell_at(x, y, mx, my) {
             let (have, per) = (cell.cargo.shown(cell.have), cell.cargo.shown(1) as f32);
             let room = if cell.room > 0 { format!("/{}", cell.cargo.shown(cell.room)) } else { String::new() };
             let day = cell.per_day.filter(|&d| d > 0.0).map_or(String::new(), |d| format!(" - {:.1} A DAY", d * per));
-            let line = match (cell.flow, self.pinned.and_then(|p| self.game.buildings[p as usize].as_ref())) {
+            let line = match (cell.flow, at.and_then(|p| self.game.buildings[p as usize].as_ref())) {
                 (Some(flow), Some(b)) => {
                     let how = if b.policy[cell.cargo as usize] == Flow::Auto { " (AUTO)" } else { " (SET)" };
                     format!("{} {have}{room} - {}{how}", cell.cargo.name(), flow_word(flow))
@@ -1477,7 +1501,7 @@ impl Session {
         }
         if card.star_at(x, y, mx, my) {
             let on = card.star == Some(true);
-            let built = self.pinned.and_then(|p| self.game.buildings[p as usize].as_ref()).is_some_and(|b| b.built);
+            let built = at.and_then(|p| self.game.buildings[p as usize].as_ref()).is_some_and(|b| b.built);
             return Some(vec![match (built, on) {
                 (true, true) => "PRIORITY: FIRST, ALWAYS FULL - CLICK TO TAKE IT OFF",
                 (true, false) => "PRIORITY OFF - CLICK: FIRST, ALWAYS FULL",

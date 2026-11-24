@@ -340,11 +340,26 @@ enum Panel {
     Orders,
 }
 
+/// The panels open at the start of a frame (`Session::open_panels`).
+struct Open {
+    people: bool,
+    stats: bool,
+    war: bool,
+    trading: bool,
+    orders: bool,
+    help: bool,
+    picked: Option<u32>,
+    watched: (Option<u32>, Option<Link>),
+    detail: Option<Vec<Cargo>>,
+}
+
 /// What a panel's X closes (`Session::close_x`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Close {
     /// The pinned card (and with it a garrison's panel or the town plan).
     Pinned,
+    /// The card held by its pin (`Session::held`).
+    Held,
     Plan,
     Picked,
     Trade,
@@ -804,6 +819,13 @@ pub struct Session {
     /// The building whose card is pinned at the right: a store (whose goods
     /// can be clicked to set what it gathers and sends away) or a house.
     pub pinned: Option<u16>,
+    /// A building's card held by its pin (the owner, 2026-11-24): it stays
+    /// where it is and closes only by its X; other buildings' cards open
+    /// beside it (`pinned`).
+    pub held: Option<u16>,
+    /// The card an order was last clicked on, the held one or the other:
+    /// where a figure typed for it goes.
+    order_card: Option<u16>,
     /// A villager with a cart, clicked on: where they come from and are going
     /// is shown (by the villager's id).
     pub watched: Option<u32>,
@@ -940,10 +962,11 @@ pub struct Session {
     /// Where the town hall's card and the town plan were dragged to.
     hall_at: Option<(i32, i32)>,
     plan_at: Option<(i32, i32)>,
-    /// The pinned card scrolled, when it is taller than the room under its
-    /// top (the owner, 2026-11-23): whose card, how many pixels down, and
-    /// how far below its top the scrollbar's thumb is held.
-    card_scroll: (Option<u16>, usize, Option<i32>),
+    /// The cards scrolled, when taller than the room under their top (the
+    /// owner, 2026-11-23): whose card and how many pixels down; and whose
+    /// scrollbar's thumb is held, how far below its top.
+    card_scroll: Vec<(u16, usize)>,
+    card_grab: Option<(u16, i32)>,
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
@@ -952,6 +975,11 @@ pub struct Session {
     /// The panels' Xs drawn last frame, and what each closes: a press on
     /// one closes that panel and goes no further.
     closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
+    /// The pins beside the panels' Xs, as drawn last frame; and the panels
+    /// pinned (a bit for each `Close`): those close only by their X (the
+    /// owner, 2026-11-24), never on Esc or a click elsewhere. Not saved.
+    pins: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
+    kept: u32,
     /// The start message, until OK (or its X) or the town hall stands.
     pub welcome: bool,
     /// Deaths already reported: starved, frozen.
@@ -1134,12 +1162,17 @@ impl Session {
             orders_at: None,
             orders: false,
             war_at: None,
+            held: None,
+            order_card: None,
             hall_at: None,
             plan_at: None,
-            card_scroll: (None, 0, None),
+            card_scroll: Vec::new(),
+            card_grab: None,
             plan_shut: false,
             plan_zones: false,
             closers: Default::default(),
+            pins: Default::default(),
+            kept: 0,
             welcome: false,
             moving: None,
             seen: (0, 0),
@@ -1182,18 +1215,37 @@ impl Session {
         self.closers.borrow().iter().map(|r| r.0).collect()
     }
 
+    /// Where the panels' pins were drawn last frame, in the order drawn (for tests).
+    pub fn pin_spots(&self) -> Vec<(i32, i32, i32, i32)> {
+        self.pins.borrow().iter().map(|r| r.0).collect()
+    }
+
     /// The pinned card's scrollbar in a frame `fw` x `fh`, when the card is
     /// taller than the room under its top.
     pub fn card_scrollbar(&self, fw: i32, fh: i32) -> Option<scroll::Bar> {
         let (x, y, card) = self.pinned_card(fw, fh)?;
-        let first = if self.card_scroll.0 == self.pinned { self.card_scroll.1 } else { 0 };
-        card_bar(x, y, card.size(), fh, first)
+        card_bar(x, y, card.size(), fh, self.scrolled(self.pinned?))
     }
 
-    /// Closes what a panel's X closes.
+    /// How far a building's card is scrolled.
+    fn scrolled(&self, i: u16) -> usize {
+        self.card_scroll.iter().find(|s| s.0 == i).map_or(0, |s| s.1)
+    }
+
+    /// A building's card scrolled to `first`.
+    fn scroll_card(&mut self, i: u16, first: usize) {
+        match self.card_scroll.iter_mut().find(|s| s.0 == i) {
+            Some(s) => s.1 = first,
+            None => self.card_scroll.push((i, first)),
+        }
+    }
+
+    /// Closes what a panel's X closes - and unpins it.
     fn close(&mut self, c: Close) {
+        self.kept &= !(1 << c as u32);
         match c {
             Close::Pinned => self.pinned = None,
+            Close::Held => self.held = None,
             Close::Plan => self.plan_shut = true,
             Close::Picked => self.picked = None,
             Close::Trade => self.trading = false,
@@ -1215,13 +1267,65 @@ impl Session {
     }
 
     /// Draws a panel's X in the top right corner of the panel at (x, y), `w`
-    /// wide, lit under the mouse, and keeps it for next frame's press.
+    /// wide, lit under the mouse, and keeps it for next frame's press; and
+    /// beside it the panel's pin, gold while pinned (not on the start
+    /// message, nor on the town plan, whose pin is the hall card's).
     fn close_x(&self, frame: &mut Frame, x: i32, y: i32, w: i32, c: Close) {
+        let under = |(bx, by, bw, bh): (i32, i32, i32, i32)| (bx..bx + bw).contains(&self.mouse.0) && (by..by + bh).contains(&self.mouse.1);
         let r @ (cx, cy, cw, ch) = close_spot(x, y, w);
-        let lit = (cx..cx + cw).contains(&self.mouse.0) && (cy..cy + ch).contains(&self.mouse.1);
-        art::button_box(frame, cx, cy, cw, ch, if lit { art::Tone::Lit } else { art::Tone::Plain });
+        art::button_box(frame, cx, cy, cw, ch, if under(r) { art::Tone::Lit } else { art::Tone::Plain });
         art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, art::pal::TEXT);
         self.closers.borrow_mut().push((r, c));
+        if !matches!(c, Close::Welcome | Close::Plan) {
+            let p @ (px, py, pw, ph) = (cx - cw - 2, cy, cw, ch);
+            // (Pinned: pressed in, a gold pin in a gold-rimmed recess.)
+            if self.kept(c) {
+                art::slot_box(frame, px, py, pw, ph, art::Tone::Lit);
+                art::glyph(frame, &art::PIN, px + (pw - 5) / 2, py + (ph - 6) / 2, art::pal::TRIM_LIGHT);
+            } else {
+                art::button_box(frame, px, py, pw, ph, if under(p) { art::Tone::Lit } else { art::Tone::Plain });
+                art::glyph(frame, &art::PIN, px + (pw - 5) / 2, py + (ph - 6) / 2, art::pal::TEXT_DIM);
+            }
+            self.pins.borrow_mut().push((p, c));
+        }
+    }
+
+    /// Whether a panel is pinned (the held card always is).
+    fn kept(&self, c: Close) -> bool {
+        c == Close::Held || self.kept & (1 << c as u32) != 0
+    }
+
+    /// The panels open, to put back those pinned that anything but their X
+    /// closed (`keep_pinned`).
+    fn open_panels(&self) -> Open {
+        Open { people: self.people, stats: self.stats, war: self.war, trading: self.trading, orders: self.orders, help: self.help, picked: self.picked, watched: (self.watched, self.linked), detail: self.detail.clone() }
+    }
+
+    /// Puts back each pinned panel that was open (`was`) and has been closed
+    /// since by anything but its X - Esc, a button, a click elsewhere - while
+    /// what it shows is still there. (One showing a building, a company or a
+    /// villager may be turned to another; only closing it is kept from.)
+    fn keep_pinned(&mut self, was: &Open) {
+        let kept = self.kept;
+        let k = |c: Close| kept & (1 << c as u32) != 0;
+        // (A building's card held is not opened again beside itself.)
+        if self.pinned.is_some() && self.pinned == self.held {
+            self.pinned = None;
+        }
+        for (c, open, now) in [(Close::Town, was.people, &mut self.people), (Close::Stats, was.stats, &mut self.stats), (Close::War, was.war, &mut self.war), (Close::Trade, was.trading, &mut self.trading), (Close::Orders, was.orders, &mut self.orders), (Close::Help, was.help, &mut self.help)] {
+            if k(c) && open {
+                *now = true;
+            }
+        }
+        if k(Close::Picked) && self.picked.is_none() && was.picked.is_some_and(|c| self.game.company(c).is_some()) {
+            self.picked = was.picked;
+        }
+        if k(Close::Watched) && self.watched.is_none() && self.linked.is_none() {
+            (self.watched, self.linked) = was.watched;
+        }
+        if k(Close::Detail) && self.detail.is_none() {
+            self.detail = was.detail.clone();
+        }
     }
 
     fn note(&mut self, note: Note) {
@@ -1287,22 +1391,33 @@ impl Session {
         let (wmx, wmy) = input.world_mouse.unwrap_or((input.mx * vw as i32 / fw.max(1) as i32, input.my * vh as i32 / fh.max(1) as i32));
         self.mouse = (input.mx, input.my);
         self.mods = (input.ctrl, input.shift);
-        // A panel's X pressed: that panel closed, and the press goes no further.
-        let closed = input.left_pressed.then(|| self.closers.borrow().iter().find(|((x, y, w, h), _)| (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)).map(|r| r.1)).flatten();
+        // A panel's X pressed: that panel closed, and the press goes no
+        // further; its pin pressed: pinned, or not.
+        let hit = |list: &std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>| input.left_pressed.then(|| list.borrow().iter().find(|((x, y, w, h), _)| (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)).map(|r| r.1)).flatten();
+        let (closed, pin) = (hit(&self.closers), hit(&self.pins));
         self.closers.borrow_mut().clear();
+        self.pins.borrow_mut().clear();
+        match (closed, pin) {
+            (Some(c), _) => self.close(c),
+            // A building's card pinned is held: it stays, and the next opens
+            // beside it; the held one's pin lets it go, the other card again.
+            (None, Some(Close::Pinned)) => self.held = self.pinned.take(),
+            (None, Some(Close::Held)) => self.pinned = self.held.take(),
+            (None, Some(c)) => self.kept ^= 1 << c as u32,
+            (None, None) => {}
+        }
         let held;
-        let input = match closed {
-            Some(c) => {
-                self.close(c);
-                held = Input { left_pressed: false, ..input.clone() };
-                &held
-            }
-            None => input,
+        let input = if closed.is_some() || pin.is_some() {
+            held = Input { left_pressed: false, ..input.clone() };
+            &held
+        } else {
+            input
         };
+        let open = self.open_panels();
         if self.game.hall.is_some() {
             self.welcome = false;
         }
-        if self.pinned.is_none() || self.pinned != self.game.hall {
+        if self.game.hall.is_none() || (self.pinned != self.game.hall && self.held != self.game.hall) {
             self.plan_shut = false;
         }
         // A figure being typed takes the keys: digits, Backspace, Enter to
@@ -1325,14 +1440,14 @@ impl Session {
                         let _ = self.game.apply(Command::PopulationCap(n));
                     } else if order {
                         // (Arrows are typed by the arrow: `Cargo::unshown`.)
-                        let kind = self.pinned.and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
+                        let kind = self.order_at().and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
                         let n = kind.and_then(|k| crate::sim::order_goods(k).get(idx as usize)).map_or(n, |c| c.unshown(n));
                         self.set_order(idx as usize, n);
                     } else {
                         self.set_trade(kind, idx, n);
                     }
                 }
-            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else if order { self.pinned.is_some() } else { self.trading }) {
+            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else if order { self.order_at().is_some() } else { self.trading }) {
                 self.typing = Some((kind, idx, digits));
             }
             keys.clear();
@@ -1413,6 +1528,7 @@ impl Session {
                 }
             }
         }
+        self.keep_pinned(&open);
 
         // Clicks on the build menu and on the speed buttons.
         let rows = self.menu_rows();
@@ -1450,41 +1566,59 @@ impl Session {
         let town_row = town.as_ref().and_then(|(_, y, _, _, card)| card.row_at(*y, input.my)).map_or(-1, |k| k as i32);
         let cap_hit = town.as_ref().filter(|_| on_people).and_then(|(x, y, _, _, card)| card.cap_at(*x, *y, input.mx, input.my));
         // A store's panel: a click on a good's line moves it on to the next setting.
+        // A card whose building is gone closes.
         if self.pinned.is_some() && self.pinned_card(fw as i32, fh as i32).is_none() {
             self.pinned = None;
         }
-        // The pinned card: the good under the mouse, and whether it is over the card.
-        let pinned = self.pinned_card(fw as i32, fh as i32);
-        // A card taller than the room under its top shows a band of it
-        // (x, y, w, h), scrolled by its bar; its parts answer the mouse only
-        // inside the band, off the bar (`cmx`, `cmy`), and are found where
-        // they are drawn, `first` pixels up.
-        if self.card_scroll.0 != self.pinned {
-            self.card_scroll = (self.pinned, 0, None);
+        if self.held.is_some() && self.held_card(fw as i32, fh as i32).is_none() {
+            self.held = None;
         }
-        let card_bar = pinned.as_ref().and_then(|(x, y, card)| card_bar(*x, *y, card.size(), fh as i32, self.card_scroll.1));
-        let band = pinned.as_ref().map(|(x, y, card)| (*x, *y, card.size().0, card_bar.map_or(card.size().1, |b| b.shown as i32)));
+        let (open_i, held_i) = (self.pinned, self.held);
+        self.card_scroll.retain(|s| Some(s.0) == open_i || Some(s.0) == held_i);
+        // The cards open: the held one and the other, each in its place
+        // (`held_card`, `pinned_card`). A card taller than the room under
+        // its top shows a band of it (x, y, w, h), scrolled by its bar. The
+        // mouse works the card it is over (`card_i`; the one whose thumb is
+        // held, while it is): its parts answer only inside the band, off the
+        // bar (`cmx`, `cmy`), and are found where they are drawn, `first`
+        // pixels up.
+        let slots: Vec<(u16, (i32, i32, card::Card))> = [self.held.zip(self.held_card(fw as i32, fh as i32)), self.pinned.zip(self.pinned_card(fw as i32, fh as i32))].into_iter().flatten().collect();
+        let bars: Vec<Option<scroll::Bar>> = slots.iter().map(|(i, (x, y, card))| card_bar(*x, *y, card.size(), fh as i32, self.scrolled(*i))).collect();
+        let bands: Vec<(i32, i32, i32, i32)> = slots.iter().zip(&bars).map(|((_, (x, y, card)), bar)| (*x, *y, card.size().0, bar.map_or(card.size().1, |b| b.shown as i32))).collect();
+        let over = |(x, y, w, h): (i32, i32, i32, i32)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my);
+        if !input.left_down {
+            self.card_grab = None;
+        }
+        // (Where they overlap, the one drawn last - on top - is under the mouse.)
+        let at = self.card_grab.and_then(|(i, _)| slots.iter().position(|s| s.0 == i)).or_else(|| bands.iter().rposition(|&b| over(b)));
+        let card_i = at.map(|k| slots[k].0);
+        let card_bar = at.and_then(|k| bars[k]);
+        let band = at.map(|k| bands[k]);
         let bar_hit = card_bar.and_then(|b| b.hit(input.mx, input.my));
-        let on_card = band.is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let on_card = band.is_some_and(over);
         let (cmx, cmy) = if on_card && bar_hit.is_none() { (input.mx, input.my) } else { (-1000, -1000) };
-        if let Some(bar) = card_bar {
-            let s = &mut self.card_scroll;
-            s.1 = bar.first;
-            match (s.2, bar_hit) {
-                (Some(grab), _) if input.left_down => s.1 = bar.dragged(input.my - grab),
-                (Some(_), _) => s.2 = None,
-                (None, Some(scroll::Hit::Thumb(grab))) if input.left_pressed => s.2 = Some(grab),
-                (None, Some(scroll::Hit::Page(down))) if input.left_pressed => s.1 = bar.paged(down),
-                _ if on_card => s.1 = (bar.first as i32 - input.wheel * CARD_WHEEL).clamp(0, bar.last() as i32) as usize,
-                _ => {}
-            }
+        if let (Some(i), Some(bar)) = (card_i, card_bar) {
+            let first = match (self.card_grab, bar_hit) {
+                (Some((_, grab)), _) => bar.dragged(input.my - grab),
+                (None, Some(scroll::Hit::Thumb(grab))) if input.left_pressed => {
+                    self.card_grab = Some((i, grab));
+                    bar.first
+                }
+                (None, Some(scroll::Hit::Page(down))) if input.left_pressed => bar.paged(down),
+                _ if on_card => (bar.first as i32 - input.wheel * CARD_WHEEL).clamp(0, bar.last() as i32) as usize,
+                _ => bar.first,
+            };
+            self.scroll_card(i, first);
         }
-        let pinned = pinned.map(|(x, y, card)| (x, y - card_bar.map_or(0, |b| b.first as i32), card));
+        let pinned = at.map(|k| {
+            let (_, (x, y, card)) = &slots[k];
+            (*x, *y - bars[k].map_or(0, |b| b.first as i32), card)
+        });
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, cmx, cmy).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, cmx, cmy));
         // A mine's or a hauler's upgrade pressed (`Command::Upgrade`).
         if input.left_pressed
-            && let Some(i) = self.pinned
+            && let Some(i) = card_i
             && pinned.as_ref().is_some_and(|(x, y, card)| card.button_at(*x, *y, cmx, cmy))
         {
             let _ = self.game.apply(Command::Upgrade(i));
@@ -1492,7 +1626,7 @@ impl Session {
         // A workplace's - and +: the most allowed to work there, down to
         // none, up to all its places (then as the town plan wants).
         if input.left_pressed
-            && let (Some(i), Some(step)) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.step_at(*x, *y, cmx, cmy)))
+            && let (Some(i), Some(step)) = (card_i, pinned.as_ref().and_then(|(x, y, card)| card.step_at(*x, *y, cmx, cmy)))
             && let Some(b) = self.game.buildings[i as usize].as_ref()
         {
             // (Ctrl or Shift held: all the way, to none or all.)
@@ -1506,10 +1640,11 @@ impl Session {
         // + (Shift ten, Ctrl a hundred, both all the way), its figure typed
         // in, its name made here or not.
         if input.left_pressed
-            && let (Some(i), Some((cargo, hit))) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.order_at(*x, *y, cmx, cmy)))
+            && let (Some(i), Some((cargo, hit))) = (card_i, pinned.as_ref().and_then(|(x, y, card)| card.order_at(*x, *y, cmx, cmy)))
             && let Some(b) = self.game.buildings[i as usize].as_ref()
             && let Some(k) = crate::sim::order_goods(b.kind()).iter().position(|&c| c == cargo)
         {
+            self.order_card = Some(i);
             let (now, off) = (b.orders[k] as u32, b.off & (1 << cargo as u64) != 0);
             match hit {
                 card::OrderHit::Less | card::OrderHit::More => {
@@ -1567,7 +1702,7 @@ impl Session {
                 // pinned (and so the town plan) and the town screen, or
                 // both closed.
                 Some(0) => {
-                    let open = self.pinned.is_some() && self.pinned == self.game.hall;
+                    let open = self.game.hall.is_some() && (self.pinned == self.game.hall || self.held == self.game.hall);
                     (self.people, self.pinned) = (!open, if open { None } else { self.game.hall });
                 }
                 Some(1) => self.people = !self.people,
@@ -1589,7 +1724,7 @@ impl Session {
         let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
         let on_wave = self.game.next_raid().is_some() && inside(wave_plaque(fw as i32));
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || on_card || self.card_scroll.2.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -1657,7 +1792,7 @@ impl Session {
                 self.moving = Some((Panel::Town, input.mx - x, input.my - y));
             } else if let Some(p) = army_panels.iter().find(|p| p.close == Some(Close::Plan) && p.contains(input.mx, input.my)).filter(|_| army_hit.is_none()) {
                 self.moving = Some((Panel::Plan, input.mx - p.x, input.my - p.y));
-            } else if let (true, Some((x, y, card)), Some((_, top, ..))) = (on_card && self.pinned == self.game.hall, pinned.as_ref(), band) {
+            } else if let (true, Some((x, y, card)), Some((_, top, ..))) = (on_card && card_i.is_some() && card_i == self.game.hall, pinned.as_ref(), band) {
                 // (Not where a click does something on the card, nor on its bar.)
                 let busy = card_hit.is_some() || star_hit || bar_hit.is_some() || card.button_at(*x, *y, cmx, cmy) || card.step_at(*x, *y, cmx, cmy).is_some() || card.order_at(*x, *y, cmx, cmy).is_some();
                 if !busy {
@@ -1666,20 +1801,20 @@ impl Session {
             }
             // A site's star clicked: starred - built first - or not; a
             // workplace's: its priority, first and always full, or not.
-            if let (true, Some(i)) = (star_hit, self.pinned) {
+            if let (true, Some(i)) = (star_hit, card_i) {
                 match self.game.buildings[i as usize].as_ref().filter(|b| b.built).map(|b| b.first) {
                     Some(first) => drop(self.game.apply(Command::Prioritise(i, !first))),
                     None => drop(self.game.apply(Command::Star(i))),
                 }
             }
             // A workshop's product clicked: switched off, or on again.
-            if let (Some(shop), Some(cargo)) = (self.pinned, card_hit)
+            if let (Some(shop), Some(cargo)) = (card_i, card_hit)
                 && let Some(b) = self.game.buildings[shop as usize].as_ref().filter(|b| card::products(b.kind()).contains(&cargo))
             {
                 let on = b.off & (1 << cargo as u64) != 0;
                 let _ = self.game.apply(Command::Product(shop, cargo, on));
             }
-            if let (Some(store), Some(cargo)) = (self.pinned, card_hit)
+            if let (Some(store), Some(cargo)) = (card_i, card_hit)
                 && let Some(policy) = self.game.buildings[store as usize].as_ref().filter(|b| b.kind().is_store()).map(|b| b.policy[cargo as usize])
             {
                 let next = [Flow::Pull, Flow::Empty, Flow::Keep, Flow::Auto][policy as usize];
@@ -2092,6 +2227,8 @@ impl Session {
             self.trader_seen = trader.0;
         }
 
+        // (The clicks taken: pinned panels closed by any of them open again.)
+        self.keep_pinned(&open);
         // The world, and over it what the land offers and the ghost of what
         // is being placed - drawn at the world's own scale.
         let mut zoomed = std::mem::replace(&mut self.zoomed, Frame::new(1, 1));
@@ -2229,15 +2366,17 @@ impl Session {
                     }
                 }
                 // A store or a house shows its card (unless it is the one pinned).
-                if let Some(card) = hovered.filter(|&i| self.pinned != Some(i)).and_then(|i| self.card(i, false)) {
+                let open = |i: Option<u16>| i.is_some() && (i == self.pinned || i == self.held);
+                if let Some(card) = hovered.filter(|&i| !open(Some(i))).and_then(|i| self.card(i, false)) {
                     hover_card = Some(card);
-                } else if self.pinned != hovered {
+                } else if !open(hovered) {
                     note = Some((self.describe(b, hovered), INK));
                     details = self.details(b, hovered);
                 }
             }
-            // The store whose goods are showing is marked.
-            if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
+            // The buildings whose cards are open are marked.
+            for i in [self.pinned, self.held].into_iter().flatten() {
+                let Some(b) = self.game.buildings[i as usize].as_ref() else { continue };
                 self.draw_ghost(&b.pose, true, target);
                 // (A tower's or ballista's card open: every one's reach, so
                 // the ground no bow covers shows - the owner, 2026-11-24.)
@@ -2314,7 +2453,7 @@ impl Session {
             // its card pinned (the one pointed at in gold, else the pinned).
             let plans = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner));
             let placing = ghost.first().filter(|(pose, _)| matches!(pose.kind, Kind::TownHall | Kind::TownPlanner)).map(|(pose, _)| (pose.x, pose.y));
-            let planning = hovered.filter(plans).or(self.pinned.filter(plans));
+            let planning = hovered.filter(plans).or(self.pinned.filter(plans)).or(self.held.filter(plans));
             if placing.is_some() || planning.is_some() {
                 self.draw_zones(target, placing, planning);
             }
@@ -2422,14 +2561,18 @@ impl Session {
 
         self.message_time = (self.message_time - dt).max(0.0);
         self.draw_hud(ui, &rows, layouts, hover, speed_hover);
-        if let (Some((x, y, card)), Some(b @ (bx, by, bw, bh))) = (&pinned, band) {
-            ui.clipped(b, |ui| self.draw_card(ui, card, *x, *y, card_hit));
-            if let Some(bar) = card_bar {
+        // The cards: each its band, the frame and bar of one too tall, its X
+        // and pin (the held one's pressed in); the one under the mouse lit.
+        for (k, (i, (x, y, card))) in slots.iter().enumerate() {
+            let (b @ (bx, by, bw, bh), bar, mine) = (bands[k], bars[k], at == Some(k));
+            let y = y - bar.map_or(0, |b| b.first as i32);
+            ui.clipped(b, |ui| self.draw_card(ui, card, *x, y, card_hit.filter(|_| mine)));
+            if let Some(bar) = bar {
                 art::library_frame(ui, bx, by, bw, bh, 3);
-                bar.draw(ui, self.card_scroll.2.is_some() || matches!(bar_hit, Some(scroll::Hit::Thumb(_))));
+                bar.draw(ui, mine && (self.card_grab.is_some() || matches!(bar_hit, Some(scroll::Hit::Thumb(_)))));
             }
-            self.close_x(ui, bx, by, bw, Close::Pinned);
-            if let Some(lines) = self.card_tip(card, *x, *y, cmx, cmy) {
+            self.close_x(ui, bx, by, bw, if Some(*i) == self.held { Close::Held } else { Close::Pinned });
+            if mine && let Some(lines) = self.card_tip_for(Some(*i), card, *x, y, cmx, cmy) {
                 draw_tip(ui, input.mx, input.my, &lines);
             }
         }
@@ -2517,13 +2660,21 @@ impl Session {
         self.links = lines;
     }
 
-    /// Sets how many of the pinned workshop's `k`th good (`order_goods`)
-    /// are ordered there.
+    /// Sets how many of the `k`th good (`order_goods`) are ordered at the
+    /// workshop whose order was last clicked (`order_card`), else at the
+    /// one whose card is pinned.
     fn set_order(&mut self, k: usize, n: u32) {
-        let kind = self.pinned.and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
-        if let (Some(i), Some(&cargo)) = (self.pinned, kind.and_then(|k2| crate::sim::order_goods(k2).get(k))) {
+        let at = self.order_at();
+        let kind = at.and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
+        if let (Some(i), Some(&cargo)) = (at, kind.and_then(|k2| crate::sim::order_goods(k2).get(k))) {
             let _ = self.game.apply(Command::MakeOrder(i, cargo, n.min(card::ORDER_MOST) as u16));
         }
+    }
+
+    /// The workshop a typed order is for: the one whose order was last
+    /// clicked, while its card is open; else the pinned card's.
+    fn order_at(&self) -> Option<u16> {
+        self.order_card.filter(|&i| Some(i) == self.pinned || Some(i) == self.held).or(self.pinned)
     }
 
     /// How far a - or + steps, `unit` the plain step: Shift ten units, Ctrl a
@@ -2859,7 +3010,7 @@ impl Session {
     }
 
     fn draw_ranges(&self, frame: &mut Frame, hovered: Option<u16>) {
-        for i in [hovered, self.pinned].into_iter().flatten() {
+        for i in [hovered, self.pinned, self.held].into_iter().flatten() {
             let Some(b) = self.game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
             let reach = match b.kind() {
                 Kind::Farm => Some(self.game.farm_land(b.pose.x, b.pose.y, Some(i)).1 as f32),
@@ -3664,7 +3815,7 @@ impl Session {
         }
         let open = match self.tool {
             Tool::Rally(g) => Some(g),
-            _ => self.pinned,
+            _ => self.pinned.or(self.held),
         };
         if let Some(at) = open.and_then(|g| self.game.buildings.get(g as usize)?.as_ref()?.rally) {
             flag(frame, at, false, BLUE);
@@ -4323,7 +4474,7 @@ impl Session {
         // statistics, the war panel, help - lit when open or pointed at.
         if g.hall.is_some() {
             for (k, (x, y, w, h)) in side_buttons(fh).into_iter().enumerate() {
-                let open = [self.pinned.is_some() && self.pinned == g.hall, self.people, self.stats, self.war, self.help][k];
+                let open = [g.hall.is_some() && (self.pinned == g.hall || self.held == g.hall), self.people, self.stats, self.war, self.help][k];
                 let lit = (x..x + w).contains(&self.mouse.0) && (y..y + h).contains(&self.mouse.1);
                 if open {
                     art::chosen_box(frame, x, y, w, h);
@@ -4857,6 +5008,54 @@ mod tests {
         assert!(!s.game.pop_locked, "opened again");
     }
 
+    /// A building's card pinned is held (the owner, 2026-11-24): pinned by
+    /// the pin beside its X, the hall's card stays; a store clicked opens
+    /// its card beside it, the two apart; a good clicked on the held card
+    /// still sets its flow there; Esc closes the other card, never the held
+    /// one; the held one's X closes it.
+    #[test]
+    fn a_held_card_stays_and_the_next_opens_beside_it() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let yard = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 380.0, y: 300.0, dx: -1.0, dy: 0.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (fw, fh) = (640, 360);
+        let (mut world, mut ui) = (Frame::new(fw, fh), Frame::layer(fw, fh, crate::config::UI_DETAIL));
+        let mut at = |s: &mut Session, mx: i32, my: i32, press: bool, keys: Vec<Key>| s.frame(&Input { mx, my, left_pressed: press, left_down: press, keys, ..Default::default() }, 0.0, &mut world, &mut ui);
+        let mid = |(x, y, w, h): (i32, i32, i32, i32)| (x + w / 2, y + h / 2);
+        s.pinned = Some(hall);
+        at(&mut s, 5, 300, false, vec![]);
+        let (px, py) = mid(*s.pin_spots().last().expect("the hall card's pin"));
+        at(&mut s, px, py, true, vec![]);
+        assert_eq!((s.held, s.pinned), (Some(hall), None), "pinned: held");
+        // A store clicked: its card opens beside the held one.
+        s.pinned = Some(yard);
+        at(&mut s, 5, 300, false, vec![]);
+        let (hx, hy, held) = s.held_card(fw as i32, fh as i32).expect("the held card");
+        let (ox, _, other) = s.pinned_card(fw as i32, fh as i32).expect("the yard's card");
+        assert!(ox + other.size().0 <= hx, "the yard's card beside the held one, not over it: {ox} + {} > {hx}", other.size().0);
+        // A good on the held card clicked: its flow set at the hall.
+        let (hw, hh) = held.size();
+        let (mx, my) = (hx..hx + hw).flat_map(|mx| (hy..hy + hh.min(fh as i32 - hy - 4)).map(move |my| (mx, my))).find(|&(mx, my)| held.cell_at(hx, hy, mx, my).is_some()).expect("a good on the held card");
+        let cargo = held.cell_at(hx, hy, mx, my).unwrap().cargo;
+        let policy = |s: &Session| s.game.buildings[hall as usize].as_ref().unwrap().policy[cargo as usize];
+        let before = policy(&s);
+        at(&mut s, mx, my, true, vec![]);
+        assert_ne!(policy(&s), before, "a click on the held card works it");
+        assert_eq!((s.held, s.pinned), (Some(hall), Some(yard)), "both still open");
+        // Esc closes the other card; the held one stays.
+        at(&mut s, 5, 300, false, vec![Key::Cancel]);
+        assert_eq!((s.held, s.pinned), (Some(hall), None), "Esc: the other card closed, the held one not");
+        at(&mut s, 5, 300, false, vec![Key::Cancel]);
+        assert_eq!(s.held, Some(hall), "nor on Esc again");
+        // Its X closes it.
+        let (cx, cy) = mid(close_spot(hx, hy, hw));
+        at(&mut s, cx, cy, true, vec![]);
+        assert_eq!(s.held, None, "its X closes it");
+    }
+
     /// A pinned card's goods and picture rows say in a hover tip what the
     /// card leaves unsaid: the town hall's goods, each by its name.
     #[test]
@@ -4903,7 +5102,7 @@ mod tests {
         for _ in 0..h {
             at(&mut s, x + w / 2, y + 40, -1, false, false);
         }
-        assert_eq!(s.card_scroll.1, last, "the wheel scrolls it to the end");
+        assert_eq!(s.scrolled(hall), last, "the wheel scrolls it to the end");
         assert_eq!(s.cam.zoom, zoom, "and does not zoom");
         // A good drawn in the band now that was below the room before.
         let room = fh as i32 - 2 - y;
@@ -4920,7 +5119,7 @@ mod tests {
         at(&mut s, tx + 2, ty + 2, 0, true, true);
         at(&mut s, tx + 2, ty - 200, 0, false, true);
         at(&mut s, tx + 2, ty - 200, 0, false, false);
-        assert_eq!(s.card_scroll.1, 0, "the thumb dragged to the top");
+        assert_eq!(s.scrolled(hall), 0, "the thumb dragged to the top");
     }
 
     /// No build menu tab under the minimap or the left-hand buttons, from a
