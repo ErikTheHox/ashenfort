@@ -3472,6 +3472,10 @@ and keep it compatible with current version !
 2026-11-24 22:24 UTC
 or runnable!
 
+2026-11-24 22:42 UTC
+try to build a game that can carry the old game , pull the latest from git to do this
+(Done in PR #465 and the build before this prompt was read: the two saves carried over into the format kept since, the latest main built, and the town of 662 loading in it from the save slot. Nothing new on main since.)
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4092,3 +4096,4 @@ even during the night it might get stuck at like 80% because that is where the w
 2026-11-24 22:20 UTC  PR #462: The count: what is made is counted until its user has it, and nothing is lost on the way
 2026-11-24 22:26 UTC  PR #464: Soldiers far from their company find their way by the hall; raiders out of arrows stand or wait at home - the owner's ticks 9 ms of a frame to 1
 2026-11-24 22:37 UTC  PR #465: Carrying an old save over: tools/carry-old-saves.patch makes the last bincode build write the format kept since
+2026-11-24 22:43 UTC  PR #467: Chat history: the old game carried over
