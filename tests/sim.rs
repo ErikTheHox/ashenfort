@@ -2396,6 +2396,61 @@ fn arms_at_a_smith_go_to_the_armory_first() {
     assert!(!game.buildings[site as usize].as_ref().unwrap().built, "before the house site was finished");
 }
 
+/// A weaponsmith's full shelf - swords made and waiting, the smith stopped
+/// for want of room - is cleared by the hauler's own haulers within a day,
+/// every sword carried to the armory (the owner, 2026-11-24: "make sure that
+/// haulers remove produced weapons from the weaponsmiths").
+#[test]
+fn haulers_clear_a_weaponsmiths_full_shelf() {
+    let mut game = bare_game(35);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let armory = game.place_built(pose(Kind::Armory, 100.0, 320.0, 0.0, 1.0)).unwrap();
+    let hauler = game.place_built(pose(Kind::Logistics, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 400.0, 300.0, 0.0, 1.0)).unwrap();
+    // Only as many as the hauler's places (the hall's settlers sent off, no
+    // newcomers), housed - the homeless take no hauler's place: haulers first
+    // in the work order, so nobody else is free to carry - the jobless would
+    // fetch arms too. They are hired before the shelf fills.
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 100.0, 0.0, 1.0)).unwrap();
+    }
+    game.npcs.clear();
+    game.settlers_due = -1_000.0;
+    game.add_settlers(LOGISTICS_STAFF as u32);
+    game.set_stock(Cargo::Food, 1_000);
+    game.put(hauler, Cargo::Carts, 3);
+    // (Hiring is the villagers' own doing.)
+    game.autonomy = true;
+    let hired = |game: &Game| game.npcs.iter().filter(|n| n.job == hauler).count();
+    for _ in 0..2 * DAY_TICKS {
+        if hired(&game) == LOGISTICS_STAFF as usize {
+            break;
+        }
+        game.tick();
+    }
+    assert_eq!(hired(&game), LOGISTICS_STAFF as usize, "all of them hired as haulers");
+    let full = {
+        let b = game.buildings[smith as usize].as_mut().unwrap();
+        b.making = Cargo::Swords;
+        b.stored = b.yard_room();
+        b.stored
+    };
+    let shelf = |game: &Game| game.buildings[smith as usize].as_ref().unwrap().stored;
+    let armed = |game: &Game| game.buildings[armory as usize].as_ref().unwrap().goods[Cargo::Swords as usize];
+    // Who carried swords off the shelf: the hauler's own haulers among them.
+    let mut by_haulers = false;
+    let mut ticks = 0;
+    while (armed(&game) < full as u32 || shelf(&game) > 0) && ticks < DAY_TICKS {
+        game.tick();
+        ticks += 1;
+        by_haulers |= game.npcs.iter().any(|n| n.job == hauler && n.cargo == Cargo::Swords && n.carry > 0);
+    }
+    assert_eq!(shelf(&game), 0, "the shelf of {full} cleared within a day ({ticks} ticks)");
+    assert_eq!(armed(&game), full as u32, "every sword in the armory");
+    assert!(by_haulers, "the hauler's haulers carried swords");
+}
+
 /// A company drawn out in a line with the right button (`Command::Form`)
 /// marches there, stands as many across as the line was long, and faces the
 /// way it was drawn - not the way it came.
