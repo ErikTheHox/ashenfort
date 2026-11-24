@@ -418,6 +418,15 @@ impl Game {
         // (Not the guards up on the towers.)
         let towers = self.towers.clone();
         let hall = self.hall;
+        // With crows about, a shelter under a manned tower's bows is run to
+        // before a nearer one, if it is within COVER_RUN: the crows after
+        // them fly into the tower's arrows (the owner, 2026-11-24).
+        let cover: Vec<(f32, f32)> = if self.skeletons.iter().any(|s| s.kind.flies()) {
+            let manned = |t: u16| self.manned_by_soldiers(t) || npcs.iter().any(|n| hall == Some(n.job) && n.state == State::Loiter && n.at == t);
+            towers.iter().filter_map(|&t| self.buildings[t as usize].as_ref().filter(|b| b.kind() == Kind::Tower && manned(t)).map(|b| (b.pose.x, b.pose.y))).collect()
+        } else {
+            Vec::new()
+        };
         for n in npcs.iter_mut().filter(|n| n.visible() && !matches!(n.state, State::Flee | State::Shoot | State::Gone | State::Arrive | State::Leave)) {
             if hall == Some(n.job) && n.state == State::Loiter && towers.contains(&n.at) {
                 continue;
@@ -429,15 +438,17 @@ impl Game {
             if !self.dead_near(n.x, n.y, self.fear_of(n)) {
                 continue;
             }
-            let mut shelters: Vec<(f32, u16)> = (0..self.buildings.len())
+            let mut shelters: Vec<(bool, f32, u16)> = (0..self.buildings.len())
                 .filter_map(|i| {
                     let b = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0 && b.kind().is_hub())?;
                     let (dx, dy) = (b.door.0 as f32, b.door.1 as f32);
-                    (!self.dead_near(dx, dy, FEAR_RADIUS / 2.0)).then_some(((dx - n.x).powi(2) + (dy - n.y).powi(2), i as u16))
+                    let d = (dx - n.x).powi(2) + (dy - n.y).powi(2);
+                    let open = d > COVER_RUN * COVER_RUN || !cover.iter().any(|t| (t.0 - dx).hypot(t.1 - dy) < BOW_RANGE * TOWER_REACH);
+                    (!self.dead_near(dx, dy, FEAR_RADIUS / 2.0)).then_some((open, d, i as u16))
                 })
                 .collect();
-            shelters.sort_by(|a, b| a.0.total_cmp(&b.0));
-            for &(_, hub) in shelters.iter().take(3) {
+            shelters.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+            for &(_, _, hub) in shelters.iter().take(3) {
                 let door = self.buildings[hub as usize].as_ref().map(|b| b.door_px()).unwrap_or((n.x, n.y));
                 let Some(field) = self.fields.get(hub as usize).and_then(|f| f.as_ref()) else { continue };
                 let mut path = Vec::new();
