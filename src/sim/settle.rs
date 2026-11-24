@@ -1095,7 +1095,8 @@ impl Game {
             let house = Pose { mirror: false, span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
             // (A farm's own house: wherever the farm may stand, whatever
             // weight the planner gives homes.)
-            if self.planner_at(house.x, house.y).is_some() && self.clear_ground(&house) {
+            // (Nor on the lane before the barn's door, or any other: 2026-11-24.)
+            if self.planner_at(house.x, house.y).is_some() && self.clear_ground(&house) && !self.blocks_a_door(&house) {
                 let _ = self.place(house);
                 break;
             }

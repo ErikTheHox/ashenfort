@@ -79,3 +79,46 @@ fn the_dead_find_their_way_round_a_pond() {
     let at = game.skeletons.first().map(|d| (d.x, d.y));
     assert!(burnt, "two days on the house 60 px beyond the pond stands untouched; the skeleton at {at:?}");
 }
+
+/// No building's own yard - its barrels, racks, benches - stands on the cell
+/// its door opens onto: at every heading the cell is open to walking.
+/// (Fixed 2026-11-24, `Pose::stamp`: an alehouse's barrels and a forager's
+/// racks shut their own doors at some headings.)
+#[test]
+fn no_building_shuts_its_own_door() {
+    use final_defense::sim::building::NONE;
+    // (Not a hauler's: its door is in its own cart yard.)
+    let kinds = [
+        Kind::Alehouse, Kind::Forager, Kind::Tavern, Kind::Bakery, Kind::Smithy, Kind::Brewery, Kind::Mill, Kind::Hunter, Kind::Woodcutter, Kind::Warehouse, Kind::Carpenter, Kind::Weaver, Kind::Tannery, Kind::Potter, Kind::TileKiln,
+        Kind::Leatherworker, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Stable, Kind::House, Kind::TownHouse, Kind::Archery, Kind::Swordsmen, Kind::Armory, Kind::HayCutter, Kind::CharcoalBurner, Kind::FireBrigade, Kind::Market,
+    ];
+    // Sixteen headings, and a few off the grid's lines.
+    let headings: Vec<(f32, f32)> = (0..16).map(|k| (k as f32 / 16.0 * std::f32::consts::TAU).sin_cos()).chain([(0.3f32, 0.954), (-0.6, 0.8), (0.96, 0.28)]).collect();
+    let mut shut = Vec::new();
+    for kind in kinds {
+        for &(dy, dx) in &headings {
+            // (Each of its layouts, at four places against the grid of cells.)
+            for span in 0..kind.layouts().max(1) {
+                for (x, y) in [(300.5, 300.5), (301.5, 302.5), (303.5, 301.5), (302.5, 303.5)] {
+                    let mut game = bare_game(World::blank(512), 1);
+                    game.locks_off = true;
+                    game.place_built(pose(Kind::TownHall, 120.0, 120.0, 0.0, 1.0)).unwrap();
+                    let Ok(i) = game.place_built(Pose { span, ..pose(kind, x, y, dx, dy) }) else { continue };
+                    assert!(i != NONE);
+                    let door = game.buildings[i as usize].as_ref().unwrap().door;
+                    // (The grid made whole from the map as it stands: the
+                    // running game's is patched a little later.)
+                    let nav = final_defense::sim::nav::Nav::new(&game.world);
+                    let cell = (door.0 as i32 / CELL as i32, door.1 as i32 / CELL as i32);
+                    // (And a way from it out into the open, far from the building.)
+                    let mut way = Vec::new();
+                    let out = nav.search(cell, (30, 100), 20_000, &mut way) == final_defense::sim::nav::Search::Found;
+                    if nav.cost_at(cell.0, cell.1) == 0 || !out {
+                        shut.push(format!("{kind:?} layout {span} at ({x},{y}) facing ({dx:.2},{dy:.2})"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(shut.is_empty(), "{} doors shut by the building's own yard: {:?}", shut.len(), &shut[..shut.len().min(12)]);
+}
