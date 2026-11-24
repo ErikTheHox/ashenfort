@@ -767,14 +767,15 @@ of their own only inside a **build area**: a circle round the town hall, and one
 planner (a building in the TOWN menu, 20 wood, only the player builds one). What you mark
 yourself goes anywhere, as before.
 
-- **How wide**: the BUILD AREA slider, 0 to 100% of 1,600 px - as far as the villagers went
-  before for an iron mine. 100% to begin with. At 0% that planner has no area: with the hall at
+- **How wide**: the BUILD AREA slider, 0 to 100% of 1,000 px (1,600 until 2026-11-24, the
+  owner's). 100% to begin with. At 0% that planner has no area: with the hall at
   0% and no town planner the villagers build nothing at all.
 - **Where the sliders are**: a town planner's on the panel that opens with its card; the town
   hall's on the town plan, which has two sides since then - WORK (the shares and the roads) and
   BUILD AREA.
-- **The ring**: while a planner's card is pinned (the hall's too) every build area is ringed on
-  the map, the pinned one in gold; while a town planner is being placed, its ring at full size.
+- **The ring**: while a planner (the hall too) is pointed at or its card is pinned, every build
+  area is ringed on the map, that one in gold; while a town hall or a town planner is being
+  placed, its ring at full size.
 - **Where areas overlap**, a spot is the nearest planner's.
 - **Zones**: under the size, four sliders say how much of each kind of building goes in that
   area - HOMES (houses, fire pits, wells, markets, inns, fire brigades), FARMLAND (farms,

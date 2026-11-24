@@ -3461,6 +3461,12 @@ Answers: mines - "All three (Recommended)"; output - "Also a bigger yard"; horse
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
 
+== Session f561b452 (2026-11-24) ==
+2026-11-24 06:40 UTC
+In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
+
+Answers: when the ring shows - "Placing a new hall (Recommended)", "Hovering the hall", "Clicked hall: no ring today".
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -3825,4 +3831,5 @@ Lets look into the stone pathing, simulate a few games and expect stones, to be 
 2026-11-23 23:46 UTC  PR #404: Icon cards phase 6: the town plan's groups and zones as icons with tips
 2026-11-24 06:00 UTC  PR #405: Pinned cards taller than the screen scroll: a band in its frame, the scrollbar in its margin; the wheel over it scrolls, the thumb drags, the groove pages
 2026-11-24 07:02 UTC  PR #406: Stone roads by midsummer: pavers before errands, unlaid stone refunded, roads laid whole, stone mine at 60 people
+2026-11-24 07:12 UTC  PR #408: Build area 1,000 px; its ring while a hall is placed, pointed at or pinned; a click on the crowded hall is the hall's
 2026-11-24 07:18 UTC  PR #410: More hands: logistics centers 6 haulers (12 upgraded, room for 12 horse carts), mines 4 miners (8 upgraded) digging a third more into a yard of four slots; late-fed horses count as spare at once, no horse cart out without one

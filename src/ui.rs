@@ -1973,9 +1973,12 @@ impl Session {
                 let hit = self.game.building_at(wx, wy);
                 // A villager under the click: lines to their home and work,
                 // and their note - what they do and why (`Game::explain`);
-                // else a house or a workplace: lines to its grown-ups.
+                // else a house or a workplace: lines to its grown-ups. A click
+                // on the town hall is the hall's, though its people crowd
+                // round it (the owner, 2026-11-24: its card, and its ring).
                 let grab = 6.0 * self.view().max(1.0);
-                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| near(n) < grab).map(|n| n.id);
+                let on_hall = hit.is_some() && hit == self.game.hall;
+                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && near(n) < grab).map(|n| n.id);
                 self.watched = villager;
                 let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
                 self.linked = match (villager, place) {
@@ -2275,10 +2278,12 @@ impl Session {
                     }
                 }
             }
-            // The build areas (`Game::planner_at`), while a town planner is
-            // being placed or a planner's card - the hall's too - is pinned.
-            let placing = ghost.first().filter(|(pose, _)| pose.kind == Kind::TownPlanner).map(|(pose, _)| (pose.x, pose.y));
-            let planning = self.pinned.filter(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner)));
+            // The build areas (`Game::planner_at`), while a planner - the
+            // hall or a town planner - is being placed, pointed at, or has
+            // its card pinned (the one pointed at in gold, else the pinned).
+            let plans = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner));
+            let placing = ghost.first().filter(|(pose, _)| matches!(pose.kind, Kind::TownHall | Kind::TownPlanner)).map(|(pose, _)| (pose.x, pose.y));
+            let planning = hovered.filter(plans).or(self.pinned.filter(plans));
             if placing.is_some() || planning.is_some() {
                 self.draw_zones(target, placing, planning);
             }
@@ -2907,7 +2912,7 @@ impl Session {
         self.draw_ring(frame, own, reach, art::pal::TRIM_LIGHT);
     }
 
-    /// Every planner's build area as a ring: the one whose card is pinned
+    /// Every planner's build area as a ring: the one pointed at or pinned
     /// (`planning`) and the one being placed (`placing`, at full size) in
     /// gold, the others paler - the hall's whether built or not, a town
     /// planner's once it stands.
@@ -4553,6 +4558,31 @@ mod tests {
         assert!(tips(&s).iter().any(|t| t.starts_with("FOOD - ")), "food by its icon");
         s.plan_zones = true;
         assert!(tips(&s).iter().any(|t| t.starts_with("HOMES - ")), "homes by the build menu's tab");
+    }
+
+    /// A click on the town hall pins its card though its settlers crowd
+    /// round it (the nearest of them took the click before), and its build
+    /// area is ringed in gold while it is pinned (the owner, 2026-11-24).
+    #[test]
+    fn a_click_on_the_crowded_hall_pins_it_and_rings_its_area() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.add_settlers(20);
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 8 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mouse = |at: (i32, i32), press: bool| Input { mx: at.0, my: at.1, world_mouse: Some(at), left_pressed: press, left_down: press, ..Default::default() };
+        let on_hall = s.cam.to_frame(w, h, 256.0, 256.0);
+        s.frame(&mouse(on_hall, true), 0.0, &mut world, &mut ui);
+        s.frame(&mouse(on_hall, false), 0.0, &mut world, &mut ui);
+        assert_eq!(s.pinned, Some(hall), "the hall's card pinned, not a settler picked");
+        s.frame(&mouse((w as i32 / 2, h as i32 - 20), false), 0.0, &mut world, &mut ui);
+        let (rx, ry) = s.cam.to_frame(w, h, 256.0 + PLAN_REACH, 256.0);
+        let px = world.px[ry as usize * w + rx as usize];
+        let gold = art::pal::TRIM_LIGHT;
+        assert!((0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "its ring in gold at {PLAN_REACH} px: {px:?}");
     }
 
     /// The statistics are a line a good: its tip names it, with what is in
