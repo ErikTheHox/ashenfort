@@ -98,6 +98,12 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   docs. A new good: `Cargo` (append at the end), `GOODS`, every `[_; GOODS]` table in
   `config.rs`, `Game` stock field and `stock`/`stock_mut`, a place in the top bar (`ui::TOP_*`),
   `render/art.rs` `GOODS` (and an icon PNG, see the PixelLab skill).
+- **The count** (`Game::count`, gameplay.md "The count", the owner's corner stone): what is
+  made is counted - in the stores, where it was made, in hands and carts - until its user has
+  it, and nothing leaves the count any other way. So: take a load in hand only with
+  `Npc::take_up` / `take_load` (never assign `cargo` and `carry`); set goods down with
+  `put_whole` or `put_over`, never drop what does not fit; show the player `count`, not
+  `stock`. `tests/audit.rs` prints what VANISHED in a whole game.
 - The sim is deterministic: no `sin`/`cos`/`atan2` in sim geometry that must match across
   machines; use `Game::unit` and plain arithmetic.
 - Saves exist (`src/save.rs`), but kinds and goods can still change freely: a save from a build

@@ -64,6 +64,11 @@ fn audit() {
     let mut was: HashMap<u32, (u8, bool, State, f32, f32, u32, u16, u16)> = HashMap::new();
     let mut starved = 0;
     let mut mapped = false;
+    let mut world = [[0i64; 4]; GOODS];
+    let mut used_before = [0i64; GOODS];
+    let mut vanished = [0i64; GOODS];
+    let mut carried: HashMap<u32, (Cargo, u8, State)> = HashMap::new();
+    let mut users: HashMap<usize, [u32; GOODS]> = HashMap::new();
     // (id) -> (pos, tick since when it has stood there, state)
     let mut stood: HashMap<u32, ((f32, f32), u64)> = HashMap::new();
     let mut sk_stood: HashMap<u32, ((f32, f32), u64)> = HashMap::new();
@@ -83,6 +88,68 @@ fn audit() {
         let today = game.clock.day();
         let w = &game.world;
         let n = w.size as i32;
+        // --- every tick: what there is of each good, wherever it lies ------
+        // In the stores, waiting where it was made, in someone's hands or
+        // cart: a good that leaves all three without being counted as used
+        // (`Game::tally`) has vanished.
+        {
+            // (As `Game::count` has it, counted here by hand - and what is
+            // in use beside it: carts out, arms drawn, `Game::in_use`.)
+            let mut now = [[0i64; 4]; GOODS];
+            for c in Cargo::ALL {
+                now[c as usize][0] = game.stock(c) as i64;
+                now[c as usize][3] = game.in_use(c) as i64;
+            }
+            for b in game.buildings.iter().flatten() {
+                for (c, n) in game.held(b) {
+                    now[c as usize][1] += n as i64;
+                }
+                now[Cargo::Wood as usize][1] += b.felled as i64;
+            }
+            for p in game.npcs.iter().filter(|p| p.carry > 0 && !p.guest && !p.home_load) {
+                now[p.cargo as usize][2] += p.carry as i64;
+            }
+            // What each user was handed this tick: a site its wood, a house
+            // its food and fuel, a workshop what it works on, a market its stock.
+            let mut handed = [0i64; GOODS];
+            for (i, b) in game.buildings.iter().enumerate() {
+                let Some(b) = b.as_ref().filter(|b| !(b.kind().is_store() && (b.built || game.hall == Some(i as u16)))) else {
+                    users.remove(&i);
+                    continue;
+                };
+                let from = if b.built { game.batch(i as u16).map(|(r, _)| r.0) } else { None };
+                let mut has = b.goods;
+                if let Some(c) = from {
+                    has[c as usize] += b.input as u32;
+                }
+                if let Some(had) = users.get(&i) {
+                    for k in 0..GOODS {
+                        handed[k] += (has[k] as i64 - had[k] as i64).max(0);
+                    }
+                }
+                users.insert(i, has);
+            }
+            for c in Cargo::ALL {
+                let k = c as usize;
+                let (was_all, is_all) = (world[k].iter().sum::<i64>(), now[k].iter().sum::<i64>());
+                let used = game.flow[k][1] as i64;
+                // (The day's count starts again at midnight.)
+                let spent = if used >= used_before[k] { used - used_before[k] } else { used };
+                let gone = was_all - is_all - spent - handed[k];
+                if gone > 0 && tick > 1 {
+                    vanished[k] += gone;
+                    log.hit(&format!("vanished: {c:?}"), today, || {
+                        let who: Vec<String> = game.npcs.iter().filter_map(|p| carried.get(&p.id).filter(|w| w.0 == c && (p.cargo != c || p.carry < w.1)).map(|w| format!("npc {} had {} now {} {:?}, {:?} -> {:?} at {:?} job {:?} cart {}", p.id, w.1, p.carry, p.cargo, w.2, p.state, game.buildings.get(p.at as usize).and_then(|b| b.as_ref()).map(|b| b.kind()), game.buildings.get(p.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind()), p.cart))).collect();
+                        let lost: Vec<u32> = carried.iter().filter(|(id, w)| w.0 == c && !game.npcs.iter().any(|p| p.id == **id)).map(|(id, _)| *id).collect();
+                        format!("{gone} gone: stores {} -> {}, where made {} -> {}, carried {} -> {}, in use {} -> {}, used {spent}, handed to users {}; {who:?}; carriers gone {lost:?}", world[k][0], now[k][0], world[k][1], now[k][1], world[k][2], now[k][2], world[k][3], now[k][3], handed[k])
+                    });
+                }
+                used_before[k] = used;
+            }
+            world = now;
+            carried.clear();
+            carried.extend(game.npcs.iter().filter(|p| p.carry > 0 && !p.guest && !p.home_load).map(|p| (p.id, (p.cargo, p.carry, p.state))));
+        }
         // --- every tick: who starved, jumps, positions --------------------
         if game.starved > starved {
             starved = game.starved;
@@ -397,6 +464,7 @@ fn audit() {
         }
     }
     eprintln!("KINDS (count, built, workers): {kinds:?}");
+    eprintln!("VANISHED (units of each good gone from stores, makers and hands without being used): {:?}", Cargo::ALL.iter().filter(|&&c| vanished[c as usize] > 0).map(|&c| (c, vanished[c as usize])).collect::<Vec<_>>());
     eprintln!("WHY: {whys:?}");
     eprintln!("FINDINGS seed {seed} layout {layout:?} raids {raids} days {days}:");
     for (k, (count, first, d)) in &log.seen {

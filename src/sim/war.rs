@@ -2601,6 +2601,28 @@ impl Game {
         (self.soldiers.len(), self.soldiers.iter().filter(|s| s.arm.bow()).count())
     }
 
+    /// What of a good its users hold, beside the count (`Game::count`),
+    /// for the player's eye - where the bows went: carts out with the
+    /// haulers; a bow, a sword, a shield, armour with each soldier who has
+    /// drawn theirs, and a bow with each villager who keeps one.
+    pub fn in_use(&self, c: Cargo) -> u32 {
+        let soldiers = |held: &dyn Fn(&Soldier) -> u32| self.soldiers.iter().map(held).sum::<u32>();
+        match c {
+            Cargo::Carts => self.carts_out[0],
+            Cargo::HorseCarts => self.carts_out[1],
+            Cargo::LeatherArmour => soldiers(&|s| (s.armour == 1) as u32),
+            Cargo::Mail => soldiers(&|s| (s.armour == 2) as u32),
+            Cargo::Bows | Cargo::Swords | Cargo::Shields => {
+                let issued = soldiers(&|s| {
+                    let kit: u32 = kit(s.arm).iter().filter(|&&(k, _)| k == c && (c != Cargo::Swords || s.arm != Arm::Raider || s.sword)).map(|&(_, n)| n).sum();
+                    kit.saturating_sub(s.kit_due.iter().filter(|&&k| k == c).count() as u32)
+                });
+                issued + if c == Cargo::Bows { self.npcs.iter().filter(|n| n.bow).count() as u32 } else { 0 }
+            }
+            _ => 0,
+        }
+    }
+
     /// Every arrow the town has, for the top bar (the owner, 2026-11-23:
     /// how close to death the town is): in the stores - towers, arrow
     /// supplies, garrisons and camps among them - and in the bowmen's
@@ -2611,13 +2633,15 @@ impl Game {
         let at_posts: u32 = self.buildings.iter().flatten().filter(|b| b.built).filter(posts).map(|b| Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum::<u32>() * ARROW_SHEAF;
         let bows = self.soldiers.iter().filter(|s| s.arm.bow());
         ArrowCount {
-            stored_iron: self.stock(Cargo::Arrows) * ARROW_SHEAF,
-            stored_wood: self.stock(Cargo::WoodArrows) * ARROW_SHEAF,
+            // (By the count: a sheaf on the fletcher's shelf or in a
+            // hauler's hands is the town's too.)
+            stored_iron: self.count(Cargo::Arrows) * ARROW_SHEAF,
+            stored_wood: self.count(Cargo::WoodArrows) * ARROW_SHEAF,
             at_posts,
             quivers: bows.clone().map(|s| s.arrows as u32).sum(),
             quivers_iron: bows.clone().map(|s| s.iron_arrows as u32).sum(),
             bowmen: bows.count() as u32,
-            bolts: self.stock(Cargo::Bolts),
+            bolts: self.count(Cargo::Bolts),
             bolts_at_ballistas: self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).map(|b| b.goods[Cargo::Bolts as usize]).sum(),
             ballistas: self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32,
         }

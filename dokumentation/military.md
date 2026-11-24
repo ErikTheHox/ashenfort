@@ -208,7 +208,7 @@ other castle-building games; the rules are our own.
       enough for it). While another company's camp stands, the haulers carry what the old one
       holds to that camp's kitchen tent, wood pile or pen first (to the stores if none wants it)
       and take the old pieces down once empty; after the 6 days it all goes to the stores, and
-      what no store has room for is lost two days on.
+      what it still holds when it has rotted is set down in the stores, over their room if need be (since 2026-11-24, gameplay.md "The count": before, what no store had room for was lost two days on).
     - **A camp that stays grows**, only for the look (nobody is stopped by it): on its third day
       a fence of stakes round it, with a gap toward the company's post; on its fifth a little
       watchtower of four posts and a platform at each watch post, where the watch stands at

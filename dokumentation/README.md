@@ -17,7 +17,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | File | What it covers |
 |---|---|
 | [running.md](running.md) | Building, running, controls, headless scenarios, tests |
-| [gameplay.md](gameplay.md) | The rules of the world: land, seasons, people, buildings |
+| [gameplay.md](gameplay.md) | The rules of the world: land, seasons, people, buildings - and, near its top, **the count**: what is made is counted until its user has it, and nothing is lost on the way |
 | [architecture.md](architecture.md) | How the code works |
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
