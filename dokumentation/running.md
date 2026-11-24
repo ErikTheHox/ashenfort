@@ -276,7 +276,7 @@ Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=
 
 ## Tests
 
-`cargo test` runs 288 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 294 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -567,7 +567,8 @@ size with easy raids, each plank and both buttons are found where they are drawn
 275. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
 276. Archery and swordsmen are locked until a war stable stands, built or marked (`archery_and_swordsmen_wait_for_a_war_stable`).
 277. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
-278. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
+278. A war stable called to arms at ten in the morning has horses led over and its first raiders enlisted within four hours, the same day (`a_war_stable_called_to_arms_has_its_horses_the_same_day`).
+279. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
