@@ -3463,6 +3463,13 @@ Lets increase the amount of worker in the "Logistic center" from 4 workers to 6.
 
 Answers: mines - "All three (Recommended)"; output - "Also a bigger yard"; horse carts - "Raise to 12 (Recommended)".
 
+2026-11-24 08:20 UTC
+Test each building, try to make sure it behave as it should
+
+Answers: approach - "Audit, then fix (Recommended)"; scope - "Workplaces first (Recommended)"; keep it - "Yes, as a test (Recommended)".
+
+Answers (fixes): "Horse farm FULL sign (Recommended)", "Haulers help stalled mines (Recommended)", "Building beyond the automated planner area can be done for "Testin" but never for real run. in testing yes ofcourse, like the test can build human only buildings"; starvation - "Investigate after the fixes (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -3907,3 +3914,4 @@ Answer (to: no new tower - 1 villagers run to shelter under a tower, 2 show ever
 2026-11-24 10:21 UTC  PR #425: Audit, the smaller things: carts, supplies, stranded goods, the map's edge, leatherworkers
 2026-11-24 11:01 UTC  PR #426: Crows: villagers shelter under manned towers; every tower's reach shown
 2026-11-24 11:30 UTC  PR #428: Hunger beside food: late supper, the stalls asked, guests who stay
+2026-11-24 13:43 UTC  PR #429: Workplace audit: --scenario audit and every workplace on its own (tests/workplaces.rs); a horse farm never full, why() full only when full, a full mine fetched from

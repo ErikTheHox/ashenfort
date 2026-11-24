@@ -1990,7 +1990,11 @@ no workers, workers with nothing to do, the fields growing, short of an input, f
 waiting for wood or stone, or for builders. The cards show the two the rest of the card does not
 say (workers with nothing to do; a site holding its material and nobody building it); the save
 inspector (`headless::inspect`) lists them all; the tests assert them
-(`dokumentation/testing-plan.md`).
+(`dokumentation/testing-plan.md`). Full means its yard is full (`Building::yard_room`); a
+workplace with no places wanted and a few units left is not needed (2026-11-24); a horse farm not
+breeding is not needed, or short of hay with its pair unfed (its `stored` counts toward the next
+foal, so `Building::made` is nothing there). `--scenario audit` (`dokumentation/workplace-audit.md`)
+asks every workplace each working hour for a year and sums the answers by kind.
 
 **The status overlay** (`ui::status`, R held): `trouble` gives each building's worst trouble;
 `draw_troubles` draws the signs and returns the one pointed at (a click pins its card);
