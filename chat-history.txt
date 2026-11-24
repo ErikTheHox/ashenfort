@@ -3914,3 +3914,4 @@ Answer (to: no new tower - 1 villagers run to shelter under a tower, 2 show ever
 2026-11-24 10:21 UTC  PR #425: Audit, the smaller things: carts, supplies, stranded goods, the map's edge, leatherworkers
 2026-11-24 11:01 UTC  PR #426: Crows: villagers shelter under manned towers; every tower's reach shown
 2026-11-24 11:30 UTC  PR #428: Hunger beside food: late supper, the stalls asked, guests who stay
+2026-11-24 13:43 UTC  PR #429: Workplace audit: --scenario audit and every workplace on its own (tests/workplaces.rs); a horse farm never full, why() full only when full, a full mine fetched from
