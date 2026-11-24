@@ -60,9 +60,9 @@ fn town(seed: u64) -> (usize, usize, usize, usize) {
     assert!(beside * 10 <= n, "kitchen gardens behind their houses (seed {seed}): {beside} of {n} beside");
     // Built tight, but nobody's door shut: no building on the lane before
     // another's door (its front wall out past the cell it opens onto).
-    // (A war camp's kitchen tent is laid out with its tents round it, by
-    // `camp.rs`, not founded: left out.)
-    let doorless = |k: Kind| matches!(k, Kind::Bridge | Kind::StoneWall | Kind::Moat | Kind::FirePit | Kind::CampFire | Kind::Tent | Kind::StorageYard | Kind::FieldCamp);
+    // (A war camp's kitchen tent, wood pile and horse pen are laid out
+    // with its tents round them, by `camp.rs`, not founded: left out.)
+    let doorless = |k: Kind| matches!(k, Kind::Bridge | Kind::StoneWall | Kind::Moat | Kind::FirePit | Kind::CampFire | Kind::Tent | Kind::StorageYard | Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen);
     let all: Vec<Pose> = game.buildings.iter().flatten().map(|b| b.pose).collect();
     let mut shut = Vec::new();
     for (i, b) in all.iter().enumerate().filter(|(_, b)| !doorless(b.kind)) {
