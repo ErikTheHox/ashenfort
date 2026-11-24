@@ -415,10 +415,10 @@ fn panels_close_on_their_x_and_the_hall_card_drags() {
     assert_eq!((moved.0, moved.1), (card_x.0 - 40, card_x.1 + 20), "the card dragged");
 }
 
-/// The town plan's BUILD AREA side: its plank turns the plan to the hall's
-/// sliders, a click on the build area's slider sets it, and held and
-/// dragged the slider follows the mouse (the owner's town planner,
-/// 2026-11-23).
+/// The town plan's build area, under its work in the one view (the owner,
+/// 2026-11-24: no sides to switch): a click on the build area's slider sets
+/// it, and held and dragged the slider follows the mouse (the owner's town
+/// planner, 2026-11-23).
 #[test]
 fn the_build_area_slider_is_clicked_and_dragged() {
     let mut game = Game::with_world(World::blank(512), 3);
@@ -431,15 +431,14 @@ fn the_build_area_slider_is_clicked_and_dragged() {
     let area = |s: &Session| s.game.buildings[hall as usize].as_ref().unwrap().zone[0];
     s.pinned = Some(hall);
     s.frame(&at(0, 100, false, false), 0.0, &mut world, &mut ui);
-    assert!(s.army_button(w as i32, h as i32, "PEACE").is_some(), "the work side first");
-    let (px, py) = s.army_button(w as i32, h as i32, "BUILD AREA").expect("the plank");
-    s.frame(&at(px, py, true, true), 0.0, &mut world, &mut ui);
-    s.frame(&at(px, py, false, false), 0.0, &mut world, &mut ui);
-    assert!(s.plan_zones && s.army_button(w as i32, h as i32, "PEACE").is_none(), "turned to the build area");
+    assert!(s.army_button(w as i32, h as i32, "PEACE").is_some(), "the work first");
     assert_eq!(area(&s), 100, "the whole area to begin with");
-    // The first slider under the planks: found by clicking down the panel.
-    let x = px + 50;
-    let y = (py + 8..py + 50).step_by(2).find(|&y| {
+    // The build area's slider, under the work's: found by clicking down
+    // the panel near its right (the work's sliders leave the area be).
+    let (px, py, pw, ph) = s.plan_rect(w as i32, h as i32).expect("the town plan");
+    // (Half way along: a slider at 100% already ends at the panel's right.)
+    let x = px + pw / 2 + 12;
+    let y = (py..py + ph).step_by(2).find(|&y| {
         s.frame(&at(x, y, true, true), 0.0, &mut world, &mut ui);
         s.frame(&at(x, y, false, false), 0.0, &mut world, &mut ui);
         area(&s) != 100

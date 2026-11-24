@@ -2923,11 +2923,9 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(planner);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_planner");
         (session.cam.x, session.cam.y) = cam;
-        // The hall plans too: the town plan turned to its build area.
+        // The hall plans too: the town plan's build area, under its work.
         session.pinned = session.game.hall;
-        session.plan_zones = true;
         snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan_area");
-        session.plan_zones = false;
     }
     session.pinned = None;
     session.trading = false;

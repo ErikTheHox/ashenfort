@@ -3535,6 +3535,12 @@ Try to place haulers close to existing roads, at least one side of it
 Change the build menu again. <,x,v,b,n,m for the build menu options. then 1,2,4.. for the buildings in that menu. lets go to you old recomendation. you where right. and 1,2,3,4 for speed if a mneu is not open. change "F" for flip again. is tehre somthing else you recomend, you where totaly right the last time so that is hy i am asking.
 
 Answers: tab keys - "< Z X C V B N M (Recommended)"; demolish - "Delete and G".
+
+2026-11-24 22:10 UTC
+Why does the town plan not have a pin when all else does?
+
+2026-11-24 22:25 UTC
+Actually that cars is a "key" card of the game, i mean i would make the 2 card the same "work" / "build area" in that order in a single view
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -4118,3 +4124,4 @@ make balista tower have 50% more range. arn arrow toekr 30%
 2026-11-24 22:58 UTC  PR #468: The demolish tool: a bold red cross on the cursor, its button red
 2026-11-24 23:16 UTC  PR #471: A gatehouse on fire keeps its passage open; one a fire shut is opened again on loading
 2026-11-24 23:13 UTC  PR #469: Ballista range +50% (270 px), tower bows +30% (175 px)
+2026-11-24 23:15 UTC  PR #470: Town plan: its own pin, and the work and the build area in one view
