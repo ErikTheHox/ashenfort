@@ -492,7 +492,9 @@ at `climb_pace`. A skeleton's blow on a wall's section or gatehouse going up is 
 `SKELETON_BLOW`; `breach` is the fall to a site, shared with a gatehouse burnt out (`burn`).
 A gatehouse site stamps its passage `C_PORCH` till it rises (`Pose::stamp`). `Game::standing`
 gives what of a line stands; `trim_line` (after `Command::Bulldoze`) forgets an empty line and
-moves `wall_nodes`; `snap_end` and the safe side's drawing go by `standing`.
+moves `wall_nodes`; `snap_end` and `ui::draw_wall_sides` (a 2 x 2 dot before each killing slit
+toward the dead, every `wall::BATTLEMENT` px past `MERLON`; a bar at each way in) go by
+`standing`.
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
