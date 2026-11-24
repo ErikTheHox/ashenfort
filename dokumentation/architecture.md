@@ -1962,8 +1962,10 @@ before): a product shows its `Cell::per_day` in gold under its figure, a need it
 Since then too: the workers' stepper draws a person per place (`PERSON`, filled at work, up to
 `PIPS_MOST`); the troubles are `Row::Signs` - the status overlay's `Trouble` signs on plates,
 each with its line as its tip, words only for what has no sign (`sim::why`); STATISTICS is a
-`Row::Days` chart per good made (`made_days`, the last seven days, yesterday gold, the year's
-figure) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
+`Row::Days` chart per good made (`card::week_and_today`: `made_days`' last six days and today's
+`made[0] - made_at_dawn`, today gold; the year's figure; the good is `card::charted` - `output_of`,
+or a forager's food, a hunter's meat, a fishery's fish - and the statistics panel's `Row::Tally`
+the same) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
 player's most, gold). A pointed-at card (`Card::glance`) turns the signs back into lines.
 Houses and sites (phase 2): `Row::Pips` (grown-ups and children, `Pip::Adult`/`Child`; a site's
 builders), `Row::Built` (a hammer and a bar), `Mark::Roof(tier)`, `Mark::Face(mood)` and

@@ -937,21 +937,18 @@ impl Session {
         if let Some((name, have, most)) = pen {
             rows.push(Row::Pair(name.to_string(), format!("{have}/{most}"), INK));
         }
-        let output = crate::sim::npc::output_of(b);
-        // What it made a day over the last week, yesterday's lit, and over
-        // the past year (`made_days`), as a chart.
-        let week = |per_day: &[u32; crate::config::YEAR_DAYS as usize]| {
-            let today = g.clock.day() + crate::config::YEAR_DAYS;
-            std::array::from_fn(|k| per_day[((today - 7 + k as u32) % crate::config::YEAR_DAYS) as usize])
-        };
+        let output = charted(b);
+        // What it made a day over the last six days and today so far,
+        // today's lit, and over the past year (`made_days`), as a chart.
+        let week = |per_day: &[u32; crate::config::YEAR_DAYS as usize], now: u32| week_and_today(per_day, g.clock.day(), now);
         if let Some(c) = output {
-            stats.push(Row::Days { cargo: c, days: week(&b.made_days), year: b.made_days.iter().sum() });
+            stats.push(Row::Days { cargo: c, days: week(&b.made_days, b.made[0].saturating_sub(b.made_at_dawn)), year: b.made_days.iter().sum() });
         }
         // A farm's wood from clearing its land, as a good it makes, while it
         // has felled any.
         let cleared = b.cleared_days.iter().sum::<u32>() + b.cleared_today;
         if kind == Kind::Farm && cleared > 0 {
-            stats.push(Row::Days { cargo: Cargo::Wood, days: week(&b.cleared_days), year: b.cleared_days.iter().sum() });
+            stats.push(Row::Days { cargo: Cargo::Wood, days: week(&b.cleared_days, b.cleared_today), year: b.cleared_days.iter().sum() });
         }
         let made_room = b.yard_room() as u32;
         // (Arrows by the arrow: `Cargo::shown`.)
@@ -1301,7 +1298,7 @@ impl Session {
                     text(frame, px + inner - text_width(&f), py + 2, &f, INK);
                 }
                 Row::Days { cargo, days, year } => {
-                    // The good, a bar a day (yesterday's gold), the year's figure.
+                    // The good, a bar a day (today's, so far, gold), the year's figure.
                     art::goods_icon(frame, *cargo as usize, px, py + 1);
                     let (bx, base) = (px + art::ICON + 4, py + DAYS_H - 2);
                     let most = days.iter().copied().max().unwrap_or(0).max(1);
@@ -1469,6 +1466,25 @@ impl Session {
     }
 }
 
+/// The good a building's chart of the days is of: what it makes, or a
+/// forager's food, a hunter's meat, a fishery's fish (the owner, 2026-11-24).
+pub fn charted(b: &crate::sim::building::Building) -> Option<Cargo> {
+    crate::sim::npc::output_of(b).or(match b.kind() {
+        Kind::Forager => Some(Cargo::Food),
+        Kind::Hunter => Some(Cargo::Meat),
+        Kind::Dock => Some(Cargo::Fish),
+        _ => None,
+    })
+}
+
+/// The last six whole days of `per_day` (a year's record, by day of the
+/// year) and `now`, today's so far, last - so a chart moves while the day
+/// goes on (the owner, 2026-11-24).
+pub fn week_and_today(per_day: &[u32; crate::config::YEAR_DAYS as usize], day: u32, now: u32) -> [u32; 7] {
+    let today = day + crate::config::YEAR_DAYS;
+    std::array::from_fn(|k| if k == 6 { now } else { per_day[((today - 6 + k as u32) % crate::config::YEAR_DAYS) as usize] })
+}
+
 impl Row {
     /// The words for a row drawn as a picture, shown on hover; `rx` is
     /// the mouse's x from the row's left.
@@ -1477,7 +1493,7 @@ impl Row {
             Row::Signs(signs) => signs.get((rx / (SIGN_W + SIGN_GAP)).max(0) as usize).map(|(_, line)| vec![line.clone()]),
             Row::Days { cargo, days, year } => Some(vec![
                 format!("{} MADE A DAY, THE LAST 7 DAYS: {}", cargo.name(), days.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")),
-                format!("YESTERDAY {} - THE PAST YEAR {year}", days[6]),
+                format!("TODAY SO FAR {} - YESTERDAY {} - THE PAST YEAR {year}", days[6], days[5]),
             ]),
             Row::Marks(marks) => marks_tip(marks, rx),
             Row::Recipe { from, to, work, progress } => {
@@ -1508,7 +1524,7 @@ impl Row {
             Row::Tally { cargo, held, days, year } => Some(vec![
                 format!("{} - {} IN STORE", cargo.name(), cargo.shown(*held)),
                 format!("MADE A DAY, THE LAST 7 DAYS: {}", days.iter().map(|&n| cargo.shown(n).to_string()).collect::<Vec<_>>().join(" ")),
-                format!("YESTERDAY {} - THE PAST YEAR {}", cargo.shown(days[6]), cargo.shown(*year)),
+                format!("TODAY SO FAR {} - YESTERDAY {} - THE PAST YEAR {}", cargo.shown(days[6]), cargo.shown(days[5]), cargo.shown(*year)),
             ]),
             Row::Workers { have, most, set } => Some(vec![
                 format!("WORKERS: {have} AT WORK - AT MOST {most}{}", if *set { " (YOU SET IT)" } else { " (AS THE TOWN PLAN WANTS)" }),

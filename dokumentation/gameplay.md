@@ -1099,8 +1099,9 @@ are used (mines, woodcutters, foresters, farms) a second block: the tools, one u
 here of the most kept (two a place), > how much faster its people work for them ("+50%" with one
 a worker), and the ring how far the next tool has worn out; its pen; its problems as the status overlay's signs (on fire, nobody
 works here, full, a good crossed for what it is out of or short of; words only for what has no
-sign). STATISTICS - a bar chart of what it made each of the last seven days, yesterday's in gold,
-and the past year's total at the right; then a ringed dot with how many the town plan wants
+sign). STATISTICS - a bar chart of what it made each of the last six days and today so far (today's in
+gold, growing as the day goes on; since 2026-11-24 for foragers' food, hunters' meat and
+fisheries' fish too), and the past year's total at the right; then a ringed dot with how many the town plan wants
 there, and a gold padlock with the most the player allows. Then its goods as icons - on a
 workshop or a mine (since 2026-11-24) only what the blocks do not show (a hand cart, hay for its
 horses), in one grid without names; elsewhere, as farms and hunters, under two names:

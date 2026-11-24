@@ -3566,6 +3566,12 @@ give me command to set the key
 2026-11-24 11:30 UTC
 the key is not in the .bashrc file, might need to update it for this session
 
+2026-11-24 14:00 UTC
+is it merged?
+
+2026-11-24 14:10 UTC
+7 days statistics, should be for foragers,hunters,fishers as well, but list today as well in those 7 days, that gives a fealing that the building is working and live. totaly missed that when i looked at my stonemine could not understand why it did not work, but it did
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
