@@ -3463,6 +3463,15 @@ can you build a version that makes my current save still work, i would like to c
 2026-11-24 22:12 UTC
 try to carry it over what matter shat
 
+2026-11-24 22:20 UTC
+build a new version of the game with the latest version now! lookin to perofrmance later plz
+
+2026-11-24 22:24 UTC
+and keep it compatible with current version !
+
+2026-11-24 22:24 UTC
+or runnable!
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4082,3 +4091,4 @@ even during the night it might get stuck at like 80% because that is where the w
 2026-11-24 22:17 UTC  PR #458: Rings while their kind is in hand; a mine's ring its own, steady over days and nights
 2026-11-24 22:20 UTC  PR #462: The count: what is made is counted until its user has it, and nothing is lost on the way
 2026-11-24 22:26 UTC  PR #464: Soldiers far from their company find their way by the hall; raiders out of arrows stand or wait at home - the owner's ticks 9 ms of a frame to 1
+2026-11-24 22:37 UTC  PR #465: Carrying an old save over: tools/carry-old-saves.patch makes the last bincode build write the format kept since
