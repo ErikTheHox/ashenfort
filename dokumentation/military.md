@@ -453,7 +453,16 @@ other castle-building games; the rules are our own.
      the armory) and what lies on the ground. A fire burns for a day, charring the roof, and the
      building is gone.
    - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
-     in that is not burning, and hide there till the dead are gone.
+     in that is not burning, and hide there till the dead are gone. One who has gone a day
+     without food slips out at supper time to eat, unless the dead are within 24 px, and hides
+     again after (since 2026-11-24: with the dead standing near for days, a hundred starved in
+     hiding beside full stores).
+   - **In the town** (since 2026-11-24): one of the dead that has reached the town goes for the
+     nearest building that will burn by a way round what is between - the way the living walk
+     to that building, or for a house a way of its own over the same ground - and one there is
+     a way to before a nearer one beyond water. (Till then it walked straight at it and stood
+     for good behind a pond, a mountain's spur or a building already alight: four stood so in
+     one town for 25 days, and the town hid and starved.)
    - **Not in tests:** `Game::raids` is on for real games only.
 4. Lances: forming up, hunting, the front line and the bowmen behind it, arrows in flight. *Done*
    (`sim::war`):

@@ -1054,6 +1054,9 @@ pub const COMPANY_FIELD_MAX: usize = 600;
 /// Following one, a new way is looked for (every 20th tick) once their
 /// place has moved SOLDIER_REPLAN px from where it leads.
 pub const SOLDIER_SEARCH_CELLS: usize = 20_000;
+/// One of the dead in the town plans its way to the building it aims at
+/// over at most this many cells (`dead::by_a_way_round`).
+pub const DEAD_SEARCH_CELLS: usize = 8_000;
 pub const SOLDIER_REPLAN: f32 = 16.0;
 /// The front line closes with the dead to FRONT_HOLD of them (a swordsman's
 /// strokes are under *Arms*). A bowman looses an arrow at the dead within BOW_RANGE every
@@ -1264,6 +1267,9 @@ pub const BURN_TICKS: u32 = 7200;
 /// nearest building that is not on fire and hides in it for at least
 /// HIDE_TICKS, until none of the dead is that near.
 pub const FEAR_RADIUS: f32 = 64.0;
+/// One gone a day without food comes out of hiding for supper unless the
+/// dead are this near (`Game::fear_of`).
+pub const FEAR_HUNGRY: f32 = 24.0;
 /// Villagers with a bow (the owner, 2026-11-23): every grown villager but the
 /// town's guard fetches a bow, from a store or the arrowsmith's shelf, while
 /// the town holds more bows than the garrisons' reserve wants
