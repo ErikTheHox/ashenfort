@@ -651,7 +651,10 @@ impl Game {
         };
         // (The soldiers count too: they eat from the stores, and before
         // households - 2026-11-21.)
-        self.pantry_spare = self.edible() > (self.npcs.len() + self.soldiers.len()) as u32 * PANTRY_DAYS;
+        // (Food in the stores: what is on the markets' stalls is not to be
+        // carried home, and with all of it there households walked to the
+        // hall at midnight for none - the audit, 2026-11-24.)
+        self.pantry_spare = Cargo::EDIBLE.iter().map(|&c| self.stock(c)).sum::<u32>() > (self.npcs.len() + self.soldiers.len()) as u32 * PANTRY_DAYS;
         // By day, a spot chosen for a camp nobody came to is forgotten.
         if now.t >= now.wake && now.t < now.sleep - CAMP_LOOK {
             self.camps.retain(|c| c.people > 0);
@@ -1344,6 +1347,11 @@ impl Game {
             let chance = (if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] }) * self.draw();
             if n.leave_day != 0 && self.rng.f32() < chance {
                 n.guest = false;
+                // (Their hunger counts from today, as a newcomer's: a
+                // guest's days were not counted, and all of the visit came
+                // at once - four days with a caravan, and they starved the
+                // tick after settling. The audit, 2026-11-24.)
+                n.fed_day = u32::MAX;
                 n.worn_out = day as i32 + CLOTHES_DAYS;
                 // Staying, they give their horse to the village's.
                 if n.horse > 0 {
@@ -1972,10 +1980,18 @@ impl Game {
         // eat - or to mind a stall.
         // Whoever is at their door of an evening has supper there, if the pantry has food.
         let at_door = self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).is_some_and(|b| (b.door.0 as f32 - n.x).hypot(b.door.1 as f32 - n.y) < 12.0);
-        if phase == Phase::Evening && n.fed_day != day && at_door && matches!(n.state, State::Home | State::Porch) {
+        // (And whoever comes home late, after their evening - or has gone a
+        // day without - at any hour: the audit, 2026-11-24. Supper was had
+        // in the evening hours only, and one kept out past them - a hauler,
+        // a hunter far off - went to bed unfed beside a full pantry: a
+        // third of a town of 300 had missed a day, and they starved.)
+        let late = n.fed_day != day && (n.hunger >= 1 || (phase == Phase::Night && self.clock.day_frac() >= self.clock.schedule().1));
+        if (phase == Phase::Evening && n.fed_day != day || late) && at_door && matches!(n.state, State::Home | State::Porch) {
             self.eat_at_home(n, day);
         }
-        let hungry = phase == Phase::Evening && n.fed_day != day;
+        // (One a day without food goes for it first thing, whatever the hour.)
+        let famished = n.hunger >= 1 && n.fed_day != day;
+        let hungry = (phase == Phase::Evening && n.fed_day != day) || famished;
         let chore = phase == Phase::Evening && (self.needs_fuel(n, day) || self.pantry_room(n, day).is_some() || n.home_load);
         if !adult && !hungry && !chore && !(keeper && phase == Phase::Day) && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
             if n.state != State::Play {
@@ -2163,6 +2179,21 @@ impl Game {
             Want::Hub(n.job, State::ToWork)
         } else { match phase {
             Phase::Day => {
+                // One who went a day without food eats before anything
+                // else: at home if the pantry has food, else the market
+                // near by, else a store that has some (`breakfast`).
+                if let Some(want) = Some(()).filter(|_| famished && n.carry == 0 && n.cart == 0).and_then(|_| self.breakfast(n, hall)) {
+                    match want {
+                        Some(place) => {
+                            n.reason = super::explain::Reason::SupperOut;
+                            Want::Hub(place, State::ToStore)
+                        }
+                        None => {
+                            n.reason = super::explain::Reason::SupperHome;
+                            Want::Home
+                        }
+                    }
+                } else
                 // A hauler carries a load on to where it is wanted. Else, to a
                 // store: with a load, or for a sack the workshop is out of.
                 if n.carry > 0 && n.drop != NONE {
@@ -2236,9 +2267,8 @@ impl Game {
                     n.reason = super::explain::Reason::SupperHome;
                     Want::Home
                 } else if n.fed_day != day {
-                    let market = self.nearest_market(n).filter(|&m| self.buildings[m as usize].as_ref().is_some_and(|b| Game::market_food(b) > 0));
                     n.reason = super::explain::Reason::SupperOut;
-                    Want::Hub(market.unwrap_or_else(|| self.nearest_store(n, hall, Need::Food)), State::ToStore)
+                    Want::Hub(self.supper_place(n, hall), State::ToStore)
                 } else if self.needs_fuel(n, day) {
                     n.reason = super::explain::Reason::Fuel;
                     Want::Hub(self.nearest_store(n, hall, Need::Fuel), State::ToStore)
@@ -2765,9 +2795,54 @@ impl Game {
         n.carry = 0;
     }
 
+    /// Where one a day without food goes to eat, by day: home (`Some(None)`)
+    /// if its pantry has food, else the market near by with food on its
+    /// stalls, else the nearest store holding some - but not the place they
+    /// stand at, where there was none for them. `None` with no food
+    /// anywhere: they go about their day.
+    fn breakfast(&self, n: &Npc, hall: u16) -> Option<Option<u16>> {
+        if self.pantry(n.home) > 0 {
+            return Some(None);
+        }
+        let place = self.supper_place(n, hall);
+        let has = self.buildings.get(place as usize).and_then(|b| b.as_ref()).is_some_and(|b| MEALS.iter().any(|&c| b.goods[c as usize] > 0));
+        (place != n.at && has).then_some(Some(place))
+    }
+
+    /// Where a villager goes for a meal out: the market near home
+    /// (`MARKET_REACH`) with food on its stalls; else the nearest store
+    /// holding food; else, with none in any store, the nearest market with
+    /// food however far (the audit, 2026-11-24: with the stores empty and
+    /// 800 meals on the stalls, whoever lived out of a market's reach went
+    /// to the hall for supper and found none); the hall if there is none
+    /// anywhere.
+    fn supper_place(&self, n: &Npc, hall: u16) -> u16 {
+        let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).map_or((n.x, n.y), |b| (b.pose.x, b.pose.y));
+        // (Minded, with food on a stall.)
+        let stocked = |from: (f32, f32), within: f32| {
+            self.markets
+                .iter()
+                .filter_map(|&i| {
+                    let b = self.buildings[i as usize].as_ref().filter(|b| b.built && b.kind() == Kind::Market && b.workers > 0 && Game::market_food(b) > 0)?;
+                    let d = (b.pose.x - from.0).powi(2) + (b.pose.y - from.1).powi(2);
+                    (d < within * within).then_some((d, i))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, i)| i)
+        };
+        if let Some(m) = stocked(home, MARKET_REACH) {
+            return m;
+        }
+        if Cargo::EDIBLE.iter().any(|&c| self.stock(c) > 0) {
+            return self.nearest_store(n, hall, Need::Food);
+        }
+        stocked((n.x, n.y), f32::MAX).unwrap_or(hall)
+    }
+
     /// At a store in the evening: eat.
     fn eat(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if (phase == Phase::Day && n.state != State::Arrive) || n.fed_day == day {
+        // (By day only one arriving - or one a day without food.)
+        if (phase == Phase::Day && n.state != State::Arrive && n.hunger == 0) || n.fed_day == day {
             return;
         }
         let last_fed = std::mem::replace(&mut n.fed_day, day);
@@ -2792,9 +2867,14 @@ impl Game {
                     n.ale_day = day;
                 }
             }
-            // Nothing here: on to a store that has food, if any has - and only
-            // if none has does the day go by hungry.
-            None if Cargo::EDIBLE.iter().any(|&c| self.stock(c) > 0) => n.fed_day = last_fed,
+            // Nothing here: on to a store that has food, if any has - or a
+            // market's stalls (the audit, 2026-11-24: they were not asked,
+            // and with the stores empty a villager was marked fed, a day
+            // hungrier, beside 800 meals on the stalls) - and only if none
+            // has does the day go by hungry.
+            // (Nor with food in their own pantry: one standing at the hall
+            // as evening came lost supper there, ten meals at home.)
+            None if Cargo::EDIBLE.iter().any(|&c| self.stock(c) > 0) || self.market_food > 0 || self.pantry(n.home) > 0 => n.fed_day = last_fed,
             None => n.hunger += 1,
         }
     }
