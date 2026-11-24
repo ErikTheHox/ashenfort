@@ -3441,6 +3441,10 @@ Can we make the paved stone road hexagons instead to make them less direction de
 2026-11-24 20:50 UTC
 should be highest zoomed in level
 
+2026-11-24 21:00 UTC
+Why are my current sheep farms not producing wool, they should produce by the nuber of sheep?
+(Answered from the owner's autosave, day 17: a sheep is shorn once a year, in summer, one wool a head - the three farms with 6, 8 and 6 sheep gave 20 wool that summer, the two built since have 4 sheep each and none; nothing is shorn in autumn.)
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4012,3 +4016,4 @@ Answers: when - "At 100 people (Recommended)"; the player too - "Villagers only 
 2026-11-24 20:31 UTC  PR #450: Pin a window beside its X: it closes only by its X; a building's card held by its pin, the next opening beside it
 2026-11-24 20:40 UTC  PR #452: Stone roads in cobbles: round stones laid as a honeycomb, each strayed from its place - the same whichever way the road runs; --scenario paved
 2026-11-24 20:50 UTC  PR #446: Card statistics: today in the week, foragers/hunters/fisheries charted, a mine's horses, per-day tips; the war stable first; the first tavern by the hall
+2026-11-24 20:51 UTC  PR #454: Chat history: why the sheep farms give no wool
