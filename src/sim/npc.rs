@@ -669,6 +669,7 @@ impl Game {
                 self.npcs[staff[k].2].rank = rank;
             }
         }
+        self.carting = self.npcs.iter().filter(|n| n.state == State::Cart).count() as u32;
         let mut npcs = std::mem::take(&mut self.npcs);
         // Who is on the road far from the town (`Now::road`) - looked for in
         // the same pass over everyone that moves the walkers ahead.
@@ -3939,25 +3940,70 @@ impl Game {
         self.bodies.iter().map(|d| (d.x, d.y)).filter(|&d| !self.brought(d)).min_by(|a, b| (a.0 - x).hypot(a.1 - y).total_cmp(&(b.0 - x).hypot(b.1 - y)))
     }
 
+    /// A way for a cart from `from` to graveyard `g`'s gate, into `out`: by
+    /// the graveyard's own field where that reaches, else by the town
+    /// hall's, which covers the whole map - in to the hall and out again to
+    /// the gate. (A hub's field is a window about the hub: the dead may lie
+    /// well outside every graveyard's.)
+    fn way_to_gate(&self, from: (f32, f32), (g, gate): (u16, (f32, f32)), seed: u32, out: &mut Vec<(f32, f32)>) -> bool {
+        if let Some(Some(f)) = self.fields.get(g as usize)
+            && self.nav.route(f, from, gate, false, seed, CART_STRAY, out)
+        {
+            return true;
+        }
+        self.way_by_hall(from, gate, seed, out)
+    }
+
+    /// A way for a cart from `from` to `to` by the town hall's field over
+    /// the whole map (`Game::far`): in to the hall's door, and out again.
+    fn way_by_hall(&self, from: (f32, f32), to: (f32, f32), seed: u32, out: &mut Vec<(f32, f32)>) -> bool {
+        let hall = self.hall.and_then(|h| self.buildings.get(h as usize)).and_then(|b| b.as_ref()).map(|b| b.door_px());
+        let (Some(far), Some(hall)) = (self.far.as_ref(), hall) else { return false };
+        let mut on = Vec::new();
+        let ok = self.nav.route(far, from, hall, false, seed, CART_STRAY, out) && self.nav.route(far, to, to, true, seed, CART_STRAY, &mut on);
+        out.extend(on);
+        ok
+    }
+
     /// A hauler with a cart and nothing to haul sets out for the nearest of
     /// the dead lying out, if there is a graveyard with room to take them
-    /// to: by the way-field of the hub where they stand, else a graveyard's.
+    /// to and a way there from where they lie (`way_to_gate`): by the
+    /// way-field of the hub where the hauler stands, else a graveyard's,
+    /// else the hall's. No more carts go than there are dead lying out:
+    /// the rest have loads to haul. (Until 2026-11-24 every free cart went
+    /// for the same nearest of the dead, and where no graveyard's field
+    /// reached them each lifted them, found no way to a gate, laid them
+    /// down again and left them to the next - 29 carts at a time after two
+    /// of the dead, all day, in the owner's town.)
     fn cart_the_dead(&mut self, n: &mut Npc) -> bool {
         if self.bodies.is_empty() {
             return false;
         }
+        let lying = self.bodies.iter().filter(|d| !self.brought((d.x, d.y))).count();
+        if self.carting as usize >= lying {
+            return false;
+        }
         let (Some(body), Some((g, gate))) = (self.nearest_body((n.x, n.y)), self.graveyard_gate((n.x, n.y))) else { return false };
         let seed = hash2(n.id, self.clock.tick as u32, 11);
+        // (Only the dead who can be brought on from where they lie.)
+        if !self.way_to_gate(body, (g, gate), seed, &mut n.path) {
+            n.path.clear();
+            return false;
+        }
         let here = self.fields.get(n.at as usize).and_then(|f| f.as_ref()).is_some_and(|f| f.reaches(body.0, body.1) && self.nav.route(f, body, body, true, seed, CART_STRAY, &mut n.path));
-        let ok = here || {
-            let Some(Some(f)) = self.fields.get(g as usize) else { return false };
-            let mut there = Vec::new();
-            let ok = self.nav.route(f, (n.x, n.y), gate, false, seed, CART_STRAY, &mut n.path) && self.nav.route(f, body, body, true, seed, CART_STRAY, &mut there);
-            n.path.extend(there);
-            ok
-        };
+        let ok = here
+            || {
+                let mut there = Vec::new();
+                let ok = self.fields.get(g as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (n.x, n.y), gate, false, seed, CART_STRAY, &mut n.path) && self.nav.route(f, body, body, true, seed, CART_STRAY, &mut there));
+                n.path.extend(there);
+                ok
+            }
+            || self.way_by_hall((n.x, n.y), body, seed, &mut n.path);
         if ok {
             (n.state, n.at, n.next) = (State::Cart, NONE, 0);
+            self.carting += 1;
+        } else {
+            n.path.clear();
         }
         ok
     }
@@ -4001,9 +4047,8 @@ impl Game {
         }
         if n.corpses > 0 {
             let seed = hash2(n.id, self.clock.tick as u32, 12);
-            if let Some((g, at)) = gate
-                && let Some(Some(f)) = self.fields.get(g as usize)
-                && self.nav.route(f, here, at, false, seed, CART_STRAY, &mut n.path)
+            if let Some(gate) = gate
+                && self.way_to_gate(here, gate, seed, &mut n.path)
             {
                 n.next = 0;
                 return;
