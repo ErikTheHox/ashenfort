@@ -398,6 +398,9 @@ pub struct Game {
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
     pub haulers_free: usize,
+    /// Villagers paving or on their way for road stone (`roads.rs`).
+    #[serde(skip)]
+    pub(crate) pavers: usize,
     /// More sites want hands than there are free hands: workmates beyond
     /// the first of each workplace (not food, not haulers) help build.
     #[serde(skip)]
@@ -767,6 +770,7 @@ impl Game {
             start: false,
             fellers: 0,
             haulers_free: 0,
+            pavers: 0,
             builders_short: false,
             undressed: 0,
             tiles_wanted: 0,
@@ -950,6 +954,7 @@ impl Game {
             let soon = (self.clock.day() + SEASON_DAYS) as i32;
             self.pots_wanted = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.tier >= 2 && b.pots_until <= soon).count() as u32;
             self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
+            self.pavers = self.npcs.iter().filter(|n| n.state == State::Pave || (n.state == State::ToStore && n.reason == explain::Reason::Pave)).count();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();

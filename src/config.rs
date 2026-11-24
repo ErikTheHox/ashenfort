@@ -261,7 +261,8 @@ pub const HOUSE_ADULTS: u8 = 2;
 /// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
 /// holds five households (two before 2026-11-21, the owner):
 /// TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups. Villagers
-/// open a stone mine at STONE_MINE_PEOPLE. From TOWN_HOUSE_PEOPLE too, two
+/// open a stone mine at STONE_MINE_PEOPLE (80 until 2026-11-24: the first
+/// stone roads came only late in summer, or not at all). From TOWN_HOUSE_PEOPLE too, two
 /// cottages side by side in a row are joined into one (`Game::plan_joins`),
 /// JOINS_AT_ONCE pairs at a time, for JOIN_WOOD wood (no stone: the town
 /// seldom keeps any).
@@ -270,7 +271,7 @@ pub const TOWN_HOUSE_ADULTS: u8 = 10;
 pub const JOINS_AT_ONCE: usize = 2;
 pub const JOIN_WOOD: u32 = 30;
 pub const TOWN_HOUSE_PEOPLE: usize = 100;
-pub const STONE_MINE_PEOPLE: usize = 80;
+pub const STONE_MINE_PEOPLE: usize = 60;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
 /// Immigrants come in one wave a day. While there is food in store to see
@@ -377,6 +378,12 @@ pub const PAVE_TICKS: u32 = 20;
 /// followed out as far as the path is worn to PAVE_EDGE - packed road, not
 /// a lightly walked one.
 pub const PAVE_WEAR: u8 = 200;
+/// Up to ROAD_PAVERS free hands, and one more for every PEOPLE_PER_PAVER
+/// people, pave before taking any other errand while the day's road stone
+/// lasts (the owner, 2026-11-24: before, paving was the last odd job, and
+/// a growing town never got to it).
+pub const ROAD_PAVERS: usize = 2;
+pub const PEOPLE_PER_PAVER: usize = 50;
 pub const PAVE_EDGE: u8 = WEAR_PACKED;
 /// After a look for a path to pave found none, ticks before the next.
 pub const PAVE_RETRY: u64 = 600;

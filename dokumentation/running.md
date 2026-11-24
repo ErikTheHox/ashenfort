@@ -506,6 +506,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 239. A wall pulled down section by section: its remembered end moves to the end of what is left, a shared end stays, an empty wall is forgotten and nothing new joins it (`a_wall_pulled_down_moves_its_ends`).
 240. The key list in the window as it opens (320 x 180 UI pixels) has a scrollbar: its thumb at the top, a press on it moves nothing wherever the list stands, dragged to the bottom it shows the last rows, a press under it goes a page down; with room for every row there is none (`tests/menus.rs`).
 241. A pinned card taller than the room under it (the town hall's, at 320 x 180 UI pixels) scrolls: the wheel over it to the end and no further, the zoom left alone; a good scrolled into view is clicked where it is drawn; the thumb dragged up scrolls it back (`src/ui.rs`, unit test `a_card_taller_than_the_screen_scrolls`).
+242. A town of the villagers' own on a 2048 map (seed 2, of six the slowest to stone) has a stone mine and 300 px of stone road by midsummer, day 12 (`tests/roads.rs`).
 
 ## Measured performance
 

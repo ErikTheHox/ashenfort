@@ -1994,6 +1994,18 @@ impl Game {
             self.leave_errand(n);
             return;
         }
+        // A few free hands lay the day's road stone before any other errand
+        // (the owner, 2026-11-24: in a growing town every free hand had a
+        // site or a load, and nothing was paved after the first days).
+        if free
+            && self.pavers < ROAD_PAVERS + self.pop / PEOPLE_PER_PAVER
+            && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
+            && self.go_pave(n, at_store, from)
+        {
+            self.leave_errand(n);
+            self.pavers += 1;
+            return;
+        }
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
         // A load given up before it was fetched is nobody's any more.
         if !free && n.carry == 0 {
@@ -2014,18 +2026,8 @@ impl Game {
             // many fell (owner, 2026-11-20): sites and loads came first.
             // Stone roads first, while today's road stone lasts: a load
             // taken at a store with stone, or else to the nearest such.
-            if self.paving_wanted() {
-                if self.start_paving(n, at_store) {
-                    return;
-                }
-                if let Some(store) = self.stone_store(from)
-                    && store != n.at
-                    && self.route_hub(n, store)
-                {
-                    n.state = State::ToStore;
-                    n.reason = super::explain::Reason::Pave;
-                    return;
-                }
+            if self.go_pave(n, at_store, from) {
+                return;
             }
             let wood_wanted = self.wood < self.odd_job_aim(Cargo::Wood);
             let stone_wanted = self.stone < self.odd_job_aim(Cargo::Stone);
