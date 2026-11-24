@@ -8976,14 +8976,14 @@ fn a_staffed_ballista_brings_down_a_giant_from_afar() {
             game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
         });
         assert!(crewed, "its crew of two should come to it");
-        game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 260.0 + BALLISTA_RANGE - 4.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0) });
+        game.skeletons.push(Skeleton { id: 0, x: 256.0 + (BALLISTA_RANGE - 4.0) * 0.7, y: 260.0 + (BALLISTA_RANGE - 4.0) * 0.7, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0) });
         let mut first_hit = None;
         for _ in 0..DAY_TICKS / 3 {
             game.tick();
             assert!(guards_off(&game), "no guard takes up a ballista");
             let Some(g) = game.skeletons.first() else { break };
             if g.hp < GIANT_HP && first_hit.is_none() {
-                first_hit = Some(((g.y - 260.0).abs(), GIANT_HP - g.hp));
+                first_hit = Some(((g.x - 256.0).hypot(g.y - 260.0), GIANT_HP - g.hp));
             }
         }
         if bolts == 0 {
@@ -9028,7 +9028,7 @@ fn a_company_posted_by_a_ballista_works_it() {
         game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
     });
     assert!(working, "two of the swordsmen should work the ballista");
-    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 260.0 + BALLISTA_RANGE - 4.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0) });
+    game.skeletons.push(Skeleton { id: 0, x: 256.0 + (BALLISTA_RANGE - 4.0) * 0.7, y: 260.0 + (BALLISTA_RANGE - 4.0) * 0.7, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0) });
     // Its crew looses at the giant as it comes into range. (Whether the
     // company then brings it down in the melee that follows - the crew
     // leave the ballista to meet it - turns on where it comes in: since
