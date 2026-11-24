@@ -2423,6 +2423,15 @@ impl Game {
                 (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::Military);
             }
         }
+        // So do arms waiting at a smith, from the first one made, one
+        // carrier a load - the nearest smith (the owner, 2026-11-24).
+        if loads && (best == NONE || self.at_war()) && best_d > -2.0 {
+            let away = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
+            let waits = |b: &&Building| arms_smith(b.kind()) && self.waiting(b).is_some_and(|(_, amount)| amount.div_ceil(SLOT_UNITS) > b.builders);
+            if let Some((p, _)) = self.pickups.iter().filter_map(|&p| self.buildings[p as usize].as_ref().filter(waits).map(|b| (p, away(b)))).min_by(|a, b| a.1.total_cmp(&b.1)) {
+                (best, best_d, haul, why) = (p, -2.0, None, super::explain::Errand::Arms);
+            }
+        }
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         // A crew with nothing to do carries out what its own workplace has
         // made before it looks for other work.
@@ -2641,13 +2650,17 @@ impl Game {
     /// good, any food, or fuel. The hall if there is none.
     fn nearest_store(&self, n: &Npc, hall: u16, need: Need) -> u16 {
         // Arms and armour go first to the garrisons that use them: the
-        // nearest one gathering it with room for it.
+        // nearest one gathering it with room for it; else to the nearest
+        // armory or arrow supply gathering it (2026-11-24: not to the hall,
+        // to be carried on from there).
         if let Need::Room(c) = need
             && Cargo::ARMS.contains(&c)
         {
-            let takes = |b: &Building| super::war::is_garrison(b.kind()) && b.built && b.flow[c as usize] == super::building::Flow::Pull && b.goods[c as usize] < b.room(c as usize);
-            let near = self.stores.iter().filter_map(|&s| self.buildings[s as usize].as_ref().filter(|b| takes(b)).map(|b| (s, (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2)))).min_by(|a, b| a.1.total_cmp(&b.1));
-            if let Some((s, _)) = near {
+            let near = |gathers: fn(Kind) -> bool| {
+                let takes = |b: &Building| gathers(b.kind()) && b.built && b.flow[c as usize] == super::building::Flow::Pull && b.goods[c as usize] < b.room(c as usize);
+                self.stores.iter().filter_map(|&s| self.buildings[s as usize].as_ref().filter(|b| takes(b)).map(|b| (s, (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2)))).min_by(|a, b| a.1.total_cmp(&b.1))
+            };
+            if let Some((s, _)) = near(super::war::is_garrison).or_else(|| near(|k| matches!(k, Kind::Armory | Kind::ArrowSupply))) {
                 return s;
             }
         }
@@ -4888,6 +4901,13 @@ pub(super) fn due_next(b: &Building) -> (bool, bool) {
 /// A weaponsmith's or an arrowsmith's: the smiths that arm the soldiers.
 pub(super) fn arms_smith(kind: Kind) -> bool {
     matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith)
+}
+
+/// How many of what a workplace made wait there before they are fetched: a
+/// slot's worth - but at an arms smith every one, as soon as it is made
+/// (the owner, 2026-11-24: arms sat at the smiths as the first wave came).
+pub(super) fn fetch_least(kind: Kind) -> u8 {
+    if arms_smith(kind) { 1 } else { SLOT_UNITS }
 }
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot

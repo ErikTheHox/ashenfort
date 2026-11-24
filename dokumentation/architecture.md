@@ -1097,7 +1097,8 @@ raise; `feed_horses` serves war stables first. A raider is recruited with the bo
 stable has no sword (`Soldier::sword`); `issue_swords` (daily, in `keep_soldiers`) hands each
 swordless raider one from their stable; without one they never charge, and `dismiss` gives back
 only what they hold. `take_stock` also lists the
-pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for.
+pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for
+(at an arms smith, any of its output: `npc::fetch_least`).
 A load with nowhere to go stays off the list - a full town's every house with logs from its
 clearing, on the list, made each errand look at thousands of them (2026-11-18: a 10,000-villager
 bench went from 2 ms a tick to 250 ms and back). Every change to a store goes through
@@ -1654,6 +1655,11 @@ garrisons, field camp, war stable, wood pile, horse pen) - one out of the good f
 `haul_worth`. In peace a starred site still comes before it; in war (`Game::at_war`: dead about,
 or the next raid within `WAR_WARNING_DAYS`) the soldiers' load goes before the star too. An
 errand already taken is finished, not dropped. The villager note says it (`Errand::Military`).
+Then, in the same tier, arms waiting at a weaponsmith or arrowsmith (`npc::arms_smith`): the
+nearest smith with more loads waiting than carriers on the way (`Errand::Arms`, 2026-11-24). A
+smith is a pickup from its first piece (`npc::fetch_least`: 1 there, `SLOT_UNITS` elsewhere, in
+`take_stock` and `waiting`), and `nearest_store` takes arms to the nearest garrison gathering
+them, else the nearest armory or arrow supply - no longer to the hall, to be carried on.
 
 **Soldiers' food** (2026-11-20): garrisons and kitchen tents keep every kind in `npc::MEALS`
 (`Kind::store_room`); `plan_hauls` fills them by their food altogether, from the store holding
