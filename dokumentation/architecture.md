@@ -1170,7 +1170,11 @@ point, for the watchers (`watch_site`) and the children's gangs (`pick_play_spot
 
 Each villager's hours are shifted by `Npc::stagger`, from `-T_EARLY` to `1 - T_EARLY` of
 `T_STAGGER`. The night begins at `Npc::bedtime` instead: the same spread, but hashed from the
-villager's fire pit and one of three bands, so a fire's people leave together.
+villager's fire pit and one of three bands, so a fire's people leave together. An inn-goer
+(`Game::inn_goer`: a grown-up with an id divisible by three whose house has an inn) keeps their
+evening `INN_LATE` longer (2026-11-24), on past midnight if it falls so - the "before waking is
+night" rule gives way to it; `Game::evening_end` says when, and `step_npc` asks `inn_goer` only
+inside that window.
 
 ## Groups on the road
 

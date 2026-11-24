@@ -5962,6 +5962,18 @@ fn an_inn_serves_the_houses_a_walk_away() {
         seen = seen.max(game.npcs.iter().filter(|n| !n.guest && n.at == inn).count());
     }
     assert!(seen > 0, "drinkers at the alehouse of an evening");
+    // And they stay on there an hour longer than they would go in (INN_LATE,
+    // the owner, 2026-11-24) - past midnight too: the latest of them, a
+    // little before their evening ends, still out.
+    let day = game.clock.day();
+    let goer = game.npcs.iter().filter(|n| game.inn_goer(n, day)).max_by(|a, b| game.evening_end(a).total_cmp(&game.evening_end(b))).map(|n| n.id).expect("someone drinks at the alehouse");
+    let end = game.evening_end(game.npcs.iter().find(|n| n.id == goer).unwrap());
+    assert!(end > game.clock.schedule().2, "an inn-goer's evening ends after the common hour");
+    let wait = (((end - 0.01 + 2.0 - game.clock.day_frac()) % 1.0) * DAY_TICKS as f32) as u32;
+    run(&mut game, wait);
+    let n = game.npcs.iter().find(|n| n.id == goer).unwrap();
+    use final_defense::sim::npc::State;
+    assert!(!matches!(n.state, State::Home | State::ToHome | State::Porch), "{} INN_LATE past their own bedtime, still out: {:?} at {:.3}", n.id, n.state, game.clock.day_frac());
     assert_eq!(Kind::Alehouse.inn_beds(), 4);
     assert_eq!(Kind::Alehouse.seats().len() * 2, Kind::Tavern.seats().len(), "half the tavern's drinkers");
 }
