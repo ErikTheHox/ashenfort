@@ -297,6 +297,49 @@ fn the_work_order_moves_by_its_arrows() {
     assert!(!s.orders, "closed by its X");
 }
 
+/// A panel pinned by the pin beside its X (the owner, 2026-11-24) closes
+/// only by its X: Esc and its own button leave it open; unpinned, Esc
+/// closes it as before. Its X unpins it too.
+#[test]
+fn a_pinned_panel_closes_only_by_its_x() {
+    let mut game = Game::with_world(World::blank(512), 3);
+    game.autonomy = false;
+    game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+    let (w, h) = (480, 270);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    let at = |mx, my, pressed| Input { mx, my, left_pressed: pressed, left_down: pressed, ..Default::default() };
+    let esc = Input { mx: 240, my: 200, keys: vec![Key::Cancel], ..Default::default() };
+    let mid = |(x, y, w, h): (i32, i32, i32, i32)| (x + w / 2, y + h / 2);
+    // The statistics: its pin pressed, then Esc and its own key - still open.
+    s.stats = true;
+    s.frame(&at(0, 100, false), 0.0, &mut world, &mut ui);
+    assert_eq!(s.pin_spots().len(), 1, "the statistics' pin");
+    let (px, py) = mid(s.pin_spots()[0]);
+    s.frame(&at(px, py, true), 0.0, &mut world, &mut ui);
+    assert!(s.stats, "the pin does not close it");
+    s.frame(&esc, 0.0, &mut world, &mut ui);
+    assert!(s.stats, "pinned: Esc leaves it open");
+    assert!(s.game_menu, "and goes on to the game menu, nothing else being open");
+    s.game_menu = false;
+    // Its X closes it, and unpins it.
+    let (cx, cy) = mid(s.close_spots()[0]);
+    s.frame(&at(cx, cy, true), 0.0, &mut world, &mut ui);
+    assert!(!s.stats, "its X closes it");
+    // The town screen, unpinned, closes on Esc; pinned, it stays.
+    s.people = true;
+    s.frame(&at(0, 100, false), 0.0, &mut world, &mut ui);
+    s.frame(&esc, 0.0, &mut world, &mut ui);
+    assert!(!s.people, "unpinned: Esc closes it");
+    s.people = true;
+    s.frame(&at(0, 100, false), 0.0, &mut world, &mut ui);
+    let (px, py) = mid(s.pin_spots()[0]);
+    s.frame(&at(px, py, true), 0.0, &mut world, &mut ui);
+    s.frame(&esc, 0.0, &mut world, &mut ui);
+    s.frame(&Input { mx: 240, my: 200, keys: vec![Key::People], ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!(s.people, "pinned: neither Esc nor Tab closes it");
+}
+
 /// Every panel has an X at its top right (the owner, 2026-11-22): the town
 /// hall's card's closes it and the town plan with it, the plan's only the
 /// plan; the press goes no further. Both are dragged by their frame. The

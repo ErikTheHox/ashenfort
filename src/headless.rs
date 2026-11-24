@@ -2764,6 +2764,11 @@ fn ui_shots(game: Game, args: &Args) {
     // The statistics panel (a left-hand button).
     session.stats = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats");
+    // Pinned by the pin beside its X: the pin in gold (2026-11-24).
+    if let Some(&(px, py, pw, ph)) = session.pin_spots().first() {
+        snap(&mut session, Input { mx: px + pw / 2, my: py + ph / 2, left_pressed: true, left_down: true, ..Default::default() }, "stats_pinned");
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats_pinned");
+    }
     session.stats = false;
     // Cards as Whisker Wood's: a workshop's (in > time > out, the batch's
     // ring) and a store's (its tabs, its capacity, what it holds).

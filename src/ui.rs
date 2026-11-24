@@ -340,6 +340,20 @@ enum Panel {
     Orders,
 }
 
+/// The panels open at the start of a frame (`Session::open_panels`).
+struct Open {
+    pinned: Option<u16>,
+    people: bool,
+    stats: bool,
+    war: bool,
+    trading: bool,
+    orders: bool,
+    help: bool,
+    picked: Option<u32>,
+    watched: (Option<u32>, Option<Link>),
+    detail: Option<Vec<Cargo>>,
+}
+
 /// What a panel's X closes (`Session::close_x`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Close {
@@ -952,6 +966,11 @@ pub struct Session {
     /// The panels' Xs drawn last frame, and what each closes: a press on
     /// one closes that panel and goes no further.
     closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
+    /// The pins beside the panels' Xs, as drawn last frame; and the panels
+    /// pinned (a bit for each `Close`): those close only by their X (the
+    /// owner, 2026-11-24), never on Esc or a click elsewhere. Not saved.
+    pins: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
+    kept: u32,
     /// The start message, until OK (or its X) or the town hall stands.
     pub welcome: bool,
     /// Deaths already reported: starved, frozen.
@@ -1140,6 +1159,8 @@ impl Session {
             plan_shut: false,
             plan_zones: false,
             closers: Default::default(),
+            pins: Default::default(),
+            kept: 0,
             welcome: false,
             moving: None,
             seen: (0, 0),
@@ -1182,6 +1203,11 @@ impl Session {
         self.closers.borrow().iter().map(|r| r.0).collect()
     }
 
+    /// Where the panels' pins were drawn last frame, in the order drawn (for tests).
+    pub fn pin_spots(&self) -> Vec<(i32, i32, i32, i32)> {
+        self.pins.borrow().iter().map(|r| r.0).collect()
+    }
+
     /// The pinned card's scrollbar in a frame `fw` x `fh`, when the card is
     /// taller than the room under its top.
     pub fn card_scrollbar(&self, fw: i32, fh: i32) -> Option<scroll::Bar> {
@@ -1190,8 +1216,9 @@ impl Session {
         card_bar(x, y, card.size(), fh, first)
     }
 
-    /// Closes what a panel's X closes.
+    /// Closes what a panel's X closes - and unpins it.
     fn close(&mut self, c: Close) {
+        self.kept &= !(1 << c as u32);
         match c {
             Close::Pinned => self.pinned = None,
             Close::Plan => self.plan_shut = true,
@@ -1215,13 +1242,64 @@ impl Session {
     }
 
     /// Draws a panel's X in the top right corner of the panel at (x, y), `w`
-    /// wide, lit under the mouse, and keeps it for next frame's press.
+    /// wide, lit under the mouse, and keeps it for next frame's press; and
+    /// beside it the panel's pin, gold while pinned (not on the start
+    /// message, nor on the town plan, whose pin is the hall card's).
     fn close_x(&self, frame: &mut Frame, x: i32, y: i32, w: i32, c: Close) {
+        let under = |(bx, by, bw, bh): (i32, i32, i32, i32)| (bx..bx + bw).contains(&self.mouse.0) && (by..by + bh).contains(&self.mouse.1);
         let r @ (cx, cy, cw, ch) = close_spot(x, y, w);
-        let lit = (cx..cx + cw).contains(&self.mouse.0) && (cy..cy + ch).contains(&self.mouse.1);
-        art::button_box(frame, cx, cy, cw, ch, if lit { art::Tone::Lit } else { art::Tone::Plain });
+        art::button_box(frame, cx, cy, cw, ch, if under(r) { art::Tone::Lit } else { art::Tone::Plain });
         art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, art::pal::TEXT);
         self.closers.borrow_mut().push((r, c));
+        if !matches!(c, Close::Welcome | Close::Plan) {
+            let p @ (px, py, pw, ph) = (cx - cw - 2, cy, cw, ch);
+            // (Pinned: pressed in, a gold pin in a gold-rimmed recess.)
+            if self.kept(c) {
+                art::slot_box(frame, px, py, pw, ph, art::Tone::Lit);
+                art::glyph(frame, &art::PIN, px + (pw - 5) / 2, py + (ph - 6) / 2, art::pal::TRIM_LIGHT);
+            } else {
+                art::button_box(frame, px, py, pw, ph, if under(p) { art::Tone::Lit } else { art::Tone::Plain });
+                art::glyph(frame, &art::PIN, px + (pw - 5) / 2, py + (ph - 6) / 2, art::pal::TEXT_DIM);
+            }
+            self.pins.borrow_mut().push((p, c));
+        }
+    }
+
+    /// Whether a panel is pinned.
+    fn kept(&self, c: Close) -> bool {
+        self.kept & (1 << c as u32) != 0
+    }
+
+    /// The panels open, to put back those pinned that anything but their X
+    /// closed (`keep_pinned`).
+    fn open_panels(&self) -> Open {
+        Open { pinned: self.pinned, people: self.people, stats: self.stats, war: self.war, trading: self.trading, orders: self.orders, help: self.help, picked: self.picked, watched: (self.watched, self.linked), detail: self.detail.clone() }
+    }
+
+    /// Puts back each pinned panel that was open (`was`) and has been closed
+    /// since by anything but its X - Esc, a button, a click elsewhere - while
+    /// what it shows is still there. (One showing a building, a company or a
+    /// villager may be turned to another; only closing it is kept from.)
+    fn keep_pinned(&mut self, was: &Open) {
+        let kept = self.kept;
+        let k = |c: Close| kept & (1 << c as u32) != 0;
+        if k(Close::Pinned) && self.pinned.is_none() && was.pinned.is_some_and(|i| self.card(i, true).is_some()) {
+            self.pinned = was.pinned;
+        }
+        for (c, open, now) in [(Close::Town, was.people, &mut self.people), (Close::Stats, was.stats, &mut self.stats), (Close::War, was.war, &mut self.war), (Close::Trade, was.trading, &mut self.trading), (Close::Orders, was.orders, &mut self.orders), (Close::Help, was.help, &mut self.help)] {
+            if k(c) && open {
+                *now = true;
+            }
+        }
+        if k(Close::Picked) && self.picked.is_none() && was.picked.is_some_and(|c| self.game.company(c).is_some()) {
+            self.picked = was.picked;
+        }
+        if k(Close::Watched) && self.watched.is_none() && self.linked.is_none() {
+            (self.watched, self.linked) = was.watched;
+        }
+        if k(Close::Detail) && self.detail.is_none() {
+            self.detail = was.detail.clone();
+        }
     }
 
     fn note(&mut self, note: Note) {
@@ -1287,18 +1365,25 @@ impl Session {
         let (wmx, wmy) = input.world_mouse.unwrap_or((input.mx * vw as i32 / fw.max(1) as i32, input.my * vh as i32 / fh.max(1) as i32));
         self.mouse = (input.mx, input.my);
         self.mods = (input.ctrl, input.shift);
-        // A panel's X pressed: that panel closed, and the press goes no further.
-        let closed = input.left_pressed.then(|| self.closers.borrow().iter().find(|((x, y, w, h), _)| (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)).map(|r| r.1)).flatten();
+        // A panel's X pressed: that panel closed, and the press goes no
+        // further; its pin pressed: pinned, or not.
+        let hit = |list: &std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>| input.left_pressed.then(|| list.borrow().iter().find(|((x, y, w, h), _)| (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)).map(|r| r.1)).flatten();
+        let (closed, pinned) = (hit(&self.closers), hit(&self.pins));
         self.closers.borrow_mut().clear();
+        self.pins.borrow_mut().clear();
+        if let Some(c) = closed {
+            self.close(c);
+        } else if let Some(c) = pinned {
+            self.kept ^= 1 << c as u32;
+        }
         let held;
-        let input = match closed {
-            Some(c) => {
-                self.close(c);
-                held = Input { left_pressed: false, ..input.clone() };
-                &held
-            }
-            None => input,
+        let input = if closed.is_some() || pinned.is_some() {
+            held = Input { left_pressed: false, ..input.clone() };
+            &held
+        } else {
+            input
         };
+        let open = self.open_panels();
         if self.game.hall.is_some() {
             self.welcome = false;
         }
@@ -1413,6 +1498,7 @@ impl Session {
                 }
             }
         }
+        self.keep_pinned(&open);
 
         // Clicks on the build menu and on the speed buttons.
         let rows = self.menu_rows();
@@ -2092,6 +2178,8 @@ impl Session {
             self.trader_seen = trader.0;
         }
 
+        // (The clicks taken: pinned panels closed by any of them open again.)
+        self.keep_pinned(&open);
         // The world, and over it what the land offers and the ghost of what
         // is being placed - drawn at the world's own scale.
         let mut zoomed = std::mem::replace(&mut self.zoomed, Frame::new(1, 1));

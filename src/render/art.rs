@@ -788,6 +788,8 @@ pub fn glyph(frame: &mut Frame, rows: &[&str], x: i32, y: i32, c: pal::Rgb) {
 
 pub const CHECK: [&str; 6] = ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."];
 pub const CROSS: [&str; 5] = ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"];
+/// A pushpin: its head, the plate under it and the needle.
+pub const PIN: [&str; 6] = [".###.", ".###.", ".###.", "#####", "..#..", "..#.."];
 pub const ARROW_DOWN: [&str; 3] = ["#####", ".###.", "..#.."];
 pub const ARROW_UP: [&str; 3] = ["..#..", ".###.", "#####"];
 pub const PLUS: [&str; 5] = ["..#..", "..#..", "#####", "..#..", "..#.."];
