@@ -3479,6 +3479,12 @@ try to build a game that can carry the old game , pull the latest from git to do
 2026-11-24 22:55 UTC
 The guard house was burnt! But was that why the soldiers cold not leave the walls in the latest save! check out why they could not ride out in glory to attack the enemy but ran around inside row n licke a headless checkien! find why the game failed expectations!
 
+2026-11-24 23:24 UTC
+I am aunable to move the bowmens garison, they mvoe but only around a single point on the map
+
+2026-11-24 23:27 UTC
+check curent save
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

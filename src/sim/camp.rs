@@ -453,14 +453,24 @@ impl Game {
                 }
                 self.war_camps[ci].pieces[p as usize].taken = tick + 2;
                 let at = stand_at(&piece.pose);
-                if (s.x - at.0).hypot(s.y - at.1) > 1.5 {
-                    let was = (s.x, s.y);
+                let off = (s.x - at.0).hypot(s.y - at.1);
+                // (Once at work they stay at it.)
+                if off > 1.5 && s.timer == 0 {
                     self.go_to(s, at);
                     // (With their spot shut off - built over, say - they work
                     // from as near as they get: a tent left standing for want
-                    // of a step kept its company from ever moving off.)
-                    let stuck = (s.x - was.0).abs() + (s.y - was.1).abs() < 0.01;
-                    if !stuck || (s.x - piece.pose.x).hypot(s.y - piece.pose.y) > 16.0 {
+                    // of a step kept its company from ever moving off. As
+                    // near as they get: no nearer for the step - one sliding
+                    // to and fro before a spot they could not step onto
+                    // moved every tick and never began, the owner's bowmen
+                    // held at their camp for days by their last tent,
+                    // 2026-11-24. And a tent to strike with no way to it
+                    // found at all comes down from where they stand: it
+                    // must not keep the company.)
+                    let nearer = off - (s.x - at.0).hypot(s.y - at.1) > 0.02;
+                    let near = (s.x - piece.pose.x).hypot(s.y - piece.pose.y) <= 16.0;
+                    let no_way = striking && s.lost > tick;
+                    if !no_way && (nearer || !near) {
                         return true;
                     }
                 }
