@@ -4074,4 +4074,5 @@ even during the night it might get stuck at like 80% because that is where the w
 2026-11-24 21:59 UTC  PR #460: A wall in hand: a 2 x 2 dot at each killing slit toward the dead, in place of the white line along its inside
 2026-11-24 22:04 UTC  PR #461: The dead are carted in however far from a graveyard they lie (by way of the hall), by no more carts than there are dead
 2026-11-24 21:55 UTC  PR #459: Build menu by the bottom row: < Z X C V B N M open the tabs, digits pick; 1-4 the speeds with no list open; F flips; Delete or G removes
+2026-11-24 22:17 UTC  PR #458: Rings while their kind is in hand; a mine's ring its own, steady over days and nights
 2026-11-24 22:26 UTC  PR #464: Soldiers far from their company find their way by the hall; raiders out of arrows stand or wait at home - the owner's ticks 9 ms of a frame to 1
