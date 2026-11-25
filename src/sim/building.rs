@@ -1399,6 +1399,13 @@ impl Kind {
     }
 
     /// How far (in cells) a hub's flow field reaches.
+    /// One of the town's works against the dead: a wall, a gatehouse, a
+    /// tower or a ballista - what a raid gathers out of reach of before it
+    /// storms (`dead::Muster`).
+    pub fn work(self) -> bool {
+        matches!(self, Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista)
+    }
+
     pub fn field_radius(self) -> usize {
         match self {
             Kind::TownHall => HALL_RADIUS,

@@ -1722,8 +1722,10 @@ impl Game {
     /// The nearest of the dead within `reach` of `from`.
     /// Works out again, when the buildings have changed, which squares of
     /// the map lie within RAIDER_REACH of one (sites too): where raiders on
-    /// guard ride by themselves.
-    fn keep_town_reach(&mut self) {
+    /// guard ride by themselves. And those within RAID_MUSTER of one of the
+    /// town's works - its walls, gatehouses, towers and ballistas (`Kind::work`),
+    /// or with none, of any building: where a raid gathers (`muster_reach`).
+    pub(super) fn keep_town_reach(&mut self) {
         let mark = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b.pose.x, b.pose.y))).fold(0u64, |h, (i, x, y)| {
             (h ^ (i as u64) ^ (x.to_bits() as u64) << 21 ^ (y.to_bits() as u64) << 42).wrapping_mul(0x100_0000_01B3)
         });
@@ -1731,28 +1733,37 @@ impl Game {
             return;
         }
         let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
-        // The squares with a building, then each of those spread round.
-        let mut built = vec![false; w * w];
-        for b in self.buildings.iter().flatten() {
-            let (x, y) = ((b.pose.x / sq) as usize, (b.pose.y / sq) as usize);
-            if x < w && y < w {
-                built[y * w + x] = true;
+        // The squares with a building - or of the town's works only - then
+        // each of those spread round.
+        let squares = |works: bool| {
+            let mut built = vec![false; w * w];
+            for (x, y) in self.buildings.iter().flatten().filter(|b| !works || b.kind().work()).map(|b| ((b.pose.x / sq) as usize, (b.pose.y / sq) as usize)) {
+                if x < w && y < w {
+                    built[y * w + x] = true;
+                }
             }
-        }
-        let mut near = vec![false; w * w];
-        let r = (RAIDER_REACH / sq).ceil() as i32;
-        for k in (0..w * w).filter(|&k| built[k]) {
-            let (bx, by) = ((k % w) as i32, (k / w) as i32);
-            for dy in -r..=r {
-                for dx in -r..=r {
-                    let (x, y) = (bx + dx, by + dy);
-                    if (dx * dx + dy * dy) as f32 * sq * sq <= RAIDER_REACH * RAIDER_REACH && x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < w {
-                        near[y as usize * w + x as usize] = true;
+            built
+        };
+        let within = |built: &[bool], reach: f32| {
+            let mut near = vec![false; w * w];
+            let r = (reach / sq).ceil() as i32;
+            for k in (0..w * w).filter(|&k| built[k]) {
+                let (bx, by) = ((k % w) as i32, (k / w) as i32);
+                for dy in -r..=r {
+                    for dx in -r..=r {
+                        let (x, y) = (bx + dx, by + dy);
+                        if (dx * dx + dy * dy) as f32 * sq * sq <= reach * reach && x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < w {
+                            near[y as usize * w + x as usize] = true;
+                        }
                     }
                 }
             }
-        }
-        self.town_reach = (Some(mark), near);
+            near
+        };
+        let all = squares(false);
+        let works = if self.buildings.iter().flatten().any(|b| b.kind().work()) { squares(true) } else { all.clone() };
+        self.muster_reach = within(&works, RAID_MUSTER);
+        self.town_reach = (Some(mark), within(&all, RAIDER_REACH));
     }
 
     /// The nearest of the dead to `from` among those near the town

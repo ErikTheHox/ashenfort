@@ -475,6 +475,20 @@ other castle-building games; the rules are our own.
      arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 2 days after the second, and every day from the second year (`Game::raid_day`).
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.
+   - **Arrayed, gathering, storming** (since 2026-11-25, the owner: "spread out, hold toghter,
+     and try to engage together"; before, a raid came in a file by one road and was shot down a
+     few at a time). All of a raid but its hounds and crows comes on in **bands** of 25, five
+     abreast, side by side 24 px apart - a broad front (some 250 px across for 120, 650 for 300)
+     - each walker kept to its place across it, and none running ahead of its rank. It **halts
+     256 px short of the town's works** - its walls, gatehouses, towers and ballistas, or of any
+     building in a town with none: out of a tower's bowshot (175 px), not a ballista's (270) -
+     and waits there till four in five of it and every giant are up, or 1,500 ticks (five hours)
+     have gone by since the first halted, or a tenth of it has been shot down where it stands.
+     Then the **horn**, and it **storms together**: each walker is given its time to set off, the
+     one with furthest to go for its pace (a giant) at once, the faster as much later as brings
+     them all to the works at once - three hours later at the most; those still on the way when
+     the horn blows set off as they come. With 120 skeletons that is several points of a wall
+     struck at once, not one after another. A raid in a game saved before then comes as it did.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
      villager; a soldier falls to 3.
    - **Fire:** every building they pass within reach is set alight, except stone (the town hall,

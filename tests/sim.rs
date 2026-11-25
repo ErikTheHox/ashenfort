@@ -5778,6 +5778,65 @@ fn flipped_buildings_stand_mirrored() {
     assert!(stands_up(cover(&game, side(&flipped, -21.0))) && !stands_up(cover(&game, side(&flipped, 21.0))));
 }
 
+/// A raid comes on arrayed: spread across a broad front, halting short of
+/// the town - out of a tower's bowshot - till it is gathered, then storming
+/// together, its giant set off first so that it comes up with the rest.
+/// (Until 2026-11-25 the dead came in a file and were shot down a few at a
+/// time: the owner's "spread out, hold together, and try to engage
+/// together".)
+#[test]
+fn a_raid_gathers_out_of_bowshot_and_storms_together() {
+    use final_defense::sim::dead::{DeadKind, Muster, Skeleton};
+    let mut game = Game::with_world(World::blank(2048), 61);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    // (No newcomers: their tents would be the town's edge.)
+    game.settlers_due = -1000.0;
+    let hall = game.place_built(pose(Kind::TownHall, 1024.5, 1600.5, 0.0, -1.0)).unwrap();
+    for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
+        game.tick();
+    }
+    let at = game.buildings[hall as usize].as_ref().unwrap().pose;
+    let mut ids = Vec::new();
+    for k in 0..60u32 {
+        game.skeletons.push(Skeleton::new(k, 1000.0 + (k % 8) as f32 * 6.0, 700.0 + (k / 8) as f32 * 6.0, DeadKind::Skeleton));
+        ids.push(k);
+    }
+    game.skeletons.push(Skeleton::new(99, 1024.0, 640.0, DeadKind::Giant));
+    ids.push(99);
+    game.musters.push(Muster::arrayed(1, &ids));
+    let off = |s: &Skeleton| (s.x - at.x).hypot(s.y - at.y);
+    let (mut nearest, mut width, mut horn) = (f32::MAX, 0.0f32, None);
+    let (mut first_in, mut giant_in) = (None, None);
+    for t in 0..(3 * DAY_TICKS) {
+        game.tick();
+        let storm = game.musters.first().and_then(|m| m.storm);
+        if horn.is_none() && storm.is_some() {
+            horn = Some(t);
+            let xs: Vec<f32> = game.skeletons.iter().filter(|s| !s.giant()).map(|s| s.x).collect();
+            width = xs.iter().cloned().fold(f32::MIN, f32::max) - xs.iter().cloned().fold(f32::MAX, f32::min);
+        }
+        if horn.is_none() {
+            nearest = game.skeletons.iter().map(off).fold(nearest, f32::min);
+        }
+        if first_in.is_none() && game.skeletons.iter().any(|s| !s.giant() && off(s) < 170.0) {
+            first_in = Some(t);
+        }
+        if giant_in.is_none() && game.skeletons.iter().any(|s| s.giant() && off(s) < 170.0) {
+            giant_in = Some(t);
+        }
+        if first_in.is_some() && giant_in.is_some() {
+            break;
+        }
+    }
+    let horn = horn.expect("the horn to storm");
+    assert!(nearest > RAID_MUSTER - 2.0 * TOWN_SQUARE as f32, "none came nearer than {nearest:.0} px before the horn");
+    assert!(width > 100.0, "on a broad front: {width:.0} px across");
+    let (first_in, giant_in) = (first_in.expect("the dead at the hall"), giant_in.expect("the giant at the hall"));
+    assert!(first_in > horn, "nobody at the hall before the horn");
+    assert!(giant_in.abs_diff(first_in) < 400, "the giant up with the rest: {giant_in} and {first_in}");
+}
+
 /// The war panel's forecast: the next raid's day and the side it comes
 /// from - the east for the first ones, then the south or the north.
 #[test]
