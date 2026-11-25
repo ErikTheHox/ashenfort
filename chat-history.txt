@@ -4138,3 +4138,4 @@ make balista tower have 50% more range. arn arrow toekr 30%
 2026-11-24 23:15 UTC  PR #470: Town plan: its own pin, and the work and the build area in one view
 2026-11-24 23:37 UTC  PR #473: The title's town built out: a swinging road, lanes at angles, sixty houses turned along them
 2026-11-24 23:49 UTC  PR #474: A tent is struck from as near as a soldier gets; the sideways step no longer overshoots - the owner's bowmen move again
+2026-11-25 02:35 UTC  PR #480: Pathfinding a magnitude further for less: rough way over blocks, cells' way in a corridor; soldiers' and the dead's caps x10
