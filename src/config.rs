@@ -1136,6 +1136,10 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// 4 px) a tick along their way - so they come about when they did, and
 /// the way they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
+/// One of the dead where its way does not lead has reached the town only
+/// with a building within this of it (px): further out it has strayed, and
+/// makes straight for the town.
+pub const DEAD_STRAYED: f32 = 200.0;
 pub const DEAD_FAR_CELLS: u32 = 8;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
 /// are coming; 12 until 2026-11-24, when the owner had them come a little
@@ -1320,6 +1324,9 @@ pub const BURN_TICKS: u32 = 7200;
 /// nearest building that is not on fire and hides in it for at least
 /// HIDE_TICKS, until none of the dead is that near.
 pub const FEAR_RADIUS: f32 = 64.0;
+/// The dead within this of one another, chained, are one group
+/// (`Game::dead_groups`: the top bar's skull goes to each in turn).
+pub const DEAD_GROUP_REACH: f32 = 120.0;
 /// One gone a day without food comes out of hiding for supper unless the
 /// dead are this near (`Game::fear_of`).
 pub const FEAR_HUNGRY: f32 = 24.0;
