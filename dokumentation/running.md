@@ -671,6 +671,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 362. The eye at the end of a company's row in its garrison's panel, clicked where it is drawn, picks the company out and takes the view as close as it goes: over its front line just hired, at its rally point; over its garrison when it is at home (`src/ui/army.rs`, unit test `a_companys_eye_shows_it`).
 363. A raid of sixty and a giant, arrayed, comes on a front over 100 px across, halts out of a tower's bowshot from the town till it is gathered, and storms together: nobody at the hall before the horn, the giant up with the rest (`a_raid_gathers_out_of_bowshot_and_storms_together`).
 364. A town planner's site, pinned, has its panel: its build area set to 40% holds, and the villagers build nothing in its ring until it is built, then do (`ui::tests::a_planners_site_can_be_set_before_it_is_built`).
+365. With nothing wanted and 12 pots in store, a potter in a town of ten works on to MIN_STOCK (40) pottery and no further (`a_potter_keeps_the_stores_stocked_with_nothing_wanted`; the old rule stopped at 12).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

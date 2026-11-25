@@ -3791,6 +3791,10 @@ fishing places are slightly to weak
   Docks are slightly weak. Which fix? -> Richer water +25%
 is it merged
 Allow the setting of the palling range for the town planner even during construction(will not work during construction, but then you can get all the settings done in one go)
+Make sure if there is workers that they work, untill some minimal level of products exists, like in my town only 12 pots exist but no one works on pots, have a minimum target for a population like atlest 40-50 pots and end game maybe 200-300 when we hit 800 people
+  Which should get a population-based minimum stock? -> All capped goods (Recommended)
+  Which minimum should the stores be kept at? -> 40, +0.3 a head (Recommended)
+think of how to set this min target for most productions
 
 == What came of it: pull requests merged into main ==
 

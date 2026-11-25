@@ -1661,6 +1661,21 @@ impl Game {
     /// What carpenter's `b` makes next: what the player ordered, one of each
     /// in turn (after what it made last) while the stores have room for it;
     /// with nothing ordered, what the town wants (`carpentry_but`).
+    /// How much of a good made as it is wanted the stores are to hold, its
+    /// makers working while they hold less: what is wanted now and a few
+    /// more, or MIN_STOCK (MIN_TOOLS) by the people, whichever is more.
+    pub fn stock_aim(&self, cargo: Cargo) -> u32 {
+        let least = |(floor, per_head): (u32, f32)| floor.max((per_head * self.pop as f32) as u32);
+        match cargo {
+            Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
+            Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)),
+            Cargo::Clothes => (self.undressed as u32 + CLOTHES_KEEP).max(least(MIN_STOCK)),
+            Cargo::Coats => (self.undressed as u32 + COATS_KEEP).max(least(MIN_STOCK)),
+            Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
+            _ => 0,
+        }
+    }
+
     pub fn carpentry_at(&self, b: &building::Building) -> Option<Cargo> {
         self.ordered_next(b).or_else(|| self.carpentry_but(b.off))
     }
