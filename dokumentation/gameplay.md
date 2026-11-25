@@ -1722,7 +1722,8 @@ The first holds the people: everyone (pointing at it gives grown-ups and childre
 work, the travellers and who is on the way), those without work (and what they do instead;
 clicked, since 2026-11-21, they open the work order - its own panel since 2026-11-23),
 free beds, and - only when there are any - the homeless, soldiers and the
-dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
+dead on the map (clicked, since 2026-11-25, the skull takes the view to each group of the dead in
+turn, the biggest first: those within 120 px of one another, chained, are a group). The second holds the gold (pointing at it gives the taxes a day) and the
 (Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**
 took its place - the lived-in houses' average, 0 to 100, with a smiling face; pointing at it
 gives how many houses are happy, content and unhappy, whether it is rising or falling since the

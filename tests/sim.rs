@@ -2608,7 +2608,8 @@ fn crows_fly_over_walls_and_fall_only_to_shots() {
 }
 
 /// A necromancer comes from the eighth raid. It walks to the fallen lying
-/// near and raises them as skeletons, one at a time; it steps away from
+/// near and raises them as skeletons, one at a time - each risen on the
+/// map's edge, the body gone from where it lay; it steps away from
 /// soldiers come near.
 #[test]
 fn a_necromancer_raises_the_fallen() {
@@ -2623,9 +2624,21 @@ fn a_necromancer_raises_the_fallen() {
         game.bodies.push(Body { x, y, day: 0 });
     }
     game.skeletons.push(Skeleton::new(0, 140.0, 460.0, DeadKind::Necromancer));
-    run(&mut game, 400 + NECRO_RAISE as u32 * 2);
-    let risen = game.skeletons.iter().filter(|s| s.kind == DeadKind::Skeleton).count();
+    // (Each as it rises: how far from the map's edge.)
+    let (mut seen, mut inland) = (std::collections::HashSet::new(), 0.0f32);
+    for _ in 0..400 + NECRO_RAISE as u32 * 2 {
+        game.tick();
+        for s in game.skeletons.iter().filter(|s| s.kind == DeadKind::Skeleton) {
+            if seen.insert(s.id) {
+                inland = inland.max(s.x.min(s.y).min(512.0 - s.x).min(512.0 - s.y));
+            }
+        }
+    }
+    let risen = seen.len();
     assert!(risen >= 2 && game.bodies.len() == 3 - risen, "the fallen raised one at a time: {risen} risen, {} lying", game.bodies.len());
+    // (The owner, 2026-11-25: every enemy rises on the border. Till then
+    // they stood up where the bodies lay, 80 px and more into this map.)
+    assert!(inland <= RAID_EDGE + 16.0, "each rises on the map's edge, not where the body lay: {inland:.0} px in");
     // Near a company: it steps away from the soldiers.
     let (mut game, _, company) = walled_company(78);
     let at = game.companies.iter().find(|c| c.id == company).unwrap().anchor;

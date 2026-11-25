@@ -157,21 +157,11 @@ impl Game {
         self.raid_from = Some((x, y));
         self.raids_sent += 1;
         self.hear_all(Noise::Horn);
-        // (Along the edge they rise by: the way in from it, and along it.)
-        let size = self.world.size as f32;
-        let (nx, ny) = [(x, (1.0, 0.0)), (size - x, (-1.0, 0.0)), (y, (0.0, 1.0)), (size - y, (0.0, -1.0))].into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map_or((1.0, 0.0), |e| e.1);
         let raise = |game: &mut Game, k: u32, r: f32, kind: DeadKind| {
-            // (A crowd spread round where they rise, the more the wider -
-            // along the edge, hardly in from it: all of them on the border.)
-            let (a, r) = (k as f32 * 2.4, r + 2.5 * (k as f32).sqrt());
-            let (ox, oy) = (a.cos() * r, a.sin() * r);
-            let (side, depth) = (ox * -ny + oy * nx, (ox * nx + oy * ny).abs() * 0.3);
             let id = game.next_skeleton;
             game.next_skeleton += 1;
-            // (Never off the map.)
-            let edge = game.world.size as f32 - 2.0;
-            let (sx, sy) = (x - ny * side + nx * depth, y + nx * side + ny * depth);
-            let mut s = Skeleton::new(id, sx.clamp(2.0, edge), sy.clamp(2.0, edge), kind);
+            let (sx, sy) = game.edge_place((x, y), k, r);
+            let mut s = Skeleton::new(id, sx, sy, kind);
             s.look = (x, y);
             game.skeletons.push(s);
         };
@@ -197,6 +187,39 @@ impl Game {
         for k in 0..self.necros_in(self.raids_sent) {
             raise(self, k, 20.0, DeadKind::Necromancer);
         }
+    }
+
+    /// Where the `k`-th of a crowd rises by the spot (x, y) on the map's
+    /// edge: spread round it, the more the wider and from `r` out - along
+    /// the edge, hardly in from it, never off the map. All of them on the
+    /// border.
+    fn edge_place(&self, (x, y): (f32, f32), k: u32, r: f32) -> (f32, f32) {
+        // (The way in from the edge the spot is by, and along it.)
+        let size = self.world.size as f32;
+        let (nx, ny) = [(x, (1.0, 0.0)), (size - x, (-1.0, 0.0)), (y, (0.0, 1.0)), (size - y, (0.0, -1.0))].into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map_or((1.0, 0.0), |e| e.1);
+        let (a, r) = (k as f32 * 2.4, r + 2.5 * (k as f32).sqrt());
+        let (ox, oy) = (a.cos() * r, a.sin() * r);
+        let (side, depth) = (ox * -ny + oy * nx, (ox * nx + oy * ny).abs() * 0.3);
+        // (Somewhere the town can be walked to from, as the spot itself
+        // is: at a valley's mouth the ground beside it is rock, and one
+        // set down there stood on the edge for good - 2026-11-25. Nearer
+        // the spot till it is, at the last on it.)
+        let walks = |x: f32, y: f32| self.dead_far.as_ref().is_none_or(|f| f.reaches(x, y)) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
+        [1.0, 0.5, 0.25, 0.0]
+            .into_iter()
+            .map(|near| {
+                let (sx, sy) = (x + (-ny * side + nx * depth) * near, y + (nx * side + ny * depth) * near);
+                (sx.clamp(2.0, size - 2.0), sy.clamp(2.0, size - 2.0))
+            })
+            .find(|&(sx, sy)| walks(sx, sy))
+            .unwrap_or((x.clamp(2.0, size - 2.0), y.clamp(2.0, size - 2.0)))
+    }
+
+    /// The spot on the map's edge (RAID_EDGE in from it) nearest a place.
+    fn nearest_edge(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let (lo, hi) = (RAID_EDGE, self.world.size as f32 - RAID_EDGE);
+        let (cx, cy) = (x.clamp(lo, hi), y.clamp(lo, hi));
+        [(cx - lo, (lo, cy)), (hi - cx, (hi, cy)), (cy - lo, (cx, lo)), (hi - cy, (cx, hi))].into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map_or((lo, cy), |e| e.1)
     }
 
     /// How many of raid `wave`'s `size` skeletons wear iron: none before
@@ -613,6 +636,18 @@ impl Game {
             }
             return;
         }
+        // Off its way with no building near: it has not come to the town,
+        // it has strayed - straight for the town till it is on its way
+        // again. (Without this, where its way did not lead was taken for
+        // the town reached: one risen on the edge at a valley's mouth
+        // stepped onto such ground 140 px on and stood there, 380 px from
+        // the nearest building, for good - the audit, 2026-11-25.)
+        // (With a way to the town at all: with none there is no town to stray from.)
+        if dir == DIR_NONE && !s.reached && self.dead_far.is_some() && !self.buildings.iter().flatten().any(|b| (b.pose.x - s.x).hypot(b.pose.y - s.y) < DEAD_STRAYED) {
+            let town = self.centre();
+            self.shamble(s, town);
+            return;
+        }
         s.reached |= dir == DIR_GOAL || dir == DIR_NONE;
         if s.reached {
             // There: on to the nearest building that will burn.
@@ -825,7 +860,8 @@ impl Game {
     /// A necromancer's tick, when it has something to do: away from a
     /// soldier come near; else to the nearest of the fallen lying within
     /// NECRO_SEEK, and once within NECRO_REACH, raising it as a skeleton
-    /// every NECRO_RAISE ticks. False with nothing to do: it walks on with
+    /// every NECRO_RAISE ticks - the body gone, the skeleton risen on the
+    /// map's edge. False with nothing to do: it walks on with
     /// its raid.
     fn conjure(&mut self, s: &mut Skeleton) -> bool {
         s.wait = s.wait.saturating_sub(1);
@@ -859,9 +895,17 @@ impl Game {
                     self.bodies.swap_remove(k);
                 }
             }
+            // The body is gone from where it lay; the one it is raised as
+            // rises on the map's edge, by where the raid came in - or, with
+            // no raid to go by, on the edge nearest the necromancer - and
+            // walks in from there (the owner, 2026-11-25: every enemy rises
+            // on the border, the necromancer's too; till then it stood up
+            // where the body lay, in the town or 300 px into the map).
             let id = self.next_skeleton;
             self.next_skeleton += 1;
-            let mut risen = Skeleton::new(id, at.0, at.1, DeadKind::Skeleton);
+            let from = self.raid_from.or_else(|| self.find_raid_from()).unwrap_or_else(|| self.nearest_edge((s.x, s.y)));
+            let rise = self.edge_place(from, id % 48, 6.0);
+            let mut risen = Skeleton::new(id, rise.0, rise.1, DeadKind::Skeleton);
             risen.look = (s.x, s.y);
             self.skeletons.push(risen);
             self.hear(Noise::Bones, at.0, at.1);
@@ -1405,6 +1449,38 @@ impl Game {
     /// The dead within the village's reach, for the top bar.
     pub fn the_dead(&self) -> usize {
         self.skeletons.len()
+    }
+
+    /// The dead in groups: those within DEAD_GROUP_REACH of one another,
+    /// chained, are one - each group's middle and how many are in it, the
+    /// biggest first (the top bar's skull clicked goes to each in turn,
+    /// the owner, 2026-11-25).
+    pub fn dead_groups(&self) -> Vec<((f32, f32), usize)> {
+        let n = self.skeletons.len();
+        let mut group = vec![usize::MAX; n];
+        let mut groups = Vec::new();
+        for start in 0..n {
+            if group[start] != usize::MAX {
+                continue;
+            }
+            let g = groups.len();
+            group[start] = g;
+            let (mut stack, mut sum, mut count) = (vec![start], (0.0, 0.0), 0);
+            while let Some(k) = stack.pop() {
+                let s = &self.skeletons[k];
+                (sum.0, sum.1, count) = (sum.0 + s.x, sum.1 + s.y, count + 1);
+                for j in 0..n {
+                    let o = &self.skeletons[j];
+                    if group[j] == usize::MAX && (o.x - s.x).hypot(o.y - s.y) < DEAD_GROUP_REACH {
+                        group[j] = g;
+                        stack.push(j);
+                    }
+                }
+            }
+            groups.push(((sum.0 / count as f32, sum.1 / count as f32), count));
+        }
+        groups.sort_by(|a, b| b.1.cmp(&a.1));
+        groups
     }
 }
 
