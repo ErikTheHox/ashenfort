@@ -1591,7 +1591,7 @@ impl Game {
                     b.making
                 } else if let Some(armour) = self.armament_but(Kind::Leatherworker, b.off) {
                     armour
-                } else if wool && self.coats < self.undressed as u32 + COATS_KEEP && b.off & (1 << Cargo::Coats as u64) == 0 {
+                } else if wool && self.coats < self.stock_aim(Cargo::Coats) && b.off & (1 << Cargo::Coats as u64) == 0 {
                     Cargo::Coats
                 } else {
                     return None;
@@ -1818,20 +1818,21 @@ impl Game {
             Kind::Hunter => b.yard[0] < LODGE_YARD && self.count(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
             // The river always gives, but not in winter, when it is frozen.
             Kind::Dock => self.clock.season() != WINTER && self.count(Cargo::Fish) < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
-            // The smithy forges only as many tools as there are hands to use them.
-            Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
+            // The smithy forges as many tools as there are hands to use them, and
+            // a few spare (`stock_aim`).
+            Kind::Smithy => self.tools < self.stock_aim(Cargo::Tools) && self.can_process(b, recipe(b.kind())),
             Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             // A tannery tans every hide there is while there is room for the
             // leather (the owner, 2026-11-20: it stopped at 20 leather before).
             Kind::Tannery => self.count(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
             // A weaver weaves while people will go without by spring.
-            Kind::Weaver => self.clothes < self.undressed as u32 + CLOTHES_KEEP && self.can_process(b, recipe(b.kind())),
+            Kind::Weaver => self.clothes < self.stock_aim(Cargo::Clothes) && self.can_process(b, recipe(b.kind())),
             // A clay pit digs while the stores are short of clay; a tile kiln
             // fires while the houses roofing in tiles want more.
             Kind::ClayPit => self.clay < CLAY_KEEP && self.can_process(b, recipe(b.kind())),
-            Kind::TileKiln => self.roof_tiles < self.tiles_wanted + TILES_KEEP && self.can_process(b, recipe(b.kind())),
-            Kind::Potter => self.pottery < self.pots_wanted + POTTERY_KEEP && self.can_process(b, recipe(b.kind())),
+            Kind::TileKiln => self.roof_tiles < self.stock_aim(Cargo::RoofTiles) && self.can_process(b, recipe(b.kind())),
+            Kind::Potter => self.pottery < self.stock_aim(Cargo::Pottery) && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A brewery needs a barrel, brought to it, for every batch.
@@ -3509,11 +3510,11 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
+            Some(Kind::Weaver) => self.clothes >= self.stock_aim(Cargo::Clothes),
             Some(Kind::Tannery) => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
             Some(Kind::ClayPit) => self.clay >= CLAY_KEEP,
-            Some(Kind::TileKiln) => self.roof_tiles >= self.tiles_wanted + TILES_KEEP,
-            Some(Kind::Potter) => self.pottery >= self.pots_wanted + POTTERY_KEEP,
+            Some(Kind::TileKiln) => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
+            Some(Kind::Potter) => self.pottery >= self.stock_aim(Cargo::Pottery),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
