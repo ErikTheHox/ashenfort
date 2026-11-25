@@ -157,14 +157,21 @@ impl Game {
         self.raid_from = Some((x, y));
         self.raids_sent += 1;
         self.hear_all(Noise::Horn);
+        // (Along the edge they rise by: the way in from it, and along it.)
+        let size = self.world.size as f32;
+        let (nx, ny) = [(x, (1.0, 0.0)), (size - x, (-1.0, 0.0)), (y, (0.0, 1.0)), (size - y, (0.0, -1.0))].into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map_or((1.0, 0.0), |e| e.1);
         let raise = |game: &mut Game, k: u32, r: f32, kind: DeadKind| {
-            // (A crowd spread round where they rise, the more the wider.)
+            // (A crowd spread round where they rise, the more the wider -
+            // along the edge, hardly in from it: all of them on the border.)
             let (a, r) = (k as f32 * 2.4, r + 2.5 * (k as f32).sqrt());
+            let (ox, oy) = (a.cos() * r, a.sin() * r);
+            let (side, depth) = (ox * -ny + oy * nx, (ox * nx + oy * ny).abs() * 0.3);
             let id = game.next_skeleton;
             game.next_skeleton += 1;
-            // (Never off the map, risen by its edge.)
+            // (Never off the map.)
             let edge = game.world.size as f32 - 2.0;
-            let mut s = Skeleton::new(id, (x + a.cos() * r).clamp(2.0, edge), (y + a.sin() * r).clamp(2.0, edge), kind);
+            let (sx, sy) = (x - ny * side + nx * depth, y + nx * side + ny * depth);
+            let mut s = Skeleton::new(id, sx.clamp(2.0, edge), sy.clamp(2.0, edge), kind);
             s.look = (x, y);
             game.skeletons.push(s);
         };
@@ -336,49 +343,28 @@ impl Game {
 
     /// Where this raid comes from: the first RAIDS_EAST from the east, then
     /// from the south or the north until RAIDS_SIDES, then from any side -
-    /// so the first defences can be planned: as far out as there is a way
-    /// in, from the edge of the map (owner, 2026-11-21; before, at most
-    /// RAID_DISTANCE from the town hall) - RAID_EDGE short of it - in. Far
-    /// out and out of sight they hurry (`step_skeleton`), so they come about
-    /// when they did. Somewhere the town hall can be walked to from.
+    /// so the first defences can be planned. Always on the map's edge,
+    /// RAID_EDGE in from it (the owner, 2026-11-21; without exception since
+    /// 2026-11-25 - before, failing a way in at the edge, nearer the town):
+    /// of the spots round the whole edge, the one nearest the way the raid
+    /// comes from that the town hall can be walked to from; else the open
+    /// one nearest that way. Far out and out of sight they hurry
+    /// (`step_skeleton`), so they come about when they did.
     pub(super) fn find_raid_from(&self) -> Option<(f32, f32)> {
         let (cx, cy) = self.centre();
         // (Their own way: walls and moats are climbed, not gone round.)
         let far = self.dead_far.as_ref()?;
-        let (toward, spread) = self.raid_bearing(self.raids_sent);
-        let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && far.reaches(x, y) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
-        // How far out the map's edge lies that way, RAID_EDGE short of it.
-        let size = self.world.size as f32;
-        let edge = |(ux, uy): (f32, f32)| {
-            let reach = |c: f32, u: f32| if u > 0.0 { (size - RAID_EDGE - c) / u } else if u < 0.0 { (RAID_EDGE - c) / u } else { f32::MAX };
-            reach(cx, ux).min(reach(cy, uy)).max(0.0)
-        };
-        for f in [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3] {
-            for k in 0..24 {
-                let off = ((k + 1) / 2) as f32 * spread / 12.0 * if k % 2 == 0 { 1.0 } else { -1.0 };
-                let a = toward + off;
-                let u = (a.cos(), a.sin());
-                let r = edge(u) * f;
-                let (x, y) = (cx + u.0 * r, cy + u.1 * r);
-                // (Never nearer than the nearest they rose before.)
-                if r >= 0.15 * RAID_DISTANCE && open(x, y) {
-                    return Some((x, y));
-                }
-            }
-        }
-        // (No way in from far out: nearer, as before.)
-        for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
-            for k in 0..24 {
-                // Out from the middle of that side, then either side of it.
-                let off = ((k + 1) / 2) as f32 * spread / 12.0 * if k % 2 == 0 { 1.0 } else { -1.0 };
-                let a = toward + off;
-                let (x, y) = (cx + a.cos() * r, cy + a.sin() * r);
-                if open(x, y) {
-                    return Some((x, y));
-                }
-            }
-        }
-        None
+        let toward = self.raid_bearing(self.raids_sent).0;
+        let (ux, uy) = (toward.cos(), toward.sin());
+        let open = |&(x, y): &(f32, f32)| self.world.inside(x as i32, y as i32) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
+        // The spots round the edge, RAID_EDGE in, every RAID_EDGE along it;
+        // the nearer the raid's way from the middle of the town, the better.
+        let (lo, hi) = (RAID_EDGE, self.world.size as f32 - RAID_EDGE);
+        let n = ((hi - lo) / RAID_EDGE) as i32;
+        let spots = (0..=n).map(|k| lo + (hi - lo) * k as f32 / n as f32).flat_map(|t| [(t, lo), (t, hi), (lo, t), (hi, t)]);
+        let along = |&(x, y): &(f32, f32)| ((x - cx) * ux + (y - cy) * uy) / (x - cx).hypot(y - cy).max(1.0);
+        let best = |pick: &dyn Fn(&(f32, f32)) -> bool| spots.clone().filter(open).filter(|p| pick(p)).max_by(|a, b| along(a).total_cmp(&along(b)));
+        best(&|&(x, y)| far.reaches(x, y)).or_else(|| best(&|_| true))
     }
 
     /// Where to aim at the dead `k` from `from` with a shot flying `speed`

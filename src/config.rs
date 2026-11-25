@@ -1130,7 +1130,8 @@ pub const RAID_GROWTH: [f32; 3] = [1.05, 1.06, 1.07];
 pub const FIRST_RAID: f32 = 1.5;
 pub const RAID_DISTANCE: f32 = 1500.0;
 /// Since 2026-11-21 (the owner) a raid rises at the edge of the map,
-/// RAID_EDGE short of it, the way it comes from; beyond RAID_DISTANCE of
+/// RAID_EDGE short of it, the way it comes from - always there, since
+/// 2026-11-25 (`Game::find_raid_from`); beyond RAID_DISTANCE of
 /// the town hall, out of sight, the dead come on DEAD_FAR_CELLS cells (of
 /// 4 px) a tick along their way - so they come about when they did, and
 /// the way they come, the whole of it, can be walled.
@@ -1396,8 +1397,9 @@ pub const MOAT_GAP: f32 = 2.0;
 /// a building of its own. An end meeting rock or water within
 /// WALL_GROUND_SNAP is carried on into it and WALL_OVERLAP further, filling
 /// the pocket between; an end within WALL_SNAP of another wall's joins it. A
-/// wall is WALL_MIN_LEN to WALL_MAX_LEN long, never bent tighter than
-/// WALL_MIN_RADIUS. Where a road crosses it a gatehouse is set in,
+/// wall may be any length and bent as tight as drawn (since 2026-11-25, the
+/// owner's: any layout); bent tighter than WALL_MIN_RADIUS its band may
+/// have gaps at the bend. Where a road crosses it a gatehouse is set in,
 /// GATEHOUSE_LEN along it; crossings within GATEHOUSE_MERGE are one.
 pub const WALL_WIDTH: f32 = 16.0;
 pub const WALL_FACE: f32 = 2.0;
@@ -1408,8 +1410,6 @@ pub const WALL_SNAP: f32 = 12.0;
 /// In wall mode the cursor snaps to a remembered end of a wall within
 /// WALL_NODE_SNAP (or four screen pixels, zoomed out).
 pub const WALL_NODE_SNAP: f32 = 12.0;
-pub const WALL_MIN_LEN: f32 = 24.0;
-pub const WALL_MAX_LEN: f32 = 640.0;
 /// A wall may cross water up to WALL_WATER_SPAN wide - a river, as far as
 /// the longest bridge spans - standing in it; wider water and the sea not.
 pub const WALL_WATER_SPAN: f32 = 60.0;
@@ -1421,8 +1421,9 @@ pub const GATEHOUSE_MERGE: f32 = 48.0;
 /// town guards on duty man the towers, shooting with the tower's own bows
 /// TOWER_REACH times as far as from the ground (1.5 until 2026-11-24, the
 /// owner: 30% further). A bowman standing on a wall
-/// shoots WALL_REACH times as far.
-pub const TOWER_ARCHERS: usize = 4;
+/// shoots WALL_REACH times as far. Ten to a tower since 2026-11-25 (the
+/// owner's; four before).
+pub const TOWER_ARCHERS: usize = 10;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
 /// A tower with no crew of its own is manned by bowmen of a company posted

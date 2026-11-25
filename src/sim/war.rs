@@ -429,8 +429,22 @@ fn crew_post(kind: Kind) -> bool {
     matches!(kind, Kind::Tower | Kind::Ballista)
 }
 
-/// Where the four on a tower stand: at its corners.
-const TOWER_CORNERS: [(f32, f32); 4] = [(-4.0, -4.0), (4.0, -4.0), (-4.0, 4.0), (4.0, 4.0)];
+/// Where the bowmen on a tower stand, the first first: the platform's four
+/// inner corners (all there were until 2026-11-25, four to a tower), then
+/// the log bastions at its back corners, the boxes at either side and at
+/// the back, and the middle - none by the door, the way up.
+const TOWER_PLACES: [(f32, f32); TOWER_ARCHERS] = [
+    (-4.0, -4.0),
+    (4.0, -4.0),
+    (-4.0, 4.0),
+    (4.0, 4.0),
+    (-11.5, -11.5),
+    (11.5, -11.5),
+    (-12.5, 0.0),
+    (12.5, 0.0),
+    (0.0, -12.5),
+    (0.0, 0.0),
+];
 /// Where a ballista's crew stand: either side of the stock, behind the bow.
 const BALLISTA_PLACES: [(f32, f32); BALLISTA_CREW] = [(-3.0, -2.5), (3.0, -2.5)];
 
@@ -1301,7 +1315,7 @@ impl Game {
     }
 
     /// The guards at a tower: the first TOWER_ARCHERS of them up on its
-    /// platform, one at each corner, shooting at the dead in reach with the
+    /// platform, each at their place (`TOWER_PLACES`), shooting at the dead in reach with the
     /// tower's bows and arrows. (Turned toward the dead, for the picture.)
     fn man_towers(&mut self) {
         for t in 0..self.towers.len() {
@@ -1321,7 +1335,7 @@ impl Game {
             let mut up: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.on_tower(&self.npcs[i]) == Some(tower)).collect();
             up.sort_by_key(|&i| self.npcs[i].id);
             for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
-                let corner = TOWER_CORNERS[place];
+                let corner = TOWER_PLACES[place];
                 let at = pose.world(corner.0, corner.1);
                 // Over to the corner, a step at a time.
                 let n = &mut self.npcs[i];
@@ -1391,11 +1405,11 @@ impl Game {
     }
 
     /// A soldier of a tower's own crew, up on it (`drilling`: in sight): at
-    /// their corner, shooting at the dead within reach - half as far again
+    /// their place, shooting at the dead within reach - half as far again
     /// as from the ground - with arrows from the tower's store.
     fn man_tower(&mut self, s: &mut Soldier, pose: Pose, place: usize) {
         s.drilling = true;
-        let corner = TOWER_CORNERS[place % TOWER_CORNERS.len()];
+        let corner = TOWER_PLACES[place % TOWER_PLACES.len()];
         stride(s, pose.world(corner.0, corner.1));
         if s.arrows == 0 {
             let g = s.garrison;
@@ -1428,7 +1442,7 @@ impl Game {
             let j = if c.front < c.members.len() { place.checked_sub(c.front)? } else { place };
             *BALLISTA_PLACES.get(j)?
         } else {
-            TOWER_CORNERS[place.checked_sub(c.front).filter(|&j| s.arm == Arm::Bow && j < TOWER_ARCHERS)?]
+            TOWER_PLACES[place.checked_sub(c.front).filter(|&j| s.arm == Arm::Bow && j < TOWER_ARCHERS)?]
         };
         Some((t, b.door_px(), b.pose.world(spot.0, spot.1)))
     }
@@ -2606,6 +2620,36 @@ impl Game {
         (self.soldiers.len(), self.soldiers.iter().filter(|s| s.arm.bow()).count())
     }
 
+    /// How far a company reaches, for the player's eye (the owner,
+    /// 2026-11-24: "I want to see the attack range and engage range of
+    /// bowmen, just to have all the information"). `shoots`: where its
+    /// bowmen in sight stand between them, and how far they shoot from
+    /// where each stands - BOW_RANGE, further up on a wall or a tower (the
+    /// furthest of them); None with no bowman out. `engages`: the ground
+    /// it goes out over against the dead - on guard, GUARD_REACH round its
+    /// post, or round its garrison while it is in; None on hold, when it
+    /// stays where it stands and fights only what comes within its own
+    /// reach, and on attack, when it goes after the dead anywhere
+    /// (`anywhere`).
+    pub fn company_reach(&self, id: u32) -> Option<CompanyReach> {
+        let c = self.company(id)?;
+        let bowmen: Vec<&Soldier> = self.soldiers.iter().filter(|s| s.company == id && s.arm.bow() && s.visible()).collect();
+        let shoots = (!bowmen.is_empty()).then(|| {
+            let n = bowmen.len() as f32;
+            let centre = (bowmen.iter().map(|s| s.x).sum::<f32>() / n, bowmen.iter().map(|s| s.y).sum::<f32>() / n);
+            let far = |s: &&Soldier| BOW_RANGE * if self.up_tower(s.x, s.y) { TOWER_REACH } else if s.up.is_some() { WALL_REACH } else { 1.0 };
+            (centre, bowmen.iter().map(far).fold(0.0, f32::max))
+        });
+        let home = self.buildings.get(c.home as usize).and_then(|b| b.as_ref()).map(|b| b.door_px());
+        let out = c.formed && c.out;
+        let engages = match (out, c.order) {
+            (false, _) => home.map(|door| (door, GUARD_REACH)),
+            (true, Order::Guard) => Some((c.post, GUARD_REACH)),
+            (true, Order::Hold | Order::Attack) => None,
+        };
+        Some(CompanyReach { shoots, engages, anywhere: out && c.order == Order::Attack })
+    }
+
     /// What of a good its users hold, beside the count (`Game::count`),
     /// for the player's eye - where the bows went: carts out with the
     /// haulers; a bow, a sword, a shield, armour with each soldier who has
@@ -2651,6 +2695,14 @@ impl Game {
             ballistas: self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32,
         }
     }
+}
+
+/// A company's reach (`Game::company_reach`): each a centre and a radius.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CompanyReach {
+    pub shoots: Option<((f32, f32), f32)>,
+    pub engages: Option<((f32, f32), f32)>,
+    pub anywhere: bool,
 }
 
 /// The town's arrows (`Game::arrow_count`), one by one (not in sheaves).

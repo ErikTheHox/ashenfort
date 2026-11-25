@@ -722,6 +722,11 @@ const GOOD: [u8; 3] = art::pal::SUCCESS;
 /// A figure that fell yesterday (a gain is GOOD).
 const LOSS: [u8; 3] = art::pal::DANGER;
 
+/// The picked company's rings, and their words in its order menu: gold for
+/// the ground it goes out over, red for how far its bowmen shoot.
+pub(crate) const ENGAGE_RING: [u8; 3] = [240, 196, 70];
+pub(crate) const SHOOT_RING: [u8; 3] = [240, 96, 70];
+
 /// Where a good in the count is, for the goods table, when not all of it
 /// is in the stores: "IN STORES 12, WHERE MADE 5, ON THE WAY 3" - and
 /// what is beside the count: on the markets' stalls, and in use (carts
@@ -3897,10 +3902,19 @@ impl Session {
         };
         for c in self.game.companies.iter().filter(|c| c.formed && c.out) {
             flag(frame, c.post, false, if self.picked == Some(c.id) { [240, 196, 70] } else { [196, 48, 40] });
-            // The picked company on guard: its engage range round its post
-            // (the owner, 2026-11-24).
-            if self.picked == Some(c.id) && c.order == crate::sim::war::Order::Guard {
-                self.draw_ring(frame, c.post, GUARD_REACH, [240, 196, 70]);
+        }
+        // The picked company's reach (the owner, 2026-11-24: its engage
+        // range on guard; then "the attack range and engage range of
+        // bowmen, just to have all the information"): in gold the ground
+        // it goes out over against the dead, in red how far its bowmen
+        // shoot from where they stand (`Game::company_reach`; the order
+        // menu says both in words, in the same colours).
+        if let Some(reach) = self.picked.and_then(|id| self.game.company_reach(id)) {
+            if let Some((at, r)) = reach.engages {
+                self.draw_ring(frame, at, r, ENGAGE_RING);
+            }
+            if let Some((at, r)) = reach.shoots {
+                self.draw_ring(frame, at, r, SHOOT_RING);
             }
         }
         let open = match self.tool {

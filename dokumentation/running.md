@@ -401,7 +401,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 92. A company posted on a wall camps on the wall's inside, every piece of it.
 93. A camp that stays grows a fence on its third day, watchtowers on its fifth and crates and barrels two a day up to twelve; left behind, it is half rotted halfway through six days and then gone.
 94. Riders camp with a horse pen beside the kitchen tent; haulers bring it hay and the camp's firewood (no trees near), the fire is lit and the horses are fed.
-95. A tower has its own crew: staffed, four bowmen raised for it stand at its corners and shoot past `BOW_RANGE`; they take no orders and, disbanded, are let go. A tower with no crew is manned by four bowmen of a company posted by it, and no guard goes up.
+95. A tower has its own crew: staffed, `TOWER_ARCHERS` (10) bowmen raised for it stand up on it and shoot past `BOW_RANGE`; they take no orders and, disbanded, are let go. A tower with no crew is manned by 10 bowmen of a company posted by it, and no guard goes up.
 96. A tower set down by a wall goes onto it, facing in with its door inside; no wall section keeps a pixel under it, the way through stays shut, and the walkway runs on through it.
 97. Piles show the stock: a mill's bay its grain and flour sacks, no more than it has room for; a half-full warehouse half its crates; and every pile (mill, bakery, brewery, smiths, smelter, tannery, well, stores, dock, logistics center, market) lies on its building, in every layout, mirrored or not, at every turn.
 98. The breeders go round the horse farm by the gate in the pen's fence: into the pen and back out to the front, never over the fence, never jumping.
@@ -542,7 +542,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 233. An arrowsmith arms the villagers: with no garrison, three in four grown villagers have a bow and ten arrows after six days, made at the arrowsmith's.
 234. The build menu by the bottom row: before the town hall 1 is the hall, not a speed; with no list open 3 is the third speed; `<` opens the homes and 2 picks the town house and shuts the list, the speed as it was; Z opens the food, Z again shuts it; Esc puts the building away and then shuts the list; a locked tavern is refused with its list left open. A `settings.txt` without `key layout = 3` has its keys left (`tests/menus.rs`).
 235. The build tabs stay clear of the minimap and the left-hand buttons at 320 to 640 UI pixels wide (`src/ui.rs`, unit test).
-236. A wall crosses a river 40 px wide, standing in it; across 100 px of water it is refused (THE WATER IS TOO WIDE), and across the sea (`a_wall_crosses_a_river_but_not_wider_water`).
+236. A wall crosses a river 40 px wide, standing in it; drawn across 100 px of water or the sea it is laid on both banks and nowhere in the water (`a_wall_crosses_a_river_but_not_wider_water`).
 237. One who has strayed onto a pixel of mountain, or of the sea, walks off it: slowly, as through water, where at no pace they stood there for good.
 238. A forester's hut the villagers found about a town planner, in the middle of a town of houses 90 px out every way, stands at least 48 px from every home (`a_foresters_hut_by_a_planner_stands_out_of_its_town`).
 239. A skeleton shut out by a sealed stone wall crowds by a giant held short of it, never onto the wall, and nothing is set alight; with no giant it climbs over (`shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it`).
@@ -607,7 +607,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 298. An arrowsmith arms the villagers: with no garrison, three in four grown villagers have a bow and ten arrows after six days, made at the arrowsmith's.
 299. The build menu by the bottom row: before the town hall 1 is the hall, not a speed; with no list open 3 is the third speed; `<` opens the homes and 2 picks the town house and shuts the list, the speed as it was; Z opens the food, Z again shuts it; Esc puts the building away and then shuts the list; a locked tavern is refused with its list left open. A `settings.txt` without `key layout = 3` has its keys left (`tests/menus.rs`).
 300. The build tabs stay clear of the minimap and the left-hand buttons at 320 to 640 UI pixels wide (`src/ui.rs`, unit test).
-301. A wall crosses a river 40 px wide, standing in it; across 100 px of water it is refused (THE WATER IS TOO WIDE), and across the sea (`a_wall_crosses_a_river_but_not_wider_water`).
+301. A wall crosses a river 40 px wide, standing in it; drawn across 100 px of water or the sea it is laid on both banks and nowhere in the water (`a_wall_crosses_a_river_but_not_wider_water`).
 302. One who has strayed onto a pixel of mountain, or of the sea, walks off it: slowly, as through water, where at no pace they stood there for good.
 303. A forester's hut the villagers found about a town planner, in the middle of a town of houses 90 px out every way, stands at least 48 px from every home (`a_foresters_hut_by_a_planner_stands_out_of_its_town`).
 304. A skeleton shut out by a sealed stone wall crowds by a giant held short of it, never onto the wall, and nothing is set alight; with no giant it climbs over (`shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it`).
@@ -663,6 +663,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 354. A carrier who dies with nine of wood and a store's cart: the cart is in a store, the wood in the count (`a_carriers_load_and_cart_outlive_them`).
 355. Nine of meat brought to a store with no barrels: six kept, three spoiled, counted as used and summed in `Game::spoiled` (`what_spoils_is_counted`).
 356. A camp whose pieces' standing spots are shut off - a post driven in at each - is struck all the same, from beside them, and its company moves off (`a_tent_is_struck_from_beside_a_spot_that_cannot_be_stood_on`).
+357. A company of six bowmen: on guard it shoots 90 px from where its bowmen stand and goes out over 500 px round its post; on hold over nothing; on attack anywhere; home in its garrison, 500 px round its door with nobody out to shoot (`a_bow_companys_reach_is_told`).
+358. A pass through the mountains 8 or 16 px wide is walled off from face to face, sealed into the rock at both ends, and no way is left through (`a_narrow_pass_is_walled_off`; refused as too short until 2026-11-25). Any layout is taken: over a house (laid either side, the house untouched), across wide water, short, bent sharply (`wall_placement_rules_and_joins`).
+359. With the whole east side, the way the first raids come from, a mountain range, the raid still rises on the map's edge - 32 px in from it, elsewhere - every one of the dead within 50 px of the border (`the_dead_rise_on_the_edge_even_with_their_side_shut`; before, it rose at (763, 512), inside).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

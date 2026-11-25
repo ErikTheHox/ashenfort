@@ -1490,10 +1490,10 @@ pub fn run(args: &Args) {
             // with a crew of its own.
             let tower = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: 215.5, y: 205.5, dx: 0.0, dy: 1.0 });
             if let Ok(t) = game.place_built(tower) {
-                game.put(t, Cargo::Bows, 4);
-                game.put(t, Cargo::Arrows, 20);
+                game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+                game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
                 game.coin = 3000;
-                let _ = game.apply(crate::sim::Command::Hire(t, 4));
+                let _ = game.apply(crate::sim::Command::Hire(t, TOWER_ARCHERS as u8));
             }
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 1000);
@@ -3235,6 +3235,23 @@ fn ui_shots(game: Game, args: &Args) {
     session.tool = Tool::None;
     session.cam.zoom = 4;
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "zoomed_out");
+    // A company of bowmen picked: in red how far they shoot, in gold the
+    // ground they go out over on guard, both in words in the order menu.
+    let bowmen = session.game.companies.iter().filter(|c| c.formed && c.out).find(|c| session.game.soldiers.iter().any(|s| s.company == c.id && s.arm.bow() && s.visible())).map(|c| (c.id, c.anchor));
+    match bowmen {
+        Some((id, at)) => {
+            let _ = session.game.apply(crate::sim::Command::Order(id, crate::sim::war::Order::Guard));
+            session.picked = Some(id);
+            let was = (session.cam.x, session.cam.y);
+            (session.cam.x, session.cam.y) = at;
+            snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, "picked_bowmen_far");
+            session.cam.zoom = 1;
+            snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, "picked_bowmen");
+            session.picked = None;
+            (session.cam.x, session.cam.y) = was;
+        }
+        None => println!("  no company of bowmen out to pick"),
+    }
     // A wall being drawn out: pressed, dragged to its end, its middle marker
     // dragged out to bend it - not yet built.
     session.pick(Tool::Build(Kind::StoneWall));
