@@ -4187,3 +4187,4 @@ If i click on the dead in the menu i want to cyckle and move camera to those ene
 2026-11-25 02:35 UTC  PR #480: Pathfinding a magnitude further for less: rough way over blocks, cells' way in a corridor; soldiers' and the dead's caps x10
 2026-11-25 16:15 UTC  PR #481: A necromancer's risen rise on the map's edge; one of the dead that strays makes for the town
 2026-11-25 16:15 UTC  PR #482: The top bar's skull goes to each group of the dead in turn
+2026-11-25 16:33 UTC  PR #485: From the second year a raid is three times as big and one comes every day
