@@ -85,6 +85,75 @@ pub struct Skeleton {
     pub step: (f32, f32),
 }
 
+/// A raid come arrayed (the owner, 2026-11-25: "spread out, hold together,
+/// and try to engage together"): its walkers in bands side by side across
+/// the way it comes (`Muster::arrayed`), each kept to its place; halted
+/// RAID_MUSTER short of the town till it is gathered, then storming
+/// together (`Game::keep_musters`). Hounds and crows run free, as before.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default)]
+pub struct Muster {
+    /// The raid's number.
+    pub raid: u32,
+    /// Its walkers: the id, the place across the front (px from its middle,
+    /// to the right of the way it goes), how far behind the front rank, and
+    /// - once the horn has blown - the tick it sets off to storm.
+    pub slots: Vec<(u32, f32, f32, u64)>,
+    /// When the first of it halted before the town, and how many it was then.
+    pub halted: Option<u64>,
+    pub strength: u32,
+    /// The tick the horn blew to storm.
+    pub storm: Option<u64>,
+}
+
+impl Muster {
+    /// Walkers `ids`, in the order they rose, in bands of RAID_BAND: each
+    /// RAID_FILES abreast, the bands side by side RAID_GAP apart.
+    pub fn arrayed(raid: u32, ids: &[u32]) -> Muster {
+        let bands = ids.len().div_ceil(RAID_BAND as usize).max(1);
+        let width = (RAID_FILES - 1) as f32 * RAID_FILE;
+        let slots = ids
+            .iter()
+            .enumerate()
+            .map(|(k, &id)| {
+                let (band, j) = (k / RAID_BAND as usize, k % RAID_BAND as usize);
+                let (file, rank) = (j % RAID_FILES as usize, j / RAID_FILES as usize);
+                let middle = (band as f32 - (bands - 1) as f32 / 2.0) * (width + RAID_GAP);
+                (id, middle + (file as f32 - (RAID_FILES - 1) as f32 / 2.0) * RAID_FILE, rank as f32 * RAID_RANK, 0)
+            })
+            .collect();
+        Muster { raid, slots, ..Default::default() }
+    }
+}
+
+/// For a tick: each arrayed walker's raid (an index into `Game::musters`),
+/// place across and rank; and where each raid's front is, while it is on
+/// the march in sight.
+struct Arrays {
+    slots: std::collections::HashMap<u32, (usize, f32, f32, u64)>,
+    fronts: Vec<Option<Front>>,
+}
+
+/// A raid on the march: the middle of those of it in sight, the way it
+/// goes, and their mean rank.
+#[derive(Clone, Copy)]
+struct Front {
+    c: (f32, f32),
+    h: (f32, f32),
+    rank: f32,
+}
+
+/// A walker's own pace on open ground.
+fn speed_of(kind: DeadKind) -> f32 {
+    match kind {
+        DeadKind::Giant => GIANT_SPEED,
+        DeadKind::Hound => HOUND_SPEED,
+        DeadKind::Skeleton | DeadKind::Necromancer => SKELETON_SPEED,
+        DeadKind::Crow => CROW_SPEED,
+        DeadKind::Armoured => ARMOURED_SPEED,
+        DeadKind::Bloated => BLOATED_SPEED,
+    }
+}
+
 impl Skeleton {
     /// One of the dead of a kind, fresh, at (x, y).
     pub fn new(id: u32, x: f32, y: f32, kind: DeadKind) -> Skeleton {
@@ -165,7 +234,7 @@ impl Game {
             s.look = (x, y);
             game.skeletons.push(s);
         };
-        let size = self.raid_size(self.raids_sent);
+        let (size, first) = (self.raid_size(self.raids_sent), self.next_skeleton);
         let iron = self.armoured_in(self.raids_sent, size);
         for k in 0..size {
             raise(self, k, 6.0, if k < iron { DeadKind::Armoured } else { DeadKind::Skeleton });
@@ -187,6 +256,9 @@ impl Game {
         for k in 0..self.necros_in(self.raids_sent) {
             raise(self, k, 20.0, DeadKind::Necromancer);
         }
+        // All but the hounds and crows come on arrayed (`Muster`).
+        let ids: Vec<u32> = self.skeletons.iter().filter(|s| s.id >= first && !matches!(s.kind, DeadKind::Hound | DeadKind::Crow)).map(|s| s.id).collect();
+        self.musters.push(Muster::arrayed(self.raids_sent, &ids));
     }
 
     /// Where the `k`-th of a crowd rises by the spot (x, y) on the map's
@@ -506,13 +578,14 @@ impl Game {
         if self.clock.tick.is_multiple_of(10) {
             self.take_fright();
         }
+        let arrays = self.keep_musters();
         let mut skeletons = std::mem::take(&mut self.skeletons);
         // Where each stood as the tick began, by square, for the push apart.
         let crowd = Crowd::of(&skeletons);
         let giants: Vec<(f32, f32)> = skeletons.iter().filter(|s| s.giant()).map(|s| (s.x, s.y)).collect();
         for s in skeletons.iter_mut() {
             let was = (s.x, s.y);
-            self.step_skeleton(s, &giants);
+            self.step_skeleton(s, &giants, &arrays);
             self.spread(s, was, &crowd);
             s.step = (s.x - was.0, s.y - was.1);
             self.trample(was, s);
@@ -547,7 +620,7 @@ impl Game {
         self.skeletons = skeletons;
     }
 
-    fn step_skeleton(&mut self, s: &mut Skeleton, giants: &[(f32, f32)]) {
+    fn step_skeleton(&mut self, s: &mut Skeleton, giants: &[(f32, f32)], arrays: &Arrays) {
         if s.kind.flies() {
             return self.fly(s);
         }
@@ -672,6 +745,12 @@ impl Game {
             self.shamble(s, town);
             return;
         }
+        // Arrayed, on the march in sight: to its place across the front,
+        // and halted - ahead of its rank, before the town till the horn,
+        // or after it till its turn.
+        if !s.reached && !self.far_off(s.x, s.y) && self.keeps_rank(s, arrays) {
+            return;
+        }
         s.reached |= dir == DIR_GOAL || dir == DIR_NONE;
         if s.reached {
             // There: on to the nearest building that will burn.
@@ -750,6 +829,130 @@ impl Game {
             // it, at a crawl (and, once on it, on over).
             (s.x, s.y) = (nx, ny);
         }
+    }
+
+    /// Each tick, for the raids come arrayed (`Muster`): those with none
+    /// left forgotten; for one not storming yet, the first of it halted
+    /// before the town noted, and the horn blown once RAID_MUSTER_SHARE of
+    /// it and all its giants are there - or RAID_MUSTER_TICKS after the
+    /// first halted, or once RAID_MUSTER_LOSS of it has fallen since - each
+    /// walker gathered then given its tick to set off: the one furthest for
+    /// its pace from the nearest of the town's works at once, the rest as
+    /// much later as brings them all up together, but no later than
+    /// RAID_STORM_WAIT. And where each raid's front is.
+    fn keep_musters(&mut self) -> Arrays {
+        let mut arrays = Arrays { slots: Default::default(), fronts: Vec::new() };
+        if self.musters.is_empty() {
+            return arrays;
+        }
+        if self.clock.tick.is_multiple_of(20) || self.muster_reach.is_empty() {
+            self.keep_town_reach();
+        }
+        let index: std::collections::HashMap<u32, usize> = self.skeletons.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
+        self.musters.retain(|m| m.slots.iter().any(|(id, ..)| index.contains_key(id)));
+        let (tick, mut horn) = (self.clock.tick, false);
+        for m in 0..self.musters.len() {
+            let (mut n, mut here, mut giants, mut giants_here) = (0u32, 0u32, 0u32, 0u32);
+            let (mut sx, mut sy, mut sr, mut seen) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            for &(id, across, rank, go) in &self.musters[m].slots {
+                let Some(&i) = index.get(&id) else { continue };
+                let s = &self.skeletons[i];
+                let at = !s.reached && self.at_muster(s.x, s.y);
+                (n, here) = (n + 1, here + at as u32);
+                if s.giant() {
+                    (giants, giants_here) = (giants + 1, giants_here + at as u32);
+                }
+                if !s.reached && !self.far_off(s.x, s.y) {
+                    (sx, sy, sr, seen) = (sx + s.x, sy + s.y, sr + rank, seen + 1.0);
+                }
+                arrays.slots.insert(id, (m, across, rank, go));
+            }
+            let front = (seen > 0.0).then(|| {
+                let c = (sx / seen, sy / seen);
+                Front { c, h: self.heading(c), rank: sr / seen }
+            });
+            arrays.fronts.push(front);
+            let mu = &mut self.musters[m];
+            if mu.storm.is_some() {
+                continue;
+            }
+            if here > 0 && mu.halted.is_none() {
+                (mu.halted, mu.strength) = (Some(tick), n);
+            }
+            if let Some(since) = mu.halted {
+                let gathered = here as f32 >= RAID_MUSTER_SHARE * n as f32 && giants_here == giants;
+                let shot = (n as f32) < mu.strength as f32 * (1.0 - RAID_MUSTER_LOSS);
+                if gathered || shot || tick >= since + RAID_MUSTER_TICKS {
+                    mu.storm = Some(tick);
+                    horn = true;
+                }
+            }
+        }
+        if horn {
+            self.hear_all(Noise::Horn);
+            // (What they storm: the town's works, or with none, any building.)
+            let works = self.buildings.iter().flatten().any(|b| b.kind().work());
+            let targets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| !works || b.kind().work()).map(|b| (b.pose.x, b.pose.y)).collect();
+            for m in 0..self.musters.len() {
+                if self.musters[m].storm != Some(tick) {
+                    continue;
+                }
+                // How long each of those gathered has to walk, at its pace, to
+                // the nearest of them (those still on the way set off at once).
+                let eta = |s: &Skeleton| (targets.iter().map(|t| (s.x - t.0).hypot(s.y - t.1)).fold(f32::MAX, f32::min).min(1.0e6) / speed_of(s.kind)) as u64;
+                let etas: Vec<Option<u64>> = self.musters[m].slots.iter().map(|&(id, ..)| index.get(&id).map(|&i| &self.skeletons[i]).filter(|s| !s.reached && self.at_muster(s.x, s.y)).map(eta)).collect();
+                let last = etas.iter().flatten().copied().max().unwrap_or(0);
+                for (slot, e) in self.musters[m].slots.iter_mut().zip(&etas) {
+                    slot.3 = tick + (last - e.unwrap_or(last)).min(RAID_STORM_WAIT);
+                }
+            }
+            // (Each walker's tick, as now set, for this tick too.)
+            for &(id, .., go) in self.musters.iter().filter(|mu| mu.storm == Some(tick)).flat_map(|mu| &mu.slots) {
+                if let Some(slot) = arrays.slots.get_mut(&id) {
+                    slot.3 = go;
+                }
+            }
+        }
+        arrays
+    }
+
+    /// An arrayed walker keeps its place: a step aside toward it across
+    /// the front; and true - it holds this tick - while it is ahead of its
+    /// rank, or before the town waiting for the horn, or after the horn
+    /// waiting its turn (the faster later, `storm_delay`).
+    fn keeps_rank(&self, s: &mut Skeleton, arrays: &Arrays) -> bool {
+        let Some(&(m, across, rank, go)) = arrays.slots.get(&s.id) else { return false };
+        let front = arrays.fronts.get(m).copied().flatten();
+        if let Some(f) = front {
+            let (px, py) = (-f.h.1, f.h.0);
+            let push = (across - ((s.x - f.c.0) * px + (s.y - f.c.1) * py)).clamp(-RAID_LANE_PUSH, RAID_LANE_PUSH);
+            let (nx, ny) = (s.x + px * push, s.y + py * push);
+            if push.abs() > 0.01 && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
+                (s.x, s.y) = (nx, ny);
+            }
+        }
+        match self.musters[m].storm {
+            Some(_) => self.clock.tick < go,
+            None => self.at_muster(s.x, s.y) || front.is_some_and(|f| (s.x - f.c.0) * f.h.0 + (s.y - f.c.1) * f.h.1 > f.rank - rank + RAID_RANK),
+        }
+    }
+
+    /// Within RAID_MUSTER of one of the town's works, or with none, of any
+    /// building (`muster_reach`).
+    fn at_muster(&self, x: f32, y: f32) -> bool {
+        let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
+        x >= 0.0 && y >= 0.0 && self.muster_reach.get(((y / sq) as usize).min(w - 1) * w + ((x / sq) as usize).min(w - 1)).copied().unwrap_or(false)
+    }
+
+    /// The way the dead go from a point: their field's, smoothed; else
+    /// straight for the town.
+    fn heading(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let c = CELL as f32;
+        self.dead_far.as_ref().and_then(|f| smooth_way(f, (x / c) as i32, (y / c) as i32)).unwrap_or_else(|| {
+            let (tx, ty) = self.centre();
+            let d = (tx - x).hypot(ty - y).max(0.01);
+            ((tx - x) / d, (ty - y) / d)
+        })
     }
 
     /// Is this pixel a stone wall's?
@@ -1006,16 +1209,7 @@ impl Game {
 
     /// How far one of the dead gets on in a tick here.
     fn pace(&self, s: &Skeleton) -> f32 {
-        let walk = match s.kind {
-            DeadKind::Giant => GIANT_SPEED,
-            DeadKind::Hound => HOUND_SPEED,
-            DeadKind::Skeleton => SKELETON_SPEED,
-            DeadKind::Crow => CROW_SPEED,
-            DeadKind::Necromancer => SKELETON_SPEED,
-            DeadKind::Armoured => ARMOURED_SPEED,
-            DeadKind::Bloated => BLOATED_SPEED,
-        };
-        walk * self.climb_pace(s.x, s.y)
+        speed_of(s.kind) * self.climb_pace(s.x, s.y)
     }
 
     /// Far from the town and out of sight: beyond RAID_DISTANCE of the town
