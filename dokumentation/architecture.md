@@ -1485,7 +1485,9 @@ of growing. With every pair wrecked in camp, it leaves at once.
 `Game::deal`; it checks each sold good is in `TRADE_SELLS` and the town `has` it (stores and
 hands), each bought one is left in `Caravan::wares` / `rare` (seed only while unknown), and
 the gold covers `cost - worth` (`deal_worth`: `PRICE` for what is sold, `trader_price` and
-`RARE_PRICE` for what is bought). That is paid at once and becomes `Deal::credit`; the bought
+`RARE_PRICE` for what is bought, through `asked` - NO_POST_MARKUP percent more with no trading
+post, kept as `Deal::dear` so the deal settles at the prices it was struck at; since
+2026-11-25). That is paid at once and becomes `Deal::credit`; the bought
 amounts are taken out of `wares` / `rare` into `Deal::buy` / `rare`. On camping, the caravan sets
 out a `SmallYard` in its ring with `Building::trade` set (`TRADE_YARD` of any good; the flow
 refresh in `haul.rs` lets it pull and send goods its kind has no room for) - or uses the trading

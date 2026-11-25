@@ -263,10 +263,12 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "STORAGE",
         &[
-            Tool::Build(Kind::Logistics),
             Tool::Build(Kind::Warehouse),
-            Tool::Build(Kind::TradingPost),
             Tool::Build(Kind::StorageYard),
+            // (The hauler and the trading post just above the armory: the
+            // owner, 2026-11-25.)
+            Tool::Build(Kind::Logistics),
+            Tool::Build(Kind::TradingPost),
             Tool::Build(Kind::Armory),
             Tool::Build(Kind::ArrowSupply),
         ],
@@ -274,11 +276,12 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "TOWN",
         &[
+            // (The town planner first: the owner, 2026-11-25.)
+            Tool::Build(Kind::TownPlanner),
             Tool::Build(Kind::Bridge),
             Tool::Build(Kind::Graveyard),
             Tool::Build(Kind::MassGrave),
             Tool::Build(Kind::FireBrigade),
-            Tool::Build(Kind::TownPlanner),
             Tool::Bulldoze,
         ],
     ),
@@ -482,7 +485,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
-        Kind::TradingPost => &["THE TRADER CAMPS BESIDE IT", "WHAT IS FOR SALE GATHERS HERE BEFORE IT COMES"],
+        Kind::TradingPost => &["ITS ONLY PURPOSE: A SPOT OF ITS OWN FOR THE TRADER, AND CHEAPER PRICES", "WITHOUT ONE THE TRADER ASKS 30% MORE FOR ALL IT SELLS"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Tavern => &["32 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
@@ -1493,6 +1496,8 @@ impl Session {
                         let n = kind.and_then(|k| crate::sim::order_goods(k).get(idx as usize)).map_or(n, |c| c.unshown(n));
                         self.set_order(idx as usize, n);
                     } else {
+                        // (Arrows typed by the arrow here too.)
+                        let n = if kind < 2 { Cargo::ALL.get(idx as usize).map_or(n, |c| c.unshown(n)) } else { n };
                         self.set_trade(kind, idx, n);
                     }
                 }

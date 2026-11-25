@@ -702,6 +702,12 @@ impl Session {
         // (Wide enough for its status, the goods being icons alone.)
         p.w = p.w.max(text_width(&status) + 2 * PANEL_PAD);
         p.line(&mut y, status, DIM);
+        // (With no trading post the trader asks more: `asked`. A deal keeps
+        // the prices it was struck at.)
+        let dear = deal.map_or(game.trading_post().is_none(), |d| d.dear);
+        if dear && (camped || deal.is_some()) {
+            p.line(&mut y, format!("NO TRADING POST - THE TRADER ASKS {NO_POST_MARKUP}% MORE"), WARN);
+        }
         if !camped && deal.is_none() {
             p.h = y + PANEL_PAD - 3;
             p.w = p.pieces.iter().map(|q| q.x + q.w).max().unwrap_or(0) + PANEL_PAD;
@@ -752,7 +758,9 @@ impl Session {
                 q.tip = Some(format!("{name}: {has} - {price} GOLD {each}"));
             }
             p.put(x + name_w, y, cols[0], LINE, has, DIM, None, Look::Text);
-            p.put(x + name_w + cols[0], y, cols[1], LINE, price.to_string(), DIM, None, Look::Text);
+            // (Arrows by the arrow, their price for a sheaf: "3/20".)
+            let price = if Cargo::QUIVER.contains(&icon) { format!("{price}/{ARROW_SHEAF}") } else { price.to_string() };
+            p.put(x + name_w + cols[0], y, cols[1], LINE, price, DIM, None, Look::Text);
             let ox = x + name_w + cols[0] + cols[1];
             match end {
                 Ok((n, less, more, field)) => stepper(p, ox, y, n, less, more, field),
@@ -762,11 +770,12 @@ impl Session {
         let mut ly = top;
         for &c in &sells {
             let g = c as usize;
+            // (Arrows counted by the arrow, as everywhere: `Cargo::shown`.)
             let end = match deal {
-                Some(d) => Err(format!("{}/{}", d.sold[g], d.sold[g] + d.sell[g])),
-                None => Ok((self.trade_draft.sell[g], ArmyAct::Sell(g as u8, false), ArmyAct::Sell(g as u8, true), (0, g as u8))),
+                Some(d) => Err(format!("{}/{}", c.shown(d.sold[g]), c.shown(d.sold[g] + d.sell[g]))),
+                None => Ok((c.shown(self.trade_draft.sell[g]), ArmyAct::Sell(g as u8, false), ArmyAct::Sell(g as u8, true), (0, g as u8))),
             };
-            row(&mut p, sx, ly, sell_name, c, c.name(), game.has(c).to_string(), PRICE[g], end);
+            row(&mut p, sx, ly, sell_name, c, c.name(), c.shown(game.has(c)).to_string(), PRICE[g], end);
             ly += LINE;
         }
         let mut ry = top;
@@ -780,7 +789,7 @@ impl Session {
                 Some(d) => Err(format!("{}/{}", d.got_rare[k], d.got_rare[k] + d.rare[k])),
                 None => Ok((self.trade_draft.rare[k], ArmyAct::Rare(k as u8, false), ArmyAct::Rare(k as u8, true), (2, k as u8))),
             };
-            row(&mut p, bx, ry, buy_name, r.icon(), r.name(), left.to_string(), RARE_PRICE[k], end);
+            row(&mut p, bx, ry, buy_name, r.icon(), r.name(), left.to_string(), asked(RARE_PRICE[k], dear), end);
             if let Some(name) = p.pieces.iter_mut().rev().find(|q| q.y == ry && q.x == bx) {
                 name.colour = art::pal::ACCENT;
             }
@@ -795,10 +804,10 @@ impl Session {
             let g = c as usize;
             let left = caravan.map_or(0, |cv| cv.wares[k]);
             let end = match deal {
-                Some(d) => Err(format!("{}/{}", d.got[g], d.got[g] + d.buy[g])),
-                None => Ok((self.trade_draft.buy[g], ArmyAct::Buy(g as u8, false), ArmyAct::Buy(g as u8, true), (1, g as u8))),
+                Some(d) => Err(format!("{}/{}", c.shown(d.got[g]), c.shown(d.got[g] + d.buy[g]))),
+                None => Ok((c.shown(self.trade_draft.buy[g]), ArmyAct::Buy(g as u8, false), ArmyAct::Buy(g as u8, true), (1, g as u8))),
             };
-            row(&mut p, bx, ry, buy_name, c, c.name(), left.to_string(), trader_price(g), end);
+            row(&mut p, bx, ry, buy_name, c, c.name(), c.shown(left).to_string(), asked(trader_price(g), dear), end);
             ry += LINE;
         }
         for &(k, r) in rares.iter().filter(|(_, r)| !seed(r)) {
@@ -807,7 +816,7 @@ impl Session {
                 Some(d) => Err(format!("{}/{}", d.got_rare[k], d.got_rare[k] + d.rare[k])),
                 None => Ok((self.trade_draft.rare[k], ArmyAct::Rare(k as u8, false), ArmyAct::Rare(k as u8, true), (2, k as u8))),
             };
-            row(&mut p, bx, ry, buy_name, r.icon(), r.name(), left.to_string(), RARE_PRICE[k], end);
+            row(&mut p, bx, ry, buy_name, r.icon(), r.name(), left.to_string(), asked(RARE_PRICE[k], dear), end);
             ry += LINE;
         }
         if sells.is_empty() {
@@ -832,7 +841,7 @@ impl Session {
             }
             None => {
                 let (sell, buy, rare) = self.draft_lists();
-                let (worth, cost) = crate::sim::trader::deal_worth(&sell, &buy, &rare);
+                let (worth, cost) = crate::sim::trader::deal_worth(&sell, &buy, &rare, dear);
                 let (line, colour) = match cost.cmp(&worth) {
                     std::cmp::Ordering::Greater => (format!("YOU PAY {} GOLD - NOW", cost - worth), if cost - worth > game.coin { WARN } else { art::pal::ACCENT }),
                     std::cmp::Ordering::Less => (format!("YOU GET {} GOLD - AS THE GOODS ARRIVE", worth - cost), GOOD),

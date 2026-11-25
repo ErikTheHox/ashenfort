@@ -3558,7 +3558,8 @@ fn the_trader_deals() {
     // (What it brings is by chance: this one brings coal.)
     let k = TRADE_BUYS.iter().position(|&c| c == Cargo::Coal).unwrap();
     game.caravan.as_mut().unwrap().wares[k] = 60;
-    let (worth, cost) = (20 * PRICE[Cargo::Tools as usize], 40 * trader_price(Cargo::Coal as usize));
+    // (No trading post: the dearer prices.)
+    let (worth, cost) = (20 * PRICE[Cargo::Tools as usize], 40 * asked(trader_price(Cargo::Coal as usize), true));
     let coin = game.coin;
     assert_eq!(game.apply(Command::Deal(vec![(Cargo::Tools, 21)], vec![], vec![])), Err("THE TOWN HAS NOT SO MUCH"));
     game.apply(Command::Deal(vec![(Cargo::Tools, 20)], vec![(Cargo::Coal, 40)], vec![])).unwrap();
@@ -3608,8 +3609,9 @@ fn the_trader_waits_for_a_deal_and_settles_it() {
     let (ks, kc) = (TRADE_BUYS.iter().position(|&c| c == Cargo::Swords).unwrap(), TRADE_BUYS.iter().position(|&c| c == Cargo::Coal).unwrap());
     let c = game.caravan.as_mut().unwrap();
     (c.wares[ks], c.wares[kc]) = (5, 5);
-    // 2 tools (8) for 2 swords and a coal (9 + 9 + 2): 12 paid now.
-    let (worth, cost) = (2 * PRICE[Cargo::Tools as usize], 2 * trader_price(Cargo::Swords as usize) + trader_price(Cargo::Coal as usize));
+    // 2 tools (8) for 2 swords and a coal, at the prices with no trading
+    // post (12 + 12 + 3): 19 paid now.
+    let (worth, cost) = (2 * PRICE[Cargo::Tools as usize], 2 * asked(trader_price(Cargo::Swords as usize), true) + asked(trader_price(Cargo::Coal as usize), true));
     let coin = game.coin;
     game.apply(Command::Deal(vec![(Cargo::Tools, 2)], vec![(Cargo::Swords, 2), (Cargo::Coal, 1)], vec![])).unwrap();
     assert_eq!(game.coin, coin - (cost - worth));
@@ -3670,6 +3672,32 @@ fn the_dead_wreck_the_traders_carts() {
     assert_eq!(game.trader_pairs, CARAVAN_PAIRS_FIRST - lost, "the next is smaller");
 }
 
+/// With a trading post the trader asks its plain prices; without one,
+/// NO_POST_MARKUP percent more, rounded up (the owner, 2026-11-25): a
+/// mercenary 20 gold, 26 without a post.
+#[test]
+fn a_trading_post_makes_the_trader_cheaper() {
+    assert_eq!((asked(RARE_PRICE[1], false), asked(RARE_PRICE[1], true)), (20, 26), "a mercenary");
+    assert_eq!(asked(3, true), 4, "rounded up");
+    let mut game = Game::with_world(World::blank(2048), 29);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    game.place_built(pose(Kind::TradingPost, 880.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.coin = 500;
+    game.trader_day = 0;
+    while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
+        game.tick();
+    }
+    let k = TRADE_BUYS.iter().position(|&c| c == Cargo::Swords).unwrap();
+    game.caravan.as_mut().unwrap().wares[k] = 10;
+    game.caravan.as_mut().unwrap().rare[1] = 4;
+    let coin = game.coin;
+    game.apply(Command::Deal(vec![], vec![(Cargo::Swords, 3)], vec![(1, 2)])).unwrap();
+    assert_eq!(game.coin, coin - 3 * trader_price(Cargo::Swords as usize) - 2 * RARE_PRICE[1], "the plain prices, paid at once");
+    assert!(!game.deal.as_ref().unwrap().dear);
+}
+
 /// The trader's rarer things, bought in a deal: horses led from its camp to
 /// a stable; mercenaries - though a garrison has room - formed up as a company
 /// of their own that marches to its post before the town hall, paid already,
@@ -3696,7 +3724,8 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     assert!(game.apply(Command::Deal(vec![], vec![], vec![(2, 1)])).is_err(), "no hemp seed to buy: the town has it");
     let coin = game.coin;
     game.apply(Command::Deal(vec![], vec![], vec![(0, 2), (1, 5), (3, 1)])).unwrap();
-    assert_eq!(game.coin, coin - 2 * RARE_PRICE[0] - 5 * RARE_PRICE[1] - RARE_PRICE[3], "paid at once");
+    // (No trading post: the dearer prices.)
+    assert_eq!(game.coin, coin - 2 * asked(RARE_PRICE[0], true) - 5 * asked(RARE_PRICE[1], true) - asked(RARE_PRICE[3], true), "paid at once");
     run(&mut game, 40);
     assert!(game.horses >= horses + 2, "two horses: {}", game.horses);
     assert!(game.led.len() >= 2, "led off toward a stable");
