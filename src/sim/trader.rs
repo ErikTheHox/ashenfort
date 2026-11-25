@@ -119,6 +119,11 @@ pub struct Deal {
     /// Gold on account: paid in at the start and earned by what has been
     /// brought, less what has been handed over; paid out at the end.
     pub credit: u32,
+    /// Struck with no trading post: what is handed over is counted at the
+    /// dearer prices (`asked`), as it was paid for. (A deal in a save from
+    /// before has none: struck at the plain prices.)
+    #[serde(default)]
+    pub dear: bool,
 }
 
 impl Deal {
@@ -129,10 +134,11 @@ impl Deal {
 }
 
 /// What a deal comes to: the worth of what the town sells, and the cost of
-/// what it buys, of goods and rarer things.
-pub fn deal_worth(sell: &[(Cargo, u32)], buy: &[(Cargo, u32)], rare: &[(u8, u32)]) -> (u32, u32) {
+/// what it buys, of goods and rarer things - the dearer prices with no
+/// trading post (`dear`).
+pub fn deal_worth(sell: &[(Cargo, u32)], buy: &[(Cargo, u32)], rare: &[(u8, u32)], dear: bool) -> (u32, u32) {
     let worth = sell.iter().map(|&(c, n)| n * PRICE[c as usize]).sum();
-    let cost = buy.iter().map(|&(c, n)| n * trader_price(c as usize)).sum::<u32>() + rare.iter().map(|&(k, n)| n * RARE_PRICE[k as usize]).sum::<u32>();
+    let cost = buy.iter().map(|&(c, n)| n * asked(trader_price(c as usize), dear)).sum::<u32>() + rare.iter().map(|&(k, n)| n * asked(RARE_PRICE[k as usize], dear)).sum::<u32>();
     (worth, cost)
 }
 
@@ -668,13 +674,14 @@ impl Game {
                 return Err("THE TRADER HAS NOT SO MUCH");
             }
         }
-        let (worth, cost) = deal_worth(sell, buy, rare);
+        let dear = self.trading_post().is_none();
+        let (worth, cost) = deal_worth(sell, buy, rare, dear);
         let owed = cost.saturating_sub(worth);
         if owed > self.coin {
             return Err("NOT ENOUGH GOLD");
         }
         self.coin -= owed;
-        let mut d = Deal { sell: vec![0; GOODS], sold: vec![0; GOODS], buy: vec![0; GOODS], got: vec![0; GOODS], rare: vec![0; RARES.len()], got_rare: vec![0; RARES.len()], credit: owed };
+        let mut d = Deal { sell: vec![0; GOODS], sold: vec![0; GOODS], buy: vec![0; GOODS], got: vec![0; GOODS], rare: vec![0; RARES.len()], got_rare: vec![0; RARES.len()], credit: owed, dear };
         let cv = self.caravan.as_mut().unwrap();
         for &(cargo, n) in sell {
             d.sell[cargo as usize] += n;
@@ -726,8 +733,8 @@ impl Game {
         // not go ahead of a dearer still waiting.
         let at = self.caravan.as_ref().map_or((0.0, 0.0), |c| c.centre);
         loop {
-            let goods = TRADE_BUYS.iter().filter(|&&c| d.buy[c as usize] > 0).map(|&c| (trader_price(c as usize), Ok(c)));
-            let rares = (0..RARES.len()).filter(|&k| d.rare[k] > 0).map(|k| (RARE_PRICE[k], Err(k)));
+            let goods = TRADE_BUYS.iter().filter(|&&c| d.buy[c as usize] > 0).map(|&c| (asked(trader_price(c as usize), d.dear), Ok(c)));
+            let rares = (0..RARES.len()).filter(|&k| d.rare[k] > 0).map(|k| (asked(RARE_PRICE[k], d.dear), Err(k)));
             let Some((price, item)) = goods.chain(rares).max_by_key(|&(p, _)| p).filter(|&(p, _)| p <= d.credit) else { break };
             let handed = match item {
                 Ok(c) => {

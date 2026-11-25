@@ -485,7 +485,8 @@ pub const WARE_CHANCE: [f32; 10] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.3,
 /// wrong can still buy a defence before the first raid).
 pub const RARE_CHANCE: [f32; 5] = [0.35, 1.0, 0.3, 0.3, 0.3];
 pub const RARE_LOAD: [u32; 5] = [1, 4, 1, 1, 1];
-pub const RARE_PRICE: [u32; 5] = [25, 15, 40, 40, 40];
+/// (A mercenary 20 since 2026-11-25, the owner; 15 before.)
+pub const RARE_PRICE: [u32; 5] = [25, 20, 40, 40, 40];
 pub const CARAVAN_SETTLERS: u32 = 2;
 /// The dead wreck one of its horse carts with CART_BLOWS (a giant's blow
 /// counts as GIANT_WOUNDS); a wreck lies by the road WRECK_DAYS. The next
@@ -505,6 +506,15 @@ pub const TRADE_SHRINK: u32 = 5;
 /// The trader's price for a good it sells to the town.
 pub const fn trader_price(cargo: usize) -> u32 {
     PRICE[cargo] + if PRICE[cargo] / 2 > 1 { PRICE[cargo] / 2 } else { 1 }
+}
+/// Without a trading post the trader asks NO_POST_MARKUP percent more for
+/// whatever it sells the town, goods and rarer things alike, rounded up to
+/// whole gold (the owner, 2026-11-25: the post's purpose is a spot of its
+/// own for the trader and cheaper prices). What it pays is the same.
+pub const NO_POST_MARKUP: u32 = 30;
+/// A price the trader asks, with no trading post (`dear`) or with one.
+pub const fn asked(price: u32, dear: bool) -> u32 {
+    if dear { (price * (100 + NO_POST_MARKUP)).div_ceil(100) } else { price }
 }
 /// It looks for the ground with fewest trees out to CARAVAN_REACH along its
 /// road beyond the first with room (stopping at the first with none).
