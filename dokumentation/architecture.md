@@ -1878,7 +1878,10 @@ The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, show
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
 picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
 text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
-and hit-tested from the one layout. `Session::company_at` finds the company under a click by its
+and hit-tested from the one layout. A company's row in the garrison panel ends in an eye (`Look::Eye`,
+`art::EYE`): `ArmyAct::Show` picks the company out and `show_company` takes the camera to it at
+the ladder's first step (`view_ladder`) - over its `anchor` when it is formed up, else over its
+garrison. `Session::company_at` finds the company under a click by its
 soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the map.
 `Session::army_button` finds a button by its label, for tests that drive the panels.
 
