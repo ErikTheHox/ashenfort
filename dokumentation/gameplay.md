@@ -1174,8 +1174,11 @@ takes, what comes out and how much (GRAIN 1 > 3S > FLOUR 1) - and beside it a ri
 as the batch at hand has gone (`art::ring`, a piece any card or panel can use). Since 2026-11-21
 the mines (24S > STONE 1, a miner's unit at the mine's own pace) and the charcoal kiln (WOOD 50 >
 4 DAYS > COAL 25, its burn) have the band and ring too; the time is the place's own (a windmill's
-by the wind, a mine's by its deposit) and the ring the furthest worker's, at their own pace, so it
-comes round just as a unit is made (`Game::batch`). A mine's ring is the mine's own (since
+by the wind, a mine's by its deposit), and the ring comes round just as a unit is made
+(`Game::batch`). A workshop's ring is its one batch (since 2026-11-25, the owner's: a smithy's ring
+went from 100% to 80%, each worker having had a batch of their own and the ring showing the
+furthest): every worker at it adds to the same batch at their own pace, so it fills from 0% to
+100% and starts again from 0%, and holds its place overnight. A mine's ring is the mine's own (since
 2026-11-24, the owner's: with several miners it jumped and lost its place): each miner at work adds
 to it at their pace, so it fills steadily, holds its place overnight, and comes round to empty at
 the very tick its batch comes up into the yard. Those who gather out in the open - foresters,

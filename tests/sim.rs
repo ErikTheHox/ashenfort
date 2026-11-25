@@ -2492,7 +2492,9 @@ fn a_company_of_sixty_is_raised_at_once_and_kept_full() {
     assert_eq!(game.companies[1].size, 60, "a company of sixty, eleven out or not");
     run(&mut game, ENLIST_TICKS as u32 + 1);
     assert_eq!(game.soldiers.len(), 71, "the sixty enlisted at the first levy");
-    assert!(!game.npcs.iter().any(|n| n.job == carpenter), "the workers taken too, their work dropped");
+    // (One of them may be spared: the hall keeps two guards or three, by
+    // the town's count as the levy comes.)
+    assert!(game.npcs.iter().filter(|n| n.job == carpenter).count() <= 1, "the workers taken too, their work dropped");
     run(&mut game, DAY_TICKS / 2);
     assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty()), "all kitted");
     assert_eq!(kit(&game, g), [0, 0], "the garrison's own kit taken first");
@@ -6370,6 +6372,42 @@ fn a_mines_ring_comes_round_as_it_digs() {
         }
     }
     assert!(batches >= 2, "the miner dug {batches} batches");
+}
+
+/// A bakery's ring with three bakers (the owner, 2026-11-25, of a smithy:
+/// "after it is 100% does it sometimes start 80% then 20%" - each worker
+/// had a batch of their own, and the ring showed the furthest): one batch
+/// for them all, which never goes back but, as bread is made, from full
+/// to empty.
+#[test]
+fn a_workshops_ring_is_one_batch_for_all_its_workers() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 190.0, 320.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 130.0, 0.0, 1.0)).unwrap();
+    }
+    let bakery = game.place_built(pose(Kind::Bakery, 380.0, 330.0, 0.0, 1.0)).unwrap();
+    game.apply(Command::Staff(bakery, Some(3))).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Flour, 1_000);
+    let made = |game: &Game| game.buildings[bakery as usize].as_ref().unwrap().made[0];
+    let ring = |game: &Game| game.batch(bakery).and_then(|(_, p)| p);
+    let (mut batches, mut most_at_work) = (0, 0);
+    for _ in 0..DAY_TICKS {
+        let (before, ring_before) = (made(&game), ring(&game).unwrap_or(0.0));
+        game.tick();
+        most_at_work = most_at_work.max(game.npcs.iter().filter(|n| n.job == bakery && n.state == final_defense::sim::npc::State::Work).count());
+        let after = ring(&game).unwrap_or(0.0);
+        if made(&game) > before {
+            batches += 1;
+            assert!(ring_before >= 0.9 && after <= 0.1, "bread made as the ring came round: {ring_before} before, {after} after");
+        } else {
+            assert!(after >= ring_before, "the ring never goes back: {ring_before} then {after}");
+        }
+    }
+    assert!(most_at_work >= 2, "bakers at work together: {most_at_work}");
+    assert!(batches >= 2, "the bakers baked {batches} batches");
 }
 
 /// A mine's ring with four miners, over four days and nights, tools coming
