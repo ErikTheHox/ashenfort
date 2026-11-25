@@ -619,7 +619,7 @@ With no garrison standing they go with the industry, but the rest of it never ga
 smith. A war stable's first smiths still go beside the stable.
 
 **Stone roads** (since 2026-11-22, the owner's): the town plan's ROADS slider sets how much stone
-a day (0 to 50, 10 to start with; 5 until 2026-11-23) goes to paving. With no site to build and no load to carry, a
+a day (0 to 100 since 2026-11-25, 50 before; 10 to start with; 5 until 2026-11-23) goes to paving. With no site to build and no load to carry, a
 free hand paves before any other odd job - and up to two free hands, one more for every 50 people, pave before any errand at all, building and carrying included, while the day's road stone lasts (since 2026-11-24: before, a growing town always had a site or a load for every free hand, and nothing was paved after the first days); stone carried back unlaid counts again for the next paver; and beside each pixel laid, any packed pixel with stone on two sides is laid too, so a road goes down whole, not in strands with dirt between: at a store with stone it takes a load (up to 5, no more
 than is left of the day's road stone) and walks to the busiest worn path in reach - the nearest
 pixel worn to 200 of 255 (240 until 2026-11-23, when the owner saw few stone roads by day 8) - then follows the road from there as far as it
@@ -802,11 +802,11 @@ the hall on the map.
   on hover. The roads show as stone, the free hands by the no-work icon at the end of the road
   stone's line. Since 2026-11-24 (the owner's: a key card) the work and the hall's build area are
   in one view, in that order - no sides to switch between: under WORK the plans, the groups and
-  the roads; below a rule the build area's slider and the zones by the build menu's tabs (homes,
+  below a rule the roads; below another the build area's slider and the zones by the build menu's tabs (homes,
   food, industry, storage), the ring's reach in the build area's tip ("Ring 96 px out", a line
   of its own before). The plan has a pin of its own: pinned, it stays open whatever else opens
   or closes, the hall's card too, till its X.
-- **Roads:** under its own line, the stone a day for stone roads (0 to 50) and how much of it was
+- **Roads:** below a rule apart from the work's bars (since 2026-11-25), the stone a day for stone roads (0 to 100) and how much of it was
   taken today (see *Stone roads*).
 - **Ready-made plans:** Peace (food 30, wood 25, stone 20, metal 15, war 10), Growth (25, 30, 25,
   15, 5) and At war (20, 15, 10, 20, 35). The town starts with a fifth each.
