@@ -1533,8 +1533,9 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   duty, the night shift sleeps by day. (The guard post was dropped on 2026-11-17: it did nothing
   a guard on the streets does not.) Pointing at the town hall shows the guards.
 - **Taxes:** at midnight the grown villagers pay four coins for every 25 of them (one for every 5 until 2026-11-25), before mercenaries
-  are paid - those in a tier 2 house counting twice, a tier 3 house three times (since
-  2026-11-19). The top bar shows the gold, and what the taxes brought in.
+  are paid - the same in every house (from 2026-11-19 to 2026-11-25 those in a tier 2 house
+  counted twice, a tier 3 house three times; a better roof now works faster instead, see
+  Contentment). The top bar shows the gold, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **The trader** (since 2026-11-19, `trader-plan.md`): first on the first day of autumn (day 16;
@@ -1672,7 +1673,15 @@ where the dead come (their next raid's side) - the other side of the map: three
   - children come half again as often in a happy house, half as often in an unhappy one;
   - the town's average contentment draws newcomers and keeps travellers: from half as many (all
     at 0) to half again (all at 100);
-  - a better house pays more taxes (see Taxes).
+  - a better roof makes its household work faster again: shingles 5%, tiles 10% (since
+    2026-11-25, the owner: "houses will always pay 1 gold ... give instead a small 5% and 10%
+    production boost"; till then a better house paid two or three times the taxes, too little to
+    notice). Every house pays the same taxes. And all work goes a tenth slower than it did
+    before that (`BASE_PACE`, the same day, the owner's: "decrease base production with the 10%
+    over all"): a thatched household at peace works at 90% of the old pace, a tiled one at 99%,
+    a happy tiled one at 109%. It is every trade's work itself - a workshop's batch, a miner's
+    and a forester's strokes, the farm work, a fisher's catch, a forager's and a hunter's
+    rounds, a hay cutter's swath - not the walking and carrying.
 - **House tiers** (since 2026-11-19): every house - cottage or town house - starts at tier 1, under
   thatch. A household happy for a season on end (8 days) with all its tier's needs met earns its
   house the next roof: the house asks for 10 wood (for shingles) or 10 roof tiles (for tiles, from

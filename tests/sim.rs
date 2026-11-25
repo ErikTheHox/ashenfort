@@ -2179,7 +2179,9 @@ fn weaponsmith_arms_the_garrison() {
     game.set_stock(Cargo::Wood, 200);
     game.set_stock(Cargo::Iron, 40);
     run(&mut game, 2 * DAY_TICKS);
-    assert!(game.shields > 0 && game.shields <= ARMS_FLOOR, "no garrison: shields still made, up to the floor ({})", game.shields);
+    // (Each of its crew may be a batch into one as the floor is met.)
+    let crew = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Weaponsmith).map_or(0, |b| b.jobs() as u32);
+    assert!(game.shields > 0 && game.shields <= ARMS_FLOOR + crew, "no garrison: shields still made, up to the floor ({})", game.shields);
     assert_eq!(game.swords, 0, "no sword without coal");
     game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Coal, 20);
@@ -6603,7 +6605,8 @@ fn an_inn_serves_the_houses_a_walk_away() {
 
 /// What contentment does: a happy household works faster than an unhappy
 /// one (a mill grinds more), a content town draws more newcomers, and a
-/// better house pays more taxes (tier 3 three times a cottage's share).
+/// better roof's household works faster again (ROOF_PACE) - its taxes the
+/// same (since 2026-11-25; till then a better house paid more).
 #[test]
 fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
     let town = |content: u8, tier: u8| {
@@ -6643,9 +6646,11 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
     // mill grinds some 8% more over the day.)
     assert!(happy as f32 > unhappy as f32 * 1.05, "a happy household grinds more: {happy} against {unhappy}");
     assert!((draw_happy - DRAW_MOST).abs() < 0.01 && (draw_unhappy - DRAW_LEAST).abs() < 0.01, "draws {draw_happy}, {draw_unhappy}");
-    let (_, taxed_tiles, _) = town(100, 3);
-    // (Three times for those housed; the homeless pay a cottage's share.)
-    assert!(taxed > 0 && taxed_tiles >= 2 * taxed, "tiled houses pay more: {taxed_tiles} against {taxed}");
+    // A better roof pays no more taxes (the owner, 2026-11-25: "houses will
+    // always pay 1 gold"); its household works faster instead - tiles 10%.
+    let (tiled, taxed_tiles, _) = town(100, 3);
+    assert!(taxed > 0 && taxed_tiles == taxed, "tiled houses pay the same: {taxed_tiles} against {taxed}");
+    assert!(tiled as f32 > happy as f32 * 1.03, "a tiled household grinds more: {tiled} against {happy}");
 }
 
 /// House tiers: a household happy a season on end with its cottage's needs

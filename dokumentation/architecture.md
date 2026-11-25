@@ -339,7 +339,9 @@ drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the shar
 `tier` met, plus `TAVERN_CHEER`. `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
-for the town screen. What it does: `Game::mood_pace` (`HAPPY_PACE`, `UNHAPPY_PACE`) times the
+for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
+times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the taxes, and
+`fish`, `mow` and `forage` go by it too) times the
 work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`) sets the pace at the felling, bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)

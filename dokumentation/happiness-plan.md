@@ -130,4 +130,5 @@ cottage needs.
 - **Unrest:** slower work, fewer children and newcomers, and a household unhappy two seasons
   leaves.
 - **Down a tier:** no; a tier reached stays.
-- **What a higher tier gives:** more taxes, faster work, more newcomers.
+- **What a higher tier gives:** more taxes, faster work, more newcomers. (Since 2026-11-25, the
+  owner: no more taxes; faster work, shingles 5% and tiles 10%, `ROOF_PACE`.)

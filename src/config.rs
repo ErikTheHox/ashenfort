@@ -694,14 +694,19 @@ pub const VARIETY_KINDS: usize = 3;
 /// fast, an unhappy one's UNHAPPY_PACE; children come MOOD_BIRTHS times as
 /// often in happy, content and unhappy houses; the town's average
 /// contentment draws newcomers and keeps travellers, from DRAW_LEAST times
-/// as many (all at 0) to DRAW_MOST (all at 100); and a house's grown-ups pay
-/// TIER_TAX times a cottage's share of the taxes, by its tier.
+/// as many (all at 0) to DRAW_MOST (all at 100). Every house pays the same
+/// taxes, whatever its roof (TIER_TAX times a cottage's share till
+/// 2026-11-25: the owner, "houses will always pay 1 gold"); instead a
+/// better roof's household works faster, ROOF_PACE by its tier - and
+/// everyone works at BASE_PACE before that ("a small 5% and 10%
+/// production boost, decrease base production with the 10% over all").
 pub const HAPPY_PACE: f32 = 1.1;
 pub const UNHAPPY_PACE: f32 = 0.85;
 pub const MOOD_BIRTHS: [f32; 3] = [1.5, 1.0, 0.5];
 pub const DRAW_LEAST: f32 = 0.5;
 pub const DRAW_MOST: f32 = 1.5;
-pub const TIER_TAX: [u32; 3] = [1, 2, 3];
+pub const ROOF_PACE: [f32; 3] = [1.0, 1.05, 1.10];
+pub const BASE_PACE: f32 = 0.9;
 /// A household happy for TIER_DAYS on end with all its tier's needs met
 /// earns its house a new roof: ROOF_WOOD wood carried to it for shingles,
 /// and ROOF_WORK ticks of a roofer's work. (Tiles, for tier 3, come with

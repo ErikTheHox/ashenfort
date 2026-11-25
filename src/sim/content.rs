@@ -402,12 +402,19 @@ impl Game {
 
     /// A grown-up's pace at work from their household's mood (1 with no
     /// home): HAPPY_PACE, 1 or UNHAPPY_PACE.
+    /// (And by its roof, ROOF_PACE, all of it at BASE_PACE: the owner,
+    /// 2026-11-25. Every trade's work goes by it - a workshop's batch, a
+    /// miner's, a forester's, a farm's, a fisher's catch, a forager's and a
+    /// hunter's rounds, a hay cutter's swath.)
     pub(super) fn mood_pace(&self, n: &super::npc::Npc) -> f32 {
-        match self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home()).map(|b| Mood::of(b.content)) {
+        let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home());
+        let mood = match home.map(|b| Mood::of(b.content)) {
             Some(Mood::Happy) => HAPPY_PACE,
             Some(Mood::Unhappy) => UNHAPPY_PACE,
             _ => 1.0,
-        }
+        };
+        let roof = home.map_or(1.0, |b| ROOF_PACE[(b.tier.clamp(1, 3) - 1) as usize]);
+        BASE_PACE * roof * mood
     }
 
     /// The pace at the tools trades: the workplace's tools, the town's ale,
