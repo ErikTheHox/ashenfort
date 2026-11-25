@@ -533,10 +533,11 @@ built tower of the line as walkway.
 
 **Tower crews** (`war.rs`). A tower is a garrison (`is_garrison`) holding `TOWER_ARCHERS`
 bowmen (`holds`); its company is never called out (`hire`), `step_companies` passes it by, and
-orders to it are refused (`CREW_STAYS`). Its soldiers at home man it (`man_tower`): at a corner,
-in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`. With no crew
+orders to it are refused (`CREW_STAYS`). Its soldiers at home man it (`man_tower`): each at their place
+(`TOWER_PLACES`, one per bowman: the platform's corners, then the bastions and boxes round it,
+none on the door's side, where they would block the way up), in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`. With no crew
 (`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
-the door and up to the corners. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
+the door and up to those places. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
 `man_towers`) off a tower soldiers man.
 
 **The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
@@ -1840,7 +1841,24 @@ its door and out again to the place), and a search that finds no way at all is n
 for that soldier for `SOLDIER_LOST` ticks (`find_way`, `Soldier::lost`, not saved): in the
 owner's town four raiders back at their stable, their company 960 px off beyond the stable's
 field, searched 20,000 cells each every five ticks and never left - 2.7 ms of every tick.
-(Before, a flow field reaching only 64 px
+Since 2026-11-25 (the owner's: "a magnitude") `Nav::search` goes in two steps, and its caps
+are ten times what they were (`SOLDIER_SEARCH_CELLS` 200,000, `DEAD_SEARCH_CELLS` 80,000).
+First a rough way over the grid in blocks of `BLOCK` (8) cells (`Nav::rough`): each block keeps
+its open cells in up to `REGIONS` (4) regions joined side by side within it, their mean costs,
+and which regions are beside which of the blocks east and south (`Block`, kept up to date by
+`reblock_cells` wherever the costs change - `refresh`, `rebuild`, `rebuild_rect`; by hand,
+`reblock_all`). A wall across a block parts it, so the rough grid never joins what the cells
+keep apart, nor parts what they join: no rough way, no way at all, known at once. Then the cells'
+way, looked for only in a corridor of blocks round the rough one, a ring of one, then of three
+(`mark_corridor`, `fine`); failing both, over every cell. The cells reached are kept in flat
+arrays over a window of `SEARCH_WINDOW` (1,024) cells round the two ends, marked by the search's
+number (a hash map before), and a cell once looked from is never looked from again (the guess,
+grass all the way, is over the true cost on roads: every cheaper way found re-combed all beyond
+it). The way found is no longer always the cheapest; `tests/search_speed.rs` holds the old
+search and checks the new finds a way wherever it did, at most a quarter dearer, and none where
+there was none. On a 4,096 px map, ways from the middle 50 to 400 cells off: 400 of 400 found
+in 1.0 ms each, against 76 found in 2.2 ms each at the old cap (166 in 16.6 ms at the new one).
+(Before 2026-11-22, a flow field reaching only 64 px
 past the place: a way round by a bridge 270 px off was never found.) `step_to` lets a soldier only
 onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` - open ground,
 roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water - and, since
