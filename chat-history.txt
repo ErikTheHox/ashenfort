@@ -3829,6 +3829,7 @@ Make sure if there is workers that they work, untill some minimal level of produ
   Which should get a population-based minimum stock? -> All capped goods (Recommended)
   Which minimum should the stores be kept at? -> 40, +0.3 a head (Recommended)
 think of how to set this min target for most productions
+Add a master volume to the game menu above the other sound volumes
 
 == What came of it: pull requests merged into main ==
 

@@ -187,9 +187,10 @@ show), a scrollbar stands at their right (since 2026-11-23): the wheel scrolls, 
 dragged, a click on the groove above or below it moves a page. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
 `SETTINGS` holds the pixel size (a dropdown: click it, pick a size), fullscreen (a checkbox), the
-autosave (a toggle), and sliders for the sound effects' volume, the ambience's (the town, forest
-and river beds, work and animals) and the music's - press and drag, 0 (off) to 10 (music starts
-at 6, the others at 8). Both are kept in `settings.txt` beside the
+autosave (a toggle), and sliders for the master volume (everything, over the three under it; since
+2026-11-25, starting at 10), the sound effects' volume, the ambience's (the town, forest and river
+beds, work and animals) and the music's - press and drag, 0 (off) to 10 (the three start at 8;
+each slider takes up to 30 dB off, the master's added to each). Both are kept in `settings.txt` beside the
 saves, read at start and written on every change.
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
