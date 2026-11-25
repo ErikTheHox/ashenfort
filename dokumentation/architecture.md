@@ -339,8 +339,10 @@ drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the shar
 `tier` met, plus `TAVERN_CHEER`. `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
-for the town screen. What it does: `Game::mood_pace` (`HAPPY_PACE`, `UNHAPPY_PACE`) times the
-work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`) sets the pace at the felling, bucking, digging and farm work, and
+for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
+times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the taxes, and
+`fish`, `mow` and `forage` go by it too) times the
+work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
 multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
@@ -1485,7 +1487,9 @@ of growing. With every pair wrecked in camp, it leaves at once.
 `Game::deal`; it checks each sold good is in `TRADE_SELLS` and the town `has` it (stores and
 hands), each bought one is left in `Caravan::wares` / `rare` (seed only while unknown), and
 the gold covers `cost - worth` (`deal_worth`: `PRICE` for what is sold, `trader_price` and
-`RARE_PRICE` for what is bought). That is paid at once and becomes `Deal::credit`; the bought
+`RARE_PRICE` for what is bought, through `asked` - NO_POST_MARKUP percent more with no trading
+post, kept as `Deal::dear` so the deal settles at the prices it was struck at; since
+2026-11-25). That is paid at once and becomes `Deal::credit`; the bought
 amounts are taken out of `wares` / `rare` into `Deal::buy` / `rare`. On camping, the caravan sets
 out a `SmallYard` in its ring with `Building::trade` set (`TRADE_YARD` of any good; the flow
 refresh in `haul.rs` lets it pull and send goods its kind has no room for) - or uses the trading

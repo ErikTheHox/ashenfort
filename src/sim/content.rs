@@ -324,8 +324,8 @@ impl Game {
     }
 
     /// Daily, from TOWN_HOUSE_PEOPLE villagers while there is the wood: two
-    /// cottages side by side in a row are to be joined into a town house of
-    /// five households (the owner, 2026-11-21) - the first takes JOIN_WOOD
+    /// cottages side by side in a row are to be joined into a town house
+    /// (the owner, 2026-11-21) - the first takes JOIN_WOOD
     /// wood, brought to it, and a roofer's work, as a new roof does;
     /// JOINS_AT_ONCE pairs at a time.
     pub(super) fn plan_joins(&mut self) {
@@ -402,19 +402,28 @@ impl Game {
 
     /// A grown-up's pace at work from their household's mood (1 with no
     /// home): HAPPY_PACE, 1 or UNHAPPY_PACE.
+    /// (And by its roof, ROOF_PACE, all of it at BASE_PACE: the owner,
+    /// 2026-11-25. Every trade's work goes by it - a workshop's batch, a
+    /// miner's, a forester's, a farm's, a fisher's catch, a forager's and a
+    /// hunter's rounds, a hay cutter's swath.)
     pub(super) fn mood_pace(&self, n: &super::npc::Npc) -> f32 {
-        match self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home()).map(|b| Mood::of(b.content)) {
+        let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home());
+        let mood = match home.map(|b| Mood::of(b.content)) {
             Some(Mood::Happy) => HAPPY_PACE,
             Some(Mood::Unhappy) => UNHAPPY_PACE,
             _ => 1.0,
-        }
+        };
+        let roof = home.map_or(1.0, |b| ROOF_PACE[(b.tier.clamp(1, 3) - 1) as usize]);
+        BASE_PACE * roof * mood
     }
 
     /// The pace at the tools trades: the workplace's tools, the town's ale,
-    /// by the household's mood.
+    /// by the household's mood - and at a forester's, FORESTER_PACE.
     pub(super) fn pace_of(&self, n: &super::npc::Npc) -> f32 {
-        let tools = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(1.0, |b| b.tool_pace());
-        tools * self.cheer_pace * self.mood_pace(n)
+        let job = self.buildings.get(n.job as usize).and_then(|b| b.as_ref());
+        let tools = job.map_or(1.0, |b| b.tool_pace());
+        let trade = if job.is_some_and(|b| b.kind() == Kind::Woodcutter) { FORESTER_PACE } else { 1.0 };
+        tools * trade * self.cheer_pace * self.mood_pace(n)
     }
 
     /// How the town draws newcomers and keeps travellers, by the average

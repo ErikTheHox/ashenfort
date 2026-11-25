@@ -266,15 +266,15 @@ pub const PEN_GRASS: f32 = 0.3;
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
 /// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
-/// holds five households (two before 2026-11-21, the owner):
-/// TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups. Villagers
+/// sleeps TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups (6
+/// since 2026-11-25, the owner's; 10 before, and 4 before 2026-11-21). Villagers
 /// open a stone mine at STONE_MINE_PEOPLE (80 until 2026-11-24: the first
 /// stone roads came only late in summer, or not at all). From TOWN_HOUSE_PEOPLE too, two
 /// cottages side by side in a row are joined into one (`Game::plan_joins`),
 /// JOINS_AT_ONCE pairs at a time, for JOIN_WOOD wood (no stone: the town
 /// seldom keeps any).
 pub const TOWN_HOUSE_CAPACITY: u8 = 25;
-pub const TOWN_HOUSE_ADULTS: u8 = 10;
+pub const TOWN_HOUSE_ADULTS: u8 = 6;
 pub const JOINS_AT_ONCE: usize = 2;
 pub const JOIN_WOOD: u32 = 30;
 pub const TOWN_HOUSE_PEOPLE: usize = 100;
@@ -485,7 +485,8 @@ pub const WARE_CHANCE: [f32; 10] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.3,
 /// wrong can still buy a defence before the first raid).
 pub const RARE_CHANCE: [f32; 5] = [0.35, 1.0, 0.3, 0.3, 0.3];
 pub const RARE_LOAD: [u32; 5] = [1, 4, 1, 1, 1];
-pub const RARE_PRICE: [u32; 5] = [25, 15, 40, 40, 40];
+/// (A mercenary 20 since 2026-11-25, the owner; 15 before.)
+pub const RARE_PRICE: [u32; 5] = [25, 20, 40, 40, 40];
 pub const CARAVAN_SETTLERS: u32 = 2;
 /// The dead wreck one of its horse carts with CART_BLOWS (a giant's blow
 /// counts as GIANT_WOUNDS); a wreck lies by the road WRECK_DAYS. The next
@@ -505,6 +506,15 @@ pub const TRADE_SHRINK: u32 = 5;
 /// The trader's price for a good it sells to the town.
 pub const fn trader_price(cargo: usize) -> u32 {
     PRICE[cargo] + if PRICE[cargo] / 2 > 1 { PRICE[cargo] / 2 } else { 1 }
+}
+/// Without a trading post the trader asks NO_POST_MARKUP percent more for
+/// whatever it sells the town, goods and rarer things alike, rounded up to
+/// whole gold (the owner, 2026-11-25: the post's purpose is a spot of its
+/// own for the trader and cheaper prices). What it pays is the same.
+pub const NO_POST_MARKUP: u32 = 30;
+/// A price the trader asks, with no trading post (`dear`) or with one.
+pub const fn asked(price: u32, dear: bool) -> u32 {
+    if dear { (price * (100 + NO_POST_MARKUP)).div_ceil(100) } else { price }
 }
 /// It looks for the ground with fewest trees out to CARAVAN_REACH along its
 /// road beyond the first with room (stopping at the first with none).
@@ -684,14 +694,19 @@ pub const VARIETY_KINDS: usize = 3;
 /// fast, an unhappy one's UNHAPPY_PACE; children come MOOD_BIRTHS times as
 /// often in happy, content and unhappy houses; the town's average
 /// contentment draws newcomers and keeps travellers, from DRAW_LEAST times
-/// as many (all at 0) to DRAW_MOST (all at 100); and a house's grown-ups pay
-/// TIER_TAX times a cottage's share of the taxes, by its tier.
+/// as many (all at 0) to DRAW_MOST (all at 100). Every house pays the same
+/// taxes, whatever its roof (TIER_TAX times a cottage's share till
+/// 2026-11-25: the owner, "houses will always pay 1 gold"); instead a
+/// better roof's household works faster, ROOF_PACE by its tier - and
+/// everyone works at BASE_PACE before that ("a small 5% and 10%
+/// production boost, decrease base production with the 10% over all").
 pub const HAPPY_PACE: f32 = 1.1;
 pub const UNHAPPY_PACE: f32 = 0.85;
 pub const MOOD_BIRTHS: [f32; 3] = [1.5, 1.0, 0.5];
 pub const DRAW_LEAST: f32 = 0.5;
 pub const DRAW_MOST: f32 = 1.5;
-pub const TIER_TAX: [u32; 3] = [1, 2, 3];
+pub const ROOF_PACE: [f32; 3] = [1.0, 1.05, 1.10];
+pub const BASE_PACE: f32 = 0.9;
 /// A household happy for TIER_DAYS on end with all its tier's needs met
 /// earns its house a new roof: ROOF_WOOD wood carried to it for shingles,
 /// and ROOF_WORK ticks of a roofer's work. (Tiles, for tier 3, come with
@@ -725,6 +740,15 @@ pub const ROOF_TILES: u32 = 10;
 pub const POT_TICKS: u32 = 360;
 pub const POTTERY_KEEP: u32 = 5;
 pub const POTTERY_DAYS: i32 = 3 * YEAR_DAYS as i32;
+/// The least the stores are kept stocked with of what a workshop makes as
+/// it is wanted - pottery, roof tiles, clothes and coats (`Game::stock_aim`):
+/// its makers work on, whatever is wanted now, until the stores hold
+/// MIN_STOCK.0, or MIN_STOCK.1 a head of the people if that is more - 40 to
+/// begin with, 240 at 800 people (the owner, 2026-11-25: 12 pots in the
+/// stores and nobody at the potter's). Tools take iron the arms want too:
+/// MIN_TOOLS, 40 at 800 people.
+pub const MIN_STOCK: (u32, f32) = (40, 0.3);
+pub const MIN_TOOLS: (u32, f32) = (10, 0.05);
 /// A leatherworker makes a coat - leather lined with wool - from 2 leather
 /// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
 /// the people with nothing warm by spring and COATS_KEEP more (armour first,
@@ -1801,13 +1825,17 @@ pub const FRAIL_DAYS: i32 = 24;
 /// Heat a lived-in house needs each day, by season: nothing in spring and
 /// summer, a log's worth in autumn, two in winter. A log gives one unit of
 /// heat, a lump of coal COAL_HEAT - so a house burns coal before wood. Fire
-/// pits burn FIRE_LOGS a day.
+/// pits burn FIRE_LOGS a day. A house - a cottage or a town house - burns
+/// HOUSE_HEAT_PERCENT of it (since 2026-11-25, the owner: 25% more), the
+/// part of a log made up over the days (`sim::house_heat`); the town hall
+/// the plain figure.
 pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
+pub const HOUSE_HEAT_PERCENT: u32 = 125;
 /// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
-/// winter's worth - and burns only that. From summer on, while there is room
+/// winter's worth (24 before the 25% more) - and burns only that. From summer on, while there is room
 /// for a load, its grown-ups (and children past half their childhood) carry
 /// a load home from a store of an evening: coal if there is any, else wood.
-pub const HOUSE_FUEL: u8 = 24;
+pub const HOUSE_FUEL: u8 = 30;
 /// A home keeps a pantry of PANTRY_DAYS meals for each of its beds. Its
 /// people eat supper from it at home while it has food; and when it has room
 /// for half its fill, and the stores hold more than PANTRY_DAYS meals for
@@ -1866,6 +1894,9 @@ pub const CARRY_MAX: u8 = 10;
 /// brought down, and how much is carried before walking it to the hall.
 /// (300 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
 pub const CHOP_TICKS: u32 = 375;
+/// A forester's hut's foresters fell and chop up at FORESTER_PACE
+/// (`Game::pace_of`; since 2026-11-25, the owner's: 30% slower).
+pub const FORESTER_PACE: f32 = 0.7;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const TREE_PIXELS: u32 = 41;
 pub const WOOD_CARRY: u8 = 6;

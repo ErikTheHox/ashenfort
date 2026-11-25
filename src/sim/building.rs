@@ -231,10 +231,14 @@ const HOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 /// wide since 2026-11-23, the two cottages and the pixel between them (42
 /// before, when they stood two apart).
 const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 19.5, 9.5)];
-const FARM: [Part; 3] = FARM_LAYOUTS[0];
-/// A farm's layouts (`Pose::span`): the barn, then its silo and its shed,
-/// set where there is room for them (`Game::fit_layout`) - the silo at
-/// one side or behind, the shed at the other side or behind.
+const FARM: [Part; 3] = FARM_LAYOUTS[FARM_LAYOUT as usize];
+/// The one way a farm stands since 2026-11-25 (the owner): its silo at its
+/// side, its shed behind the barn (`Game::fit_layout`).
+pub const FARM_LAYOUT: u8 = 2;
+/// A farm's layouts (`Pose::span`): the barn, then its silo and its shed.
+/// Until 2026-11-25 each was set where there was room - the silo at one side
+/// or behind, the shed at the other side or behind; the others are kept for
+/// the farms standing in saves from before.
 pub const FARM_LAYOUTS: [[Part; 3]; 6] = [
     [rect(0.0, 0.0, 14.5, 8.5), disc(21.0, -2.0, 7.0), rect(-20.0, 1.0, 5.5, 4.5)],
     [rect(0.0, 0.0, 14.5, 8.5), disc(-21.0, -2.0, 7.0), rect(20.0, 1.0, 5.5, 4.5)],

@@ -3630,6 +3630,23 @@ in the garison buildign add an eye icon to the right of that row, if click soom 
 
 Answers: which row - "Each company row (Recommended)"; follow - "Jump once (Recommended)"; zoom - "Closest zoom (Recommended)".
 
+2026-11-25
+is it merged
+
+2026-11-25
+Now change so stone houses only hold 6 adults. dont type out child count on the houses
+
+Answers: beds - "Keep 25 beds (Recommended)"; hide where - "All typed counts (Recommended)".
+
+2026-11-25
+also increase houses engegy consumptions by 25% for both house types
+
+2026-11-25
+Make a forester only have 3 hired worker, yes the prudction will fall by same amount
+
+2026-11-25
+Make a forester only have 4 worker like before, but decrease there production speed by 30% instead
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -3708,6 +3725,21 @@ anything left
 
 2026-11-25
 Fade out the battle music once the battle ends.
+
+2026-11-25
+we need more giants in the attack formationsby mid year 2 there should be like 4, necron summoner should appear. some icon to indicate a summoner exist and amount. also by mid year 3 the wave can be the size of the town people, and the giant count can be in the 30-50 range, this is where the game should end by the end of year 3 no one should be alive, drop the difficulty also, lets just scale fast and hard.
+
+Answers: difficulty - "Remove the setting (Recommended)"; the icon - "New PixelLab icon (Recommended)".
+
+2026-11-25
+how is it going
+
+Answer: Y2 balance - "Soften Y2 (Recommended)".
+
+2026-11-25
+Upgraded houses does not produce more gold
+
+Answer: "No i mean houses will always pay 1 gold, gold consumption does not realy go up anyway. give instead a small 5% and 10% production boost, decrease base production with the 10% over all."
 
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
@@ -3791,6 +3823,12 @@ fishing places are slightly to weak
   Which resources were piling up at the end of your game? -> Wood, Stone/coal/iron, Food, Coin
   How should resource production be tightened? -> Flat cut (Recommended)
   Docks are slightly weak. Which fix? -> Richer water +25%
+is it merged
+Allow the setting of the palling range for the town planner even during construction(will not work during construction, but then you can get all the settings done in one go)
+Make sure if there is workers that they work, untill some minimal level of products exists, like in my town only 12 pots exist but no one works on pots, have a minimum target for a population like atlest 40-50 pots and end game maybe 200-300 when we hit 800 people
+  Which should get a population-based minimum stock? -> All capped goods (Recommended)
+  Which minimum should the stores be kept at? -> 40, +0.3 a head (Recommended)
+think of how to set this min target for most productions
 
 == What came of it: pull requests merged into main ==
 
@@ -4228,3 +4266,10 @@ fishing places are slightly to weak
 2026-11-25 20:38 UTC  PR #490: valley pass twice as wide; walled ranges mostly grey rock with snowy massifs
 2026-11-25 21:06 UTC  PR #491: A fifth less of everything the land gives; richer fishing water
 2026-11-25 21:25 UTC  PR #493: Road stone up to 100 a day, under a rule of its own in the town plan
+2026-11-25 21:27 UTC  PR #494: farms stand one way: silo at the side, shed behind
+2026-11-25 21:45 UTC  PR #495: market stalls one by one, not in pairs
+2026-11-25 21:49 UTC  PR #496: A town planner's site can be set before it is built
+2026-11-25 21:56 UTC  PR #498: Every house pays the same taxes; a better roof works faster, all work a tenth slower
+2026-11-25 22:00 UTC  PR #499: trader 30% dearer without a trading post; arrows by the arrow in trade; mercenary 20; menu order
+2026-11-25 22:24 UTC  PR #500: Workshops keep a least stock by the people
+2026-11-25 22:40 UTC  PR #503: Town houses for 6 adults (no child counts written on houses), houses burn a quarter more fuel, foresters 30% slower

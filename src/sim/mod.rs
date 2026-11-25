@@ -753,6 +753,14 @@ impl Setup {
     }
 }
 
+/// The heat a lived-in house burns on `day` in `season`: HEAT_BY_SEASON
+/// and HOUSE_HEAT_PERCENT of it, the parts of a log made up over the days
+/// (in autumn 1, 1, 1, 2; in winter 2, 3).
+fn house_heat(season: usize, day: u32) -> u32 {
+    let per = HEAT_BY_SEASON[season] * HOUSE_HEAT_PERCENT;
+    per * (day + 1) / 100 - per * day / 100
+}
+
 impl Game {
     /// A game on open land (the map as it was before there was a choice).
     pub fn new(size: usize, seed: u64) -> Game {
@@ -1661,6 +1669,21 @@ impl Game {
     /// What carpenter's `b` makes next: what the player ordered, one of each
     /// in turn (after what it made last) while the stores have room for it;
     /// with nothing ordered, what the town wants (`carpentry_but`).
+    /// How much of a good made as it is wanted the stores are to hold, its
+    /// makers working while they hold less: what is wanted now and a few
+    /// more, or MIN_STOCK (MIN_TOOLS) by the people, whichever is more.
+    pub fn stock_aim(&self, cargo: Cargo) -> u32 {
+        let least = |(floor, per_head): (u32, f32)| floor.max((per_head * self.pop as f32) as u32);
+        match cargo {
+            Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
+            Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)),
+            Cargo::Clothes => (self.undressed as u32 + CLOTHES_KEEP).max(least(MIN_STOCK)),
+            Cargo::Coats => (self.undressed as u32 + COATS_KEEP).max(least(MIN_STOCK)),
+            Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
+            _ => 0,
+        }
+    }
+
     pub fn carpentry_at(&self, b: &building::Building) -> Option<Cargo> {
         self.ordered_next(b).or_else(|| self.carpentry_but(b.off))
     }
@@ -2650,11 +2673,15 @@ impl Game {
     }
 
     /// The layout a building is to have, for those that have several (a
-    /// farm's silo and shed): the one that fits, with the least in the way
-    /// under and about its parts beyond the main one (trees, roads, water,
-    /// other buildings' yards) - and among those as good, one by chance, so
-    /// that farms are not all alike.
+    /// brewery's vats, a dock's smokehouse): the one that fits, with the
+    /// least in the way under and about its parts beyond the main one (trees,
+    /// roads, water, other buildings' yards) - and among those as good, one
+    /// by chance. A farm has one since 2026-11-25 (`FARM_LAYOUT`).
     pub fn fit_layout(&self, pose: Pose) -> Pose {
+        // (A farm stands one way only: `FARM_LAYOUT`.)
+        if pose.kind == Kind::Farm {
+            return Pose { span: building::FARM_LAYOUT, ..pose };
+        }
         let n = pose.kind.layouts();
         if n <= 1 {
             return pose;
@@ -3616,10 +3643,10 @@ impl Game {
         for c in gone {
             self.world.set_tree(c as usize, None);
         }
-        // Taxes in, then the guards' and the soldiers' pay out.
-        // (A grown-up in a better house pays more: TIER_TAX by its tier.)
-        let tier = |n: &Npc| self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home()).map_or(1, |b| b.tier.clamp(1, 3));
-        self.taxed = (self.npcs.iter().filter(|n| !n.guest && n.adult(day)).map(|n| TIER_TAX[tier(n) as usize - 1]).sum::<u32>() as f32 / TAX_ADULTS) as u32;
+        // Taxes in, then the guards' and the soldiers' pay out. (The same
+        // whatever the roof, since 2026-11-25: a better roof makes its
+        // household work faster instead, `Game::mood_pace`.)
+        self.taxed = (self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count() as f32 / TAX_ADULTS) as u32;
         self.coin += self.taxed;
         self.pay_guards();
         self.keep_soldiers();
@@ -3751,18 +3778,24 @@ impl Game {
     }
 
     /// From autumn on every lived-in house, and the town hall, must be heated:
-    /// a log a day in autumn, two in winter. Coal is burnt first if there is
+    /// the hall a log a day in autumn, two in winter, a house a quarter more
+    /// (`house_heat`). Coal is burnt first if there is
     /// any, and a lump of it gives twice the heat of a log; what one house does
     /// not need of it warms the next. A house with a fire is warm; without
     /// one it cools, and so does a house nobody lives in.
     fn fuel_houses(&mut self, season: usize) {
+        let day = self.clock.day();
         let mut hall = None;
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && (b.kind().is_home() || b.kind() == Kind::TownHall)) {
             let before = b.heat;
             // (A load for the pantry that never came home is forgotten by morning.)
             b.pantry_due = 0;
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
-            let wanted = if in_use { HEAT_BY_SEASON[season] } else { 0 };
+            let wanted = match (in_use, b.kind().is_home()) {
+                (false, _) => 0,
+                (true, true) => house_heat(season, day),
+                (true, false) => HEAT_BY_SEASON[season],
+            };
             let mut need = wanted;
             // A house burns what its people have carried home (kept in `input`).
             if b.kind().is_home() {
