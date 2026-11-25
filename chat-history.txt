@@ -4220,3 +4220,4 @@ fishing places are slightly to weak
 2026-11-25 20:05 UTC  PR #488: The battle music fades out the moment the battle ends
 2026-11-25 20:26 UTC  PR #489: A passes map has a tenth more clear land round the start
 2026-11-25 20:38 UTC  PR #490: valley pass twice as wide; walled ranges mostly grey rock with snowy massifs
+2026-11-25 21:06 UTC  PR #491: A fifth less of everything the land gives; richer fishing water
