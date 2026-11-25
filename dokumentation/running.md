@@ -670,6 +670,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 361. A necromancer by three of the fallen raises them one at a time, and each rises on the map's edge, not where the body lay (`a_necromancer_raises_the_fallen`; before, 112 px into the map).
 362. The eye at the end of a company's row in its garrison's panel, clicked where it is drawn, picks the company out and takes the view as close as it goes: over its front line just hired, at its rally point; over its garrison when it is at home (`src/ui/army.rs`, unit test `a_companys_eye_shows_it`).
 363. A raid of sixty and a giant, arrayed, comes on a front over 100 px across, halts out of a tower's bowshot from the town till it is gathered, and storms together: nobody at the hall before the horn, the giant up with the rest (`a_raid_gathers_out_of_bowshot_and_storms_together`).
+364. A cottage and a town house, both lived in, with their fuel and none in the stores, each burn 10 logs' worth in four winter days - a quarter more than the 8 before 2026-11-25 (`houses_burn_a_quarter_more_in_winter`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

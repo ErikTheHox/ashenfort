@@ -266,15 +266,15 @@ pub const PEN_GRASS: f32 = 0.3;
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
 /// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
-/// holds five households (two before 2026-11-21, the owner):
-/// TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups. Villagers
+/// sleeps TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups (6
+/// since 2026-11-25, the owner's; 10 before, and 4 before 2026-11-21). Villagers
 /// open a stone mine at STONE_MINE_PEOPLE (80 until 2026-11-24: the first
 /// stone roads came only late in summer, or not at all). From TOWN_HOUSE_PEOPLE too, two
 /// cottages side by side in a row are joined into one (`Game::plan_joins`),
 /// JOINS_AT_ONCE pairs at a time, for JOIN_WOOD wood (no stone: the town
 /// seldom keeps any).
 pub const TOWN_HOUSE_CAPACITY: u8 = 25;
-pub const TOWN_HOUSE_ADULTS: u8 = 10;
+pub const TOWN_HOUSE_ADULTS: u8 = 6;
 pub const JOINS_AT_ONCE: usize = 2;
 pub const JOIN_WOOD: u32 = 30;
 pub const TOWN_HOUSE_PEOPLE: usize = 100;
@@ -1801,13 +1801,17 @@ pub const FRAIL_DAYS: i32 = 24;
 /// Heat a lived-in house needs each day, by season: nothing in spring and
 /// summer, a log's worth in autumn, two in winter. A log gives one unit of
 /// heat, a lump of coal COAL_HEAT - so a house burns coal before wood. Fire
-/// pits burn FIRE_LOGS a day.
+/// pits burn FIRE_LOGS a day. A house - a cottage or a town house - burns
+/// HOUSE_HEAT_PERCENT of it (since 2026-11-25, the owner: 25% more), the
+/// part of a log made up over the days (`sim::house_heat`); the town hall
+/// the plain figure.
 pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
+pub const HOUSE_HEAT_PERCENT: u32 = 125;
 /// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
-/// winter's worth - and burns only that. From summer on, while there is room
+/// winter's worth (24 before the 25% more) - and burns only that. From summer on, while there is room
 /// for a load, its grown-ups (and children past half their childhood) carry
 /// a load home from a store of an evening: coal if there is any, else wood.
-pub const HOUSE_FUEL: u8 = 24;
+pub const HOUSE_FUEL: u8 = 30;
 /// A home keeps a pantry of PANTRY_DAYS meals for each of its beds. Its
 /// people eat supper from it at home while it has food; and when it has room
 /// for half its fill, and the stores hold more than PANTRY_DAYS meals for
@@ -1866,6 +1870,9 @@ pub const CARRY_MAX: u8 = 10;
 /// brought down, and how much is carried before walking it to the hall.
 /// (300 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
 pub const CHOP_TICKS: u32 = 375;
+/// A forester's hut's foresters fell and chop up at FORESTER_PACE
+/// (`Game::pace_of`; since 2026-11-25, the owner's: 30% slower).
+pub const FORESTER_PACE: f32 = 0.7;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const TREE_PIXELS: u32 = 41;
 pub const WOOD_CARRY: u8 = 6;

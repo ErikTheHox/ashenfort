@@ -2897,12 +2897,12 @@ impl Session {
             }
             k if k.is_home() && b.residents == 0 => format!("{} - EMPTY", k.name()),
             k @ (Kind::House | Kind::TownHouse) => {
+                // (Its grown-ups only: no count of children - the owner, 2026-11-25.)
                 let (beds, grown) = k.beds();
                 let adults = index.map_or(0, |i| g.adults_by_home()[i as usize]);
-                let children = b.residents.saturating_sub(adults);
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
                 let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
-                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}", k.name(), beds - grown, b.input, PANTRY_DAYS * beds as u32)
+                format!("{} - {adults}/{grown} ADULTS - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}", k.name(), b.input, PANTRY_DAYS * beds as u32)
             }
             Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
@@ -3308,7 +3308,7 @@ impl Session {
         let (houses, _) = g.housing();
         // Fuel in logs' worth, and what the houses burn through a winter.
         let fuel = g.wood + g.coal * COAL_HEAT;
-        let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3];
+        let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3] * HOUSE_HEAT_PERCENT / 100;
         let mark = |m: Mark, figure: String, colour: [u8; 3], tip: String| (m, figure, colour, tip);
         let warn_if = |n: u32| if n > 0 { WARN } else { INK };
         let idle = c.no_job - c.building - c.carrying;
@@ -4665,7 +4665,7 @@ impl Session {
                 let cost = format!("COSTS {} WOOD{stone} - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", kind.wood_cost(), kind.max_builders());
                 lines.push((cost, if kind.wood_cost() > g.wood || kind.stone_cost() > g.stone { WARN } else { INK }));
                 let people = match kind {
-                    k if k.is_home() => format!("HOUSES {} ADULTS AND {} CHILDREN", k.beds().1, k.beds().0 - k.beds().1),
+                    k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
                     Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
                     _ => String::new(),

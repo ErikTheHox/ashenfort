@@ -3354,7 +3354,7 @@ impl Game {
             }
             State::ToSpot => {
                 n.state = State::Chop;
-                n.timer = CHOP_TICKS;
+                n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
             }
             // At the boat: out on the water.
             State::ToPier => {

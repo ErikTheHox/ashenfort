@@ -753,6 +753,14 @@ impl Setup {
     }
 }
 
+/// The heat a lived-in house burns on `day` in `season`: HEAT_BY_SEASON
+/// and HOUSE_HEAT_PERCENT of it, the parts of a log made up over the days
+/// (in autumn 1, 1, 1, 2; in winter 2, 3).
+fn house_heat(season: usize, day: u32) -> u32 {
+    let per = HEAT_BY_SEASON[season] * HOUSE_HEAT_PERCENT;
+    per * (day + 1) / 100 - per * day / 100
+}
+
 impl Game {
     /// A game on open land (the map as it was before there was a choice).
     pub fn new(size: usize, seed: u64) -> Game {
@@ -3751,18 +3759,24 @@ impl Game {
     }
 
     /// From autumn on every lived-in house, and the town hall, must be heated:
-    /// a log a day in autumn, two in winter. Coal is burnt first if there is
+    /// the hall a log a day in autumn, two in winter, a house a quarter more
+    /// (`house_heat`). Coal is burnt first if there is
     /// any, and a lump of it gives twice the heat of a log; what one house does
     /// not need of it warms the next. A house with a fire is warm; without
     /// one it cools, and so does a house nobody lives in.
     fn fuel_houses(&mut self, season: usize) {
+        let day = self.clock.day();
         let mut hall = None;
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && (b.kind().is_home() || b.kind() == Kind::TownHall)) {
             let before = b.heat;
             // (A load for the pantry that never came home is forgotten by morning.)
             b.pantry_due = 0;
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
-            let wanted = if in_use { HEAT_BY_SEASON[season] } else { 0 };
+            let wanted = match (in_use, b.kind().is_home()) {
+                (false, _) => 0,
+                (true, true) => house_heat(season, day),
+                (true, false) => HEAT_BY_SEASON[season],
+            };
             let mut need = wanted;
             // A house burns what its people have carried home (kept in `input`).
             if b.kind().is_home() {

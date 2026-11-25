@@ -3624,6 +3624,23 @@ in the garison buildign add an eye icon to the right of that row, if click soom 
 
 Answers: which row - "Each company row (Recommended)"; follow - "Jump once (Recommended)"; zoom - "Closest zoom (Recommended)".
 
+2026-11-25
+is it merged
+
+2026-11-25
+Now change so stone houses only hold 6 adults. dont type out child count on the houses
+
+Answers: beds - "Keep 25 beds (Recommended)"; hide where - "All typed counts (Recommended)".
+
+2026-11-25
+also increase houses engegy consumptions by 25% for both house types
+
+2026-11-25
+Make a forester only have 3 hired worker, yes the prudction will fall by same amount
+
+2026-11-25
+Make a forester only have 4 worker like before, but decrease there production speed by 30% instead
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
