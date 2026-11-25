@@ -4148,3 +4148,4 @@ most of my builds are not even allowe messages like "Too long"
 2026-11-24 23:37 UTC  PR #473: The title's town built out: a swinging road, lanes at angles, sixty houses turned along them
 2026-11-24 23:49 UTC  PR #474: A tent is struck from as near as a soldier gets; the sideways step no longer overshoots - the owner's bowmen move again
 2026-11-25 00:07 UTC  PR #475: A picked company's reach: how far its bowmen shoot, and where it engages
+2026-11-25 00:23 UTC  PR #476: Walls: any layout - no length, bend or crossing refused; a narrow pass walled off face to face
