@@ -3707,6 +3707,21 @@ anything left
 2026-11-25
 Fade out the battle music once the battle ends.
 
+2026-11-25
+we need more giants in the attack formationsby mid year 2 there should be like 4, necron summoner should appear. some icon to indicate a summoner exist and amount. also by mid year 3 the wave can be the size of the town people, and the giant count can be in the 30-50 range, this is where the game should end by the end of year 3 no one should be alive, drop the difficulty also, lets just scale fast and hard.
+
+Answers: difficulty - "Remove the setting (Recommended)"; the icon - "New PixelLab icon (Recommended)".
+
+2026-11-25
+how is it going
+
+Answer: Y2 balance - "Soften Y2 (Recommended)".
+
+2026-11-25
+Upgraded houses does not produce more gold
+
+Answer: "No i mean houses will always pay 1 gold, gold consumption does not realy go up anyway. give instead a small 5% and 10% production boost, decrease base production with the 10% over all."
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4235,3 +4250,4 @@ think of how to set this min target for most productions
 2026-11-25 21:27 UTC  PR #494: farms stand one way: silo at the side, shed behind
 2026-11-25 21:45 UTC  PR #495: market stalls one by one, not in pairs
 2026-11-25 21:49 UTC  PR #496: A town planner's site can be set before it is built
+2026-11-25 21:56 UTC  PR #498: Every house pays the same taxes; a better roof works faster, all work a tenth slower
