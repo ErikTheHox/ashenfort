@@ -297,7 +297,6 @@ impl Session {
         let g = [self.pinned, self.held].into_iter().flatten().find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
         let b = game.buildings.get(g as usize)?.as_ref().filter(|b| b.built && is_garrison(b.kind()))?;
         let arm = arm_of(b);
-        let room = game.room_in(g);
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
@@ -328,17 +327,19 @@ impl Session {
         }
         let title = if b.kind() == Kind::WarStable { format!("WAR STABLE - {}", arm.name()) } else { b.kind().name().to_string() };
         p.line(&mut y, title, INK);
-        p.line(&mut y, format!("{} OF {GARRISON_SIZE} HOUSED - ROOM FOR {room}", b.residents), DIM);
+        // (No limit to how many it raises since 2026-11-24, the owner's: a
+        // company up to GARRISON_SIZE, however many are out already.)
+        p.line(&mut y, format!("{} SOLDIERS BELONG TO IT", b.residents), DIM);
         p.rule(&mut y);
         // Hire: - [10] +   HIRE
         p.line(&mut y, format!("HIRE A COMPANY OF {}", arm.name()), INK);
         y += 2;
-        let size = self.hire_size.min(room.min(255) as u8);
+        let size = self.hire_size;
         let (small, slot, hire) = (24, 34, plank_w("HIRE") + 16);
         p.put(PANEL_PAD, y, small, PLANK_H, "-".to_string(), INK, Some(ArmyAct::Less), Look::Plank { chosen: false });
         p.put(PANEL_PAD + small + GAP, y, slot, PLANK_H, size.to_string(), INK, None, Look::Slot);
         p.put(PANEL_PAD + small + slot + 2 * GAP, y, small, PLANK_H, "+".to_string(), INK, Some(ArmyAct::More), Look::Plank { chosen: false });
-        p.put(PANEL_PAD + inner - hire, y, hire, PLANK_H, "HIRE".to_string(), if room == 0 { DIM } else { INK }, Some(ArmyAct::Hire(g)), Look::Plank { chosen: false });
+        p.put(PANEL_PAD + inner - hire, y, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g)), Look::Plank { chosen: false });
         y += PLANK_H + 4;
         // What each recruit takes, with what is in store; and who can go.
         p.line(&mut y, "EACH RECRUIT TAKES, IN STORE:".to_string(), DIM);
@@ -364,7 +365,7 @@ impl Session {
             p.line(&mut y, "ITS COMPANIES - CLICK FOR ORDERS".to_string(), INK);
             y += 2;
             for c in here {
-                let filling = if c.filling { "+" } else { "" };
+                let filling = if c.short() { "+" } else { "" };
                 let colour = if self.picked == Some(c.id) { GOOD } else { INK };
                 let state = match (c.formed, c.out) {
                     (false, _) => "HOME",
@@ -400,7 +401,7 @@ impl Session {
         let mut p = ArmyPanel::new(3 * w + 2 * GAP + 2 * PANEL_PAD);
         let mut y = PANEL_PAD;
         p.line(&mut y, c.name(), INK);
-        p.line(&mut y, format!("{} OF {}{}", c.members.len(), c.size, if c.filling { " - HIRING" } else { "" }), DIM);
+        p.line(&mut y, format!("{} OF {}{}", c.members.len(), c.size, if c.short() { " - HIRING" } else { "" }), DIM);
         p.line(&mut y, company_state(c), DIM);
         // Its reach, in the colours of its rings on the map (the owner,
         // 2026-11-24: "all the information"): how far its bowmen shoot,
@@ -1000,6 +1001,29 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The garrison's panel shows the company's size as set, up to sixty,
+    /// whatever the garrison has out already (the owner, 2026-11-24: it
+    /// showed the room left, 49, while + raised a figure behind it to 60,
+    /// so - took steps to show); + at sixty stays at sixty, and the first -
+    /// is seen at once.
+    #[test]
+    fn the_hire_figure_is_what_is_set() {
+        let mut s = Session::new(512, 3);
+        s.game.autonomy = false;
+        s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let g = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        s.game.buildings[g as usize].as_mut().unwrap().residents = 11;
+        s.pinned = Some(g);
+        let shown = |s: &Session| s.garrison_panel().unwrap().pieces.iter().find(|q| matches!(q.look, Look::Slot)).map(|q| q.text.clone()).unwrap();
+        s.mods = (false, false);
+        for _ in 0..20 {
+            s.army_act(ArmyAct::More);
+        }
+        assert_eq!(shown(&s), GARRISON_SIZE.to_string(), "sixty, eleven out or not");
+        s.army_act(ArmyAct::Less);
+        assert_eq!(shown(&s), (GARRISON_SIZE as u8 - HIRE_STEP).to_string(), "the first - seen at once");
+    }
 
     /// - and + step one, Shift ten, Ctrl a hundred, both all the way - no
     /// further than there is; a company's size five, ten, twenty-five, all.

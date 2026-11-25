@@ -1064,6 +1064,8 @@ impl Game {
         }
         if tick % LEVY_TICKS == 29 {
             self.lead_horses(true);
+        }
+        if tick % ENLIST_TICKS == 9 {
             self.recruit();
         }
         if self.stand_in && tick % 100 == 61 {

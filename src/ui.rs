@@ -121,7 +121,6 @@ enum WarAct {
     Map,
     /// A company picked out, and the view taken to it.
     Find(u32),
-    Rehire(u32),
     /// Disband: asked first, done on the second click.
     Disband(u32),
     /// The next page of companies.
@@ -3725,11 +3724,9 @@ impl Session {
             let colour = if self.picked == Some(c.id) { GOOD } else { INK };
             let mut line = format!("{name}  ");
             let mut acts = vec![(0, name.len(), WarAct::Find(c.id))];
-            if c.filling {
+            // (Short, it takes recruits by itself: no REHIRE since 2026-11-24.)
+            if c.short() {
                 line.push_str("HIRING  ");
-            } else if !c.hired && c.members.len() < c.size as usize {
-                acts.push((line.len(), 6, WarAct::Rehire(c.id)));
-                line.push_str("REHIRE  ");
             }
             let disband = if self.disbanding == Some(c.id) { "DISBAND?" } else { "DISBAND" };
             acts.push((line.len(), disband.len(), WarAct::Disband(c.id)));
@@ -3806,7 +3803,6 @@ impl Session {
                 (self.picked, self.menu) = (Some(c), None);
                 Ok(())
             }
-            WarAct::Rehire(c) => self.game.apply(Command::Rehire(c)),
             WarAct::Disband(c) if self.disbanding == Some(c) => {
                 self.disbanding = None;
                 self.game.apply(Command::Disband(c))
