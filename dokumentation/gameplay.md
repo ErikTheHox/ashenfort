@@ -127,7 +127,9 @@ ways in. The walls' depth and the ways' widths are shares of the map's side, so 
 a large one are laid out alike. No range or lake lies on the line from a way in to the start,
 so every way in can be walked. On a small walled map the land kept clear of ranges round the
 start is smaller (30% of half the side: 614 px on a 4,096 map), so there is room for ranges
-inside it too.
+inside it too. On a passes map that clear land is a tenth wider (since 2026-11-25, the owner:
+the ranges round the town stand fair, "maybe add 10% space in the central area"): 990 px on
+an 8,192 map, 676 on a 4,096.
 
 ### Kinds of map
 

@@ -467,6 +467,10 @@ const START_CLEAR: f32 = 900.0;
 /// (On a walled map no more than this share of half its side: on a small
 /// one its ranges take up the land, and the ranges inside need room too.)
 const START_CLEAR_MOST: f32 = 0.3;
+/// On a map of passes the clear ground about the start is this much wider
+/// (the owner, 2026-11-25: the ranges round the town stand fair, "maybe add
+/// 10% space in the central area").
+const PASSES_CLEAR: f32 = 1.1;
 /// Inside a map of passes the ranges stand thicker than its kind has them,
 /// whatever the kind: where the uplift noise runs above these, with a crest
 /// band this broad - with the ranges along its sides about 45% of the map,
@@ -2580,7 +2584,11 @@ fn range_lift(x: f32, y: f32, half: f32, start: (f32, f32), s: u32, roads: &[((f
         let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
         smoothstep(PASS_CLEAR, PASS_FADE, (x - ax - dx * t).hypot(y - ay - dy * t))
     };
-    let open = if layout == Layout::Open { START_CLEAR } else { START_CLEAR.min(half * START_CLEAR_MOST) };
+    let open = match layout {
+        Layout::Open => START_CLEAR,
+        Layout::Passes => PASSES_CLEAR * START_CLEAR.min(half * START_CLEAR_MOST),
+        Layout::Valley => START_CLEAR.min(half * START_CLEAR_MOST),
+    };
     let clear = smoothstep(open, open * 1.5, (x - start.0).hypot(y - start.1)) * roads.iter().map(line).fold(1.0f32, f32::min);
     if clear <= 0.0 {
         return 0.0;
