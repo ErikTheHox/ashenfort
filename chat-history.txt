@@ -3547,6 +3547,11 @@ Why does the town plan not have a pin when all else does?
 
 2026-11-24 22:25 UTC
 Actually that cars is a "key" card of the game, i mean i would make the 2 card the same "work" / "build area" in that order in a single view
+
+2026-11-25 07:40 UTC
+The path finding of soldiers / enemies need to increase by a magnitude
+
+Answers: magnitude - "Both: 10x reach at same cost (Recommended)".
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view
@@ -4157,3 +4162,4 @@ most of my builds are not even allowe messages like "Too long"
 2026-11-25 00:23 UTC  PR #476: Walls: any layout - no length, bend or crossing refused; a narrow pass walled off face to face
 2026-11-25 00:33 UTC  PR #478: The dead rise on the map's edge, without exception: the nearest open spot round the edge with a way in, never nearer the town; a raid spread along the edge
 2026-11-25 02:31 UTC  PR #479: A tower holds ten bowmen, not four: its own crew, a posted company's bowmen and the guards; ten places on it, none by the door; bows and arrows to match
+2026-11-25 02:35 UTC  PR #480: Pathfinding a magnitude further for less: rough way over blocks, cells' way in a corridor; soldiers' and the dead's caps x10

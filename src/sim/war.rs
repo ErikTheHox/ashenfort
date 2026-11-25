@@ -2421,8 +2421,10 @@ impl Game {
 
     /// A way round for a soldier to `to` (`detour`) - unless the last search
     /// found none and SOLDIER_LOST ticks have not gone by since: a search
-    /// that finds no way looks at every cell it may (20,000), and a
-    /// soldier asked again every five ticks. (The owner's town, 2026-11-24:
+    /// that finds no way looked at every cell it might (20,000) until
+    /// 2026-11-25 - the rough grid knows at once now, but one out of reach
+    /// still looks at all its cells - and a soldier asked again every five
+    /// ticks. (The owner's town, 2026-11-24:
     /// four raiders at their stable, their company 960 px off, were 2.7 ms
     /// of every tick.)
     fn find_way(&self, s: &mut Soldier, to: (f32, f32)) {

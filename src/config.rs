@@ -1073,16 +1073,20 @@ pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
 /// cells either way (beyond, it goes straight on till it is in reach).
 pub const COMPANY_FIELD_MAX: usize = 600;
-/// A soldier whose straight way is blocked looks for a way round (A*,
-/// `Nav::search`) over at most SOLDIER_SEARCH_CELLS cells - goal-directed,
-/// so a way round a river by a bridge 270 px off looks at a few thousand
-/// (0.4 ms on the agents' VM); one that finds none costs about 2.5 ms.
-/// Following one, a new way is looked for (every 20th tick) once their
-/// place has moved SOLDIER_REPLAN px from where it leads.
-pub const SOLDIER_SEARCH_CELLS: usize = 20_000;
+/// A soldier whose straight way is blocked looks for a way round
+/// (`Nav::search`: a rough way over blocks of cells, then the cells' way in
+/// a corridor round it) over at most SOLDIER_SEARCH_CELLS cells - ten times
+/// the 20,000 of before 2026-11-25 (the owner's: "a magnitude"), for less
+/// than those cost: a way round long walls 400 cells off 0.8 ms on the
+/// agents' VM (2 ms before at a tenth of the reach), no way at all found
+/// out at once from the rough grid. Following one, a new way is looked for
+/// (every 20th tick) once their place has moved SOLDIER_REPLAN px from
+/// where it leads.
+pub const SOLDIER_SEARCH_CELLS: usize = 200_000;
 /// One of the dead in the town plans its way to the building it aims at
-/// over at most this many cells (`dead::by_a_way_round`).
-pub const DEAD_SEARCH_CELLS: usize = 8_000;
+/// over at most this many cells (`dead::by_a_way_round`; 8,000 before
+/// 2026-11-25).
+pub const DEAD_SEARCH_CELLS: usize = 80_000;
 pub const SOLDIER_REPLAN: f32 = 16.0;
 /// After a search that found a soldier no way, none is made for them for
 /// SOLDIER_LOST ticks.
