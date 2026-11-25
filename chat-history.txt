@@ -3669,6 +3669,11 @@ mor dynamic angles for bbuidlings and roads
 2026-11-25
 I wnat to see the attack range and engage range of bowmenm, jus to ahave all the information
 
+2026-11-25
+check why the spawn is not on the wall border for enemies
+
+Answer: the necromancer - "Raised ones rise at the border (Recommended)".
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -3742,6 +3747,9 @@ Answers: what to stop refusing - "Mountains: skip, not refuse (Recommended)", "B
 
 2026-11-25 07:10 UTC
 most of my builds are not even allowe messages like "Too long"
+
+2026-11-25 07:30 UTC
+If i click on the dead in the menu i want to cyckle and move camera to those enemy groups
 
 == What came of it: pull requests merged into main ==
 
@@ -4168,4 +4176,6 @@ most of my builds are not even allowe messages like "Too long"
 2026-11-25 00:33 UTC  PR #478: The dead rise on the map's edge, without exception: the nearest open spot round the edge with a way in, never nearer the town; a raid spread along the edge
 2026-11-25 02:31 UTC  PR #479: A tower holds ten bowmen, not four: its own crew, a posted company's bowmen and the guards; ten places on it, none by the door; bows and arrows to match
 2026-11-25 02:35 UTC  PR #480: Pathfinding a magnitude further for less: rough way over blocks, cells' way in a corridor; soldiers' and the dead's caps x10
+2026-11-25 16:15 UTC  PR #481: A necromancer's risen rise on the map's edge; one of the dead that strays makes for the town
+2026-11-25 16:15 UTC  PR #482: The top bar's skull goes to each group of the dead in turn
 2026-11-25 16:22 UTC  PR #484: Garrisons: companies of up to 60 each, recruits all at once, kit from the garrison then an armory, replacements by themselves

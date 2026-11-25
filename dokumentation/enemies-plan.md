@@ -27,7 +27,7 @@ later years) every 2 days. Each new kind is meant to ask the player for a differ
 | Hound | 2 | 1 | 1.6 | Runs ahead of the raid; scents the living out in the open from 120 px and runs them down; burns nothing; cannot climb a wall, so it prowls outside | raiders, cavalry, walls with bowmen on them |
 | Giant | 4 | 40 | 0.18 | Clubs down walls and timber | ballista, many blades |
 | Carrion crows | 5 | 1 | 1.2, flying straight | A flock over walls and water, pecking at the living out of doors; out of reach of spears and swords | bows, towers, raiders |
-| Necromancer | 8 | 10 | 0.35 | Walks behind its raid and raises the fallen lying near it (`Game::bodies`) as skeletons; keeps away from soldiers | raiders and cavalry hunting it; the gravedigger |
+| Necromancer | 8 | 10 | 0.35 | Walks behind its raid and raises the fallen lying near it (`Game::bodies`) as skeletons, each risen on the map's edge where the raid came in (2026-11-25); keeps away from soldiers | raiders and cavalry hunting it; the gravedigger |
 | Armoured dead | 10 | 6 | 0.3 | Iron on the bones: wooden arrows glance off, iron ones bite one time in three; spears and swords as on a skeleton | spearmen and swordsmen |
 | Bloated dead | 12 | 2 | 0.25 | Make for the nearest wall or building and burst there: fire round about, a quarter of a wall section knocked off; burst where they fall too | bows, before they arrive |
 | Demons in the trees | later | - | - | Follow the raids and sneak between the trees, under the crowns, unseen till they strike | to be planned |

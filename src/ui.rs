@@ -956,6 +956,10 @@ pub struct Session {
     /// The available workers in the top bar pointed at: a click opens the
     /// town screen, its work order.
     top_workers: std::cell::Cell<bool>,
+    /// The top bar's skull pointed at; and how many times it has been
+    /// clicked, to go to each group of the dead in turn.
+    top_dead: std::cell::Cell<bool>,
+    dead_turn: usize,
     /// Where the top bar's arrows were last drawn (their left edge): for
     /// the headless shots to point at them.
     pub(crate) top_arrows_x: std::cell::Cell<Option<i32>>,
@@ -1177,6 +1181,8 @@ impl Session {
             top_trader: Default::default(),
             top_gold: Default::default(),
             top_workers: Default::default(),
+            top_dead: Default::default(),
+            dead_turn: 0,
             top_arrows_x: Default::default(),
             trading: false,
             typing: None,
@@ -1786,6 +1792,13 @@ impl Session {
             } else if self.top_workers.get() {
                 // (The work order: the owner, 2026-11-21.)
                 self.orders = !self.orders;
+            } else if self.top_dead.get() {
+                // The dead: the next group, the biggest first.
+                let groups = self.game.dead_groups();
+                if !groups.is_empty() {
+                    (self.cam.x, self.cam.y) = groups[self.dead_turn % groups.len()].0;
+                    self.dead_turn += 1;
+                }
             } else if self.top_trader.get() {
                 // The trader: its camp, or where its first cart is.
                 if let Some(c) = self.game.caravan.as_ref() {
@@ -4344,7 +4357,9 @@ impl Session {
             people.push((TopPic::Good(Cargo::HorseCarts as usize), (c.pairs * 2).to_string(), INK, Tip::Lines(vec![line, format!("{} HORSE CARTS, EACH PULLING A WAGON - CLICK TO SEE IT", c.pairs)])));
         }
         if g.the_dead() > 0 {
-            people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead())])));
+            let groups = g.dead_groups().len();
+            let line = if groups == 1 { "CLICK TO GO TO THEM".to_string() } else { format!("IN {groups} GROUPS - CLICK TO GO TO EACH IN TURN, THE BIGGEST FIRST") };
+            people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead()), line])));
         }
         // The stores: the gold; all the food as one figure; the arms and the
         // other goods, each group as its icon and total - pointing at one lists
@@ -4416,6 +4431,7 @@ impl Session {
         let mut trader_hover = false;
         let mut gold_hover = false;
         let mut workers_hover = false;
+        let mut dead_hover = false;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
@@ -4456,6 +4472,7 @@ impl Session {
                     trader_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::HorseCarts as usize);
                     gold_hover = matches!(*pic, TopPic::Pic(art::Pic::Gold));
                     workers_hover = matches!(*pic, TopPic::Pic(art::Pic::NoWork));
+                    dead_hover = matches!(*pic, TopPic::Pic(art::Pic::Skull));
                 }
                 ix += item_w(label);
             }
@@ -4464,6 +4481,7 @@ impl Session {
         self.top_trader.set(trader_hover);
         self.top_gold.set(gold_hover);
         self.top_workers.set(workers_hover);
+        self.top_dead.set(dead_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,
@@ -5024,6 +5042,38 @@ mod tests {
             let px = world.px[ry as usize * w + rx as usize];
             assert!((0..3).all(|c| (px[c] as i32 - pale[c] as i32).abs() < 30), "{kind:?} in hand: the ring at {ring:?} is {px:?}");
         }
+    }
+
+    /// The top bar's skull clicked goes to each group of the dead in turn,
+    /// the biggest first, and round again (the owner, 2026-11-25).
+    #[test]
+    fn the_skull_goes_to_each_group_of_the_dead() {
+        use crate::sim::building::Pose;
+        use crate::sim::dead::{DeadKind, Skeleton};
+        let mut game = Game::with_world(crate::world::World::blank(1024), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
+        // Three groups: five in the north-east, three in the south-west, one alone in the south-east.
+        for (k, (x, y)) in [(800.0, 200.0), (810.0, 205.0), (820.0, 195.0), (805.0, 215.0), (790.0, 190.0), (200.0, 800.0), (210.0, 810.0), (190.0, 805.0), (850.0, 850.0)].into_iter().enumerate() {
+            game.skeletons.push(Skeleton::new(k as u32, x, y, DeadKind::Skeleton));
+        }
+        let mut s = Session::with_game(game, Camera { x: 512.0, y: 512.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let at = |mx: i32, press: bool| Input { mx, my: 8, left_pressed: press, left_down: press, ..Default::default() };
+        // (Found by pointing along the top bar.)
+        let skull = (0..w as i32).find(|&mx| {
+            s.frame(&at(mx, false), 0.0, &mut world, &mut ui);
+            s.top_dead.get()
+        });
+        let skull = skull.expect("the skull in the top bar");
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            s.frame(&at(skull, true), 0.0, &mut world, &mut ui);
+            s.frame(&at(skull, false), 0.0, &mut world, &mut ui);
+            seen.push((s.cam.x.round(), s.cam.y.round()));
+        }
+        assert_eq!(seen, vec![(805.0, 201.0), (200.0, 805.0), (850.0, 850.0), (805.0, 201.0)], "the five, the three, the one, the five again");
     }
 
     /// Arrows are shown and typed by the arrow, kept by the sheaf (the
