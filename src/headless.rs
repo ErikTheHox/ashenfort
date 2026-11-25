@@ -564,11 +564,11 @@ pub fn run(args: &Args) {
             // The sound list (F8): two sounds locked, a bed and the tune
             // going on, and what was heard, the newest sounding still.
             ui.clear();
-            let files = ["amb_forest_day", "axe_1", "axe_2", "bow_1", "bow_2", "cart_3", "door_2", "giant_falls", "anvil_1", "anvil_3", "horn", "saw_1", "wall_falls"];
+            let files = ["amb_forest_day", "axe_1", "axe_2", "bow_1", "cart_3", "door_2", "giant_falls", "anvil_1", "anvil_3", "horn", "saw_1", "wall_falls"];
             let mut list = SoundList::new(files.iter().map(|&n| (n, if n.starts_with("amb") { Voice::Bed } else { Voice::Effect })).chain([("town_day_2", Voice::Music)]).collect());
             (list.open, list.locked) = (true, vec!["anvil_3", "giant_falls"]);
             list.playing = vec![Played { name: "amb_forest_day", voice: Voice::Bed, db: -14.0, secs: 0.0 }, Played { name: "town_day_2", voice: Voice::Music, db: 0.0, secs: 0.0 }];
-            for (t, name, voice, db) in [(2.0, "horn", Voice::Effect, 0.0), (140.0, "door_2", Voice::Town, -19.0), (171.0, "cart_3", Voice::Town, -16.0), (188.0, "bow_1", Voice::Effect, -7.0), (188.1, "bow_2", Voice::Effect, -7.0), (193.0, "anvil_3", Voice::Town, -12.0), (194.0, "axe_2", Voice::Town, -11.0), (195.0, "axe_2", Voice::Town, -11.0), (196.0, "axe_2", Voice::Town, -11.0), (199.6, "saw_1", Voice::Town, -13.0)] {
+            for (t, name, voice, db) in [(2.0, "horn", Voice::Effect, 0.0), (140.0, "door_2", Voice::Town, -19.0), (171.0, "cart_3", Voice::Town, -16.0), (188.0, "bow_1", Voice::Effect, -7.0), (193.0, "anvil_3", Voice::Town, -12.0), (194.0, "axe_2", Voice::Town, -11.0), (195.0, "axe_2", Voice::Town, -11.0), (196.0, "axe_2", Voice::Town, -11.0), (199.6, "saw_1", Voice::Town, -13.0)] {
                 list.heard(Played { name, voice, db, secs: 1.0 }, t);
             }
             list.draw(&mut ui, 0, 0, 200.0);

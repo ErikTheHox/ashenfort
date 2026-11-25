@@ -274,7 +274,7 @@ impl Cargo {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
-            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "ROOF TILES", "POTTERY",
+            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY",
         ][self as usize]
     }
 }
@@ -4645,20 +4645,22 @@ impl Game {
         // site first, then what has been carried to it (`haul::supplies`) -
         // or, for the town hall, what it holds. With none there the work waits.
         let work = b.kind().build_work();
-        let (wood_due, stone_due) = due_next(b);
+        let due = due_next(b);
+        let costs = b.kind().build_costs();
         let site = n.site;
         if !self.can_build(site) {
             return;
         }
-        if wood_due {
-            if let Some(Some(b)) = self.buildings.get_mut(site as usize).filter(|b| b.as_ref().is_some_and(|b| b.felled > 0)) {
+        for ((c, _), due) in costs.into_iter().zip(due) {
+            if !due {
+                continue;
+            }
+            // (Wood felled on the site first.)
+            if c == Cargo::Wood && let Some(Some(b)) = self.buildings.get_mut(site as usize).filter(|b| b.as_ref().is_some_and(|b| b.felled > 0)) {
                 b.felled -= 1;
             } else {
-                self.flow[Cargo::Wood as usize][1] += self.take_here(site, Cargo::Wood, 1);
+                self.flow[c as usize][1] += self.take_here(site, c, 1);
             }
-        }
-        if stone_due {
-            self.flow[Cargo::Stone as usize][1] += self.take_here(site, Cargo::Stone, 1);
         }
         let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
         // (Finished this tick by another builder: nothing more to do here.)
@@ -4760,14 +4762,13 @@ impl Game {
         !self.dead_near(at.0, at.1, REPAIR_SAFE)
     }
 
-    /// Can the next step of work on this site go ahead: is the wood or stone
-    /// it uses there - felled on the site, carried to it, or, for the town
-    /// hall, held in store?
+    /// Can the next step of work on this site go ahead: is the wood, stone
+    /// or bricks it uses there - felled on the site, carried to it, or, for
+    /// the town hall, held in store?
     pub(super) fn can_build(&self, site: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(site as usize) else { return false };
-        let (wood_due, stone_due) = due_next(b);
         let here = |c: Cargo| if self.keeps_stock(site) { self.held_at(site, c) } else { b.goods[c as usize] };
-        !(wood_due && b.felled == 0 && here(Cargo::Wood) == 0) && !(stone_due && here(Cargo::Stone) == 0)
+        b.kind().build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
     }
 
     /// Like `drift`, but round the workplace rather than into it: when the
@@ -5212,10 +5213,11 @@ impl Game {
     }
 }
 
-/// Whether the next step of work on a site uses up a unit of wood, and of stone.
-pub(super) fn due_next(b: &Building) -> (bool, bool) {
-    let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
-    ((b.progress + 1) * cost / work > b.progress * cost / work, (b.progress + 1) * stone / work > b.progress * stone / work)
+/// Whether the next step of work on a site uses up a unit of each of its
+/// building goods (`Kind::build_costs`: wood, stone, bricks).
+pub(super) fn due_next(b: &Building) -> [bool; 3] {
+    let work = b.kind().build_work();
+    b.kind().build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
 }
 
 /// A weaponsmith's or an arrowsmith's: the smiths that arm the soldiers.
@@ -5232,11 +5234,12 @@ pub(super) fn fetch_least(kind: Kind) -> u8 {
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot
 /// from the smelter's furnace takes a unit of coal; a sheaf of
-/// arrows a unit of iron for its heads; iron armour two of iron and one of
+/// arrows a unit of iron for its heads, and a shield one for its boss and
+/// rim (the owner, 2026-11-25); iron armour two of iron and one of
 /// coal; a tannery's batch a unit of wood, its bark for the liquor.
 pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
-        Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
+        Cargo::Arrows | Cargo::Bolts | Cargo::Shields => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],

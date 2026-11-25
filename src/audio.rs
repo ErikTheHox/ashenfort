@@ -1,8 +1,9 @@
 //! The window's sound (`kira`): the effects of what the sim notes
 //! (`Game::sounds`), heard where the camera is - those on screen only, quieter
 //! the further out it is zoomed and toward the edges, panned to their side,
-//! each a little varied. A sound with several takes (`horn`, `bow_1`,
-//! `bow_2` ...) plays one of them in turn. With no sound device the game runs
+//! each a little varied. A sound with several takes (`axe_1`,
+//! `axe_2` ...) plays one of them in turn; a noise with none (the spade's,
+//! since 2026-11-25) is not heard. With no sound device the game runs
 //! silent.
 
 use final_defense::render::figure::Act;

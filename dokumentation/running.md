@@ -228,7 +228,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
-| `tiles` | A clay pit at a river, its pit toward the water, a tile kiln and a potter (`tiles.png`) |
+| `tiles` | A clay pit at a river, its pit toward the water, a brick kiln and a potter (`tiles.png`) |
 | `paved` | Stone roads every way they run - along, across, both slants, a bend, a square: close (`paved.png`), from one and two steps out (`paved_z2.png`, `paved_z4.png`) and under snow (`paved_snow.png`); kept in `dokumentation/roads/` |
 | `alehouse` | The alehouse's three shapes - a corner tower, a wing, a lean-to and kitchen - and one turned and mirrored, by day and at night with its lanterns lit (`alehouse_day`, `alehouse_night`; copies in `dokumentation/alehouse/`) |
 | `tiers` | A cottage and a town house at each tier, side by side: thatch, wood shingles, clay tiles (`house_tiers.png`) |
@@ -673,6 +673,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 364. A town planner's site, pinned, has its panel: its build area set to 40% holds, and the villagers build nothing in its ring until it is built, then do (`ui::tests::a_planners_site_can_be_set_before_it_is_built`).
 365. With nothing wanted and 12 pots in store, a potter in a town of ten works on to MIN_STOCK (40) pottery and no further (`a_potter_keeps_the_stores_stocked_with_nothing_wanted`; the old rule stopped at 12).
 366. A cottage and a town house, both lived in, with their fuel and none in the stores, each burn 10 logs' worth in four winter days - a quarter more than the 8 before 2026-11-25 (`houses_burn_a_quarter_more_in_winter`).
+367. A smithy is built of bricks: none can be placed before a brick kiln stands; its site, with wood to spare and no bricks in store, waits for them; the kiln fires them, the haulers carry them over and it is built with its 10 (`a_smithy_is_built_of_bricks_fired_for_it`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

@@ -1256,7 +1256,9 @@ bench went from 2 ms a tick to 250 ms and back). Every change to a store goes th
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for the village's tools wearing out, which no longer happens there: tools wear where they are used (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
-sites, and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
+sites - their `Kind::build_costs`, wood, stone and bricks (`brick_cost`, the smithy's, smelter's
+and weaponsmith's since 2026-11-25), each used a unit at a time as the work goes (`npc::due_next`,
+`can_build`) and counted into the brick kiln's `tiles_wanted` - and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
 the main input, `Game::input_target`, and of the supplies; haulers top them up at a quarter,
 `FILL_HAUL_WEIGHT` in `haul_worth` unless urgent; the crew at half - `running_low` at the end of
 a batch, the `input_short`/`supply_short` checks in `decide` - taking the workshop's own hand

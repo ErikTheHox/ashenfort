@@ -7,7 +7,6 @@ blade_2|0.6|0|a short muffled hit on a body through heavy cloth, dull and meaty,
 club_1|1.5|0|a huge wooden club slamming down hard on timber, very heavy deep thud with wood creaking
 club_2|1.5|0|a giant's tree-trunk club smashing into a wooden palisade, deep heavy boom and splintering
 bow_1|0.5|0|a longbow string released, one short taut bowstring thrum and snap, close up, no arrow impact, no whoosh, no metal
-bow_2|0.5|0|the string of a wooden hunting bow let go, a quick low twang of a gut bowstring, close up, no impact, no metal
 arrow_hit_1|0.5|0|an arrow thudding into dry bones, a short sharp crack
 arrow_hit_2|0.5|0|an arrow striking bone and dry earth, short clack and thud
 ballista|1.5|0|a heavy siege ballista firing, a thick rope snapping forward, deep wooden twang and creak
@@ -33,13 +32,11 @@ amb_river|20|1|a gentle river flowing over stones, steady soft water, no music
 # Work, on the stroke of the tool (render beats):
 axe_1|0.7|0|a woodcutter's axe biting deep into a standing tree trunk in a forest, one heavy hollow woody thock, no ring
 axe_2|0.7|0|one hatchet blow biting into wood, short sharp chop
-axe_3|0.7|0|one axe blow into a thick tree trunk outdoors, a deep dry woody chunk with a faint crack of splitting wood
 anvil_1|0.8|0|a single blacksmith hammer strike on an anvil, bright ringing clang
 anvil_2|0.8|0|one hammer blow on hot iron on an anvil, metallic ring
 # anvil_3, anvil_4: made as blade_1/2 (2026-11-18), sounded like an anvil, moved here (the owner, 2026-11-23)
 saw_1|0.9|0|a single stroke of a hand saw cutting through wood, one rasping pull
 scythe_1|0.8|0|a single scythe swish cutting through tall dry grass
-spade_1|0.8|0|a spadeful of loose damp soil and small stones lifted and tipped onto a heap, gritty crumbling dirt pouring, no metal ring
 fork_1|0.8|0|a pitchfork lifting a forkful of hay, a soft rustle
 # Animals now and then by the town:
 cow_1|2|0|a single cow mooing in a field, slightly distant

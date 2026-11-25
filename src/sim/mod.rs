@@ -398,8 +398,9 @@ pub struct Game {
     /// every 20 ticks (`Npc::worn_out`).
     #[serde(skip)]
     pub undressed: usize,
-    /// Roof tiles the houses earning tiled roofs still want, recounted every
-    /// 20 ticks: the tile kiln fires while the stores hold fewer.
+    /// Bricks the houses earning tiled roofs and the sites built of bricks
+    /// still want, recounted every 20 ticks: the brick kiln fires while the
+    /// stores hold fewer.
     #[serde(skip)]
     pub tiles_wanted: u32,
     /// Houses of tier 2 or more whose pottery is gone or will be within a
@@ -1036,7 +1037,12 @@ impl Game {
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
             let soon = (self.clock.day() + SEASON_DAYS) as i32;
             self.pots_wanted = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.tier >= 2 && b.pots_until <= soon).count() as u32;
-            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
+            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum::<u32>()
+                // (And the bricks the sites built of them have yet to use.)
+                + self.buildings.iter().flatten().filter(|b| !b.built && b.kind().brick_cost() > 0).map(|b| {
+                    let (cost, work) = (b.kind().brick_cost(), b.kind().build_work().max(1));
+                    (cost - b.progress.min(work) * cost / work).saturating_sub(b.goods[Cargo::RoofTiles as usize])
+                }).sum::<u32>();
             self.pavers = self.npcs.iter().filter(|n| n.state == State::Pave || (n.state == State::ToStore && n.reason == explain::Reason::Pave)).count();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
