@@ -2297,11 +2297,10 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     let held = |game: &Game, c: Cargo| game.buildings[g as usize].as_ref().unwrap().goods[c as usize];
     assert_eq!(held(&game, Cargo::Swords), 10, "each took a sword from the garrison's store");
     assert!(game.soldiers.iter().all(|s| s.armour == 2), "swordsmen put on iron armour at the garrison");
-    // Only as many as it houses.
-    assert_eq!(game.room_in(g), GARRISON_SIZE - 10);
+    // A second company of sixty, the ten out or not (since 2026-11-24, the
+    // owner's: till then only the room it had left, fifty).
     game.apply(Command::Hire(g, 60)).unwrap();
-    assert_eq!(game.companies[1].size as u32, GARRISON_SIZE - 10, "a second company takes the rest of the room");
-    assert!(game.apply(Command::Hire(g, 5)).is_err(), "then the garrison is full");
+    assert_eq!(game.companies[1].size as u32, GARRISON_SIZE, "a second company of sixty");
     game.apply(Command::Disband(game.companies[1].id)).unwrap();
     // Disbanded: home, and villagers again.
     game.apply(Command::Disband(company)).unwrap();
@@ -2452,6 +2451,66 @@ fn haulers_clear_a_weaponsmiths_full_shelf() {
     assert_eq!(shelf(&game), 0, "the shelf of {full} cleared within a day ({ticks} ticks)");
     assert_eq!(armed(&game), full as u32, "every sword in the armory");
     assert!(by_haulers, "the hauler's haulers carried swords");
+}
+
+/// A company of sixty, though the garrison has soldiers out already (the
+/// owner, 2026-11-24: "49 of 60 max - I want to set 60"): hired, its
+/// recruits come at once - workers too, their work dropped - each taking
+/// their kit from the garrison's own store before an armory's; and when
+/// soldiers fall, replacements join by themselves.
+#[test]
+fn a_company_of_sixty_is_raised_at_once_and_kept_full() {
+    let mut game = bare_game(36);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let armory = game.place_built(pose(Kind::Armory, 120.0, 300.0, 0.0, 1.0)).unwrap();
+    // Seventy-four grown, ten of them at work at a carpenter's (and two
+    // the hall's guards, never taken): seventy-one soldiers take workers too.
+    let carpenter = game.place_built(pose(Kind::Carpenter, 380.0, 280.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(74);
+    for n in game.npcs.iter_mut().take(10) {
+        n.job = carpenter;
+    }
+    game.set_stock(Cargo::Food, 5_000);
+    let kit = |game: &Game, b: u16| [Cargo::Swords, Cargo::Shields].map(|c| game.buildings[b as usize].as_ref().unwrap().goods[c as usize]);
+    // Eleven out already.
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(g, c, 80);
+        game.put(armory, c, 80);
+    }
+    // (A garrison keeps no more than GARRISON_KIT of each.)
+    let own = kit(&game, g);
+    game.apply(Command::Hire(g, 11)).unwrap();
+    run(&mut game, DAY_TICKS / 4);
+    assert_eq!(game.soldiers.len(), 11, "the first eleven");
+    // Sixty more: all of them, at once.
+    game.apply(Command::Hire(g, 60)).unwrap();
+    assert_eq!(game.companies[1].size, 60, "a company of sixty, eleven out or not");
+    run(&mut game, ENLIST_TICKS as u32 + 1);
+    assert_eq!(game.soldiers.len(), 71, "the sixty enlisted at the first levy");
+    assert!(!game.npcs.iter().any(|n| n.job == carpenter), "the workers taken too, their work dropped");
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty()), "all kitted");
+    assert_eq!(kit(&game, g), [0, 0], "the garrison's own kit taken first");
+    assert_eq!(kit(&game, armory), own.map(|o| 80 - (71 - o)), "then the armory's, only what the garrison had not");
+    // Five fall: replacements join by themselves.
+    let company = game.companies[1].id;
+    for _ in 0..5 {
+        let k = game.soldiers.iter().position(|s| s.company == company).unwrap();
+        let s = game.soldiers.swap_remove(k);
+        game.buildings[s.garrison as usize].as_mut().unwrap().residents -= 1;
+    }
+    // The garrison's kit gone (the armory's as it was): the armory's taken.
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.set_stock(c, 0);
+        game.put(armory, c, 80);
+    }
+    run(&mut game, DAY_TICKS / 4);
+    let members = game.companies.iter().find(|c| c.id == company).unwrap().members.len();
+    assert_eq!(members, 60, "back to sixty");
+    assert!(kit(&game, armory).iter().all(|&n| n < 80), "the replacements' kit from the armory: {:?}", kit(&game, armory));
 }
 
 /// A company drawn out in a line with the right button (`Command::Form`)
@@ -2921,6 +2980,16 @@ fn raids_and_newcomers_grow_with_the_town() {
     let year = YEAR_DAYS / RAID_DAYS_LATER;
     assert!(small.raid_size(1 + year) >= rule * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
     assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
+    // From the raids' second year a raid is RAID_LATER times as big: the
+    // first year's as the rule gives, the second's first already more, and
+    // RAID_LATER_RAMP days into it three times the rule.
+    let year2 = (small.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
+    let by_rule = |wave: u32| rule as f32 * RAID_GROWTH[0].powi(wave as i32 - 1);
+    let (last, first) = ((1..40).rfind(|&w| small.raid_day(w - 1) < year2).unwrap(), (1..40).find(|&w| small.raid_day(w - 1) >= year2).unwrap());
+    assert_eq!(small.raid_size(last), by_rule(last).round() as u32, "the first year's last raid, by the rule");
+    assert!(small.raid_size(first) as f32 > by_rule(first) * 1.1, "the second year's first, more: {}", small.raid_size(first));
+    let full = first + RAID_LATER_RAMP;
+    assert_eq!(small.raid_size(full), (by_rule(full) * RAID_LATER).round() as u32, "and then RAID_LATER times the rule");
     // Normal and hard: half as many again and twice as many from the first
     // raid on, and growing faster - a year on, clearly more than that.
     let (mut normal, mut hard) = (town(20), town(20));
@@ -5259,7 +5328,7 @@ fn a_company_keeps_its_order() {
 /// first one's post. A company that has lost soldiers is not filled again
 /// until it is rehired; rehired, it fills back to the size it was raised to.
 #[test]
-fn companies_join_and_are_rehired() {
+fn companies_join_and_fill_again() {
     use final_defense::sim::war::Duty;
     let mut game = Game::with_world(World::blank(1024), 49);
     game.autonomy = false;
@@ -5297,16 +5366,14 @@ fn companies_join_and_are_rehired() {
         assert!(s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 3.0, "{:?} {id} in its place {at:?}: ({:.0},{:.0})", s.arm, s.x, s.y);
         assert_eq!(s.arm.front(), p < 5, "the swordsmen in front, the bowmen behind");
     }
-    // Three lost: not filled again till rehired.
+    // Three lost: replacements join by themselves (since 2026-11-24, the
+    // owner's; till then not till rehired).
     for _ in 0..3 {
         let s = game.soldiers.pop().unwrap();
         game.buildings[s.garrison as usize].as_mut().unwrap().residents -= 1;
     }
-    run(&mut game, DAY_TICKS / 4);
-    assert_eq!(game.soldiers.len(), 7, "no recruits before it is rehired");
-    game.apply(Command::Rehire(a)).unwrap();
     run(&mut game, DAY_TICKS / 2);
-    assert_eq!(game.companies[0].members.len(), 10, "rehired, back to its size");
+    assert_eq!(game.companies[0].members.len(), 10, "back to its size, replacements joined");
     assert!(game.apply(Command::Rehire(a)).is_err(), "at full strength");
 }
 
@@ -5725,7 +5792,12 @@ fn the_next_raid_is_foretold() {
     let (later, side) = game.next_raid().unwrap();
     assert_eq!(later, game.first_raid() + RAIDS_EAST * RAID_DAYS);
     // After the second raid they come faster: every RAID_DAYS_LATER.
-    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1), game.raid_day(5) - game.raid_day(4)), (RAID_DAYS, RAID_DAYS, RAID_DAYS_LATER));
+    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1), game.raid_day(4) - game.raid_day(3)), (RAID_DAYS, RAID_DAYS, RAID_DAYS_LATER));
+    // And from the raids' second year, one every RAID_DAYS_YEAR2: a wave a day.
+    let year2 = (game.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
+    let n = (0..40).find(|&n| game.raid_day(n) >= year2).unwrap();
+    assert!(game.raid_day(n - 1) < year2 && game.raid_day(n) - game.raid_day(n - 1) >= RAID_DAYS_YEAR2, "the first year at its own pace");
+    assert_eq!((game.raid_day(n + 1) - game.raid_day(n), game.raid_day(n + 30) - game.raid_day(n)), (RAID_DAYS_YEAR2, 30 * RAID_DAYS_YEAR2), "then every day");
     assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
 }
 
@@ -7875,9 +7947,8 @@ fn the_chamber_of_war_finds_rehires_and_disbands() {
     let anchor = session.game.companies[0].anchor;
     assert_eq!(session.picked, Some(id), "found and picked out");
     assert!((session.cam.x - anchor.0).hypot(session.cam.y - anchor.1) < 1.0, "the view taken to it");
-    let rehire = button(&session, "REHIRE");
-    click(&mut session, rehire);
-    assert!(session.game.companies[0].filling, "rehired");
+    // (No REHIRE since 2026-11-24: short, it takes recruits by itself.)
+    assert!(session.war_button(w as i32, h as i32, "REHIRE").is_none(), "no REHIRE");
     for _ in 0..DAY_TICKS / 2 {
         session.game.tick();
     }
@@ -10071,33 +10142,21 @@ fn mercenaries_camp_but_take_nothing() {
     assert!(game.npcs.iter().all(|n| !pieces.contains(&n.drop)), "nobody on the way to it with a load");
 }
 
-/// A garrison raises no more than it houses (GARRISON_SIZE), however many
-/// companies it is asked for (owner, 2026-11-21: 60 is right): twelve
-/// companies of five fill it, a thirteenth is refused, and still is once
-/// all sixty have come.
+/// A garrison raises companies of up to GARRISON_SIZE each, however many
+/// it has already (the owner, 2026-11-24: "I want to set 60"; from
+/// 2026-11-21 it raised no more than it housed, sixty in all): a thirteenth
+/// company of five is hired as the first was, and one asked for at a
+/// hundred is sixty.
 #[test]
-fn a_garrison_raises_no_more_than_it_houses() {
+fn a_garrison_raises_companies_of_up_to_sixty_each() {
     let mut game = bare_game(77);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     let g = game.place_built(pose(Kind::Swordsmen, 256.0, 330.0, 0.0, -1.0)).unwrap();
-    game.coin = 10_000;
-    let per = GARRISON_SIZE / 5;
-    for k in 0..per {
+    for k in 0..=GARRISON_SIZE / 5 {
         assert!(game.apply(Command::Hire(g, 5)).is_ok(), "company {k} hired");
     }
-    assert!(game.apply(Command::Hire(g, 5)).is_err(), "a company more is refused");
-    assert_eq!(game.room_in(g), 0);
-    // All sixty come (the villagers and their kit there).
-    game.add_settlers(GARRISON_SIZE + 20);
-    game.set_stock(Cargo::Food, 20_000);
-    for c in [Cargo::Swords, Cargo::Shields] {
-        game.buildings[g as usize].as_mut().unwrap().goods[c as usize] = GARRISON_SIZE;
-    }
-    run(&mut game, 4 * DAY_TICKS);
-    let residents = game.buildings[g as usize].as_ref().unwrap().residents as u32;
-    assert!(residents <= GARRISON_SIZE, "no more housed than it holds: {residents}");
-    assert!(game.soldiers.len() as u32 <= GARRISON_SIZE, "nor raised: {}", game.soldiers.len());
-    assert!(game.apply(Command::Hire(g, 5)).is_err(), "full, a company more is still refused");
+    game.apply(Command::Hire(g, 100)).unwrap();
+    assert_eq!(game.companies.last().unwrap().size as u32, GARRISON_SIZE, "a hundred asked: sixty");
 }
 
 /// A disbanded company hands in all its gear (owner, 2026-11-21): the kit
