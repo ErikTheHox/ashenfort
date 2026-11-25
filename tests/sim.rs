@@ -2730,7 +2730,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, rallied: false });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -9158,6 +9158,30 @@ fn a_war_focus_raises_the_aims_for_what_arms_take() {
     for (k, good) in ["wood", "iron", "coal", "iron ore"].iter().enumerate() {
         assert!(war[k] > even[k], "at war the aim for {good} rises: {} -> {}", even[k], war[k]);
     }
+}
+
+/// A tavern or alehouse within TAVERN_WALK_SECS of a garrison's door marks
+/// it, day by day: its soldiers hit TAVERN_FIGHT harder (`Game::rallied`;
+/// the owner, 2026-11-25). A garrison out of that walk is not marked; the
+/// houses by it are, as before (their grown-ups now TAVERN_PACE faster).
+#[test]
+fn an_alehouse_rallies_the_garrisons_within_a_walk() {
+    use final_defense::sim::content::TAVERN_BIT;
+    // (A 20 s walk is some 560 px over open ground: a map wider than that.)
+    let mut game = Game::with_world(World::blank(2048), 61);
+    (game.autonomy, game.trader_day) = (false, u32::MAX);
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 1068.0, 1100.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Alehouse, 1110.0, 1100.0, 0.0, -1.0)).unwrap();
+    let near = game.place_built(pose(Kind::Swordsmen, 1180.0, 1020.0, -1.0, 0.0)).unwrap();
+    let far = game.place_built(pose(Kind::Swordsmen, 1900.0, 1100.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    run(&mut game, DAY_TICKS + DAY_TICKS / 4);
+    let marked = |i: u16| game.buildings[i as usize].as_ref().unwrap().needs & TAVERN_BIT != 0;
+    assert!(marked(near), "the garrison by the alehouse rallied");
+    assert!(!marked(far), "the garrison out of its walk not");
+    assert!(marked(house), "the house by it has its inn");
 }
 
 /// A smithy is built of bricks (the owner, 2026-11-25): none can be placed

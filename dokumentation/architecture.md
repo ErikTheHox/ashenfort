@@ -336,7 +336,11 @@ tavern or alehouse, `Kind::is_inn` - within `TAVERN_WALK_SECS` of its door, time
 `INN_RADIUS` cells) and `Building::inn` (the nearest such inn with seats left, `Kind::seats`,
 for its drinkers - a third of its grown-ups - houses taken in turn; NONE for none; the evening's
 drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the share of the needs of its
-`tier` met, plus `TAVERN_CHEER`. `HouseNeed::tier` says which tier needs what; `Mood::of` reads
+`tier` met, plus `TAVERN_CHEER`; `mood_pace` then times `TAVERN_PACE` for such a house. The same
+pass marks each garrison with an inn within that walk (`Building::needs` = `TAVERN_BIT`, a
+garrison keeping nothing else there): `Game::rallied` reads it, and `Game::hit` adds a point to a
+sword, charge, arrow (`Arrow::rallied`) or bolt hit of n points with a chance of n x
+`TAVERN_FIGHT` (2026-11-25). `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
 for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
