@@ -3499,6 +3499,10 @@ Enemy soldiers should not just attack the same way, they should spread out, hold
 
 Answers: wave size - "About 125 now, year 1 as is (Recommended)"; faster - "A wave every day (Recommended)"; tactics - "Broad front, gather, storm (Recommended)".
 
+pull and build it
+
+this part of the "passes" looks the best. because there is more paths around the mountains, 4 large mountains around the town is fair on the current distance, maybe add 10% space in the central area. but passes between the outher parts are actually nice.this part of the "passes" looks the best. because there is more paths around the mountains, 4 large mountains around the town is fair on the current distance, maybe add 10% space in the central area. but passes between the outher parts are actually nice. [Image #4]
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
