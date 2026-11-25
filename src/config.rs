@@ -1155,6 +1155,16 @@ pub const GIANT_TRAMPLE: f32 = 4.0;
 pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 2;
+/// From the raids' second year - the year after the one the first raid
+/// came in - a raid comes every RAID_DAYS_YEAR2 (a wave a day) and is
+/// RAID_LATER times as big as the rule above gives, that coming on over
+/// the year's first RAID_LATER_RAMP days (the owner, 2026-11-25: with 750
+/// people in the second summer a wave was 40 skeletons, and should be 100
+/// to 150). The first year keeps its pace and its size: a new town is not
+/// to fall in its first autumn.
+pub const RAID_DAYS_YEAR2: u32 = 1;
+pub const RAID_LATER: f32 = 3.0;
+pub const RAID_LATER_RAMP: u32 = SEASON_DAYS;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes

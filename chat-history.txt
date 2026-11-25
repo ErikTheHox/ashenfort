@@ -3485,6 +3485,20 @@ I am aunable to move the bowmens garison, they mvoe but only around a single poi
 2026-11-24 23:27 UTC
 check curent save
 
+2026-11-24 23:44 UTC
+jsut build what you have now
+
+2026-11-24 23:52 UTC
+you have built it
+
+2026-11-25 15:45 UTC
+pull and build
+
+2026-11-25 16:08 UTC
+Enemy soldiers should not just attack the same way, they should spread out, hold toghter, and try to engage together. they need to spawn in larger numbers and faster. in mid summer year 2 i have 750 citisiens so the wave should be at this point like 100-150 at least with like 2 giants
+
+Answers: wave size - "About 125 now, year 1 as is (Recommended)"; faster - "A wave every day (Recommended)"; tactics - "Broad front, gather, storm (Recommended)".
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
