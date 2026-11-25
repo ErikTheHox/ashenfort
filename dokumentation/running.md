@@ -296,7 +296,7 @@ Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=
 
 ## Tests
 
-`cargo test` runs 314 integration tests (`tests/sim.rs`), 7 on the sound in the window (`src/audio.rs`: the battle's music ends with the battle; every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 315 integration tests (`tests/sim.rs`), 7 on the sound in the window (`src/audio.rs`: the battle's music ends with the battle; every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -674,6 +674,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 365. With nothing wanted and 12 pots in store, a potter in a town of ten works on to MIN_STOCK (40) pottery and no further (`a_potter_keeps_the_stores_stocked_with_nothing_wanted`; the old rule stopped at 12).
 366. A cottage and a town house, both lived in, with their fuel and none in the stores, each burn 10 logs' worth in four winter days - a quarter more than the 8 before 2026-11-25 (`houses_burn_a_quarter_more_in_winter`).
 367. A bakery's ring with three bakers is one batch for them all: it never goes back, and comes round from full to empty as bread is made (`a_workshops_ring_is_one_batch_for_all_its_workers`).
+368. One of the dead out of sight 340 px from a house that stands 1,500 px from the hall walks toward it, and is still over 150 px off after 300 ticks - not hurried as if far from the town (`the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

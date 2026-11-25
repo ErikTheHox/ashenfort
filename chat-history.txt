@@ -3509,6 +3509,8 @@ Change road stone, change the max to 100 stones aday same 10 as default. but add
 
 Like in the smithy wht after it it 100% does it sometimes start 80% then 20% logically all workers should work to the same goal, the progrsess should always start on 0% and go to 100%
 
+The current wave spawned directly in my settalment, in my current game why?
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

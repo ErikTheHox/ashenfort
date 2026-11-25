@@ -5833,6 +5833,30 @@ fn flipped_buildings_stand_mirrored() {
     assert!(stands_up(cover(&game, side(&flipped, -21.0))) && !stands_up(cover(&game, side(&flipped, 21.0))));
 }
 
+/// The dead hurry out of sight only far from every building, not just far
+/// from the hall (the owner, 2026-11-25: a raid "spawned directly in my
+/// settalment" - his houses stood 1,960 px from the hall, and the dead,
+/// still "far off", hurried up to them in a few game minutes).
+#[test]
+fn the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = Game::with_world(World::blank(2048), 61);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.settlers_due = -1000.0;
+    game.place_built(pose(Kind::TownHall, 200.5, 1024.5, 1.0, 0.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 1700.5, 1024.5, 1.0, 0.0)).unwrap();
+    for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
+        game.tick();
+    }
+    let at = game.buildings[house as usize].as_ref().unwrap().pose;
+    game.skeletons.push(Skeleton::new(1, 2040.0, 1024.0, DeadKind::Skeleton));
+    run(&mut game, 300);
+    let s = &game.skeletons[0];
+    let off = (s.x - at.x).hypot(s.y - at.y);
+    assert!(off > 150.0, "walked, not hurried, toward the house: {off:.0} px from it after 300 ticks");
+}
+
 /// A raid comes on arrayed: spread across a broad front, halting short of
 /// the town - out of a tower's bowshot - till it is gathered, then storming
 /// together, its giant set off first so that it comes up with the rest.
