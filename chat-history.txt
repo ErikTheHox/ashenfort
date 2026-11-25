@@ -3615,6 +3615,11 @@ Any enemy span must be on the worl boarder no question asked!!!
 2026-11-25 02:16 UTC
 Make a tower hold 10 instead of 4 bowmen.
 
+2026-11-25 16:11 UTC
+in the garison buildign add an eye icon to the right of that row, if click soom in and select that garison with the camera
+
+Answers: which row - "Each company row (Recommended)"; follow - "Jump once (Recommended)"; zoom - "Closest zoom (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4194,3 +4199,4 @@ If i click on the dead in the menu i want to cyckle and move camera to those ene
 2026-11-25 16:15 UTC  PR #482: The top bar's skull goes to each group of the dead in turn
 2026-11-25 16:22 UTC  PR #484: Garrisons: companies of up to 60 each, recruits all at once, kit from the garrison then an armory, replacements by themselves
 2026-11-25 16:33 UTC  PR #485: From the second year a raid is three times as big and one comes every day
+2026-11-25 16:52 UTC  PR #486: An eye at the end of a company's row in its garrison's panel: the company picked out and the view taken to it, all the way in
