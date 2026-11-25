@@ -339,7 +339,9 @@ drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the shar
 `tier` met, plus `TAVERN_CHEER`. `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
-for the town screen. What it does: `Game::mood_pace` (`HAPPY_PACE`, `UNHAPPY_PACE`) times the
+for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
+times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the taxes, and
+`fish`, `mow` and `forage` go by it too) times the
 work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`) sets the pace at the felling, bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
@@ -978,7 +980,8 @@ store still go as far as its field reaches), so huts whose areas overlap share t
 there, as docks share their water, and settlers found one no nearer another of its kind than
 `WOODS_APART`. Game and forage grow only by `forest_share`, so a hut among fields, grass or houses
 finds nothing; `GAME_REGROWTH` (1.25) and `FORAGE_REGROWTH` (2.5) were raised so a lone hut by the
-woods makes what it did when it roamed 1,500 px. `Session::draw_reaches` rings the area of the
+woods makes what it did when it roamed 1,500 px. (Cut to 1.0 and 2.0 on 2026-11-25, with every other source a fifth less, the owner finding too
+much of everything late on; the constants in `config.rs` carry the old values.) `Session::draw_reaches` rings the area of the
 building being placed or pointed at, and `draw_kin` paler those of the others of its kind, sites
 too, whenever that kind is in hand or pointed at in the build menu, wherever the cursor is
 (2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock, brigade,

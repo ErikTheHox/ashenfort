@@ -3,7 +3,7 @@
 
 use final_defense::config::*;
 use final_defense::headless::build_village;
-use final_defense::sim::building::{Flow, Kind, Pose, NONE};
+use final_defense::sim::building::{Flow, Kind, Pose, FARM_LAYOUT, NONE};
 use final_defense::sim::land::{owns, Soil};
 use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::nav::build_field;
@@ -2179,7 +2179,9 @@ fn weaponsmith_arms_the_garrison() {
     game.set_stock(Cargo::Wood, 200);
     game.set_stock(Cargo::Iron, 40);
     run(&mut game, 2 * DAY_TICKS);
-    assert!(game.shields > 0 && game.shields <= ARMS_FLOOR, "no garrison: shields still made, up to the floor ({})", game.shields);
+    // (Each of its crew may be a batch into one as the floor is met.)
+    let crew = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Weaponsmith).map_or(0, |b| b.jobs() as u32);
+    assert!(game.shields > 0 && game.shields <= ARMS_FLOOR + crew, "no garrison: shields still made, up to the floor ({})", game.shields);
     assert_eq!(game.swords, 0, "no sword without coal");
     game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Coal, 20);
@@ -5092,10 +5094,11 @@ fn travellers_tie_horses_at_the_tavern_with_hay() {
     assert!(tied > 0, "no hay, tied all the same");
 }
 
-/// A market is a single stall minded by one; the villagers set them up in
-/// pairs, side by side, close among the houses.
+/// A market is a single stall minded by one; the villagers set them up one
+/// by one, close among the houses - not in pairs side by side (the owner,
+/// 2026-11-25).
 #[test]
-fn villagers_set_up_market_stalls_in_pairs_among_the_houses() {
+fn villagers_set_up_market_stalls_one_by_one_among_the_houses() {
     let mut game = bare_game(34);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     for (k, x) in [140.0, 166.0, 192.0, 218.0, 294.0, 320.0, 346.0, 372.0].into_iter().enumerate() {
@@ -5109,17 +5112,13 @@ fn villagers_set_up_market_stalls_in_pairs_among_the_houses() {
     game.autonomy = true;
     run(&mut game, 4 * DAY_TICKS);
     let stalls: Vec<&final_defense::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).collect();
-    assert!(stalls.len() >= 2, "a pair of stalls set up: {}", stalls.len());
-    assert!(stalls.iter().all(|b| b.pose.parts().len() == 1 && Kind::Market.jobs() == 1), "each a single stall, minded by one");
-    let side_by_side = stalls.iter().any(|a| stalls.iter().any(|b| !std::ptr::eq(*a, *b) && (a.pose.x - b.pose.x).hypot(a.pose.y - b.pose.y) < 17.0));
     let at: Vec<(f32, f32)> = stalls.iter().map(|b| (b.pose.x, b.pose.y)).collect();
-    assert!(side_by_side, "two side by side: {at:?}");
+    assert!(!stalls.is_empty() && stalls.len() <= game.npcs.len() / MARKET_PEOPLE, "one stall for every {MARKET_PEOPLE} people: {at:?} for {}", game.npcs.len());
+    let paired = at.iter().any(|&p| at.iter().any(|&q| q != p && (q.0 - p.0).hypot(q.1 - p.1) < MARKET_SPACING));
+    assert!(!paired, "none beside another: {at:?}");
+    assert!(stalls.iter().all(|b| b.pose.parts().len() == 1 && Kind::Market.jobs() == 1), "a single stall, minded by one");
     let homes: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
-    // (Each stall close to a house - or beside its pair, which is: a pair
-    // stands side by side, so the second can be a stall's width further out.)
-    let near_home = |p: (f32, f32)| homes.iter().any(|h| (h.0 - p.0).hypot(h.1 - p.1) < 45.0);
-    let by_pair = |p: (f32, f32)| at.iter().any(|&q| q != p && (q.0 - p.0).hypot(q.1 - p.1) < 17.0 && near_home(q));
-    assert!(at.iter().all(|&p| near_home(p) || by_pair(p)), "close among the houses: {at:?}");
+    assert!(at.iter().all(|p| homes.iter().any(|h| (h.0 - p.0).hypot(h.1 - p.1) < 45.0)), "close among the houses: {at:?}");
 }
 
 /// Nothing in the village teleports: from one tick to the next nobody -
@@ -6579,7 +6578,8 @@ fn an_inn_serves_the_houses_a_walk_away() {
 
 /// What contentment does: a happy household works faster than an unhappy
 /// one (a mill grinds more), a content town draws more newcomers, and a
-/// better house pays more taxes (tier 3 three times a cottage's share).
+/// better roof's household works faster again (ROOF_PACE) - its taxes the
+/// same (since 2026-11-25; till then a better house paid more).
 #[test]
 fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
     let town = |content: u8, tier: u8| {
@@ -6619,9 +6619,11 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
     // mill grinds some 8% more over the day.)
     assert!(happy as f32 > unhappy as f32 * 1.05, "a happy household grinds more: {happy} against {unhappy}");
     assert!((draw_happy - DRAW_MOST).abs() < 0.01 && (draw_unhappy - DRAW_LEAST).abs() < 0.01, "draws {draw_happy}, {draw_unhappy}");
-    let (_, taxed_tiles, _) = town(100, 3);
-    // (Three times for those housed; the homeless pay a cottage's share.)
-    assert!(taxed > 0 && taxed_tiles >= 2 * taxed, "tiled houses pay more: {taxed_tiles} against {taxed}");
+    // A better roof pays no more taxes (the owner, 2026-11-25: "houses will
+    // always pay 1 gold"); its household works faster instead - tiles 10%.
+    let (tiled, taxed_tiles, _) = town(100, 3);
+    assert!(taxed > 0 && taxed_tiles == taxed, "tiled houses pay the same: {taxed_tiles} against {taxed}");
+    assert!(tiled as f32 > happy as f32 * 1.03, "a tiled household grinds more: {tiled} against {happy}");
 }
 
 /// House tiers: a household happy a season on end with its cottage's needs
@@ -8115,22 +8117,23 @@ fn soldiers_are_not_lost_among_houses() {
 }
 
 
-/// A farm's silo and shed go where there is room: with a warehouse close on
-/// one side, neither is put on that side - and the farm stands whole.
+/// Every farm stands the same way (the owner, 2026-11-25): its silo at its
+/// side, its shed behind the barn - placed by hand or by the villagers.
 #[test]
-fn a_farms_silo_and_shed_go_where_there_is_room() {
+fn farms_all_stand_alike() {
     let mut game = bare_game(12);
     game.place_built(pose(Kind::TownHall, 400.0, 420.0, 0.0, 1.0)).unwrap();
-    // (Facing south, the farm's +u side is to the west.)
-    game.place_built(pose(Kind::Warehouse, 214.5, 256.5, 0.0, 1.0)).unwrap();
-    let farm = game.place_built(pose(Kind::Farm, 256.5, 256.5, 0.0, 1.0)).unwrap();
-    let p = game.buildings[farm as usize].as_ref().unwrap().pose;
-    let parts = p.parts();
-    assert!(parts[1].u < 14.0 && parts[2].u < 14.0, "silo and shed kept off the warehouse's side: layout {}", p.span);
-    // Elsewhere, on open ground, farms come in more than one layout.
-    let placed: Vec<u16> = (0..6).filter_map(|k| game.place_built(pose(Kind::Farm, 100.5 + k as f32 * 60.0, 120.5, 0.0, 1.0)).ok()).collect();
-    let layouts: std::collections::HashSet<u8> = placed.iter().map(|&i| game.buildings[i as usize].as_ref().unwrap().pose.span).collect();
-    assert!(layouts.len() >= 2, "farms not all alike: {layouts:?}");
+    let mut placed: Vec<u16> = (0..6).filter_map(|k| game.place_built(pose(Kind::Farm, 100.5 + k as f32 * 60.0, 120.5, 0.0, 1.0)).ok()).collect();
+    game.apply(Command::Place(pose(Kind::Farm, 130.5, 250.5, 1.0, 0.0))).unwrap();
+    placed.push(game.buildings.iter().rposition(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Farm)).unwrap() as u16);
+    assert!(placed.len() >= 5, "farms placed: {}", placed.len());
+    for &i in &placed {
+        let p = game.buildings[i as usize].as_ref().unwrap().pose;
+        assert_eq!(p.span, FARM_LAYOUT, "farm {i} stands as the others");
+        let parts = p.parts();
+        assert!(parts[1].u > 14.0 && parts[1].v.abs() < 8.0, "the silo at its side");
+        assert!(parts[2].u == 0.0 && parts[2].v < -8.0, "the shed behind the barn");
+    }
 }
 
 /// A walled town (a wall 500 px long north of the hall, a gatehouse cut in
@@ -10292,7 +10295,7 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
             game.world.chunk_worn[(y / CHUNK) * (512 / CHUNK) + x / CHUNK] = true;
         }
     }
-    assert!(game.apply(Command::Roads(80)).is_ok());
+    assert!(game.apply(Command::Roads(200)).is_ok());
     assert_eq!(game.road_budget, ROAD_BUDGET_MAX, "the budget goes no higher than its most");
     game.apply(Command::Roads(10)).unwrap();
     let paved = |g: &Game| g.world.ground.iter().filter(|&&g| g == G_PAVED).count() as u32;

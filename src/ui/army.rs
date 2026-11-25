@@ -568,7 +568,9 @@ impl Session {
             p.figure(x, y, work, colour, Look::Pic(art::Pic::People), tip);
             y += LINE;
         }
-        // Stone a day for stone roads, and how much of it went today.
+        // Stone a day for stone roads, and how much of it went today - a
+        // rule above it, apart from the work's bars (the owner, 2026-11-25).
+        p.rule(&mut y);
         let roads = game.road_budget;
         p.figure(PANEL_PAD, y, roads.to_string(), INK, Look::Small(Cargo::Stone), format!("ROADS: {roads} STONE A DAY FOR STONE ROADS"));
         p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Roads(roads)), Look::Slider((roads as u32 * 100 / ROAD_BUDGET_MAX as u32) as u8));
@@ -629,14 +631,19 @@ impl Session {
     }
 
     /// A town planner's panel, while its card is pinned, at the top left:
-    /// its build area and zones (`zone_rows`).
+    /// its build area and zones (`zone_rows`). Its site's too, to be set in
+    /// one go before it is built (the owner, 2026-11-25), though they take
+    /// hold only once it is (`Game::planner_at`).
     pub(super) fn planner_panel(&self) -> Option<ArmyPanel> {
-        let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.kind() == Kind::TownPlanner);
+        let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::TownPlanner);
         let i = [self.pinned, self.held].into_iter().flatten().find(planner)?;
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let mut y = PANEL_PAD;
         p.line(&mut y, b.kind().name().to_string(), INK);
+        if !b.built {
+            p.line(&mut y, "TAKES HOLD ONCE BUILT".to_string(), DIM);
+        }
         p.rule(&mut y);
         self.zone_rows(&mut p, &mut y, i);
         p.h = y + PANEL_PAD - GAP;

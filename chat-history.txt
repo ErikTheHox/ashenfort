@@ -3499,6 +3499,14 @@ Enemy soldiers should not just attack the same way, they should spread out, hold
 
 Answers: wave size - "About 125 now, year 1 as is (Recommended)"; faster - "A wave every day (Recommended)"; tactics - "Broad front, gather, storm (Recommended)".
 
+pull and build it
+
+this part of the "passes" looks the best. because there is more paths around the mountains, 4 large mountains around the town is fair on the current distance, maybe add 10% space in the central area. but passes between the outher parts are actually nice.this part of the "passes" looks the best. because there is more paths around the mountains, 4 large mountains around the town is fair on the current distance, maybe add 10% space in the central area. but passes between the outher parts are actually nice. [Image #4]
+
+pull latest and build
+
+Change road stone, change the max to 100 stones aday same 10 as default. but add a line <hr> above it to seperate it from the other bars
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3699,6 +3707,21 @@ anything left
 2026-11-25
 Fade out the battle music once the battle ends.
 
+2026-11-25
+we need more giants in the attack formationsby mid year 2 there should be like 4, necron summoner should appear. some icon to indicate a summoner exist and amount. also by mid year 3 the wave can be the size of the town people, and the giant count can be in the 30-50 range, this is where the game should end by the end of year 3 no one should be alive, drop the difficulty also, lets just scale fast and hard.
+
+Answers: difficulty - "Remove the setting (Recommended)"; the icon - "New PixelLab icon (Recommended)".
+
+2026-11-25
+how is it going
+
+Answer: Y2 balance - "Soften Y2 (Recommended)".
+
+2026-11-25
+Upgraded houses does not produce more gold
+
+Answer: "No i mean houses will always pay 1 gold, gold consumption does not realy go up anyway. give instead a small 5% and 10% production boost, decrease base production with the 10% over all."
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -3775,6 +3798,14 @@ most of my builds are not even allowe messages like "Too long"
 
 2026-11-25 07:30 UTC
 If i click on the dead in the menu i want to cyckle and move camera to those enemy groups
+
+In the end there where so many resources, we need to tighten it more at the end, or across the game, decreasing resource createion can be a good plan.
+fishing places are slightly to weak
+  Which resources were piling up at the end of your game? -> Wood, Stone/coal/iron, Food, Coin
+  How should resource production be tightened? -> Flat cut (Recommended)
+  Docks are slightly weak. Which fix? -> Richer water +25%
+is it merged
+Allow the setting of the palling range for the town planner even during construction(will not work during construction, but then you can get all the settings done in one go)
 
 == What came of it: pull requests merged into main ==
 
@@ -4208,3 +4239,11 @@ If i click on the dead in the menu i want to cyckle and move camera to those ene
 2026-11-25 16:52 UTC  PR #486: An eye at the end of a company's row in its garrison's panel: the company picked out and the view taken to it, all the way in
 2026-11-25 17:18 UTC  PR #487: A raid comes on arrayed, gathers out of bowshot, and storms together
 2026-11-25 20:05 UTC  PR #488: The battle music fades out the moment the battle ends
+2026-11-25 20:26 UTC  PR #489: A passes map has a tenth more clear land round the start
+2026-11-25 20:38 UTC  PR #490: valley pass twice as wide; walled ranges mostly grey rock with snowy massifs
+2026-11-25 21:06 UTC  PR #491: A fifth less of everything the land gives; richer fishing water
+2026-11-25 21:25 UTC  PR #493: Road stone up to 100 a day, under a rule of its own in the town plan
+2026-11-25 21:27 UTC  PR #494: farms stand one way: silo at the side, shed behind
+2026-11-25 21:45 UTC  PR #495: market stalls one by one, not in pairs
+2026-11-25 21:49 UTC  PR #496: A town planner's site can be set before it is built
+2026-11-25 21:56 UTC  PR #498: Every house pays the same taxes; a better roof works faster, all work a tenth slower
