@@ -5044,6 +5044,30 @@ mod tests {
         }
     }
 
+    /// A town planner's site has its panel too: its build area set before
+    /// it is built, the villagers building there only once it is (the
+    /// owner, 2026-11-25).
+    #[test]
+    fn a_planners_site_can_be_set_before_it_is_built() {
+        use crate::sim::building::Pose;
+        use crate::sim::Command;
+        let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+        game.autonomy = false;
+        game.locks_off = true;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1024.0, y: 1024.0, dx: 0.0, dy: 1.0 }).unwrap();
+        // (The hall's ring kept short of the planner.)
+        game.apply(Command::Zone(hall, 0, 10)).unwrap();
+        let site = game.place(Pose { mirror: false, span: 0, kind: Kind::TownPlanner, x: 1500.0, y: 1500.0, dx: 0.0, dy: 1.0 }).expect("a planner's site");
+        let mut s = Session::with_game(game, Camera { x: 1500.0, y: 1500.0, zoom: 2 });
+        s.pinned = Some(site);
+        assert!(s.planner_panel().is_some(), "a site's panel");
+        s.game.apply(Command::Zone(site, 0, 40)).unwrap();
+        assert_eq!(s.game.buildings[site as usize].as_ref().unwrap().zone[0], 40);
+        assert_eq!(s.game.planner_at(1500.0, 1500.0), None, "not yet built: the villagers build nothing there");
+        s.game.buildings[site as usize].as_mut().unwrap().built = true;
+        assert_eq!(s.game.planner_at(1500.0, 1500.0), Some(site), "built: its ring holds");
+    }
+
     /// The top bar's skull clicked goes to each group of the dead in turn,
     /// the biggest first, and round again (the owner, 2026-11-25).
     #[test]
