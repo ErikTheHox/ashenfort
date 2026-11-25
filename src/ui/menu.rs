@@ -347,11 +347,12 @@ fn nth(n: usize) -> String {
 pub const PIXEL: usize = 0;
 pub const FULLSCREEN: usize = 1;
 pub const AUTOSAVE: usize = 2;
-pub const EFFECTS: usize = 3;
-pub const AMBIENCE: usize = 4;
-pub const MUSIC: usize = 5;
-const SETTING_ROWS: usize = 6;
-const SETTING_NAMES: [&str; SETTING_ROWS] = ["PIXEL SIZE", "FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
+pub const MASTER: usize = 3;
+pub const EFFECTS: usize = 4;
+pub const AMBIENCE: usize = 5;
+pub const MUSIC: usize = 6;
+const SETTING_ROWS: usize = 7;
+const SETTING_NAMES: [&str; SETTING_ROWS] = ["PIXEL SIZE", "FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "MASTER VOLUME", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
 
 /// What is under the mouse on the settings page: a row's widget (and, on a
 /// slider, the level 0 to 10 at the mouse), one of the pixel sizes in the
@@ -365,7 +366,7 @@ pub enum SetHit {
 
 /// The settings, as the library's settings dialog: each row its name and a
 /// widget - the pixel size a dropdown, fullscreen a checkbox, the autosave
-/// a toggle, the three volumes sliders - and BACK under them. `open`: the
+/// a toggle, the volumes - all of them, then each - sliders - and BACK under them. `open`: the
 /// dropdown is open.
 pub struct SettingsPage<'a> {
     pub s: &'a Settings,
@@ -447,7 +448,7 @@ impl SettingsPage<'_> {
                 FULLSCREEN => art::checkbox(frame, x, y, s.fullscreen, lit),
                 AUTOSAVE => art::toggle(frame, x, y, s.autosave, lit),
                 _ => {
-                    let v = [s.effects, s.ambience, s.music][k - EFFECTS];
+                    let v = [s.master, s.effects, s.ambience, s.music][k - MASTER];
                     art::slider(frame, x, y, w, v as f32 / 10.0, lit);
                     let shown = if v == 0 { "OFF".to_string() } else { v.to_string() };
                     text(frame, x + w + 6, y + (h - CHAR_H) / 2, &shown, WRITING_DIM);
