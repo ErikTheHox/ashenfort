@@ -954,7 +954,8 @@ store still go as far as its field reaches), so huts whose areas overlap share t
 there, as docks share their water, and settlers found one no nearer another of its kind than
 `WOODS_APART`. Game and forage grow only by `forest_share`, so a hut among fields, grass or houses
 finds nothing; `GAME_REGROWTH` (1.25) and `FORAGE_REGROWTH` (2.5) were raised so a lone hut by the
-woods makes what it did when it roamed 1,500 px. `Session::draw_reaches` rings the area of the
+woods makes what it did when it roamed 1,500 px. (Cut to 1.0 and 2.0 on 2026-11-25, with every other source a fifth less, the owner finding too
+much of everything late on; the constants in `config.rs` carry the old values.) `Session::draw_reaches` rings the area of the
 building being placed or pointed at, and `draw_kin` paler those of the others of its kind, sites
 too, whenever that kind is in hand or pointed at in the build menu, wherever the cursor is
 (2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock, brigade,

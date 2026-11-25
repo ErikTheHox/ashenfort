@@ -262,7 +262,7 @@ Villagers build a bridge only where it opens up land they cannot reach yet: stra
 where the water is narrowest, and a short crossing counts for far more than a near one - and
 never over a pond under 2,000 pixels, too small to fish, where the way round is short.
 
-Fish live in the water: each 128-pixel square holds up to 60 in open water (fewer as there is
+Fish live in the water: each 128-pixel square holds up to 75 in open water (60 until 2026-11-25, when the owner found docks a little weak) (fewer as there is
 less water), growing back by 15% of that a day except in winter. A dock fishes the water within
 200 pixels of the tip of its pier, always where there are most - its boats go out to that water -
 and lands nothing once those waters are fished out; docks close together share and empty the same water, so crowding
@@ -655,6 +655,15 @@ about as long again - so the forest spreads onto land that had none. Anyone else
 trees takes whatever stands and plants nothing.
 
 They do not open stone mines; stone has no use yet.
+
+## How much is made
+
+On 2026-11-25 the owner found far too much of everything late in a game, so the land gives a
+fifth less: a tree takes 375 ticks to fell (300 before), a miner 600 ticks a unit (480) and loose
+stone 38 ticks a pixel (30), a field 5 pixels of crop a unit (4), foragers and hunters 375 ticks a
+spot (300) with forage and game growing back a fifth slower, bees a fifth less honey, and taxes a
+fifth less. Fish are the exception: the docks were a little weak, so the water holds a quarter
+more and grows back a quarter faster.
 
 ## Stores
 
@@ -1516,7 +1525,7 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   (most of all) and the fire pits. With towers built, the guards on duty man them instead. Off
   duty, the night shift sleeps by day. (The guard post was dropped on 2026-11-17: it did nothing
   a guard on the streets does not.) Pointing at the town hall shows the guards.
-- **Taxes:** at midnight the grown villagers pay a coin for every 5 of them, before mercenaries
+- **Taxes:** at midnight the grown villagers pay four coins for every 25 of them (one for every 5 until 2026-11-25), before mercenaries
   are paid - those in a tier 2 house counting twice, a tier 3 house three times (since
   2026-11-19). The top bar shows the gold, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
