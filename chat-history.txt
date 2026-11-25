@@ -3585,6 +3585,9 @@ When placin the wall make the White line toward the enemy make it doted. like th
 
 Answers: line side - "Dots on the enemy side (Recommended)".
 
+2026-11-25 07:30 UTC
+Any enemy span must be on the worl boarder no question asked!!!
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4149,3 +4152,4 @@ most of my builds are not even allowe messages like "Too long"
 2026-11-24 23:49 UTC  PR #474: A tent is struck from as near as a soldier gets; the sideways step no longer overshoots - the owner's bowmen move again
 2026-11-25 00:07 UTC  PR #475: A picked company's reach: how far its bowmen shoot, and where it engages
 2026-11-25 00:23 UTC  PR #476: Walls: any layout - no length, bend or crossing refused; a narrow pass walled off face to face
+2026-11-25 00:33 UTC  PR #478: The dead rise on the map's edge, without exception: the nearest open spot round the edge with a way in, never nearer the town; a raid spread along the edge

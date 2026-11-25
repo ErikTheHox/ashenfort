@@ -698,8 +698,11 @@ the three gates (`land_gates`) and `World::fjord_heads` the heads, for the tests
 scenario's close-ups.
 
 `passable` (not water, not mountain) is what the cost grid, `open_px`, the dead's moves and
-placement go by. `Game::find_raid_from` searches the raid's side from the map's edge (`RAID_EDGE`
-short of it) inward for a point the dead's field reaches, never nearer than 15% of `RAID_DISTANCE`;
+placement go by. `Game::find_raid_from` picks, of the spots round the whole edge (`RAID_EDGE` in
+from it, every `RAID_EDGE` along), the open one nearest the raid's bearing that the dead's field
+reaches, else the open one nearest it - never inside the map (2026-11-25; before, failing the edge,
+nearer the town, down to 15% of `RAID_DISTANCE`); `raise_dead` spreads the raid along that edge,
+its depth in from it a third of the spread's;
 `Game::raid_start` is that point for the UI's route (`Session::draw_dead_route`), which so runs
 from the edge to the hall. In `step_skeleton` the dead `far_off` - beyond `RAID_DISTANCE` of the
 hall and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - follow

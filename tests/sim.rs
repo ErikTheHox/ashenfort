@@ -3048,6 +3048,41 @@ fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
     assert!(alight, "and setting the town alight");
 }
 
+/// The dead rise on the map's edge, without exception (the owner,
+/// 2026-11-25: "any enemy spawn must be on the world border"): with the
+/// whole east side, the way the first raids come from, a mountain range, the
+/// raid rises on the edge elsewhere - before, it rose nearer the town - and
+/// every one of them by the border.
+#[test]
+fn the_dead_rise_on_the_edge_even_with_their_side_shut() {
+    let mut world = World::blank(1024);
+    for y in 0..1024 {
+        for x in 800..1024 {
+            world.ground[y * 1024 + x] = final_defense::world::G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 36);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 420.0, 512.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    game.raids = true;
+    run(&mut game, DAY_TICKS / 2);
+    game.clock.tick = (game.first_raid() as u64 - 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+    while game.raids_sent == 0 {
+        game.tick();
+    }
+    let border = |x: f32, y: f32| x.min(y).min(1024.0 - x).min(1024.0 - y);
+    let (fx, fy) = game.raid_from.expect("where the raid rose");
+    assert!(border(fx, fy) <= RAID_EDGE + 1.0, "risen on the edge: ({fx:.0}, {fy:.0})");
+    assert!(fx < 800.0, "not in the mountains");
+    assert!(!game.skeletons.is_empty());
+    for s in &game.skeletons {
+        assert!(border(s.x, s.y) <= 50.0, "every one by the border: ({:.0}, {:.0})", s.x, s.y);
+    }
+}
+
 /// When the dead come near, companies on guard go out and put them down,
 /// and then go back to their posts. Nobody jumps.
 #[test]
