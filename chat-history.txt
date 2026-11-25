@@ -4251,3 +4251,4 @@ think of how to set this min target for most productions
 2026-11-25 21:45 UTC  PR #495: market stalls one by one, not in pairs
 2026-11-25 21:49 UTC  PR #496: A town planner's site can be set before it is built
 2026-11-25 21:56 UTC  PR #498: Every house pays the same taxes; a better roof works faster, all work a tenth slower
+2026-11-25 22:00 UTC  PR #499: trader 30% dearer without a trading post; arrows by the arrow in trade; mercenary 20; menu order
