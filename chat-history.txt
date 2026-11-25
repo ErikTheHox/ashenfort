@@ -3743,6 +3743,9 @@ Answers: what to stop refusing - "Mountains: skip, not refuse (Recommended)", "B
 2026-11-25 07:10 UTC
 most of my builds are not even allowe messages like "Too long"
 
+2026-11-25 07:30 UTC
+If i click on the dead in the menu i want to cyckle and move camera to those enemy groups
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

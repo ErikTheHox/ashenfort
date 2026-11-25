@@ -1314,6 +1314,9 @@ pub const BURN_TICKS: u32 = 7200;
 /// nearest building that is not on fire and hides in it for at least
 /// HIDE_TICKS, until none of the dead is that near.
 pub const FEAR_RADIUS: f32 = 64.0;
+/// The dead within this of one another, chained, are one group
+/// (`Game::dead_groups`: the top bar's skull goes to each in turn).
+pub const DEAD_GROUP_REACH: f32 = 120.0;
 /// One gone a day without food comes out of hiding for supper unless the
 /// dead are this near (`Game::fear_of`).
 pub const FEAR_HUNGRY: f32 = 24.0;

@@ -1450,6 +1450,38 @@ impl Game {
     pub fn the_dead(&self) -> usize {
         self.skeletons.len()
     }
+
+    /// The dead in groups: those within DEAD_GROUP_REACH of one another,
+    /// chained, are one - each group's middle and how many are in it, the
+    /// biggest first (the top bar's skull clicked goes to each in turn,
+    /// the owner, 2026-11-25).
+    pub fn dead_groups(&self) -> Vec<((f32, f32), usize)> {
+        let n = self.skeletons.len();
+        let mut group = vec![usize::MAX; n];
+        let mut groups = Vec::new();
+        for start in 0..n {
+            if group[start] != usize::MAX {
+                continue;
+            }
+            let g = groups.len();
+            group[start] = g;
+            let (mut stack, mut sum, mut count) = (vec![start], (0.0, 0.0), 0);
+            while let Some(k) = stack.pop() {
+                let s = &self.skeletons[k];
+                (sum.0, sum.1, count) = (sum.0 + s.x, sum.1 + s.y, count + 1);
+                for j in 0..n {
+                    let o = &self.skeletons[j];
+                    if group[j] == usize::MAX && (o.x - s.x).hypot(o.y - s.y) < DEAD_GROUP_REACH {
+                        group[j] = g;
+                        stack.push(j);
+                    }
+                }
+            }
+            groups.push(((sum.0 / count as f32, sum.1 / count as f32), count));
+        }
+        groups.sort_by(|a, b| b.1.cmp(&a.1));
+        groups
+    }
 }
 
 /// Everything burns but stone - the town hall, the armory and a stone
