@@ -4212,3 +4212,4 @@ If i click on the dead in the menu i want to cyckle and move camera to those ene
 2026-11-25 16:52 UTC  PR #486: An eye at the end of a company's row in its garrison's panel: the company picked out and the view taken to it, all the way in
 2026-11-25 17:18 UTC  PR #487: A raid comes on arrayed, gathers out of bowshot, and storms together
 2026-11-25 20:05 UTC  PR #488: The battle music fades out the moment the battle ends
+2026-11-25 20:26 UTC  PR #489: A passes map has a tenth more clear land round the start
