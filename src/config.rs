@@ -378,7 +378,7 @@ pub const OLD_ROAD_PACE: f32 = 1.6;
 pub const PAVED_PACE: f32 = 2.0;
 /// Stone a day the town spends on stone roads (the town plan's ROADS
 /// slider): at most ROAD_BUDGET_MAX, ROAD_BUDGET to start with.
-pub const ROAD_BUDGET_MAX: u8 = 50;
+pub const ROAD_BUDGET_MAX: u8 = 100;
 pub const ROAD_BUDGET: u8 = 10;
 /// Pixels of road one stone paves.
 pub const PAVE_PX: u32 = 10;

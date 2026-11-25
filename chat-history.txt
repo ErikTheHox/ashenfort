@@ -3503,6 +3503,10 @@ pull and build it
 
 this part of the "passes" looks the best. because there is more paths around the mountains, 4 large mountains around the town is fair on the current distance, maybe add 10% space in the central area. but passes between the outher parts are actually nice.this part of the "passes" looks the best. because there is more paths around the mountains, 4 large mountains around the town is fair on the current distance, maybe add 10% space in the central area. but passes between the outher parts are actually nice. [Image #4]
 
+pull latest and build
+
+Change road stone, change the max to 100 stones aday same 10 as default. but add a line <hr> above it to seperate it from the other bars
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4221,4 +4225,5 @@ fishing places are slightly to weak
 2026-11-25 20:26 UTC  PR #489: A passes map has a tenth more clear land round the start
 2026-11-25 20:38 UTC  PR #490: valley pass twice as wide; walled ranges mostly grey rock with snowy massifs
 2026-11-25 21:06 UTC  PR #491: A fifth less of everything the land gives; richer fishing water
+2026-11-25 21:25 UTC  PR #493: Road stone up to 100 a day, under a rule of its own in the town plan
 2026-11-25 21:27 UTC  PR #494: farms stand one way: silo at the side, shed behind

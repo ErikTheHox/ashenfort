@@ -568,7 +568,9 @@ impl Session {
             p.figure(x, y, work, colour, Look::Pic(art::Pic::People), tip);
             y += LINE;
         }
-        // Stone a day for stone roads, and how much of it went today.
+        // Stone a day for stone roads, and how much of it went today - a
+        // rule above it, apart from the work's bars (the owner, 2026-11-25).
+        p.rule(&mut y);
         let roads = game.road_budget;
         p.figure(PANEL_PAD, y, roads.to_string(), INK, Look::Small(Cargo::Stone), format!("ROADS: {roads} STONE A DAY FOR STONE ROADS"));
         p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Roads(roads)), Look::Slider((roads as u32 * 100 / ROAD_BUDGET_MAX as u32) as u8));
