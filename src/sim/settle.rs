@@ -282,17 +282,14 @@ impl Game {
         if afford(Kind::FireBrigade) && pop >= BRIGADE_PEOPLE && self.seek(Kind::FireBrigade, |g| g.found_brigade()) {
             return;
         }
-        // A market for every so many people, in a neighbourhood that has none.
-        // (Stalls go up in pairs, side by side, tight among the houses - on
-        // a kitchen garden if need be.)
-        if afford(Kind::Market) && pop >= (of(Kind::Market) / 2 + 1) * MARKET_PEOPLE {
+        // A market for every so many people, in a neighbourhood that has none:
+        // a stall on its own (the owner, 2026-11-25; in pairs side by side
+        // before), tight among the houses - on a kitchen garden if need be.
+        if afford(Kind::Market) && pop >= (of(Kind::Market) + 1) * MARKET_PEOPLE {
             let markets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(at).collect();
             let far = |h: &&(f32, f32)| markets.iter().all(|m| (m.0 - h.0).powi(2) + (m.1 - h.1).powi(2) > MARKET_SPACING * MARKET_SPACING);
             let unserved: Vec<(f32, f32)> = homes.iter().filter(far).copied().collect();
             if !unserved.is_empty() && self.seek(Kind::Market, |g| g.found_at(Kind::Market, &unserved, (16.0, 40.0))) {
-                if let Some(first) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Market).map(|b| b.pose) {
-                    self.stall_beside(first);
-                }
                 return;
             }
         }
@@ -832,10 +829,6 @@ impl Game {
             let as_put = (snug.is_none() || kind == Kind::Logistics) && self.free_ground(&pose);
             let options = snug.map(|snug| (busy * 2 + 1, snug)).into_iter().chain(as_put.then_some((busy, pose)));
             for (busy, pose) in options {
-                // A market stall only where its pair can stand beside it.
-                if kind == Kind::Market && ![1.0, -1.0].iter().any(|&side| self.free_ground(&stall_beside_at(&pose, side))) {
-                    continue;
-                }
                 // (A spot the pull rules out is no choice at all.) A hauler with
                 // a side along a road before any without (the owner, 2026-11-24).
                 let roadside = if roadside_worth(kind) > 0.0 && self.road_sides(&pose) > 0 { roadside_worth(kind) } else { 0.0 };
@@ -886,17 +879,6 @@ impl Game {
             .into_iter()
             .filter(|&(a, b, out)| side(a, b, out))
             .count()
-    }
-
-    /// A second market stall beside the first, side by side, facing the same
-    /// way - to one side, else the other.
-    fn stall_beside(&mut self, first: Pose) {
-        for side in [1.0, -1.0] {
-            let pose = stall_beside_at(&first, side);
-            if self.free_ground(&pose) && self.place(pose).is_ok() {
-                return;
-            }
-        }
     }
 
     /// A mine on a seam within a walk of the hall, if one can be found.
@@ -1839,13 +1821,6 @@ fn quarter(kind: Kind) -> Option<Quarter> {
 /// `Game::found_smith`), not with the industry.
 fn works_iron(kind: Kind) -> bool {
     matches!(kind, Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith)
-}
-
-/// Where a market stall's pair stands: side by side with it, to one side
-/// (`side` 1) or the other (-1), facing the same way.
-fn stall_beside_at(first: &Pose, side: f32) -> Pose {
-    let (x, y) = first.world(side * 15.0, 0.0);
-    Pose { x: x.floor() + 0.5, y: y.floor() + 0.5, ..*first }
 }
 
 #[cfg(test)]

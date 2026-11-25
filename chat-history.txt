@@ -3804,6 +3804,8 @@ fishing places are slightly to weak
   Which resources were piling up at the end of your game? -> Wood, Stone/coal/iron, Food, Coin
   How should resource production be tightened? -> Flat cut (Recommended)
   Docks are slightly weak. Which fix? -> Richer water +25%
+is it merged
+Allow the setting of the palling range for the town planner even during construction(will not work during construction, but then you can get all the settings done in one go)
 
 == What came of it: pull requests merged into main ==
 
@@ -4242,4 +4244,6 @@ fishing places are slightly to weak
 2026-11-25 21:06 UTC  PR #491: A fifth less of everything the land gives; richer fishing water
 2026-11-25 21:25 UTC  PR #493: Road stone up to 100 a day, under a rule of its own in the town plan
 2026-11-25 21:27 UTC  PR #494: farms stand one way: silo at the side, shed behind
+2026-11-25 21:45 UTC  PR #495: market stalls one by one, not in pairs
+2026-11-25 21:49 UTC  PR #496: A town planner's site can be set before it is built
 2026-11-25 21:56 UTC  PR #498: Every house pays the same taxes; a better roof works faster, all work a tenth slower

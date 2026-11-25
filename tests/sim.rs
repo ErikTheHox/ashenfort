@@ -5092,10 +5092,11 @@ fn travellers_tie_horses_at_the_tavern_with_hay() {
     assert!(tied > 0, "no hay, tied all the same");
 }
 
-/// A market is a single stall minded by one; the villagers set them up in
-/// pairs, side by side, close among the houses.
+/// A market is a single stall minded by one; the villagers set them up one
+/// by one, close among the houses - not in pairs side by side (the owner,
+/// 2026-11-25).
 #[test]
-fn villagers_set_up_market_stalls_in_pairs_among_the_houses() {
+fn villagers_set_up_market_stalls_one_by_one_among_the_houses() {
     let mut game = bare_game(34);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     for (k, x) in [140.0, 166.0, 192.0, 218.0, 294.0, 320.0, 346.0, 372.0].into_iter().enumerate() {
@@ -5109,17 +5110,13 @@ fn villagers_set_up_market_stalls_in_pairs_among_the_houses() {
     game.autonomy = true;
     run(&mut game, 4 * DAY_TICKS);
     let stalls: Vec<&final_defense::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).collect();
-    assert!(stalls.len() >= 2, "a pair of stalls set up: {}", stalls.len());
-    assert!(stalls.iter().all(|b| b.pose.parts().len() == 1 && Kind::Market.jobs() == 1), "each a single stall, minded by one");
-    let side_by_side = stalls.iter().any(|a| stalls.iter().any(|b| !std::ptr::eq(*a, *b) && (a.pose.x - b.pose.x).hypot(a.pose.y - b.pose.y) < 17.0));
     let at: Vec<(f32, f32)> = stalls.iter().map(|b| (b.pose.x, b.pose.y)).collect();
-    assert!(side_by_side, "two side by side: {at:?}");
+    assert!(!stalls.is_empty() && stalls.len() <= game.npcs.len() / MARKET_PEOPLE, "one stall for every {MARKET_PEOPLE} people: {at:?} for {}", game.npcs.len());
+    let paired = at.iter().any(|&p| at.iter().any(|&q| q != p && (q.0 - p.0).hypot(q.1 - p.1) < MARKET_SPACING));
+    assert!(!paired, "none beside another: {at:?}");
+    assert!(stalls.iter().all(|b| b.pose.parts().len() == 1 && Kind::Market.jobs() == 1), "a single stall, minded by one");
     let homes: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
-    // (Each stall close to a house - or beside its pair, which is: a pair
-    // stands side by side, so the second can be a stall's width further out.)
-    let near_home = |p: (f32, f32)| homes.iter().any(|h| (h.0 - p.0).hypot(h.1 - p.1) < 45.0);
-    let by_pair = |p: (f32, f32)| at.iter().any(|&q| q != p && (q.0 - p.0).hypot(q.1 - p.1) < 17.0 && near_home(q));
-    assert!(at.iter().all(|&p| near_home(p) || by_pair(p)), "close among the houses: {at:?}");
+    assert!(at.iter().all(|p| homes.iter().any(|h| (h.0 - p.0).hypot(h.1 - p.1) < 45.0)), "close among the houses: {at:?}");
 }
 
 /// Nothing in the village teleports: from one tick to the next nobody -
