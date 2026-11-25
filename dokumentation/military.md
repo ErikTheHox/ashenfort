@@ -408,7 +408,11 @@ other castle-building games; the rules are our own.
   lying within 400 px - the villagers and soldiers the dead have cut down, before the gravedigger
   fetches them (those at a graveyard's gate are safe), and the dead's own fallen, whose bones lie
   where they were cut down till a mass grave's diggers throw them in (since 2026-11-22) - and from within 120 px raises one as a
-  skeleton every 300 ticks, its staff's green light flaring (and lighting the dark). It steps
+  skeleton every 300 ticks, its staff's green light flaring (and lighting the dark). The body is
+  gone from where it lay, and the skeleton rises **on the map's edge**, by where the raid came
+  in, and walks in from there (since 2026-11-25, the owner: every enemy rises on the border, the
+  necromancer's too; before, it stood up where the body lay - 13 to 18 a game in three games
+  measured, up to 300 px into the map and in the town itself). It steps
   away from any soldier within 70 px, fights no one and burns nothing, and takes 10 blows.
   Raiders on guard ride for a necromancer near the town before any other of the dead.
 - **The armoured dead** (since 2026-11-19): from the tenth raid a share of each raid's skeletons

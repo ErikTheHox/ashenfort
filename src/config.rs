@@ -1132,6 +1132,10 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// 4 px) a tick along their way - so they come about when they did, and
 /// the way they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
+/// One of the dead where its way does not lead has reached the town only
+/// with a building within this of it (px): further out it has strayed, and
+/// makes straight for the town.
+pub const DEAD_STRAYED: f32 = 200.0;
 pub const DEAD_FAR_CELLS: u32 = 8;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
 /// are coming; 12 until 2026-11-24, when the owner had them come a little
