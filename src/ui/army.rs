@@ -631,14 +631,19 @@ impl Session {
     }
 
     /// A town planner's panel, while its card is pinned, at the top left:
-    /// its build area and zones (`zone_rows`).
+    /// its build area and zones (`zone_rows`). Its site's too, to be set in
+    /// one go before it is built (the owner, 2026-11-25), though they take
+    /// hold only once it is (`Game::planner_at`).
     pub(super) fn planner_panel(&self) -> Option<ArmyPanel> {
-        let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.kind() == Kind::TownPlanner);
+        let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::TownPlanner);
         let i = [self.pinned, self.held].into_iter().flatten().find(planner)?;
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let mut y = PANEL_PAD;
         p.line(&mut y, b.kind().name().to_string(), INK);
+        if !b.built {
+            p.line(&mut y, "TAKES HOLD ONCE BUILT".to_string(), DIM);
+        }
         p.rule(&mut y);
         self.zone_rows(&mut p, &mut y, i);
         p.h = y + PANEL_PAD - GAP;
