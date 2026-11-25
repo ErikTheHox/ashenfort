@@ -936,6 +936,10 @@ pub const RECRUIT_TICKS: u64 = 1800;
 /// soldiers. A company is hired HIRE_STEP at a time (the - and + buttons),
 /// HIRE_SIZE to begin with.
 pub const LEVY_TICKS: u64 = 120;
+/// Garrisons enlist every ENLIST_TICKS, as many at once as their companies
+/// are short and there is kit for (since 2026-11-24, the owner's: one every
+/// LEVY_TICKS before).
+pub const ENLIST_TICKS: u64 = 20;
 pub const HIRE_STEP: u8 = 5;
 pub const HIRE_SIZE: u8 = 10;
 pub const GARRISON_KIT: u32 = 20;
