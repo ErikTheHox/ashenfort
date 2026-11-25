@@ -3507,6 +3507,10 @@ pull latest and build
 
 Change road stone, change the max to 100 stones aday same 10 as default. but add a line <hr> above it to seperate it from the other bars
 
+Like in the smithy wht after it it 100% does it sometimes start 80% then 20% logically all workers should work to the same goal, the progrsess should always start on 0% and go to 100%
+
+The current wave spawned directly in my settalment, in my current game why?
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3857,6 +3861,7 @@ Make sure if there is workers that they work, untill some minimal level of produ
   Which should get a population-based minimum stock? -> All capped goods (Recommended)
   Which minimum should the stores be kept at? -> 40, +0.3 a head (Recommended)
 think of how to set this min target for most productions
+Add a master volume to the game menu above the other sound volumes
 
 == What came of it: pull requests merged into main ==
 
@@ -4301,3 +4306,7 @@ think of how to set this min target for most productions
 2026-11-25 22:00 UTC  PR #499: trader 30% dearer without a trading post; arrows by the arrow in trade; mercenary 20; menu order
 2026-11-25 22:24 UTC  PR #500: Workshops keep a least stock by the people
 2026-11-25 22:40 UTC  PR #503: Town houses for 6 adults (no child counts written on houses), houses burn a quarter more fuel, foresters 30% slower
+2026-11-25 22:46 UTC  PR #504: A workshop's workers share one batch: its ring goes from 0% to 100%
+2026-11-25 22:50 UTC  PR #505: A master volume above the other volumes
+2026-11-25 22:52 UTC  PR #507: raids ramp: the third twice the first, growing on from there
+2026-11-25 23:07 UTC  PR #508: The dead hurry out of sight only far from every building, not the hall alone

@@ -2494,7 +2494,9 @@ fn a_company_of_sixty_is_raised_at_once_and_kept_full() {
     assert_eq!(game.companies[1].size, 60, "a company of sixty, eleven out or not");
     run(&mut game, ENLIST_TICKS as u32 + 1);
     assert_eq!(game.soldiers.len(), 71, "the sixty enlisted at the first levy");
-    assert!(!game.npcs.iter().any(|n| n.job == carpenter), "the workers taken too, their work dropped");
+    // (One of them may be spared: the hall keeps two guards or three, by
+    // the town's count as the levy comes.)
+    assert!(game.npcs.iter().filter(|n| n.job == carpenter).count() <= 1, "the workers taken too, their work dropped");
     run(&mut game, DAY_TICKS / 2);
     assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty()), "all kitted");
     assert_eq!(kit(&game, g), [0, 0], "the garrison's own kit taken first");
@@ -2963,8 +2965,9 @@ fn in_war_the_arrowsmiths_are_staffed_first() {
     assert!(peace < jobs, "in peace fewer, by the plan: {peace} of {jobs}");
 }
 
-/// Raids grow with the town and with every raid, without end; the
-/// newcomers making up their minds to come grow with the town too.
+/// Raids grow with the town and with every raid, without end - the third
+/// twice the first (the owner, 2026-11-25); the newcomers making up their
+/// minds to come grow with the town too.
 #[test]
 fn raids_and_newcomers_grow_with_the_town() {
     let town = |people: u32| {
@@ -2979,7 +2982,9 @@ fn raids_and_newcomers_grow_with_the_town() {
     let people = (small.npcs.len() + small.soldiers.len()) as u32;
     let rule = RAID_GROUP + people / RAID_PEOPLE;
     assert_eq!(small.raid_size(1), (rule as f32 * FIRST_RAID).round() as u32, "the first raid, half as big again: {people} people");
-    assert_eq!(small.raid_size(2), (rule as f32 * RAID_GROWTH[0]).round() as u32, "the second by the rule");
+    assert_eq!(small.raid_size(2), (rule as f32 * FIRST_RAID * 1.5).round() as u32, "the second half as big again as the first");
+    assert_eq!(small.raid_size(3), (rule as f32 * FIRST_RAID * 2.0).round() as u32, "the third twice the first");
+    assert_eq!(small.raid_size(4), (rule as f32 * FIRST_RAID * 2.0 * RAID_GROWTH[0]).round() as u32, "growing on from there by the rule");
     assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
     let year = YEAR_DAYS / RAID_DAYS_LATER;
     assert!(small.raid_size(1 + year) >= rule * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
@@ -2988,7 +2993,7 @@ fn raids_and_newcomers_grow_with_the_town() {
     // first year's as the rule gives, the second's first already more, and
     // RAID_LATER_RAMP days into it three times the rule.
     let year2 = (small.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
-    let by_rule = |wave: u32| rule as f32 * RAID_GROWTH[0].powi(wave as i32 - 1);
+    let by_rule = |wave: u32| rule as f32 * FIRST_RAID * 2.0 * RAID_GROWTH[0].powi(wave as i32 - 3);
     let (last, first) = ((1..40).rfind(|&w| small.raid_day(w - 1) < year2).unwrap(), (1..40).find(|&w| small.raid_day(w - 1) >= year2).unwrap());
     assert_eq!(small.raid_size(last), by_rule(last).round() as u32, "the first year's last raid, by the rule");
     assert!(small.raid_size(first) as f32 > by_rule(first) * 1.1, "the second year's first, more: {}", small.raid_size(first));
@@ -5833,6 +5838,30 @@ fn flipped_buildings_stand_mirrored() {
     assert!(stands_up(cover(&game, side(&flipped, -21.0))) && !stands_up(cover(&game, side(&flipped, 21.0))));
 }
 
+/// The dead hurry out of sight only far from every building, not just far
+/// from the hall (the owner, 2026-11-25: a raid "spawned directly in my
+/// settalment" - his houses stood 1,960 px from the hall, and the dead,
+/// still "far off", hurried up to them in a few game minutes).
+#[test]
+fn the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = Game::with_world(World::blank(2048), 61);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.settlers_due = -1000.0;
+    game.place_built(pose(Kind::TownHall, 200.5, 1024.5, 1.0, 0.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 1700.5, 1024.5, 1.0, 0.0)).unwrap();
+    for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
+        game.tick();
+    }
+    let at = game.buildings[house as usize].as_ref().unwrap().pose;
+    game.skeletons.push(Skeleton::new(1, 2040.0, 1024.0, DeadKind::Skeleton));
+    run(&mut game, 300);
+    let s = &game.skeletons[0];
+    let off = (s.x - at.x).hypot(s.y - at.y);
+    assert!(off > 150.0, "walked, not hurried, toward the house: {off:.0} px from it after 300 ticks");
+}
+
 /// A raid comes on arrayed: spread across a broad front, halting short of
 /// the town - out of a tower's bowshot - till it is gathered, then storming
 /// together, its giant set off first so that it comes up with the rest.
@@ -6369,6 +6398,42 @@ fn a_mines_ring_comes_round_as_it_digs() {
         }
     }
     assert!(batches >= 2, "the miner dug {batches} batches");
+}
+
+/// A bakery's ring with three bakers (the owner, 2026-11-25, of a smithy:
+/// "after it is 100% does it sometimes start 80% then 20%" - each worker
+/// had a batch of their own, and the ring showed the furthest): one batch
+/// for them all, which never goes back but, as bread is made, from full
+/// to empty.
+#[test]
+fn a_workshops_ring_is_one_batch_for_all_its_workers() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 190.0, 320.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 130.0, 0.0, 1.0)).unwrap();
+    }
+    let bakery = game.place_built(pose(Kind::Bakery, 380.0, 330.0, 0.0, 1.0)).unwrap();
+    game.apply(Command::Staff(bakery, Some(3))).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Flour, 1_000);
+    let made = |game: &Game| game.buildings[bakery as usize].as_ref().unwrap().made[0];
+    let ring = |game: &Game| game.batch(bakery).and_then(|(_, p)| p);
+    let (mut batches, mut most_at_work) = (0, 0);
+    for _ in 0..DAY_TICKS {
+        let (before, ring_before) = (made(&game), ring(&game).unwrap_or(0.0));
+        game.tick();
+        most_at_work = most_at_work.max(game.npcs.iter().filter(|n| n.job == bakery && n.state == final_defense::sim::npc::State::Work).count());
+        let after = ring(&game).unwrap_or(0.0);
+        if made(&game) > before {
+            batches += 1;
+            assert!(ring_before >= 0.9 && after <= 0.1, "bread made as the ring came round: {ring_before} before, {after} after");
+        } else {
+            assert!(after >= ring_before, "the ring never goes back: {ring_before} then {after}");
+        }
+    }
+    assert!(most_at_work >= 2, "bakers at work together: {most_at_work}");
+    assert!(batches >= 2, "the bakers baked {batches} batches");
 }
 
 /// A mine's ring with four miners, over four days and nights, tools coming

@@ -239,7 +239,9 @@ impl Audio {
 
     /// The tracks' volumes from the settings (0 to 10; 0 is silence).
     pub fn set_volumes(&mut self, settings: &Settings) {
-        let db = |v: u8| if v == 0 { Decibels::SILENCE } else { Decibels(-30.0 * (1.0 - v as f32 / 10.0)) };
+        // (Each track's slider and the master's, each 0 to -30 dB, added.)
+        let fall = |v: u8| -30.0 * (1.0 - v as f32 / 10.0);
+        let db = |v: u8| if v == 0 || settings.master == 0 { Decibels::SILENCE } else { Decibels(fall(v) + fall(settings.master)) };
         if let Some(t) = self.effects.as_mut() {
             t.set_volume(db(settings.effects), Tween::default());
         }
@@ -247,7 +249,7 @@ impl Audio {
             t.set_volume(db(settings.ambience), Tween::default());
         }
         if let Some(t) = self.music_track.as_mut() {
-            t.set_volume(if settings.music == 0 { Decibels::SILENCE } else { Decibels(db(settings.music).0 + MUSIC_GAIN_DB) }, Tween::default());
+            t.set_volume(if settings.music == 0 || settings.master == 0 { Decibels::SILENCE } else { Decibels(db(settings.music).0 + MUSIC_GAIN_DB) }, Tween::default());
         }
     }
 

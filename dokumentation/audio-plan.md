@@ -117,7 +117,7 @@ licence.
 - **Music by state:** title; peace by season (four tracks) and by night; *threat* when a raid
   is due today or the dead are on the map; *battle* while soldiers fight; *giants* when one is
   near the wall. Crossfades of a few seconds, never cut mid-phrase.
-- **Settings:** music, effects and ambience volumes, and mute, on the settings page and in
+- **Settings:** a master volume (2026-11-25) over the music, effects and ambience volumes, and mute, on the settings page and in
   `settings.txt`.
 
 ## A first sound list

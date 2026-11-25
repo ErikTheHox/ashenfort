@@ -134,6 +134,9 @@ pub struct Settings {
     pub pixel: usize,
     pub fullscreen: bool,
     pub autosave: bool,
+    /// The volume of everything, 0 (off) to 10, over the three below (the
+    /// owner, 2026-11-25).
+    pub master: u8,
     /// The sound effects' volume, 0 (off) to 10.
     pub effects: u8,
     /// The ambience's volume (the town, the forest, the river, work and animals), 0 to 10.
@@ -146,7 +149,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { pixel: 0, fullscreen: false, autosave: true, effects: 8, ambience: 8, music: 8, keys: default_keys() }
+        Settings { pixel: 0, fullscreen: false, autosave: true, master: 10, effects: 8, ambience: 8, music: 8, keys: default_keys() }
     }
 }
 
@@ -189,7 +192,7 @@ impl Settings {
     /// As `settings.txt` keeps them: one `name = value` a line.
     pub fn to_text(&self) -> String {
         let on = |b: bool| if b { "on" } else { "off" };
-        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nkey layout = {KEY_LAYOUT}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.effects, self.ambience, self.music);
+        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\nmaster volume = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nkey layout = {KEY_LAYOUT}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.master, self.effects, self.ambience, self.music);
         // Each action's keys, main first; NONE for a slot left empty. (A
         // second left empty is written out where the game has one, which a
         // line with one key keeps.)
@@ -216,6 +219,7 @@ impl Settings {
                 "pixel size" => s.pixel = PIXEL_SCALES.iter().position(|p| p.to_string() == value).unwrap_or(s.pixel),
                 "fullscreen" => s.fullscreen = value == "on",
                 "autosave" => s.autosave = value != "off",
+                "master volume" => s.master = value.parse::<u8>().map_or(s.master, |v| v.min(10)),
                 "effects volume" => s.effects = value.parse::<u8>().map_or(s.effects, |v| v.min(10)),
                 "ambience volume" => s.ambience = value.parse::<u8>().map_or(s.ambience, |v| v.min(10)),
                 "music volume" => s.music = value.parse::<u8>().map_or(s.music, |v| v.min(10)),

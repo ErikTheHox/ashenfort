@@ -3834,6 +3834,8 @@ pub struct Building {
     /// in its yard; and the work toward the next unit (0 to 1), which every
     /// miner at work adds to at their own pace - the batch's ring, so it
     /// fills steadily and holds its place overnight (the owner, 2026-11-24).
+    /// At a workshop `dig` is its batch (0 to 1), which all at work there
+    /// add to (since 2026-11-25).
     pub dug: u8,
     #[serde(default)]
     pub dig: f32,

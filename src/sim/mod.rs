@@ -641,6 +641,10 @@ pub struct Game {
     /// gathers no nearer (`Game::at_muster`), worked out with `town_reach`.
     #[serde(skip)]
     pub(crate) muster_reach: Vec<bool>,
+    /// And those within RAID_DISTANCE of a building: where the dead no
+    /// longer hurry, out of sight (`dead::far_off`).
+    #[serde(skip)]
+    pub(crate) town_near: Vec<bool>,
     /// In the game: never let a tick wait for the background fields - install
     /// them as they finish. Off in tests and headless runs, which wait, so
     /// they come out the same every time.
@@ -959,6 +963,7 @@ impl Game {
             market_food: 0,
             town_reach: (None, Vec::new()),
             muster_reach: Vec::new(),
+            town_near: Vec::new(),
             gang_spots: Default::default(),
             never_wait: false,
             kinds: vec![Vec::new(); KINDS],
