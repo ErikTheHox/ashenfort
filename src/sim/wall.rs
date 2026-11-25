@@ -585,16 +585,11 @@ impl Game {
         let (nx, ny) = m.normal();
         let away = if (m.x - cx) * nx + (m.y - cy) * ny >= 0.0 { 1.0 } else { -1.0 };
         let outside = if flip { -away } else { away };
-        let mut plan = self.plan_samples(kind, samples, len, outside, ends, &[]);
-        if plan.error.is_none() {
-            if len < WALL_MIN_LEN {
-                plan.error = Some("TOO SHORT");
-            } else if len > WALL_MAX_LEN {
-                plan.error = Some("TOO LONG - BUILD IT IN LENGTHS, END TO END");
-            } else if curve.min_radius() < WALL_MIN_RADIUS * width(kind) / WALL_WIDTH {
-                plan.error = Some("TOO SHARP A BEND");
-            }
-        }
+        let plan = self.plan_samples(kind, samples, len, outside, ends, &[]);
+        // (No length or bend refused: any layout the player draws (the
+        // owner, 2026-11-25: "it should allow pretty much any layout"; before,
+        // WALL_MIN_LEN to WALL_MAX_LEN, bent no tighter than WALL_MIN_RADIUS -
+        // a pass narrower than WALL_MIN_LEN could not be walled at all).)
         plan
     }
 
@@ -659,6 +654,9 @@ impl Game {
         // The centre line may not cross the mountains between its ends, nor
         // water - but a wall may cross a river up to WALL_WATER_SPAN wide,
         // standing in it (the owner, 2026-11-23): its fords, from and to.
+        // Over the mountains, wider water and the sea it is simply not
+        // laid - they shut the way themselves (the owner, 2026-11-25: any
+        // layout; before, the whole wall was refused).
         let mut fords: Vec<(f32, f32)> = Vec::new();
         let mut wet: Option<f32> = None;
         for p in &samples {
@@ -671,18 +669,11 @@ impl Game {
             let g = w.ground[w.idx(x as usize, y as usize)];
             let within = p.s > 2.0 && p.s < len - 2.0;
             if within && kind.wall_line() && is_water(g) && g != G_SEA {
-                if p.s - *wet.get_or_insert(p.s) > WALL_WATER_SPAN {
-                    plan.error = Some("THE WATER IS TOO WIDE");
-                    break;
-                }
+                wet.get_or_insert(p.s);
                 continue;
             }
-            if let Some(from) = wet.take() {
+            if let Some(from) = wet.take().filter(|&from| p.s - from <= WALL_WATER_SPAN) {
                 fords.push((from, p.s));
-            }
-            if !passable(g) && within {
-                plan.error = Some(if is_water(g) { "CANNOT CROSS WATER" } else { "CANNOT CROSS THE MOUNTAINS" });
-                break;
             }
         }
         // Each end: joined to a line runs on half a width into it, so the
@@ -726,7 +717,16 @@ impl Game {
                 let Some(p) = samples.iter().find(|p| p.s >= s).copied() else { continue };
                 let (nx, ny) = p.normal();
                 let pose = Pose { mirror: false, span: 0, kind: Kind::Gate, x: p.x, y: p.y, dx: nx * outside, dy: ny * outside };
-                plan.gates.push((pose, s));
+                // (None where it would stand on a building: the wall goes
+                // round that as it is.)
+                let mut clear = true;
+                pose.pixels(0.0, |x, y, _, _| {
+                    let c = w.cover[w.idx(x as usize, y as usize)];
+                    clear &= !(c >= C_BUILDING && !laid(c));
+                });
+                if clear {
+                    plan.gates.push((pose, s));
+                }
             }
         } else {
             gaps.extend(crossing);
@@ -756,14 +756,9 @@ impl Game {
             if plan.gates.iter().any(|(gp, _)| gp.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)) {
                 return;
             }
-            if is_bridge(c) {
-                plan.error.get_or_insert("CANNOT CROSS A BRIDGE");
-                plan.bad.push((x, y));
-                return;
-            }
-            if c >= C_BUILDING || c == C_FENCE {
-                plan.error.get_or_insert("SOMETHING IS IN THE WAY");
-                plan.bad.push((x, y));
+            // (A building, fence or bridge in the way: the wall leaves it
+            // standing and goes on either side - the owner, 2026-11-25.)
+            if is_bridge(c) || c >= C_BUILDING || c == C_FENCE {
                 return;
             }
             let k = section_of(s, len, n);
@@ -808,15 +803,6 @@ impl Game {
                 parts[k].extend(steps.into_iter().map(|(x, y, m)| (x, y, m, along)));
                 plan.stairs.push(st);
             }
-        }
-        // The gatehouses must stand clear too.
-        for (gp, _) in &plan.gates {
-            gp.pixels(0.0, |x, y, _, _| {
-                let c = w.cover[w.idx(x as usize, y as usize)];
-                if c >= C_BUILDING && !laid(c) {
-                    plan.error.get_or_insert("SOMETHING IS IN THE WAY");
-                }
-            });
         }
         // Each section: posed at its middle, facing out, its door a step
         // inside the wall (or outside, if that is where there is ground).

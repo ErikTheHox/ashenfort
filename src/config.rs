@@ -1392,8 +1392,9 @@ pub const MOAT_GAP: f32 = 2.0;
 /// a building of its own. An end meeting rock or water within
 /// WALL_GROUND_SNAP is carried on into it and WALL_OVERLAP further, filling
 /// the pocket between; an end within WALL_SNAP of another wall's joins it. A
-/// wall is WALL_MIN_LEN to WALL_MAX_LEN long, never bent tighter than
-/// WALL_MIN_RADIUS. Where a road crosses it a gatehouse is set in,
+/// wall may be any length and bent as tight as drawn (since 2026-11-25, the
+/// owner's: any layout); bent tighter than WALL_MIN_RADIUS its band may
+/// have gaps at the bend. Where a road crosses it a gatehouse is set in,
 /// GATEHOUSE_LEN along it; crossings within GATEHOUSE_MERGE are one.
 pub const WALL_WIDTH: f32 = 16.0;
 pub const WALL_FACE: f32 = 2.0;
@@ -1404,8 +1405,6 @@ pub const WALL_SNAP: f32 = 12.0;
 /// In wall mode the cursor snaps to a remembered end of a wall within
 /// WALL_NODE_SNAP (or four screen pixels, zoomed out).
 pub const WALL_NODE_SNAP: f32 = 12.0;
-pub const WALL_MIN_LEN: f32 = 24.0;
-pub const WALL_MAX_LEN: f32 = 640.0;
 /// A wall may cross water up to WALL_WATER_SPAN wide - a river, as far as
 /// the longest bridge spans - standing in it; wider water and the sea not.
 pub const WALL_WATER_SPAN: f32 = 60.0;
