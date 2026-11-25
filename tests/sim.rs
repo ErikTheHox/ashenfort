@@ -4900,6 +4900,31 @@ fn a_felled_tree_goes_whole() {
     assert!(felled > 0, "trees should have been felled");
 }
 
+/// In winter a lived-in house - a cottage or a town house alike - burns two
+/// and a half logs' worth a day from its own fuel (a quarter more since
+/// 2026-11-25): ten in four days, where it burnt eight.
+#[test]
+fn houses_burn_a_quarter_more_in_winter() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let houses = [game.place_built(pose(Kind::House, 150.0, 200.0, 0.0, 1.0)).unwrap(), game.place_built(pose(Kind::TownHouse, 340.0, 200.0, 0.0, 1.0)).unwrap()];
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 2_000);
+    // (No fuel in the stores: the houses burn only what they keep.)
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Coal, 0);
+    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 3;
+    for &h in &houses {
+        game.buildings[h as usize].as_mut().unwrap().input = HOUSE_FUEL;
+    }
+    run(&mut game, 4 * DAY_TICKS);
+    for &h in &houses {
+        let b = game.buildings[h as usize].as_ref().unwrap();
+        assert!(b.residents > 0, "{:?} lived in", b.kind());
+        assert_eq!(HOUSE_FUEL - b.input, 10, "{:?}: four winter days' fuel", b.kind());
+    }
+}
+
 /// Households carry food home to a pantry of a couple of days, and eat
 /// supper from it - while the stores have food to spare.
 #[test]

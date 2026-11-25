@@ -324,8 +324,8 @@ impl Game {
     }
 
     /// Daily, from TOWN_HOUSE_PEOPLE villagers while there is the wood: two
-    /// cottages side by side in a row are to be joined into a town house of
-    /// five households (the owner, 2026-11-21) - the first takes JOIN_WOOD
+    /// cottages side by side in a row are to be joined into a town house
+    /// (the owner, 2026-11-21) - the first takes JOIN_WOOD
     /// wood, brought to it, and a roofer's work, as a new roof does;
     /// JOINS_AT_ONCE pairs at a time.
     pub(super) fn plan_joins(&mut self) {
@@ -418,10 +418,12 @@ impl Game {
     }
 
     /// The pace at the tools trades: the workplace's tools, the town's ale,
-    /// by the household's mood.
+    /// by the household's mood - and at a forester's, FORESTER_PACE.
     pub(super) fn pace_of(&self, n: &super::npc::Npc) -> f32 {
-        let tools = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(1.0, |b| b.tool_pace());
-        tools * self.cheer_pace * self.mood_pace(n)
+        let job = self.buildings.get(n.job as usize).and_then(|b| b.as_ref());
+        let tools = job.map_or(1.0, |b| b.tool_pace());
+        let trade = if job.is_some_and(|b| b.kind() == Kind::Woodcutter) { FORESTER_PACE } else { 1.0 };
+        tools * trade * self.cheer_pace * self.mood_pace(n)
     }
 
     /// How the town draws newcomers and keeps travellers, by the average
