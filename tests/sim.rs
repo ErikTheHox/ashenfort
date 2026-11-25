@@ -6840,6 +6840,27 @@ fn a_potter_makes_pottery_that_a_tier_two_house_fetches() {
     assert!(c.pots_until == 0 && !c.wants().contains(&HouseNeed::Pottery), "a cottage needs none");
 }
 
+/// With nothing wanted, a potter works on until the stores hold MIN_STOCK
+/// pottery - not stopping at a dozen, as it did with POTTERY_KEEP over what
+/// the houses wanted (the owner, 2026-11-25) - and no further.
+#[test]
+fn a_potter_keeps_the_stores_stocked_with_nothing_wanted() {
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Potter, 330.0, 340.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Well, 256.0, 172.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Clay, 200);
+    game.set_stock(Cargo::Pottery, 12);
+    assert_eq!(game.stock_aim(Cargo::Pottery), MIN_STOCK.0, "a small town: the floor");
+    run(&mut game, 6 * DAY_TICKS);
+    let pots = game.stock(Cargo::Pottery);
+    assert!((MIN_STOCK.0..MIN_STOCK.0 + 6).contains(&pots), "pottery made up to the least kept, and no more: {pots}");
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);

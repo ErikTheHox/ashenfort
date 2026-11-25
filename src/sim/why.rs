@@ -110,7 +110,7 @@ impl Game {
             return Some(Why::Growing);
         }
         // A smithy with a tool in store for every one wanted.
-        if kind == Kind::Smithy && self.tools >= self.tool_demand {
+        if kind == Kind::Smithy && self.tools >= self.stock_aim(Cargo::Tools) {
             return Some(Why::NotWanted);
         }
         // A workshop with nothing to make, or short of what it makes it from.

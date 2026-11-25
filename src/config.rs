@@ -740,6 +740,15 @@ pub const ROOF_TILES: u32 = 10;
 pub const POT_TICKS: u32 = 360;
 pub const POTTERY_KEEP: u32 = 5;
 pub const POTTERY_DAYS: i32 = 3 * YEAR_DAYS as i32;
+/// The least the stores are kept stocked with of what a workshop makes as
+/// it is wanted - pottery, roof tiles, clothes and coats (`Game::stock_aim`):
+/// its makers work on, whatever is wanted now, until the stores hold
+/// MIN_STOCK.0, or MIN_STOCK.1 a head of the people if that is more - 40 to
+/// begin with, 240 at 800 people (the owner, 2026-11-25: 12 pots in the
+/// stores and nobody at the potter's). Tools take iron the arms want too:
+/// MIN_TOOLS, 40 at 800 people.
+pub const MIN_STOCK: (u32, f32) = (40, 0.3);
+pub const MIN_TOOLS: (u32, f32) = (10, 0.05);
 /// A leatherworker makes a coat - leather lined with wool - from 2 leather
 /// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
 /// the people with nothing warm by spring and COATS_KEEP more (armour first,
