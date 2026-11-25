@@ -3653,6 +3653,9 @@ Make the menu map more built out, alot more built out
 2026-11-24
 mor dynamic angles for bbuidlings and roads
 
+2026-11-25
+I wnat to see the attack range and engage range of bowmenm, jus to ahave all the information
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4136,3 +4139,4 @@ make balista tower have 50% more range. arn arrow toekr 30%
 2026-11-24 23:15 UTC  PR #470: Town plan: its own pin, and the work and the build area in one view
 2026-11-24 23:37 UTC  PR #473: The title's town built out: a swinging road, lanes at angles, sixty houses turned along them
 2026-11-24 23:49 UTC  PR #474: A tent is struck from as near as a soldier gets; the sideways step no longer overshoots - the owner's bowmen move again
+2026-11-25 00:07 UTC  PR #475: A picked company's reach: how far its bowmen shoot, and where it engages

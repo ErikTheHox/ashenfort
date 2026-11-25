@@ -11538,3 +11538,56 @@ fn what_spoils_is_counted() {
     assert_eq!(game.spoiled[0], 3, "three spoiled, and said so");
     assert!(game.flow[Cargo::Meat as usize][1] >= used + 3, "and counted as used");
 }
+
+/// A company's reach, for the player to see (the owner, 2026-11-24: "the
+/// attack range and engage range of bowmen, just to have all the
+/// information"): its bowmen shoot BOW_RANGE from where they stand; on
+/// guard it goes out over GUARD_REACH round its post, on hold over
+/// nothing, on attack anywhere; in its garrison, GUARD_REACH round that.
+#[test]
+fn a_bow_companys_reach_is_told() {
+    use final_defense::sim::war::Order;
+    let mut game = Game::with_world(World::blank(2048), 48);
+    game.autonomy = false;
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Archery, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    game.put(g, Cargo::Bows, 20);
+    game.put(g, Cargo::WoodArrows, 20);
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 6)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let c = game.companies[0].id;
+    assert_eq!(game.soldiers.len(), 6, "six bowmen out");
+    // On guard at its post: both.
+    game.apply(Command::Order(c, Order::Guard)).unwrap();
+    run(&mut game, 50);
+    let reach = game.company_reach(c).expect("the company");
+    let (at, far) = reach.shoots.expect("bowmen out: they shoot");
+    assert_eq!(far, BOW_RANGE, "from the ground, BOW_RANGE");
+    assert!((at.0 - 900.0).hypot(at.1 - 1024.0) < 30.0, "from where the bowmen stand: {at:?}");
+    assert_eq!(reach.engages, Some((game.companies[0].post, GUARD_REACH)), "on guard: GUARD_REACH round its post");
+    assert!(!reach.anywhere);
+    // On hold: it goes out over nothing; it still shoots.
+    game.apply(Command::Order(c, Order::Hold)).unwrap();
+    let reach = game.company_reach(c).unwrap();
+    assert!(reach.engages.is_none() && !reach.anywhere && reach.shoots.is_some(), "on hold: {reach:?}");
+    // On attack: anywhere.
+    game.apply(Command::Order(c, Order::Attack)).unwrap();
+    let reach = game.company_reach(c).unwrap();
+    assert!(reach.engages.is_none() && reach.anywhere, "on attack: {reach:?}");
+    // Home in its garrison: nobody in sight to shoot; it comes out against
+    // the dead within GUARD_REACH of its door.
+    game.apply(Command::Home(c)).unwrap();
+    run(&mut game, DAY_TICKS / 4);
+    let reach = game.company_reach(c).unwrap();
+    let door = game.buildings[g as usize].as_ref().unwrap().door_px();
+    assert_eq!(reach.engages, Some((door, GUARD_REACH)), "at home: round its garrison");
+    assert!(reach.shoots.is_none(), "nobody out to shoot: {reach:?}");
+}

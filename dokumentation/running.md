@@ -663,7 +663,8 @@ size with easy raids, each plank and both buttons are found where they are drawn
 354. A carrier who dies with nine of wood and a store's cart: the cart is in a store, the wood in the count (`a_carriers_load_and_cart_outlive_them`).
 355. Nine of meat brought to a store with no barrels: six kept, three spoiled, counted as used and summed in `Game::spoiled` (`what_spoils_is_counted`).
 356. A camp whose pieces' standing spots are shut off - a post driven in at each - is struck all the same, from beside them, and its company moves off (`a_tent_is_struck_from_beside_a_spot_that_cannot_be_stood_on`).
-357. With the whole east side, the way the first raids come from, a mountain range, the raid still rises on the map's edge - 32 px in from it, elsewhere - every one of the dead within 50 px of the border (`the_dead_rise_on_the_edge_even_with_their_side_shut`; before, it rose at (763, 512), inside).
+357. A company of six bowmen: on guard it shoots 90 px from where its bowmen stand and goes out over 500 px round its post; on hold over nothing; on attack anywhere; home in its garrison, 500 px round its door with nobody out to shoot (`a_bow_companys_reach_is_told`).
+358. With the whole east side, the way the first raids come from, a mountain range, the raid still rises on the map's edge - 32 px in from it, elsewhere - every one of the dead within 50 px of the border (`the_dead_rise_on_the_edge_even_with_their_side_shut`; before, it rose at (763, 512), inside).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
