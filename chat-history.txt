@@ -4241,3 +4241,4 @@ fishing places are slightly to weak
 2026-11-25 20:38 UTC  PR #490: valley pass twice as wide; walled ranges mostly grey rock with snowy massifs
 2026-11-25 21:06 UTC  PR #491: A fifth less of everything the land gives; richer fishing water
 2026-11-25 21:25 UTC  PR #493: Road stone up to 100 a day, under a rule of its own in the town plan
+2026-11-25 21:27 UTC  PR #494: farms stand one way: silo at the side, shed behind

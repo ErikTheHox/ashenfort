@@ -3,7 +3,7 @@
 
 use final_defense::config::*;
 use final_defense::headless::build_village;
-use final_defense::sim::building::{Flow, Kind, Pose, NONE};
+use final_defense::sim::building::{Flow, Kind, Pose, FARM_LAYOUT, NONE};
 use final_defense::sim::land::{owns, Soil};
 use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::nav::build_field;
@@ -8118,22 +8118,23 @@ fn soldiers_are_not_lost_among_houses() {
 }
 
 
-/// A farm's silo and shed go where there is room: with a warehouse close on
-/// one side, neither is put on that side - and the farm stands whole.
+/// Every farm stands the same way (the owner, 2026-11-25): its silo at its
+/// side, its shed behind the barn - placed by hand or by the villagers.
 #[test]
-fn a_farms_silo_and_shed_go_where_there_is_room() {
+fn farms_all_stand_alike() {
     let mut game = bare_game(12);
     game.place_built(pose(Kind::TownHall, 400.0, 420.0, 0.0, 1.0)).unwrap();
-    // (Facing south, the farm's +u side is to the west.)
-    game.place_built(pose(Kind::Warehouse, 214.5, 256.5, 0.0, 1.0)).unwrap();
-    let farm = game.place_built(pose(Kind::Farm, 256.5, 256.5, 0.0, 1.0)).unwrap();
-    let p = game.buildings[farm as usize].as_ref().unwrap().pose;
-    let parts = p.parts();
-    assert!(parts[1].u < 14.0 && parts[2].u < 14.0, "silo and shed kept off the warehouse's side: layout {}", p.span);
-    // Elsewhere, on open ground, farms come in more than one layout.
-    let placed: Vec<u16> = (0..6).filter_map(|k| game.place_built(pose(Kind::Farm, 100.5 + k as f32 * 60.0, 120.5, 0.0, 1.0)).ok()).collect();
-    let layouts: std::collections::HashSet<u8> = placed.iter().map(|&i| game.buildings[i as usize].as_ref().unwrap().pose.span).collect();
-    assert!(layouts.len() >= 2, "farms not all alike: {layouts:?}");
+    let mut placed: Vec<u16> = (0..6).filter_map(|k| game.place_built(pose(Kind::Farm, 100.5 + k as f32 * 60.0, 120.5, 0.0, 1.0)).ok()).collect();
+    game.apply(Command::Place(pose(Kind::Farm, 130.5, 250.5, 1.0, 0.0))).unwrap();
+    placed.push(game.buildings.iter().rposition(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Farm)).unwrap() as u16);
+    assert!(placed.len() >= 5, "farms placed: {}", placed.len());
+    for &i in &placed {
+        let p = game.buildings[i as usize].as_ref().unwrap().pose;
+        assert_eq!(p.span, FARM_LAYOUT, "farm {i} stands as the others");
+        let parts = p.parts();
+        assert!(parts[1].u > 14.0 && parts[1].v.abs() < 8.0, "the silo at its side");
+        assert!(parts[2].u == 0.0 && parts[2].v < -8.0, "the shed behind the barn");
+    }
 }
 
 /// A walled town (a wall 500 px long north of the hall, a gatehouse cut in
