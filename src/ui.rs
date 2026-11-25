@@ -2124,9 +2124,9 @@ impl Session {
                 } else {
                     free
                 };
-                // (A farm goes where any of its layouts fits.)
+                // (A farm as it will stand: `FARM_LAYOUT`.)
                 let fitted = if kind == Kind::Farm { self.game.fit_layout(pose) } else { pose };
-                ghost = vec![(pose, self.game.check_place(&fitted).err())];
+                ghost = vec![(fitted, self.game.check_place(&fitted).err())];
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {

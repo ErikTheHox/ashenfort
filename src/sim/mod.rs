@@ -2658,11 +2658,15 @@ impl Game {
     }
 
     /// The layout a building is to have, for those that have several (a
-    /// farm's silo and shed): the one that fits, with the least in the way
-    /// under and about its parts beyond the main one (trees, roads, water,
-    /// other buildings' yards) - and among those as good, one by chance, so
-    /// that farms are not all alike.
+    /// brewery's vats, a dock's smokehouse): the one that fits, with the
+    /// least in the way under and about its parts beyond the main one (trees,
+    /// roads, water, other buildings' yards) - and among those as good, one
+    /// by chance. A farm has one since 2026-11-25 (`FARM_LAYOUT`).
     pub fn fit_layout(&self, pose: Pose) -> Pose {
+        // (A farm stands one way only: `FARM_LAYOUT`.)
+        if pose.kind == Kind::Farm {
+            return Pose { span: building::FARM_LAYOUT, ..pose };
+        }
         let n = pose.kind.layouts();
         if n <= 1 {
             return pose;
