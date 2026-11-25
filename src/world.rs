@@ -531,20 +531,33 @@ const VALLEY_START: f32 = 0.35;
 /// map's side: from the start westward it reaches VALLEY_HOME either way of
 /// a straight line to the road's gate; eastward VALLEY_WIDE (least, most),
 /// its middle wandering up to VALLEY_WANDER on the way to the east gap, and
-/// at one place it closes to a neck VALLEY_NECK either way. Its sides are
+/// at one place it closes to a neck VALLEY_NECK either way (twice as wide
+/// since 2026-11-25, the owner: the least and the neck about doubled, the most as
+/// far as the rims leave room). Its sides are
 /// ragged by up to VALLEY_RAGGED, in spurs and bays VALLEY_BAY across, but
 /// never nearer its middle than VALLEY_CORE; the ranges rise to mountain
 /// over VALLEY_FOOT, and along the north and south edges stand at least
 /// VALLEY_RIM deep.
 const VALLEY_HOME: f32 = 0.25;
-const VALLEY_WIDE: (f32, f32) = (0.08, 0.24);
+const VALLEY_WIDE: (f32, f32) = (0.18, 0.30);
 const VALLEY_WANDER: f32 = 0.3;
-const VALLEY_NECK: f32 = 0.07;
+const VALLEY_NECK: f32 = 0.165;
 const VALLEY_RAGGED: f32 = 0.18;
 const VALLEY_BAY: f32 = 0.09;
 const VALLEY_CORE: f32 = 0.035;
 const VALLEY_FOOT: f32 = 0.045;
 const VALLEY_RIM: f32 = 0.10;
+/// How high a walled map's ranges stand (the owner, 2026-11-25: high tops
+/// everywhere looked bad - more grey rock): bare rock at WALL_ROCK, a little
+/// over mountain height, rolling WALL_ROLL either way over WALL_ROLL_SCALE;
+/// the snowy peaks only in massifs, where a noise WALL_MASSIF_SCALE across
+/// runs above the first of WALL_MASSIF, up to WALL_PEAK at the second.
+const WALL_ROCK: f32 = 0.74;
+const WALL_ROLL: f32 = 0.03;
+const WALL_ROLL_SCALE: f32 = 500.0;
+const WALL_MASSIF: (f32, f32) = (0.56, 0.72);
+const WALL_MASSIF_SCALE: f32 = 1400.0;
+const WALL_PEAK: f32 = 1.05;
 
 /// How the mountains stand round the map, the new game's MAP: a valley
 /// between ranges along the north and the south, the only old road in from
@@ -691,7 +704,7 @@ fn valley_floor(x: f32, size: f32, s: u32, start: (f32, f32), west: f32, east: f
     (mid, wide + (size * VALLEY_HOME - wide) * smoothstep(size * 0.18, size * 0.04, x - start.0))
 }
 
-/// How far a walled map's ranges lift the land at a point, 0..1: a range
+/// How far up a walled map's ranges a point stands, 0..1 (to `wall_top`): a range
 /// along each walled side, its inner edge ragged, cut where a way in runs
 /// through it toward the middle of the map.
 fn wall_lift(x: f32, y: f32, size: f32, start: (f32, f32), s: u32, layout: Layout, ways: &[Way]) -> f32 {
@@ -722,11 +735,20 @@ fn wall_lift(x: f32, y: f32, size: f32, start: (f32, f32), s: u32, layout: Layou
         }
         lift = lift.max(up);
     }
-    if lift <= 0.0 {
-        return 0.0;
+    lift
+}
+
+/// How high a walled map's range stands at a point, where it stands full:
+/// mostly bare rock just over mountain height, rolling a little; peaks only
+/// in its massifs, crested.
+fn wall_top(x: f32, y: f32, s: u32) -> f32 {
+    let roll = (fbm(x / WALL_ROLL_SCALE, y / WALL_ROLL_SCALE, 2, s ^ 0xD8) - 0.5) * 2.0 * WALL_ROLL;
+    let massif = smoothstep(WALL_MASSIF.0, WALL_MASSIF.1, fbm(x / WALL_MASSIF_SCALE, y / WALL_MASSIF_SCALE, 3, s ^ 0xD7));
+    if massif <= 0.0 {
+        return WALL_ROCK + roll;
     }
     let crests = 1.0 - (fbm(x / 300.0, y / 300.0, 4, s ^ 0xD5) * 2.0 - 1.0).abs();
-    lift * (0.85 + 0.15 * crests)
+    WALL_ROCK + roll + (WALL_PEAK - WALL_ROCK) * massif * (0.6 + 0.4 * crests)
 }
 
 /// A kind of map: the same way of making the land with other knobs set
@@ -2538,7 +2560,12 @@ fn land_height(x: f32, y: f32, half: f32, start: (f32, f32), s: u32, hill: f32, 
         out = (if c.west { top.min(right).min(bottom) } else { left.min(top).min(right) }).max(0.0).min(-sea);
         low *= 0.2 + 0.8 * smoothstep(0.0, 400.0, -sea);
     }
-    low + RANGE_LIFT * range_lift(x, y, half, start, s, roads, coast, kind, layout).max(wall_lift(x, y, 2.0 * half, start, s, layout, ways)) + kind.tilt * smoothstep(0.0, TILT_SPAN, out)
+    let base = low + kind.tilt * smoothstep(0.0, TILT_SPAN, out);
+    let land = base + RANGE_LIFT * range_lift(x, y, half, start, s, roads, coast, kind, layout);
+    // (A walled map's ranges rise from the land to their own height, not by
+    // a lift on it: the same grey rock however high the land beneath.)
+    let wall = wall_lift(x, y, 2.0 * half, start, s, layout, ways);
+    if wall <= 0.0 { land } else { land.max(base + (wall_top(x, y, s) - base).max(0.0) * wall) }
 }
 
 /// How far a mountain range lifts the land at a point, 0..1. Ranges stand

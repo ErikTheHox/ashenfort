@@ -117,7 +117,7 @@ where the old roads and the dead come in (`--layout valley|passes|open`; the new
 
 | Layout | Mountains | Old roads | The dead |
 |---|---|---|---|
-| Valley (the easiest) | Mountains fill 55-60% of the map (since 2026-11-23, after the owner's picture): the valley is a floor winding between them. From the start westward it is broad, half the map's side across; eastward it wanders, 16-48% of the side across, and at one place closes to a neck 14% across - a place to wall. Its sides are ragged with spurs and bays, some bays shut in on every side, lakes in them. A range along the east side leaves a gap of at most 35% of the side. The start lies 35% of the side in from the west, not in the middle, so the dead have further to come | One, from the west. It runs on east down the middle of the floor to the gap, its old bridges standing over the rivers: nobody comes by it but the dead | From the east, every raid. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23; the start message says it) |
+| Valley (the easiest) | Mountains fill 50-57% of the map (55-60% before 2026-11-25) (since 2026-11-23, after the owner's picture): the valley is a floor winding between them. From the start westward it is broad, half the map's side across; eastward it wanders, 36-60% of the side across, and at one place closes to a neck 33% across (since 2026-11-25, the owner: the pass twice as wide; before 16-48% and 14%; the north and south rims leave no room to double the widest) - a place to wall. Its sides are ragged with spurs and bays, some bays shut in on every side, lakes in them. A range along the east side leaves a gap of at most 35% of the side. The start lies 35% of the side in from the west, not in the middle, so the dead have further to come | One, from the west. It runs on east down the middle of the floor to the gap, its old bridges standing over the rivers: nobody comes by it but the dead | From the east, every raid. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23; the start message says it) |
 | Passes | Ranges along all four sides with three or four ways in: one side open for most of its length, and two or three passes through the others, each 16-26% of the side wide (half again as broad where there are only two). The ranges close 50-70% of the map's edge. Inside them ranges stand far thicker than on any other map (since 2026-11-23, the owner: twice the mountains): 29-50% of the map is mountain, about 43% on a normal map, against 22-27% from the ranges along the sides alone | One by every way in | By the ways in: the eastmost for the first two raids, the next one for two more, then any of them |
 | Open land (the hardest) | Ranges anywhere (*Mountains* below): the map as it was before | One from every side (three by the sea) | From the east, then the south or the north, then any side |
 
@@ -171,6 +171,10 @@ on the map.
   sunlit peaks all year and further down in winter; no trees above the treeline; shadows thrown
   across the land when the sun is low. Placing a building on them is refused: "CANNOT BUILD ON
   MOUNTAINS".
+- **A walled map's ranges** (valley, passes; since 2026-11-25, the owner: "the high tops everywhere
+  looks quite bad") stand mostly as bare grey rock a little over mountain height, rolling gently;
+  high snowy peaks rise only in scattered massifs, about a sixth of the range (before, the whole
+  range stood just under the snow line: 80-90% under snow in winter, now about 30%).
 
 ### The fjord coast
 
