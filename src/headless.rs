@@ -1312,8 +1312,9 @@ pub fn run(args: &Args) {
         }
         "horde" => {
             // A raid of thirty and a giant coming in on a town through a band
-            // of forest: spread out on the way, the giant's cut through the
-            // trees, and the trodden way they leave behind.
+            // of forest, arrayed in bands: spread out on the way, the giant's
+            // cut through the trees, halted before the town, and the trodden
+            // way they leave behind.
             let mut world = World::blank(768);
             for y in (200..300usize).step_by(5) {
                 for x in (0..768usize).step_by(5) {
@@ -1331,6 +1332,9 @@ pub fn run(args: &Args) {
                 game.skeletons.push(crate::sim::dead::Skeleton::new(k, 384.0 + (k % 6) as f32, 60.0 + (k / 6) as f32, crate::sim::dead::DeadKind::Skeleton));
             }
             game.skeletons.push(crate::sim::dead::Skeleton::new(99, 384.0, 40.0, crate::sim::dead::DeadKind::Giant));
+            // (Arrayed, as a raid comes: `dead::Muster`.)
+            let ids: Vec<u32> = game.skeletons.iter().map(|s| s.id).collect();
+            game.musters.push(crate::sim::dead::Muster::arrayed(1, &ids));
             for (ticks, name) in [(350, "horde_coming"), (500, "horde_forest"), (700, "horde_through")] {
                 for _ in 0..ticks {
                     game.tick();

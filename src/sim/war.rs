@@ -152,6 +152,14 @@ pub struct Company {
 }
 
 impl Company {
+    /// Short of soldiers and taking recruits: any company but hired swords
+    /// below the size it was raised to - a new one, or one that lost some
+    /// (since 2026-11-24, the owner's: a replacement joins when one dies;
+    /// before, only till first full, and again when rehired).
+    pub fn short(&self) -> bool {
+        !self.hired && self.members.len() < self.size as usize
+    }
+
     fn new(id: u32, number: u16, home: u16, arm: Arm, size: u8, post: (f32, f32), hired: bool) -> Company {
         Company {
             id,
@@ -481,7 +489,7 @@ impl Game {
 
     /// Recruits a garrison's companies still wait for.
     pub fn to_raise(&self, g: u16) -> u32 {
-        self.companies.iter().filter(|c| c.home == g && c.filling).map(|c| (c.size as usize).saturating_sub(c.members.len()) as u32).sum()
+        self.companies.iter().filter(|c| c.home == g && c.short()).map(|c| (c.size as usize).saturating_sub(c.members.len()) as u32).sum()
     }
 
     /// How many more a garrison has room to raise: as many as it houses,
@@ -500,7 +508,10 @@ impl Game {
             return Err("THE GARRISON IS NOT BUILT YET");
         }
         let (arm, tower) = (arm_of(b), crew_post(b.kind()));
-        let size = (size as u32).min(self.room_in(g));
+        // (A company up to GARRISON_SIZE, however many the garrison has out
+        // already - the owner, 2026-11-24; a tower's or a ballista's crew
+        // no more than it holds.)
+        let size = if tower { (size as u32).min(self.room_in(g)) } else { (size as u32).min(GARRISON_SIZE) };
         if size == 0 {
             return Err("THE GARRISON IS FULL");
         }
@@ -542,23 +553,34 @@ impl Game {
         self.companies[k].members = members;
     }
 
-    /// Every LEVY_TICKS each garrison with a company short of recruits
-    /// enlists one grown villager, while its kit lies somewhere in the town
+    /// Every LEVY_TICKS each garrison with a company short of recruits - a
+    /// new one, or one that has lost soldiers (the owner, 2026-11-24: a
+    /// replacement joins when one dies) - enlists as many grown villagers
+    /// as it is short, at once, while their kit lies somewhere in the town
     /// not already claimed by another recruit (`kit_sources`), and its own
     /// store has their arrows. Those who can be spared go first - the
-    /// jobless - then those in the trades last in the work order. The
-    /// recruit fetches the kit piece by piece (`fetch_kit`), then walks to
-    /// the garrison for arrows and armour.
+    /// jobless - then those in the trades last in the work order; whatever
+    /// they were doing is dropped. A recruit fetches the kit piece by piece
+    /// (`fetch_kit`: the garrison's own first, then an armory's), then walks
+    /// to the garrison for arrows and armour, and on to the company. (A
+    /// tower's or a ballista's crew no more than it holds.)
     pub(super) fn recruit(&mut self) {
-        let day = self.clock.day();
         for g in 0..self.buildings.len() {
-            let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
+            while self.enlist(g) {}
+        }
+    }
+
+    /// One recruit for garrison `g`, if one is wanted and can come.
+    fn enlist(&mut self, g: usize) -> bool {
+        let day = self.clock.day();
+        {
+            let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { return false };
             let arm = arm_of(b);
-            if b.residents as u32 >= holds(b) {
-                continue;
+            if crew_post(b.kind()) && b.residents as u32 >= holds(b) {
+                return false;
             }
-            // The first of its companies still short of recruits.
-            let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.filling && c.members.len() < c.size as usize) else { continue };
+            // The first of its companies short of soldiers.
+            let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.short()) else { return false };
             // (A ballista's crew works the machine: no kit, no quiver.)
             let ballista = b.kind() == Kind::Ballista;
             // (A raider rides out with the bow alone if there is no sword
@@ -568,9 +590,9 @@ impl Game {
             // A rider needs a horse, standing at the stable.
             let horse = !arm.mounted() || b.horses > 0;
             if !quiver || !horse || gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c)) {
-                continue;
+                return false;
             }
-            let Some(i) = self.recruit_from(day) else { continue };
+            let Some(i) = self.recruit_from(day) else { return false };
             let sword = arm == Arm::Raider && self.take(g as u16, Cargo::Swords, 1) == 1;
             if sword {
                 self.tally(Cargo::Swords, 0, 1);
@@ -595,10 +617,9 @@ impl Game {
             self.enlisted += 1;
             self.enrol(k, n.id);
             let c = &mut self.companies[k];
-            if c.members.len() >= c.size as usize {
-                c.filling = false;
-            }
+            c.filling = c.short();
         }
+        true
     }
 
     /// The villager a garrison takes next, if any may go: one who can be
@@ -649,7 +670,14 @@ impl Game {
             return true;
         };
         let near = |b: u16| self.buildings[b as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - s.x).hypot(b.pose.y - s.y));
-        let Some(at) = self.kit_sources(c, s.garrison).map(|(i, _)| i).min_by(|&a, &b| near(a).total_cmp(&near(b))) else { return false };
+        // (The garrison's own store first, then an armory's - an arrow
+        // supply's - then the nearest anywhere else: the owner, 2026-11-24.)
+        let rank = |b: u16| match self.buildings[b as usize].as_ref().map(|b| b.kind()) {
+            _ if b == s.garrison => 0,
+            Some(Kind::Armory | Kind::ArrowSupply) => 1,
+            _ => 2,
+        };
+        let Some(at) = self.kit_sources(c, s.garrison).map(|(i, _)| i).min_by(|&a, &b| rank(a).cmp(&rank(b)).then(near(a).total_cmp(&near(b)))) else { return false };
         let Some(door) = self.buildings[at as usize].as_ref().map(|b| b.door_px()) else { return false };
         let mut path = std::mem::take(&mut s.path);
         let routed = self.fields.get(at as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));
@@ -1694,8 +1722,10 @@ impl Game {
     /// The nearest of the dead within `reach` of `from`.
     /// Works out again, when the buildings have changed, which squares of
     /// the map lie within RAIDER_REACH of one (sites too): where raiders on
-    /// guard ride by themselves.
-    fn keep_town_reach(&mut self) {
+    /// guard ride by themselves. And those within RAID_MUSTER of one of the
+    /// town's works - its walls, gatehouses, towers and ballistas (`Kind::work`),
+    /// or with none, of any building: where a raid gathers (`muster_reach`).
+    pub(super) fn keep_town_reach(&mut self) {
         let mark = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b.pose.x, b.pose.y))).fold(0u64, |h, (i, x, y)| {
             (h ^ (i as u64) ^ (x.to_bits() as u64) << 21 ^ (y.to_bits() as u64) << 42).wrapping_mul(0x100_0000_01B3)
         });
@@ -1703,28 +1733,37 @@ impl Game {
             return;
         }
         let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
-        // The squares with a building, then each of those spread round.
-        let mut built = vec![false; w * w];
-        for b in self.buildings.iter().flatten() {
-            let (x, y) = ((b.pose.x / sq) as usize, (b.pose.y / sq) as usize);
-            if x < w && y < w {
-                built[y * w + x] = true;
+        // The squares with a building - or of the town's works only - then
+        // each of those spread round.
+        let squares = |works: bool| {
+            let mut built = vec![false; w * w];
+            for (x, y) in self.buildings.iter().flatten().filter(|b| !works || b.kind().work()).map(|b| ((b.pose.x / sq) as usize, (b.pose.y / sq) as usize)) {
+                if x < w && y < w {
+                    built[y * w + x] = true;
+                }
             }
-        }
-        let mut near = vec![false; w * w];
-        let r = (RAIDER_REACH / sq).ceil() as i32;
-        for k in (0..w * w).filter(|&k| built[k]) {
-            let (bx, by) = ((k % w) as i32, (k / w) as i32);
-            for dy in -r..=r {
-                for dx in -r..=r {
-                    let (x, y) = (bx + dx, by + dy);
-                    if (dx * dx + dy * dy) as f32 * sq * sq <= RAIDER_REACH * RAIDER_REACH && x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < w {
-                        near[y as usize * w + x as usize] = true;
+            built
+        };
+        let within = |built: &[bool], reach: f32| {
+            let mut near = vec![false; w * w];
+            let r = (reach / sq).ceil() as i32;
+            for k in (0..w * w).filter(|&k| built[k]) {
+                let (bx, by) = ((k % w) as i32, (k / w) as i32);
+                for dy in -r..=r {
+                    for dx in -r..=r {
+                        let (x, y) = (bx + dx, by + dy);
+                        if (dx * dx + dy * dy) as f32 * sq * sq <= reach * reach && x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < w {
+                            near[y as usize * w + x as usize] = true;
+                        }
                     }
                 }
             }
-        }
-        self.town_reach = (Some(mark), near);
+            near
+        };
+        let all = squares(false);
+        let works = if self.buildings.iter().flatten().any(|b| b.kind().work()) { squares(true) } else { all.clone() };
+        self.muster_reach = within(&works, RAID_MUSTER);
+        self.town_reach = (Some(mark), within(&all, RAIDER_REACH));
     }
 
     /// The nearest of the dead to `from` among those near the town

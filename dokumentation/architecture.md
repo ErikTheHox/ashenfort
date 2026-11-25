@@ -97,7 +97,11 @@ while there are dead on the map, else `Calm`. The music rises at once and comes 
 the war has been easier for `WAR_COOL` (20) seconds. It then plays the set `battle` (`battle`,
 `battle_2`), `threat` (`threat`, `threat_2`) or the hour's `town_day` / `town_night`. A battle
 tune comes in after a 1.5 s fade-out of what played, fades in over 0.5 s, and the next follows
-with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`).
+with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`). The battle over (`Game::war` easier than `Battle` while `Audio::war` is still `Battle`, i.e.
+cooling), `war_tunes` wants nothing: the battle's tune fades out over `BATTLE_FADE` (8 s) at
+once and none starts after it; the threat's or the town's come once the 20 s are up (since
+2026-11-25, the owner's; before, the battle's tunes played on through the 20 s, a new one
+starting if one ended, then faded over 6 s). Back in battle meanwhile, its tune comes in at once.
 With no sound device (the headless runs, Xvfb) the manager is not made and the game runs silent.
 The sounds are made with ElevenLabs (`tools/elevenlabs.py`, the list in `tools/sounds.txt`):
 see [audio-plan.md](audio-plan.md).
@@ -723,6 +727,26 @@ slides along that), never far off or in the air. `trample` lays a footstep of `D
 new pixel (a footstep a cell along a far-off hop), and for a giant `flatten`: every tree of the
 map still upright whose crown comes within `GIANT_TRAMPLE` is felled to lie the way it went
 (`World::fell_tree` with a fall), and canopy within `GIANT_TRAMPLE` of its feet is cleared.
+
+**A raid arrayed** (since 2026-11-25; `dead::Muster`, kept in `Game::musters`): `raise_dead`
+gives all it raises but hounds and crows a slot (`Muster::arrayed`): bands of `RAID_BAND`,
+`RAID_FILES` abreast `RAID_FILE` apart and ranks `RAID_RANK` deep, side by side `RAID_GAP`
+apart - an offset across the way it goes and a rank. Each tick `keep_musters` (before the dead
+step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
+in sight and not at the town yet, the way the dead's field leads there (`heading`: `smooth_way`,
+else straight for the town) and their mean rank - and keeps its **muster**: the tick the first
+of it came within `RAID_MUSTER` of the town's works (`Game::muster_reach`, squares of
+`TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach`; the works are `Kind::work` -
+walls, gatehouses, towers, ballistas - or every building if the town has none), and the horn
+once `RAID_MUSTER_SHARE` of it and all its giants are there, `RAID_MUSTER_TICKS` after the first
+halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn each walker gathered gets the tick
+it sets off: from the longest walk for its pace to the nearest work (`speed_of`), the rest as
+much later, at most `RAID_STORM_WAIT`. In `step_skeleton`, an arrayed walker on the march in
+sight and not yet at the town takes a step of at most `RAID_LANE_PUSH` across toward its place
+(`keeps_rank`), and stands this tick if it is ahead of its rank by `RAID_RANK`, in the muster
+before the horn, or after it before its tick. A raid's prey (the living within sight) it goes
+for as before. Hounds and crows have no slot and run free; a save from before has no musters,
+and its dead march as they did.
 
 ## Villagers with bows (`sim/archers.rs`, 2026-11-23)
 
@@ -1879,7 +1903,10 @@ The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, show
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
 picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
 text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
-and hit-tested from the one layout. `Session::company_at` finds the company under a click by its
+and hit-tested from the one layout. A company's row in the garrison panel ends in an eye (`Look::Eye`,
+`art::EYE`): `ArmyAct::Show` picks the company out and `show_company` takes the camera to it at
+the ladder's first step (`view_ladder`) - over its `anchor` when it is formed up, else over its
+garrison. `Session::company_at` finds the company under a click by its
 soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the map.
 `Session::army_button` finds a button by its label, for tests that drive the panels.
 

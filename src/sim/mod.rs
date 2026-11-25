@@ -322,6 +322,9 @@ pub struct Game {
     pub skeletons: Vec<dead::Skeleton>,
     pub raid_from: Option<(f32, f32)>,
     pub raids_sent: u32,
+    /// The raids on the map that came arrayed (`dead::Muster`): gathering
+    /// before the town, or storming it.
+    pub musters: Vec<dead::Muster>,
     /// The day the town fell - no one left alive in it (`score.rs`) - if it
     /// has; and the most who have lived in it at once.
     #[serde(default)]
@@ -633,6 +636,10 @@ pub struct Game {
     /// buildings' mark they were worked out for (`Game::keep_town_reach`).
     #[serde(skip)]
     pub(crate) town_reach: (Option<u64>, Vec<bool>),
+    /// The same squares within RAID_MUSTER of a building: where a raid
+    /// gathers no nearer (`Game::at_muster`), worked out with `town_reach`.
+    #[serde(skip)]
+    pub(crate) muster_reach: Vec<bool>,
     /// In the game: never let a tick wait for the background fields - install
     /// them as they finish. Off in tests and headless runs, which wait, so
     /// they come out the same every time.
@@ -792,6 +799,7 @@ impl Game {
             taxed: 0,
             skeletons: Vec::new(),
             raid_from: None,
+            musters: Vec::new(),
             over: None,
             peak: 0,
             raids_sent: 0,
@@ -941,6 +949,7 @@ impl Game {
             rooms: [0; GOODS],
             market_food: 0,
             town_reach: (None, Vec::new()),
+            muster_reach: Vec::new(),
             gang_spots: Default::default(),
             never_wait: false,
             kinds: vec![Vec::new(); KINDS],
@@ -1064,6 +1073,8 @@ impl Game {
         }
         if tick % LEVY_TICKS == 29 {
             self.lead_horses(true);
+        }
+        if tick % ENLIST_TICKS == 9 {
             self.recruit();
         }
         if self.stand_in && tick % 100 == 61 {

@@ -117,7 +117,7 @@ where the old roads and the dead come in (`--layout valley|passes|open`; the new
 
 | Layout | Mountains | Old roads | The dead |
 |---|---|---|---|
-| Valley (the easiest) | Mountains fill 55-60% of the map (since 2026-11-23, after the owner's picture): the valley is a floor winding between them. From the start westward it is broad, half the map's side across; eastward it wanders, 16-48% of the side across, and at one place closes to a neck 14% across - a place to wall. Its sides are ragged with spurs and bays, some bays shut in on every side, lakes in them. A range along the east side leaves a gap of at most 35% of the side. The start lies 35% of the side in from the west, not in the middle, so the dead have further to come | One, from the west. It runs on east down the middle of the floor to the gap, its old bridges standing over the rivers: nobody comes by it but the dead | From the east, every raid. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23; the start message says it) |
+| Valley (the easiest) | Mountains fill 50-57% of the map (55-60% before 2026-11-25) (since 2026-11-23, after the owner's picture): the valley is a floor winding between them. From the start westward it is broad, half the map's side across; eastward it wanders, 36-60% of the side across, and at one place closes to a neck 33% across (since 2026-11-25, the owner: the pass twice as wide; before 16-48% and 14%; the north and south rims leave no room to double the widest) - a place to wall. Its sides are ragged with spurs and bays, some bays shut in on every side, lakes in them. A range along the east side leaves a gap of at most 35% of the side. The start lies 35% of the side in from the west, not in the middle, so the dead have further to come | One, from the west. It runs on east down the middle of the floor to the gap, its old bridges standing over the rivers: nobody comes by it but the dead | From the east, every raid. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23; the start message says it) |
 | Passes | Ranges along all four sides with three or four ways in: one side open for most of its length, and two or three passes through the others, each 16-26% of the side wide (half again as broad where there are only two). The ranges close 50-70% of the map's edge. Inside them ranges stand far thicker than on any other map (since 2026-11-23, the owner: twice the mountains): 29-50% of the map is mountain, about 43% on a normal map, against 22-27% from the ranges along the sides alone | One by every way in | By the ways in: the eastmost for the first two raids, the next one for two more, then any of them |
 | Open land (the hardest) | Ranges anywhere (*Mountains* below): the map as it was before | One from every side (three by the sea) | From the east, then the south or the north, then any side |
 
@@ -127,7 +127,9 @@ ways in. The walls' depth and the ways' widths are shares of the map's side, so 
 a large one are laid out alike. No range or lake lies on the line from a way in to the start,
 so every way in can be walked. On a small walled map the land kept clear of ranges round the
 start is smaller (30% of half the side: 614 px on a 4,096 map), so there is room for ranges
-inside it too.
+inside it too. On a passes map that clear land is a tenth wider (since 2026-11-25, the owner:
+the ranges round the town stand fair, "maybe add 10% space in the central area"): 990 px on
+an 8,192 map, 676 on a 4,096.
 
 ### Kinds of map
 
@@ -171,6 +173,10 @@ on the map.
   sunlit peaks all year and further down in winter; no trees above the treeline; shadows thrown
   across the land when the sun is low. Placing a building on them is refused: "CANNOT BUILD ON
   MOUNTAINS".
+- **A walled map's ranges** (valley, passes; since 2026-11-25, the owner: "the high tops everywhere
+  looks quite bad") stand mostly as bare grey rock a little over mountain height, rolling gently;
+  high snowy peaks rise only in scattered massifs, about a sixth of the range (before, the whole
+  range stood just under the snow line: 80-90% under snow in winter, now about 30%).
 
 ### The fjord coast
 
@@ -415,7 +421,7 @@ Arrows are kept by the sheaf of 20 but shown by the arrow (since 2026-11-24, the
 the statistics, the goods tables, the build menu ("MAKES 20 ARROWS FROM 1 WOOD"), the haulers' lines and
 a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to whole sheaves
 (`Cargo::shown`, `Cargo::unshown`). Only the trader deals in sheaves, and its tip says so.
-| Bowmen's garrison | `8 2` | Long hall with stone gable ends, a range with three straw targets behind | - | 50 | Raises companies of bowmen and houses up to 60. Needs a war stable first (since 2026-11-24). Click it for its panel: the size of a new company (`-` `+`, five at a click) and `HIRE`, its companies, and its rally point (see [military](military.md)); keeps its soldiers' kit and food |
+| Bowmen's garrison | `8 2` | Long hall with stone gable ends, a range with three straw targets behind | - | 50 | Raises companies of bowmen and houses up to 60. Needs a war stable first (since 2026-11-24). Click it for its panel: the size of a new company (`-` `+`, five at a click) and `HIRE`, its companies (an eye at the end of each row takes the view to it, close up), and its rally point (see [military](military.md)); keeps its soldiers' kit and food |
 | Leatherworker | `7 3` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and the free places in the bowmen's garrisons (the reserve by the people, as the weaponsmith's); and, while no garrison wants armour, coats (since 2026-11-19): 2 leather and a unit of wool each, while the stores hold fewer coats than the people with nothing warm by spring and 5 more - the wool brought to it with the leather. Villagers raise one once a bowmen's garrison wants it and there is leather or hides, or once there is wool, hides or leather, and people with nothing warm by spring |
 | Tannery | `4 5` | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), every hide there is while the stores have room for the leather (until 2026-11-20 it stopped at 20 leather in store, its workers let go with hides waiting). Villagers raise one once there is a leatherworker and hides to tan |
 | Weaver | `4 6` | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves 2 yarn into a set of clothes, while the stores hold fewer clothes than the people who will have nothing warm to wear by spring, and 10 more. Villagers found one once the stores hold 10 yarn and someone will go without |

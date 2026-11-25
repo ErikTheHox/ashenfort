@@ -18,6 +18,9 @@ pub(super) enum ArmyAct {
     Hire(u16),
     /// A company picked out (its id).
     Pick(u32),
+    /// A company picked out and the view taken to it, close up (the eye at
+    /// the end of its row; the owner, 2026-11-25).
+    Show(u32),
     Rally(u16),
     RallyClear(u16),
     Troop(u16),
@@ -76,6 +79,8 @@ enum Look {
     Tab(usize),
     /// A ruled line across the panel.
     Rule,
+    /// The eye at the end of a company's row, gold, lit under the mouse.
+    Eye,
     /// A slider: a groove filled to the share (percent), a knob at its end;
     /// clicked or dragged anywhere along it.
     Slider(u8),
@@ -144,10 +149,15 @@ impl ArmyPanel {
         *y += LINE;
     }
 
-    /// A row that can be clicked, across the panel.
-    fn row(&mut self, y: &mut i32, text: String, colour: [u8; 3], act: ArmyAct) {
-        let w = self.inner();
-        self.put(PANEL_PAD, *y, w, LINE, text, colour, Some(act), Look::Row);
+    /// A row that can be clicked, across the panel, and an eye at its end
+    /// that does `eye`.
+    fn row(&mut self, y: &mut i32, text: String, colour: [u8; 3], act: ArmyAct, eye: ArmyAct) {
+        let e = art::EYE[0].len() as i32 + 4;
+        self.put(PANEL_PAD, *y, self.inner() - e - GAP, LINE, text, colour, Some(act), Look::Row);
+        self.put(PANEL_PAD + self.inner() - e, *y, e, LINE, String::new(), INK, Some(eye), Look::Eye);
+        if let Some(q) = self.pieces.last_mut() {
+            q.tip = Some("SHOW IT ON THE MAP".to_string());
+        }
         *y += LINE;
     }
 
@@ -266,6 +276,12 @@ impl ArmyPanel {
                     frame.rect(x, y + 1, p.w, 1, art::pal::EDGE);
                 }
                 Look::Slider(share) => art::slider(frame, x, y + (p.h - 11) / 2, p.w, share as f32 / 100.0, lit),
+                Look::Eye => {
+                    if lit {
+                        frame.rect_blend(x, y - 2, p.w, p.h, art::pal::TRIM, 45);
+                    }
+                    art::glyph(frame, &art::EYE, x + 2, y + (p.h - 2 - art::EYE.len() as i32) / 2, if lit { art::pal::TRIM_LIGHT } else { art::pal::TRIM });
+                }
             }
         }
     }
@@ -297,7 +313,6 @@ impl Session {
         let g = [self.pinned, self.held].into_iter().flatten().find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
         let b = game.buildings.get(g as usize)?.as_ref().filter(|b| b.built && is_garrison(b.kind()))?;
         let arm = arm_of(b);
-        let room = game.room_in(g);
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
@@ -328,17 +343,19 @@ impl Session {
         }
         let title = if b.kind() == Kind::WarStable { format!("WAR STABLE - {}", arm.name()) } else { b.kind().name().to_string() };
         p.line(&mut y, title, INK);
-        p.line(&mut y, format!("{} OF {GARRISON_SIZE} HOUSED - ROOM FOR {room}", b.residents), DIM);
+        // (No limit to how many it raises since 2026-11-24, the owner's: a
+        // company up to GARRISON_SIZE, however many are out already.)
+        p.line(&mut y, format!("{} SOLDIERS BELONG TO IT", b.residents), DIM);
         p.rule(&mut y);
         // Hire: - [10] +   HIRE
         p.line(&mut y, format!("HIRE A COMPANY OF {}", arm.name()), INK);
         y += 2;
-        let size = self.hire_size.min(room.min(255) as u8);
+        let size = self.hire_size;
         let (small, slot, hire) = (24, 34, plank_w("HIRE") + 16);
         p.put(PANEL_PAD, y, small, PLANK_H, "-".to_string(), INK, Some(ArmyAct::Less), Look::Plank { chosen: false });
         p.put(PANEL_PAD + small + GAP, y, slot, PLANK_H, size.to_string(), INK, None, Look::Slot);
         p.put(PANEL_PAD + small + slot + 2 * GAP, y, small, PLANK_H, "+".to_string(), INK, Some(ArmyAct::More), Look::Plank { chosen: false });
-        p.put(PANEL_PAD + inner - hire, y, hire, PLANK_H, "HIRE".to_string(), if room == 0 { DIM } else { INK }, Some(ArmyAct::Hire(g)), Look::Plank { chosen: false });
+        p.put(PANEL_PAD + inner - hire, y, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g)), Look::Plank { chosen: false });
         y += PLANK_H + 4;
         // What each recruit takes, with what is in store; and who can go.
         p.line(&mut y, "EACH RECRUIT TAKES, IN STORE:".to_string(), DIM);
@@ -364,14 +381,14 @@ impl Session {
             p.line(&mut y, "ITS COMPANIES - CLICK FOR ORDERS".to_string(), INK);
             y += 2;
             for c in here {
-                let filling = if c.filling { "+" } else { "" };
+                let filling = if c.short() { "+" } else { "" };
                 let colour = if self.picked == Some(c.id) { GOOD } else { INK };
                 let state = match (c.formed, c.out) {
                     (false, _) => "HOME",
                     (true, false) => "OUT",
                     _ => c.order.name(),
                 };
-                p.row(&mut y, format!("{} {}/{}{filling} {state}", c.name(), c.members.len(), c.size), colour, ArmyAct::Pick(c.id));
+                p.row(&mut y, format!("{} {}/{}{filling} {state}", c.name(), c.members.len(), c.size), colour, ArmyAct::Pick(c.id), ArmyAct::Show(c.id));
                 y += 1;
             }
         }
@@ -400,7 +417,7 @@ impl Session {
         let mut p = ArmyPanel::new(3 * w + 2 * GAP + 2 * PANEL_PAD);
         let mut y = PANEL_PAD;
         p.line(&mut y, c.name(), INK);
-        p.line(&mut y, format!("{} OF {}{}", c.members.len(), c.size, if c.filling { " - HIRING" } else { "" }), DIM);
+        p.line(&mut y, format!("{} OF {}{}", c.members.len(), c.size, if c.short() { " - HIRING" } else { "" }), DIM);
         p.line(&mut y, company_state(c), DIM);
         // Its reach, in the colours of its rings on the map (the owner,
         // 2026-11-24: "all the information"): how far its bowmen shoot,
@@ -912,6 +929,11 @@ impl Session {
                 self.picked = if self.picked == Some(c) { None } else { Some(c) };
                 Ok(())
             }
+            ArmyAct::Show(c) => {
+                self.picked = Some(c);
+                self.show_company(c);
+                Ok(())
+            }
             ArmyAct::Rally(g) => {
                 self.tool = Tool::Rally(g);
                 self.say("CLICK THE MAP WHERE ITS COMPANIES ARE TO MEET");
@@ -971,6 +993,21 @@ impl Session {
         }
     }
 
+    /// The view taken to company `c`, as close as it goes (the ladder's
+    /// first step): over the middle of its front line when it is formed up
+    /// out of doors (where it stands or marches - stragglers make for it),
+    /// else over its garrison.
+    fn show_company(&mut self, c: u32) {
+        let Some(c) = self.game.company(c) else { return };
+        let at = match self.game.buildings.get(c.home as usize).and_then(|b| b.as_ref()) {
+            _ if c.formed => c.anchor,
+            Some(b) => (b.pose.x, b.pose.y),
+            None => return,
+        };
+        (self.scale, self.cam.zoom) = view_ladder(self.pixel, self.finest)[0];
+        (self.cam.x, self.cam.y) = at;
+    }
+
     /// The company whose soldier, or whose flag, is under (wx, wy), if any.
     pub(super) fn company_at(&self, wx: f32, wy: f32) -> Option<u32> {
         let z = self.view().max(1.0);
@@ -1001,6 +1038,29 @@ impl Session {
 mod tests {
     use super::*;
 
+    /// The garrison's panel shows the company's size as set, up to sixty,
+    /// whatever the garrison has out already (the owner, 2026-11-24: it
+    /// showed the room left, 49, while + raised a figure behind it to 60,
+    /// so - took steps to show); + at sixty stays at sixty, and the first -
+    /// is seen at once.
+    #[test]
+    fn the_hire_figure_is_what_is_set() {
+        let mut s = Session::new(512, 3);
+        s.game.autonomy = false;
+        s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let g = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        s.game.buildings[g as usize].as_mut().unwrap().residents = 11;
+        s.pinned = Some(g);
+        let shown = |s: &Session| s.garrison_panel().unwrap().pieces.iter().find(|q| matches!(q.look, Look::Slot)).map(|q| q.text.clone()).unwrap();
+        s.mods = (false, false);
+        for _ in 0..20 {
+            s.army_act(ArmyAct::More);
+        }
+        assert_eq!(shown(&s), GARRISON_SIZE.to_string(), "sixty, eleven out or not");
+        s.army_act(ArmyAct::Less);
+        assert_eq!(shown(&s), (GARRISON_SIZE as u8 - HIRE_STEP).to_string(), "the first - seen at once");
+    }
+
     /// - and + step one, Shift ten, Ctrl a hundred, both all the way - no
     /// further than there is; a company's size five, ten, twenty-five, all.
     #[test]
@@ -1030,5 +1090,38 @@ mod tests {
         s.mods = (true, true);
         s.army_act(ArmyAct::Less);
         assert_eq!(s.hire_size, HIRE_STEP, "down to the least");
+    }
+
+    /// The eye at the end of a company's row in its garrison's panel picks
+    /// it out and takes the view to it, as close as it goes: over its front
+    /// line out of doors (just hired, where it meets), over its garrison
+    /// when it is at home.
+    #[test]
+    fn a_companys_eye_shows_it() {
+        let mut game = Game::with_world(crate::world::World::blank(1024), 7);
+        (game.autonomy, game.camping) = (false, false);
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        game.place_built(pose(Kind::TownHall, 300.0, 512.0)).unwrap();
+        let g = game.place_built(pose(Kind::Archery, 600.0, 512.0)).unwrap();
+        game.coin = 2_000;
+        game.apply(Command::Rally(g, Some((800.0, 512.0)))).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 8 });
+        s.army_act(ArmyAct::Hire(g));
+        let c = s.game.companies[0].id;
+        s.pinned = Some(g);
+        // The eye clicked where the panel draws it.
+        let eye = |s: &mut Session| {
+            let p = s.garrison_panel().unwrap();
+            let q = p.pieces.iter().find(|q| q.act == Some(ArmyAct::Show(c))).expect("an eye on the company's row");
+            let act = p.hit(p.x + q.x + q.w / 2, p.y + q.y + q.h / 2).unwrap();
+            (s.picked, s.cam.zoom) = (None, 8);
+            s.army_act(act);
+            assert_eq!(s.picked, Some(c), "picked out");
+            assert_eq!((s.scale, s.cam.zoom), view_ladder(s.pixel, s.finest)[0], "as close as it goes");
+            (s.cam.x, s.cam.y)
+        };
+        assert_eq!(eye(&mut s), (800.0, 512.0), "out: over its front line, at the rally point");
+        s.game.companies[0].formed = false;
+        assert_eq!(eye(&mut s), (600.0, 512.0), "at home: over its garrison");
     }
 }

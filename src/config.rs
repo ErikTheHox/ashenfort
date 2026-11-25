@@ -938,6 +938,10 @@ pub const RECRUIT_TICKS: u64 = 1800;
 /// soldiers. A company is hired HIRE_STEP at a time (the - and + buttons),
 /// HIRE_SIZE to begin with.
 pub const LEVY_TICKS: u64 = 120;
+/// Garrisons enlist every ENLIST_TICKS, as many at once as their companies
+/// are short and there is kit for (since 2026-11-24, the owner's: one every
+/// LEVY_TICKS before).
+pub const ENLIST_TICKS: u64 = 20;
 pub const HIRE_STEP: u8 = 5;
 pub const HIRE_SIZE: u8 = 10;
 pub const GARRISON_KIT: u32 = 20;
@@ -1162,6 +1166,41 @@ pub const GIANT_TRAMPLE: f32 = 4.0;
 pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 2;
+/// From the raids' second year - the year after the one the first raid
+/// came in - a raid comes every RAID_DAYS_YEAR2 (a wave a day) and is
+/// RAID_LATER times as big as the rule above gives, that coming on over
+/// the year's first RAID_LATER_RAMP days (the owner, 2026-11-25: with 750
+/// people in the second summer a wave was 40 skeletons, and should be 100
+/// to 150). The first year keeps its pace and its size: a new town is not
+/// to fall in its first autumn.
+pub const RAID_DAYS_YEAR2: u32 = 1;
+/// A raid comes on arrayed, gathers, and storms together (the owner,
+/// 2026-11-25: "they should spread out, hold together, and try to engage
+/// together" - they came in a file by one road and were shot down a few at
+/// a time). Its walkers stand in bands of RAID_BAND - RAID_FILES abreast,
+/// RAID_FILE apart, RAID_RANK between ranks - side by side with RAID_GAP
+/// between bands: a broad front, each kept to its place in it by a step
+/// aside of at most RAID_LANE_PUSH a tick. They halt RAID_MUSTER short of
+/// the town's nearest building (a tower's bowshot is 175 px) till
+/// RAID_MUSTER_SHARE of them and every giant are up - or RAID_MUSTER_TICKS
+/// have gone by since the first halted, or RAID_MUSTER_LOSS of them have
+/// fallen there - and then storm: the slowest setting off at the horn, the
+/// faster as much later as brings them all to the walls at once.
+pub const RAID_BAND: u32 = 25;
+pub const RAID_FILES: u32 = 5;
+pub const RAID_FILE: f32 = 8.0;
+pub const RAID_RANK: f32 = 7.0;
+pub const RAID_GAP: f32 = 24.0;
+pub const RAID_LANE_PUSH: f32 = 0.25;
+pub const RAID_MUSTER: f32 = 256.0;
+pub const RAID_MUSTER_SHARE: f32 = 0.8;
+pub const RAID_MUSTER_TICKS: u64 = 1500;
+pub const RAID_MUSTER_LOSS: f32 = 0.1;
+/// After the horn none waits its turn longer than RAID_STORM_WAIT ticks,
+/// and only those gathered are waited for.
+pub const RAID_STORM_WAIT: u64 = 900;
+pub const RAID_LATER: f32 = 3.0;
+pub const RAID_LATER_RAMP: u32 = SEASON_DAYS;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
