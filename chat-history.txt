@@ -3650,6 +3650,9 @@ Make the menu map more built out, alot more built out
 2026-11-24
 mor dynamic angles for bbuidlings and roads
 
+2026-11-25
+I wnat to see the attack range and engage range of bowmenm, jus to ahave all the information
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.

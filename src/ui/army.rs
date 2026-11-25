@@ -402,6 +402,24 @@ impl Session {
         p.line(&mut y, c.name(), INK);
         p.line(&mut y, format!("{} OF {}{}", c.members.len(), c.size, if c.filling { " - HIRING" } else { "" }), DIM);
         p.line(&mut y, company_state(c), DIM);
+        // Its reach, in the colours of its rings on the map (the owner,
+        // 2026-11-24: "all the information"): how far its bowmen shoot,
+        // and the ground it goes out over against the dead.
+        if let Some(reach) = self.game.company_reach(c.id) {
+            let bowmen = self.game.soldiers.iter().any(|s| s.company == c.id && s.arm.bow());
+            match reach.shoots {
+                Some((_, r)) => p.line(&mut y, format!("SHOOTS {r:.0} PX"), super::SHOOT_RING),
+                None if bowmen => p.line(&mut y, format!("SHOOTS {BOW_RANGE:.0} PX"), super::SHOOT_RING),
+                None => {}
+            }
+            let engages = match reach.engages {
+                Some((_, r)) if c.formed && c.out => format!("ENGAGES {r:.0} PX ROUND ITS POST"),
+                Some((_, r)) => format!("ENGAGES {r:.0} PX ROUND ITS GARRISON"),
+                None if reach.anywhere => "ENGAGES ANYWHERE".to_string(),
+                None => "ENGAGES ONLY WHAT COMES IN REACH".to_string(),
+            };
+            p.line(&mut y, engages, super::ENGAGE_RING);
+        }
         // What its soldiers carry between them (the owner, 2026-11-22): the
         // kit (a raider's sword once issued), armour, the arrows in their
         // quivers - iron-headed and wooden - and their horses.
