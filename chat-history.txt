@@ -3591,6 +3591,11 @@ Any enemy span must be on the worl boarder no question asked!!!
 2026-11-25 02:16 UTC
 Make a tower hold 10 instead of 4 bowmen.
 
+2026-11-25 16:11 UTC
+in the garison buildign add an eye icon to the right of that row, if click soom in and select that garison with the camera
+
+Answers: which row - "Each company row (Recommended)"; follow - "Jump once (Recommended)"; zoom - "Closest zoom (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
