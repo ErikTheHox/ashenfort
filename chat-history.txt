@@ -4279,3 +4279,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-25 22:46 UTC  PR #504: A workshop's workers share one batch: its ring goes from 0% to 100%
 2026-11-25 22:50 UTC  PR #505: A master volume above the other volumes
 2026-11-25 22:52 UTC  PR #507: raids ramp: the third twice the first, growing on from there
+2026-11-25 23:07 UTC  PR #508: The dead hurry out of sight only far from every building, not the hall alone
