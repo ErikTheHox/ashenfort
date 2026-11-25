@@ -14,7 +14,7 @@ when it leaves is left lying where it camped. Extra people come to the tavern wi
 
 ## Where gold stands today
 
-- **In:** taxes at midnight, a coin for every 5 grown villagers (`TAX_ADULTS`); travellers lodging
+- **In:** taxes at midnight, a coin for every 5 grown villagers (`TAX_ADULTS`; 6.25 since 2026-11-25); travellers lodging
   at a tavern, 2 a night (`TAVERN_NIGHT`); travellers buying provisions at a market (`PRICE`).
 - **Out:** every soldier 1 a day (`SOLDIER_PAY`); every guard but the first `GUARD_PAY` a day;
   hired mercenaries 3 a day (`MERCENARY_PAY`).

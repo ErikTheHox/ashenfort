@@ -3619,7 +3619,7 @@ impl Game {
         // Taxes in, then the guards' and the soldiers' pay out.
         // (A grown-up in a better house pays more: TIER_TAX by its tier.)
         let tier = |n: &Npc| self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home()).map_or(1, |b| b.tier.clamp(1, 3));
-        self.taxed = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).map(|n| TIER_TAX[tier(n) as usize - 1]).sum::<u32>() / TAX_ADULTS;
+        self.taxed = (self.npcs.iter().filter(|n| !n.guest && n.adult(day)).map(|n| TIER_TAX[tier(n) as usize - 1]).sum::<u32>() as f32 / TAX_ADULTS) as u32;
         self.coin += self.taxed;
         self.pay_guards();
         self.keep_soldiers();

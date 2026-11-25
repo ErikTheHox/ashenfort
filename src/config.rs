@@ -782,7 +782,9 @@ pub const FISH_CATCH: u8 = 1;
 /// into early autumn): then there is plenty for all, every catch is
 /// SALMON_CATCH, and the water is not emptied.
 /// Villagers keep their docks DOCK_SPACING apart.
-pub const FISH_MAX: f32 = 60.0;
+/// (60 until 2026-11-25: the owner found docks a little weak; a quarter
+/// more, which also makes the water grow back a quarter faster.)
+pub const FISH_MAX: f32 = 75.0;
 pub const FISH_REGROWTH: f32 = 0.15;
 pub const DOCK_REACH: f32 = 200.0;
 /// A fishing boat rows out from the pier and back at BOAT_PACE pixels a tick.
@@ -1026,8 +1028,9 @@ pub const CAMP_ROT_DAYS: u32 = 6;
 /// for the tests that wait it out.)
 pub const CAMP_LEFT_DAYS: u32 = 2;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
-/// them. Gold buys from the trader and pays mercenaries.
-pub const TAX_ADULTS: u32 = 5;
+/// them. Gold buys from the trader and pays mercenaries. (5 until
+/// 2026-11-25: a fifth less tax, the owner: too much of everything late on.)
+pub const TAX_ADULTS: f32 = 6.25;
 pub const SOLDIER_SHARE: usize = 3;
 pub const DRILL_PLACES: usize = 16;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
@@ -1571,7 +1574,8 @@ pub const STONE_PIXELS: u8 = 4;
 pub const STONE_STEP: usize = 14;
 pub const STONE_CARRY: u8 = 5;
 /// Ticks spent picking up each pixel of loose stones.
-pub const STONE_TICKS: u32 = 30;
+/// (30 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
+pub const STONE_TICKS: u32 = 38;
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;
@@ -1852,14 +1856,16 @@ pub const SOWERS: usize = 2;
 /// furrow at every step.
 pub const SWATH: i32 = 4;
 pub const HARVEST_TICKS: u32 = 4;
-pub const HARVEST_PX_PER_FOOD: u32 = 4;
+/// (4 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
+pub const HARVEST_PX_PER_FOOD: u32 = 5;
 /// Food a farmer carries before walking it to the town hall.
 pub const CARRY_MAX: u8 = 10;
 
 // --- Forest, game and stone ------------------------------------------------
 /// Ticks to fell one tree, the wood it gives for each TREE_PIXELS of crown
 /// brought down, and how much is carried before walking it to the hall.
-pub const CHOP_TICKS: u32 = 300;
+/// (300 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
+pub const CHOP_TICKS: u32 = 375;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const TREE_PIXELS: u32 = 41;
 pub const WOOD_CARRY: u8 = 6;
@@ -1910,7 +1916,8 @@ pub const SAPLINGS_PER_MILLION: usize = 200;
 /// GAME_MAX animals where it is all trees, growing back by GAME_REGROWTH a day.
 pub const GAME_REGION: usize = 128;
 pub const GAME_MAX: f32 = 4.0;
-pub const GAME_REGROWTH: f32 = 1.25;
+/// (1.25 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
+pub const GAME_REGROWTH: f32 = 1.0;
 /// A hunter's lodge and a forager's hut work the woods within WOODS_REACH of
 /// the building, no farther, as a dock its water (the owner, 2026-11-20):
 /// huts whose areas overlap share the game and the forage there, so one
@@ -1932,17 +1939,20 @@ pub const HUNT_SPACING: f32 = 32.0;
 /// gatherings per region where it is all trees, growing back by
 /// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.
 pub const FORAGE_MAX: f32 = 6.0;
-pub const FORAGE_REGROWTH: f32 = 2.5;
+/// (2.5 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
+pub const FORAGE_REGROWTH: f32 = 2.0;
 pub const FORAGE_FOOD: u8 = 3;
 /// Ticks a forager spends at each spot, and how much the pack holds before
 /// it is brought in.
-pub const FORAGE_TICKS: u32 = 300;
+/// (300 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
+pub const FORAGE_TICKS: u32 = 375;
 pub const PACK: u8 = 12;
 /// Bees work best close to their hives and not at all beyond this many
 /// pixels. A farm's own fields give up to 30% more for them, the more the
 /// nearer they lie on average. Honey a day at most, in the warm seasons.
 pub const BEE_REACH: f32 = 90.0;
-pub const HONEY_PER_DAY: f32 = 4.0;
+/// (4 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
+pub const HONEY_PER_DAY: f32 = 3.2;
 /// Livestock: how far a pasture's fence stands from the barn (a pig pen is
 /// small), the fence pixels one unit of wood makes, and the largest herds.
 pub const PASTURE_RADIUS: f32 = 40.0;
@@ -1978,7 +1988,8 @@ pub const NODE_CELL: usize = 128;
 pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
 pub const NODE_REACH: f32 = 24.0;
-pub const MINE_TICKS: u32 = 480;
+/// (480 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
+pub const MINE_TICKS: u32 = 600;
 /// A mine's batch (owner, 2026-11-21): its miners dig unit by unit at
 /// MINE_TICKS a unit as before, but what they dig comes up into its yard
 /// MINE_BATCH at a time - its card's ring filling over the batch, not
