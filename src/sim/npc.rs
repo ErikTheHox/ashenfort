@@ -1618,12 +1618,6 @@ impl Game {
     /// foragers, hunters, fishers, farms - have none.
     pub fn batch(&self, i: u16) -> Option<(Recipe, Option<f32>)> {
         let b = self.buildings.get(i as usize)?.as_ref()?;
-        let furthest = |period: &dyn Fn(&Npc) -> u32| {
-            self.npcs.iter().filter(|n| n.job == i && n.state == State::Work).map(|n| {
-                let p = period(n);
-                (n.work % p) as f32 / p as f32
-            }).reduce(f32::max)
-        };
         match b.kind() {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
                 // The batch: the units dug toward it and the work toward
@@ -1637,9 +1631,10 @@ impl Game {
                 Some(((Cargo::Wood, Cargo::Coal, KILN_WOOD as u8, KILN_COAL as u8, burn), (b.kiln > 0).then(|| 1.0 - b.kiln as f32 / burn as f32)))
             }
             _ => {
+                // (The workshop's one batch, while it is begun or worked at.)
                 let (from, to, need, gives, ticks) = self.recipe_of(i)?;
-                let plain = shop_ticks(b, ticks, &self.clock);
-                Some(((from, to, need, gives, plain), furthest(&|n| ((plain as f32 / self.mood_pace(n)).round() as u32).max(1))))
+                let working = b.dig > 0.0 || self.npcs.iter().any(|n| n.job == i && n.state == State::Work);
+                Some(((from, to, need, gives, shop_ticks(b, ticks, &self.clock)), working.then(|| b.dig.min(1.0))))
             }
         }
     }
@@ -3545,7 +3540,14 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         n.work += 1;
-        if n.work.is_multiple_of(ticks) {
+        // The workshop's batch, which every worker at it adds to at their
+        // own pace: it fills from 0 to 1 and is done (the owner, 2026-11-25:
+        // "all workers should work to the same goal" - each had a batch of
+        // their own before, and its ring jumped from one's to another's).
+        if b.dig < 1.0 {
+            b.dig += 1.0 / ticks as f32;
+        }
+        if b.dig >= 1.0 {
             // A brewery fills a barrel with every batch, and waits for one
             // to be brought.
             let (kind, shop) = (b.kind(), n.job);
@@ -3567,6 +3569,7 @@ impl Game {
                 self.tally(c, 0, got);
             }
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
+            b.dig = 0.0;
             b.input -= need;
             *b.made_mut() += gives;
             b.count_made(to, gives as u32);

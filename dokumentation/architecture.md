@@ -2038,10 +2038,12 @@ wood, a thinner band), `button_box` / `chosen_box` (`wood_box`: a plank with a b
 gold studs; `Tone::Lit` brighter and ringed in gold, `Pressed` darker with its bevel turned over
 - also the plaques set into the bars - `Disabled` grey stone) and `slot_box` (a near-black
 recess: fields, bars' grooves, a producer's recipe band - filled from `Game::batch`, which gives a
-workshop's, a mine's or a charcoal kiln's recipe at the place's own pace and its ring as the
-furthest worker's `work` counter over their own period, sharing `shop_ticks` and `dig_ticks` with
-`process` and `dig` so the ring comes round as a unit is made - a mine's over its batch, the units
-dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE_BATCH a ring), and the widgets: `slider`, `toggle`,
+workshop's, a mine's or a charcoal kiln's recipe at the place's own pace and its ring - a
+workshop's its one batch (`Building::dig`, 0 to 1, which every worker at it adds `1 / ticks` a
+tick to in `process` at their own pace, `shop_ticks` over their mood, the batch made and the ring
+emptied at 1; since 2026-11-25, each worker's own `work` counter before), a mine's over its batch,
+the units dug toward it (`Building::dug`) and the work into the next (`dig`), MINE_BATCH a ring),
+and the widgets: `slider`, `toggle`,
 `checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
 `warning` and `ok_sign` signs, and `green_button` (the start message's OK). A panel's X is
 `Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
