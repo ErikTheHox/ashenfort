@@ -64,6 +64,8 @@ fn audit() {
     let mut was: HashMap<u32, (u8, bool, State, f32, f32, u32, u16, u16)> = HashMap::new();
     let mut starved = 0;
     let mut mapped = false;
+    let mut risen: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    let mut rose: HashMap<u32, (u64, f32, f32, bool)> = HashMap::new();
     let mut world = [[0i64; 4]; GOODS];
     let mut used_before = [0i64; GOODS];
     let mut vanished = [0i64; GOODS];
@@ -149,6 +151,18 @@ fn audit() {
             world = now;
             carried.clear();
             carried.extend(game.npcs.iter().filter(|p| p.carry > 0 && !p.guest && !p.home_load).map(|p| (p.id, (p.cargo, p.carry, p.state))));
+        }
+        // --- every tick: where each of the dead first stands ---------------
+        // (The owner, 2026-11-25: every enemy rises on the map's border.)
+        for d in &game.skeletons {
+            if risen.insert(d.id) {
+                rose.insert(d.id, (tick, d.x, d.y, game.dead_far.as_ref().is_some_and(|f| f.reaches(d.x, d.y))));
+                let edge = d.x.min(d.y).min(n as f32 - d.x).min(n as f32 - d.y);
+                if edge > 60.0 {
+                    let necro = game.skeletons.iter().filter(|o| o.kind == final_defense::sim::dead::DeadKind::Necromancer).map(|o| (o.x - d.x).hypot(o.y - d.y)).fold(f32::MAX, f32::min);
+                    log.hit(&format!("one of the dead rose away from the map's edge: {:?}{}", d.kind, if necro < 60.0 { ", by a necromancer" } else { "" }), today, || format!("dead {} at ({:.0},{:.0}), {edge:.0} px from the edge, the nearest necromancer {necro:.0} px off, raid from {:?}", d.id, d.x, d.y, game.raid_from));
+                }
+            }
         }
         // --- every tick: who starved, jumps, positions --------------------
         if game.starved > starved {
@@ -411,7 +425,7 @@ fn audit() {
                 log.hit(&format!("one of the dead stood still a day: {:?}", d.kind), today, || {
                     // (What it is after, and what stands where it stands.)
                     let say = |i: u16| game.buildings.get(i as usize).and_then(|b| b.as_ref()).map(|b| format!("{:?} {i} at ({:.0},{:.0}) door {:?} built {} burning {}", b.kind(), b.pose.x, b.pose.y, b.door, b.built, b.burning));
-                    format!("dead {} at ({:.0},{:.0}) prey {:?} reached {} wait {} aim {:?} stands on {:?}, {} villagers and {} soldiers within 40 px", d.id, d.x, d.y, d.prey, d.reached, d.wait, say(d.aim), game.building_at(d.x, d.y).and_then(say), game.npcs.iter().filter(|p| (p.x - d.x).hypot(p.y - d.y) < 40.0).count(), game.soldiers.iter().filter(|p| (p.x - d.x).hypot(p.y - d.y) < 40.0).count())
+                    format!("dead {} at ({:.0},{:.0}) rose {:?} (tick, x, y, its field reached it then; now tick {tick}, reaches {}) prey {:?} reached {} wait {} aim {:?} stands on {:?}, {} villagers and {} soldiers within 40 px", d.id, d.x, d.y, rose.get(&d.id), game.dead_far.as_ref().is_some_and(|f| f.reaches(d.x, d.y)), d.prey, d.reached, d.wait, say(d.aim), game.building_at(d.x, d.y).and_then(say), game.npcs.iter().filter(|p| (p.x - d.x).hypot(p.y - d.y) < 40.0).count(), game.soldiers.iter().filter(|p| (p.x - d.x).hypot(p.y - d.y) < 40.0).count())
                 });
             }
             if d.x < 0.0 || d.y < 0.0 || d.x >= n as f32 || d.y >= n as f32 {
