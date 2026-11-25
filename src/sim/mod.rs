@@ -3616,10 +3616,10 @@ impl Game {
         for c in gone {
             self.world.set_tree(c as usize, None);
         }
-        // Taxes in, then the guards' and the soldiers' pay out.
-        // (A grown-up in a better house pays more: TIER_TAX by its tier.)
-        let tier = |n: &Npc| self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home()).map_or(1, |b| b.tier.clamp(1, 3));
-        self.taxed = (self.npcs.iter().filter(|n| !n.guest && n.adult(day)).map(|n| TIER_TAX[tier(n) as usize - 1]).sum::<u32>() as f32 / TAX_ADULTS) as u32;
+        // Taxes in, then the guards' and the soldiers' pay out. (The same
+        // whatever the roof, since 2026-11-25: a better roof makes its
+        // household work faster instead, `Game::mood_pace`.)
+        self.taxed = (self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count() as f32 / TAX_ADULTS) as u32;
         self.coin += self.taxed;
         self.pay_guards();
         self.keep_soldiers();

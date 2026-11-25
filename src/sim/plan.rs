@@ -361,7 +361,10 @@ impl Game {
     /// How much the stores hold of an arm: arrows counted together, of
     /// whichever kind.
     pub fn arm_held(&self, c: Cargo) -> u32 {
-        if Cargo::QUIVER.contains(&c) { self.arrows + self.wood_arrows } else { self.stock(c) }
+        // (By the count: what is on a smith's shelf or in a hauler's hands
+        // is held too - by the stores alone a smith made one past its
+        // floor while the last was still on its shelf, 2026-11-25.)
+        if Cargo::QUIVER.contains(&c) { self.count(Cargo::Arrows) + self.count(Cargo::WoodArrows) } else { self.count(c) }
     }
 
     /// The kinds of workplace the town plan would have the villagers found

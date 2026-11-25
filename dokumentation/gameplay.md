@@ -1666,7 +1666,15 @@ where the dead come (their next raid's side) - the other side of the map: three
   - children come half again as often in a happy house, half as often in an unhappy one;
   - the town's average contentment draws newcomers and keeps travellers: from half as many (all
     at 0) to half again (all at 100);
-  - a better house pays more taxes (see Taxes).
+  - a better roof makes its household work faster again: shingles 5%, tiles 10% (since
+    2026-11-25, the owner: "houses will always pay 1 gold ... give instead a small 5% and 10%
+    production boost"; till then a better house paid two or three times the taxes, too little to
+    notice). Every house pays the same taxes. And all work goes a tenth slower than it did
+    before that (`BASE_PACE`, the same day, the owner's: "decrease base production with the 10%
+    over all"): a thatched household at peace works at 90% of the old pace, a tiled one at 99%,
+    a happy tiled one at 109%. It is every trade's work itself - a workshop's batch, a miner's
+    and a forester's strokes, the farm work, a fisher's catch, a forager's and a hunter's
+    rounds, a hay cutter's swath - not the walking and carrying.
 - **House tiers** (since 2026-11-19): every house - cottage or town house - starts at tier 1, under
   thatch. A household happy for a season on end (8 days) with all its tier's needs met earns its
   house the next roof: the house asks for 10 wood (for shingles) or 10 roof tiles (for tiles, from
