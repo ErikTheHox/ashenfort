@@ -4212,7 +4212,9 @@ impl Game {
         if n.work <= sail {
             return;
         }
-        if (n.work - sail).is_multiple_of(FISH_TICKS) {
+        // (A catch every FISH_TICKS, by the fisher's pace.)
+        let every = ((FISH_TICKS as f32 / self.mood_pace(n)).round() as u32).max(1);
+        if (n.work - sail).is_multiple_of(every) {
             // While the salmon run there is plenty for every dock; the rest
             // of the year a catch comes out of the water near by, which docks
             // close together empty between them.
@@ -4543,7 +4545,7 @@ impl Game {
         match self.grass_near(n.x, n.y) {
             Some(spot) => {
                 (n.tx, n.ty) = spot;
-                n.timer = SOW_TICKS;
+                n.timer = (SOW_TICKS as f32 / self.mood_pace(n)) as u32;
             }
             None => self.rethink(n, phase, day),
         }
@@ -4590,7 +4592,7 @@ impl Game {
         match self.roam(n.x, n.y, n.dest, n.id, hunting) {
             Some(spot) => {
                 (n.tx, n.ty) = spot;
-                n.timer = FORAGE_TICKS;
+                n.timer = (FORAGE_TICKS as f32 / self.mood_pace(n)) as u32;
                 if hunting {
                     self.claim_hunt(n.job, spot);
                 }
