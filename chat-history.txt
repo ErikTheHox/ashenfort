@@ -3547,6 +3547,11 @@ Why does the town plan not have a pin when all else does?
 
 2026-11-24 22:25 UTC
 Actually that cars is a "key" card of the game, i mean i would make the 2 card the same "work" / "build area" in that order in a single view
+
+2026-11-25 07:40 UTC
+The path finding of soldiers / enemies need to increase by a magnitude
+
+Answers: magnitude - "Both: 10x reach at same cost (Recommended)".
 == Session ef6dcfe5 (2026-11-23) ==
 2026-11-23 21:55 UTC
 Now lookinto introducing like a scrollbar for cards that overflow, example is the default start of the game > kebidings this overflows in the default view

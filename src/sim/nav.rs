@@ -31,9 +31,89 @@ pub struct Nav {
     /// The speed tests' switch (`PLAIN_ROUTE`): a way is traced into lists
     /// made anew for it, not into the thread's own kept between ways.
     pub plain: bool,
+    /// The grid in blocks of BLOCK cells a side, for a search's rough way
+    /// first (`Nav::search`): `nb` blocks a side, each kept up to date as
+    /// its cells change (`reblock_cells`).
+    blocks: Vec<Block>,
+    nb: usize,
+}
+
+/// Cells to a side of a block of the rough grid (`Nav::search`).
+pub const BLOCK: usize = 8;
+
+/// The most open regions a block keeps apart (`Block`); any more are
+/// taken as one with the last - a rough way that may not be there, the
+/// cells' search finding out.
+const REGIONS: usize = 4;
+
+/// A block of the rough grid: its open cells in regions - cells joined
+/// within the block side by side (a step on the slant needs both cells
+/// beside it open, so that is the same) - each cell's region (0: shut),
+/// each region's mean cost, and which regions of it are beside which of
+/// the block east of it and of the block south of it (a bit for each pair,
+/// this block's region times REGIONS plus the other's). A wall across a
+/// block parts it, so a rough way never runs through a wall.
+#[derive(Clone, Copy)]
+struct Block {
+    region: [u8; BLOCK * BLOCK],
+    cost: [u8; REGIONS],
+    east: u16,
+    south: u16,
+}
+
+impl Default for Block {
+    fn default() -> Block {
+        Block { region: [0; BLOCK * BLOCK], cost: [0; REGIONS], east: 0, south: 0 }
+    }
+}
+
+/// The cells a way round may look over (`Nav::search`), square: 1,024
+/// cells, 4,096 px - ten times a soldier's SOLDIER_SEARCH_CELLS and more
+/// fit in it many times over.
+pub const SEARCH_WINDOW: usize = 1024;
+
+/// A cell reached by a search: the search's number (`Scratch::mark`), the
+/// least cost to it and the cell it came from.
+#[derive(Clone, Copy, Default)]
+struct Node {
+    mark: u32,
+    g: u32,
+    came: u32,
+    /// Looked at from (`Nav::fine`): never again, a cheaper way to it
+    /// found later or not.
+    done: bool,
+}
+
+/// A search's working memory, kept for the next on the same thread: the
+/// cells' and the blocks' (each marked by its search's number), the open
+/// lists, the corridor's blocks (marked by theirs) and the rough way.
+#[derive(Default)]
+struct Scratch {
+    nodes: Vec<Node>,
+    mark: u32,
+    open: std::collections::BinaryHeap<std::cmp::Reverse<(u32, u32, u32)>>,
+    rough: Vec<Node>,
+    rough_mark: u32,
+    corridor: Vec<u32>,
+    corridor_mark: u32,
+    way: Vec<u32>,
+}
+
+/// The next of a search's numbers in `mark`: the cells (or blocks) marked
+/// with an older one are as if never reached; on the count's wrapping
+/// round, every mark cleared.
+fn next_mark(marks: &mut [Node], mark: &mut u32) -> u32 {
+    *mark = mark.wrapping_add(1);
+    if *mark == 0 {
+        marks.iter_mut().for_each(|c| c.mark = 0);
+        *mark = 1;
+    }
+    *mark
 }
 
 thread_local! {
+    /// A search's working memory (`Nav::search`).
+    static SEARCH: std::cell::RefCell<Scratch> = std::cell::RefCell::new(Scratch::default());
     /// The cells of the way being traced and the cost run up along them
     /// (`Nav::route`): kept between ways, so tracing one asks for no memory.
     static TRACE: std::cell::RefCell<(Vec<(i32, i32)>, Vec<f32>)> = const { std::cell::RefCell::new((Vec::new(), Vec::new())) };
@@ -225,29 +305,11 @@ pub enum Search {
     TooFar,
 }
 
-/// A cell's number hashed by one multiplication (`Nav::search`'s cells
-/// reached): far quicker than the standard hash, and the same everywhere.
-#[derive(Default)]
-struct CellHash(u64);
-
-impl std::hash::Hasher for CellHash {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0 ^ b as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        }
-    }
-    fn write_u32(&mut self, k: u32) {
-        self.0 = (k as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    }
-}
-
 impl Nav {
     pub fn new(world: &World) -> Nav {
         let n = world.size / CELL;
-        let mut nav = Nav { n, cost: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], plain: false };
+        let nb = n.div_ceil(BLOCK);
+        let mut nav = Nav { n, cost: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], plain: false, blocks: vec![Block::default(); nb * nb], nb };
         nav.rebuild(world);
         nav
     }
@@ -289,11 +351,12 @@ impl Nav {
             })
             .collect();
         for (&c, chunk) in dirty.iter().zip(&costs) {
-            let (xa, xb, ya, _) = border(c);
+            let (xa, xb, ya, yb) = border(c);
             for (row, values) in chunk.chunks(xb - xa).enumerate() {
                 self.cost[(ya + row) * n + xa..(ya + row) * n + xb].copy_from_slice(values);
             }
             world.chunk_dirty[c] = false;
+            self.reblock_cells(xa, ya, xb - 1, yb - 1);
         }
     }
 
@@ -311,6 +374,104 @@ impl Nav {
                 *c = cell_cost(base, wear, n, cx, cy);
             }
         });
+        self.reblock_all();
+    }
+
+    /// Every block of the rough grid worked out again from the cells (after
+    /// the costs were set by hand, as the speed tests do).
+    pub fn reblock_all(&mut self) {
+        let n = self.n;
+        if n > 0 {
+            self.reblock_cells(0, 0, n - 1, n - 1);
+        }
+    }
+
+    /// The blocks over cells (x0, y0) to (x1, y1) worked out again - and the
+    /// blocks west and north of them, whose crossings east and south are
+    /// over these cells' edge.
+    fn reblock_cells(&mut self, x0: usize, y0: usize, x1: usize, y1: usize) {
+        let (nb, n) = (self.nb, self.n);
+        if nb == 0 {
+            return;
+        }
+        let (bx0, by0) = ((x0 / BLOCK).saturating_sub(1), (y0 / BLOCK).saturating_sub(1));
+        let (bx1, by1) = ((x1 / BLOCK).min(nb - 1), (y1 / BLOCK).min(nb - 1));
+        // Regions first, every block of them; then the crossings, which
+        // need the neighbours' regions.
+        for by in by0..=by1 {
+            for bx in bx0..=bx1 {
+                let block = self.regions(bx, by);
+                self.blocks[by * nb + bx] = block;
+            }
+        }
+        for by in by0..=by1 {
+            for bx in bx0..=bx1 {
+                let (cx, cy) = (bx * BLOCK, by * BLOCK);
+                let at = |b: &Block, x: usize, y: usize| b.region[(y % BLOCK) * BLOCK + x % BLOCK];
+                let here = self.blocks[by * nb + bx];
+                let mut east = 0u16;
+                if bx + 1 < nb {
+                    let there = &self.blocks[by * nb + bx + 1];
+                    let ex = cx + BLOCK - 1;
+                    for y in cy..(cy + BLOCK).min(n) {
+                        let (a, b) = (at(&here, ex, y), at(there, ex + 1, y));
+                        if a != 0 && b != 0 {
+                            east |= 1 << ((a as usize - 1) * REGIONS + b as usize - 1);
+                        }
+                    }
+                }
+                let mut south = 0u16;
+                if by + 1 < nb {
+                    let there = &self.blocks[(by + 1) * nb + bx];
+                    let sy = cy + BLOCK - 1;
+                    for x in cx..(cx + BLOCK).min(n) {
+                        let (a, b) = (at(&here, x, sy), at(there, x, sy + 1));
+                        if a != 0 && b != 0 {
+                            south |= 1 << ((a as usize - 1) * REGIONS + b as usize - 1);
+                        }
+                    }
+                }
+                let block = &mut self.blocks[by * nb + bx];
+                (block.east, block.south) = (east, south);
+            }
+        }
+    }
+
+    /// A block's open cells in regions (`Block`), and each region's mean
+    /// cost; its crossings left to `reblock_cells`.
+    fn regions(&self, bx: usize, by: usize) -> Block {
+        let n = self.n;
+        let (cx, cy) = (bx * BLOCK, by * BLOCK);
+        let open = |x: usize, y: usize| cx + x < n && cy + y < n && self.cost[(cy + y) * n + cx + x] != 0;
+        let mut block = Block::default();
+        let (mut sum, mut count) = ([0u32; REGIONS], [0u32; REGIONS]);
+        let mut regions = 0usize;
+        let mut stack = Vec::new();
+        for start in 0..BLOCK * BLOCK {
+            if block.region[start] != 0 || !open(start % BLOCK, start / BLOCK) {
+                continue;
+            }
+            regions = (regions + 1).min(REGIONS);
+            let r = regions as u8;
+            block.region[start] = r;
+            stack.push(start);
+            while let Some(k) = stack.pop() {
+                let (x, y) = (k % BLOCK, k / BLOCK);
+                let c = self.cost[(cy + y) * n + cx + x] as u32;
+                (sum[r as usize - 1], count[r as usize - 1]) = (sum[r as usize - 1] + c, count[r as usize - 1] + 1);
+                let around = [(x + 1 < BLOCK).then(|| k + 1), (x > 0).then(|| k - 1), (y + 1 < BLOCK).then(|| k + BLOCK), (y > 0).then(|| k - BLOCK)];
+                for j in around.into_iter().flatten() {
+                    if block.region[j] == 0 && open(j % BLOCK, j / BLOCK) {
+                        block.region[j] = r;
+                        stack.push(j);
+                    }
+                }
+            }
+        }
+        for r in 0..REGIONS {
+            block.cost[r] = if count[r] == 0 { 0 } else { (sum[r] / count[r]).clamp(1, 255) as u8 };
+        }
+        block
     }
 
     /// Recomputes the cells touching a pixel rectangle (after building there).
@@ -325,11 +486,13 @@ impl Nav {
                 (self.base[i], self.wear[i]) = scan_cell(world, cx as usize, cy as usize);
             }
         }
-        for cy in (cy0 - 2).max(0)..=(cy1 + 2).min(n - 1) {
-            for cx in (cx0 - 2).max(0)..=(cx1 + 2).min(n - 1) {
+        let (ya, yb, xa, xb) = ((cy0 - 2).max(0), (cy1 + 2).min(n - 1), (cx0 - 2).max(0), (cx1 + 2).min(n - 1));
+        for cy in ya..=yb {
+            for cx in xa..=xb {
                 self.cost[(cy * n + cx) as usize] = cell_cost(&self.base, &self.wear, self.n, cx as usize, cy as usize);
             }
         }
+        self.reblock_cells(xa as usize, ya as usize, xb as usize, yb as usize);
     }
 
     /// The costs the dead go by: every open cell alike (since 2026-11-23:
@@ -365,8 +528,166 @@ impl Nav {
     /// its gatehouse - costs only the ground it looks at (since 2026-11-22,
     /// the owner's: soldiers stood for good where a short field found none).
     pub fn search(&self, from: (i32, i32), to: (i32, i32), cap: usize, out: &mut Vec<(i32, i32)>) -> Search {
+        SEARCH.with_borrow_mut(|scratch| self.search_in(scratch, from, to, cap, out))
+    }
+
+    /// `search`, in the thread's own scratch (`Scratch`), in two steps
+    /// (since 2026-11-25, the owner's: a magnitude more reach for the same
+    /// time). A rough way first, over the grid in blocks of BLOCK cells
+    /// (`rough`): none there, none at all - a block is taken as open right
+    /// through, and two as joined wherever any open cells of theirs are
+    /// side by side, so the rough grid never shuts a way the cells leave
+    /// open. Then the cells' way, looked for only in a corridor of blocks
+    /// round the rough one (`fine`) - a ring of one, then of three; failing
+    /// both, over every cell as before. Ends near each other: the cells'
+    /// way at once.
+    fn search_in(&self, sc: &mut Scratch, from: (i32, i32), to: (i32, i32), cap: usize, out: &mut Vec<(i32, i32)>) -> Search {
+        out.clear();
+        if self.cost_at(from.0, from.1) == 0 || self.cost_at(to.0, to.1) == 0 {
+            return Search::Nowhere;
+        }
+        let b = BLOCK as i32;
+        if (from.0 - to.0).abs().max((from.1 - to.1).abs()) <= 2 * b || self.nb == 0 {
+            return self.fine(sc, from, to, cap, None, out);
+        }
+        match self.rough(sc, from, to, cap / BLOCK) {
+            Search::Found => {}
+            other => return other,
+        }
+        for ring in [1, 3] {
+            let mark = self.mark_corridor(sc, ring);
+            if self.fine(sc, from, to, cap, Some(mark), out) == Search::Found {
+                return Search::Found;
+            }
+        }
+        self.fine(sc, from, to, cap, None, out)
+    }
+
+    /// A* over the rough grid's regions from the cell `from`'s to the cell
+    /// `to`'s, its way's blocks into `Scratch::way`. TooFar after `cap`
+    /// regions.
+    fn rough(&self, sc: &mut Scratch, from: (i32, i32), to: (i32, i32), cap: usize) -> Search {
         use std::cmp::Reverse;
-        use std::collections::{BinaryHeap, HashMap};
+        let (nb, b) = (self.nb as i32, BLOCK as i32);
+        let nodes_wanted = self.blocks.len() * REGIONS;
+        if sc.rough.len() < nodes_wanted {
+            sc.rough = vec![Node::default(); nodes_wanted];
+            sc.rough_mark = 0;
+        }
+        let mark = next_mark(&mut sc.rough, &mut sc.rough_mark);
+        let (nodes, open) = (&mut sc.rough, &mut sc.open);
+        open.clear();
+        sc.way.clear();
+        // A region by its block and number (from 0), as one key.
+        let node = |(x, y): (i32, i32)| {
+            let k = ((y / b) * nb + x / b) as usize;
+            let r = self.blocks[k].region[((y % b) * b + x % b) as usize];
+            (k * REGIONS + r as usize - 1) as u32
+        };
+        let (start, goal) = (node(from), node(to));
+        let goal_block = (to.0 / b, to.1 / b);
+        // (As the cells' search guesses, a block's width of grass a step.)
+        let floor = 2 * COST_GRASS * BLOCK as u32;
+        let guess = |x: i32, y: i32| {
+            let (dx, dy) = ((x - goal_block.0).unsigned_abs(), (y - goal_block.1).unsigned_abs());
+            let (lo, hi) = (dx.min(dy), dx.max(dy));
+            floor * (7 * lo + 5 * (hi - lo))
+        };
+        let block_xy = |k: u32| {
+            let bk = k as i32 / REGIONS as i32;
+            (bk % nb, bk / nb)
+        };
+        nodes[start as usize] = Node { mark, g: 0, came: u32::MAX, done: false };
+        let (sx, sy) = block_xy(start);
+        open.push(Reverse((guess(sx, sy), 0, start)));
+        let mut looked = 0;
+        while let Some(Reverse((_, g, k))) = open.pop() {
+            if nodes[k as usize].g != g {
+                continue;
+            }
+            if k == goal {
+                let mut c = k;
+                while c != u32::MAX {
+                    sc.way.push(c / REGIONS as u32);
+                    c = nodes[c as usize].came;
+                }
+                return Search::Found;
+            }
+            looked += 1;
+            if looked > cap {
+                return Search::TooFar;
+            }
+            let (x, y) = block_xy(k);
+            let (bk, r) = ((k as usize) / REGIONS, (k as usize) % REGIONS);
+            let here = &self.blocks[bk];
+            let c0 = here.cost[r] as u32;
+            // The regions it is beside: east and south by its own bits,
+            // west and north by the neighbour's.
+            let mut next = |nbk: usize, links: u16, mine_first: bool| {
+                for o in 0..REGIONS {
+                    let bit = if mine_first { r * REGIONS + o } else { o * REGIONS + r };
+                    if links & (1 << bit) == 0 {
+                        continue;
+                    }
+                    let nk = (nbk * REGIONS + o) as u32;
+                    let ng = g + (c0 + self.blocks[nbk].cost[o] as u32) * 5 * BLOCK as u32;
+                    let node = &mut nodes[nk as usize];
+                    if node.mark != mark || ng < node.g {
+                        *node = Node { mark, g: ng, came: k, done: false };
+                        let (nx, ny) = (nbk as i32 % nb, nbk as i32 / nb);
+                        open.push(Reverse((ng + guess(nx, ny), ng, nk)));
+                    }
+                }
+            };
+            if x + 1 < nb {
+                next(bk + 1, here.east, true);
+            }
+            if y + 1 < nb {
+                next(bk + nb as usize, here.south, true);
+            }
+            if x > 0 {
+                next(bk - 1, self.blocks[bk - 1].east, false);
+            }
+            if y > 0 {
+                next(bk - nb as usize, self.blocks[bk - nb as usize].south, false);
+            }
+        }
+        Search::Nowhere
+    }
+
+    /// Marks the corridor round the rough way (`Scratch::way`): its blocks
+    /// and those within `ring` of them. Its number.
+    fn mark_corridor(&self, sc: &mut Scratch, ring: i32) -> u32 {
+        let nb = self.nb as i32;
+        if sc.corridor.len() < self.blocks.len() {
+            sc.corridor = vec![0; self.blocks.len()];
+            sc.corridor_mark = 0;
+        }
+        sc.corridor_mark = sc.corridor_mark.wrapping_add(1);
+        if sc.corridor_mark == 0 {
+            sc.corridor.iter_mut().for_each(|m| *m = 0);
+            sc.corridor_mark = 1;
+        }
+        let mark = sc.corridor_mark;
+        for &k in &sc.way {
+            let (x, y) = (k as i32 % nb, k as i32 / nb);
+            for by in (y - ring).max(0)..=(y + ring).min(nb - 1) {
+                for bx in (x - ring).max(0)..=(x + ring).min(nb - 1) {
+                    sc.corridor[(by * nb + bx) as usize] = mark;
+                }
+            }
+        }
+        mark
+    }
+
+    /// A* over the cells from `from` to `to` - in the corridor marked
+    /// `corridor` only, if one is given - every cell reached kept in flat
+    /// arrays over a window of SEARCH_WINDOW cells round the two ends, marked
+    /// by the search's number so nothing is cleared between searches (a hash
+    /// map of the cells reached before 2026-11-25). A way that would leave
+    /// the window is out of reach (`TooFar`).
+    fn fine(&self, sc: &mut Scratch, from: (i32, i32), to: (i32, i32), cap: usize, corridor: Option<u32>, out: &mut Vec<(i32, i32)>) -> Search {
+        use std::cmp::Reverse;
         out.clear();
         let n = self.n as i32;
         // (A bridge as dear as the ground: to soldiers it is no way out of
@@ -376,9 +697,25 @@ impl Nav {
             COST_BRIDGE => COST_GRASS,
             c => c,
         };
-        if cost(from.0, from.1) == 0 || cost(to.0, to.1) == 0 {
-            return Search::Nowhere;
+        // The window: SEARCH_WINDOW square (the whole grid, if smaller),
+        // centred between the two ends; both must be in it.
+        let w = SEARCH_WINDOW.min(self.n) as i32;
+        let corner = |a: i32, b: i32| ((a + b) / 2 - w / 2).clamp(0, n - w);
+        let (ox, oy) = (corner(from.0, to.0), corner(from.1, to.1));
+        let inside = |x: i32, y: i32| x >= ox && y >= oy && x < ox + w && y < oy + w;
+        if !inside(from.0, from.1) || !inside(to.0, to.1) {
+            return Search::TooFar;
         }
+        let cells = (w * w) as usize;
+        if sc.nodes.len() < cells {
+            sc.nodes = vec![Node::default(); cells];
+            sc.mark = 0;
+        }
+        let mark = next_mark(&mut sc.nodes, &mut sc.mark);
+        let (nodes, open, lane) = (&mut sc.nodes, &mut sc.open, &sc.corridor);
+        open.clear();
+        let (b, nb) = (BLOCK as i32, self.nb as i32);
+        let in_lane = |x: i32, y: i32| corridor.is_none_or(|m| lane[((y / b) * nb + x / b) as usize] == m);
         // (Guessed as open grass all the way: a road can make the way
         // found a little dearer than the cheapest, but the search goes for
         // the goal instead of combing every cell nearer than it - a guess
@@ -390,24 +727,31 @@ impl Nav {
             let (lo, hi) = (dx.min(dy), dx.max(dy));
             floor * (7 * lo + 5 * (hi - lo))
         };
+        // (Each cell by its place in the window; the heap keeps the place on
+        // the whole grid too, to order ties as the search always has.)
         let key = |x: i32, y: i32| (y * n + x) as u32;
+        let local = |x: i32, y: i32| ((y - oy) * w + (x - ox)) as usize;
         let start = key(from.0, from.1);
-        // Each cell reached: the least cost to it, and the cell it came from.
-        let mut reached: HashMap<u32, (u32, u32), std::hash::BuildHasherDefault<CellHash>> = HashMap::default();
-        let mut open = BinaryHeap::new();
-        reached.insert(start, (0, u32::MAX));
+        nodes[local(from.0, from.1)] = Node { mark, g: 0, came: u32::MAX, done: false };
         open.push(Reverse((guess(from.0, from.1), 0u32, start)));
-        let mut looked = 0;
+        let (mut looked, mut clipped) = (0, false);
         while let Some(Reverse((_, g, k))) = open.pop() {
-            if reached[&k].0 != g {
+            let (x, y) = (k as i32 % n, k as i32 / n);
+            // (Once looked at from, never again: the guess - grass all the
+            // way - is over the true cost on roads, and every cheaper way
+            // found to a cell looked at again and all beyond it combed the
+            // ground many times over.)
+            let here = &mut nodes[local(x, y)];
+            if here.g != g || here.done {
                 continue;
             }
-            let (x, y) = (k as i32 % n, k as i32 / n);
+            here.done = true;
             if (x, y) == to {
                 let mut c = k;
                 while c != start {
-                    out.push((c as i32 % n, c as i32 / n));
-                    c = reached[&c].1;
+                    let (cx, cy) = (c as i32 % n, c as i32 / n);
+                    out.push((cx, cy));
+                    c = nodes[local(cx, cy)].came;
                 }
                 out.reverse();
                 return Search::Found;
@@ -421,18 +765,23 @@ impl Nav {
                 let (nx, ny) = (x + dx, y + dy);
                 let c1 = cost(nx, ny);
                 let diagonal = d & 1 == 1;
-                if c1 == 0 || diagonal && (cost(x + dx, y) == 0 || cost(x, y + dy) == 0) {
+                if c1 == 0 || diagonal && (cost(x + dx, y) == 0 || cost(x, y + dy) == 0) || !in_lane(nx, ny) {
+                    continue;
+                }
+                if !inside(nx, ny) {
+                    clipped = true;
                     continue;
                 }
                 let ng = g + (c0 + c1) * if diagonal { 7 } else { 5 };
-                let nk = key(nx, ny);
-                if reached.get(&nk).is_none_or(|&(was, _)| ng < was) {
-                    reached.insert(nk, (ng, k));
-                    open.push(Reverse((ng + guess(nx, ny), ng, nk)));
+                let node = &mut nodes[local(nx, ny)];
+                if node.mark != mark || (ng < node.g && !node.done) {
+                    *node = Node { mark, g: ng, came: k, done: false };
+                    open.push(Reverse((ng + guess(nx, ny), ng, key(nx, ny))));
                 }
             }
         }
-        Search::Nowhere
+        // (Shut in by the window's edge, not by the ground: out of reach.)
+        if clipped { Search::TooFar } else { Search::Nowhere }
     }
 
     /// Follows `field` from the cell under `start` to the field's goal and writes
