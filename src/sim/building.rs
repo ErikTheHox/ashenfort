@@ -96,9 +96,10 @@ pub enum Kind {
     /// gather before the trader comes, and what it buys is unloaded; the
     /// trader's caravan camps beside it.
     TradingPost,
-    /// Digs clay from a pit by the water, for the tile kiln.
+    /// Digs clay from a pit by the water, for the brick kiln.
     ClayPit,
-    /// Fires clay into roof tiles, with wood, in its round brick kiln.
+    /// The brick kiln (the tile kiln until 2026-11-25): fires clay into
+    /// bricks, with wood - for tier-3 roofs and the smiths' buildings.
     TileKiln,
     /// Throws pots, jugs and bowls of clay and fires them in its own small kiln.
     Potter,
@@ -862,7 +863,7 @@ impl Kind {
             Kind::StoneWall => "STONE WALL",
             Kind::Weaver => "WEAVER",
             Kind::ClayPit => "CLAY PIT",
-            Kind::TileKiln => "TILE KILN",
+            Kind::TileKiln => "BRICK KILN",
             Kind::Potter => "POTTER",
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEEP FARM",
@@ -1086,6 +1087,20 @@ impl Kind {
         }
     }
 
+    /// Bricks it takes to build one, besides the wood and stone: the
+    /// smithy, smelter and weaponsmith SMITH_BRICKS (the owner, 2026-11-25).
+    pub fn brick_cost(self) -> u32 {
+        match self {
+            Kind::Smithy | Kind::Smelter | Kind::Weaponsmith => SMITH_BRICKS,
+            _ => 0,
+        }
+    }
+
+    /// What it takes to build one, good by good: wood, stone, bricks.
+    pub fn build_costs(self) -> [(Cargo, u32); 3] {
+        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost())]
+    }
+
     /// A wall, laid as a line (`sim::wall`).
     pub fn wall_line(self) -> bool {
         matches!(self, Kind::StoneWall)
@@ -1184,7 +1199,7 @@ impl Kind {
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Weaver => "WEAVER",
             Kind::ClayPit => "CLAY DIGGER",
-            Kind::TileKiln => "TILE MAKER",
+            Kind::TileKiln => "BRICK MAKER",
             Kind::Potter => "POTTER",
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEPHERD",
@@ -4184,9 +4199,10 @@ impl Kind {
             Brewery => &[&[Farm]],
             Tavern | Alehouse => &[&[Brewery]],
             PigFarm => &[&[Farm]],
-            Smelter => &[&[Woodcutter], &[IronMine], &[CoalMine, CharcoalBurner]],
-            Smithy => &[&[Woodcutter], &[Smelter]],
-            Weaponsmith => &[&[Smelter]],
+            // (A brick kiln for the bricks they are built of: 2026-11-25.)
+            Smelter => &[&[Woodcutter], &[IronMine], &[CoalMine, CharcoalBurner], &[TileKiln]],
+            Smithy => &[&[Woodcutter], &[Smelter], &[TileKiln]],
+            Weaponsmith => &[&[Smelter], &[TileKiln]],
             Arrowsmith => &[&[Woodcutter]],
             // The war stable is the first army building (the owner, 2026-11-24).
             Archery | Swordsmen => &[&[WarStable]],

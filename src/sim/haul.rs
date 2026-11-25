@@ -49,7 +49,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     if !b.built {
         let work = b.kind().build_work().max(1);
         let left = |cost: u32| cost - b.progress.min(work) * cost / work;
-        return [(Wood, left(b.kind().wood_cost())), (Stone, left(b.kind().stone_cost()))].into_iter().filter(|&(_, n)| n > 0).map(|(c, n)| (c, n.min(3 * load))).collect();
+        return b.kind().build_costs().into_iter().map(|(c, cost)| (c, left(cost))).filter(|&(_, n)| n > 0).map(|(c, n)| (c, n.min(3 * load))).collect();
     }
     // Hay for its horses: their only feed.
     let horses = |most: u32| if most > 0 { vec![(Hay, 2 + 2 * most)] } else { Vec::new() };
@@ -118,11 +118,15 @@ pub fn pig_feed(b: &Building) -> u32 {
 pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
     use Cargo::*;
     if !b.built {
-        return match (b.kind().wood_cost() > 0, b.kind().stone_cost() > 0) {
-            (true, true) => (&[Wood, Stone], &[]),
-            (true, false) => (&[Wood], &[]),
-            (false, true) => (&[Stone], &[]),
-            (false, false) => (&[], &[]),
+        return match (b.kind().wood_cost() > 0, b.kind().stone_cost() > 0, b.kind().brick_cost() > 0) {
+            (true, true, true) => (&[Wood, Stone, RoofTiles], &[]),
+            (true, false, true) => (&[Wood, RoofTiles], &[]),
+            (false, true, true) => (&[Stone, RoofTiles], &[]),
+            (false, false, true) => (&[RoofTiles], &[]),
+            (true, true, false) => (&[Wood, Stone], &[]),
+            (true, false, false) => (&[Wood], &[]),
+            (false, true, false) => (&[Stone], &[]),
+            (false, false, false) => (&[], &[]),
         };
     }
     match b.kind() {

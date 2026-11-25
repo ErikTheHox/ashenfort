@@ -3649,6 +3649,36 @@ Make a forester only have 3 hired worker, yes the prudction will fall by same am
 2026-11-25
 Make a forester only have 4 worker like before, but decrease there production speed by 30% instead
 
+2026-11-25
+Make it so the smiths, smelter, weponsmiths all need tiles to build. rename tile to bricks, and name the tilebuild to brick kiln.
+
+Answers: cost - "10 each (Recommended)"; which - "Smithy, smelter, weaponsmith (Recommended)"; house roofs - "Same good, renamed (Recommended)"; icon - "New brick icon (Recommended)".
+
+2026-11-25
+make tavern give soldier 10% boost in damage. and that it gives 5% in production speed, for normal people.
+
+Answers: soldiers - "Garrisons near a tavern"; people - "Households near a tavern (Recommended)"; alehouse - "Yes, the same (Recommended)".
+
+2026-11-25
+ale houses and tavern ofcourse
+
+2026-11-25
+Shields add that it needs 1 iron ignot to build
+
+2026-11-25
+Shields add that it needs 1 iron ignot to build with the wood
+
+2026-11-25
+Make soldiers try to stick together, slight slow if someone pushes aways. but give the one at the back like 20% more speed than he should naturally have to make him join up
+
+2026-11-25
+And have the T war overlay active by default. show it in top right with some icon that it is active
+
+2026-11-25
+Why is wool production so bad?, can we add lether cloths, just some basic
+
+Answers: wool - "the game last like 3 years, make it production per sheep per 7 days instead, 1 wool per sheep per 7 days, sheep start with random number, just to spread it out"; leather - "Leatherworker makes clothes (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4280,3 +4310,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-25 22:50 UTC  PR #505: A master volume above the other volumes
 2026-11-25 22:52 UTC  PR #507: raids ramp: the third twice the first, growing on from there
 2026-11-25 23:07 UTC  PR #508: The dead hurry out of sight only far from every building, not the hall alone
+2026-11-25 23:25 UTC  PR #509: Bricks - the smithy, smelter and weaponsmith take 10 to build, the tile kiln is the brick kiln; shields take an iron ingot; sounds axe_3, bow_2, spade_1 removed

@@ -464,7 +464,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, FOR THOSE WITH NOTHING WARM BY SPRING AND A STOCK BY THE PEOPLE - ARMOUR FIRST".to_string(),
             Kind::Weaver => "FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
-            Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - TILES ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF"),
+            Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
             Kind::Potter => format!("AND A UNIT OF WOOD A BATCH - A HOUSE OF TIER 2 OR MORE WANTS POTTERY, WHICH LASTS {} YEARS", POTTERY_DAYS / YEAR_DAYS as i32),
             _ => String::new(),
         };
@@ -4560,7 +4560,7 @@ impl Session {
                 // yet keeps its wood and colours, its name in the warning
                 // colour (the owner, 2026-11-21: tell the two apart).
                 let (locked, short) = match *button {
-                    Button::Pick(Tool::Build(k)) => (g.locked(k).is_some(), k.wood_cost() > g.wood || k.stone_cost() > g.stone),
+                    Button::Pick(Tool::Build(k)) => (g.locked(k).is_some(), k.build_costs().iter().any(|&(c, cost)| cost > g.stock(c))),
                     _ => (false, false),
                 };
                 let tone = if locked { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
@@ -4666,9 +4666,10 @@ impl Session {
             }
             if let Some(kind) = kind {
                 let hours = kind.build_work() / (DAY_TICKS / 24);
-                let stone = if kind.stone_cost() > 0 { format!(" AND {} STONE", kind.stone_cost()) } else { String::new() };
-                let cost = format!("COSTS {} WOOD{stone} - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", kind.wood_cost(), kind.max_builders());
-                lines.push((cost, if kind.wood_cost() > g.wood || kind.stone_cost() > g.stone { WARN } else { INK }));
+                // (Wood always named, the stone and bricks when there are any.)
+                let goods: Vec<String> = kind.build_costs().iter().filter(|&&(c, cost)| cost > 0 || c == Cargo::Wood).map(|&(c, cost)| format!("{cost} {}", c.name())).collect();
+                let cost = format!("COSTS {} - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", goods.join(" AND "), kind.max_builders());
+                lines.push((cost, if kind.build_costs().iter().any(|&(c, cost)| cost > g.stock(c)) { WARN } else { INK }));
                 let people = match kind {
                     k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
                     Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),

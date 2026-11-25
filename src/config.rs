@@ -727,12 +727,16 @@ pub const CLAY_WATER: f32 = 8.0;
 pub const CLAY_TICKS: u32 = 240;
 pub const CLAY_KEEP: u32 = 40;
 pub const CLAY_SEARCH: f32 = 320.0;
-/// A tile kiln fires 2 clay into 2 roof tiles, with a unit of wood, every
+/// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
+/// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles
-/// still want and TILES_KEEP more. A tiled roof takes ROOF_TILES.
+/// and the sites built of bricks still want, and TILES_KEEP more. A tiled
+/// roof takes ROOF_TILES; a smithy, smelter or weaponsmith SMITH_BRICKS to
+/// build (`Kind::brick_cost`), and none can be placed before a brick kiln.
 pub const TILE_TICKS: u32 = 360;
 pub const TILES_KEEP: u32 = 10;
 pub const ROOF_TILES: u32 = 10;
+pub const SMITH_BRICKS: u32 = 10;
 /// A potter throws and fires 2 clay into 2 pottery, with a unit of wood,
 /// every POT_TICKS, while the stores hold fewer than the houses of tier 2
 /// or more whose pottery is gone or will be within a season, and

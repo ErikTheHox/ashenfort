@@ -886,7 +886,7 @@ impl Session {
         let mut signs = Vec::new();
         let left = |cost: u32| cost - b.progress.min(work) * cost / work;
         let mut cells = Vec::new();
-        for (c, cost) in [(Cargo::Wood, kind.wood_cost()), (Cargo::Stone, kind.stone_cost())] {
+        for (c, cost) in kind.build_costs() {
             if cost == 0 {
                 continue;
             }

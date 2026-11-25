@@ -290,3 +290,6 @@ The new files have been checked only by their levels (the blades have almost not
 3 kHz: -54 and -46 dB, against -25 dB for the anvil). Nobody has listened to them yet; the owner
 is to judge with F8.
 
+- **Removed, 2026-11-25** (the owner: "they are just bad"): `axe_3`, `bow_2` and `spade_1` - files
+  and their lines in `tools/sounds.txt`. Axes keep two takes, the bow one; digging is silent until
+  a better spade is made.

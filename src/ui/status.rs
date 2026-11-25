@@ -32,8 +32,10 @@ impl Session {
         }
         if !b.built {
             // A site with nothing to build with.
-            return [(Cargo::Wood, kind.wood_cost(), g.wood), (Cargo::Stone, kind.stone_cost(), g.stone)]
+            return kind
+                .build_costs()
                 .into_iter()
+                .map(|(c, cost)| (c, cost, g.stock(c)))
                 .find(|&(c, cost, have)| cost > 0 && have == 0 && b.goods[c as usize] == 0 && (c != Cargo::Wood || b.felled == 0))
                 .and_then(|(c, ..)| short(c, format!("SITE WAITING FOR {}", c.name())));
         }

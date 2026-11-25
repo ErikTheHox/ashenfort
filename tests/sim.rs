@@ -1613,13 +1613,15 @@ fn war_stable_town() -> (Game, u16) {
     game.settlers_due = -1000.0;
     let stable = game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.apply(Command::Hire(stable, 10)).unwrap();
-    // A forester, a smelter and a hay cutter, as a played town has: what the
-    // smiths' and the horse farm's locks ask for (`Kind::requires`). (On
+    // A forester, a smelter, a brick kiln and a hay cutter, as a played town
+    // has: what the smiths' and the horse farm's locks ask for
+    // (`Kind::requires`) - and bricks made, for the weaponsmith's walls. (On
     // this small map a hay cutter's open ground is not always found.)
     game.place_built(pose(Kind::Woodcutter, 470.0, 120.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::TileKiln, 60.0, 420.0, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::HayCutter, 470.0, 460.0, -1.0, 0.0)).unwrap();
-    for (c, n) in [(Cargo::Food, 3000), (Cargo::Wood, 3000), (Cargo::Iron, 80), (Cargo::Coal, 40)] {
+    for (c, n) in [(Cargo::Food, 3000), (Cargo::Wood, 3000), (Cargo::Iron, 80), (Cargo::Coal, 40), (Cargo::RoofTiles, 2 * SMITH_BRICKS)] {
         game.set_stock(c, n);
     }
     (game, stable)
@@ -9158,6 +9160,41 @@ fn a_war_focus_raises_the_aims_for_what_arms_take() {
     }
 }
 
+/// A smithy is built of bricks (the owner, 2026-11-25): none can be placed
+/// before a brick kiln stands; its site, with wood to spare and no bricks in
+/// store, waits for them, the kiln fires them for it - with no roof wanting
+/// any - the haulers carry them over, and it is built with its 10.
+#[test]
+fn a_smithy_is_built_of_bricks_fired_for_it() {
+    let mut game = bare_game(57);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(190.0, 330.0), (225.0, 345.0), (290.0, 345.0), (325.0, 330.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Logistics, 400.0, 330.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 470.0, 120.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
+    let smithy = pose(Kind::Smithy, 150.0, 190.0, 0.0, 1.0);
+    assert!(game.place(smithy).is_err(), "no smithy before a brick kiln");
+    let kiln = game.place_built(pose(Kind::TileKiln, 360.0, 180.0, -1.0, 0.0)).unwrap();
+    let site = game.place(smithy).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 500);
+    game.set_stock(Cargo::Clay, 60);
+    game.set_stock(Cargo::RoofTiles, 0);
+    for _ in 0..3 * DAY_TICKS / 100 {
+        run(&mut game, 100);
+        if game.buildings[site as usize].as_ref().is_some_and(|b| b.built) {
+            break;
+        }
+    }
+    let made: u32 = game.buildings[kiln as usize].as_ref().unwrap().made_days.iter().sum();
+    assert!(made >= SMITH_BRICKS, "the kiln fired the smithy's bricks: {made}");
+    let b = game.buildings[site as usize].as_ref().unwrap();
+    assert!(b.built, "the smithy built of them: {} of {} work", b.progress, Kind::Smithy.build_work());
+}
+
 /// A weaponsmith with every place filled that stays short of the arms the
 /// garrison wants: the villagers found a second, while there are free hands.
 #[test]
@@ -9174,8 +9211,10 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     // shields before a second was founded.)
     game.place_built(pose(Kind::Swordsmen, 360.0, 330.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
-    // A smelter, as a played town has: the weaponsmith's lock (`Kind::requires`).
+    // A smelter and a brick kiln, as a played town has: the weaponsmith's
+    // lock (`Kind::requires`).
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::TileKiln, 60.0, 420.0, 1.0, 0.0)).unwrap();
     // (More than PEOPLE_PER_WEAPONSMITH of them, or one weaponsmith is all
     // the villagers found; and iron and coal to spare, so that the swords
     // and mail count as short: `Game::plan_short`.)
