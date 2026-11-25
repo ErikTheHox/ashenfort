@@ -476,8 +476,9 @@ other castle-building games; the rules are our own.
 3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
    (`sim::dead`):
    - **Raids:** (since 2026-11-19 growing, see The dead) come from one place at the edge of the map
-     (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px they
-     hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
+     (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px of
+     the town hall and of every other building (since 2026-11-25: of the hall alone before, and in a
+     town grown 1,960 px from its hall a raid hurried up to its outer houses) they hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
      arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 2 days after the second, and every day from the second year (`Game::raid_day`).
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.

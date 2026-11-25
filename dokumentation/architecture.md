@@ -712,7 +712,9 @@ nearer the town, down to 15% of `RAID_DISTANCE`); `raise_dead` spreads the raid 
 its depth in from it a third of the spread's;
 `Game::raid_start` is that point for the UI's route (`Session::draw_dead_route`), which so runs
 from the edge to the hall. In `step_skeleton` the dead `far_off` - beyond `RAID_DISTANCE` of the
-hall and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - follow
+hall and of every building (`Game::town_near`, squares of `TOWN_SQUARE` within `RAID_DISTANCE` of
+one, from a two-sweep distance over the squares in `keep_town_reach`, kept every 20 ticks while
+the dead are about; since 2026-11-25) and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - follow
 `dead_far` `DEAD_FAR_CELLS` cells a tick, cell centre to cell centre, stopping before a cell that
 is barred, a wall or moat (`climb_pace` under 1), beside a building, or no longer far off; from
 there the ordinary step goes on.

@@ -581,6 +581,9 @@ impl Game {
         if self.clock.tick.is_multiple_of(10) {
             self.take_fright();
         }
+        if self.clock.tick.is_multiple_of(20) || self.town_near.is_empty() {
+            self.keep_town_reach();
+        }
         let arrays = self.keep_musters();
         let mut skeletons = std::mem::take(&mut self.skeletons);
         // Where each stood as the tick began, by square, for the push apart.
@@ -847,9 +850,6 @@ impl Game {
         let mut arrays = Arrays { slots: Default::default(), fronts: Vec::new() };
         if self.musters.is_empty() {
             return arrays;
-        }
-        if self.clock.tick.is_multiple_of(20) || self.muster_reach.is_empty() {
-            self.keep_town_reach();
         }
         let index: std::collections::HashMap<u32, usize> = self.skeletons.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
         self.musters.retain(|m| m.slots.iter().any(|(id, ..)| index.contains_key(id)));
@@ -1222,7 +1222,16 @@ impl Game {
     fn far_off(&self, x: f32, y: f32) -> bool {
         let (cx, cy) = self.centre();
         let seen = self.lod && self.view.as_ref().is_some_and(|v| x >= v.x0 && x <= v.x1 && y >= v.y0 && y <= v.y1);
-        (x - cx).hypot(y - cy) > RAID_DISTANCE && !seen
+        (x - cx).hypot(y - cy) > RAID_DISTANCE && !self.near_town(x, y) && !seen
+    }
+
+    /// Within RAID_DISTANCE of any of the town's buildings (`town_near`):
+    /// a town grown far from its hall is not hurried through (the owner,
+    /// 2026-11-25: a raid "spawned directly in my settalment" - his houses
+    /// stood 1,960 px from the hall, and the dead hurried up to them).
+    fn near_town(&self, x: f32, y: f32) -> bool {
+        let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
+        x >= 0.0 && y >= 0.0 && self.town_near.get(((y / sq) as usize).min(w - 1) * w + ((x / sq) as usize).min(w - 1)).copied().unwrap_or(false)
     }
 
     /// Can one of the dead not step here: into a building - or, for a giant

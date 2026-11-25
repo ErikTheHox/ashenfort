@@ -1724,7 +1724,8 @@ impl Game {
     /// the map lie within RAIDER_REACH of one (sites too): where raiders on
     /// guard ride by themselves. And those within RAID_MUSTER of one of the
     /// town's works - its walls, gatehouses, towers and ballistas (`Kind::work`),
-    /// or with none, of any building: where a raid gathers (`muster_reach`).
+    /// or with none, of any building: where a raid gathers (`muster_reach`);
+    /// and those within RAID_DISTANCE of any building (`town_near`).
     pub(super) fn keep_town_reach(&mut self) {
         let mark = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b.pose.x, b.pose.y))).fold(0u64, |h, (i, x, y)| {
             (h ^ (i as u64) ^ (x.to_bits() as u64) << 21 ^ (y.to_bits() as u64) << 42).wrapping_mul(0x100_0000_01B3)
@@ -1763,6 +1764,25 @@ impl Game {
         let all = squares(false);
         let works = if self.buildings.iter().flatten().any(|b| b.kind().work()) { squares(true) } else { all.clone() };
         self.muster_reach = within(&works, RAID_MUSTER);
+        // (So far round, by a distance over the squares, two sweeps of
+        // steps across and aslant: a square for each building's square
+        // would be thousands of squares each.)
+        let mut far = all.iter().map(|&b| if b { 0.0 } else { f32::MAX }).collect::<Vec<f32>>();
+        let steps = [(-1, 0, 1.0), (0, -1, 1.0), (-1, -1, std::f32::consts::SQRT_2), (1, -1, std::f32::consts::SQRT_2)];
+        for pass in 0..2 {
+            for k in 0..w * w {
+                let k = if pass == 0 { k } else { w * w - 1 - k };
+                let (x, y) = ((k % w) as i32, (k / w) as i32);
+                for &(dx, dy, d) in &steps {
+                    let (dx, dy) = if pass == 0 { (dx, dy) } else { (-dx, -dy) };
+                    let (nx, ny) = (x + dx, y + dy);
+                    if nx >= 0 && ny >= 0 && (nx as usize) < w && (ny as usize) < w {
+                        far[k] = far[k].min(far[ny as usize * w + nx as usize] + d);
+                    }
+                }
+            }
+        }
+        self.town_near = far.iter().map(|&d| d * sq <= RAID_DISTANCE).collect();
         self.town_reach = (Some(mark), within(&all, RAIDER_REACH));
     }
 
