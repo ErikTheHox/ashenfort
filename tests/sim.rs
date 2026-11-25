@@ -643,7 +643,7 @@ fn a_mines_yard_holds_four_slots() {
     // (The town short of stone, so the mine is wanted.)
     game.set_stock(Cargo::Stone, 0);
     game.tick();
-    let mut waiting = |g: &mut Game, slots: u8| {
+    let waiting = |g: &mut Game, slots: u8| {
         g.buildings[mine as usize].as_mut().unwrap().stored = slots * SLOT_UNITS;
         g.has_work(mine)
     };
@@ -8517,8 +8517,9 @@ fn riders_camp_with_a_horse_pen() {
     assert!(game.soldiers.iter().all(|s| s.horse_fed), "the horses fed");
 }
 
-/// A tower staffed from its panel raises a crew of four bowmen of its own,
-/// who stand at its corners and shoot half as far again as from the ground;
+/// A tower staffed from its panel raises a crew of TOWER_ARCHERS bowmen of
+/// its own (ten since 2026-11-25, four before), who stand up on it and shoot
+/// further than from the ground;
 /// they take no orders but to be disbanded, and then are let go. A tower with
 /// no crew is manned by the bowmen of a company posted by it, not the guards.
 #[test]
@@ -8541,10 +8542,10 @@ fn a_tower_has_its_own_crew() {
     };
     let mut game = town(99);
     let t = game.place_built(pose(Kind::Tower, 760.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.put(t, Cargo::Bows, 4);
-    game.put(t, Cargo::Arrows, 20);
+    game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+    game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
     game.apply(Command::Hire(t, 10)).unwrap();
-    assert_eq!(game.companies[0].size as usize, TOWER_ARCHERS, "a crew of four");
+    assert_eq!(game.companies[0].size as usize, TOWER_ARCHERS, "a crew of TOWER_ARCHERS");
     run(&mut game, DAY_TICKS / 2);
     let tp = game.buildings[t as usize].as_ref().unwrap().pose;
     assert_eq!(game.soldiers.len(), TOWER_ARCHERS, "the crew raised");
@@ -8569,14 +8570,17 @@ fn a_tower_has_its_own_crew() {
     let mut game = town(100);
     let t = game.place_built(pose(Kind::Tower, 760.0, 1024.0, -1.0, 0.0)).unwrap();
     let g = game.place_built(pose(Kind::Archery, 680.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.put(g, Cargo::Bows, 10);
+    game.put(g, Cargo::Bows, TOWER_ARCHERS as u32 + 2);
     game.put(g, Cargo::Arrows, 40);
     game.apply(Command::Rally(g, Some((800.0, 1024.0)))).unwrap();
-    game.apply(Command::Hire(g, 6)).unwrap();
-    run(&mut game, DAY_TICKS / 2);
+    game.apply(Command::Hire(g, TOWER_ARCHERS as u8 + 2)).unwrap();
+    // (Arrows in store besides: a recruit takes a full quiver, and the
+    // armoury holds fewer than a dozen's.)
+    game.set_stock(Cargo::Arrows, 200);
+    run(&mut game, DAY_TICKS);
     let tp = game.buildings[t as usize].as_ref().unwrap().pose;
     let up = game.soldiers.iter().filter(|s| tp.contains(s.x, s.y, 0.0)).count();
-    assert_eq!(up, TOWER_ARCHERS, "four of the bowmen posted by it up on the tower");
+    assert_eq!(up, TOWER_ARCHERS, "TOWER_ARCHERS of the bowmen posted by it up on the tower");
     assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(t)), "no guard on it");
 }
 
@@ -9264,12 +9268,12 @@ fn tower_and_ballista_crews_are_fed() {
     }
     let t = game.place_built(pose(Kind::Tower, 200.0, 300.0, 0.0, 1.0)).unwrap();
     let b = game.place_built(pose(Kind::Ballista, 320.0, 300.0, 0.0, 1.0)).unwrap();
-    game.put(t, Cargo::Bows, 4);
-    game.put(t, Cargo::Arrows, 20);
+    game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+    game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
     game.coin = 5_000;
-    game.apply(Command::Hire(t, 4)).unwrap();
+    game.apply(Command::Hire(t, TOWER_ARCHERS as u8)).unwrap();
     game.apply(Command::Hire(b, 2)).unwrap();
     run(&mut game, 7 * DAY_TICKS);
     let crew = |g: u16| game.soldiers.iter().filter(|s| s.garrison == g).count();

@@ -3585,8 +3585,11 @@ When placin the wall make the White line toward the enemy make it doted. like th
 
 Answers: line side - "Dots on the enemy side (Recommended)".
 
-2026-11-25 07:30 UTC
+2026-11-25
 Any enemy span must be on the worl boarder no question asked!!!
+
+2026-11-25 02:16 UTC
+Make a tower hold 10 instead of 4 bowmen.
 
 == Session cceac610 (2026-11-24) ==
 2026-11-24

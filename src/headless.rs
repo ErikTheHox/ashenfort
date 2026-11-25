@@ -1490,10 +1490,10 @@ pub fn run(args: &Args) {
             // with a crew of its own.
             let tower = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: 215.5, y: 205.5, dx: 0.0, dy: 1.0 });
             if let Ok(t) = game.place_built(tower) {
-                game.put(t, Cargo::Bows, 4);
-                game.put(t, Cargo::Arrows, 20);
+                game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+                game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
                 game.coin = 3000;
-                let _ = game.apply(crate::sim::Command::Hire(t, 4));
+                let _ = game.apply(crate::sim::Command::Hire(t, TOWER_ARCHERS as u8));
             }
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 1000);

@@ -533,10 +533,11 @@ built tower of the line as walkway.
 
 **Tower crews** (`war.rs`). A tower is a garrison (`is_garrison`) holding `TOWER_ARCHERS`
 bowmen (`holds`); its company is never called out (`hire`), `step_companies` passes it by, and
-orders to it are refused (`CREW_STAYS`). Its soldiers at home man it (`man_tower`): at a corner,
-in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`. With no crew
+orders to it are refused (`CREW_STAYS`). Its soldiers at home man it (`man_tower`): each at their place
+(`TOWER_PLACES`, one per bowman: the platform's corners, then the bastions and boxes round it,
+none on the door's side, where they would block the way up), in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`. With no crew
 (`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
-the door and up to the corners. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
+the door and up to those places. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
 `man_towers`) off a tower soldiers man.
 
 **The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then

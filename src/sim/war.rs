@@ -429,8 +429,22 @@ fn crew_post(kind: Kind) -> bool {
     matches!(kind, Kind::Tower | Kind::Ballista)
 }
 
-/// Where the four on a tower stand: at its corners.
-const TOWER_CORNERS: [(f32, f32); 4] = [(-4.0, -4.0), (4.0, -4.0), (-4.0, 4.0), (4.0, 4.0)];
+/// Where the bowmen on a tower stand, the first first: the platform's four
+/// inner corners (all there were until 2026-11-25, four to a tower), then
+/// the log bastions at its back corners, the boxes at either side and at
+/// the back, and the middle - none by the door, the way up.
+const TOWER_PLACES: [(f32, f32); TOWER_ARCHERS] = [
+    (-4.0, -4.0),
+    (4.0, -4.0),
+    (-4.0, 4.0),
+    (4.0, 4.0),
+    (-11.5, -11.5),
+    (11.5, -11.5),
+    (-12.5, 0.0),
+    (12.5, 0.0),
+    (0.0, -12.5),
+    (0.0, 0.0),
+];
 /// Where a ballista's crew stand: either side of the stock, behind the bow.
 const BALLISTA_PLACES: [(f32, f32); BALLISTA_CREW] = [(-3.0, -2.5), (3.0, -2.5)];
 
@@ -1301,7 +1315,7 @@ impl Game {
     }
 
     /// The guards at a tower: the first TOWER_ARCHERS of them up on its
-    /// platform, one at each corner, shooting at the dead in reach with the
+    /// platform, each at their place (`TOWER_PLACES`), shooting at the dead in reach with the
     /// tower's bows and arrows. (Turned toward the dead, for the picture.)
     fn man_towers(&mut self) {
         for t in 0..self.towers.len() {
@@ -1321,7 +1335,7 @@ impl Game {
             let mut up: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.on_tower(&self.npcs[i]) == Some(tower)).collect();
             up.sort_by_key(|&i| self.npcs[i].id);
             for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
-                let corner = TOWER_CORNERS[place];
+                let corner = TOWER_PLACES[place];
                 let at = pose.world(corner.0, corner.1);
                 // Over to the corner, a step at a time.
                 let n = &mut self.npcs[i];
@@ -1391,11 +1405,11 @@ impl Game {
     }
 
     /// A soldier of a tower's own crew, up on it (`drilling`: in sight): at
-    /// their corner, shooting at the dead within reach - half as far again
+    /// their place, shooting at the dead within reach - half as far again
     /// as from the ground - with arrows from the tower's store.
     fn man_tower(&mut self, s: &mut Soldier, pose: Pose, place: usize) {
         s.drilling = true;
-        let corner = TOWER_CORNERS[place % TOWER_CORNERS.len()];
+        let corner = TOWER_PLACES[place % TOWER_PLACES.len()];
         stride(s, pose.world(corner.0, corner.1));
         if s.arrows == 0 {
             let g = s.garrison;
@@ -1428,7 +1442,7 @@ impl Game {
             let j = if c.front < c.members.len() { place.checked_sub(c.front)? } else { place };
             *BALLISTA_PLACES.get(j)?
         } else {
-            TOWER_CORNERS[place.checked_sub(c.front).filter(|&j| s.arm == Arm::Bow && j < TOWER_ARCHERS)?]
+            TOWER_PLACES[place.checked_sub(c.front).filter(|&j| s.arm == Arm::Bow && j < TOWER_ARCHERS)?]
         };
         Some((t, b.door_px(), b.pose.world(spot.0, spot.1)))
     }
