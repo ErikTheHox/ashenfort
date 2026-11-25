@@ -4168,3 +4168,4 @@ most of my builds are not even allowe messages like "Too long"
 2026-11-25 00:33 UTC  PR #478: The dead rise on the map's edge, without exception: the nearest open spot round the edge with a way in, never nearer the town; a raid spread along the edge
 2026-11-25 02:31 UTC  PR #479: A tower holds ten bowmen, not four: its own crew, a posted company's bowmen and the guards; ten places on it, none by the door; bows and arrows to match
 2026-11-25 02:35 UTC  PR #480: Pathfinding a magnitude further for less: rough way over blocks, cells' way in a corridor; soldiers' and the dead's caps x10
+2026-11-25 16:22 UTC  PR #484: Garrisons: companies of up to 60 each, recruits all at once, kit from the garrison then an armory, replacements by themselves
