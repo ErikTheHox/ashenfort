@@ -1152,13 +1152,18 @@ pub const RAID_GROUP: u32 = 4;
 pub const RAID_PEOPLE: u32 = 50;
 /// By the game's difficulty (easy, normal, hard: `sim::Difficulty`, the
 /// owner 2026-11-23): a raid is RAID_TIMES as big as that, and RAID_GROWTH
-/// times bigger with each raid since the first. Easy is the game as it was;
-/// a year on (16 raids) a raid is about 2.2, 2.5 and 3 times as big.
+/// times bigger with each raid after the first ones (RAID_RAMP). Easy is the
+/// game as it was; a year on (16 raids) a raid is about 4, 4.5 and 5.2
+/// times the first (2.2, 2.5 and 3 before the ramp, 2026-11-25).
 pub const RAID_TIMES: [f32; 3] = [1.0, 1.5, 2.0];
 pub const RAID_GROWTH: [f32; 3] = [1.05, 1.06, 1.07];
 /// The first raid is FIRST_RAID times the size the rule gives (the owner,
-/// 2026-11-21: half as big again).
+/// 2026-11-21: half as big again), and the first raids climb from it by
+/// RAID_RAMP - the third twice the first (the owner, 2026-11-25: it was too
+/// easy, the third smaller than the first) - the rest growing on from the
+/// last of them by RAID_GROWTH. On every difficulty.
 pub const FIRST_RAID: f32 = 1.5;
+pub const RAID_RAMP: [f32; 3] = [1.0, 1.5, 2.0];
 pub const RAID_DISTANCE: f32 = 1500.0;
 /// Since 2026-11-21 (the owner) a raid rises at the edge of the map,
 /// RAID_EDGE short of it, the way it comes from - always there, since

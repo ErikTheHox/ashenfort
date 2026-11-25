@@ -2961,8 +2961,9 @@ fn in_war_the_arrowsmiths_are_staffed_first() {
     assert!(peace < jobs, "in peace fewer, by the plan: {peace} of {jobs}");
 }
 
-/// Raids grow with the town and with every raid, without end; the
-/// newcomers making up their minds to come grow with the town too.
+/// Raids grow with the town and with every raid, without end - the third
+/// twice the first (the owner, 2026-11-25); the newcomers making up their
+/// minds to come grow with the town too.
 #[test]
 fn raids_and_newcomers_grow_with_the_town() {
     let town = |people: u32| {
@@ -2977,7 +2978,9 @@ fn raids_and_newcomers_grow_with_the_town() {
     let people = (small.npcs.len() + small.soldiers.len()) as u32;
     let rule = RAID_GROUP + people / RAID_PEOPLE;
     assert_eq!(small.raid_size(1), (rule as f32 * FIRST_RAID).round() as u32, "the first raid, half as big again: {people} people");
-    assert_eq!(small.raid_size(2), (rule as f32 * RAID_GROWTH[0]).round() as u32, "the second by the rule");
+    assert_eq!(small.raid_size(2), (rule as f32 * FIRST_RAID * 1.5).round() as u32, "the second half as big again as the first");
+    assert_eq!(small.raid_size(3), (rule as f32 * FIRST_RAID * 2.0).round() as u32, "the third twice the first");
+    assert_eq!(small.raid_size(4), (rule as f32 * FIRST_RAID * 2.0 * RAID_GROWTH[0]).round() as u32, "growing on from there by the rule");
     assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
     let year = YEAR_DAYS / RAID_DAYS_LATER;
     assert!(small.raid_size(1 + year) >= rule * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
@@ -2986,7 +2989,7 @@ fn raids_and_newcomers_grow_with_the_town() {
     // first year's as the rule gives, the second's first already more, and
     // RAID_LATER_RAMP days into it three times the rule.
     let year2 = (small.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
-    let by_rule = |wave: u32| rule as f32 * RAID_GROWTH[0].powi(wave as i32 - 1);
+    let by_rule = |wave: u32| rule as f32 * FIRST_RAID * 2.0 * RAID_GROWTH[0].powi(wave as i32 - 3);
     let (last, first) = ((1..40).rfind(|&w| small.raid_day(w - 1) < year2).unwrap(), (1..40).find(|&w| small.raid_day(w - 1) >= year2).unwrap());
     assert_eq!(small.raid_size(last), by_rule(last).round() as u32, "the first year's last raid, by the rule");
     assert!(small.raid_size(first) as f32 > by_rule(first) * 1.1, "the second year's first, more: {}", small.raid_size(first));

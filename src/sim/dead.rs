@@ -335,14 +335,17 @@ impl Game {
     }
 
     /// How many skeletons raid `wave` (the first is 1) brings: RAID_GROUP
-    /// and one for each RAID_PEOPLE of the town's people, RAID_GROWTH times
-    /// more for each raid before it - without end; the first FIRST_RAID
-    /// times as many. Both by the game's difficulty: RAID_TIMES as many,
-    /// growing by its RAID_GROWTH.
+    /// and one for each RAID_PEOPLE of the town's people, FIRST_RAID times
+    /// as many; the first raids climbing by RAID_RAMP, the third twice the
+    /// first; then RAID_GROWTH times more for each raid after - without end.
+    /// By the game's difficulty: RAID_TIMES as many, growing by its
+    /// RAID_GROWTH.
     pub fn raid_size(&self, wave: u32) -> u32 {
         let hard = self.difficulty as usize;
-        let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32 * RAID_TIMES[hard] * if wave <= 1 { FIRST_RAID } else { 1.0 };
-        (base * self.raid_later(wave) * RAID_GROWTH[hard].powi(wave.saturating_sub(1).min(400) as i32)).round().min(1.0e6) as u32
+        let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
+        let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32 * RAID_TIMES[hard] * FIRST_RAID * ramp;
+        let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
+        (base * self.raid_later(wave) * RAID_GROWTH[hard].powi(after)).round().min(1.0e6) as u32
     }
 
     /// The day the raids' second year begins: the year after the one the
