@@ -97,7 +97,11 @@ while there are dead on the map, else `Calm`. The music rises at once and comes 
 the war has been easier for `WAR_COOL` (20) seconds. It then plays the set `battle` (`battle`,
 `battle_2`), `threat` (`threat`, `threat_2`) or the hour's `town_day` / `town_night`. A battle
 tune comes in after a 1.5 s fade-out of what played, fades in over 0.5 s, and the next follows
-with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`).
+with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`). The battle over (`Game::war` easier than `Battle` while `Audio::war` is still `Battle`, i.e.
+cooling), `war_tunes` wants nothing: the battle's tune fades out over `BATTLE_FADE` (8 s) at
+once and none starts after it; the threat's or the town's come once the 20 s are up (since
+2026-11-25, the owner's; before, the battle's tunes played on through the 20 s, a new one
+starting if one ended, then faded over 6 s). Back in battle meanwhile, its tune comes in at once.
 With no sound device (the headless runs, Xvfb) the manager is not made and the game runs silent.
 The sounds are made with ElevenLabs (`tools/elevenlabs.py`, the list in `tools/sounds.txt`):
 see [audio-plan.md](audio-plan.md).
