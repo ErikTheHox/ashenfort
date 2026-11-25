@@ -4275,3 +4275,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-25 22:24 UTC  PR #500: Workshops keep a least stock by the people
 2026-11-25 22:40 UTC  PR #503: Town houses for 6 adults (no child counts written on houses), houses burn a quarter more fuel, foresters 30% slower
 2026-11-25 22:46 UTC  PR #504: A workshop's workers share one batch: its ring goes from 0% to 100%
+2026-11-25 22:50 UTC  PR #505: A master volume above the other volumes
