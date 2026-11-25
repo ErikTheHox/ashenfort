@@ -233,6 +233,9 @@ pub struct Arrow {
     pub iron: bool,
     /// A ballista's bolt: BOLT_HIT where it comes down within BOLT_REACH.
     pub bolt: bool,
+    /// Loosed by soldiers of a garrison with an inn near (`Game::rallied`).
+    #[serde(default)]
+    pub rallied: bool,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -1384,7 +1387,8 @@ impl Game {
                 let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
                 let d = (ax - at.0).hypot(ay - at.1).max(0.01);
                 let left = (d / ARROW_SPEED).ceil() as u16;
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false });
+                // (The town guards are no soldiers: never rallied.)
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, rallied: false });
                 self.hear(Noise::Bow, at.0, at.1);
             }
         }
@@ -1428,7 +1432,8 @@ impl Game {
         let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * BOLT_SPREAD;
         let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true });
+        let rallied = self.buildings[b as usize].as_ref().is_some_and(|b| b.needs & super::content::TAVERN_BIT != 0);
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, rallied });
         self.hear(Noise::Ballista, at.0, at.1);
     }
 
@@ -2420,22 +2425,26 @@ impl Game {
         if s.cool > 0 {
             return;
         }
+        let rallied = self.rallied(s);
         match s.arm {
             Arm::Sword => {
+                let hit = self.hit(SWORD_HIT, rallied);
                 let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(SWORD_HIT);
+                d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Raider if sword => {
+                let hit = self.hit(SWORD_HIT, rallied);
                 let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(SWORD_HIT);
+                d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Cavalry => {
+                let hit = self.hit(CHARGE_HIT, rallied);
                 let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(CHARGE_HIT);
+                d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
@@ -2586,6 +2595,18 @@ impl Game {
         })
     }
 
+    /// Does this soldier's garrison have a tavern or alehouse within a walk
+    /// (marked daily, `Game::tend_contentment`): they fight TAVERN_FIGHT harder.
+    pub fn rallied(&self, s: &Soldier) -> bool {
+        self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_some_and(|b| is_garrison(b.kind()) && b.needs & super::content::TAVERN_BIT != 0)
+    }
+
+    /// A hit of `points`, rallied: one more with a chance of `points` x
+    /// TAVERN_FIGHT - TAVERN_FIGHT more on average.
+    fn hit(&mut self, points: u8, rallied: bool) -> u8 {
+        points + (rallied && self.rng.f32() < points as f32 * TAVERN_FIGHT) as u8
+    }
+
     /// A soldier looses an arrow from their quiver at the dead at `at`
     /// (it lands a little off).
     fn loose(&mut self, s: &mut Soldier, (tx, ty): (f32, f32)) {
@@ -2594,7 +2615,8 @@ impl Game {
         let d = (ax - s.x).hypot(ay - s.y).max(0.01);
         let left = (d / ARROW_SPEED).ceil() as u16;
         let iron = s.iron_arrows > 0;
-        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false });
+        let rallied = self.rallied(s);
+        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, rallied });
         self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
         s.iron_arrows -= iron as u8;
@@ -2665,8 +2687,9 @@ impl Game {
                     a.iron || self.rng.f32() < WOOD_ARROW_BITE
                 })
             {
+                let hit = self.hit(if a.bolt { BOLT_HIT } else { 1 }, a.rallied);
                 let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(if a.bolt { BOLT_HIT } else { 1 });
+                d.hp = d.hp.saturating_sub(hit);
                 self.hear(if a.bolt { Noise::BoltHit } else { Noise::ArrowHit }, a.x, a.y);
             }
             false

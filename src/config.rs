@@ -687,6 +687,13 @@ pub const CONTENT_START: u8 = 50;
 pub const CONTENT_STEP: u8 = 10;
 pub const TAVERN_CHEER: u8 = 15;
 pub const TAVERN_WALK_SECS: f32 = 20.0;
+/// A tavern or alehouse within TAVERN_WALK_SECS of a house's door: its
+/// grown-ups work TAVERN_PACE faster (`Game::mood_pace`); of a garrison's
+/// door: its soldiers hit TAVERN_FIGHT harder - a hit of n points one more
+/// with a chance of n x TAVERN_FIGHT, a tenth more on average (the owner,
+/// 2026-11-25).
+pub const TAVERN_PACE: f32 = 1.05;
+pub const TAVERN_FIGHT: f32 = 0.1;
 pub const CONTENT_HAPPY: u8 = 70;
 pub const CONTENT_UNHAPPY: u8 = 40;
 pub const VARIETY_KINDS: usize = 3;

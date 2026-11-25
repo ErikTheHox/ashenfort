@@ -159,7 +159,8 @@ impl Game {
         let d = (ax - n.x).hypot(ay - n.y).max(0.01);
         let left = (d / ARROW_SPEED).ceil() as u16;
         let iron = n.iron_arrows > 0;
-        self.arrows_flying.push(Arrow { x: n.x, y: n.y, vx: (ax - n.x) / left as f32, vy: (ay - n.y) / left as f32, left, iron, bolt: false });
+        // (Villagers, no soldiers: never rallied.)
+        self.arrows_flying.push(Arrow { x: n.x, y: n.y, vx: (ax - n.x) / left as f32, vy: (ay - n.y) / left as f32, left, iron, bolt: false, rallied: false });
         self.hear(Noise::Bow, n.x, n.y);
         n.arrows -= 1;
         n.iron_arrows -= iron as u8;

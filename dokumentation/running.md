@@ -677,6 +677,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 367. A bakery's ring with three bakers is one batch for them all: it never goes back, and comes round from full to empty as bread is made (`a_workshops_ring_is_one_batch_for_all_its_workers`).
 368. One of the dead out of sight 340 px from a house that stands 1,500 px from the hall walks toward it, and is still over 150 px off after 300 ticks - not hurried as if far from the town (`the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall`).
 369. A smithy is built of bricks: none can be placed before a brick kiln stands; its site, with wood to spare and no bricks in store, waits for them; the kiln fires them, the haulers carry them over and it is built with its 10 (`a_smithy_is_built_of_bricks_fired_for_it`).
+370. An alehouse within a 20 s walk of a garrison's door marks it - its soldiers hit 10% harder - and a garrison 900 px off is not marked; the house beside it has its inn (`an_alehouse_rallies_the_garrisons_within_a_walk`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
