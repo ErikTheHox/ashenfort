@@ -2980,6 +2980,16 @@ fn raids_and_newcomers_grow_with_the_town() {
     let year = YEAR_DAYS / RAID_DAYS_LATER;
     assert!(small.raid_size(1 + year) >= rule * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
     assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
+    // From the raids' second year a raid is RAID_LATER times as big: the
+    // first year's as the rule gives, the second's first already more, and
+    // RAID_LATER_RAMP days into it three times the rule.
+    let year2 = (small.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
+    let by_rule = |wave: u32| rule as f32 * RAID_GROWTH[0].powi(wave as i32 - 1);
+    let (last, first) = ((1..40).rfind(|&w| small.raid_day(w - 1) < year2).unwrap(), (1..40).find(|&w| small.raid_day(w - 1) >= year2).unwrap());
+    assert_eq!(small.raid_size(last), by_rule(last).round() as u32, "the first year's last raid, by the rule");
+    assert!(small.raid_size(first) as f32 > by_rule(first) * 1.1, "the second year's first, more: {}", small.raid_size(first));
+    let full = first + RAID_LATER_RAMP;
+    assert_eq!(small.raid_size(full), (by_rule(full) * RAID_LATER).round() as u32, "and then RAID_LATER times the rule");
     // Normal and hard: half as many again and twice as many from the first
     // raid on, and growing faster - a year on, clearly more than that.
     let (mut normal, mut hard) = (town(20), town(20));
@@ -5782,7 +5792,12 @@ fn the_next_raid_is_foretold() {
     let (later, side) = game.next_raid().unwrap();
     assert_eq!(later, game.first_raid() + RAIDS_EAST * RAID_DAYS);
     // After the second raid they come faster: every RAID_DAYS_LATER.
-    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1), game.raid_day(5) - game.raid_day(4)), (RAID_DAYS, RAID_DAYS, RAID_DAYS_LATER));
+    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1), game.raid_day(4) - game.raid_day(3)), (RAID_DAYS, RAID_DAYS, RAID_DAYS_LATER));
+    // And from the raids' second year, one every RAID_DAYS_YEAR2: a wave a day.
+    let year2 = (game.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
+    let n = (0..40).find(|&n| game.raid_day(n) >= year2).unwrap();
+    assert!(game.raid_day(n - 1) < year2 && game.raid_day(n) - game.raid_day(n - 1) >= RAID_DAYS_YEAR2, "the first year at its own pace");
+    assert_eq!((game.raid_day(n + 1) - game.raid_day(n), game.raid_day(n + 30) - game.raid_day(n)), (RAID_DAYS_YEAR2, 30 * RAID_DAYS_YEAR2), "then every day");
     assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
 }
 

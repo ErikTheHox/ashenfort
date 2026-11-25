@@ -270,7 +270,21 @@ impl Game {
     pub fn raid_size(&self, wave: u32) -> u32 {
         let hard = self.difficulty as usize;
         let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32 * RAID_TIMES[hard] * if wave <= 1 { FIRST_RAID } else { 1.0 };
-        (base * RAID_GROWTH[hard].powi(wave.saturating_sub(1).min(400) as i32)).round().min(1.0e6) as u32
+        (base * self.raid_later(wave) * RAID_GROWTH[hard].powi(wave.saturating_sub(1).min(400) as i32)).round().min(1.0e6) as u32
+    }
+
+    /// The day the raids' second year begins: the year after the one the
+    /// first raid comes in.
+    fn raids_year2(&self) -> u32 {
+        (self.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS
+    }
+
+    /// How many times as big raid `wave` (the first is 1) is for the year
+    /// it comes in: 1 in the raids' first year; from the second, RAID_LATER,
+    /// coming on over its first RAID_LATER_RAMP days.
+    fn raid_later(&self, wave: u32) -> f32 {
+        let into = (self.raid_day(wave.saturating_sub(1)) + 1).saturating_sub(self.raids_year2());
+        1.0 + (RAID_LATER - 1.0) * (into as f32 / RAID_LATER_RAMP as f32).min(1.0)
     }
 
     /// How many hounds raid `wave` (the first is 1) brings: none before
@@ -307,9 +321,17 @@ impl Game {
     }
 
     /// The day raid `n` comes (the first is raid 0): the first RAIDS_SLOW
-    /// RAID_DAYS apart, those after RAID_DAYS_LATER.
+    /// RAID_DAYS apart, those after RAID_DAYS_LATER - and from the first
+    /// that falls in the raids' second year on, every RAID_DAYS_YEAR2. (A
+    /// raid rises at dawn, one a day at the most: a game behind these days
+    /// - saved before 2026-11-25 - catches up a raid a day.)
     pub fn raid_day(&self, n: u32) -> u32 {
-        self.first_raid() + n.min(RAIDS_SLOW) * RAID_DAYS + n.saturating_sub(RAIDS_SLOW) * RAID_DAYS_LATER
+        let early = |n: u32| self.first_raid() + n.min(RAIDS_SLOW) * RAID_DAYS + n.saturating_sub(RAIDS_SLOW) * RAID_DAYS_LATER;
+        let year2 = self.raids_year2();
+        match (0..n).find(|&k| early(k) >= year2) {
+            Some(k) => early(k) + (n - k) * RAID_DAYS_YEAR2,
+            None => early(n),
+        }
     }
 
     /// The day the dead first come: mid-autumn, the first that falls once the
@@ -355,7 +377,9 @@ impl Game {
         // Eighths of a turn, clockwise from the east (y grows southward).
         let k = ((toward.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 8.0).round() as usize) % 8;
         let side = ["THE EAST", "THE SOUTH-EAST", "THE SOUTH", "THE SOUTH-WEST", "THE WEST", "THE NORTH-WEST", "THE NORTH", "THE NORTH-EAST"][k];
-        Some((self.raid_day(self.raids_sent), side))
+        // (No sooner than the next dawn: one behind its day comes then.)
+        let dawn = self.clock.day() + (self.clock.day_frac() > 0.25) as u32;
+        Some((self.raid_day(self.raids_sent).max(dawn), side))
     }
 
     /// Where the dead come from: those about now, while there are any; else

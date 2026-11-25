@@ -363,13 +363,20 @@ other castle-building games; the rules are our own.
   through forest. Their steps wear the ground twice as hard as a villager's: the way the raids
   come by widens, turns to dirt and, worn far enough, loses its trees; it fades as any path.
 - The first raid comes in mid-autumn of the first year, the second 3 days later, then one every 2
-  days.
+  days - and **from the second year one every day** (since 2026-11-25, the owner: "larger
+  numbers and faster"; `RAID_DAYS_YEAR2`). A raid rises at dawn, one a day at the most: a game
+  saved before then, behind these days, has one each dawn till it has caught up.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, all of it 1.05 times more
   with every raid since the first - about twice as many a year on (`Game::raid_size`) - and the
   first raid half as big again (since 2026-11-21, the owner: `FIRST_RAID` 1.5). A town of
-  100 meets 9 on the first raid (6 before), 13 a year later, 29 the year after, whatever it has grown to
-  besides. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
+  100 meets 9 on the first raid (6 before), whatever it has grown to
+  besides. **From the second year a raid is three times that** (`RAID_LATER`, since 2026-11-25,
+  the owner: with 750 people in the second summer a wave was 40 skeletons, "should be 100-150
+  at least with like 2 giants"), coming on over the year's first season (`RAID_LATER_RAMP`): the
+  first year's raids as they were, so a new town does not fall in its first autumn. The owner's
+  town of 755 and 153 soldiers, on easy, on the 13th raid: 119 skeletons, 2 giants, 7 hounds,
+  10 crows, a bloated one and a necromancer; a week of raids on, 167 and 4 giants. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)
 - **Difficulty** (since 2026-11-23, the owner; `--difficulty easy|normal|hard`, the new game's
@@ -465,7 +472,7 @@ other castle-building games; the rules are our own.
    - **Raids:** (since 2026-11-19 growing, see The dead) come from one place at the edge of the map
      (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px they
      hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
-     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, and every 2 days after the second.
+     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 2 days after the second, and every day from the second year (`Game::raid_day`).
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
