@@ -296,7 +296,7 @@ Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=
 
 ## Tests
 
-`cargo test` runs 310 integration tests (`tests/sim.rs`), 7 on the sound in the window (`src/audio.rs`: the battle's music ends with the battle; every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 311 integration tests (`tests/sim.rs`), 7 on the sound in the window (`src/audio.rs`: the battle's music ends with the battle; every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -670,6 +670,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 361. A necromancer by three of the fallen raises them one at a time, and each rises on the map's edge, not where the body lay (`a_necromancer_raises_the_fallen`; before, 112 px into the map).
 362. The eye at the end of a company's row in its garrison's panel, clicked where it is drawn, picks the company out and takes the view as close as it goes: over its front line just hired, at its rally point; over its garrison when it is at home (`src/ui/army.rs`, unit test `a_companys_eye_shows_it`).
 363. A raid of sixty and a giant, arrayed, comes on a front over 100 px across, halts out of a tower's bowshot from the town till it is gathered, and storms together: nobody at the hall before the horn, the giant up with the rest (`a_raid_gathers_out_of_bowshot_and_storms_together`).
+364. A bakery's ring with three bakers is one batch for them all: it never goes back, and comes round from full to empty as bread is made (`a_workshops_ring_is_one_batch_for_all_its_workers`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
