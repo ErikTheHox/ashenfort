@@ -2604,6 +2604,36 @@ impl Game {
         (self.soldiers.len(), self.soldiers.iter().filter(|s| s.arm.bow()).count())
     }
 
+    /// How far a company reaches, for the player's eye (the owner,
+    /// 2026-11-24: "I want to see the attack range and engage range of
+    /// bowmen, just to have all the information"). `shoots`: where its
+    /// bowmen in sight stand between them, and how far they shoot from
+    /// where each stands - BOW_RANGE, further up on a wall or a tower (the
+    /// furthest of them); None with no bowman out. `engages`: the ground
+    /// it goes out over against the dead - on guard, GUARD_REACH round its
+    /// post, or round its garrison while it is in; None on hold, when it
+    /// stays where it stands and fights only what comes within its own
+    /// reach, and on attack, when it goes after the dead anywhere
+    /// (`anywhere`).
+    pub fn company_reach(&self, id: u32) -> Option<CompanyReach> {
+        let c = self.company(id)?;
+        let bowmen: Vec<&Soldier> = self.soldiers.iter().filter(|s| s.company == id && s.arm.bow() && s.visible()).collect();
+        let shoots = (!bowmen.is_empty()).then(|| {
+            let n = bowmen.len() as f32;
+            let centre = (bowmen.iter().map(|s| s.x).sum::<f32>() / n, bowmen.iter().map(|s| s.y).sum::<f32>() / n);
+            let far = |s: &&Soldier| BOW_RANGE * if self.up_tower(s.x, s.y) { TOWER_REACH } else if s.up.is_some() { WALL_REACH } else { 1.0 };
+            (centre, bowmen.iter().map(far).fold(0.0, f32::max))
+        });
+        let home = self.buildings.get(c.home as usize).and_then(|b| b.as_ref()).map(|b| b.door_px());
+        let out = c.formed && c.out;
+        let engages = match (out, c.order) {
+            (false, _) => home.map(|door| (door, GUARD_REACH)),
+            (true, Order::Guard) => Some((c.post, GUARD_REACH)),
+            (true, Order::Hold | Order::Attack) => None,
+        };
+        Some(CompanyReach { shoots, engages, anywhere: out && c.order == Order::Attack })
+    }
+
     /// What of a good its users hold, beside the count (`Game::count`),
     /// for the player's eye - where the bows went: carts out with the
     /// haulers; a bow, a sword, a shield, armour with each soldier who has
@@ -2649,6 +2679,14 @@ impl Game {
             ballistas: self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32,
         }
     }
+}
+
+/// A company's reach (`Game::company_reach`): each a centre and a radius.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CompanyReach {
+    pub shoots: Option<((f32, f32), f32)>,
+    pub engages: Option<((f32, f32), f32)>,
+    pub anywhere: bool,
 }
 
 /// The town's arrows (`Game::arrow_count`), one by one (not in sheaves).

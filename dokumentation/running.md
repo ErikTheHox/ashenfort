@@ -663,7 +663,8 @@ size with easy raids, each plank and both buttons are found where they are drawn
 354. A carrier who dies with nine of wood and a store's cart: the cart is in a store, the wood in the count (`a_carriers_load_and_cart_outlive_them`).
 355. Nine of meat brought to a store with no barrels: six kept, three spoiled, counted as used and summed in `Game::spoiled` (`what_spoils_is_counted`).
 356. A camp whose pieces' standing spots are shut off - a post driven in at each - is struck all the same, from beside them, and its company moves off (`a_tent_is_struck_from_beside_a_spot_that_cannot_be_stood_on`).
-357. A pass through the mountains 8 or 16 px wide is walled off from face to face, sealed into the rock at both ends, and no way is left through (`a_narrow_pass_is_walled_off`; refused as too short until 2026-11-25). Any layout is taken: over a house (laid either side, the house untouched), across wide water, short, bent sharply (`wall_placement_rules_and_joins`).
+357. A company of six bowmen: on guard it shoots 90 px from where its bowmen stand and goes out over 500 px round its post; on hold over nothing; on attack anywhere; home in its garrison, 500 px round its door with nobody out to shoot (`a_bow_companys_reach_is_told`).
+358. A pass through the mountains 8 or 16 px wide is walled off from face to face, sealed into the rock at both ends, and no way is left through (`a_narrow_pass_is_walled_off`; refused as too short until 2026-11-25). Any layout is taken: over a house (laid either side, the house untouched), across wide water, short, bent sharply (`wall_placement_rules_and_joins`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
