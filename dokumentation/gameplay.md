@@ -1315,7 +1315,7 @@ The game pauses under the **game over** page: how long the town held, and its re
 who lived in it at once, the newcomers, the born, the raids, the dead slain, the buildings burnt
 and smashed, and the deaths by cause (cut down by the dead, soldiers fallen, starved, frozen, of
 old age) - and the ten longest-held towns on this machine, this one in red if it is
-among them, each with its map's layout, the difficulty and the map's number (since 2026-11-23;
+among them, each with its map's layout and the map's number (the difficulty too from 2026-11-23 to 2026-11-25;
 its kind before). `NEW GAME`, `KEEP WATCHING` (the game runs on
 among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
 (`dokumentation/menus/game_over.png`)
@@ -1723,7 +1723,11 @@ work, the travellers and who is on the way), those without work (and what they d
 clicked, since 2026-11-21, they open the work order - its own panel since 2026-11-23),
 free beds, and - only when there are any - the homeless, soldiers and the
 dead on the map (clicked, since 2026-11-25, the skull takes the view to each group of the dead in
-turn, the biggest first: those within 120 px of one another, chained, are a group). The second holds the gold (pointing at it gives the taxes a day) and the
+turn, the biggest first: those within 120 px of one another, chained, are a group), and after it,
+while any is on the map, the **necromancers**: a hooded figure with a green staff and their count
+in red (since 2026-11-25, the owner's: "some icon to indicate a summoner exists, and the
+amount"); pointing at it says how near the nearest is to the town hall, and a click takes the
+view to each in turn. The second holds the gold (pointing at it gives the taxes a day) and the
 (Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**
 took its place - the lived-in houses' average, 0 to 100, with a smiling face; pointing at it
 gives how many houses are happy, content and unhappy, whether it is rising or falling since the

@@ -5,7 +5,7 @@ mod app;
 mod audio;
 
 use final_defense::config::WORLD_SIZE;
-use final_defense::sim::{Difficulty, Setup};
+use final_defense::sim::Setup;
 use final_defense::world::{Layout, MapKind};
 use final_defense::headless;
 
@@ -15,7 +15,7 @@ fn main() {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
 
     if flag("--help") {
-        println!("final-defense [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains] [--layout valley|passes|open] [--difficulty easy|normal|hard]   (no --seed: a new map every game)");
+        println!("final-defense [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains] [--layout valley|passes|open]   (no --seed: a new map every game)");
         println!("final-defense --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
@@ -51,14 +51,6 @@ fn main() {
             std::process::exit(2);
         }),
     };
-    // How hard the dead press: easy unless asked for.
-    let difficulty = match value("--difficulty") {
-        None => Difficulty::Easy,
-        Some(key) => Difficulty::named(&key).unwrap_or_else(|| {
-            eprintln!("--difficulty must be easy, normal or hard");
-            std::process::exit(2);
-        }),
-    };
     if flag("--headless") {
         headless::run(&headless::Args {
             scenario: value("--scenario").unwrap_or_else(|| "map".into()),
@@ -67,9 +59,8 @@ fn main() {
             out: value("--out").unwrap_or_else(|| "shots".into()),
             size,
             layout,
-            difficulty,
         });
         return;
     }
-    app::run(Setup { layout, size, difficulty, seed }, fixed, value("--selftest"));
+    app::run(Setup { layout, size, seed }, fixed, value("--selftest"));
 }

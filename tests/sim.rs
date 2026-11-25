@@ -7,7 +7,7 @@ use final_defense::sim::building::{Flow, Kind, Pose, NONE};
 use final_defense::sim::land::{owns, Soil};
 use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::nav::build_field;
-use final_defense::sim::{Command, Difficulty, Game, Setup};
+use final_defense::sim::{Command, Game, Setup};
 use final_defense::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
@@ -2975,29 +2975,31 @@ fn raids_and_newcomers_grow_with_the_town() {
     let people = (small.npcs.len() + small.soldiers.len()) as u32;
     let rule = RAID_GROUP + people / RAID_PEOPLE;
     assert_eq!(small.raid_size(1), (rule as f32 * FIRST_RAID).round() as u32, "the first raid, half as big again: {people} people");
-    assert_eq!(small.raid_size(2), (rule as f32 * RAID_GROWTH[0]).round() as u32, "the second by the rule");
+    assert_eq!(small.raid_size(2), (rule as f32 * RAID_GROWTH).round() as u32, "the second by the rule");
     assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
     let year = YEAR_DAYS / RAID_DAYS_LATER;
     assert!(small.raid_size(1 + year) >= rule * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
     assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
-    // From the raids' second year a raid is RAID_LATER times as big: the
-    // first year's as the rule gives, the second's first already more, and
-    // RAID_LATER_RAMP days into it three times the rule.
-    let year2 = (small.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
-    let by_rule = |wave: u32| rule as f32 * RAID_GROWTH[0].powi(wave as i32 - 1);
-    let (last, first) = ((1..40).rfind(|&w| small.raid_day(w - 1) < year2).unwrap(), (1..40).find(|&w| small.raid_day(w - 1) >= year2).unwrap());
-    assert_eq!(small.raid_size(last), by_rule(last).round() as u32, "the first year's last raid, by the rule");
-    assert!(small.raid_size(first) as f32 > by_rule(first) * 1.1, "the second year's first, more: {}", small.raid_size(first));
-    let full = first + RAID_LATER_RAMP;
-    assert_eq!(small.raid_size(full), (by_rule(full) * RAID_LATER).round() as u32, "and then RAID_LATER times the rule");
-    // Normal and hard: half as many again and twice as many from the first
-    // raid on, and growing faster - a year on, clearly more than that.
-    let (mut normal, mut hard) = (town(20), town(20));
-    (normal.difficulty, hard.difficulty) = (Difficulty::Normal, Difficulty::Hard);
-    assert_eq!(normal.raid_size(1), (rule as f32 * 1.5 * FIRST_RAID).round() as u32, "normal: half as many again");
-    assert_eq!(hard.raid_size(1), (rule as f32 * 2.0 * FIRST_RAID).round() as u32, "hard: twice as many");
-    let (easy, normal, hard) = (small.raid_size(1 + year) as f32, normal.raid_size(1 + year) as f32, hard.raid_size(1 + year) as f32);
-    assert!(normal > easy * 1.5 && hard > normal * 1.4, "a year on: easy {easy}, normal {normal}, hard {hard}");
+    // From the second year (the owner, 2026-11-25: fast and hard, no town
+    // outlasting its third year): at least as many as the town's people by
+    // mid Y3, a sixth of them at mid Y2; giants four by mid Y2, thirty to
+    // fifty by mid Y3; necromancers from a quarter into Y2, more each
+    // quarter.
+    let big_people = (big.npcs.len() + big.soldiers.len()) as f32;
+    let at = |game: &Game, years: f32| (1..400).find(|&w| game.years_in(game.raid_day(w - 1)) >= years).unwrap();
+    let (mid2, mid3, end3) = (at(&big, 1.5), at(&big, 2.5), at(&big, 3.0));
+    let ratio = |w: u32| big.raid_size(w) as f32 / big_people;
+    assert!((0.12..0.4).contains(&ratio(mid2)), "mid Y2: a sixth or so of the town's {big_people} people: {}", big.raid_size(mid2));
+    assert!((0.9..1.6).contains(&ratio(mid3)), "mid Y3: as many as the people: {}", big.raid_size(mid3));
+    assert!(ratio(end3) >= 2.0, "the end of Y3: more than twice: {}", big.raid_size(end3));
+    // (Giants and necromancers by how many the field holds: with none on
+    // it, a raid brings them all.)
+    let day = |w: u32| big.raid_day(w - 1);
+    assert!((3..=6).contains(&big.giants_wanted(day(mid2))), "about four giants by mid Y2: {}", big.giants_wanted(day(mid2)));
+    assert!((30..=50).contains(&big.giants_wanted(day(mid3))), "thirty to fifty by mid Y3: {}", big.giants_wanted(day(mid3)));
+    assert_eq!(big.giants_in(mid3), big.giants_wanted(day(mid3)), "a raid onto an empty field brings them all");
+    assert!(big.necros_in(mid2) >= 1, "a necromancer by mid Y2: {}", big.necros_in(mid2));
+    assert!(big.necros_in(mid3) >= 5, "more by mid Y3: {}", big.necros_in(mid3));
     // A day's newcomers making up their minds (none set out: neither town
     // has a roof for anyone, so all wait).
     let due = |mut game: Game| {

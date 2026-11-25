@@ -379,16 +379,21 @@ other castle-building games; the rules are our own.
   10 crows, a bloated one and a necromancer; a week of raids on, 167 and 4 giants. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)
-- **Difficulty** (since 2026-11-23, the owner; `--difficulty easy|normal|hard`, the new game's
-  THE DEAD): it changes how many come, nothing else - the kinds of the dead come on the same
-  raids and are as strong.
+- **Fast and hard: no town outlasts its third year** (since 2026-11-25, the owner: "by mid year
+  2 there should be like 4 [giants], necron summoner should appear ... by mid year 3 the wave can
+  be the size of the town people, and the giant count can be in the 30-50 range ... by the end
+  of year 3 no one should be alive, drop the difficulty"). The years are the game's own: Y1 the
+  year the town is founded. Y1 is as above - the first raid in mid-autumn, small. From Y2 on
+  each raid is at least what the year asks, whatever the rule above gives:
 
-  | | Easy | Normal | Hard |
-  |---|---|---|---|
-  | A raid's size (`RAID_TIMES`) | as above | half as many again | twice as many |
-  | Each raid on the one before (`RAID_GROWTH`) | 1.05 | 1.06 | 1.07 |
-  | A year on (16 raids) | 2.2 times | 2.5 times | 3 times |
-  | A town of 100: first raid, a year on, two years on | 9, 13, 29 | 14, 23, 58 | 18, 35, 105 |
+  | | Start of Y2 | Mid Y2 | Mid Y3 | End of Y3 |
+  |---|---|---|---|---|
+  | Skeletons, against the town's people (`WAVE_PEOPLE`) | a sixteenth | a sixth | as many | two and a half times |
+  | Giants (`GIANTS_MID_Y2`, `GIANTS_A_YEAR`) | 1 | 4 | 40 | 126 |
+  | Necromancers (`NECROS_YEAR`, `NECROS_A_YEAR`) | none | 2 | 6 | 8 |
+
+  A raid comes every day in Y2 and after. The difficulty (easy, normal, hard, from 2026-11-23)
+  is gone: one scaling for every game; the new game page asks only for the map and its size.
 
   Easy is the game as it was. In a headless `winter` run on a 2048 map the first raid brought
   15, 23 and 30 of the dead.

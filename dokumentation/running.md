@@ -50,14 +50,13 @@ and pigs in their pens, fire pits, watchtowers, a graveyard, a wood all round, a
 about (the scene is run 110 s before it is shown: they are out from the first frame),
 horse carts passing on the road - and half the time a thunderstorm, rain and far thunder,
 never a strike. It is heard as a town is, its fire crackling, with the tavern's tunes. Not a game:
-nothing grows, no one comes, the dead never do. NEW GAME opens the new game page (since 2026-11-23): three rows
+nothing grows, no one comes, the dead never do. NEW GAME opens the new game page (since 2026-11-23): two rows (three till 2026-11-25, the dead's difficulty the third)
 of three, the one picked rimmed in gold, with a few lines on what is picked -
 
 | Row | Picks | Opens on |
 |---|---|---|
 | MAP | VALLEY, PASSES, OPEN LAND (*Map layouts* in [gameplay.md](gameplay.md)) | VALLEY |
 | SIZE | SMALL 4096, NORMAL 8192, LARGE 16384 px a side | NORMAL |
-| THE DEAD | EASY, NORMAL, HARD (*The dead* in [military.md](military.md)) | EASY |
 
 - and START and BACK (`Esc` is BACK). START makes the world behind a loading screen (under 1 s,
 about 4 s and about 13 s by size; the bar moves with the work and names the stage in hand), on
@@ -98,14 +97,13 @@ carried.
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
-Options: `--seed N` picks the map (without it, a new map every game; its number, layout and kind, and the
-difficulty, show on the start message; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
+Options: `--seed N` picks the map (without it, a new map every game; its number, layout and kind
+show on the start message; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
 the map takes several seconds to generate and up to about 1.1 GB of memory at that size),
 `--map fjord|highlands|lakes|plains` a kind of map: the first seed from `--seed` (or the new
 one) that makes that kind (with either, every new game in the window is on that seed), `--layout valley|passes|open` how its mountains stand (open land
-unless asked for; *Map layouts* in [gameplay.md](gameplay.md)), `--difficulty
-easy|normal|hard` how hard the dead press (easy unless asked for; *The dead* in
-[military.md](military.md)). `--size`, `--layout` and `--difficulty` are for the headless
+unless asked for; *Map layouts* in [gameplay.md](gameplay.md)). (`--difficulty` is gone since
+2026-11-25: one scaling for every game, *The dead* in [military.md](military.md).) `--size` and `--layout` are for the headless
 scenarios and `--selftest`: in the window the new game page picks them. The kind and the seed are printed on start (`map: Lake land (seed 1)`).
 
 ### Build output location
@@ -209,7 +207,7 @@ before them go instead.
 
 ## Headless scenarios
 
-`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT] [--difficulty LEVEL]`
+`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
 runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
