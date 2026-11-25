@@ -1417,8 +1417,9 @@ pub const GATEHOUSE_MERGE: f32 = 48.0;
 /// town guards on duty man the towers, shooting with the tower's own bows
 /// TOWER_REACH times as far as from the ground (1.5 until 2026-11-24, the
 /// owner: 30% further). A bowman standing on a wall
-/// shoots WALL_REACH times as far.
-pub const TOWER_ARCHERS: usize = 4;
+/// shoots WALL_REACH times as far. Ten to a tower since 2026-11-25 (the
+/// owner's; four before).
+pub const TOWER_ARCHERS: usize = 10;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
 /// A tower with no crew of its own is manned by bowmen of a company posted

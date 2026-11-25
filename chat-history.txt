@@ -3585,8 +3585,11 @@ When placin the wall make the White line toward the enemy make it doted. like th
 
 Answers: line side - "Dots on the enemy side (Recommended)".
 
-2026-11-25 07:30 UTC
+2026-11-25
 Any enemy span must be on the worl boarder no question asked!!!
+
+2026-11-25 02:16 UTC
+Make a tower hold 10 instead of 4 bowmen.
 
 == Session cceac610 (2026-11-24) ==
 2026-11-24
@@ -4153,3 +4156,4 @@ most of my builds are not even allowe messages like "Too long"
 2026-11-25 00:07 UTC  PR #475: A picked company's reach: how far its bowmen shoot, and where it engages
 2026-11-25 00:23 UTC  PR #476: Walls: any layout - no length, bend or crossing refused; a narrow pass walled off face to face
 2026-11-25 00:33 UTC  PR #478: The dead rise on the map's edge, without exception: the nearest open spot round the edge with a way in, never nearer the town; a raid spread along the edge
+2026-11-25 02:31 UTC  PR #479: A tower holds ten bowmen, not four: its own crew, a posted company's bowmen and the guards; ten places on it, none by the door; bows and arrows to match
