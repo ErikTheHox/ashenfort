@@ -10290,7 +10290,7 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
             game.world.chunk_worn[(y / CHUNK) * (512 / CHUNK) + x / CHUNK] = true;
         }
     }
-    assert!(game.apply(Command::Roads(80)).is_ok());
+    assert!(game.apply(Command::Roads(200)).is_ok());
     assert_eq!(game.road_budget, ROAD_BUDGET_MAX, "the budget goes no higher than its most");
     game.apply(Command::Roads(10)).unwrap();
     let paved = |g: &Game| g.world.ground.iter().filter(|&&g| g == G_PAVED).count() as u32;
