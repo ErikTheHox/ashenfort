@@ -75,6 +75,20 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize, view: f32) -> Opt
     Some((far + edge, (ex * 0.8).clamp(-1.0, 1.0)))
 }
 
+/// The tunes for the war as the music has it (`Audio::war`) and how long
+/// it has been easier than that (`cooling`): the battle's while the battle
+/// lasts, and none from the moment it is over (cooling) - its tune fading
+/// out - till the music comes down a step; the threat's while the dead are
+/// on the map; else the town's (`calm`).
+fn war_tunes(war: War, cooling: f32, calm: &'static str) -> Option<&'static str> {
+    match war {
+        War::Battle if cooling > 0.0 => None,
+        War::Battle => Some("battle"),
+        War::Threat => Some("threat"),
+        War::Calm => Some(calm),
+    }
+}
+
 /// The ambience beds, looped all the time and faded to what is on screen.
 /// (No bed of the town's own voices and steps: they sounded poor. The town
 /// is heard in a murmur only where a crowd is seen - a few voices, or many
@@ -132,6 +146,11 @@ const BATTLE_REACH: f32 = 300.0;
 /// Seconds the war has to have eased (the dead gone, or no longer close)
 /// before the music follows it down.
 const WAR_COOL: f32 = 20.0;
+/// Seconds the battle's tune takes to fade out once the battle is over -
+/// begun at once, not after WAR_COOL (the owner, 2026-11-25: "fade out
+/// the battle music once the battle ends"); quiet after it till the
+/// town's tunes come back.
+const BATTLE_FADE: f32 = 8.0;
 /// A stroke of work is heard at most every WORK_GAP seconds (to twice that,
 /// at random), one at a time, the nearest the middle of the screen.
 /// Builders on sites play no strokes: they are the worksite bed.
@@ -238,7 +257,7 @@ impl Audio {
     /// set's comes in. None wanted: whatever plays fades out. The battle's
     /// tunes come in at once (a quick fade) and follow each other with no
     /// quiet; the threat's leave 3 s between.
-    fn music(&mut self, want: Option<&str>, dt: f32) {
+    fn music(&mut self, want: Option<&str>, dt: f32, out: f32) {
         let fade = |s: f32| Tween { duration: std::time::Duration::from_secs_f32(s), ..Default::default() };
         let battle = want == Some("battle");
         let gap = match want {
@@ -252,16 +271,17 @@ impl Audio {
                 self.tune = None;
                 self.quiet = gap;
             } else if !set.contains(k) {
-                h.stop(fade(if battle { 1.5 } else { MUSIC_FADE }));
+                h.stop(fade(if battle { 1.5 } else { out }));
                 self.tune = None;
-                self.quiet = if battle { 0.0 } else { MUSIC_FADE * 0.6 };
+                self.quiet = if battle { 0.0 } else { out * 0.6 };
             }
         }
         if self.tune.is_some() {
             return;
         }
         self.quiet -= dt;
-        let (false, true, Some(track)) = (set.is_empty(), self.quiet <= 0.0, self.music_track.as_mut()) else { return };
+        // (The battle back while its tune fades out: it comes in at once.)
+        let (false, true, Some(track)) = (set.is_empty(), self.quiet <= 0.0 || battle, self.music_track.as_mut()) else { return };
         let k = set[self.played % set.len()];
         self.played += 1;
         let Ok(data) = StreamingSoundData::from_cursor(Cursor::new(MUSIC[k].1)) else { return };
@@ -277,7 +297,7 @@ impl Audio {
 
     fn hush_but(&mut self, tune: Option<&str>, dt: f32) {
         self.fade(&[0.0; BEDS.len()]);
-        self.music(tune, dt);
+        self.music(tune, dt, MUSIC_FADE);
         (self.war, self.cooling, self.war_in) = (War::Calm, 0.0, 0.0);
         self.indoors.clear();
     }
@@ -348,16 +368,19 @@ impl Audio {
                 }
             }
         }
-        let tunes = tune.unwrap_or(match self.war {
-            War::Battle => "battle",
-            War::Threat => "threat",
+        let calm = match () {
             // (An inn's tune of an evening, near a busy one; winter's by day while snow lies.)
-            War::Calm if late && view <= 2.0 && inn >= CROWD_FEW => "tavern",
-            War::Calm if day >= 0.5 && game.clock.snow() >= 0.5 => "winter_day",
-            War::Calm if day >= 0.5 => "town_day",
-            War::Calm => "town_night",
-        });
-        self.music(Some(tunes), dt);
+            _ if late && view <= 2.0 && inn >= CROWD_FEW => "tavern",
+            _ if day >= 0.5 && game.clock.snow() >= 0.5 => "winter_day",
+            _ if day >= 0.5 => "town_day",
+            _ => "town_night",
+        };
+        // (The battle over and the music not yet down a step: none - the
+        // battle's tune fades out over BATTLE_FADE and none follows it.)
+        match tune {
+            Some(t) => self.music(Some(t), dt, MUSIC_FADE),
+            None => self.music(war_tunes(self.war, self.cooling, calm), dt, BATTLE_FADE),
+        }
         // The strokes of work: one now and then, the nearest the middle of the screen.
         self.work_in -= dt;
         self.saw_in -= dt;
@@ -752,6 +775,20 @@ mod tests {
 
     /// The day's tunes (four), the night's, the threat's and the battle's
     /// (two each) are built in, and open as streams.
+    /// The battle over, its music fades out at once - not twenty seconds
+    /// on - and no battle tune starts again while it does (the owner,
+    /// 2026-11-25); back in the battle, its tunes; the threat's and the
+    /// town's as before.
+    #[test]
+    fn the_battle_music_ends_with_the_battle() {
+        assert_eq!(war_tunes(War::Battle, 0.0, "town_day"), Some("battle"), "in the battle");
+        assert_eq!(war_tunes(War::Battle, 1.0, "town_day"), None, "a second after it: fading out, nothing after");
+        assert_eq!(war_tunes(War::Battle, WAR_COOL - 1.0, "town_day"), None, "and on till the music comes down");
+        assert_eq!(war_tunes(War::Threat, 0.0, "town_day"), Some("threat"));
+        assert_eq!(war_tunes(War::Calm, 0.0, "town_night"), Some("town_night"));
+        assert!(BATTLE_FADE < WAR_COOL, "faded out before the next music may come");
+    }
+
     #[test]
     fn the_town_has_its_tunes() {
         for name in ["town_day", "town_day_2", "town_day_3", "town_day_4", "town_night", "town_night_2", "town_night_3", "winter_day", "winter_day_2", "title", "tavern", "threat", "threat_2", "battle", "battle_2"] {
