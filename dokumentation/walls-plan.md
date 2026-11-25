@@ -238,6 +238,8 @@ and half rock is shut. Cells without wall pixels keep today's rule, so nothing e
 Checked over the generated pixels, the gatehouses and the ends. Each failure turns the ghost red
 where it fails and gives one reason, in the style of `can_place`:
 
+(Since 2026-11-25, the owner's "any layout": length, bend, buildings, bridges and mountains or water are no longer refused - see `gameplay.md`, Stone wall. The table is the original plan.)
+
 | Case | Rule |
 |---|---|
 | Length | At least 24 px, at most `WALL_MAX_LEN` 640 px per placement. Longer runs are chained by joining ends. |

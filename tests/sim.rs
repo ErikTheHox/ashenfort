@@ -6638,6 +6638,33 @@ fn passage(game: &Game, x0: f32, x1: f32) -> bool {
     false
 }
 
+/// A pass through the mountains narrower than WALL_MIN_LEN is walled off
+/// by a wall from face to face, sealed into the rock at both ends (the
+/// owner, 2026-11-25: "how can a wall be too short?").
+#[test]
+fn a_narrow_pass_is_walled_off() {
+    for gap in [8, 16] {
+        let mut world = World::blank(512);
+        let (l, r) = (256 - gap / 2, 256 + gap / 2);
+        for y in 200..300 {
+            for x in 0..512 {
+                if x < l || x >= r {
+                    world.ground[y * 512 + x] = G_MOUNTAIN;
+                }
+            }
+        }
+        let mut game = Game::with_world(world, 41);
+        game.autonomy = false;
+        game.trader_day = u32::MAX;
+        game.place_built(pose(Kind::TownHall, 256.0, 440.0, 0.0, -1.0)).unwrap();
+        assert!(passage(&game, 0.0, 511.0), "a {gap} px pass open");
+        let wall = lay(&mut game, Kind::StoneWall, (l as f32, 250.0), None, (r as f32, 250.0));
+        let ends = game.lines[wall as usize].as_ref().unwrap().ends;
+        assert!(ends.iter().all(|e| *e == final_defense::sim::wall::End::Ground), "sealed into the rock at both ends: {ends:?}");
+        assert!(!passage(&game, 0.0, 511.0), "the {gap} px pass shut");
+    }
+}
+
 /// A wall laid from point to point - straight or bent through the point it
 /// was dragged to - shuts the way with no gap, at any angle; its sections
 /// own each pixel once; a gatehouse cut into it opens the way again.
@@ -6752,8 +6779,10 @@ fn a_wall_section_goes_alone() {
     assert!(!open.is_empty() && open.iter().all(|&x| (x - gone.0 as f32).abs() < 40.0), "open only at the gap: {open:?}");
 }
 
-/// A wall is refused over a house, across water, too short or bent too
-/// sharply; a second wall started near the first's end joins it exactly.
+/// Any layout is allowed (the owner, 2026-11-25; refused until then): over
+/// a house - left standing, the wall either side of it - across wide water,
+/// short, bent sharply; a second wall started near the first's end joins it
+/// exactly.
 #[test]
 fn wall_placement_rules_and_joins() {
     let mut game = bare_game(62);
@@ -6766,10 +6795,17 @@ fn wall_placement_rules_and_joins() {
         }
     }
     let refused = |game: &Game, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)| game.plan_line(Kind::StoneWall, a, bend, b, false).error;
-    assert!(refused(&game, (100.0, 150.0), None, (220.0, 150.0)).is_some(), "over a house");
-    assert!(refused(&game, (200.0, 250.0), None, (200.0, 420.0)).is_some(), "across water");
-    assert!(refused(&game, (100.0, 100.0), None, (110.0, 100.0)).is_some(), "too short");
-    assert!(refused(&game, (100.0, 230.0), Some((105.0, 180.0)), (110.0, 230.0)).is_some(), "too sharp a bend");
+    assert_eq!(refused(&game, (200.0, 250.0), None, (200.0, 420.0)), None, "across water");
+    assert_eq!(refused(&game, (100.0, 100.0), None, (110.0, 100.0)), None, "short");
+    assert_eq!(refused(&game, (100.0, 230.0), Some((105.0, 180.0)), (110.0, 230.0)), None, "bent sharply");
+    // Over the house: laid either side of it, the house untouched.
+    let house: Vec<usize> = (0..512 * 512).filter(|&i| game.world.cover[i] >= C_BUILDING).collect();
+    let plan = game.plan_line(Kind::StoneWall, (100.0, 150.0), None, (220.0, 150.0), false);
+    assert_eq!(plan.error, None, "over a house");
+    let px: Vec<(u16, u16)> = plan.pixels().collect();
+    assert!(px.iter().any(|p| p.0 < 135) && px.iter().any(|p| p.0 > 165), "the wall either side of it");
+    game.place_line(plan, true).unwrap();
+    assert!(house.iter().all(|&i| game.world.cover[i] >= C_BUILDING && !is_wall(game.world.cover[i])), "the house's ground still the house's");
     let first = lay(&mut game, Kind::StoneWall, (60.0, 80.0), None, (200.0, 80.0));
     let second = lay(&mut game, Kind::StoneWall, (206.0, 85.0), None, (300.0, 160.0));
     let s = game.lines[second as usize].as_ref().unwrap();
@@ -10782,7 +10818,7 @@ fn an_arrowsmith_arms_the_villagers() {
 }
 
 /// A wall crosses a river up to WALL_WATER_SPAN wide (the owner,
-/// 2026-11-23), standing in it; wider water and the sea it does not.
+/// 2026-11-23), standing in it; wider water and the sea it leaves out.
 #[test]
 fn a_wall_crosses_a_river_but_not_wider_water() {
     let mut world = World::blank(512);
@@ -10805,8 +10841,15 @@ fn a_wall_crosses_a_river_but_not_wider_water() {
     game.place_line(river, true).unwrap();
     let i = game.world.idx(270, 100);
     assert!(is_wall(game.world.cover[i]), "the wall stands in the river");
-    assert_eq!(game.plan_line(Kind::StoneWall, (120.0, 250.0), None, (280.0, 250.0), false).error, Some("THE WATER IS TOO WIDE"), "not across 100 px of water");
-    assert_eq!(game.plan_line(Kind::StoneWall, (120.0, 390.0), None, (220.0, 390.0), false).error, Some("CANNOT CROSS WATER"), "nor across the sea");
+    // Wider water and the sea: drawn across, it is laid on either bank and
+    // not in the water (the owner, 2026-11-25: refused until then).
+    for (a, b, water) in [((120.0, 250.0), (280.0, 250.0), 150..250), ((120.0, 390.0), (220.0, 390.0), 150..190)] {
+        let plan = game.plan_line(Kind::StoneWall, a, None, b, false);
+        assert_eq!(plan.error, None, "drawn across {water:?}");
+        let px: Vec<(u16, u16)> = plan.pixels().collect();
+        assert!(px.iter().any(|p| (p.0 as usize) < water.start) && px.iter().any(|p| (p.0 as usize) >= water.end), "on both banks");
+        assert!(!px.iter().any(|p| water.contains(&(p.0 as usize))), "nothing in the water across {water:?}");
+    }
 }
 
 #[test]
