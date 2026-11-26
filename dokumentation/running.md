@@ -492,7 +492,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 183. A trading post off the trader's road, no straight drive to its gate, is still its ground: it drives into town and on to the gate, camps in the ring and leaves again (`a_trader_drives_through_town_to_a_post_off_its_road`).
 184. The trader can be sent off: not before it has come; camped, it packs up within the day, well before its time (`the_trader_can_be_sent_off`).
 185. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
-186. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
+186. A hauler upgraded (its wood and stone brought and built in) takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
 187. Mercenaries make camp, a kitchen tent pitched, but it asks for no food and nothing is carried to it.
 188. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
 189. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.
@@ -769,7 +769,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 460. A trading post off the trader's road, no straight drive to its gate, is still its ground: it drives into town and on to the gate, camps in the ring and leaves again (`a_trader_drives_through_town_to_a_post_off_its_road`).
 461. The trader can be sent off: not before it has come; camped, it packs up within the day, well before its time (`the_trader_can_be_sent_off`).
 462. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
-463. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
+463. A hauler upgraded (its wood and stone brought and built in) takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
 464. Mercenaries make camp, a kitchen tent pitched, but it asks for no food and nothing is carried to it.
 465. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
 466. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.

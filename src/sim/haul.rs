@@ -528,6 +528,23 @@ impl Game {
                 }
             }
         }
+        // An upgrade ordered (`Game::upgrade`): all its materials, into its
+        // own count (`Building::up_goods` - a logistics center is a store,
+        // and they are not stock), from the nearest other store.
+        for &u in &self.upgrades {
+            let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()).filter(|b| b.upgrading) else { continue };
+            for (k, &(c, need)) in b.kind().upgrade_cost().iter().enumerate() {
+                let have = b.up_goods[k] as u32 + coming(u, c);
+                if have >= need {
+                    continue;
+                }
+                let holds = |&&(s, sb): &&(u16, &Building)| s != u && free(s, sb, c) > 0;
+                if let Some(&(s, sb)) = stores.iter().filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
+                    let loads = (need - have).div_ceil(load).clamp(1, 3);
+                    hauls.push(Haul { from: s, to: u, cargo: c, loads: loads as u8, urgent: false, amount: (need - have).min(free(s, sb, c)) });
+                }
+            }
+        }
         for (i, shop) in self.buildings.iter().enumerate() {
             let Some(shop) = shop.as_ref().filter(|b| b.built && b.workers > 0 && !b.kind().is_store()) else { continue };
             let Some((from, _, need, ..)) = self.recipe_of(i as u16).filter(|r| r.2 > 0) else { continue };

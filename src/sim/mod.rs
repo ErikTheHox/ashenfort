@@ -405,6 +405,9 @@ pub struct Game {
     pub starred: Vec<u16>,
     /// Houses earning their next roof (`Building::roofing`), for the roofers.
     pub roofs: Vec<u16>,
+    /// Buildings whose upgrade is ordered and not done (`Game::upgrade`).
+    #[serde(default)]
+    pub upgrades: Vec<u16>,
     /// Whether villagers found buildings on their own when they lack something.
     pub autonomy: bool,
     /// No kind is locked (`Game::locked`): for tests of other things.
@@ -869,6 +872,7 @@ impl Game {
             sites: Vec::new(),
             starred: Vec::new(),
             roofs: Vec::new(),
+            upgrades: Vec::new(),
             autonomy: true,
             locks_off: false,
             camping: true,
@@ -2349,10 +2353,39 @@ impl Game {
     }
 
     /// Why this building cannot go here, if it cannot.
-    /// Upgrades a built mine (`Command::Upgrade`): the gold paid, twice the
-    /// places, and - where the ground round it is free - two more sheds
-    /// behind it, its trees cleared.
+    /// Orders a built mine's or logistics center's upgrade (`Command::Upgrade`):
+    /// its materials (`Kind::upgrade_cost`) are brought to it and builders
+    /// work it in (`npc::upgrade_work`); done, `upgraded` (since 2026-11-26,
+    /// the owner; for gold, at once, before).
     pub fn upgrade(&mut self, i: u16) -> Result<(), &'static str> {
+        let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
+        if !b.kind().upgradable() {
+            return Err("ONLY A MINE OR A HAULER CAN BE UPGRADED");
+        }
+        if !b.built {
+            return Err("BUILD IT FIRST");
+        }
+        if b.upgraded || b.upgrading {
+            return Err("UPGRADED ALREADY");
+        }
+        let b = self.buildings[i as usize].as_mut().unwrap();
+        (b.upgrading, b.up_work) = (true, 0);
+        self.upgrades.push(i);
+        Ok(())
+    }
+
+    /// An upgrade worked in (`npc::upgrade_work`): its materials used, and
+    /// the building upgraded - twice the places, and for a mine, where the
+    /// ground round it is free, two more sheds behind it, its trees cleared.
+    pub fn upgraded(&mut self, i: u16) -> Result<(), &'static str> {
+        self.upgrades.retain(|&u| u != i);
+        if let Some(Some(b)) = self.buildings.get_mut(i as usize) {
+            (b.upgrading, b.up_work, b.up_goods) = (false, 0, [0; 2]);
+        }
+        self.apply_upgrade(i)
+    }
+
+    fn apply_upgrade(&mut self, i: u16) -> Result<(), &'static str> {
         let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
         if !b.kind().upgradable() {
             return Err("ONLY A MINE OR A HAULER CAN BE UPGRADED");
@@ -2363,11 +2396,6 @@ impl Game {
         if b.upgraded {
             return Err("UPGRADED ALREADY");
         }
-        let cost = b.kind().upgrade_gold();
-        if self.coin < cost {
-            return Err("NOT ENOUGH GOLD");
-        }
-        self.coin -= cost;
         // A logistics center: its haulers' places doubled, nothing built.
         if b.kind() == Kind::Logistics {
             self.buildings[i as usize].as_mut().unwrap().upgraded = true;
@@ -2470,6 +2498,9 @@ impl Game {
             idle_from: u64::MAX,
             serial: self.next_serial,
             upgraded: false,
+            upgrading: false,
+            up_work: 0,
+            up_goods: [0; 2],
             joining: None,
             style,
             built: false,

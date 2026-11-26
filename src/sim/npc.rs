@@ -1995,6 +1995,21 @@ impl Game {
         // At a store - the hall or a warehouse, whichever was nearest: hand in
         // what was gathered, and eat.
         let at_store = n.state != State::Home && self.keeps_stock(n.at);
+        // A load for a building's upgrade, set down for its builders (in
+        // its own count, store or not: `Building::up_goods`); any over goes
+        // back.
+        if n.drop == n.at
+            && n.carry > 0
+            && let Some(Some(b)) = self.buildings.get_mut(n.at as usize)
+            && b.upgrading
+            && let Some(k) = b.kind().upgrade_cost().iter().position(|&(c, _)| c == n.cargo)
+        {
+            let put = (n.carry as u32).min(b.kind().upgrade_cost()[k].1.saturating_sub(b.up_goods[k] as u32));
+            b.up_goods[k] += put as u16;
+            n.carry -= put as u8;
+            n.drop = NONE;
+            self.tally(n.cargo, 0, put);
+        }
         // Of an evening at the tavern, a mug of ale while there is any.
         if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at).is_some_and(Kind::is_inn) {
             // (From the tavern's own barrels.)
@@ -2417,6 +2432,8 @@ impl Game {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
                     // (A roof to put on is building too.)
                     let roofing = self.buildings[errand as usize].as_ref().is_some_and(|b| b.roofing && b.kind().is_home());
+                    // (So is an upgrade to work in.)
+                    let roofing = roofing || n.errand == super::explain::Errand::Upgrade;
                     n.reason = super::explain::Reason::Errand;
                     Want::Hub(errand, if built && !roofing { State::ToFetch } else { State::ToBuild })
                 } else if dedicated {
@@ -2758,6 +2775,15 @@ impl Game {
             let d = if b.builders == 0 { d / 16.0 } else { d };
             if b.builders < b.kind().max_builders() && d < best_d && (b.trees || b.stones || self.can_build(s)) && self.safe_to_build(s) {
                 (best, best_d, why) = (s, d, super::explain::Errand::Build);
+            }
+        }
+        // A building's upgrade ordered, its materials all there: up to
+        // UPGRADE_BUILDERS at it (since 2026-11-26).
+        for &u in self.upgrades.iter().filter(|_| haul.is_none() && !dedicated) {
+            let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()) else { continue };
+            let there = b.kind().upgrade_cost().iter().zip(b.up_goods).all(|(&(_, k), have)| have as u32 >= k);
+            if b.upgrading && b.builders < UPGRADE_BUILDERS && there && dist2(b) < best_d {
+                (best, best_d, why) = (u, dist2(b), super::explain::Errand::Upgrade);
             }
         }
         // A house earning its new roof, the wood for it there: a roofer, one
@@ -3983,6 +4009,32 @@ impl Game {
         }
     }
 
+    /// One tick of a builder working in a building's upgrade (as a roofer
+    /// works a roof): UPGRADE_WORK ticks of work in all, by however many are
+    /// at it; done, the building is upgraded (`Game::upgraded`).
+    fn upgrade_work(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
+        if my_turn && (phase != Phase::Day || self.has_work(n.job)) {
+            return self.decide(n, phase, day);
+        }
+        if my_turn && self.rng.below(6) == 0 {
+            self.pick_site_spot(n);
+        }
+        self.drift(n, 0.6);
+        let site = n.site;
+        let Some(Some(b)) = self.buildings.get_mut(site as usize) else { return };
+        if !b.upgrading {
+            self.leave_errand(n);
+            (n.state, n.timer) = (State::Wait, 0);
+            return;
+        }
+        b.up_work += 1;
+        if b.up_work >= UPGRADE_WORK {
+            let _ = self.upgraded(site);
+            self.leave_errand(n);
+            (n.state, n.timer) = (State::Wait, 0);
+        }
+    }
+
     /// One tick of tending horses, until one more is raised - once the pen
     /// is cleared.
     fn breed(&mut self, n: &mut Npc, phase: Phase, day: u32) {
@@ -4885,6 +4937,10 @@ impl Game {
         // A house's new roof, rather than a site.
         if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.roofing) {
             return self.roof(n, phase, day, my_turn);
+        }
+        // Or a building's upgrade.
+        if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.upgrading) {
+            return self.upgrade_work(n, phase, day, my_turn);
         }
         // Clearance first: a tree still standing on the site is felled
         // before anything goes up (`clear_site`, the logs left on the site);

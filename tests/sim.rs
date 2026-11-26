@@ -685,11 +685,10 @@ fn an_upgraded_mine_takes_twice_the_miners() {
     }
     let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
     let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
-    game.coin = MINE_UPGRADE_GOLD - 1;
-    assert!(game.apply(Command::Upgrade(mine)).is_err(), "not without the gold");
-    game.coin = MINE_UPGRADE_GOLD + 50;
     game.apply(Command::Upgrade(mine)).unwrap();
-    assert_eq!(game.coin, 50, "the gold is paid");
+    assert!(!game.buildings[mine as usize].as_ref().unwrap().upgraded, "ordered, not done: its materials to be brought and built in");
+    assert!(game.apply(Command::Upgrade(mine)).is_err(), "only once");
+    game.upgraded(mine).unwrap();
     assert!(game.apply(Command::Upgrade(mine)).is_err(), "only once");
     let b = game.buildings[mine as usize].as_ref().unwrap();
     assert_eq!(b.jobs(), 2 * Kind::Mine.jobs());
@@ -4990,9 +4989,19 @@ fn a_hauler_upgraded_takes_twice_the_haulers() {
     let crew = |game: &Game| game.npcs.iter().filter(|n| n.job == center).count();
     run(&mut game, DAY_TICKS / 2);
     assert_eq!(crew(&game), LOGISTICS_STAFF as usize, "its own haulers");
-    game.coin = LOGISTICS_UPGRADE_GOLD + 5;
+    // Ordered: its wood and stone carried to it from the hall and worked
+    // in by the builders, the center at work meanwhile (the owner,
+    // 2026-11-26: no gold - "materials, built like a site").
+    game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Stone, 200);
     game.apply(Command::Upgrade(center)).unwrap();
-    assert_eq!(game.coin, 5, "paid for in gold");
+    let mut days = 0;
+    while !game.buildings[center as usize].as_ref().unwrap().upgraded {
+        assert!(days < 6, "upgraded within six days: {:?}", game.buildings[center as usize].as_ref().map(|b| (b.up_goods, b.up_work, b.builders)));
+        run(&mut game, DAY_TICKS);
+        days += 1;
+    }
+    assert!(game.stock(Cargo::Wood) <= 160 && game.stock(Cargo::Stone) <= 180, "its materials used: {} wood, {} stone", game.stock(Cargo::Wood), game.stock(Cargo::Stone));
     run(&mut game, DAY_TICKS / 2);
     assert_eq!(crew(&game), 2 * LOGISTICS_STAFF as usize, "upgraded: twice the haulers");
     game.apply(Command::Staff(center, Some(3))).unwrap();
