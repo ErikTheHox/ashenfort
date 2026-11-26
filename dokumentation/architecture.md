@@ -1883,8 +1883,8 @@ The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Di
 `Rally`. `Hire(garrison, size, arm)` names the arm: one `Kind::Garrison` raises both swordsmen
 and bowmen since 2026-11-26 (the owner's; a bowmen's and a swordsmen's garrison before), each
 company of the arm it was hired as (`Company::arm`), and `enlist` recruits for the first company
-short of soldiers by that company's arm; a crew post's company (a tower's, a ballista's) is of
-bowmen, whatever arm is asked (`war::arm_of`, a garrison's arm by its kind, is gone). `Rally` is a garrison's rally point ( `Building::rally`; `Game::rally_of` falls back to the spawn
+short of soldiers by that company's arm; any other's company is of its own arm, whatever is
+asked (`war::arm_of`: a tower's and a ballista's crew bowmen, a militia hall's militia). `Rally` is a garrison's rally point (`Building::rally`; `Game::rally_of` falls back to the spawn
 point and then to a point out before the door). An order to a company at home calls it out to
 its rally point (`call_out_to`, facing away from the garrison). `Disband` sets its soldiers'
 company to `NO_COMPANY`: those out walk home, and at the garrison (once in from drill) each is
