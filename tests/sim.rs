@@ -2140,10 +2140,13 @@ fn buildings_are_locked_until_what_they_need_stands() {
     let stable = pose(Kind::Stable, 120.0, 380.0, 0.0, -1.0);
     assert_eq!(game.place(stable), Err("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
     assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
-    // A marked hay cutter's site unlocks it.
-    game.place(pose(Kind::HayCutter, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    // A hay cutter only marked out does not unlock it; built, it does (the
+    // owner, 2026-11-26: before, its site did).
+    let cutter = game.place(pose(Kind::HayCutter, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"), "its site is not enough");
+    game.finish(cutter);
     assert_eq!(game.locked(Kind::Stable), None);
-    assert!(game.place(stable).is_ok(), "unlocked by the hay cutter's site");
+    assert!(game.place(stable).is_ok(), "unlocked by the hay cutter built");
     // Two needs: the first missing one is named.
     assert_eq!(game.locked(Kind::Smelter), Some("BUILD AN IRON MINE BEFORE A SMELTER"));
     // The stores of arms wait for their makers; the pig farm for a farm.

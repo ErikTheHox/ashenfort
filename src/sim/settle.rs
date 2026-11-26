@@ -131,7 +131,7 @@ impl Game {
         let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { house_sites } else { 1 };
         // (Nor one still locked, `Game::locked`: what it needs stands nowhere.)
         let locks_off = self.locks_off;
-        let unlocked = |kind: Kind| locks_off || kind.requires().iter().all(|any| any.iter().any(|k| count[*k as usize] > 0));
+        let unlocked = |kind: Kind| locks_off || kind.requires().iter().all(|any| any.iter().any(|k| count[*k as usize] > if kind.built_first().contains(k) { pending[*k as usize] } else { 0 }));
         let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind) && unlocked(kind);
 
         // Burnt down: marked out again as it stood, first of all, once the

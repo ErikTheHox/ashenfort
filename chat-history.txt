@@ -3776,6 +3776,14 @@ Make horse archers 40% slower in trees
 2026-11-26
 dont state that the eny is comming now, if they are not on the scren, dont make now unless now is currently in the map
 
+2026-11-26
+Make arrow towers, only take in arrows, never ever empty, once in only way to remove is shooting.
+
+2026-11-26
+We are droppign the war stable. only keeping the garrison building, also drop the building "chamber of war".
+
+Answers: riders - "Drop mounted soldiers (Recommended)"; garrisons - "Merge into one garrison".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4507,4 +4515,5 @@ Set default town plan to "growth"
 2026-11-26 16:56 UTC  PR #558: A steppe round the start (no forest within 200 px), 600 more starting wood on a generated map, builders first
 2026-11-26 16:52 UTC  PR #555: newcomers stream in every day, winter the same, groups spread through the day
 2026-11-26 17:09 UTC  PR #559: Forage food shows as a mushroom
+2026-11-26 17:20 UTC  PR #561: Menu pictures by name (the bridge a bridge again); houses show grown-ups only; a horse farm after a built hay cutter; a site nobody builds counts four times as near
 2026-11-26 17:13 UTC  PR #560: the dead off their way go back onto it (raids stuck in valleys); red ring on the formation
