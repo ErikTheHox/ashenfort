@@ -4551,3 +4551,4 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
 2026-11-26 17:56 UTC  PR #568: The war stable and its riders (raiders, cavalry, horse archers, horse pens) dropped - phase 2
 2026-11-26 18:12 UTC  PR #569: Militia: a militia hall, wooden spears and shields from the weaponsmith
 2026-11-26 18:33 UTC  PR #573: One garrison - the bowmen's and the swordsmen's merged, HIRE SWORDSMEN and HIRE BOWMEN - phase 3
+2026-11-26 19:08 UTC  PR #574: The garrison's panel shows each troop as a smith's recipe - kit > troop, a HIRE each
