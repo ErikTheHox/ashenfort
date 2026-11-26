@@ -8186,7 +8186,7 @@ fn companies_are_hired_and_ordered_from_their_panels() {
     click(&mut session, hire);
     assert_eq!(session.game.companies.len(), 1, "hired");
     let first = session.game.companies[0].id;
-    assert_eq!((session.game.companies[0].size, session.picked), (10, Some(first)), "of ten, and picked out");
+    assert_eq!((session.game.companies[0].size, session.picked.clone()), (10, vec![first]), "of ten, and picked out");
     // A second company of five, then the first picked again by a click on a soldier.
     click(&mut session, less);
     click(&mut session, hire);
@@ -8199,7 +8199,7 @@ fn companies_are_hired_and_ordered_from_their_panels() {
     let s = soldier_of(&session, first);
     let at = on_map(&session, s.0, s.1);
     click(&mut session, at);
-    assert_eq!(session.picked, Some(first), "a click on a soldier picks out the company");
+    assert_eq!(session.picked, vec![first], "a click on a soldier picks out the company");
     // Hold.
     let hold = button(&session, "HOLD");
     click(&mut session, hold);
@@ -8233,6 +8233,97 @@ fn companies_are_hired_and_ordered_from_their_panels() {
     assert_eq!(session.game.companies.len(), 1, "joined into one");
     let c = session.game.company(first).unwrap();
     assert_eq!((c.members.len(), c.size), (15, 15), "of both");
+}
+
+/// Companies picked by a box drawn round them with the left button, Shift
+/// adding and Ctrl dropping one by a click (the owner, 2026-11-26); a right
+/// click moves them as they stand, a right drag draws them out along one
+/// line, shared out by their sizes, each on the stretch nearest it - and
+/// each soldier stands where the line drawn out showed it would.
+#[test]
+fn companies_are_boxed_moved_and_drawn_out_together() {
+    use final_defense::render::Frame;
+    use final_defense::sim::war::Duty;
+    use final_defense::ui::{Input, Session};
+    let mut session = Session::new(64, 64);
+    session.game = bare_game(64);
+    let game = &mut session.game;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(40);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(g, c, 40);
+    }
+    game.apply(Command::Hire(g, 10)).unwrap();
+    game.apply(Command::Hire(g, 5)).unwrap();
+    let (left, right) = (game.companies[0].id, game.companies[1].id);
+    game.apply(Command::Move(left, (230.0, 300.0))).unwrap();
+    game.apply(Command::Move(right, (290.0, 300.0))).unwrap();
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+    }
+    (session.cam.x, session.cam.y, session.cam.zoom) = (260.0, 310.0, 1);
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    let on_map = |s: &Session, x: f32, y: f32| s.cam.to_frame(w, h, x, y);
+    let mut frame = |s: &mut Session, input: Input| s.frame(&input, 0.0, &mut world, &mut ui);
+    let soldier_of = |s: &Session, c: u32| s.game.soldiers.iter().find(|x| x.company == c && x.duty == Duty::Line && x.visible()).map(|x| (x.x, x.y)).unwrap();
+    // A box round both.
+    let (a, b) = (on_map(&session, 200.0, 270.0), on_map(&session, 320.0, 330.0));
+    frame(&mut session, Input { mx: a.0, my: a.1, left_pressed: true, left_down: true, ..Default::default() });
+    frame(&mut session, Input { mx: b.0, my: b.1, left_down: true, ..Default::default() });
+    frame(&mut session, Input { mx: b.0, my: b.1, ..Default::default() });
+    session.picked.sort();
+    assert_eq!(session.picked, vec![left, right], "both boxed in");
+    // Ctrl drops one, Shift adds it back.
+    let at = soldier_of(&session, right);
+    let at = on_map(&session, at.0, at.1);
+    frame(&mut session, Input { mx: at.0, my: at.1, left_pressed: true, left_down: true, ctrl: true, ..Default::default() });
+    frame(&mut session, Input { mx: at.0, my: at.1, ctrl: true, ..Default::default() });
+    assert_eq!(session.picked, vec![left], "Ctrl dropped it");
+    frame(&mut session, Input { mx: at.0, my: at.1, left_pressed: true, left_down: true, shift: true, ..Default::default() });
+    frame(&mut session, Input { mx: at.0, my: at.1, shift: true, ..Default::default() });
+    assert_eq!(session.picked, vec![left, right], "Shift added it back");
+    // A right click: both go, each as far from the other as it was.
+    let posts = |s: &Session| (s.game.company(left).unwrap().post, s.game.company(right).unwrap().post);
+    let to = on_map(&session, 260.0, 340.0);
+    frame(&mut session, Input { mx: to.0, my: to.1, right_down: true, ..Default::default() });
+    frame(&mut session, Input { mx: to.0, my: to.1, ..Default::default() });
+    let (l, r) = posts(&session);
+    assert!((r.0 - l.0 - 60.0).abs() < 4.0 && (r.1 - l.1).abs() < 4.0, "kept apart as they stood: {l:?} {r:?}");
+    assert!(((l.0 + r.0) / 2.0 - 260.0).abs() < 4.0 && ((l.1 + r.1) / 2.0 - 340.0).abs() < 4.0, "round the click: {l:?} {r:?}");
+    for _ in 0..600 {
+        session.game.tick();
+    }
+    // A right drag from left to right: one line, the bigger company the
+    // longer stretch, each on its own side, facing up.
+    // (Clear of the camps they pitched where they stood before.)
+    let (from, to) = ((200.0, 370.0), (300.0, 370.0));
+    let shown = session.line_out(from, to);
+    assert_eq!(shown.len(), 2);
+    assert_eq!((shown[0].0, shown[1].0), (left, right), "each on the stretch nearest it");
+    assert_eq!(shown[0].3 as usize + shown[1].3 as usize, 21, "a place every 5 px");
+    assert!(shown[0].3 > shown[1].3, "ten across more than five: {} {}", shown[0].3, shown[1].3);
+    // (The view over the line, clear of the order menu at the bottom left.)
+    (session.cam.x, session.cam.y) = (230.0, 350.0);
+    let (a, b) = (on_map(&session, from.0, from.1), on_map(&session, to.0, to.1));
+    frame(&mut session, Input { mx: a.0, my: a.1, right_down: true, ..Default::default() });
+    frame(&mut session, Input { mx: b.0, my: b.1, right_down: true, ..Default::default() });
+    frame(&mut session, Input { mx: b.0, my: b.1, ..Default::default() });
+    for _ in 0..1_500 {
+        session.game.tick();
+    }
+    for (id, middle, _, rank, spots) in shown {
+        let k = session.game.companies.iter().position(|c| c.id == id).unwrap();
+        let c = &session.game.companies[k];
+        assert!((c.post.0 - middle.0).hypot(c.post.1 - middle.1) < 1.5 && c.rank == rank && c.stand == Some((0.0, -1.0)), "drawn out: {:?} {} {:?}", c.post, c.rank, c.stand);
+        for (place, spot) in spots.into_iter().enumerate() {
+            let p = session.game.place_in(k, place);
+            // (A company halts a pixel or so short of its post.)
+            assert!((p.0 - spot.0).hypot(p.1 - spot.1) < 2.0, "soldier {place} of {id} where it was shown: {p:?} against {spot:?}");
+        }
+    }
 }
 
 /// The chamber of war's list of companies: a click on a company's name finds
@@ -8280,7 +8371,7 @@ fn the_chamber_of_war_finds_rehires_and_disbands() {
     let name = button(&session, "1ST SWORDSMEN");
     click(&mut session, name);
     let anchor = session.game.companies[0].anchor;
-    assert_eq!(session.picked, Some(id), "found and picked out");
+    assert_eq!(session.picked, vec![id], "found and picked out");
     assert!((session.cam.x - anchor.0).hypot(session.cam.y - anchor.1) < 1.0, "the view taken to it");
     // (No REHIRE since 2026-11-24: short, it takes recruits by itself.)
     assert!(session.war_button(w as i32, h as i32, "REHIRE").is_none(), "no REHIRE");

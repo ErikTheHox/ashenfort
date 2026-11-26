@@ -4336,3 +4336,5 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-26 08:57 UTC  PR #513: A company keeps together - 10% slower while anyone is over 16 px from their place, the laggard 20% faster
 2026-11-26 09:07 UTC  PR #514: The war map on from the start, its button (crossed swords) under the settings' gear
 2026-11-26 09:15 UTC  PR #515: Audit: WALLS=day walls the town with towers and tells how the dead get in
+2026-11-26 09:41 UTC  PR #516: box-select companies, group move, one battle line with each soldier's spot shown
+2026-11-26 10:02 UTC  PR #517: stone map plan (docs)

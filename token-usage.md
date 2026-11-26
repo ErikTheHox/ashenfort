@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 21,997 |
-| Input, uncached | 46,184 |
-| Input, written to cache | 79,185,268 |
-| Input, read from cache | 8,782,998,604 |
-| **Input, all** | **8,862,230,056** |
-| **Output** (including thinking) | **18,580,195** |
-| of which thinking | 6,993,013 |
-| **Input + output** | **8,880,810,251** |
+| Model requests | 22,069 |
+| Input, uncached | 46,334 |
+| Input, written to cache | 79,567,242 |
+| Input, read from cache | 8,807,720,107 |
+| **Input, all** | **8,887,333,683** |
+| **Output** (including thinking) | **18,639,976** |
+| of which thinking | 7,010,537 |
+| **Input + output** | **8,905,973,659** |
 
 ## By day
 
@@ -33,14 +33,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | 2026-11-22 | 1,367 | 277,989,392 | 1,063,027 |
 | 2026-11-23 | 2,177 | 587,259,262 | 1,664,775 |
 | 2026-11-24 | 2,526 | 1,121,300,809 | 1,962,231 |
-| 2026-11-25 | 1,124 | 474,216,180 | 762,504 |
-| 2026-11-26 | 135 | 80,058,471 | 92,079 |
+| 2026-11-25 | 1,128 | 475,364,524 | 763,710 |
+| 2026-11-26 | 203 | 104,013,754 | 150,654 |
 
 ## By agent
 
 | Agent | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| main | 21,997 | 8,862,230,056 | 18,580,195 |
+| main | 22,069 | 8,887,333,683 | 18,639,976 |
 
 ## By model
 
@@ -48,7 +48,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 |---|---:|---:|---:|
 | claude-fable-5-2 | 3,093 | 1,191,227,364 | 3,563,202 |
 | claude-haiku-5-5 | 14 | 485,508 | 28,972 |
-| claude-opus-5-5 | 18,890 | 7,670,517,184 | 14,988,021 |
+| claude-opus-5-5 | 18,962 | 7,695,620,811 | 15,047,802 |
 
 ## By transcript
 
@@ -77,7 +77,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/b1c600d5-5f62-4608-b15f-3a3d686120ed/subagents/agent-ac3499402ce48ac95.jsonl` | 175 | 60,268,221 | 251,132 |
 | `-home-claude-dev/b1c600d5-5f62-4608-b15f-3a3d686120ed/subagents/agent-ad20866ea6b13e1c3.jsonl` | 62 | 11,948,195 | 71,224 |
 | `-home-claude-dev/cceac610-e9ce-4e65-a339-e5d21403468c.jsonl` | 2,493 | 928,319,438 | 1,606,368 |
-| `-home-claude-dev/dcdce3b5-00db-4fa4-89c7-1243df689918.jsonl` | 930 | 333,245,374 | 690,903 |
+| `-home-claude-dev/dcdce3b5-00db-4fa4-89c7-1243df689918.jsonl` | 1,002 | 358,349,001 | 750,684 |
 | `-home-claude-dev/ef6dcfe5-7415-4eb3-9f60-d0683d569d1b.jsonl` | 985 | 434,497,446 | 723,207 |
 | `-home-claude-dev/f561b452-1085-4f96-9bce-006d08305ddf.jsonl` | 641 | 132,054,836 | 331,959 |
 | `-home-claude-dev/f656bfb4-31c7-4f38-b3dd-6d1728ba586e.jsonl` | 1,035 | 243,779,318 | 809,317 |
