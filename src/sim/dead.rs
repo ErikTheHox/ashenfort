@@ -238,27 +238,34 @@ impl Game {
         // (The kinds that come raid by raid - armoured, hounds, crows, the
         // bloated - by the raids at the old pace, `kinds_wave`.)
         let kw = self.kinds_wave(self.raids_sent);
+        // The others first counted: a wave is never smaller than the last
+        // (the owner, 2026-11-26) - what is short of it comes as skeletons.
+        let (giants, hounds, necros) = (self.giants_in(self.raids_sent), self.hounds_in(kw), self.necros_in(self.raids_sent));
+        let crows = if self.years_in(self.clock.day()) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
+        let bloated = self.bloated_in(kw);
+        let others = giants + hounds + crows + bloated + necros;
+        let size = size.max(self.last_wave.saturating_sub(others));
+        self.last_wave = size + others;
         let iron = self.armoured_in(kw, size);
         for k in 0..size {
             raise(self, k, 6.0, if k < iron { DeadKind::Armoured } else { DeadKind::Skeleton });
         }
         // The giants walk at the back; the hounds run on ahead.
-        for k in 0..self.giants_in(self.raids_sent) {
+        for k in 0..giants {
             raise(self, k, 14.0, DeadKind::Giant);
         }
-        for k in 0..self.hounds_in(kw) {
+        for k in 0..hounds {
             raise(self, k, 10.0, DeadKind::Hound);
         }
         // (Nothing flies before Y2's summer: CROWS_YEAR.)
-        let crows = if self.years_in(self.clock.day()) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
         for k in 0..crows {
             raise(self, k, 8.0, DeadKind::Crow);
         }
-        for k in 0..self.bloated_in(kw) {
+        for k in 0..bloated {
             raise(self, k, 12.0, DeadKind::Bloated);
         }
         // The necromancers at the very back.
-        for k in 0..self.necros_in(self.raids_sent) {
+        for k in 0..necros {
             raise(self, k, 20.0, DeadKind::Necromancer);
         }
         // All but the hounds and crows come on arrayed (`Muster`).

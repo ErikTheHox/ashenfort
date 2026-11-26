@@ -668,6 +668,13 @@ about with wood short.) Clicking one standing about says why there is nothing fo
 The town hall comes with its settlers: 35 grown-ups and 6 children (30% fewer since
 2026-11-26, the owner: "the game needs to slow down"; 50 and 8 till then).
 
+Every building but a house and a wall section costs 30% more wood, stone and bricks than its
+line in the table below (`COST_RAISE`, rounded up; the owner, 2026-11-26: "increase the material
+cost of buildings by 20-40%, houses should be 0% change"). A clay pit stands anywhere (by water
+only till 2026-11-26); the villagers look for a shore out to 1,280 px first, else dig by the
+town; and they open an iron mine once there is coal of either kind, a coal mine or a charcoal
+burner (a coal mine only, before).
+
 A tree on a site is felled as a forester fells one (since 2026-11-26, the owner: "any one
 working on a site will fell the tree the same way as a forester, and then chop up the wood"):
 it comes down and lies where it fell, and is cut up there before its wood is the site's. (Till

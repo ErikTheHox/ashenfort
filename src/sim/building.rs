@@ -1049,6 +1049,17 @@ impl Kind {
     /// settlers bring, so it cannot be stopped by an empty woodpile. A forester
     /// waits for its wood like the rest; idle hands fell trees meanwhile.
     pub fn wood_cost(self) -> u32 {
+        self.raised(self.base_wood())
+    }
+
+    /// A cost raised by COST_RAISE, rounded up - but a house's and a wall
+    /// section's as they were (the owner, 2026-11-26: "increase the
+    /// material cost of buildings by 20-40%, houses should be 0% change").
+    fn raised(self, cost: u32) -> u32 {
+        if self.is_home() || self == Kind::StoneWall { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
+    }
+
+    fn base_wood(self) -> u32 {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile => 0,
@@ -1072,11 +1083,11 @@ impl Kind {
 
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
-        match self {
+        self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
             Kind::Smelter | Kind::TileKiln => 15,
             _ => 0,
-        }
+        })
     }
 
     /// Bricks it takes to build one, besides the wood and stone: the
@@ -1084,10 +1095,10 @@ impl Kind {
     /// weaponsmith too till 2026-11-26, when it was opened from the start
     /// for the militia's wooden arms).
     pub fn brick_cost(self) -> u32 {
-        match self {
+        self.raised(match self {
             Kind::Smithy | Kind::Smelter => SMITH_BRICKS,
             _ => 0,
-        }
+        })
     }
 
     /// What it takes to build one, good by good: wood, stone, bricks.

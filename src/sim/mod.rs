@@ -336,6 +336,10 @@ pub struct Game {
     pub skeletons: Vec<dead::Skeleton>,
     pub raid_from: Option<(f32, f32)>,
     pub raids_sent: u32,
+    /// How many the last raid brought, all kinds: the next brings no fewer
+    /// (the owner, 2026-11-26).
+    #[serde(default)]
+    pub last_wave: u32,
     /// The raids on the map that came arrayed (`dead::Muster`): gathering
     /// before the town, or storming it.
     pub musters: Vec<dead::Muster>,
@@ -827,6 +831,7 @@ impl Game {
             over: None,
             peak: 0,
             raids_sent: 0,
+            last_wave: 0,
             lines: Vec::new(),
             war_camps: Vec::new(),
             tent_cities: Vec::new(),

@@ -382,7 +382,14 @@ other castle-building games; the rules are our own.
   through forest. Their steps wear the ground twice as hard as a villager's: the way the raids
   come by widens, turns to dirt and, worn far enough, loses its trees; it fades as any path.
 - The first raid comes in mid-autumn of the first year, then **one every 6 days in the first
-  year and one every 4 from the second** (since 2026-11-26, the owner: "make the first enemy
+  year, one every 4 in the first half of the second, and every other day from the middle of
+  the second** (`RAID_DAYS_MID2`, the owner, 2026-11-26: "from mid year 2 I want a wave every
+  other day"). **A wave is never smaller than the last**, all kinds counted: what is short comes
+  as skeletons (`Game::last_wave`, the owner, 2026-11-26). **From Y3, a hundred at its first
+  raid and ten times as many a year on** - about a third more each raid, a thousand by the end
+  of Y3, outgrowing any town (`WAR_FIRST`, `WAR_A_YEAR`, the owner, 2026-11-26: "from year 3
+  first wave I want 100, then scale even faster, I want it to overshadow the human population
+  in growth"). Before these, the first year's pace: (since 2026-11-26, the owner: "make the first enemy
   appear as now, but make the rest of the game slow"; `RAID_DAYS`, `RAID_DAYS_LATER`,
   `RAID_DAYS_YEAR2`. From 2026-11-25 the second came 3 days after the first, then one every 2
   days, and from the second year one every day.) A raid rises at dawn, one a day at the most: a game

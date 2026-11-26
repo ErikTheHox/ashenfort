@@ -3942,6 +3942,12 @@ but from year 3 first wave i want 100, then scale even faster, i want it to over
 
 from mid year 2 i want a wave every other day
 
+enemy wave should never decrease in side
+
+enemy wave should never decrease in size
+
+increase the material cost of buildings by 20-40%, houses should be 0% change
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.

@@ -249,6 +249,9 @@ pub const ROAD_PACE: f32 = 1.7;
 /// (30% fewer since 2026-11-26, the owner: "the game needs to slow down";
 /// 50 and 8 till then.)
 pub const START_SETTLERS: u32 = 35;
+/// Every building but a house and a wall section costs this much more wood,
+/// stone and bricks than its table says (the owner, 2026-11-26: "20-40%").
+pub const COST_RAISE: f32 = 1.3;
 pub const START_CHILDREN: u32 = 6;
 /// (As much as the town hall holds: about 17 days for all of them.)
 pub const START_FOOD: u32 = 1000;
