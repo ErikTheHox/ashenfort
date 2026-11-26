@@ -719,21 +719,73 @@ fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     art::goods_icon(frame, cargo, x, y);
 }
 
-// (One picture for each entry and the town hall's, or the build fails.)
-const _: () = {
-    let (mut n, mut i) = (0, 0);
-    while i < MENU.len() {
-        n += MENU[i].1.len();
-        i += 1;
-    }
-    assert!(n + 1 == art::BUILDING_PICTURES, "one picture in assets/ui/buildings for each build menu entry");
-};
-
-/// A build menu entry's picture: its place in the menu (`MENU`, read
-/// through, then `HALL_BUTTON`), as the pictures are kept
-/// (`art::building_icon`).
+/// A build menu entry's picture: its place among `art::BUILDING_NAMES`, by
+/// the name `picture_name` gives it (the owner, 2026-11-26: by their place
+/// in the menu, a reordered menu showed the bridge a graveyard).
 fn menu_picture(tool: Tool) -> usize {
-    MENU.iter().flat_map(|(_, items)| items.iter()).chain([&HALL_BUTTON]).position(|&t| t == tool).unwrap_or(0)
+    art::BUILDING_NAMES.iter().position(|&n| n == picture_name(tool)).unwrap_or(0)
+}
+
+/// The name of a build menu entry's picture (`assets/ui/buildings/NAME.png`).
+fn picture_name(tool: Tool) -> &'static str {
+    let Tool::Build(kind) = tool else { return if tool == Tool::Bulldoze { "clear" } else { "" } };
+    match kind {
+        Kind::House => "house",
+        Kind::TownHouse => "town_house",
+        Kind::FirePit => "fire_pit",
+        Kind::Tavern => "tavern",
+        Kind::Alehouse => "alehouse",
+        Kind::Market => "market",
+        Kind::Farm => "farm",
+        Kind::Forager => "forager",
+        Kind::Hunter => "hunter",
+        Kind::HayCutter => "hay_cutter",
+        Kind::SheepFarm => "sheep_farm",
+        Kind::PigFarm => "pig_farm",
+        Kind::Dock => "fishery",
+        Kind::Mill => "mill",
+        Kind::Bakery => "bakery",
+        Kind::Brewery => "brewery",
+        Kind::Woodcutter => "woodcutter",
+        Kind::ClayPit => "clay_pit",
+        Kind::Mine => "quarry",
+        Kind::CoalMine => "coal_mine",
+        Kind::IronMine => "iron_mine",
+        Kind::Smithy => "smithy",
+        Kind::Carpenter => "carpenter",
+        Kind::Smelter => "smelter",
+        Kind::CharcoalBurner => "charcoal",
+        Kind::Tannery => "tannery",
+        Kind::Weaver => "weaver",
+        Kind::TileKiln => "tile_kiln",
+        Kind::Potter => "potter",
+        Kind::Stable => "horse_farm",
+        Kind::Logistics => "logistics",
+        Kind::Warehouse => "barn",
+        Kind::TradingPost => "trading_post",
+        Kind::StorageYard => "yard",
+        Kind::Armory => "armory",
+        Kind::ArrowSupply => "arrow_supply",
+        Kind::Bridge => "bridge",
+        Kind::Graveyard => "graveyard",
+        Kind::MassGrave => "mass_grave",
+        Kind::FireBrigade => "fire_brigade",
+        Kind::TownPlanner => "town_planner",
+        Kind::Weaponsmith => "weaponsmith",
+        Kind::Arrowsmith => "arrowsmith",
+        Kind::Leatherworker => "leatherworker",
+        Kind::WarStable => "war_stable",
+        Kind::Archery => "bowmen",
+        Kind::Swordsmen => "swordsmen",
+        Kind::StoneWall => "stone_wall",
+        Kind::Moat => "moat",
+        Kind::Gate => "gatehouse",
+        Kind::Tower => "tower",
+        Kind::Ballista => "ballista",
+        Kind::ChamberOfWar => "chamber_of_war",
+        Kind::TownHall => "town_hall",
+        _ => "",
+    }
 }
 
 /// Pause and the speeds, at the right of the top bar: each button's width.
@@ -5596,6 +5648,22 @@ mod tests {
             seen.push((s.cam.x.round(), s.cam.y.round()));
         }
         assert_eq!(seen, vec![(805.0, 201.0), (200.0, 805.0), (850.0, 850.0), (805.0, 201.0)], "the five, the three, the one, the five again");
+    }
+
+    /// Every build menu entry and the town hall's button has its own picture,
+    /// found by its name (the owner, 2026-11-26: by place, the bridge showed
+    /// a graveyard and the town planner a fire brigade).
+    #[test]
+    fn every_menu_entry_has_its_own_picture() {
+        let tools: Vec<Tool> = MENU.iter().flat_map(|(_, items)| items.iter().copied()).chain([HALL_BUTTON]).collect();
+        let mut seen = std::collections::HashSet::new();
+        for &tool in &tools {
+            let name = picture_name(tool);
+            assert!(art::BUILDING_NAMES.contains(&name), "a picture for {}: {name:?}", tool_name(tool));
+            assert!(seen.insert(name), "{name} shown for two entries");
+        }
+        assert_eq!(picture_name(Tool::Build(Kind::Bridge)), "bridge");
+        assert_eq!(art::BUILDING_NAMES[menu_picture(Tool::Build(Kind::TownPlanner))], "town_planner");
     }
 
     /// A new game starts with the town hall in hand (the owner, 2026-11-26),
