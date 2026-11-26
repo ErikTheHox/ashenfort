@@ -4766,7 +4766,12 @@ impl Game {
             Some(p) => p.px.get(p.px.len() / 2).map_or((b.pose.x, b.pose.y), |&(x, y, ..)| (x as f32, y as f32)),
             None => (b.pose.x, b.pose.y),
         };
-        !self.dead_near(at.0, at.1, REPAIR_SAFE)
+        // (A breach in a wall is raised again with the dead near: behind
+        // it they are safe till one is at its very gap - the owner,
+        // 2026-11-26. At REPAIR_SAFE, nobody mended a gap the dead stood
+        // at, and the towns fell through it.)
+        let safe = if b.broken && b.kind().laid() { BREACH_SAFE } else { REPAIR_SAFE };
+        !self.dead_near(at.0, at.1, safe)
     }
 
     /// Can the next step of work on this site go ahead: is the wood, stone

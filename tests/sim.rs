@@ -7704,6 +7704,9 @@ fn a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again() {
     let out = WALL_WIDTH / 2.0 + 2.0;
     let (sx, sy) = (p.x + nx * l.outside * out, p.y + ny * l.outside * out);
     game.skeletons.push(Skeleton { id: 0, x: sx, y: sy, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (p.x, p.y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    // (Nobody to mend it meanwhile: a breach is mended with the dead near,
+    // since 2026-11-26.)
+    game.npcs.clear();
     for _ in 0..40 * STRIKE_TICKS as u32 {
         game.tick();
     }
@@ -9387,8 +9390,10 @@ fn a_giant_breaks_through_a_wall_raised_again_once_it_is_gone() {
         if let Some(b) = broke {
             let b = game.buildings[b as usize].as_ref().unwrap();
             let mid = b.line.as_ref().map(|p| p.px[p.px.len() / 2]).unwrap();
-            if (g.x - mid.0 as f32).hypot(g.y - mid.1 as f32) < REPAIR_SAFE {
-                assert!(b.progress == 0 && b.builders == 0, "no one works on a broken section with a giant by it");
+            // (A breach is mended with the dead near, since 2026-11-26 - but
+            // not with one at its very gap.)
+            if (g.x - mid.0 as f32).hypot(g.y - mid.1 as f32) < BREACH_SAFE {
+                assert!(b.progress == 0 && b.builders == 0, "no one works on a broken section with a giant at it");
             }
         }
         if g.y > 262.0 {
@@ -12062,4 +12067,74 @@ fn a_bow_companys_reach_is_told() {
     let door = game.buildings[g as usize].as_ref().unwrap().door_px();
     assert_eq!(reach.engages, Some((door, GUARD_REACH)), "at home: round its garrison");
     assert!(reach.shoots.is_none(), "nobody out to shoot: {reach:?}");
+}
+
+/// A stone wall's gatehouse is stone: one of the dead at it does not set
+/// it alight but batters it, as a section going up (the owner, 2026-11-26:
+/// "gatehouses of stone" - it burned like a cottage, and the walled towns
+/// fell through their gates); and a breach is raised again with the dead
+/// near, unless one stands at its very gap ("breaches repaired at once").
+#[test]
+fn a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended() {
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    let mut game = bare_game(50);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    // (Nothing else to burn: the skeleton stays at the wall.)
+    for y in hall_yards(&game, hall) {
+        let p = game.buildings[y as usize].as_ref().unwrap().pose;
+        game.bulldoze(p.x, p.y).unwrap();
+    }
+    for y in 0..512 {
+        for x in 397..404 {
+            game.world.ground[y * 512 + x] = G_ROAD;
+        }
+    }
+    let plan = game.plan_line(Kind::StoneWall, (300.0, 200.0), None, (470.0, 230.0), false);
+    let line = game.place_line(plan, true).unwrap();
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let gate = l.gates[0];
+    let g = game.buildings[gate as usize].as_ref().unwrap();
+    assert!(g.built, "the gatehouse stands");
+    // A skeleton at the gatehouse, on the road outside it: away from its
+    // door, which is on the town's side.
+    let (gx, gy) = (g.pose.x, g.pose.y);
+    let (ox, oy) = (gx - g.door.0 as f32, gy - g.door.1 as f32);
+    let (nx, ny) = (ox / ox.hypot(oy), oy / ox.hypot(oy));
+    let at = (gx + nx * (WALL_WIDTH / 2.0 + 3.0), gy + ny * (WALL_WIDTH / 2.0 + 3.0));
+    game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (gx, gy), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    let (mut burnt, mut struck) = (false, false);
+    let work = Kind::Gate.build_work();
+    for _ in 0..40 * STRIKE_TICKS as u32 {
+        game.tick();
+        if let Some(d) = game.skeletons.first_mut() {
+            (d.x, d.y, d.hp) = (at.0, at.1, 200);
+        }
+        let g = game.buildings[gate as usize].as_ref().unwrap();
+        burnt |= g.burning > 0;
+        struck |= g.progress < work;
+    }
+    assert!(!burnt, "a stone gatehouse does not burn");
+    assert!(struck, "it is battered: {} of {work}", game.buildings[gate as usize].as_ref().unwrap().progress);
+    // Knocked down, and the skeleton 40 px out on the road: the builders
+    // raise it again.
+    while game.buildings[gate as usize].as_ref().unwrap().built {
+        game.tick();
+        if let Some(d) = game.skeletons.first_mut() {
+            (d.x, d.y, d.hp) = (at.0, at.1, 200);
+        }
+    }
+    let far = (gx + nx * 40.0, gy + ny * 40.0);
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Stone, 500);
+    game.set_stock(Cargo::Wood, 500);
+    let before = game.buildings[gate as usize].as_ref().unwrap().progress;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if let Some(d) = game.skeletons.first_mut() {
+            (d.x, d.y, d.hp, d.wait) = (far.0, far.1, 200, u16::MAX);
+        }
+    }
+    let g = game.buildings[gate as usize].as_ref().unwrap();
+    assert!(g.progress > before, "the breach is mended with the dead 40 px off: {} of {work}, {before} before", g.progress);
 }
