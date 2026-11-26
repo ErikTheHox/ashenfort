@@ -19,7 +19,6 @@ pub struct Args {
     pub out: String,
     pub size: usize,
     pub layout: crate::world::Layout,
-    pub difficulty: crate::sim::Difficulty,
 }
 
 /// Writes the frame as a PNG, each pixel enlarged `scale` times.
@@ -98,7 +97,7 @@ pub fn run(args: &Args) {
         _ => {}
     }
     let t0 = Instant::now();
-    let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, difficulty: args.difficulty, seed: args.seed });
+    let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed });
     println!("world {}x{} generated in {:.0} ms", args.size, args.size, t0.elapsed().as_secs_f64() * 1000.0);
     let mut renderer = Renderer::new();
     let c = args.size as f32 / 2.0;
@@ -3548,7 +3547,7 @@ fn frames(args: &Args) {
             Err(e) => return println!("cannot load the save: {e}"),
         },
         houses => {
-            let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, difficulty: args.difficulty, seed: args.seed });
+            let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed });
             let Some(((x, y), _)) = ready_town(&mut game, houses as u32, true) else { return println!("no ground for a town") };
             Session::with_game(game, Camera { x, y, zoom: 1 })
         }

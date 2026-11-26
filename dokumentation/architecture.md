@@ -656,8 +656,8 @@ All of these figures are shares of the map's side. The river cache (`RIVERS`) is
 layout too. `Game::raid_bearing` aims a raid at one of `raid_ways` when there are any (the
 first while `wave < RAIDS_EAST`, the second until `RAIDS_SIDES`, then one by the raid's hash),
 and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed }` is what a
-new game is made as (with `difficulty` since the same day: `Setup::plain(size, seed)` is open
-land and easy raids): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
+new game is made as (`Setup::plain(size, seed)` is open land; a `difficulty` was part of it
+from 2026-11-23 to 2026-11-25): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
 
 ## Map kinds
 
@@ -1797,10 +1797,12 @@ keeps last tick's move (`Skeleton::step`); `Game::lead` aims a shot - a bowman's
 tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the shot lands.
 
 **Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
-`Game::pop`, times `RAID_TIMES` and `RAID_GROWTH` to the power of the raids before, both by
-`Game::difficulty` (`sim::Difficulty`: easy, normal, hard; set from `Setup` by `Game::start`,
-easy in a game made any other way; saved) - is how many skeletons
-`raise_dead` brings, spread on a spiral round the raid's start. `gather_settlers` adds
+`Game::pop`, times `RAID_GROWTH` to the power of the raids before, and from Y2 (the game's
+years, `Game::years_in`: 0 at the start of the founding year) at least
+`pop * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR^(y - WAVE_PEOPLE_YEAR)` (since 2026-11-25; the
+difficulty that scaled it from 2026-11-23 is gone, old saves' field passed over; from Y2 the
+year's curve replaces the rule, `RAID_LATER` gone) - is how many skeletons
+`raise_dead` brings, spread on a spiral round the raid's start. From Y2, `giants_in` and `necros_in` bring what the field is short of `giants_wanted` / the year's necromancers; armoured, hounds, crows and bloated go by `kinds_wave` (the raid at the old pace). `gather_settlers` adds
 `IMMIGRANTS_PER_DAY` plus `IMMIGRANT_SHARE` of `pop` a morning, capped at `IMMIGRANT_DAYS` days'
 worth; `immigrate` allows `GROUPS_PER_DAY` and one per `GROUP_PEOPLE` groups a day, each taking
 its share of those waiting, while fewer than `MAX_HOMELESS` and one per `HOMELESS_PEOPLE` are

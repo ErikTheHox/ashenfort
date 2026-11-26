@@ -6,7 +6,7 @@ use final_defense::config::UI_DETAIL;
 use final_defense::render::{Camera, Frame};
 use final_defense::settings::{Action, Settings};
 use final_defense::sim::building::Kind;
-use final_defense::sim::{Difficulty, Game, Setup};
+use final_defense::sim::{Game, Setup};
 use final_defense::ui::menu::{KeyHit, KeyList, SetupHit, SetupPage, SETUP_FIRST};
 use final_defense::ui::scroll::Hit;
 use final_defense::ui::{wave_in, Input, Key, Session, Tool};
@@ -461,15 +461,15 @@ fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
     let ui = Frame::layer(320, 180, UI_DETAIL);
     let mut page = SetupPage { pick: SETUP_FIRST };
     let first = page.setup(7);
-    assert_eq!((first.layout, first.size, first.difficulty, first.seed), (Layout::Valley, 8192, Difficulty::Easy, 7));
-    for (row, k) in [(0, 2), (1, 0), (2, 1)] {
+    assert_eq!((first.layout, first.size, first.seed), (Layout::Valley, 8192, 7));
+    for (row, k) in [(0, 2), (1, 0)] {
         let (x, y) = page.spot(&ui, SetupHit::Pick(row, k));
         assert!((0..320).contains(&x) && (0..180).contains(&y), "the plank is on the screen: {x}, {y}");
         assert_eq!(page.hit(&ui, x, y), Some(SetupHit::Pick(row, k)));
         page.pick[row] = k;
     }
     let picked = page.setup(7);
-    assert_eq!((picked.layout, picked.size, picked.difficulty), (Layout::Open, 4096, Difficulty::Normal));
+    assert_eq!((picked.layout, picked.size), (Layout::Open, 4096));
     for button in [SetupHit::Start, SetupHit::Back] {
         let (x, y) = page.spot(&ui, button);
         assert!((0..320).contains(&x) && (0..180).contains(&y), "the button is on the screen: {x}, {y}");

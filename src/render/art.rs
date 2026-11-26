@@ -623,9 +623,10 @@ pub enum Pic {
     Homeless,
     Skull,
     Content,
+    Necromancer,
 }
 
-const PICS: [&[u8]; 7] = [
+const PICS: [&[u8]; 8] = [
     include_bytes!("../../assets/ui/top/gold.png"),
     include_bytes!("../../assets/ui/top/people.png"),
     include_bytes!("../../assets/ui/top/no_work.png"),
@@ -633,6 +634,8 @@ const PICS: [&[u8]; 7] = [
     include_bytes!("../../assets/ui/top/homeless.png"),
     include_bytes!("../../assets/ui/top/skull.png"),
     include_bytes!("../../assets/ui/top/content.png"),
+    // (A stand-in drawn by hand, 2026-11-25: `dokumentation/art-todo.md`.)
+    include_bytes!("../../assets/ui/top/necromancer.png"),
 ];
 
 /// The pieces in `list`, each fitted to `fine` finer pixels square, made once.

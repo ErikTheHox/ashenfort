@@ -376,28 +376,36 @@ other castle-building games; the rules are our own.
   third was too easy - it was smaller than the first, the first's bonus gone and growth only 5%
   a raid), and from there 1.05 times more with every raid (`Game::raid_size`) - about four times
   the first a year on. A town of 100 meets 9 on the first raid, 14 on the second and 18 on the
-  third, whatever it has grown to besides. **From the second year a raid is three times that** (`RAID_LATER`, since 2026-11-25,
+  third, whatever it has grown to besides. (From the second year a raid was three times that from 2026-11-25, `RAID_LATER`,
   the owner: with 750 people in the second summer a wave was 40 skeletons, "should be 100-150
-  at least with like 2 giants"), coming on over the year's first season (`RAID_LATER_RAMP`): the
-  first year's raids as they were, so a new town does not fall in its first autumn. The owner's
+  at least with like 2 giants". Later the same day the year's own scaling below took its
+  place.) The first year's raids are as they were, so a new town does not fall in its first autumn. The owner's
   town of 755 and 153 soldiers, on easy, on the 13th raid: 119 skeletons, 2 giants, 7 hounds,
   10 crows, a bloated one and a necromancer; a week of raids on, 167 and 4 giants. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)
-- **Difficulty** (since 2026-11-23, the owner; `--difficulty easy|normal|hard`, the new game's
-  THE DEAD): it changes how many come, nothing else - the kinds of the dead come on the same
-  raids and are as strong.
+- **Fast and hard: no town outlasts its third year** (since 2026-11-25, the owner: "by mid year
+  2 there should be like 4 [giants], necron summoner should appear ... by mid year 3 the wave can
+  be the size of the town people, and the giant count can be in the 30-50 range ... by the end
+  of year 3 no one should be alive, drop the difficulty"). The years are the game's own: Y1 the
+  year the town is founded. Y1 is as above - the first raid in mid-autumn, small. From Y2 on
+  a raid comes every day, and the year sets it in place of the rule above - the giants and
+  necromancers by how many stand on the field (each raid brings what is short), the
+  skeletons by the town's people:
 
-  | | Easy | Normal | Hard |
-  |---|---|---|---|
-  | A raid's size (`RAID_TIMES`) | as above | half as many again | twice as many |
-  | Each raid on the one before (`RAID_GROWTH`) | 1.05 | 1.06 | 1.07 |
-  | The first three raids (`RAID_RAMP`, all) | 1, 1.5, 2 times the first | the same | the same |
-  | A year on (16 raids) | 4 times the first | 4.5 times | 5.2 times |
-  | A town of 100: first raid, third, a year on, two years on (before `RAID_LATER`) | 9, 18, 36, 78 | 14, 27, 61, 155 | 18, 36, 93, 274 |
+  | | Start of Y2 | Mid Y2 | Mid Y3 | End of Y3 |
+  |---|---|---|---|---|
+  | Skeletons a raid, against the town's people (`WAVE_PEOPLE_A_YEAR` 10) | a thirtieth | a tenth | as many | three times |
+  | Giants on the field (`GIANTS_MID_Y2`, `GIANTS_A_YEAR`) | 1 | 4 | 40 | 126 |
+  | Necromancers on the field (`NECROS_YEAR`, `NECROS_A_YEAR`) | none | 2 | 6 | 8 |
 
-  (Before 2026-11-25, without the ramp: a year on 2.2, 2.5 and 3 times; a town of 100 met 9, 13
-  and 29 on easy.)
+  The kinds that come raid by raid - the armoured, hounds, crows, the bloated - keep the old
+  pace of a raid every two days (`Game::kinds_wave`): by the daily raids' count they all came on
+  in Y2's first week. Measured over 100 days, two unattended towns with the stand-in commander
+  (garrisons, no walls) fell around day 50 to 58, mid Y2 - on the same day as on the game before
+  this change, a town of 539 losing nearly all in five days to 60 to 80 of the dead on the
+  field: why is being looked into. The difficulty (easy, normal, hard, from 2026-11-23)
+  is gone: one scaling for every game; the new game page asks only for the map and its size.
 
   Easy is the game as it was. In a headless `winter` run on a 2048 map the first raid brought
   15, 23 and 30 of the dead.

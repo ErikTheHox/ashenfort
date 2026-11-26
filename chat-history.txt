@@ -3775,6 +3775,12 @@ Upgraded houses does not produce more gold
 
 Answer: "No i mean houses will always pay 1 gold, gold consumption does not realy go up anyway. give instead a small 5% and 10% production boost, decrease base production with the 10% over all."
 
+2026-11-26
+youu  have one shell stuck
+
+2026-11-26
+yes merge it, then try to run  and see why a town with wall,towers collapses
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4315,3 +4321,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-25 23:25 UTC  PR #509: Bricks - the smithy, smelter and weaponsmith take 10 to build, the tile kiln is the brick kiln; shields take an iron ingot; sounds axe_3, bow_2, spade_1 removed
 2026-11-25 23:41 UTC  PR #510: A tavern or alehouse within a 20 s walk - the houses' grown-ups work 5% faster, the garrisons' soldiers hit 10% harder
 2026-11-26 08:23 UTC  PR #511: Wool a unit a sheep every 7 days, spread over the days; plain leather clothes at the leatherworker
+2026-11-26 08:46 UTC  PR #512: Raids by the game's years: no difficulty, giants and necromancers by Y2 and Y3, the necromancers counted

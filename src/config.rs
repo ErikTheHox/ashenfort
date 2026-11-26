@@ -1175,13 +1175,32 @@ pub const RAID_GROUP: u32 = 4;
 /// at first: towns with no defence but ten raiders fell in their first
 /// autumn.)
 pub const RAID_PEOPLE: u32 = 50;
-/// By the game's difficulty (easy, normal, hard: `sim::Difficulty`, the
-/// owner 2026-11-23): a raid is RAID_TIMES as big as that, and RAID_GROWTH
-/// times bigger with each raid after the first ones (RAID_RAMP). Easy is the
-/// game as it was; a year on (16 raids) a raid is about 4, 4.5 and 5.2
-/// times the first (2.2, 2.5 and 3 before the ramp, 2026-11-25).
-pub const RAID_TIMES: [f32; 3] = [1.0, 1.5, 2.0];
-pub const RAID_GROWTH: [f32; 3] = [1.05, 1.06, 1.07];
+/// A raid is RAID_GROWTH times bigger with each raid after the first ones
+/// (RAID_RAMP). (By
+/// the game's difficulty till 2026-11-25, when the owner took the choice
+/// out: one scaling, fast and hard - `WAVE_PEOPLE` and below.)
+pub const RAID_GROWTH: f32 = 1.05;
+/// The game ends in its third year (the owner, 2026-11-25: "by the end of
+/// year 3 no one should be alive... scale fast and hard"). The years are
+/// the game's own, Y1 the year the town is founded; `Game::years_in`. From
+/// Y2 on a raid is WAVE_PEOPLE times the town's people, that
+/// growing WAVE_PEOPLE_A_YEAR times over a year - a tenth of the people by
+/// mid Y2, as many as the people by mid Y3 (WAVE_PEOPLE_YEAR), three
+/// times by its end.
+pub const WAVE_PEOPLE: f32 = 1.0;
+pub const WAVE_PEOPLE_YEAR: f32 = 2.5;
+pub const WAVE_PEOPLE_A_YEAR: f32 = 10.0;
+/// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
+/// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
+/// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
+/// its end.
+pub const GIANTS_MID_Y2: f32 = 4.0;
+pub const GIANTS_YEAR: f32 = 1.5;
+pub const GIANTS_A_YEAR: f32 = 10.0;
+/// From NECROS_YEAR (a quarter into Y2) a raid brings at least one
+/// necromancer, one more every 1 / NECROS_A_YEAR of a year: six by mid Y3.
+pub const NECROS_YEAR: f32 = 1.25;
+pub const NECROS_A_YEAR: f32 = 4.0;
 /// The first raid is FIRST_RAID times the size the rule gives (the owner,
 /// 2026-11-21: half as big again), and the first raids climb from it by
 /// RAID_RAMP - the third twice the first (the owner, 2026-11-25: it was too
@@ -1221,12 +1240,9 @@ pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 2;
 /// From the raids' second year - the year after the one the first raid
-/// came in - a raid comes every RAID_DAYS_YEAR2 (a wave a day) and is
-/// RAID_LATER times as big as the rule above gives, that coming on over
-/// the year's first RAID_LATER_RAMP days (the owner, 2026-11-25: with 750
-/// people in the second summer a wave was 40 skeletons, and should be 100
-/// to 150). The first year keeps its pace and its size: a new town is not
-/// to fall in its first autumn.
+/// came in - a raid comes every RAID_DAYS_YEAR2 (a wave a day), its size
+/// by the year (`WAVE_PEOPLE`). The first year keeps its pace and its
+/// size: a new town is not to fall in its first autumn.
 pub const RAID_DAYS_YEAR2: u32 = 1;
 /// A raid comes on arrayed, gathers, and storms together (the owner,
 /// 2026-11-25: "they should spread out, hold together, and try to engage
@@ -1253,8 +1269,6 @@ pub const RAID_MUSTER_LOSS: f32 = 0.1;
 /// After the horn none waits its turn longer than RAID_STORM_WAIT ticks,
 /// and only those gathered are waited for.
 pub const RAID_STORM_WAIT: u64 = 900;
-pub const RAID_LATER: f32 = 3.0;
-pub const RAID_LATER_RAMP: u32 = SEASON_DAYS;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
