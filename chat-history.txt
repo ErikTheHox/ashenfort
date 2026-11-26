@@ -4365,3 +4365,4 @@ they can stay longer to work on walls like 2h more than other jobs
 2026-11-26 12:16 UTC  PR #522: The build menu's tip by icons: costs, a clock, and what it makes as a band
 2026-11-26 12:23 UTC  PR #523: Walls go first and into the evening; arrows a little surer on hounds
 2026-11-26 12:24 UTC  PR #525: A company sent somewhere goes there first - no target taken, blades keep their places, bows shoot in passing - then its order again
+2026-11-26 12:37 UTC  PR #528: Towers manned when attacked or against flyers; villagers found towers from the first winter
