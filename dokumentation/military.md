@@ -10,10 +10,18 @@ trained - raiders, cavalry, horse archers - their horses' pace and feed, the hor
 camps, and the chamber of war (its war panel is the left-hand WAR button). The army is
 swordsmen, bowmen and the trader's mercenaries. The history below still speaks of them.
 
+**One garrison since 2026-11-26** (the owner's): the bowmen's and the swordsmen's garrisons are
+one, the GARRISON (the swordsmen's look and picture). Its panel has one company size and a row
+for each troop, as a smith's recipe (since 2026-11-26, the owner: "have paths for the soldiers
+like smiths, show all possible versions"): the kit a recruit takes, with what its store holds -
+red short of the company being hired - `>` the troop, and its own `HIRE`; each company is of the arm it was hired as
+(`Company::arm`), and the garrison houses up to 60 in all. It keeps both kinds of kit. Where the
+text below speaks of a bowmen's or a swordsmen's garrison, it is this one.
+
 The village's defence against the dead. The fortifications - walls, gates, towers - and the
 arrow supplies are **built only by the player**. The villagers raise everything else on their
 own when it is wanted:
-- a swordsmen's and a bowmen's garrison from 60 people;
+- two garrisons from 60 people (a swordsmen's and a bowmen's before 2026-11-26);
 - the weaponsmith's, the arrowsmith's and the leatherworker's once a garrison wants kit;
 - an armory from 100 people.
 
@@ -25,13 +33,13 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 
 | Building | Makes or holds |
 |---|---|
-| Weaponsmith | Shields (2 wood), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal) |
-| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every place in the bowmen's garrisons (`QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
+| Weaponsmith | Shields (2 wood + 1 iron), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal); and, for the militia (since 2026-11-26), wooden spears (1 wood) and wooden shields (2 wood). Open with a forester |
+| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons (`QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
-| Bowmen's garrison | Raises companies of bowmen, up to 60 each |
-| Swordsmen's garrison | Raises companies of swordsmen (sword and shield), up to 60 each |
+| Garrison | Raises companies of swordsmen (sword and shield) and of bowmen, up to 60 each; houses 60 in all |
+| Militia hall | Raises companies of militia (since 2026-11-26), up to 60 each, open from the start: a wooden spear each - a wooden shield (+1 wound) and leather armour (+1) if there are any; a weaker front line, one blow a swing (`MILITIA_HIT`) at 6.5 px (`MILITIA_REACH`) |
 | Stone wall | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple). 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, no wood - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; its window above the build bar shows its length, stone and, in red, why it cannot be built; BUILD (or Enter) builds all of it, DROP (or Esc) drops it (since 2026-11-23). It may cross a river up to 60 px wide, standing in it. With a wall, gatehouse, tower or ballista in hand, each wall's inside is lined white and each stair foot and gatehouse inner door has a white bar: the safe side and the ways in. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the wall rising along it; a skeleton beside what has risen strikes it, every blow knocking off a 32nd of the section's building (a quarter of a giant's), and the dead walk through what is still trench. Finished, it never burns (skeletons set it alight till 2026-11-23). The dead go by a gatehouse and strike that; with no way in for the living (none reaches them from the town hall), skeletons and the armoured go to the nearest giant once near the town and crowd the wall's face before it, the way it goes, till it clubs a section down to its trench - then on through the gap after it; with no giant on the field they climb over at a crawl (6% of their pace) and fight the soldiers up on it as they cross. The builders raise a broken section again once the dead are gone. Pulling down a section (CLEAR) moves the wall's remembered end to the end of what is left; a wall with nothing left is forgotten - nothing joins it, nor is its inside lined (since 2026-11-23). See [walls-plan.md](walls-plan.md) |
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
 | Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, even while it goes up (its passage open ground till it rises; since 2026-11-23); the dead stop at what has risen of it - a skeleton tears down one going up, and batters a finished one: it is stone, and does not burn (since 2026-11-26, the owner; it burned like a cottage till then, and the walled towns fell through their gates). Knocked down, it is a gap, open, which the builders raise again like a broken section |
@@ -48,9 +56,11 @@ game they are companies, the garrison being the building). A company is raised i
 building, lives there, and goes out and fights as one body. The idea of the feel is taken from
 other castle-building games; the rules are our own.
 
-- **Hiring a company:** in a garrison's own panel (click a bowmen's or swordsmen's
-  garrison) set the company's size with `-` and `+`, five at a click, up to 60,
-  and press `HIRE`. Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
+- **Hiring a company:** in a garrison's own panel (click a garrison or a militia hall) set
+  the company's size with `-` and `+`, five at a click, up to 60, and press the `HIRE` on the
+  row of the troop wanted - swords and shields `> SWORDSMEN`, bows and arrows `> BOWMEN` (a
+  militia hall: its one row; one `HIRE` before 2026-11-26, then `HIRE SWORDSMEN` and `HIRE
+  BOWMEN` buttons for a while that day). Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
   can be 60 however many soldiers the garrison has out already - before, no more than the room
   it had left of the 60 it housed, and `+` raised a figure hidden behind that. Any number of
   companies can be raised in one garrison; its panel says how many soldiers belong to it. A
@@ -315,7 +325,7 @@ other castle-building games; the rules are our own.
   mercenaries.
 - **Kit:**
   - A bowman: a bow and up to 60 arrows, refilled at the garrison - and since 2026-11-26 (the
-    owner) a sword, no shield, as soon as their garrison or a store has one: the bowmen's
+    owner) a sword, no shield, as soon as their garrison or a store has one: the
     garrison keeps swords too, each bowman is handed one a day at a time, and the weaponsmith
     counts a sword for every bowman without. With one of the dead within a sword's reach - one
     climbed up onto the wall beside them, or come up to them on the ground - a bowman with a
@@ -547,7 +557,7 @@ other castle-building games; the rules are our own.
      three more starved waiting for the evening).
    - **Drawn to the garrisons** (since 2026-11-26, the owner's: "a magnetic pull", so the
      soldiers meet them however slow they are): each of the dead goes for the building that pulls
-     hardest, its weight over its distance - a bowmen's or swordsmen's garrison 50
+     hardest, its weight over its distance - a garrison 50
      (`GARRISON_PULL`), a home 1 for each living in it (`HOME_PULL`) - looking again every 40 ticks.
      A garrison it makes for along the garrison's own way from wherever that reaches, on its way in
      as in the town; walls and gatehouses stop it as ever. Out of sight far off it still hurries

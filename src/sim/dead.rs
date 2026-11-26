@@ -1899,7 +1899,7 @@ impl Game {
 /// wall's sections (since 2026-11-23) - and what lies on the ground.
 /// The garrisons that draw the dead (`pulled_to`): those with soldiers.
 fn garrisons(kind: Kind) -> bool {
-    matches!(kind, Kind::Archery | Kind::Swordsmen)
+    matches!(kind, Kind::Garrison | Kind::MilitiaHall)
 }
 
 fn burns(kind: Kind) -> bool {

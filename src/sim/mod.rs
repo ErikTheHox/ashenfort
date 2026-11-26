@@ -110,6 +110,8 @@ pub struct Camp {
 /// What a carpenter's makes, in the order its card lists them.
 pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts];
 /// What a weaponsmith's and an arrowsmith's make, in that order.
+/// (What may be ordered at a weaponsmith: four at most, `Building::orders`.
+/// Its wooden spears and shields are made as the militia want them.)
 pub const WEAPONRY: [Cargo; 3] = [Cargo::Shields, Cargo::Swords, Cargo::Mail];
 pub const FLETCHING: [Cargo; 4] = [Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
 
@@ -132,8 +134,10 @@ pub enum Command {
     Promote(Kind),
     /// Moves a trade one place down the work order.
     Demote(Kind),
-    /// Raises a new company of so many in a garrison (`war::Company`).
-    Hire(u16, u8),
+    /// Raises a new company of so many in a garrison (`war::Company`), of
+    /// swordsmen or of bowmen (a tower's or a ballista's crew bowmen,
+    /// whatever is given).
+    Hire(u16, u8, war::Arm),
     /// A company's order (by its id); one at home is called out to its
     /// garrison's rally point first.
     Order(u32, war::Order),
@@ -491,6 +495,10 @@ pub struct Game {
     pub clay: u32,
     pub roof_tiles: u32,
     pub pottery: u32,
+    #[serde(default)]
+    pub wood_spears: u32,
+    #[serde(default)]
+    pub wood_shields: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -899,6 +907,8 @@ impl Game {
             clay: 0,
             roof_tiles: 0,
             pottery: 0,
+            wood_spears: 0,
+            wood_shields: 0,
             carts_out: [0, 0],
             carting: 0,
             spare_horses: 0,
@@ -1288,6 +1298,8 @@ impl Game {
             Cargo::Clay => self.clay,
             Cargo::RoofTiles => self.roof_tiles,
             Cargo::Pottery => self.pottery,
+            Cargo::WoodSpears => self.wood_spears,
+            Cargo::WoodShields => self.wood_shields,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1333,6 +1345,8 @@ impl Game {
             Cargo::Clay => &mut self.clay,
             Cargo::RoofTiles => &mut self.roof_tiles,
             Cargo::Pottery => &mut self.pottery,
+            Cargo::WoodSpears => &mut self.wood_spears,
+            Cargo::WoodShields => &mut self.wood_shields,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -1849,7 +1863,7 @@ impl Game {
         let (iron, coal) = (self.iron_spare() + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal));
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
-        let rank = |c: Cargo| if armour(c) { 0 } else if c == Cargo::Shields { 1 } else { 2 };
+        let rank = |c: Cargo| if armour(c) { 0 } else if matches!(c, Cargo::Shields | Cargo::WoodShields) { 1 } else { 2 };
         let weapons: u32 = [Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
         let makers = self.built_of(Kind::Weaponsmith).count() + self.built_of(Kind::Arrowsmith).count();
         let armour_now = weapons >= ARMOUR_AFTER_WEAPONS || (!self.soldiers.is_empty() && makers > 1);
@@ -1886,16 +1900,20 @@ impl Game {
         let focus = self.focus(plan::Group::War);
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                let places = room(Kind::Swordsmen);
+                let places = room(Kind::Garrison);
                 let swords = kit(places);
                 let front = bare(war::Arm::Sword) + swords;
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
                 let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
+                // The militia: a wooden spear for each place free, and a
+                // wooden shield for each of them without one (2026-11-26).
+                let militia = kit(room(Kind::MilitiaHall));
+                let unshielded = self.soldiers.iter().filter(|s| s.arm == war::Arm::Militia && !s.shield).count() as u32;
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front), (Cargo::WoodSpears, militia), (Cargo::WoodShields, militia + unshielded)]
             }
             Kind::Arrowsmith => {
-                let (free, bowmen) = (kit(room(Kind::Archery)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
+                let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron the tools, swords
                 // and mail do not want, else wooden ones.
                 let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Swords | Cargo::Mail) && self.arm_held(c) < want);
@@ -1904,7 +1922,7 @@ impl Game {
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
-            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + kit(room(Kind::Archery)))],
+            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison) + room(Kind::MilitiaHall)))],
             _ => Vec::new(),
         };
         wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()
@@ -2275,7 +2293,7 @@ impl Game {
                     None => Err("NO TRADER CAMPED HERE"),
                 }
             }
-            Command::Hire(garrison, size) => self.hire(garrison, size).map(|_| ()),
+            Command::Hire(garrison, size, arm) => self.hire(garrison, size, arm).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
             Command::Form(company, at, facing, rank) => self.form_company(company, at, facing, rank),

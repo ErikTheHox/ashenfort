@@ -4032,6 +4032,11 @@ the bar can be 2px high
 Make a change in the military, allow all garisons in the begining. make the enemy gravitas toward enemy garisons first. thhis way they will work even if they are not so fast
   How should the dead go for garrisons first? -> I want it to be a magnetic pull if x pixel then aim for them, if far away aim for them. when the enemy start out go toward garisons first but weigh in houses population as well but weaker
   Which buildings count as garrisons for this? -> The three with soldiers (Recommended)
+Make the wepon smith have wooden spear and wooden shield. and in the new garrison building allow the hiring of militia, they just need wooden spere and shields, but only the spear is required, they can also use leather armor
+  There is no new garrison building in the game yet (only the war stable, bowmen's and swordsmen's garrisons). Where should militia be hired? -> New militia hall (Recommended)
+  The weaponsmith needs a smelter and a brick kiln before it can be built, so wooden arms made there would come late. What should happen? -> Open it from the start (Recommended)
+  How should militia fight? -> Weaker front line (Recommended)
+where is the save files located
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
@@ -4039,6 +4044,13 @@ Now i have a giant stuck on a stream in my current save, check out why, giants, 
   How fast do they go through a stream? -> Slow, like a moat (Recommended)
 pull latest and build it
 Set default town plan to "growth"
+Combine the garrison building into one. have paths for the soldiers like smiths, show all possibles versions, like horse archer horse sword and combination.
+  One garrison for all troops: how is the troop chosen? -> Per company (Recommended)
+  Which troops should it offer? -> The five there are (Recommended)
+  What does the one garrison look like? -> The war stable's (Recommended)
+  The bowmen's and swordsmen's garrisons already standing in your save? -> Keep working, not buildable (Recommended)
+  (Another agent had meanwhile dropped the war stable and its riders, #568.) Riders? -> No riders: redo on main (Recommended)
+  (That agent then merged the one garrison, #573; what was left is the panel's troops as smiths' recipes.)
 
 == What came of it: pull requests merged into main ==
 
@@ -4539,4 +4551,6 @@ Set default town plan to "growth"
 2026-11-26 17:38 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
 2026-11-26 17:44 UTC  PR #567: Newcomers come whatever the stores hold; a long-waiting site is pulled forward
 2026-11-26 17:56 UTC  PR #568: The war stable and its riders (raiders, cavalry, horse archers, horse pens) dropped - phase 2
-  PR #569: Militia: a militia hall, wooden spears and shields from the weaponsmith
+2026-11-26 18:12 UTC  PR #569: Militia: a militia hall, wooden spears and shields from the weaponsmith
+2026-11-26 18:33 UTC  PR #573: One garrison - the bowmen's and the swordsmen's merged, HIRE SWORDSMEN and HIRE BOWMEN - phase 3
+2026-11-26 19:08 UTC  PR #574: The garrison's panel shows each troop as a smith's recipe - kit > troop, a HIRE each

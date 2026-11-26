@@ -1223,8 +1223,10 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
             continue;
         }
         match b.kind() {
-            Kind::Archery | Kind::Swordsmen => {
-                if game.to_raise(i as u16) > 0 && war::kit(war::arm_of(b)).iter().any(|&(c, n)| b.goods[c as usize] < n) {
+            Kind::Garrison | Kind::MilitiaHall => {
+                // (Each company still raising by its own arm's kit: one
+                // garrison raises both since 2026-11-26.)
+                if game.companies.iter().filter(|c| c.home == i as u16 && c.short()).any(|c| war::kit(c.arm).iter().any(|&(k, n)| b.goods[k as usize] < n)) {
                     alerts.push((at.0, at.1, WarAlert::NoKit));
                 }
                 if b.residents > 0 && food(b) == 0 {
@@ -1629,6 +1631,8 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let (mut head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
             Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
             Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
+            // The militia: bare-headed, in undyed homespun.
+            Arm::Militia => ([104, 70, 42], [150 + tint, 132 + tint, 98], Kit::Spear(s.shield)),
         };
         // Armour over it: mail grey, leather brown. A hired sword keeps the
         // traveller's hood.
