@@ -142,6 +142,12 @@ pub struct Company {
     goal: (i32, i32),
     /// Raiders out of arrows, or with nowhere left to fall back: in with the sword.
     pub charging: bool,
+    /// On the march where the player sent it (`move_company`), till it is
+    /// there: it turns aside for none of the dead, its blades keep their
+    /// places, its bows shoot in passing; there, its order again (the
+    /// owner, 2026-11-26: raiders rode on after flyers over a lake).
+    #[serde(default)]
+    pub marching: bool,
     /// Posted up on a wall (`sim::walkway`): there it holds, whatever its order.
     pub wall: Option<WallPost>,
     /// How many stand side by side in each rank (and row of bowmen), and
@@ -185,6 +191,7 @@ impl Company {
             field: None,
             goal: (-1, -1),
             charging: false,
+            marching: false,
             wall: None,
         }
     }
@@ -1623,7 +1630,7 @@ impl Game {
             self.call_out_to(k, rally.ok_or("ITS GARRISON IS GONE")?);
         }
         let c = &mut self.companies[k];
-        (c.out, c.order, c.mustering) = (true, order, Some(tick));
+        (c.out, c.order, c.mustering, c.marching) = (true, order, Some(tick), false);
         // Attacking, down off a wall and after the dead; else they stay up.
         if order == Order::Attack {
             c.wall = None;
@@ -1674,8 +1681,9 @@ impl Game {
         if c.order == Order::Attack {
             c.order = Order::Hold;
         }
-        // (Moved without a line drawn: it faces the way it came.)
-        (c.out, c.post, c.wall, c.stand) = (true, at, wall, None);
+        // (Moved without a line drawn: it faces the way it came.) On the
+        // march till it is there, whatever the dead do.
+        (c.out, c.post, c.wall, c.stand, c.marching) = (true, at, wall, None, true);
         Ok(())
     }
 
@@ -1683,7 +1691,7 @@ impl Game {
     /// the dead come near.)
     pub(super) fn call_home(&mut self, id: u32) -> Result<(), &'static str> {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
-        (self.companies[k].out, self.companies[k].wall) = (false, None);
+        (self.companies[k].out, self.companies[k].wall, self.companies[k].marching) = (false, None, false);
         if self.companies[k].formed && !self.strike_camp(k) {
             self.stand_down(k);
         }
@@ -1952,6 +1960,9 @@ impl Game {
             }
             // Holding, or none in reach: the dead come to them, or not at all.
             let target = target.or_else(|| self.quarry(BOW_RANGE, anchor, shoots));
+            // On the march where the player sent it: to its post, the dead
+            // or not (its bows shoot in passing: `fight`).
+            let target = target.filter(|_| !self.companies[k].marching);
             let pace = self.march_pace(k, &index);
             let members: Vec<&Soldier> = self.companies[k].members.iter().map(|id| &self.soldiers[index[id]]).collect();
             let front = members.iter().any(|s| s.arm.front());
@@ -1965,6 +1976,8 @@ impl Game {
                 (c.charging, c.mustering) = (false, None);
                 let post = c.post;
                 let away = (anchor.0 - post.0).hypot(anchor.1 - post.1);
+                // (There: its order again.)
+                c.marching &= away > 2.0;
                 if away > 2.0 {
                     let (dx, dy) = (post.0 - anchor.0, post.1 - anchor.1);
                     c.facing = (dx / away, dy / away);
@@ -2410,7 +2423,8 @@ impl Game {
         // when none is that near (the owner, 2026-11-24: the line kept its
         // shape and wheeled about, striking).
         let blade = matches!(s.arm, Arm::Sword | Arm::Cavalry) || (s.arm == Arm::Raider && s.sword && self.companies[k].charging);
-        let chase = if watch.is_none() && blade && s.up.is_none() { self.nearest_dead(s.x, s.y, ENGAGE_RANGE, false) } else { None };
+        // (Not on the march where the player sent them: they keep their places.)
+        let chase = if watch.is_none() && blade && s.up.is_none() && !self.companies[k].marching { self.nearest_dead(s.x, s.y, ENGAGE_RANGE, false) } else { None };
         if let Some(d) = chase {
             let at = (self.skeletons[d].x, self.skeletons[d].y);
             if (at.0 - s.x).hypot(at.1 - s.y) > SWORD_REACH * 0.8 {

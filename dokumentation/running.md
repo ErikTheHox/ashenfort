@@ -684,6 +684,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 375. A skeleton at a stone wall's gatehouse batters it and never sets it alight; knocked down, it is mended with the skeleton 40 px out on the road (`a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended`; before, nobody went near it).
 376. An iron arrow coming down 4 px from a hound strikes it every time; 4 px from a skeleton it misses (`arrows_strike_a_hound_a_little_farther_off`).
 377. Late in the evening - past anyone's own working day - a wall's builders still build and it rises, while a house's site stands still (`walls_are_built_into_the_evening`).
+378. A company on guard sent somewhere goes there first: with one of the dead within its reach off to the side, it marches straight to the point; there, on guard again, it goes out after it (`a_company_sent_somewhere_goes_there_first`; before 2026-11-26 it turned after the dead at once).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

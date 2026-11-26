@@ -106,6 +106,10 @@ other castle-building games; the rules are our own.
     pressed with none of the dead on the map turned to `HOLD` at once).
   - **Moving** (no button): with the company picked, right-click the map - it marches there and
     keeps its order there (an attack is called off: it holds there), facing the way it came.
+    On the way it turns aside for none of the dead (since 2026-11-26, the owner's: raiders on
+    guard rode on after flyers over a lake): its blades keep their places, striking only what
+    comes within reach, its bows shoot in passing; once there, its order again
+    (`Company::marching`).
     Or hold the right button and drag, Total War style: the line drawn is its new front. It
     marches to the line's middle and stands there as many across as the line is long (one
     every 5 px; bowmen rows a quarter wider), facing to the line's left - drawn left to right

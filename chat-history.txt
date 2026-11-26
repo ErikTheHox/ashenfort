@@ -3698,6 +3698,11 @@ Answers: count - "Yes, top up to 1 + 2 (Recommended)"; stone - "Place anyway, wa
 
 Answers (soldiers sticking together, the war map): slow-down - "10% (Recommended)"; behind - "Over 16 px from their place (Recommended)"; war map - "Icon, click toggles (Recommended)".
 
+2026-11-26
+When a rader company have aim in on a enemy, and i click them to move, i expect them to follow my command and nut just hunt the enemy dow. in my case it was flyers over a lake, this was iritating
+
+Answers: on the way - "Keep marching, shoot in passing (Recommended)"; arrived - "Resume their order"; who - "All companies (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4357,3 +4362,4 @@ they can stay longer to work on walls like 2h more than other jobs
 2026-11-26 12:13 UTC  PR #521: bowmen carry swords and strike the dead beside them; 66% more wall stairs
 2026-11-26 12:16 UTC  PR #522: The build menu's tip by icons: costs, a clock, and what it makes as a band
 2026-11-26 12:23 UTC  PR #523: Walls go first and into the evening; arrows a little surer on hounds
+2026-11-26 12:24 UTC  PR #525: A company sent somewhere goes there first - no target taken, blades keep their places, bows shoot in passing - then its order again

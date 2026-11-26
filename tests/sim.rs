@@ -5579,6 +5579,56 @@ fn a_company_keeps_its_order() {
     assert!((anchor(&game).0 - 800.0).hypot(anchor(&game).1 - 1100.0) < 3.0, "moved where they were sent");
 }
 
+/// A company sent somewhere goes there (the owner, 2026-11-26: raiders on
+/// guard rode on after flyers over a lake instead): on guard, with one of
+/// the dead in its reach off to the side of the way, it marches to the
+/// point, its swordsmen keeping their places; there, on guard again, it
+/// goes out after it.
+#[test]
+fn a_company_sent_somewhere_goes_there_first() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Order;
+    let mut game = Game::with_world(World::blank(2048), 47);
+    (game.autonomy, game.camping) = (false, false);
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Swordsmen, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 6)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let c = game.companies[0].id;
+    game.apply(Command::Order(c, Order::Guard)).unwrap();
+    run(&mut game, 50);
+    let (post, foe) = ((1250.0, 1024.0), (1150.0, 1250.0));
+    let mut dead = Skeleton::new(0, foe.0, foe.1, DeadKind::Skeleton);
+    (dead.hp, dead.wait) = (99, u16::MAX);
+    game.skeletons.push(dead);
+    game.apply(Command::Move(c, post)).unwrap();
+    let mut there = None;
+    for t in 0..900 {
+        game.tick();
+        game.skeletons[0].hp = 99;
+        let a = game.companies[0].anchor;
+        assert!((a.1 - 1024.0).abs() < 4.0, "straight on to the point, not off after the dead: {a:?} at tick {t}");
+        if (a.0 - post.0).hypot(a.1 - post.1) < 3.0 {
+            there = Some(t);
+            break;
+        }
+    }
+    assert!(there.is_some(), "at the point it was sent to");
+    run(&mut game, 300);
+    let a = game.companies[0].anchor;
+    assert!((a.0 - foe.0).hypot(a.1 - foe.1) < (post.0 - foe.0).hypot(post.1 - foe.1) - 20.0, "there, on guard again: out after the dead: {a:?}");
+}
+
 /// A company keeps together (the owner, 2026-11-26): on the march, a
 /// soldier pulled 40 px back from their place hurries CATCH_UP faster while
 /// the company eases to STRAGGLE_PACE - back in place within 80 ticks (some
