@@ -127,6 +127,10 @@ pub enum Kind {
     /// are any - a weaker front line than swordsmen, open from the start
     /// (the owner, 2026-11-26).
     MilitiaHall,
+    /// The woodwright (the owner, 2026-11-26): a workshop under planks
+    /// making the militia's wooden spears and shields from wood, open with
+    /// a forester; the weaponsmith, the iron arms only since, waits for one.
+    Woodwright,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -156,7 +160,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 60;
+pub const KINDS: usize = 61;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -638,8 +642,8 @@ pub const RAIL_OUT: f32 = 9.0;
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 /// The workshops that fetch their own (`Kind::fetches`).
-pub const FETCHERS: [Kind; 13] = [
-    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith,
+pub const FETCHERS: [Kind; 14] = [
+    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright,
 ];
 
 // A weaponsmith's: a forge-workshop with its hearth at the side.
@@ -848,7 +852,8 @@ impl Kind {
             Kind::Carpenter => "CARPENTER",
             Kind::Logistics => "HAULER",
             Kind::Weaponsmith => "WEAPONSMITH",
-            Kind::Arrowsmith => "ARROWSMITH",
+            Kind::Arrowsmith => "FLETCHER",
+            Kind::Woodwright => "WOODWRIGHT",
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Leatherworker => "LEATHERWORKER",
@@ -913,7 +918,7 @@ impl Kind {
             Kind::WoodPile => &WOOD_PILE,
             Kind::Smelter => &SMELTER,
             Kind::CharcoalBurner => &CHARCOAL_BURNER,
-            Kind::Carpenter => &CARPENTER,
+            Kind::Carpenter | Kind::Woodwright => &CARPENTER,
             Kind::Logistics => &LOGISTICS,
             Kind::Weaponsmith => &WEAPONSMITH,
             Kind::Arrowsmith => &ARROWSMITH,
@@ -958,7 +963,7 @@ impl Kind {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Logistics => Some(Zone::Workshops),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Logistics => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory => Some(Zone::Stores),
             _ => None,
         }
@@ -1035,7 +1040,7 @@ impl Kind {
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::TileKiln | Kind::Potter => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::TileKiln | Kind::Potter => 9600,
             Kind::Garrison => 12800,
             Kind::Dock => 8000,
             Kind::Market | Kind::ClayPit => 6400,
@@ -1068,7 +1073,7 @@ impl Kind {
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
             Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::MilitiaHall => 30,
             Kind::Tavern => 35,
             Kind::Garrison => 50,
@@ -1093,7 +1098,9 @@ impl Kind {
     /// for the militia's wooden arms).
     pub fn brick_cost(self) -> u32 {
         self.raised(match self {
-            Kind::Smithy | Kind::Smelter => SMITH_BRICKS,
+            Kind::Smithy => SMITH_BRICKS,
+            // (Twice the smithy's: the owner, 2026-11-26.)
+            Kind::Smelter | Kind::Weaponsmith => ARMS_BRICKS,
             _ => 0,
         })
     }
@@ -1162,7 +1169,7 @@ impl Kind {
             Kind::Woodcutter => 4,
             // (4 since 2026-11-24, the owner's; 3 before.)
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 4,
-            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
+            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner => 1,
             Kind::MassGrave => 2,
@@ -1196,7 +1203,8 @@ impl Kind {
             Kind::Carpenter => "CARPENTER",
             Kind::Logistics => "HAULER",
             Kind::Weaponsmith => "WEAPONSMITH",
-            Kind::Arrowsmith => "ARROWSMITH",
+            Kind::Arrowsmith => "FLETCHER",
+            Kind::Woodwright => "WOODWRIGHT",
             Kind::Armory | Kind::Garrison | Kind::MilitiaHall => "GARRISON SMITH",
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Weaver => "WEAVER",
@@ -1214,7 +1222,7 @@ impl Kind {
     /// Which of its parts is a work floor (a smithy's yard and the like), if any.
     pub fn floor_part(self) -> Option<usize> {
         match self {
-            Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker | Kind::Mill | Kind::Bakery => Some(2),
+            Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Mill | Kind::Bakery => Some(2),
             Kind::Brewery => Some(3),
             Kind::Tannery => Some(2),
             Kind::Arrowsmith => Some(1),
@@ -1284,7 +1292,7 @@ impl Kind {
             Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine => Some(-8.0),
             Kind::Bakery | Kind::Brewery => Some(5.0),
             Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
-            Kind::Carpenter => Some(8.0),
+            Kind::Carpenter | Kind::Woodwright => Some(8.0),
             // (On the side away from the barrels: the way round to them stays clear.)
             Kind::Tannery => Some(-8.0),
             _ => None,
@@ -1577,7 +1585,7 @@ impl Pose {
             (Kind::Smithy, _) => &FORGE_SPOTS,
             (Kind::Weaponsmith, _) => &ARMS_SPOTS,
             (Kind::Smelter, _) => &SMELTER_SPOTS,
-            (Kind::Carpenter, _) => &CARPENTER_SPOTS,
+            (Kind::Carpenter | Kind::Woodwright, _) => &CARPENTER_SPOTS,
             (Kind::Leatherworker, _) => &LEATHER_SPOTS,
             (Kind::Tannery, _) => &TANNERY_SPOTS,
             (Kind::SheepFarm | Kind::PigFarm, _) => &SHEEP_SPOTS,
@@ -1835,7 +1843,7 @@ impl Pose {
                 let (yu, yv) = (u - parts[f].u, v - parts[f].v);
                 let (yu, yv) = if self.yard_turned() { (-yv, yu) } else { (yu, yv) };
                 let toward_door = if self.yard_turned() { yu } else { yu * parts[f].u.signum() };
-                let railed = matches!(self.kind, Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker);
+                let railed = matches!(self.kind, Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker);
                 if !railed || toward_door < -5.5 || yv < -4.5 {
                     M_YARD
                 } else if toward_door > 5.5 && yv > 4.5 {
@@ -2197,7 +2205,7 @@ impl Pose {
             },
             // The carpenter's: a log on the sawhorse at the back, a bench, and
             // a cart's frame being built.
-            (Kind::Carpenter, 2) => match (pu.round() as i32, pv.round() as i32) {
+            (Kind::Carpenter | Kind::Woodwright, 2) => match (pu.round() as i32, pv.round() as i32) {
                 (-4..=2, -3) => M_LOGS,
                 (-3 | 1, -4..=-2) => M_FRAME,
                 (-5..=-3, 3..=4) => M_FRAME,
@@ -2567,8 +2575,8 @@ impl Pose {
             }
             (Kind::Logistics, 2) => M_YARD,
             (Kind::Logistics, _) => gable_u(3),
-            (Kind::Carpenter, 0) => gable_u(3),
-            (Kind::Carpenter, _) => {
+            (Kind::Carpenter | Kind::Woodwright, 0) => gable_u(3),
+            (Kind::Carpenter | Kind::Woodwright, _) => {
                 if pu.abs() < 0.6 && (-4.5..4.5).contains(&pv) {
                     M_LOGS
                 } else if (pv.abs() - 2.0).abs() < 0.6 && pu.abs() < 2.5 {
@@ -3294,7 +3302,7 @@ impl Pose {
                     put(u + 1.0, front + RAIL_OUT - 4.0, M_HAY);
                 }
             }
-            Kind::Carpenter => {
+            Kind::Carpenter | Kind::Woodwright => {
                 // Barrels made, a cart's frame and wheel before the door, and boards.
                 for u in [3.0, 6.0] {
                     for (du, dv, m) in BARREL {
@@ -4197,11 +4205,14 @@ impl Kind {
             Smithy => &[&[Woodcutter], &[Smelter], &[TileKiln]],
             // (Open with a forester since 2026-11-26, the owner's: wooden arms
             // for the militia from the start; a smelter and a brick kiln before.)
-            Weaponsmith => &[&[Woodcutter]],
+            // (A woodwright first, and bricks for its walls: the owner,
+            // 2026-11-26 - iron arms only, the wooden ones the woodwright's.)
+            Weaponsmith => &[&[Woodcutter], &[Woodwright], &[TileKiln]],
+            Woodwright => &[&[Woodcutter]],
             Arrowsmith => &[&[Woodcutter]],
             // (Archery and Swordsmen waited for a war stable 2026-11-24 to
             // 26: every garrison is open from the start since, the owner's.)
-            Armory => &[&[Weaponsmith]],
+            Armory => &[&[Weaponsmith, Woodwright]],
             ArrowSupply => &[&[Arrowsmith]],
             Tannery => &[&[Woodcutter], &[Hunter, SheepFarm, PigFarm]],
             Leatherworker => &[&[Tannery]],

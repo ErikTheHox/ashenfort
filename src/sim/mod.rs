@@ -109,10 +109,13 @@ pub struct Camp {
 
 /// What a carpenter's makes, in the order its card lists them.
 pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts];
-/// What a weaponsmith's and an arrowsmith's make, in that order.
-/// (What may be ordered at a weaponsmith: four at most, `Building::orders`.
-/// Its wooden spears and shields are made as the militia want them.)
+/// What a weaponsmith's, a fletcher's (`Kind::Arrowsmith`) and a
+/// woodwright's make, in that order (four at most, `Building::orders`).
+/// The weaponsmith the iron arms (an iron-rimmed shield too) since
+/// 2026-11-26 (the owner): the militia's wooden spears and shields are the
+/// woodwright's.
 pub const WEAPONRY: [Cargo; 3] = [Cargo::Shields, Cargo::Swords, Cargo::Mail];
+pub const WOODWORK: [Cargo; 2] = [Cargo::WoodSpears, Cargo::WoodShields];
 pub const FLETCHING: [Cargo; 4] = [Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
 
 /// What can be ordered at a building, in the order its card lists them
@@ -123,6 +126,7 @@ pub fn order_goods(kind: Kind) -> &'static [Cargo] {
         Kind::Carpenter => &CARPENTRY,
         Kind::Weaponsmith => &WEAPONRY,
         Kind::Arrowsmith => &FLETCHING,
+        Kind::Woodwright => &WOODWORK,
         _ => &[],
     }
 }
@@ -215,7 +219,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 31] = [
+pub const TRADES: [Kind; 32] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -239,6 +243,7 @@ pub const TRADES: [Kind; 31] = [
     Kind::CharcoalBurner,
     // The garrisons' smiths and the horse farm: they want hands only while
     // there are soldiers to arm or horses to raise, and then come first.
+    Kind::Woodwright,
     Kind::Weaponsmith,
     Kind::Arrowsmith,
     Kind::Stable,
@@ -1878,7 +1883,7 @@ impl Game {
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
         let rank = |c: Cargo| if armour(c) { 0 } else if matches!(c, Cargo::Shields | Cargo::WoodShields) { 1 } else { 2 };
         let weapons: u32 = [Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
-        let makers = self.built_of(Kind::Weaponsmith).count() + self.built_of(Kind::Arrowsmith).count();
+        let makers = self.built_of(Kind::Weaponsmith).count() + self.built_of(Kind::Arrowsmith).count() + self.built_of(Kind::Woodwright).count();
         let armour_now = weapons >= ARMOUR_AFTER_WEAPONS || (!self.soldiers.is_empty() && makers > 1);
         let can: Vec<(Cargo, u32)> = wants
             .into_iter()
@@ -1919,11 +1924,15 @@ impl Game {
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
                 let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
-                // The militia: a wooden spear for each place free, and a
-                // wooden shield for each of them without one (2026-11-26).
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
+            }
+            // The militia's wooden arms, the woodwright's since 2026-11-26:
+            // a wooden spear for each place free, and a wooden shield for
+            // each of them without one.
+            Kind::Woodwright => {
                 let militia = kit(room(Kind::MilitiaHall));
                 let unshielded = self.soldiers.iter().filter(|s| s.arm == war::Arm::Militia && !s.shield).count() as u32;
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front), (Cargo::WoodSpears, militia), (Cargo::WoodShields, militia + unshielded)]
+                vec![(Cargo::WoodSpears, militia), (Cargo::WoodShields, militia + unshielded)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);

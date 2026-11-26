@@ -2081,8 +2081,9 @@ fn buildings_are_locked_until_what_they_need_stands() {
     // Two needs: the first missing one is named.
     assert_eq!(game.locked(Kind::Smelter), Some("BUILD AN IRON MINE BEFORE A SMELTER"));
     // The stores of arms wait for their makers; the pig farm for a farm.
-    assert_eq!(game.locked(Kind::Armory), Some("BUILD A WEAPONSMITH BEFORE AN ARMORY"));
-    assert_eq!(game.locked(Kind::ArrowSupply), Some("BUILD AN ARROWSMITH BEFORE AN ARROW SUPPLY"));
+    assert_eq!(game.locked(Kind::Armory), Some("BUILD A WEAPONSMITH OR A WOODWRIGHT BEFORE AN ARMORY"));
+    // (The arrowsmith a fletcher by name since 2026-11-26.)
+    assert_eq!(game.locked(Kind::ArrowSupply), Some("BUILD A FLETCHER BEFORE AN ARROW SUPPLY"));
     assert_eq!(game.locked(Kind::PigFarm), Some("BUILD A FARM BEFORE A PIG FARM"));
     // The messages are made from the buildings' names (owner, 2026-11-21).
     assert_eq!(game.locked(Kind::Tannery), Some("BUILD A HUNTER'S LODGE, A SHEEP FARM OR A PIG FARM BEFORE A TANNERY"));
@@ -3732,14 +3733,15 @@ fn militia_are_raised_with_wooden_arms_and_fight() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
-    for kind in [Kind::Weaponsmith, Kind::MilitiaHall] {
+    // (The woodwright makes the wooden arms since 2026-11-26.)
+    for kind in [Kind::Woodwright, Kind::MilitiaHall] {
         assert!(game.locked(kind).is_none(), "{kind:?} open with a forester alone");
     }
     for x in [100.0, 130.0, 160.0, 350.0, 380.0, 410.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
     game.place_built(pose(Kind::StorageYard, 330.0, 200.0, 0.0, 1.0)).unwrap();
-    game.place_built(pose(Kind::Weaponsmith, 180.0, 300.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Woodwright, 180.0, 300.0, 0.0, -1.0)).unwrap();
     let hall = game.place_built(pose(Kind::MilitiaHall, 330.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(30);
     game.set_stock(Cargo::Food, 3_000);
@@ -9988,9 +9990,12 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     // shields before a second was founded.)
     game.place_built(pose(Kind::Garrison, 360.0, 330.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
-    // A forester, as a played town has: the weaponsmith's lock
-    // (`Kind::requires`; a smelter and a brick kiln 2026-11-25 to 26).
+    // A forester, as a played town has, a woodwright and a brick kiln: the
+    // weaponsmith's lock (`Kind::requires`, since 2026-11-26), and bricks.
     game.place_built(pose(Kind::Woodcutter, 60.0, 120.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Woodwright, 470.0, 120.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::TileKiln, 470.0, 470.0, -1.0, 0.0)).unwrap();
+    game.set_stock(Cargo::RoofTiles, 200);
     // (More than PEOPLE_PER_WEAPONSMITH of them, or one weaponsmith is all
     // the villagers found; and iron and coal to spare, so that the swords
     // and mail count as short: `Game::plan_short`.)
@@ -11052,6 +11057,8 @@ fn a_smith_makes_its_order() {
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     let smith = game.place_built(pose(Kind::Weaponsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
     let fletcher = game.place_built(pose(Kind::Arrowsmith, 340.0, 280.0, 0.0, -1.0)).unwrap();
+    // (Wooden spears at the woodwright's since 2026-11-26.)
+    let wright = game.place_built(pose(Kind::Woodwright, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(10);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 300);
@@ -11059,18 +11066,20 @@ fn a_smith_makes_its_order() {
     game.set_stock(Cargo::Coal, 20);
     game.apply(Command::MakeOrder(smith, Cargo::Swords, 2)).unwrap();
     game.apply(Command::MakeOrder(smith, Cargo::Shields, 1)).unwrap();
+    game.apply(Command::MakeOrder(wright, Cargo::WoodSpears, 1)).unwrap();
+    assert!(game.apply(Command::MakeOrder(smith, Cargo::WoodSpears, 1)).is_err(), "no wooden spears at the weaponsmith's since 2026-11-26");
     game.apply(Command::MakeOrder(fletcher, Cargo::Bows, 2)).unwrap();
     assert!(game.apply(Command::MakeOrder(smith, Cargo::Barrels, 1)).is_err(), "a weaponsmith's makes no barrels");
     let orders = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().orders;
     for _ in 0..6 * DAY_TICKS {
         game.tick();
-        if orders(&game, smith) == [0; 4] && orders(&game, fletcher) == [0; 4] {
+        if orders(&game, smith) == [0; 4] && orders(&game, fletcher) == [0; 4] && orders(&game, wright) == [0; 4] {
             break;
         }
     }
     assert_eq!((orders(&game, smith), orders(&game, fletcher)), ([0; 4], [0; 4]), "both orders made");
     let made = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().made_week.iter().find(|(g, _)| *g == c).map_or(0, |(_, d)| d.iter().sum::<u32>());
-    assert!(made(smith, Cargo::Swords) >= 2 && made(smith, Cargo::Shields) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
+    assert!(made(smith, Cargo::Swords) >= 2 && made(smith, Cargo::Shields) >= 1 && made(wright, Cargo::WoodSpears) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
 }
 
 /// A trading post off the trader's road - no straight drive from it to the
@@ -13006,4 +13015,26 @@ fn a_wave_is_never_smaller_than_the_last() {
     let came = game.skeletons.iter().filter(|s| s.id >= before).count();
     assert!(came >= 300, "no smaller than the last: {came} (the rule alone {})", game.raid_size(game.raids_sent));
     assert_eq!(game.last_wave as usize, came, "and the next measured by it");
+}
+
+/// The woodwright opens with a forester and makes the militia's wooden arms;
+/// the weaponsmith, the iron arms, waits for a woodwright and a brick kiln,
+/// and it and the smelter take ARMS_BRICKS bricks, the fletcher is the
+/// arrowsmith by name (the owner, 2026-11-26).
+#[test]
+fn a_woodwright_before_the_weaponsmith() {
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Woodwright), None, "a woodwright with a forester alone");
+    assert_eq!(game.locked(Kind::Weaponsmith), Some("BUILD A WOODWRIGHT BEFORE A WEAPONSMITH"));
+    game.place_built(pose(Kind::Woodwright, 380.0, 300.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Weaponsmith), Some("BUILD A BRICK KILN BEFORE A WEAPONSMITH"));
+    game.place_built(pose(Kind::TileKiln, 120.0, 330.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Weaponsmith), None);
+    let bricks = (ARMS_BRICKS as f32 * COST_RAISE).ceil() as u32;
+    assert_eq!((Kind::Weaponsmith.brick_cost(), Kind::Smelter.brick_cost()), (bricks, bricks));
+    assert_eq!(final_defense::sim::order_goods(Kind::Woodwright), &[Cargo::WoodSpears, Cargo::WoodShields]);
+    assert!(!final_defense::sim::order_goods(Kind::Weaponsmith).contains(&Cargo::WoodSpears));
+    assert_eq!(Kind::Arrowsmith.name(), "FLETCHER");
 }
