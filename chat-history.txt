@@ -3916,6 +3916,32 @@ The tooltip for the bottom menu, make food menu like the resource menu.
 
 Answer: "Building tip: makes band (Recommended)".
 
+lets make the first enemy apper as now, but make the rest of the game slow, cutting must be done by the forester method
+
+Answers: "The raids' pace"; "Only foresters fell trees"; then "Y1 6 days, Y2+ 4 days" and "Any one working on a site will fell the tree the same ways as a forester, and then chopping up the wood".
+
+the game need to slow down, decrease the amount of starting people by 30%, decrease population in crease by 30% and make sure evryone streams in no matter waht every day, in a group per day. test it runt it balance it to you best content.spring year 3 is the point we want the war to start scaling. that not everything is built by the end of the year 1 is fine! as long as thye can build the wepon smith by mid summer. even if they only can build the wooden wepons, wich is the target
+
+tell me more when did people starv
+
+the town plan was "growth"?
+
+how long before wepon smith where producing wepons
+
+when iron wepons
+
+Answer: the iron chain - "Charcoal counts as coal (Recommended)", "Clay anywhere (Recommended)", "Wider clay search".
+
+how does the enemy scale, in count?
+
+how many spawn per wave and on what day from first spawn
+
+just always build out closes iron and coal mine. build "town palaner" buidlings during the test.
+
+but from year 3 first wave i want 100, then scale even faster, i want it to overshadow the human population in growth
+
+from mid year 2 i want a wave every other day
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.

@@ -246,8 +246,10 @@ pub const NPC_SPEED: f32 = 1.4;
 /// on a road worn as far as it goes. Faster paths draw more feet, which wears
 /// them further.
 pub const ROAD_PACE: f32 = 1.7;
-pub const START_SETTLERS: u32 = 50;
-pub const START_CHILDREN: u32 = 8;
+/// (30% fewer since 2026-11-26, the owner: "the game needs to slow down";
+/// 50 and 8 till then.)
+pub const START_SETTLERS: u32 = 35;
+pub const START_CHILDREN: u32 = 6;
 /// (As much as the town hall holds: about 17 days for all of them.)
 pub const START_FOOD: u32 = 1000;
 /// Wood for fifteen houses (200 until 2026-11-21, the owner's) - and on a
@@ -312,8 +314,14 @@ pub const IMMIGRATION_TICKS: u64 = 600;
 /// (Doubled 2026-11-18, for a town that grows faster; and 30% more again
 /// on 2026-11-21, the owner - with the same groups a day, each a third
 /// larger.)
-pub const IMMIGRANTS_PER_DAY: f32 = 15.6;
-pub const IMMIGRANTS_WAITING: f32 = 62.4;
+/// (Since 2026-11-26, the owner: "the game needs to slow down ... make sure
+/// everyone streams in no matter what every day, in a group per day". With
+/// nothing holding them back - till then eight homeless did - 15.6 and 13%
+/// of the people, or even 30% fewer, grew a town to 1300 by the first raid
+/// and 4000 by the end of Y2, which then starved: 4 a day and 1% of the
+/// people aim at about 200 by the end of Y1, 450 by the end of Y2.)
+pub const IMMIGRANTS_PER_DAY: f32 = 4.0;
+pub const IMMIGRANTS_WAITING: f32 = 16.0;
 pub const GROUP_MIN: u32 = 4;
 
 /// The population lock's cap goes up and down by this on the town screen
@@ -326,7 +334,7 @@ pub const GROUPS_PER_DAY: u8 = 1;
 /// more group a day for every GROUP_PEOPLE people (the day's wave split
 /// between them, each by its own road), and one more without a roof
 /// allowed for every HOMELESS_PEOPLE.
-pub const IMMIGRANT_SHARE: f32 = 0.13;
+pub const IMMIGRANT_SHARE: f32 = 0.01;
 pub const IMMIGRANT_DAYS: f32 = 4.0;
 pub const GROUP_PEOPLE: usize = 50;
 pub const HOMELESS_PEOPLE: usize = 20;
@@ -748,8 +756,8 @@ pub const ROOF_WORK: u32 = 1200;
 pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 
 // --- Clay and roof tiles (`dokumentation/happiness-plan.md`, phase 5) -------
-/// A clay pit stands by water - some of the water within CLAY_WATER px of
-/// it - and its diggers bring up a unit of clay every CLAY_TICKS, CLAY_BATCH
+/// A clay pit stands anywhere (by water only, CLAY_WATER px, till
+/// 2026-11-26) - and its diggers bring up a unit of clay every CLAY_TICKS, CLAY_BATCH
 /// at a time (since 2026-11-26, the owner's; one at a time before, at the
 /// same pace), while the stores hold under CLAY_KEEP. Villagers found one within CLAY_SEARCH px of
 /// the town hall (320 until 2026-11-26, the owner's: a town with no water
@@ -758,11 +766,13 @@ pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 /// owner, 2026-11-26) - and the kilns when bricks are wanted: from the end of the first spring, or once there is an iron mine,
 /// a house of tier 2, a kiln or a potter - and then BRICK_KILNS kilns (one
 /// before summer), ahead of the town's other sites (`Game::settle`).
-pub const CLAY_WATER: f32 = 8.0;
 pub const CLAY_TICKS: u32 = 240;
 pub const CLAY_BATCH: u8 = 5;
 pub const CLAY_KEEP: u32 = 40;
-pub const CLAY_SEARCH: f32 = 640.0;
+/// (The villagers' shore search reaches CLAY_SEARCH from the hall - 640 till
+/// 2026-11-26 - and with no shore that near, the pit goes on open ground
+/// by the town: the owner, "wider clay search" and "clay anywhere".)
+pub const CLAY_SEARCH: f32 = 1280.0;
 pub const BRICK_KILNS: usize = 2;
 /// Arms by summer (the owner, 2026-11-26): the villagers mark the first
 /// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first weaponsmith
@@ -1237,18 +1247,29 @@ pub const RAID_GROWTH: f32 = 1.05;
 /// mid Y2, as many as the people by mid Y3 (WAVE_PEOPLE_YEAR), three
 /// times by its end.
 pub const WAVE_PEOPLE: f32 = 1.0;
-pub const WAVE_PEOPLE_YEAR: f32 = 2.5;
+/// From Y3 (WAR_YEAR) a raid is at least WAR_FIRST strong at its first,
+/// WAR_A_YEAR times as many a year later - about a third more with each
+/// raid, every RAID_DAYS_YEAR2 - so the dead outgrow any town (the owner,
+/// 2026-11-26: "from year 3 first wave I want 100, then scale even faster,
+/// I want it to overshadow the human population in growth").
+pub const WAR_YEAR: f32 = 2.0;
+pub const WAR_FIRST: f32 = 100.0;
+pub const WAR_A_YEAR: f32 = 10.0;
+/// (A year later since 2026-11-26, the owner: "spring year 3 is the point
+/// we want the war to start scaling" - the giants, the necromancers and the
+/// waves' size all a year on; 2.5, 1.5 and 1.25 till then.)
+pub const WAVE_PEOPLE_YEAR: f32 = 3.5;
 pub const WAVE_PEOPLE_A_YEAR: f32 = 10.0;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
 /// its end.
 pub const GIANTS_MID_Y2: f32 = 4.0;
-pub const GIANTS_YEAR: f32 = 1.5;
+pub const GIANTS_YEAR: f32 = 2.5;
 pub const GIANTS_A_YEAR: f32 = 10.0;
 /// From NECROS_YEAR (a quarter into Y2) a raid brings at least one
 /// necromancer, one more every 1 / NECROS_A_YEAR of a year: six by mid Y3.
-pub const NECROS_YEAR: f32 = 1.25;
+pub const NECROS_YEAR: f32 = 2.25;
 pub const NECROS_A_YEAR: f32 = 4.0;
 /// The first raid is FIRST_RAID times the size the rule gives (the owner,
 /// 2026-11-21: half as big again), and the first raids climb from it by
@@ -1302,14 +1323,20 @@ pub const DEAD_WEAR: u8 = 2;
 /// its trunk left lying the way the giant went (for a forester to chop),
 /// and leaves under its feet are gone too.
 pub const GIANT_TRAMPLE: f32 = 4.0;
-pub const RAID_DAYS: u32 = 3;
+/// (After the first, a raid every 6 days in the first year and every 4
+/// from the second: the owner, 2026-11-26, "the rest of the game slow" -
+/// till then 3, then 2, then a raid a day.)
+pub const RAID_DAYS: u32 = 6;
 pub const RAIDS_SLOW: u32 = 2;
-pub const RAID_DAYS_LATER: u32 = 2;
+pub const RAID_DAYS_LATER: u32 = 6;
 /// From the raids' second year - the year after the one the first raid
-/// came in - a raid comes every RAID_DAYS_YEAR2 (a wave a day), its size
+/// came in - a raid comes every RAID_DAYS_YEAR2 (a wave every 4 days), its size
 /// by the year (`WAVE_PEOPLE`). The first year keeps its pace and its
 /// size: a new town is not to fall in its first autumn.
-pub const RAID_DAYS_YEAR2: u32 = 1;
+pub const RAID_DAYS_YEAR2: u32 = 4;
+/// And from the middle of that year, one every RAID_DAYS_MID2 (the owner,
+/// 2026-11-26: "from mid year 2 I want a wave every other day").
+pub const RAID_DAYS_MID2: u32 = 2;
 /// A raid comes on arrayed, gathers, and storms together (the owner,
 /// 2026-11-25: "they should spread out, hold together, and try to engage
 /// together" - they came in a file by one road and were shot down a few at

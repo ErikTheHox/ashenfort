@@ -382,13 +382,16 @@ impl Game {
     pub fn raid_size(&self, wave: u32) -> u32 {
         let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32;
         let y = self.years_in(self.raid_day(wave.saturating_sub(1)));
-        let size = if y >= 1.0 {
-            (self.pop as f32 * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR.powf(y - WAVE_PEOPLE_YEAR)).max(base)
-        } else {
-            let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
-            let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
-            base * FIRST_RAID * ramp * RAID_GROWTH.powi(after)
-        };
+        let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
+        let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
+        let rule = base * FIRST_RAID * ramp * RAID_GROWTH.powi(after);
+        // (From Y2 by the year, but never under the first year's rule: with
+        // the slower raids of 2026-11-26 the third raid falls in Y2, and by
+        // the year alone it came smaller than the first.)
+        let size = if y >= 1.0 { (self.pop as f32 * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR.powf(y - WAVE_PEOPLE_YEAR)).max(rule) } else { rule };
+        // From Y3: WAR_FIRST at its first raid, WAR_A_YEAR times as many a
+        // year on - outgrowing any town (the owner, 2026-11-26).
+        let size = if y >= WAR_YEAR { size.max(WAR_FIRST * WAR_A_YEAR.powf(y - WAR_YEAR)) } else { size };
         size.round().min(1.0e6) as u32
     }
 
@@ -457,12 +460,24 @@ impl Game {
     /// raid rises at dawn, one a day at the most: a game behind these days
     /// - saved before 2026-11-25 - catches up a raid a day.)
     pub fn raid_day(&self, n: u32) -> u32 {
-        let early = |n: u32| self.first_raid() + n.min(RAIDS_SLOW) * RAID_DAYS + n.saturating_sub(RAIDS_SLOW) * RAID_DAYS_LATER;
+        // Raid by raid: the first year's gaps, then RAID_DAYS_YEAR2 in the
+        // raids' second year, and from its middle RAID_DAYS_MID2 (the
+        // owner, 2026-11-26: "from mid year 2 I want a wave every other day").
         let year2 = self.raids_year2();
-        match (0..n).find(|&k| early(k) >= year2) {
-            Some(k) => early(k) + (n - k) * RAID_DAYS_YEAR2,
-            None => early(n),
+        let mid2 = year2 + YEAR_DAYS / 2;
+        let mut day = self.first_raid();
+        for k in 0..n.min(2000) {
+            day += if day >= mid2 {
+                RAID_DAYS_MID2
+            } else if day >= year2 {
+                RAID_DAYS_YEAR2
+            } else if k < RAIDS_SLOW {
+                RAID_DAYS
+            } else {
+                RAID_DAYS_LATER
+            };
         }
+        day
     }
 
     /// The day the dead first come: mid-autumn, the first that falls once the

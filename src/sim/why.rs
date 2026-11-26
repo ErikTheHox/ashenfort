@@ -126,7 +126,10 @@ impl Game {
         } else if matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith) && self.arm_wants(kind).iter().any(|&(c, want)| self.arm_held(c) < want && !super::npc::extras(c).is_empty()) {
             // (Arms wanted of it, and no metal it can have for them.)
             return Some(Why::Short(Cargo::Iron));
-        } else if matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Carpenter) {
+        } else if matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Carpenter | Kind::Logistics) {
+            // (A hauler with nothing far to fetch waits for loads, as a hay
+            // cutter waits for want of hay: the smaller start of 2026-11-26
+            // founds one before anything is far.)
             return Some(Why::NotWanted);
         }
         Some(Why::Idle)

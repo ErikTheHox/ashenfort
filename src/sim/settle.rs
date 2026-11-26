@@ -403,7 +403,9 @@ impl Game {
         // (The stone mine first: coal and iron wait for it, `Kind::requires`.)
         for (kind, people) in [(Kind::Mine, STONE_MINE_PEOPLE), (Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {
             // (No iron mine before a coal mine is marked: the owner, 2026-11-20.)
-            let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) > 0;
+            // (A charcoal burner's coal counts too since 2026-11-26, the
+            // owner: a town burning its coal never opened an iron mine.)
+            let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) + of(Kind::CharcoalBurner) > 0;
             if afford(kind) && of(kind) == 0 && pop >= people && coal_first && self.seek(kind, |g| g.found_mine(kind, centre)) {
                 return;
             }
@@ -1033,7 +1035,9 @@ impl Game {
                 }
             }
         }
-        false
+        // No shore within reach: clay dug from the earth by the town (the
+        // owner, 2026-11-26: "clay anywhere").
+        self.found_at(Kind::ClayPit, &[centre], (120.0, 320.0))
     }
 
     /// How much water a fishery's pier would stand over, on water wide

@@ -381,9 +381,11 @@ other castle-building games; the rules are our own.
   wood: every open cell costs them alike, so they come the straight way, over fields and
   through forest. Their steps wear the ground twice as hard as a villager's: the way the raids
   come by widens, turns to dirt and, worn far enough, loses its trees; it fades as any path.
-- The first raid comes in mid-autumn of the first year, the second 3 days later, then one every 2
-  days - and **from the second year one every day** (since 2026-11-25, the owner: "larger
-  numbers and faster"; `RAID_DAYS_YEAR2`). A raid rises at dawn, one a day at the most: a game
+- The first raid comes in mid-autumn of the first year, then **one every 6 days in the first
+  year and one every 4 from the second** (since 2026-11-26, the owner: "make the first enemy
+  appear as now, but make the rest of the game slow"; `RAID_DAYS`, `RAID_DAYS_LATER`,
+  `RAID_DAYS_YEAR2`. From 2026-11-25 the second came 3 days after the first, then one every 2
+  days, and from the second year one every day.) A raid rises at dawn, one a day at the most: a game
   saved before then, behind these days, has one each dawn till it has caught up.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, the first raid half as big
@@ -400,7 +402,14 @@ other castle-building games; the rules are our own.
   10 crows, a bloated one and a necromancer; a week of raids on, 167 and 4 giants. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)
-- **Fast and hard: no town outlasts its third year** (since 2026-11-25, the owner: "by mid year
+- **The war scales from the spring of Y3** (since 2026-11-26, the owner: "spring year 3 is the
+  point we want the war to start scaling"): the year curves below all a year later
+  (`WAVE_PEOPLE_YEAR` 3.5, `GIANTS_YEAR` 2.5, `NECROS_YEAR` 2.25) - the first giant at the start of
+  Y3, four by its middle, forty by mid Y4; a wave as big as the town by mid Y4. From Y2 a raid is
+  never smaller than the first year's rule would make it (with a raid every 6 days the third
+  falls in Y2, and by the year alone it came smaller than the first). Crows still from Y2's
+  summer. The rest of this entry is the 2026-11-25 scaling as it stood, a year sooner:
+- **Fast and hard: no town outlasts its third year** (2026-11-25 to 26, the owner: "by mid year
   2 there should be like 4 [giants], necron summoner should appear ... by mid year 3 the wave can
   be the size of the town people, and the giant count can be in the 30-50 range ... by the end
   of year 3 no one should be alive, drop the difficulty"). The years are the game's own: Y1 the
@@ -511,7 +520,7 @@ other castle-building games; the rules are our own.
      (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px of
      the town hall and of every other building (since 2026-11-25: of the hall alone before, and in a
      town grown 1,960 px from its hall a raid hurried up to its outer houses) they hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
-     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 2 days after the second, and every day from the second year (`Game::raid_day`).
+     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 6 days after it in the first year and every 4 from the second (`Game::raid_day`, since 2026-11-26).
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.
    - **Arrayed, gathering, storming** (since 2026-11-25, the owner: "spread out, hold toghter,

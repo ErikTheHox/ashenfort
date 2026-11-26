@@ -2758,14 +2758,10 @@ impl Pose {
                 }
             }
         }
-        // A clay pit by the water: some of it within CLAY_WATER.
-        if self.kind == Kind::ClayPit && reason.is_none() {
-            let mut water = false;
-            self.pixels(CLAY_WATER, |x, y, _, _| water |= world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)]));
-            if !water {
-                reason = Some("A CLAY PIT MUST STAND BY WATER");
-            }
-        }
+        // (A clay pit stood only by the water till 2026-11-26: the owner,
+        // "clay anywhere" - a town with no shore near never had bricks, a
+        // smelter or iron. The villagers still look for a shore first,
+        // `Game::found_clay_pit`.)
         let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);
         if dock && !is_water(world.ground[world.idx(tx as usize, ty as usize)]) {
             reason = Some("THE PIER MUST REACH OPEN WATER");

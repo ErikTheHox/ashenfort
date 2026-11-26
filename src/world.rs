@@ -2199,6 +2199,14 @@ impl World {
         self.trunks.iter().map(|&c| c as usize).filter_map(|c| self.trunk(c).map(|t| (c, (t.cx() - x).hypot(t.cy() - y)))).filter(|&(_, d)| d < reach).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(c, _)| c)
     }
 
+    /// A felled tree whose stump is at a point, on any ground - a site's
+    /// too, which `trunk_at` leaves out (a site's builders cut up the trees
+    /// they fell there: `Game::clear_site`).
+    pub fn felled_at(&self, x: f32, y: f32) -> Option<usize> {
+        let cell = (y as usize / TREE_CELL) * self.size.div_ceil(TREE_CELL) + x as usize / TREE_CELL;
+        self.tree(cell).filter(|t| t.state == TreeState::Felled && t.x == x as u16 && t.y == y as u16).map(|_| cell)
+    }
+
     /// The felled tree whose stump is at a point, if any.
     pub fn trunk_at(&self, x: f32, y: f32) -> Option<usize> {
         let cell = (y as usize / TREE_CELL) * self.size.div_ceil(TREE_CELL) + x as usize / TREE_CELL;

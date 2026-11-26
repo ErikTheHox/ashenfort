@@ -665,6 +665,14 @@ forester's hut, that has some in reach, and gather there. (Before: at most a qua
 village felled, and only up to the aim, from where they stood - in a grown town dozens stood
 about with wood short.) Clicking one standing about says why there is nothing for them.
 
+The town hall comes with its settlers: 35 grown-ups and 6 children (30% fewer since
+2026-11-26, the owner: "the game needs to slow down"; 50 and 8 till then).
+
+A tree on a site is felled as a forester fells one (since 2026-11-26, the owner: "any one
+working on a site will fell the tree the same way as a forester, and then chop up the wood"):
+it comes down and lies where it fell, and is cut up there before its wood is the site's. (Till
+then it went at a stroke.)
+
 A new village does not all crowd round the hall. Once the settlers know the lie of the land
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
 fire pit and a forester's. The hall itself stands the moment it is placed; the settlers build
@@ -1794,15 +1802,16 @@ where the dead come (their next raid's side) - the other side of the map: three
   (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
   screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
-  - Whatever the stores hold (since 2026-11-26), about 15.6 more people a
-    day, plus 13% of the town's people, make up their minds to come (three in ten of that in
-    winter; more to a content town, fewer to an unhappy one), up to 62 waiting or four days'
-    worth, whichever is more (since 2026-11-21, the owner: 30% more than the 12 and 10% before,
-    so each group is about a third larger).
-  - They come in one wave a day: once at least 4 are waiting, fewer than eight villagers
-    are without a roof and the stores still hold the food (since 2026-11-24), all who are waiting set out together of a morning by one of
-    the old roads, and camp together if night falls on the way. A larger town sends one more
-    group a day for every 50 people, the day's wave split between them.
+  - Whatever the stores hold (since 2026-11-26), about 10.9 more people a day, plus 9.1% of the
+    town's people, make up their minds to come (more to a content town, fewer to an unhappy
+    one): 30% fewer since 2026-11-26, the owner ("the game needs to slow down"; 15.6 and 13%
+    till then).
+  - They come every day, as one group (since 2026-11-26, the owner: "make sure everyone streams
+    in no matter what every day, in a group per day"): the day's newcomers set out together by
+    one of the old roads and camp together if night falls on the way - homeless in the town or
+    not, the dead about or not. Only the player's population lock holds them back, and a town
+    that has fallen gets none. (Till then eight without a roof held them off, so did more dead
+    than living, and a larger town sent a group more for every 50 people.)
   - About a third of a group are children, when that leaves more than two grown-ups.
   - A group of six or more brings a horse-drawn wagon with 60 food. The horse and the wagon
     (a horse cart) stay with the village. A group of ten or more also leads a second horse in.
