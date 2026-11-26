@@ -150,6 +150,9 @@ pub enum Command {
     Rehire(u32),
     /// A company is disbanded: its soldiers go home and are villagers again.
     Disband(u32),
+    /// A tower's own crew set to so many bowmen, 0 to TOWER_ARCHERS: raised,
+    /// grown, cut (the last to join let go) or let go (the owner, 2026-11-26).
+    Crew(u16, u8),
     /// Where a garrison's new companies meet (None: the spawn point).
     Rally(u16, Option<(f32, f32)>),
     /// Where new garrisons' companies meet, by default.
@@ -312,6 +315,10 @@ pub struct Game {
     /// while the villagers are out of `npcs`, stepping).
     #[serde(skip)]
     pub bowmen: (u32, u32),
+    /// The villagers hiding in a tower who are up on it, at the places its
+    /// crew leaves open (`man_towers`, every tick).
+    #[serde(skip)]
+    pub tower_up: Vec<u32>,
     /// What the taxes brought in last midnight.
     pub taxed: u32,
     /// The dead put down, and travellers hired to fight them.
@@ -775,6 +782,7 @@ impl Game {
             arrows_flying: Vec::new(),
             half_sheaves: Vec::new(),
             bowmen: (0, 0),
+            tower_up: Vec::new(),
             slain: 0,
             hired: 0,
             taxed: 0,
@@ -2262,6 +2270,7 @@ impl Game {
             Command::Join(into, from) => self.join_companies(into, from),
             Command::Rehire(company) => self.rehire(company),
             Command::Disband(company) => self.disband_company(company),
+            Command::Crew(tower, size) => self.set_crew(tower, size),
             Command::Rally(garrison, at) => self.set_rally(garrison, at),
             Command::Troop(stable, arm) => self.set_troop(stable, arm),
             Command::SpawnPoint(at) => {

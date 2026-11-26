@@ -1690,7 +1690,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             && (n.tx - n.x).abs() < 0.6
             && (n.ty - n.y).abs() < 0.6
             && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.pose.spot_at(n.tx, n.ty)).is_some_and(|s| s.labour == Labour::Inside);
-        if indoors || !n.visible() || !w.inside(n.x as i32, n.y as i32) {
+        // (One hiding in a tower, up on it at an open place, is in sight.)
+        if indoors || (!n.visible() && game.on_tower(n).is_none()) || !w.inside(n.x as i32, n.y as i32) {
             continue;
         }
         // A fisher at work is out in a boat, drawn with the boats (close enough to see one).

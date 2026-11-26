@@ -3452,6 +3452,49 @@ fn guards_man_the_towers() {
     assert!(game.arrows < 20, "with the tower's arrows");
 }
 
+/// A tower's crew is set by its slider (`Command::Crew`): raised, cut,
+/// let go. The places it leaves open go to the grown villagers hiding in
+/// the tower, who shoot from them with its arrows (the owner, 2026-11-26).
+#[test]
+fn a_towers_crew_is_set_and_its_refugees_take_the_open_places() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let t = game.place_built(pose(Kind::Tower, 300.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 1_000);
+    let crew = |game: &Game| game.companies.iter().find(|c| c.home == t).map(|c| c.size);
+    game.apply(Command::Crew(t, 4)).unwrap();
+    assert_eq!(crew(&game), Some(4), "a crew of four raised");
+    game.apply(Command::Crew(t, 2)).unwrap();
+    assert_eq!(crew(&game), Some(2), "cut to two");
+    game.apply(Command::Crew(t, 0)).unwrap();
+    assert_eq!(crew(&game), None, "let go");
+    // Twelve grown villagers hiding in it, one of the dead in its reach:
+    // ten of them up at its places, shooting.
+    game.buildings[t as usize].as_mut().unwrap().goods[Cargo::Arrows as usize] = 20;
+    let door = game.buildings[t as usize].as_ref().unwrap().door_px();
+    let day = game.clock.day();
+    let hiding: Vec<u32> = game.npcs.iter().filter(|n| n.adult(day)).take(12).map(|n| n.id).collect();
+    assert_eq!(hiding.len(), 12);
+    for n in game.npcs.iter_mut().filter(|n| hiding.contains(&n.id)) {
+        (n.state, n.at, n.x, n.y) = (State::Hide, t, door.0, door.1);
+    }
+    // (Near enough to keep them hiding: within FEAR_RADIUS; held still.)
+    let mut dead = Skeleton::new(0, 300.0, 370.0, DeadKind::Skeleton);
+    dead.hp = 200;
+    game.skeletons.push(dead);
+    for _ in 0..200 {
+        (game.skeletons[0].x, game.skeletons[0].y, game.skeletons[0].step) = (300.0, 370.0, (0.0, 0.0));
+        game.tick();
+    }
+    // (A guard on duty may stand by as well, with no place left for it.)
+    assert_eq!(game.tower_up.len(), TOWER_ARCHERS, "ten of the twelve up");
+    assert!(game.tower_up.iter().all(|id| hiding.contains(id)), "all of them those hiding there");
+    assert!(game.npcs.iter().filter(|n| game.tower_up.contains(&n.id)).all(|n| game.on_tower(n) == Some(t)), "and counted as up on it");
+    assert!(game.skeletons.first().is_some_and(|d| d.hp < 200), "and shooting");
+}
+
 /// With a crow after them, a villager runs past the nearest shelter to one
 /// under a manned tower's bows; from the dead on foot, to the nearest as
 /// ever (the owner, 2026-11-24).

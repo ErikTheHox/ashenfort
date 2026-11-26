@@ -598,18 +598,23 @@ other castle-building games; the rules are our own.
      dead while up a tower.
    - *Tower crews done* (2026-11-18, [camps-plan.md](camps-plan.md) phase 4). Who mans a tower,
      first to last:
-     - **Its own crew:** a click on a tower opens its panel. `STAFF TOWER` raises a crew of 10
-       bowmen for it (4 until 2026-11-25, the owner's), enlisted from the villagers like any
+     - **Its own crew:** a click on a tower opens its panel. Its `CREW` slider (since 2026-11-26, the
+       owner's; `STAFF TOWER`, all 10, before) sets how many of its 10 places its own bowmen take,
+       0 to 10 (`Command::Crew`): raised if it has none, cut to size (the last to join go home), or
+       let go at 0. Bowmen (4 places until 2026-11-25, the owner's) are enlisted from the villagers like any
        company, each taking a bow from the tower's store (which now keeps 10 bows besides its
        arrows, gathered by the haulers). They live in the tower and stand on it - the
        platform's corners, then the bastions and boxes round it, none by the door
        (`TOWER_PLACES`) - shooting 1.95 times as far as from the ground (175 px; half as far again until 2026-11-24)
-       with arrows from its store. They take no orders ("A TOWER'S CREW STAYS ON ITS TOWER");
-       `DISBAND` on the panel lets them go.
+       with arrows from its store. They take no orders ("A TOWER'S CREW STAYS ON ITS TOWER").
+     - **Those hiding in it:** the places its crew leaves open go first to the grown villagers who
+       took refuge in the tower from the dead - they climb up to them and shoot with its bows and
+       arrows while they hide there (since 2026-11-26, the owner's: "part of the staff while they
+       are refuge"); children stay inside. Who flees where is unchanged: the nearest shelter.
      - **Bowmen posted by it:** with no crew, the first 10 bowmen of a company standing at its
        post within 60 px of the tower go in by its door and up to those places, shooting from
        there as far as a crew. They come down when the company moves on.
-     - **The town guards** on duty, as before, when no soldiers man it.
+     - **The town guards** on duty take what places are still open.
    - *Towers on walls done* (2026-11-18): a tower set down within its own size of a wall goes onto
      it - over the wall's middle where it is nearest, its door on the inside. The wall under it
      is cut away (and a stair there with it), as for a gatehouse; the way through stays shut, and
