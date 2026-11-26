@@ -3613,6 +3613,25 @@ fn archery_and_swordsmen_wait_for_a_war_stable() {
     }
 }
 
+/// Coal and iron mines wait for a stone mine (the owner, 2026-11-26),
+/// open as soon as one is marked.
+#[test]
+fn coal_and_iron_mines_wait_for_a_stone_mine() {
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    for kind in [Kind::CoalMine, Kind::IronMine] {
+        let why = game.locked(kind);
+        assert!(why.is_some_and(|w| w.contains(Kind::Mine.name())), "{kind:?} locked with no stone mine: {why:?}");
+    }
+    assert!(game.locked(Kind::Mine).is_none(), "a stone mine is not");
+    game.world.nodes.push((380.0, 380.0, Kind::Mine.quarries().unwrap()));
+    game.place(pose(Kind::Mine, 380.0, 380.0, 0.0, -1.0)).unwrap();
+    for kind in [Kind::CoalMine, Kind::IronMine] {
+        assert!(game.locked(kind).is_none(), "{kind:?} open once a stone mine is marked");
+    }
+}
+
 /// The villagers' first tavern goes as near the hall as it fits: houses
 /// all round it 60-120 px out, it is still put inside them, not out past
 /// them (the owner, 2026-11-24).
@@ -7238,6 +7257,28 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
     assert_eq!(game.moved_away as usize, family.len(), "none of them left");
 }
 
+/// The villagers' first clay pit stands by the sixth day of spring, in a
+/// town started as a new game starts (the owner, 2026-11-26).
+#[test]
+fn the_first_clay_pit_stands_by_the_sixth_day_of_spring() {
+    let mut world = World::blank(2048);
+    for y in 0..2048 {
+        for x in 1300..1400 {
+            world.ground[y * 2048 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 71);
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.autonomy = true;
+    let by = 6 * DAY_TICKS as u64;
+    let built = |g: &Game| g.buildings.iter().flatten().any(|b| b.kind() == Kind::ClayPit && b.built);
+    while game.clock.tick < by && !built(&game) {
+        game.tick();
+    }
+    assert!(built(&game), "a clay pit built by the end of spring 6 (day {}, pit {:?})", game.clock.day(), game.buildings.iter().flatten().find(|b| b.kind() == Kind::ClayPit).map(|b| (b.progress, b.kind().build_work())));
+}
+
 /// Bricks come early (the owner, 2026-11-26). In the first spring, with no
 /// iron mine, no house of tier 2 and no kiln, nobody marks a clay pit; an
 /// iron mine placed, the villagers mark a clay pit by the water - some 600
@@ -7268,7 +7309,8 @@ fn bricks_are_started_by_an_iron_mine_and_by_summer() {
     game.clock.tick = (GRACE_DAYS + 1) as u64 * DAY_TICKS as u64;
     let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
     run(&mut game, FAR_INSTALL_DELAY as u32 + DAY_TICKS / 2);
-    assert_eq!((of(&game, Kind::ClayPit), of(&game, Kind::TileKiln)), (0, 0), "no bricks wanted yet in spring");
+    // (The first clay pit comes in any case, since 2026-11-26; no kiln yet.)
+    assert_eq!(of(&game, Kind::TileKiln), 0, "no bricks wanted yet in spring");
     game.world.nodes = vec![(1024.0, 1420.0, G_IRON)];
     game.place_built(pose(Kind::IronMine, 1024.5, 1420.5, 0.0, -1.0)).unwrap();
     run(&mut game, DAY_TICKS);

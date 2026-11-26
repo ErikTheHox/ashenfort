@@ -4202,7 +4202,9 @@ impl Kind {
         use Kind::*;
         match self {
             // The industry starts with a forester (owner, 2026-11-21).
-            Mine | CoalMine | IronMine | CharcoalBurner | ClayPit => &[&[Woodcutter]],
+            Mine | CharcoalBurner | ClayPit => &[&[Woodcutter]],
+            // A stone mine before coal and iron (the owner, 2026-11-26).
+            CoalMine | IronMine => &[&[Woodcutter], &[Mine]],
             Stable => &[&[Woodcutter], &[HayCutter]],
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],
