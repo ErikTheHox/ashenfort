@@ -4350,3 +4350,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-26 10:48 UTC  PR #519: Gatehouses of stone, breaches mended with the dead near, towers in the walled test town
 2026-11-26 10:53 UTC  PR #520: stone map: stones mined whole, 20 kept, some under trees, sites cleared of stones
 2026-11-26 12:13 UTC  PR #521: bowmen carry swords and strike the dead beside them; 66% more wall stairs
+2026-11-26 12:16 UTC  PR #522: The build menu's tip by icons: costs, a clock, and what it makes as a band
