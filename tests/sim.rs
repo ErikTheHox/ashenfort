@@ -3667,6 +3667,45 @@ fn every_garrison_is_open_from_the_start() {
     }
 }
 
+/// The militia (the owner, 2026-11-26): the weaponsmith is open with a
+/// forester alone and, with no iron, makes wooden spears and wooden
+/// shields; the militia hall, open from the start, raises a company with
+/// them - spears first, then shields - and they put down the dead.
+#[test]
+fn militia_are_raised_with_wooden_arms_and_fight() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Arm;
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    for kind in [Kind::Weaponsmith, Kind::MilitiaHall] {
+        assert!(game.locked(kind).is_none(), "{kind:?} open with a forester alone");
+    }
+    for x in [100.0, 130.0, 160.0, 350.0, 380.0, 410.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::StorageYard, 330.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Weaponsmith, 180.0, 300.0, 0.0, -1.0)).unwrap();
+    let hall = game.place_built(pose(Kind::MilitiaHall, 330.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 600);
+    game.set_stock(Cargo::Iron, 0);
+    game.apply(Command::Hire(hall, 4)).unwrap();
+    let militia = |g: &Game| g.soldiers.iter().filter(|s| s.arm == Arm::Militia).count();
+    let raised = (0..4 * DAY_TICKS).any(|_| {
+        game.tick();
+        militia(&game) >= 4 && game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.shield)
+    });
+    assert!(raised, "four militia raised, each with a wooden shield: {} of them, {} shields, spears {} shields {} in store", militia(&game), game.soldiers.iter().filter(|s| s.shield).count(), game.stock(Cargo::WoodSpears), game.stock(Cargo::WoodShields));
+    assert!(game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.toughness() == SOLDIER_WOUNDS + WOOD_SHIELD_WOUNDS + if s.armour == 1 { LEATHER_WOUNDS } else { 0 }), "a wooden shield takes a blow more");
+    // One of the dead walks up to them where they stand.
+    let c = game.companies.iter().find(|c| c.home == hall).unwrap().anchor;
+    game.skeletons.push(Skeleton::new(0, c.0 + 30.0, c.1, DeadKind::Skeleton));
+    run(&mut game, DAY_TICKS / 6);
+    assert!(game.skeletons.is_empty() && game.slain >= 1, "the militia put it down: {} left", game.skeletons.len());
+}
+
 /// The dead are drawn to a garrison before the town hall and the houses
 /// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
 /// the north, the hall to the south, a garrison off to the east, goes to
@@ -9830,10 +9869,9 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     // shields before a second was founded.)
     game.place_built(pose(Kind::Swordsmen, 360.0, 330.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
-    // A smelter and a brick kiln, as a played town has: the weaponsmith's
-    // lock (`Kind::requires`).
-    game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::TileKiln, 60.0, 420.0, 1.0, 0.0)).unwrap();
+    // A forester, as a played town has: the weaponsmith's lock
+    // (`Kind::requires`; a smelter and a brick kiln 2026-11-25 to 26).
+    game.place_built(pose(Kind::Woodcutter, 60.0, 120.0, 1.0, 0.0)).unwrap();
     // (More than PEOPLE_PER_WEAPONSMITH of them, or one weaponsmith is all
     // the villagers found; and iron and coal to spare, so that the swords
     // and mail count as short: `Game::plan_short`.)

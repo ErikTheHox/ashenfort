@@ -557,7 +557,7 @@ pub const MARKET_UNSERVED: usize = 6;
 pub const MARKET_CLUSTER: f32 = 200.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8, 1, 3, 3];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8, 1, 3, 3, 2, 2];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -949,6 +949,11 @@ pub const KILN_DAYS: u32 = 4;
 /// free in them, a reserve by the people (ARMS_SHARE), and arrows for the bowmen to refill.
 /// (No spears since 2026-11-23, the owner's: swordsmen do for the front line.)
 pub const SHIELD_TICKS: u32 = 480;
+/// Of wood alone (the owner, 2026-11-26): a wooden spear from a unit of
+/// wood in WOOD_SPEAR_TICKS, a wooden shield from two in WOOD_SHIELD_TICKS -
+/// the militia's arms (`Kind::MilitiaHall`).
+pub const WOOD_SPEAR_TICKS: u32 = 300;
+pub const WOOD_SHIELD_TICKS: u32 = 360;
 pub const BOW_TICKS: u32 = 600;
 pub const ARROW_TICKS: u32 = 480;
 /// With no iron, an arrowsmith makes arrows of wood alone, their points
@@ -974,6 +979,12 @@ pub const SWORD_REACH: f32 = 5.0;
 /// does not wheel about (the owner, 2026-11-24).
 pub const ENGAGE_RANGE: f32 = 40.0;
 pub const SWORD_HIT: u8 = 2;
+/// The militia (`Kind::MilitiaHall`, the owner, 2026-11-26): a weaker front
+/// line - MILITIA_HIT blow every SWORD_SWING, its spear reaching
+/// MILITIA_REACH - and a wooden shield takes WOOD_SHIELD_WOUNDS more blows.
+pub const MILITIA_HIT: u8 = 1;
+pub const MILITIA_REACH: f32 = 6.5;
+pub const WOOD_SHIELD_WOUNDS: u8 = 1;
 pub const SWORD_SWING: u16 = 28;
 pub const LEATHER_TICKS: u32 = 600;
 /// A tannery's batch: 3 hides and a unit of wood (the bark) make 3 leather,
@@ -1651,13 +1662,13 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 40;
+pub const GOODS: usize = 42;
 /// What the town hall can hold of each good: only food (forage, fish,
 /// potatoes, grain, flour, bread, meat), barley, water, and the barrels the
 /// food is kept in - and a little hops, honey, ale and hay (a hundred each,
 /// since 2026-11-22: the yards keep them no longer, and a town with no barn
 /// yet had nowhere to put them). Materials go to the yards.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -1718,7 +1729,7 @@ pub const YARD_BULKY: [usize; 4] = {
 /// keeps only arrows, a few sheaves where the bowmen will want them - its
 /// ARROW_SUPPLY_STORE sheaves (600 arrows) shared by the iron-headed and
 /// the wooden (`Building::room`).
-pub const ARMORY_STORE: [u32; 9] = [200, 600, 200, 200, 200, 200, 200, 600, 100];
+pub const ARMORY_STORE: [u32; 11] = [200, 600, 200, 200, 200, 200, 200, 600, 100, 200, 200];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// Loose stones (the stone map, `world::Stone`, since 2026-11-26): one to a
 /// STONE_STEP square at most, where a field of them lies; STONES_UNDER_TREES
