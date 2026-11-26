@@ -424,6 +424,10 @@ pub struct Game {
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
     pub haulers_free: usize,
+    /// The villager sent to mine loose stone while the stores hold under
+    /// STONE_KEEP and nobody else is at it (`cut_stone`).
+    #[serde(skip)]
+    pub stone_cutter: Option<u32>,
     /// Cottages whose joining was finished in this tick's pass over the
     /// villagers (`content::finish_joins`).
     #[serde(skip)]
@@ -834,6 +838,7 @@ impl Game {
             start: false,
             fellers: 0,
             haulers_free: 0,
+            stone_cutter: None,
             joins_done: Vec::new(),
             dead_ways: Default::default(),
             pavers: 0,
@@ -887,7 +892,7 @@ impl Game {
             horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
-            plan: plan::EVEN,
+            plan: plan::GROWTH,
             road_budget: ROAD_BUDGET,
             paved_today: 0,
             pave_miss: 0,
@@ -1041,6 +1046,7 @@ impl Game {
                     (cost - b.progress.min(work) * cost / work).saturating_sub(b.goods[Cargo::RoofTiles as usize])
                 }).sum::<u32>();
             self.pavers = self.npcs.iter().filter(|n| n.state == State::Pave || (n.state == State::ToStore && n.reason == explain::Reason::Pave)).count();
+            self.cut_stone();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
