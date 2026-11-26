@@ -9076,12 +9076,13 @@ fn companies_are_boxed_moved_and_drawn_out_together() {
     }
 }
 
-/// The chamber of war's list of companies: a click on a company's name finds
+/// The war panel's list of companies (the chamber of war's until 2026-11-26,
+/// the building dropped): a click on a company's name finds
 /// it - the view taken to it, the company picked out; `REHIRE` on one that
 /// has lost soldiers fills it back to its size; `DISBAND` asks, and on a
 /// second click the company is gone and its soldiers are villagers again.
 #[test]
-fn the_chamber_of_war_finds_rehires_and_disbands() {
+fn the_war_panel_finds_rehires_and_disbands() {
     use final_defense::render::Frame;
     use final_defense::ui::{Input, Session};
     let mut session = Session::new(64, 66);
@@ -13158,4 +13159,35 @@ fn no_crows_before_the_second_summer() {
         let crows = game.skeletons.iter().filter(|s| s.kind == DeadKind::Crow).count();
         assert_eq!(crows > 0, want, "crows on day {day}: {crows}");
     }
+}
+
+/// Newcomers come while the food lasts the days the top bar shows - all
+/// that is held, the houses' pantries too - to the next harvest and more;
+/// not with too little (the owner, 2026-11-26: 42 days of food shown and
+/// no one came, the stores alone below the old bar).
+#[test]
+fn newcomers_come_while_the_food_shown_lasts_to_the_harvest() {
+    let fed = |pantry: u32| {
+        let mut game = bare_game(27);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        let mut houses = Vec::new();
+        for y in [120.0, 160.0, 360.0, 400.0] {
+            for x in [120.0, 160.0, 200.0, 300.0, 340.0, 380.0] {
+                houses.push(game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap());
+            }
+        }
+        game.add_settlers(20);
+        let need = game.npcs.len() as u32 * game.lean_days();
+        // The stores under the old bar (a head count of lean days); the
+        // pantries make up the rest.
+        game.set_stock(Cargo::Food, need * 2 / 3);
+        for &h in houses.iter().take(10) {
+            game.buildings[h as usize].as_mut().unwrap().goods[Cargo::Food as usize] = pantry;
+        }
+        (game.food_for_newcomers(), game.food_outlook().days, game.lean_days())
+    };
+    let (yes, days, lean) = fed(200);
+    assert!(yes, "with the pantries full the food lasts {days:?} days of the {lean} wanted: they come");
+    let (no, days, lean) = fed(0);
+    assert!(!no, "the stores alone last {days:?} days of the {lean}: nobody comes");
 }

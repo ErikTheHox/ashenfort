@@ -75,7 +75,7 @@ other castle-building games; the rules are our own.
     worth in its store to be enlisted) and armour, and from there joins the company.
   - A company that loses soldiers takes recruits again by itself till it is back to the size it
     was raised to - a replacement for each that falls, wherever the company is (since
-    2026-11-24, the owner's; till then only when rehired, `REHIRE` on the chamber of war, gone
+    2026-11-24, the owner's; till then only when rehired, `REHIRE` on the war panel, gone
     now). Hired swords are never replaced.
 - **A garrison is a store** of its soldiers' kit, armour, arrows and food (20 of each piece of
   kit, 40 of each food), which it gathers from the other stores: haulers bring it. Soldiers eat
@@ -86,7 +86,7 @@ other castle-building games; the rules are our own.
   - **At home**, a company turns out against the dead that come within 500 px of
     its garrison, and goes back in when they are gone.
 - **Orders** (click the company's soldiers, or its flag, for a small menu at the bottom left;
-  the chamber of war lists every company):
+  the war panel lists every company):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
     about, striking): under any order a swordsman, a cavalryman, or a raider with his sword drawn
@@ -284,7 +284,7 @@ other castle-building games; the rules are our own.
     their garrison's yard; riders six to a row, further apart.
   - **Spawn point:** set once from the war panel; every garrison built after takes it as its
     rally point.
-- **War panel** (the chamber of war's list): opened by clicking a chamber of war, or the "WAR"
+- **War panel** (once the chamber of war's list; the building dropped 2026-11-26, the owner's): opened by the "WAR"
   line on the town screen. It shows the soldiers and those who can be spared, the spawn point,
   and every company, a row each, six to a page (`MORE` turns the page): its name, how many it
   has of its size, and its order - or at home, or turned out. A click on a company's name takes
@@ -654,7 +654,7 @@ other castle-building games; the rules are our own.
        quicker.
 7. Companies (2026-11-18): the levies and the garrison-wide modes gave way to companies hired
    in the garrison's own panel, called out to a post, ordered (hold, guard, attack, move, home,
-   join), and listed on the chamber of war with rehire and disband (see Soldiers above).
+   join), and listed on the war panel with rehire and disband (see Soldiers above).
    Soldiers no longer get stuck on houses: they keep to the ground the way-finding knows, find a
    way round from anywhere, and a place in the formation on a building is taken up beside it.
 

@@ -53,5 +53,4 @@ moat|short stretch of a muddy moat of dark water with sharpened stakes on its ba
 gatehouse|wooden gatehouse in a palisade wall, a gate of heavy planks between two timber towers
 tower|square wooden archer tower, a platform behind a parapet of sharpened stakes on log stilts, a ladder
 ballista|large wooden ballista bolt-thrower on a low timber platform, loaded with a long bolt
-chamber_of_war|stone hall with a tiled roof and a round stone tower beside it, red war banners flying
 town_hall|large medieval town hall of grey stone with red tiled roofs in a cross shape, a bell tower and lit windows
