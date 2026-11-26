@@ -2748,6 +2748,10 @@ impl Game {
             } else {
                 dist2(b)
             };
+            // (A site nobody is building counts as four times as near: each
+            // has a builder before a near one has its third - the owner's
+            // builders first, 2026-11-26: a barn 700 px out waited a day.)
+            let d = if b.builders == 0 { d / 16.0 } else { d };
             if b.builders < b.kind().max_builders() && d < best_d && (b.trees || b.stones || self.can_build(s)) && self.safe_to_build(s) {
                 (best, best_d, why) = (s, d, super::explain::Errand::Build);
             }

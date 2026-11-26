@@ -2140,10 +2140,13 @@ fn buildings_are_locked_until_what_they_need_stands() {
     let stable = pose(Kind::Stable, 120.0, 380.0, 0.0, -1.0);
     assert_eq!(game.place(stable), Err("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
     assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
-    // A marked hay cutter's site unlocks it.
-    game.place(pose(Kind::HayCutter, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    // A hay cutter only marked out does not unlock it; built, it does (the
+    // owner, 2026-11-26: before, its site did).
+    let cutter = game.place(pose(Kind::HayCutter, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"), "its site is not enough");
+    game.finish(cutter);
     assert_eq!(game.locked(Kind::Stable), None);
-    assert!(game.place(stable).is_ok(), "unlocked by the hay cutter's site");
+    assert!(game.place(stable).is_ok(), "unlocked by the hay cutter built");
     // Two needs: the first missing one is named.
     assert_eq!(game.locked(Kind::Smelter), Some("BUILD AN IRON MINE BEFORE A SMELTER"));
     // The stores of arms wait for their makers; the pig farm for a farm.
@@ -3395,13 +3398,18 @@ fn raids_and_newcomers_grow_with_the_town() {
     let (y2, later) = (at(&big, 1.0), at(&big, 1.5));
     assert_eq!(big.kinds_wave(y2 - 1), y2 - 1, "Y1's raids as they are");
     assert!(big.kinds_wave(later) - big.kinds_wave(y2) <= (later - y2) / RAID_DAYS_LATER + 1, "a raid every {RAID_DAYS_LATER} days for them from Y2: {} to {}", big.kinds_wave(y2), big.kinds_wave(later));
-    // A day's newcomers making up their minds (none set out: neither town
-    // has a roof for anyone, so all wait).
+    // A day's newcomers making up their minds (the most waiting in a day:
+    // none set out - neither town has a roof for anyone - and a group whose
+    // hour comes so does not come at all).
     let due = |mut game: Game| {
         game.settlers_due = 0.0;
-        run(&mut game, DAY_TICKS);
+        let mut most = 0.0f32;
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            most = most.max(game.settlers_due);
+        }
         let people = (game.npcs.len() + game.soldiers.len()) as f32;
-        (game.settlers_due, IMMIGRANTS_PER_DAY + people * IMMIGRANT_SHARE)
+        (most, IMMIGRANTS_PER_DAY + people * IMMIGRANT_SHARE)
     };
     for (got, want) in [due(town(20)), due(town(200))] {
         assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (15.6 and 13% of the town)");
@@ -3915,6 +3923,46 @@ fn a_locked_population_takes_only_grown_newcomers_into_free_beds() {
     // Unlocked, they come as before, children and all.
     game.apply(Command::LockPopulation(false)).unwrap();
     assert_eq!(game.room_to_come(), None);
+}
+
+/// Newcomers stream in every day, winter the same (the owner, 2026-11-26):
+/// each day the day's newcomers come and no more - a crowd left waiting
+/// from before does not all come at once.
+#[test]
+fn newcomers_stream_in_every_day_even_in_winter() {
+    let mut game = bare_game(27);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    for y in [120.0, 160.0, 360.0, 400.0] {
+        for x in [120.0, 160.0, 200.0, 300.0, 340.0, 380.0] {
+            game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
+        }
+    }
+    game.set_stock(Cargo::Food, 50_000);
+    // Into winter, a crowd of a hundred said to be waiting as the day turns
+    // at midnight.
+    while game.clock.season() != final_defense::time::WINTER {
+        game.clock.tick += DAY_TICKS as u64;
+    }
+    game.clock.tick = (game.clock.tick / DAY_TICKS as u64 + 1) * DAY_TICKS as u64 - 1;
+    game.settlers_due = 100.0;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut by_day: Vec<usize> = Vec::new();
+    for _ in 0..4 {
+        let mut came = 0;
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            for n in game.npcs.iter().filter(|n| n.party > 0 && !n.guest) {
+                if seen.insert(n.id) {
+                    came += 1;
+                }
+            }
+        }
+        by_day.push(came);
+    }
+    let daily = (IMMIGRANTS_PER_DAY * 2.0) as usize;
+    assert!(by_day.iter().all(|&n| n > 0), "newcomers every winter day: {by_day:?}");
+    assert!(by_day.iter().all(|&n| n <= daily), "a day's worth, not the crowd of a hundred: {by_day:?}");
 }
 
 /// A group still far from the village at bedtime makes camp, and walks on
