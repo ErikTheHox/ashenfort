@@ -620,7 +620,13 @@ other castle-building games; the rules are our own.
      - **Bowmen posted by it:** with no crew, the first 10 bowmen of a company standing at its
        post within 60 px of the tower go in by its door and up to those places, shooting from
        there as far as a crew. They come down when the company moves on.
-     - **The town guards** on duty take what places are still open.
+     - **The town guards** on duty take what places are still open - all of them, at any
+       hour, while the town is attacked (2026-11-26).
+     - **Villagers near by**, a flyer within its bowshot: those nearest its door, within
+       120 px, fill the places still open, from indoors too, and come down once no flyer is near
+       (2026-11-26).
+   - *Towers founded by the villagers* (2026-11-26): from the first winter, one for every 12
+     houses where they stand thickest, 150 px apart.
    - *Towers on walls done* (2026-11-18): a tower set down within its own size of a wall goes onto
      it - over the wall's middle where it is nearest, its door on the inside. The wall under it
      is cut away (and a stair there with it), as for a gatehouse; the way through stays shut, and

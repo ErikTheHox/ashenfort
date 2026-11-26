@@ -687,6 +687,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 378. A company on guard sent somewhere goes there first: with one of the dead within its reach off to the side, it marches straight to the point; there, on guard again, it goes out after it (`a_company_sent_somewhere_goes_there_first`; before 2026-11-26 it turned after the dead at once).
 379. A tower's crew set to 4, 2 and 0 by `Command::Crew`: raised, cut, let go; twelve grown villagers hiding in it with the dead near: ten of them up at its places, shooting (`a_towers_crew_is_set_and_its_refugees_take_the_open_places`).
 380. A tower's panel has a crew slider; pressed two fifths along, the tower gets a crew of four (`a_towers_crew_slider_sets_its_crew`).
+381. Attacked at night, the guards off shift leave their beds and man the towers (`attacked_every_guard_mans_the_towers`).
+382. A crow near a tower: villagers near by, no guards, go up it, and come down once it is gone (`villagers_near_a_tower_go_up_it_against_flyers`).
+383. With 25 houses the villagers found a tower among them in the first winter, not at mid-year (`from_the_first_winter_villagers_found_a_tower_among_the_houses`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

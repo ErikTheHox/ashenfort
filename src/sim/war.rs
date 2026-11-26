@@ -1367,6 +1367,9 @@ impl Game {
                 self.dismiss(i);
             }
         }
+        if self.clock.tick.is_multiple_of(20) && (!self.skeletons.is_empty() || self.npcs.iter().any(|n| n.up.is_some())) {
+            self.call_up();
+        }
         self.man_towers();
         self.fly_arrows();
     }
@@ -1549,13 +1552,76 @@ impl Game {
     }
 
     /// The tower a guard on duty is standing at, if any.
+    /// (Or a villager called up it, flyers being near: `call_up`.)
     pub fn on_tower(&self, n: &npc::Npc) -> Option<u16> {
         self.guard_on_tower(n).or_else(|| (n.state == npc::State::Hide && self.tower_up.contains(&n.id)).then_some(n.at))
     }
 
-    /// A town guard on duty at a tower (`on_tower`, but not those hiding there).
+    /// A town guard on duty at a tower, or a villager called up it
+    /// (`call_up`): `on_tower`, but not those hiding there.
     fn guard_on_tower(&self, n: &npc::Npc) -> Option<u16> {
-        (self.hall == Some(n.job) && n.state == npc::State::Loiter && self.towers.contains(&n.at)).then_some(n.at)
+        ((self.hall == Some(n.job) || n.up == Some(n.at)) && n.state == npc::State::Loiter && self.towers.contains(&n.at)).then_some(n.at)
+    }
+
+    /// Every 20 ticks: with a flyer within FLYER_CALL of a tower, its empty
+    /// places filled by the grown villagers nearest it within TOWER_CALL -
+    /// from indoors too, out of their door - and those called come down
+    /// once none is within FLYER_CALL * 1.5 (the owner, 2026-11-26).
+    pub(super) fn call_up(&mut self) {
+        let flyers: Vec<(f32, f32)> = self.skeletons.iter().filter(|s| s.kind.flies()).map(|s| (s.x, s.y)).collect();
+        let near = |x: f32, y: f32, r: f32| flyers.iter().any(|f| (f.0 - x).hypot(f.1 - y) < r);
+        let day = self.clock.day();
+        let mut npcs = std::mem::take(&mut self.npcs);
+        // Down again: no flyer near, or the tower gone.
+        for n in npcs.iter_mut().filter(|n| n.up.is_some()) {
+            let t = n.up.unwrap();
+            let stays = self.buildings.get(t as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && near(b.pose.x, b.pose.y, FLYER_CALL * 1.5));
+            if !stays {
+                n.up = None;
+                if n.state == npc::State::Loiter && n.at == t {
+                    (n.state, n.timer) = (npc::State::Wait, 0);
+                }
+            }
+        }
+        for t in self.towers.clone() {
+            let Some(b) = self.buildings[t as usize].as_ref().filter(|b| b.built && b.kind() == Kind::Tower) else { continue };
+            let (at, door) = ((b.pose.x, b.pose.y), b.door_px());
+            // (The places its own crew leaves open: `man_towers`.)
+            let crew = self.companies.iter().find(|c| c.home == t).map_or(0, |c| c.members.len().min(TOWER_ARCHERS));
+            if !near(at.0, at.1, FLYER_CALL) || (crew == 0 && self.manned_by_soldiers(t)) {
+                continue;
+            }
+            let up = npcs.iter().filter(|n| self.on_tower(n) == Some(t) || n.up == Some(t)).count();
+            let mut want = TOWER_ARCHERS.saturating_sub(crew + up);
+            if want == 0 {
+                continue;
+            }
+            let mut near_by: Vec<(f32, usize)> = npcs
+                .iter()
+                .enumerate()
+                .filter(|(_, n)| n.adult(day) && !n.guest && n.up.is_none() && self.hall != Some(n.job) && !n.on_the_way() && n.carry == 0 && n.cart == 0 && n.corpses == 0)
+                .filter(|(_, n)| !matches!(n.state, npc::State::Gone | npc::State::Fire | npc::State::Cart | npc::State::Arrive | npc::State::Leave))
+                .map(|(i, n)| ((n.x - door.0).hypot(n.y - door.1), i))
+                .filter(|&(d, _)| d < TOWER_CALL)
+                .collect();
+            near_by.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for (_, i) in near_by {
+                if want == 0 {
+                    break;
+                }
+                let n = &mut npcs[i];
+                n.doze = None;
+                n.path.clear();
+                n.up = Some(t);
+                if self.route_hub(n, t) {
+                    n.state = npc::State::ToLoiter;
+                    want -= 1;
+                } else {
+                    n.up = None;
+                }
+            }
+        }
+        self.npcs = npcs;
     }
 
     /// An arrow from the tower's store: the loose ones first, then a new

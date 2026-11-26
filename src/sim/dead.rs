@@ -602,7 +602,8 @@ impl Game {
             Vec::new()
         };
         for n in npcs.iter_mut().filter(|n| n.visible() && !matches!(n.state, State::Flee | State::Shoot | State::Gone | State::Arrive | State::Leave)) {
-            if hall == Some(n.job) && n.state == State::Loiter && towers.contains(&n.at) {
+            // (Nor those called up a tower, on their way to it.)
+            if (hall == Some(n.job) && n.state == State::Loiter && towers.contains(&n.at)) || n.up.is_some() {
                 continue;
             }
             // (With a bow and arrows, one in range: they stand and shoot.)

@@ -1421,6 +1421,26 @@ pub const REPAIR_SAFE: f32 = FEAR_RADIUS;
 /// the dead is within this of it (the owner, 2026-11-26: "breaches repaired
 /// at once").
 pub const BREACH_SAFE: f32 = 16.0;
+/// The town is under attack while one of the dead is within ALARM_REACH of
+/// a building or a soldier (`Game::war`'s battle): then every guard mans
+/// the towers, whatever their shift (the owner, 2026-11-26: "if the npc
+/// are attacked, manning the tower at any time is needed").
+pub const ALARM_REACH: f32 = 300.0;
+/// With a flyer within FLYER_CALL of a tower (a tower's bowshot), the
+/// grown villagers within TOWER_CALL of it fill its places - from indoors
+/// too - and come down once no flyer is within FLYER_CALL * 1.5 (the
+/// owner, 2026-11-26: "if flyers are close fill the towers with close by
+/// npc, even if they are in building").
+pub const FLYER_CALL: f32 = BOW_RANGE * TOWER_REACH;
+pub const TOWER_CALL: f32 = 120.0;
+/// From the first winter, the villagers found an arrow tower of their own
+/// where the houses stand thickest: one for every TOWER_HOUSES houses (an
+/// upgraded one counts; 25 gave a town of 45 houses one tower), none
+/// within TOWER_APART of another (the owner, 2026-11-26: "when winter year
+/// one hits, auto building arrow towers are allowed by the citizens for
+/// protecting dense areas").
+pub const TOWER_HOUSES: usize = 12;
+pub const TOWER_APART: f32 = 150.0;
 
 /// A ballista (`Kind::Ballista`): manned by two town guards, it looses a
 /// bolt at once at the nearest giant within BALLISTA_RANGE - three times a

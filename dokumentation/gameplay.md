@@ -1560,8 +1560,15 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   cost no gold (since 2026-11-19); when the town shrinks, the last hired go back to ordinary work. Half are on duty by day and half by night, changing over daily: by day they
   walk between the stores, markets and fire pits; by night, each with a lamp, they walk between the taverns
   (most of all) and the fire pits. With towers built, the guards on duty man them instead. Off
-  duty, the night shift sleeps by day. (The guard post was dropped on 2026-11-17: it did nothing
+  duty, the night shift sleeps by day. While the town is attacked (one of the dead within 300 px
+  of a building or a soldier) every guard is on, out of bed at any hour, and mans the towers
+  (since 2026-11-26, the owner). (The guard post was dropped on 2026-11-17: it did nothing
   a guard on the streets does not.) Pointing at the town hall shows the guards.
+- **Towers against flyers** (since 2026-11-26, the owner): with a crow within a tower's bowshot
+  (175 px), the grown villagers nearest its door, within 120 px, fill its empty places - out of
+  their houses too - and shoot with its bows and arrows; they come down once no flyer is within
+  half as far again. From the first winter the villagers found arrow towers themselves where the
+  houses stand thickest: one for every 12 houses, none within 150 px of another tower.
 - **Taxes:** at midnight the grown villagers pay four coins for every 25 of them (one for every 5 until 2026-11-25), before mercenaries
   are paid - the same in every house (from 2026-11-19 to 2026-11-25 those in a tier 2 house
   counted twice, a tier 3 house three times; a better roof now works faster instead, see

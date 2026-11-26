@@ -2341,3 +2341,15 @@ in `Session::draw_hud` keeps the goods plaque's last item whatever the width: th
 dropped first. `Session::top_arrows_x` is where it was drawn, for `--scenario ui`'s shot.
 Pointed at, it shows the goods table (`Tip::Goods`) of arrows, wooden arrows and bolts, as any
 other good does.
+
+### Towers manned at need (2026-11-26)
+
+`Game::alarm` is `war(ALARM_REACH) == Battle`, looked at every 50 ticks; while it holds,
+`night_duty` is true for every guard, a guard's doze (bed or tent) is broken, and `rounds` sends
+them to the towers. `war::call_up` (every 20 ticks with the dead about) sets `Npc::up` on the
+grown villagers nearest a tower's door within TOWER_CALL when a flyer is within FLYER_CALL of it,
+and routes them there (`State::ToLoiter`); `on_tower` counts them, `take_fright` passes them by,
+and `decide` keeps them there till `up` is cleared (no flyer within FLYER_CALL * 1.5). Founding:
+`settle` calls `found_tower` from `years_in >= 0.75` while towers < houses / TOWER_HOUSES:
+anchored on the four homes (any tier) with most homes within 80 px, out to 140 px (the thick of
+a town has no room within 50), the spot nearest them first, none within TOWER_APART of a tower.
