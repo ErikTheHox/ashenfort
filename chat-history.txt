@@ -3908,6 +3908,8 @@ Answer: the newcomers' food check - "Use the shown days (Recommended)".
 
 The tooltip for the bottom menu, make food menu like the resource menu.
 
+Answer: "Building tip: makes band (Recommended)".
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4523,3 +4525,5 @@ Set default town plan to "growth"
 2026-11-26 17:13 UTC  PR #560: the dead off their way go back onto it (raids stuck in valleys); red ring on the formation
 2026-11-26 17:28 UTC  PR #563: Newcomers come while the food shown lasts to the harvest
 2026-11-26 17:31 UTC  PR #565: The chamber of war dropped (phase 1 of dropping the war stable and merging the garrisons)
+2026-11-26 17:30 UTC  PR #564: dead_stuck test allows a raid's muster wait
+2026-11-26 17:40 UTC  PR #566: Food buildings' build menu tips show what they bring in
