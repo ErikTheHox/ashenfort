@@ -3944,6 +3944,8 @@ Faster automatic house placment is wanted
   Villagers mark a new house only when there are more homeless adults than beds already coming; at most 2 house sites at a time (or 1 per 4 homeless); and houses come after food in their once-every-5-seconds list (they mark one building per check). What should make it faster? Pick any. -> Build ahead (Recommended), More sites at once, Houses before food
 Remove the range indicator for haulers
 Selecting a war stable and then right clicking somewhere will set rally point, same for other garrisons
+pull and build the latest
+Make the sound settings linear than logaritmic.
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
