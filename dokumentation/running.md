@@ -468,7 +468,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 157. A hauler weighs a load by the most wanted for the walk: ten wood 30 px further before one wood near, five near before ten far off, more for a cart.
 158. The status overlay (R held) counts two houses on fire in its strip; a click on the count takes the view to one and then the other; a click on a sign opens its card (`tests/menus.rs`).
 159. Tab with R held goes through the status overlay's layers and round again; without R it opens the town screen (`tests/menus.rs`).
-160. A horse farm cannot be marked before a hay cutter, but a hay cutter's site is enough; a smelter names the first of its two needs; houses, farms, foragers, foresters, hay cutters, pig farms and stone mines are open from the start.
+160. A horse farm cannot be marked before a hay cutter is built - its site is not enough (since 2026-11-26); a smelter names the first of its two needs; houses, farms, foragers, foresters, hay cutters, pig farms and stone mines are open from the start.
 161. A pig farm's herd does not grow with only meat in the stores, and grows on potatoes: pigs eat any food but meat.
 162. People keep to the road there is: an L of road from the hall round to the houses - no more than one walker in 25 off it across the corner (8% before 2026-11-20), and the road stays worn. (With it: a forester never chops in the other hut's area; a hunter's list holds only spots under trees as they stood when claimed.)
 163. A click does not turn a house: a clean click, the mouse slipping just short of `DRAG_AIM`, or W held (the view moving) while the button is down all place it facing as held; a drag of `DRAG_AIM` and more aims it, and the next house keeps that (`tests/menus.rs`).

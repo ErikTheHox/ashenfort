@@ -2327,7 +2327,8 @@ impl Game {
         if self.locks_off {
             return None;
         }
-        let stands = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k);
+        // (Built, where it must be: `Kind::built_first`.)
+        let stands = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k && (b.built || !kind.built_first().contains(k)));
         kind.requires().iter().position(|any| !any.iter().any(stands)).map(|g| kind.missing(g))
     }
 

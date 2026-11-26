@@ -2191,7 +2191,7 @@ fraction while fed); the good is `card::charted` - `output_of`,
 or a forager's food, a hunter's meat, a fishery's fish - and the statistics panel's `Row::Tally`
 the same) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
 player's most, gold). A pointed-at card (`Card::glance`) turns the signs back into lines.
-Houses and sites (phase 2): `Row::Pips` (grown-ups and children, `Pip::Adult`/`Child`; a site's
+Houses and sites (phase 2): `Row::Pips` (grown-ups, `Pip::Adult` - children no longer, since 2026-11-26; a site's
 builders), `Row::Built` (a hammer and a bar), `Mark::Roof(tier)`, `Mark::Face(mood)` and
 `Mark::Rank`; the glance keeps the first `Pair` or `Pips` row, `Built` and the troubles.
 The town screen (phase 3) is a `Card` too (`Session::town_card`, drawn by `draw_card`, tips by
