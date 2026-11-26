@@ -161,6 +161,35 @@ impl Game {
                 return;
             }
         }
+        // Arms by summer, ahead of the other sites too (the owner,
+        // 2026-11-26): the first arrowsmith from ARROWSMITH_DAY, the first
+        // weaponsmith from WEAPONSMITH_DAY - and from the first day of summer
+        // what that one needs to be unlocked by then: a stone mine (the coal
+        // and iron mines' lock), coal (a coal mine, or from CHARCOAL_DAY a
+        // charcoal burner where none could be marked), an iron mine, and a
+        // smelter by it once it stands (the brick kilns: above). The
+        // player's own counted; the stone waited for on site.
+        if day >= ARROWSMITH_DAY && of(Kind::Arrowsmith) == 0 && afford(Kind::Arrowsmith) && self.seek(Kind::Arrowsmith, |g| g.found_smith(Kind::Arrowsmith, centre)) {
+            return;
+        }
+        if summer && of(Kind::Weaponsmith) == 0 {
+            let iron_built = self.buildings.iter().flatten().any(|b| b.built && b.kind() == Kind::IronMine);
+            let founded = if of(Kind::Mine) == 0 {
+                afford(Kind::Mine) && self.seek(Kind::Mine, |g| g.found_mine(Kind::Mine, centre))
+            } else if of(Kind::CoalMine) + of(Kind::CharcoalBurner) == 0 {
+                (afford(Kind::CoalMine) && self.seek(Kind::CoalMine, |g| g.found_mine(Kind::CoalMine, centre)))
+                    || (day >= CHARCOAL_DAY && afford(Kind::CharcoalBurner) && self.seek(Kind::CharcoalBurner, |g| g.found_lodge(Kind::CharcoalBurner, centre, town)))
+            } else if of(Kind::IronMine) == 0 {
+                afford(Kind::IronMine) && self.seek(Kind::IronMine, |g| g.found_mine(Kind::IronMine, centre))
+            } else if of(Kind::Smelter) == 0 {
+                iron_built && afford(Kind::Smelter) && self.seek(Kind::Smelter, |g| g.found_smelter())
+            } else {
+                day >= WEAPONSMITH_DAY && afford(Kind::Weaponsmith) && self.seek(Kind::Weaponsmith, |g| g.found_smith(Kind::Weaponsmith, centre))
+            };
+            if founded {
+                return;
+            }
+        }
         // Beyond that, only while few sites are open: what has been started
         // (the player's sites included) comes first.
         if self.sites.len() >= MAX_OPEN_SITES + pop / SITES_PEOPLE {
@@ -317,14 +346,21 @@ impl Game {
         if afford(Kind::FireBrigade) && pop >= BRIGADE_PEOPLE && self.seek(Kind::FireBrigade, |g| g.found_brigade()) {
             return;
         }
-        // A market for every so many people, in a neighbourhood that has none:
-        // a stall on its own (the owner, 2026-11-25; in pairs side by side
-        // before), tight among the houses - on a kitchen garden if need be.
-        if afford(Kind::Market) && pop >= (of(Kind::Market) + 1) * MARKET_PEOPLE {
+        // A market for a neighbourhood that has none: MARKET_UNSERVED houses
+        // or more within MARKET_CLUSTER of one another and none within
+        // MARKET_REACH of a market get a stall among them, by the house with
+        // the most of them about it - however many people the town has (the
+        // owner, 2026-11-26; one for every 40 people before, which left
+        // houses without). A stall on its own (the owner, 2026-11-25), tight
+        // among the houses - on a kitchen garden if need be.
+        if afford(Kind::Market) {
             let markets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(at).collect();
-            let far = |h: &&(f32, f32)| markets.iter().all(|m| (m.0 - h.0).powi(2) + (m.1 - h.1).powi(2) > MARKET_SPACING * MARKET_SPACING);
-            let unserved: Vec<(f32, f32)> = homes.iter().filter(far).copied().collect();
-            if !unserved.is_empty() && self.seek(Kind::Market, |g| g.found_at(Kind::Market, &unserved, (16.0, 40.0))) {
+            let within = |a: &(f32, f32), b: &(f32, f32), r: f32| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) <= r * r;
+            let unserved: Vec<(f32, f32)> = homes.iter().filter(|h| !markets.iter().any(|m| within(m, h, MARKET_REACH))).copied().collect();
+            let around = |h: &(f32, f32)| unserved.iter().filter(|o| within(h, o, MARKET_CLUSTER)).count();
+            if let Some(h) = unserved.iter().max_by_key(|h| around(h)).copied().filter(|h| around(h) >= MARKET_UNSERVED)
+                && self.seek(Kind::Market, |g| g.found_at(Kind::Market, &[h], (16.0, 40.0)))
+            {
                 return;
             }
         }

@@ -2741,8 +2741,10 @@ fn a_company_of_sixty_is_raised_at_once_and_kept_full() {
     // Sixty more: all of them, at once.
     game.apply(Command::Hire(g, 60)).unwrap();
     assert_eq!(game.companies[1].size, 60, "a company of sixty, eleven out or not");
+    let people = game.people();
     run(&mut game, ENLIST_TICKS as u32 + 1);
     assert_eq!(game.soldiers.len(), 71, "the sixty enlisted at the first levy");
+    assert_eq!(game.people(), people, "joining the army is no loss of people (the owner, 2026-11-26)");
     // (One of them may be spared: the hall keeps two guards or three, by
     // the town's count as the levy comes.)
     assert!(game.npcs.iter().filter(|n| n.job == carpenter).count() <= 1, "the workers taken too, their work dropped");
@@ -5505,17 +5507,53 @@ fn travellers_tie_horses_at_the_tavern_with_hay() {
     assert!(tied > 0, "no hay, tied all the same");
 }
 
+/// Six houses or more out of every market's reach get a market of their
+/// own, however few people the town has; five do not (the owner,
+/// 2026-11-26: "an autobuild if market is not covering a house area").
+#[test]
+fn a_neighbourhood_of_six_houses_without_a_market_gets_one() {
+    let found = |houses: usize| {
+        let mut game = Game::with_world(World::blank(1024), 34);
+        game.trader_day = u32::MAX;
+        game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::Market, 200.0, 260.0, 0.0, 1.0)).unwrap();
+        let far: Vec<(f32, f32)> = (0..houses).map(|k| (640.0 + (k % 3) as f32 * 30.0, 640.0 + (k / 3) as f32 * 70.0)).collect();
+        for &(x, y) in &far {
+            game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
+        }
+        // (Beds enough besides, in houses by the hall's market - with the
+        // beds kept ahead, HOUSE_BEDS_AHEAD - and no newcomers: no more
+        // houses are founded.)
+        for k in 0..8 {
+            game.place_built(pose(Kind::House, 120.0 + k as f32 * 26.0, 330.0, 0.0, 1.0)).unwrap();
+        }
+        game.settlers_due = -1000.0;
+        game.npcs.clear();
+        game.add_settlers(8);
+        game.set_stock(Cargo::Food, 5_000);
+        game.set_stock(Cargo::Wood, 1_000);
+        game.autonomy = true;
+        // (Past the first days, which are the player's.)
+        run(&mut game, (GRACE_DAYS + 1) * DAY_TICKS);
+        game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).any(|b| far.iter().any(|h| (h.0 - b.pose.x).hypot(h.1 - b.pose.y) <= MARKET_REACH))
+    };
+    assert!(found(6), "six houses out of reach: a market among them, with only 8 people");
+    assert!(!found(5), "five: none");
+}
+
 /// A market is a single stall minded by one; the villagers set them up one
 /// by one, close among the houses - not in pairs side by side (the owner,
-/// 2026-11-25).
+/// 2026-11-25) - till every house has one in reach (2026-11-26).
 #[test]
 fn villagers_set_up_market_stalls_one_by_one_among_the_houses() {
     let mut game = bare_game(34);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let mut homes = Vec::new();
     for (k, x) in [140.0, 166.0, 192.0, 218.0, 294.0, 320.0, 346.0, 372.0].into_iter().enumerate() {
         let (dx, dy) = if k % 2 == 0 { (0.0, 1.0) } else { (0.26, 0.966) };
         game.place_built(pose(Kind::House, x, 330.0, dx, dy)).unwrap();
         game.place_built(pose(Kind::House, x, 400.0, 0.0, -1.0)).unwrap();
+        homes.extend([(x, 330.0), (x, 400.0)]);
     }
     game.add_settlers(MARKET_PEOPLE as u32 + 10);
     game.set_stock(Cargo::Food, 5_000);
@@ -5524,11 +5562,12 @@ fn villagers_set_up_market_stalls_one_by_one_among_the_houses() {
     run(&mut game, 4 * DAY_TICKS);
     let stalls: Vec<&final_defense::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).collect();
     let at: Vec<(f32, f32)> = stalls.iter().map(|b| (b.pose.x, b.pose.y)).collect();
-    assert!(!stalls.is_empty() && stalls.len() <= game.npcs.len() / MARKET_PEOPLE, "one stall for every {MARKET_PEOPLE} people: {at:?} for {}", game.npcs.len());
+    // (The houses set out here: more the villagers build later, fewer than
+    // MARKET_UNSERVED out of reach, need none.)
+    assert!(homes.iter().all(|h| at.iter().any(|p| (h.0 - p.0).hypot(h.1 - p.1) <= MARKET_REACH)), "every house with a market in reach: {at:?}");
     let paired = at.iter().any(|&p| at.iter().any(|&q| q != p && (q.0 - p.0).hypot(q.1 - p.1) < MARKET_SPACING));
     assert!(!paired, "none beside another: {at:?}");
     assert!(stalls.iter().all(|b| b.pose.parts().len() == 1 && Kind::Market.jobs() == 1), "a single stall, minded by one");
-    let homes: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
     assert!(at.iter().all(|p| homes.iter().any(|h| (h.0 - p.0).hypot(h.1 - p.1) < 45.0)), "close among the houses: {at:?}");
 }
 
@@ -7284,6 +7323,48 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
     // (A child grown up may have moved out to a home of their own.)
     assert!(stayers.iter().all(|id| game.npcs.iter().any(|n| n.id == *id && !n.guest)), "they stay");
     assert_eq!(game.moved_away as usize, family.len(), "none of them left");
+}
+
+/// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
+/// garrison to arm, the first arrowsmith is marked before summer's 5th day,
+/// and by its 7th a weaponsmith - its stone mine, coal mine, iron mine and
+/// smelter marked first, so that it is unlocked by then.
+#[test]
+fn an_arrowsmith_and_a_weaponsmith_by_summer() {
+    let mut world = World::blank(1024);
+    for y in 0..1024 {
+        for x in 900..1024 {
+            world.ground[y * 1024 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 73);
+    game.trader_day = u32::MAX;
+    game.world.nodes = vec![(700.0, 200.0, G_ROCK), (300.0, 200.0, G_COAL), (300.0, 820.0, G_IRON)];
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 380.0, 380.0, 0.0, 1.0)).unwrap();
+    for x in [450.0, 480.0, 545.0, 575.0] {
+        for y in [440.0, 590.0] {
+            game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
+        }
+    }
+    game.add_settlers(30);
+    game.settlers_due = -1000.0;
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 5_000);
+    game.autonomy = true;
+    game.clock.tick = SEASON_DAYS as u64 * DAY_TICKS as u64;
+    let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
+    let mut arrows = None;
+    while game.clock.day() < SEASON_DAYS + 6 {
+        run(&mut game, 100);
+        if arrows.is_none() && of(&game, Kind::Arrowsmith) > 0 {
+            arrows = Some(game.clock.day());
+        }
+    }
+    let kinds: Vec<(&str, usize)> = [Kind::Mine, Kind::CoalMine, Kind::CharcoalBurner, Kind::IronMine, Kind::Smelter, Kind::TileKiln, Kind::Arrowsmith, Kind::Weaponsmith].iter().map(|&k| (k.name(), of(&game, k))).collect();
+    assert!(arrows.is_some_and(|d| d < SEASON_DAYS + 4), "an arrowsmith before summer's 5th day: on day {arrows:?}");
+    assert!(of(&game, Kind::Weaponsmith) > 0, "a weaponsmith by summer's 7th day: {kinds:?}");
+    assert!(of(&game, Kind::IronMine) > 0 && of(&game, Kind::Smelter) > 0, "its iron mine and smelter: {kinds:?}");
 }
 
 /// The villagers' first clay pit stands by the sixth day of spring, in a
@@ -10764,11 +10845,16 @@ fn a_villager_who_has_not_eaten_for_days_starves() {
     assert_eq!(game.starved, 0, "fed, none starved");
     // One cut off from food since day 1 (stuck where no way leads).
     let day = game.clock.day();
-    let cut_off = game.npcs[0].id;
+    let (cut_off, at) = (game.npcs[0].id, (game.npcs[0].x, game.npcs[0].y));
     game.npcs[0].fed_day = day - STARVE_DAYS as u32 - 1;
     run(&mut game, 10);
     assert!(!game.npcs.iter().any(|n| n.id == cut_off), "the one cut off starved");
     assert_eq!(game.starved, 1, "the others live");
+    // The loss remembered, why and about where - what the player is shown
+    // (the owner, 2026-11-26: "right now it is a black box").
+    let lost = game.losses.last().expect("the loss remembered");
+    assert_eq!(lost.cause, final_defense::sim::remember::Loss::Starved);
+    assert!((lost.x - at.0).hypot(lost.y - at.1) < 30.0, "where they starved: {:?} from {at:?}", (lost.x, lost.y));
 }
 
 /// Whether the food sees the town through winter (owner, 2026-11-21): the

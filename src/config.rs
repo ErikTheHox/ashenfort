@@ -534,15 +534,19 @@ pub const CARAVAN_REACH: f32 = 600.0;
 pub const POST_REACH: f32 = 120.0;
 
 // --- Market, mill, bakery and dock ----------------------------------------------
-/// Markets hand out food to the houses around them. Villagers found one for
-/// every MARKET_PEOPLE of them, in a neighbourhood with none within
-/// MARKET_SPACING; households eat at a market within MARKET_REACH. Carters
+/// Markets hand out food to the houses around them: households eat at a
+/// market within MARKET_REACH. Villagers found one wherever MARKET_UNSERVED
+/// houses or more, within MARKET_CLUSTER of one another, have none in reach
+/// (since 2026-11-26; one for every MARKET_PEOPLE of them, in a
+/// neighbourhood with none within MARKET_SPACING, before). Carters
 /// keep each one stocked with up to MARKET_FOOD food from the stores.
 /// Travellers buy up to PROVISIONS things
 /// there for the road, at these prices in coin (in `Cargo` order).
 pub const MARKET_PEOPLE: usize = 40;
 pub const MARKET_SPACING: f32 = 250.0;
 pub const MARKET_REACH: f32 = 250.0;
+pub const MARKET_UNSERVED: usize = 6;
+pub const MARKET_CLUSTER: f32 = 200.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const PROVISIONS: u8 = 3;
 pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8, 1, 3, 3];
@@ -752,6 +756,17 @@ pub const CLAY_BATCH: u8 = 5;
 pub const CLAY_KEEP: u32 = 40;
 pub const CLAY_SEARCH: f32 = 640.0;
 pub const BRICK_KILNS: usize = 2;
+/// Arms by summer (the owner, 2026-11-26): the villagers mark the first
+/// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first weaponsmith
+/// from WEAPONSMITH_DAY (summer's 6th) - each the day before the one named,
+/// so it stands marked out by then - and from the first day of summer what
+/// the weaponsmith needs: a stone mine (the coal and iron mines' lock), a
+/// coal mine (a charcoal burner from CHARCOAL_DAY if none could be marked),
+/// an iron mine, a smelter once the iron mine stands. The player's own
+/// counted.
+pub const ARROWSMITH_DAY: u32 = SEASON_DAYS + 3;
+pub const WEAPONSMITH_DAY: u32 = SEASON_DAYS + 5;
+pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
 /// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
 /// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles
@@ -1240,6 +1255,10 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// 4 px) a tick along their way - so they come about when they did, and
 /// the way they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
+/// The losses the town remembers (`Game::losses`): the last so many; and
+/// how long a skull marks where one was lost, in ticks.
+pub const LOSSES_KEPT: usize = 50;
+pub const LOSS_MARK_TICKS: u64 = DAY_TICKS as u64;
 /// One of the dead where its way does not lead has reached the town only
 /// with a building within this of it (px): further out it has strayed, and
 /// makes straight for the town.

@@ -923,6 +923,7 @@ impl Game {
             self.starved += 1;
             self.soldiers_starved += 1;
             self.lay_out(s.x, s.y);
+            self.lose(super::remember::Loss::Starved, s.x, s.y);
             self.discharge(s);
             false
         });
@@ -1159,6 +1160,7 @@ impl Game {
         self.fallen += 1;
         self.leave_remains(s.x, s.y, false);
         self.lay_out(s.x, s.y);
+        self.lose(super::remember::Loss::Fell, s.x, s.y);
         self.discharge(s);
     }
 
