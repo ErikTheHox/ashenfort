@@ -693,6 +693,8 @@ size with easy raids, each plank and both buttons are found where they are drawn
 384. The top bar's tips lie over a pinned card: a good pointed at shows its table pixel for pixel the same with the town hall's card pinned beneath it as with none (`src/ui.rs`, unit test `the_top_bars_tips_lie_over_a_pinned_card`; before 2026-11-26 the card covered it).
 385. Coal and iron mines are locked, naming the stone mine, until a stone mine is marked, then open (`coal_and_iron_mines_wait_for_a_stone_mine`).
 386. A town started from its hall alone, by water 300 px off, has its first clay pit built by the sixth day of spring (`the_first_clay_pit_stands_by_the_sixth_day_of_spring`; on day 3 here; none by then before 2026-11-26).
+387. With a war stable's card open, a right click on the map puts its rally point there; with a house in hand the same click only puts the house away (`a_right_click_sets_the_open_garrisons_rally_point`).
+388. A hauler has no ring; a warehouse and a garrison still do (`a_hauler_has_no_ring`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

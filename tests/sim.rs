@@ -7453,6 +7453,35 @@ fn walls_are_built_into_the_evening() {
     assert_eq!(game.buildings[house as usize].as_ref().unwrap().progress, house_then, "the house's work stopped at the evening");
 }
 
+/// With a garrison's card open, a right click on the map sets its rally
+/// point there; a right drag still moves the view, and with a building in
+/// hand a right click only puts it away (the owner, 2026-11-26).
+#[test]
+fn a_right_click_sets_the_open_garrisons_rally_point() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{Input, Session, Tool};
+    let mut session = Session::new(64, 64);
+    session.game = bare_game(64);
+    session.game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let g = session.game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    session.pinned = Some(g);
+    (session.cam.x, session.cam.y, session.cam.zoom) = (260.0, 310.0, 1);
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    let at = session.cam.to_frame(w, h, 275.0, 365.0);
+    let mut click = |s: &mut Session| {
+        s.frame(&Input { mx: at.0, my: at.1, right_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: at.0, my: at.1, ..Default::default() }, 0.0, &mut world, &mut ui);
+    };
+    session.tool = Tool::Build(Kind::House);
+    click(&mut session);
+    assert!(session.game.buildings[g as usize].as_ref().unwrap().rally.is_none(), "a building in hand: only put away");
+    assert!(session.tool == Tool::None, "and the building put away");
+    click(&mut session);
+    let rally = session.game.buildings[g as usize].as_ref().unwrap().rally;
+    assert!(rally.is_some_and(|(x, y)| (x - 275.0).abs() < 2.0 && (y - 365.0).abs() < 2.0), "the rally point where clicked: {rally:?}");
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
