@@ -127,7 +127,7 @@ impl Game {
         // blueprints out are built first.
         // (At most half the sites the town may have open: the rest are for
         // the work the people are to do.)
-        let house_sites = (homeless / HOMELESS_PER_HOUSE_SITE).clamp(2, ((MAX_OPEN_SITES + pop / SITES_PEOPLE) / 2).max(2));
+        let house_sites = (homeless / HOMELESS_PER_HOUSE_SITE).clamp(HOUSE_SITES_LEAST, ((MAX_OPEN_SITES + pop / SITES_PEOPLE) / 2).max(HOUSE_SITES_LEAST));
         let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { house_sites } else { 1 };
         // (Nor one still locked, `Game::locked`: what it needs stands nowhere.)
         let locks_off = self.locks_off;
@@ -185,6 +185,15 @@ impl Game {
         if afford(Kind::MassGrave) && self.foes.len() >= MASS_GRAVE_FOUND && self.foes.len() > pits * MASS_GRAVE_MORE && self.seek(Kind::MassGrave, |g| g.found_graveyard_kind(Kind::MassGrave, centre, town)) {
             return;
         }
+        // Shelter before food for those already without a roof (the owner,
+        // 2026-11-26) - unless the stores will not last to the harvest.
+        // A town house once the village is large and there is stone for it.
+        let town_house = pop >= TOWN_HOUSE_PEOPLE && self.stone >= Kind::TownHouse.stone_cost() && afford(Kind::TownHouse);
+        let home = if town_house { Kind::TownHouse } else { Kind::House };
+        let starving = self.edible() < pop as u32 * self.lean_days() / 2;
+        if !starving && afford(home) && homeless > beds && self.seek(home, |g| g.found_house(centre, home)) {
+            return;
+        }
         // Then food. When the stores will not last to the harvest, the woods
         // feed people now, a new field only next year: a hunter's lodge where
         // there is game, or a forager's hut - whichever there are fewer of,
@@ -197,7 +206,7 @@ impl Game {
         } else {
             &[Kind::Forager, Kind::Hunter]
         };
-        if self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && wild.iter().any(|&kind| afford(kind) && self.seek(kind, |g| g.found_lodge(kind, centre, town))) {
+        if starving && hunters * 16 < pop && wild.iter().any(|&kind| afford(kind) && self.seek(kind, |g| g.found_lodge(kind, centre, town))) {
             return;
         }
         // Food from the water: a fishing dock for every so many people,
@@ -214,11 +223,10 @@ impl Game {
         {
             return;
         }
-        // Then shelter.
-        // A town house once the village is large and there is stone for it.
-        let town_house = pop >= TOWN_HOUSE_PEOPLE && self.stone >= Kind::TownHouse.stone_cost() && afford(Kind::TownHouse);
-        let home = if town_house { Kind::TownHouse } else { Kind::House };
-        if afford(home) && homeless > beds && self.seek(home, |g| g.found_house(centre, home)) {
+        // Then shelter ahead: beds for those on the road and HOUSE_BEDS_AHEAD
+        // more grown-ups, about a day's newcomers (the owner, 2026-11-26).
+        let coming = self.npcs.iter().filter(|n| n.on_the_way() && !n.guest && n.adult(day)).count();
+        if afford(home) && homeless + coming + HOUSE_BEDS_AHEAD > beds && self.seek(home, |g| g.found_house(centre, home)) {
             return;
         }
         // A hauler for every LOGISTICS_PEOPLE people: high in the order
