@@ -714,7 +714,7 @@ impl Session {
             // (A yard or a barn: what it holds in all, every good sharing it.)
             // (An arrow supply: its one box, the arrows of both kinds in it.)
             let quiver = || Cargo::QUIVER.iter().map(|&c| c.shown(b.goods[c as usize])).sum::<u32>();
-            let (have, room) = match b.kind().holds().filter(|_| !b.trade) {
+            let (have, room) = match b.kind().holds() {
                 Some(all) => (b.held(), all),
                 None if b.kind() == Kind::ArrowSupply => (quiver(), Cargo::Arrows.shown(crate::config::ARROW_SUPPLY_STORE)),
                 None => Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + c.shown(b.goods[c as usize]), r + c.shown(b.room(c as usize))) } else { (h, r) }),

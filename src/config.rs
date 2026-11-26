@@ -207,16 +207,6 @@ pub const MINIMAP: i32 = 94;
 /// The town hall's gold ring on the minimap: its radius in the minimap's
 /// fine pixels (a quarter of a UI pixel each).
 pub const MINIMAP_HOME: i32 = 6;
-/// A trading post's ring before it: room for the largest caravan to camp
-/// (CARAVAN_PAIRS_MAX pairs: CARAVAN_PAIRS_MAX x CARAVAN_GAP / 6.2 + 2).
-/// Since 2026-11-20 (the owner) the ring is the post's own compound, the
-/// trader's permanent ground: fenced POST_FENCE from its middle (clear of
-/// the largest caravan's wagons), a wagon gate POST_GATE either side of
-/// the middle of its far side, and open either side of the shed for people
-/// on foot; the trader's fire and two tents stand in it for good.
-pub const POST_RING: f32 = CARAVAN_PAIRS_MAX as f32 * CARAVAN_GAP / 6.2 + 2.0;
-pub const POST_FENCE: f32 = POST_RING + 6.0;
-pub const POST_GATE: f32 = 12.0;
 pub const MINIMAP_TICKS: u64 = 40;
 /// Buildings on the minimap (since 2026-11-21): a pixel of it under any is
 /// looked at every MINIMAP_LOOK world pixels, and tinted toward MINIMAP_ROOF
@@ -368,9 +358,6 @@ pub const CAMP_STOP: f32 = 50.0;
 pub const CAMP_ROOM: f32 = 20.0;
 pub const CAMP_FIRE_LOGS: u8 = 2;
 pub const CAMP_TREES_LEFT: u32 = 30;
-/// The trader's people clear its camp down to CAMP_CLEARED (crowns
-/// overhanging from outside it are left).
-pub const CAMP_CLEARED: u32 = 8;
 /// Groups on the road within CAMP_JOIN of each other at dusk camp together -
 /// twenty minutes' walk (100 ticks at NPC_SPEED): the group nearer the map's
 /// edge holds off looking for a clearing and joins the other's camp, as one
@@ -433,9 +420,8 @@ pub const PAVE_RETRY: u64 = 600;
 /// Villagers found a tavern for every this many people (the player may build
 /// one sooner).
 pub const PEOPLE_PER_TAVERN: usize = 200;
-/// A tavern lodges up to TAVERN_BEDS travellers a night, at TAVERN_NIGHT coin each.
+/// A tavern lodges up to TAVERN_BEDS travellers a night.
 pub const TAVERN_BEDS: u8 = 20;
-pub const TAVERN_NIGHT: u32 = 2;
 /// An alehouse (the small tavern) lodges ALEHOUSE_BEDS. Each inn seats as many
 /// drinkers of an evening as its tables do (`Kind::seats`): a tavern 32, an
 /// alehouse 16.
@@ -466,92 +452,6 @@ pub const BED_DOOR: f32 = 3.0;
 /// that is short of food, in one that is fed, and what a tavern adds.
 pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 
-// --- The trader ------------------------------------------------------------------
-/// A trader's caravan (`sim::trader`) first comes on day TRADER_FIRST_DAY,
-/// then TRADER_DAYS after it last left, never in winter, setting out of a
-/// morning; it stays TRADER_STAY ticks (four days since 2026-11-20, the
-/// owner's; a day before) and sets off home by day.
-/// (The first day of autumn since 2026-11-20, the owner's; day 3 before.)
-pub const TRADER_FIRST_DAY: u32 = 2 * SEASON_DAYS;
-pub const TRADER_DAYS: u32 = 6;
-pub const TRADER_STAY: u64 = 4 * DAY_TICKS as u64;
-/// A deal still under way when its time is up: it waits for it up to
-/// TRADER_WAIT more (three hours).
-pub const TRADER_WAIT: u64 = DAY_TICKS as u64 / 8;
-/// Its horse carts, each pulling a wagon: CARAVAN_PAIRS_FIRST the first time,
-/// CARAVAN_PAIRS_MAX at most. A pair takes CARAVAN_GAP of the road (horse,
-/// cart and wagon, and the gap to the next) and drives at CARAVAN_SPEED, a
-/// horse cart's pace. It camps in a ring of its wagons - its radius at least
-/// CARAVAN_RING_MIN, room for the whole train - on ground beside its road,
-/// with nothing of the town's within CARAVAN_CLEAR of the ring.
-pub const CARAVAN_PAIRS_FIRST: u8 = 3;
-pub const CARAVAN_PAIRS_MAX: u8 = 10;
-pub const CARAVAN_GAP: f32 = 34.0;
-pub const CARAVAN_SPEED: f32 = NPC_SPEED * HORSE_CART_PACE;
-pub const CARAVAN_RING_MIN: f32 = 24.0;
-pub const CARAVAN_CLEAR: f32 = 16.0;
-/// What the trader buys from the town (the town sells), and what it sells to
-/// the town. It pays PRICE for what it buys, and asks PRICE and half again
-/// (at least one more) for what it sells.
-pub const TRADE_SELLS: [crate::sim::npc::Cargo; 15] = {
-    use crate::sim::npc::Cargo::*;
-    [Swords, Bows, Shields, LeatherArmour, Mail, Arrows, WoodArrows, Bolts, Clothes, Barrels, Carts, HorseCarts, Tools, Ale, Yarn]
-};
-pub const TRADE_BUYS: [crate::sim::npc::Cargo; 10] = {
-    use crate::sim::npc::Cargo::*;
-    [Leather, Iron, Stone, Coal, Swords, Bows, Shields, Arrows, Mail, Bolts]
-};
-/// What each pair of its carts brings to sell, in `TRADE_BUYS` order, on
-/// average: each kind comes with its WARE_CHANCE, half to half again as
-/// much - iron armour and bolts more rarely. CARAVAN_SETTLERS a pair come
-/// along with it to settle.
-pub const CARAVAN_WARES: [u32; 10] = [10, 10, 20, 20, 3, 3, 3, 30, 2, 10];
-pub const WARE_CHANCE: [f32; 10] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.3, 0.3];
-/// The rarer things it may bring (`trader::RARES`: horses, mercenaries, and
-/// seed of hemp, hops and barley): each with RARE_CHANCE; horses and
-/// mercenaries RARE_LOAD a pair, seed one of each; at RARE_PRICE apiece.
-/// Mercenaries come with every caravan (the owner, 2026-11-20: a town gone
-/// wrong can still buy a defence before the first raid).
-pub const RARE_CHANCE: [f32; 5] = [0.35, 1.0, 0.3, 0.3, 0.3];
-pub const RARE_LOAD: [u32; 5] = [1, 4, 1, 1, 1];
-/// (A mercenary 20 since 2026-11-25, the owner; 15 before.)
-pub const RARE_PRICE: [u32; 5] = [25, 20, 40, 40, 40];
-pub const CARAVAN_SETTLERS: u32 = 2;
-/// The dead wreck one of its horse carts with CART_BLOWS (a giant's blow
-/// counts as GIANT_WOUNDS); a wreck lies by the road WRECK_DAYS. The next
-/// caravan is a pair smaller for each wrecked.
-pub const CART_BLOWS: u8 = 6;
-pub const WRECK_DAYS: u32 = 6;
-/// Its yard at the camp holds TRADE_YARD of any good. The next caravan
-/// brings a pair more if this one traded TRADE_GROW units a pair or more,
-/// a pair fewer if under TRADE_SHRINK (CARAVAN_PAIRS_FIRST to
-/// CARAVAN_PAIRS_MAX).
-pub const TRADE_YARD: u32 = 400;
-/// The trade panel changes an order TRADE_STEP at a time, up to TRADE_MOST.
-pub const TRADE_STEP: u32 = 10;
-pub const TRADE_MOST: u32 = 990;
-pub const TRADE_GROW: u32 = 20;
-pub const TRADE_SHRINK: u32 = 5;
-/// The trader's price for a good it sells to the town.
-pub const fn trader_price(cargo: usize) -> u32 {
-    PRICE[cargo] + if PRICE[cargo] / 2 > 1 { PRICE[cargo] / 2 } else { 1 }
-}
-/// Without a trading post the trader asks NO_POST_MARKUP percent more for
-/// whatever it sells the town, goods and rarer things alike, rounded up to
-/// whole gold (the owner, 2026-11-25: the post's purpose is a spot of its
-/// own for the trader and cheaper prices). What it pays is the same.
-pub const NO_POST_MARKUP: u32 = 30;
-/// A price the trader asks, with no trading post (`dear`) or with one.
-pub const fn asked(price: u32, dear: bool) -> u32 {
-    if dear { (price * (100 + NO_POST_MARKUP)).div_ceil(100) } else { price }
-}
-/// It looks for the ground with fewest trees out to CARAVAN_REACH along its
-/// road beyond the first with room (stopping at the first with none).
-pub const CARAVAN_REACH: f32 = 600.0;
-/// By a trading post, it camps as near as there is room, out to POST_REACH
-/// further than the nearest it could.
-pub const POST_REACH: f32 = 120.0;
-
 // --- Market, mill, bakery and dock ----------------------------------------------
 /// Markets hand out food to the houses around them: households eat at a
 /// market within MARKET_REACH. Villagers found one wherever MARKET_UNSERVED
@@ -559,16 +459,12 @@ pub const POST_REACH: f32 = 120.0;
 /// (since 2026-11-26; one for every MARKET_PEOPLE of them, in a
 /// neighbourhood with none within MARKET_SPACING, before). Carters
 /// keep each one stocked with up to MARKET_FOOD food from the stores.
-/// Travellers buy up to PROVISIONS things
-/// there for the road, at these prices in coin (in `Cargo` order).
 pub const MARKET_PEOPLE: usize = 40;
 pub const MARKET_SPACING: f32 = 250.0;
 pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_UNSERVED: usize = 6;
 pub const MARKET_CLUSTER: f32 = 200.0;
 pub const MARKET_FOOD: u32 = 60;
-pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8, 1, 3, 3, 2, 2];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -735,10 +631,8 @@ pub const VARIETY_KINDS: usize = 3;
 /// fast, an unhappy one's UNHAPPY_PACE; children come MOOD_BIRTHS times as
 /// often in happy, content and unhappy houses; the town's average
 /// contentment draws newcomers and keeps travellers, from DRAW_LEAST times
-/// as many (all at 0) to DRAW_MOST (all at 100). Every house pays the same
-/// taxes, whatever its roof (TIER_TAX times a cottage's share till
-/// 2026-11-25: the owner, "houses will always pay 1 gold"); instead a
-/// better roof's household works faster, ROOF_PACE by its tier - and
+/// as many (all at 0) to DRAW_MOST (all at 100). A better roof's household
+/// works faster, ROOF_PACE by its tier - and
 /// everyone works at BASE_PACE before that ("a small 5% and 10%
 /// production boost, decrease base production with the 10% over all").
 pub const HAPPY_PACE: f32 = 1.1;
@@ -1152,29 +1046,11 @@ pub const CAMP_ROT_DAYS: u32 = 6;
 /// rots now, what it holds set down in the stores: nothing is lost. Kept
 /// for the tests that wait it out.)
 pub const CAMP_LEFT_DAYS: u32 = 2;
-/// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
-/// them. Gold buys from the trader and pays mercenaries. (5 until
-/// 2026-11-25: a fifth less tax, the owner: too much of everything late on.)
-pub const TAX_ADULTS: f32 = 6.25;
 pub const SOLDIER_SHARE: usize = 3;
 pub const DRILL_PLACES: usize = 16;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
-/// When the dead come and there are fewer than COUNTER_SOLDIERS soldiers
-/// for each of them, travellers resting in the village are hired into the
-/// garrisons with room - with their own weapons and leather armour, at
-/// MERCENARY_PAY coin a day, while the coin will pay them for
-/// GUARD_FUNDED days. They walk on once the dead are gone.
-pub const COUNTER_SOLDIERS: usize = 3;
-pub const MERCENARY_PAY: u32 = 3;
-/// Mercenaries bought from the trader are a company of their own, with no
-/// garrison: swordsmen in leather, paid in full when bought, who need no
-/// food or kit from the town. They stand MERCENARY_POST px out from the
-/// town hall toward the dead, and march off the map MERCENARY_DAYS after
-/// they were handed over.
-pub const MERCENARY_POST: f32 = 90.0;
-pub const MERCENARY_DAYS: u32 = SEASON_DAYS;
 /// While any of the dead are within THREAT_RADIUS of the town hall, nobody
-/// drills and travellers may be hired. A company stands with its front line
+/// drills. A company stands with its front line
 /// in ranks of COMPANY_RANK, the bowmen in rows of eight behind; it musters
 /// for at most MUSTER_TICKS before it sets out, and marches at COMPANY_PACE
 /// of a soldier's pace, by its own flow field (COMPANY_FIELD_CELLS cells
@@ -1699,9 +1575,6 @@ pub const STAIR_EVERY: f32 = 96.0;
 pub const STAIR_PACE: f32 = 0.5;
 pub const WALL_FILE: f32 = 4.0;
 pub const GUARD_MAX: usize = 12;
-/// Mercenaries are hired only while the gold would pay them all for
-/// GUARD_FUNDED days.
-pub const GUARD_FUNDED: u32 = 4;
 /// Of an evening people wander over to a neighbouring fire, tavern or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
 pub const STROLL_ODDS: u32 = 30;
@@ -1730,16 +1603,14 @@ pub const BARN_HOLDS: u32 = 1000;
 pub const YARD_HOLDS: u32 = 600;
 /// The carts a yard or a barn keeps besides, outside its total (hand carts,
 /// horse carts): the loose hand carts any hauler fetching there takes, and
-/// newcomers' wagons. A storage yard, a barn, the trader's yard. (The small
+/// newcomers' wagons. A storage yard, a barn. (The small
 /// yard and small barn were taken out on 2026-11-22, the owner: not worth
 /// having.)
-pub const CART_SLOTS: [(u32, u32); 3] = [(2, 1), (4, 2), (1, 0)];
+pub const CART_SLOTS: [(u32, u32); 2] = [(2, 1), (4, 2)];
 /// Its squares, for the eye: wood, stone, coal and ore in whole squares of
 /// their own, everything else in crates in the squares left
 /// (`render::world`), YARD_HOLDS / YARD_SQUARES to a square.
 pub const YARD_SQUARES: usize = 6;
-/// The trader's yard in its camp: two squares.
-pub const TRADER_YARD_SQUARES: usize = 2;
 /// A workplace this far beyond the town, with no home within REMOTE_HOME_NEAR,
 /// gets a house built beside it for its people.
 pub const REMOTE_HOME: f32 = 200.0;

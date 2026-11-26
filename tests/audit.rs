@@ -501,7 +501,7 @@ fn audit() {
                     if b.built && b.goods[g] > b.room(g) && b.room(g) > 0 {
                         log.hit(&format!("store over its room: {k:?}"), today, || format!("{k:?} {i} {:?} {} of {}", Cargo::ALL[g], b.goods[g], b.room(g)));
                     }
-                    if b.built && b.goods[g] > 0 && b.room(g) == 0 && !b.trade {
+                    if b.built && b.goods[g] > 0 && b.room(g) == 0 {
                         log.hit(&format!("store holds what it has no room for: {k:?}"), today, || format!("{k:?} {i} {:?} {}", Cargo::ALL[g], b.goods[g]));
                     }
                 }

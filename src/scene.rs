@@ -238,7 +238,7 @@ impl Scene {
             world.plant(x + IN, y + IN, 3.0 + h(3) * 3.0);
         }
         let mut game = Game::with_world(world, 7);
-        (game.autonomy, game.raids, game.trader_day, game.settlers_due) = (false, false, u32::MAX, -1.0e9);
+        (game.autonomy, game.raids, game.settlers_due) = (false, false, -1.0e9);
         let face = |deg: f32| (deg.to_radians().cos(), deg.to_radians().sin());
         let mut stocked = Vec::new();
         // The hall first (the first building must be it), then the rest.

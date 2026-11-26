@@ -1,3 +1,5 @@
+> **Removed 2026-11-26** (the owner: "drop the trader and drop the gold as it will do nothing"). The trader, the trading post, gold, taxes, mercenaries, hops and barley are gone from the game; this plan is kept as the record of how it worked.
+
 # Gold and the trader (plan)
 
 Status: plan 2026-11-19; the owner's choices at the end of this file. Phases 1 to 4 built

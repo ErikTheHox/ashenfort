@@ -656,7 +656,7 @@ fn ordered(kind: Kind, to: Cargo) -> Recipe {
 /// charcoal kiln's burn.
 pub fn recipes(kind: Kind) -> Vec<Recipe> {
     match kind {
-        Kind::Brewery => [Cargo::Barley, Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
+        Kind::Brewery => [Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
         Kind::Mine | Kind::CoalMine | Kind::IronMine => {
             let c = match kind {
@@ -1046,7 +1046,7 @@ impl Game {
             for off in [0.0, 20.0, -20.0, CAMP_ASIDE, -CAMP_ASIDE] {
                 let spot = (p.0 + side.0 * off, p.1 + side.1 * off);
                 if self.open_px(spot.0, spot.1) && self.clear_walk(p, spot) && self.trees_on(spot.0, spot.1) == 0 {
-                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3], hold: false });
+                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3] });
                     return (spot.0 - n.x).hypot(spot.1 - n.y) < CAMP_STOP;
                 }
             }
@@ -1117,8 +1117,7 @@ impl Game {
         if n.horse == 1 {
             return false;
         }
-        // (A camp held for the trader is cleared but for CAMP_CLEARED.)
-        let Some(k) = self.party_camp(n).filter(|&k| self.camps[k].trees > if self.camps[k].hold { CAMP_CLEARED } else { CAMP_TREES_LEFT } || (n.timer > 0 && self.camps[k].trees > 0)) else { return false };
+        let Some(k) = self.party_camp(n).filter(|&k| self.camps[k].trees > CAMP_TREES_LEFT || (n.timer > 0 && self.camps[k].trees > 0)) else { return false };
         let (cx, cy) = (self.camps[k].x, self.camps[k].y);
         if n.timer == 0 {
             // The nearest crown on the camp's ground.
@@ -1168,7 +1167,7 @@ impl Game {
                     }
                 }
             }
-            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0, guests: [0; 3], hold: false });
+            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0, guests: [0; 3] });
             self.camps.len() - 1
         });
         let camp = &mut self.camps[k];
@@ -1314,9 +1313,7 @@ impl Game {
                     let pace = if (n.tx - n.x).hypot(n.ty - n.y) > CAMP_ROOM { NPC_SPEED } else { 0.6 };
                     self.drift(n, pace);
                 }
-                // (The trader's people go on only once its camp is cleared.)
-                let clearing = self.party_camp(n).is_some_and(|k| self.camps[k].hold && self.camps[k].trees > CAMP_CLEARED);
-                if !(dark || dusk) && !clearing {
+                if !(dark || dusk) {
                     self.break_camp(n);
                 }
             }
@@ -1510,16 +1507,6 @@ impl Game {
             // hall, which knows the way out.
             self.untie(n);
             n.leave_day = 0;
-            if let Some(market) = self.nearest_market(n).or(self.market).filter(|_| n.fed_day != day) {
-                if n.at != market && self.route_hub(n, market) {
-                    n.state = State::ToStore;
-                    return;
-                }
-                if n.at == market {
-                    self.sell(n);
-                }
-                n.fed_day = day;
-            }
             let seed = hash2(n.id, self.clock.tick as u32, 8);
             if n.at == hall && self.far.as_ref().is_some_and(|f| self.nav.route(f, n.exit, n.exit, true, seed, STRAY, &mut n.path)) {
                 n.state = State::Leave;
@@ -1559,7 +1546,6 @@ impl Game {
             && b.residents < b.kind().inn_beds()
         {
             b.residents += 1;
-            self.coin += TAVERN_NIGHT;
             n.state = State::Home;
             // The horse is tied at the rail behind the inn for the night, if
             // there is room there - with hay set out from the inn's own, if
@@ -1595,23 +1581,6 @@ impl Game {
         (0..roads).map(|k| self.world.gate((first + k) % roads)).find(|g| self.far.as_ref().is_some_and(|f| f.reaches(g.0, g.1)))
     }
 
-    /// A traveller buys provisions for the road, one each of the best there
-    /// is - if the village has food to spare. The coin stays in the village.
-    fn sell(&mut self, n: &mut Npc) {
-        if self.edible() <= self.pop as u32 * self.lean_days() / 2 {
-            return;
-        }
-        let Some(Some(m)) = self.buildings.get_mut(n.at as usize) else { return };
-        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Fish, Cargo::Food, Cargo::Potatoes] {
-            if n.carry < PROVISIONS && m.goods[cargo as usize] > 0 {
-                m.goods[cargo as usize] -= 1;
-                self.flow[cargo as usize][1] += 1;
-                self.coin += PRICE[cargo as usize];
-                n.take_up(cargo, 1);
-            }
-        }
-    }
-
     /// What the workplace makes of what right now, if it is a workshop: the
     /// mill, the bakery, the smithy - and a farm in winter, spinning.
     pub fn recipe_of(&self, job: u16) -> Option<Recipe> {
@@ -1624,7 +1593,9 @@ impl Game {
             // A brewery brews from barley if there is any, else from honey or
             // potatoes, whichever the stores hold more of.
             Kind::Brewery => {
-                let from = [Cargo::Barley, Cargo::Honey, Cargo::Potatoes].into_iter().max_by_key(|&c| (c == Cargo::Barley && self.barley > 0, self.stock(c)))?;
+                // (Of honey or potatoes, whichever there is more of: barley
+                // gone with the trader, the owner, 2026-11-26.)
+                let from = [Cargo::Honey, Cargo::Potatoes].into_iter().max_by_key(|&c| self.stock(c))?;
                 Some((from, Cargo::Ale, 2, 2, BREW_TICKS))
             }
             // A carpenter's finishes what is on its benches before it starts
@@ -3539,9 +3510,8 @@ impl Game {
             State::ToStore | State::Arrive => {
                 n.at = n.dest;
                 if n.state == State::Arrive && n.guest {
-                    // A night's rest, then on - the trader's people on the
-                    // day it leaves, lodging at the tavern till then.
-                    n.leave_day = self.caravan.as_ref().filter(|c| c.leaves > 0 && c.folk == n.party).map_or(day + 1, |c| (c.leaves / DAY_TICKS as u64) as u32);
+                    // A night's rest, then on.
+                    n.leave_day = day + 1;
                     self.visitors += 1;
                 } else if n.state == State::Arrive {
                     self.arrived += 1;

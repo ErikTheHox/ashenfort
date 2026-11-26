@@ -16,7 +16,6 @@ fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
 fn bare_game(world: World, seed: u64) -> Game {
     let mut game = Game::with_world(world, seed);
     game.autonomy = false;
-    game.trader_day = u32::MAX;
     game
 }
 

@@ -20,7 +20,6 @@ pub mod wall;
 pub mod walkway;
 pub mod camp;
 pub mod tents;
-pub mod trader;
 pub mod content;
 pub mod noise;
 pub mod plan;
@@ -78,9 +77,7 @@ pub struct LedHorse {
 /// (`content::HouseNeed`), today's reckoning and the one before.
 #[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct Daily {
-    pub coin_change: i32,
     pub people_change: i32,
-    coin_at: u32,
     people_at: u32,
     pub content: u8,
     pub content_was: u8,
@@ -101,10 +98,6 @@ pub struct Camp {
     pub logs: u8,
     /// Other groups camped here with it (0: none), `CAMP_JOIN`.
     pub guests: [u32; 3],
-    /// The trader's people clearing its camp (`trader.rs`): they fell its
-    /// trees (to CAMP_CLEARED), and by day too, before they go on.
-    #[serde(default)]
-    pub hold: bool,
 }
 
 /// What a carpenter's makes, in the order its card lists them.
@@ -167,13 +160,6 @@ pub enum Command {
     SpawnPoint(Option<(f32, f32)>),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
-    /// A deal with the trader while it is camped: what the town sells (to be
-    /// carried to it), what it buys of its goods and of its rarer things
-    /// (`trader::RARES`, by place) - see `trader::Deal`.
-    Deal(Vec<(Cargo, u32)>, Vec<(Cargo, u32)>, Vec<(u8, u32)>),
-    /// The trader sent off: done trading, it packs up and leaves - now by
-    /// day, at first light by night. Not while a deal is under way.
-    SendTraderOff,
     /// A wall or a moat from one point to another, bent through a third
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
@@ -261,11 +247,6 @@ pub const TRADES: [Kind; 32] = [
     Kind::TownPlanner,
 ];
 
-/// The crops a town has seed for from the start: wheat, potatoes, and hemp
-/// (for yarn, and the clothes that see people through the winter).
-fn first_seeds() -> [bool; CROPS] {
-    std::array::from_fn(|c| matches!(c as u8, WHEAT | POTATO | HEMP))
-}
 
 /// Marks the town hall's map-wide field among the results of a refresh.
 const FAR: usize = usize::MAX;
@@ -335,8 +316,6 @@ pub struct Game {
     /// crew leaves open (`man_towers`, every tick).
     #[serde(skip)]
     pub tower_up: Vec<u32>,
-    /// What the taxes brought in last midnight.
-    pub taxed: u32,
     /// The dead put down, and travellers hired to fight them.
     pub slain: u32,
     pub hired: u32,
@@ -365,28 +344,9 @@ pub struct Game {
     /// The homeless's tent cities (`tents.rs`), and the night no ground was
     /// found for a new one (none is sought again that night).
     pub tent_cities: Vec<tents::TentCity>,
-    /// The trader's caravan, while there is one (`trader.rs`); the day the
-    /// next one is due; and how many have come and gone.
-    pub caravan: Option<trader::Caravan>,
-    pub trader_day: u32,
-    pub trader_visits: u32,
-    /// How many horse carts the next caravan brings; the deal struck with
-    /// the trader while it is here (`Command::Deal`, `trader::Deal`); and
-    /// the trader's yard while it stands.
-    pub trader_pairs: u8,
-    #[serde(default)]
-    pub deal: Option<trader::Deal>,
-    pub trader_yard: Option<u16>,
-    /// The crops the town has seed for: hemp, hops and barley only once
-    /// bought from the trader.
-    #[serde(default = "first_seeds")]
-    pub seeds: [bool; CROPS],
     /// Yesterday's changes, for the top bar.
     #[serde(default)]
     pub daily: Daily,
-    /// The trader's horse carts the dead wrecked, lying where they fell.
-    #[serde(default)]
-    pub cart_wrecks: Vec<trader::Wreck>,
     pub no_tent_ground: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
@@ -546,8 +506,6 @@ pub struct Game {
     /// How many tools the farms, foresters and mines are short of what they
     /// keep (TOOLS_PER_JOB a place): what the smithies make for.
     pub(crate) tool_demand: u32,
-    /// What travellers have paid at the market.
-    pub coin: u32,
     /// Heat left over from a lump of coal that warmed more than one house needed.
     embers: u32,
     /// Animals, and things to gather, in each GAME_REGION square of the map.
@@ -841,7 +799,6 @@ impl Game {
             tower_up: Vec::new(),
             slain: 0,
             hired: 0,
-            taxed: 0,
             skeletons: Vec::new(),
             raid_from: None,
             musters: Vec::new(),
@@ -852,15 +809,7 @@ impl Game {
             lines: Vec::new(),
             war_camps: Vec::new(),
             tent_cities: Vec::new(),
-            caravan: None,
-            trader_day: TRADER_FIRST_DAY,
-            trader_visits: 0,
-            trader_pairs: CARAVAN_PAIRS_FIRST,
-            deal: None,
-            trader_yard: None,
-            cart_wrecks: Vec::new(),
             daily: Daily::default(),
-            seeds: first_seeds(),
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
@@ -943,7 +892,6 @@ impl Game {
             plan_extra: [0; plan::AIMS.len()],
             cheer_pace: 1.0,
             tool_demand: 0,
-            coin: 0,
             embers: 0,
             game: Vec::new(),
             forage: Vec::new(),
@@ -1130,7 +1078,6 @@ impl Game {
         if tick % TRAVELLER_TICKS == 401 {
             self.visit();
         }
-        self.keep_caravan();
         // The day turns at midnight, and with it everyone's age.
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
@@ -2310,20 +2257,6 @@ impl Game {
                 Ok(())
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
-            Command::Deal(sell, buy, rare) => self.strike_deal(&sell, &buy, &rare),
-            Command::SendTraderOff => {
-                if self.deal.as_ref().is_some_and(|d| d.open()) {
-                    return Err("A DEAL IS UNDER WAY - THE TRADER WAITS FOR IT");
-                }
-                let tick = self.clock.tick;
-                match self.caravan.as_mut().filter(|c| c.camped() && !c.going) {
-                    Some(c) => {
-                        c.leaves = c.leaves.min(tick);
-                        Ok(())
-                    }
-                    None => Err("NO TRADER CAMPED HERE"),
-                }
-            }
             Command::Hire(garrison, size, arm) => self.hire(garrison, size, arm).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
@@ -2558,7 +2491,6 @@ impl Game {
             kiln: 0,
             line: piece,
             deck: Vec::new(),
-            trade: false,
             pit_dug: 0,
             pit_dead: 0,
             pit_fill: 0,
@@ -2735,18 +2667,6 @@ impl Game {
         match b.line.as_deref() {
             Some(p) => p.px.iter().for_each(|&(x, y, ..)| look(x as i32, y as i32)),
             None => b.pose.pixels(SITE_MARGIN, |x, y, _, _| look(x, y)),
-        }
-        // A trading post's ring is cleared with it, for the caravan to camp
-        // in and its stones to be seen (every third pixel looked at).
-        if b.kind() == Kind::TradingPost {
-            let ((cx, cy), r) = (b.pose.post_ring(), POST_FENCE as i32 + 1);
-            for dy in (-r..=r).step_by(3) {
-                for dx in (-r..=r).step_by(3) {
-                    if dx * dx + dy * dy <= r * r {
-                        look(cx as i32 + dx, cy as i32 + dy);
-                    }
-                }
-            }
         }
         best.map(|(_, p)| p)
     }
@@ -2938,23 +2858,9 @@ impl Game {
         {
             b.rally = self.spawn_point;
         }
-        // A finished bridge opens the way across; a trading post's fence
-        // closes it round its ring, and the trader's fire and tents are
-        // pitched there for good.
+        // A finished bridge opens the way across.
         if kind == Kind::Bridge {
             self.rebuild_nav_around(&pose);
-        }
-        if kind == Kind::TradingPost {
-            // (Its builders fell the trees in its ring; any left - one put
-            // up whole - come down now: the compound is open ground.)
-            let ring = pose.post_ring();
-            let reach = (POST_FENCE / TREE_CELL as f32).ceil() as i32 + 1;
-            let inside: Vec<usize> = self.world.cells_round(ring.0, ring.1, reach).filter(|&c| self.world.standing(c).is_some_and(|t| (t.cx() - ring.0).hypot(t.cy() - ring.1) <= POST_FENCE)).collect();
-            for c in inside {
-                self.world.fell_tree(c, None);
-            }
-            self.rebuild_nav_around(&pose);
-            self.pitch_post_camp(pose);
         }
         // A fishery's deck is laid along the water's edge.
         if kind == Kind::Dock {
@@ -3034,17 +2940,16 @@ impl Game {
         // need be (`put_whole`): pulled down by the player, or a camp
         // struck, nothing it held is gone (the owner, 2026-11-24; till
         // then it went with it). Burnt down or smashed by the dead it is
-        // lost with the building, and counted as used; a trader's yard is
-        // the trader's. (A store's site holds only what it is built of,
+        // lost with the building, and counted as used. (A store's site holds only what it is built of,
         // never counted in the stock.)
         if whole && b.kind().is_store() && (b.built || self.hall == Some(idx)) {
-            let lost = b.burning > 0 || b.progress == 0 || b.kind() == Kind::TraderYard;
+            let lost = b.burning > 0 || b.progress == 0;
             let hall = self.hall.unwrap_or(NONE);
             for c in Cargo::ALL {
                 let n = b.goods[c as usize];
                 *self.stock_mut(c) -= n;
                 if n > 0 && lost {
-                    self.tally(c, 0, if b.kind() == Kind::TraderYard { 0 } else { n });
+                    self.tally(c, 0, n);
                 } else if n > 0 {
                     self.put_whole(hall, c, n);
                 }
@@ -3067,14 +2972,6 @@ impl Game {
             }
             self.stamp_deck(&b.deck, false);
             self.rebuild_nav_around(&b.pose);
-        }
-        // (A trading post's fire and tents go with it.)
-        if whole && b.kind() == Kind::TradingPost {
-            for p in trader::camp_poses(b.pose.post_ring()) {
-                if self.building_at(p.x, p.y).and_then(|i| self.buildings[i as usize].as_ref()).is_some_and(|t| t.kind() == p.kind) {
-                    let _ = self.bulldoze(p.x, p.y);
-                }
-            }
         }
         for n in self.npcs.iter_mut() {
             let walking_there = n.dest == idx && !matches!(n.state, State::Home | State::Work | State::Loiter | State::Wait);
@@ -3574,20 +3471,14 @@ impl Game {
     fn pick_crop(&self, x: f32, y: f32, farm: u16, chosen: &mut [usize; FARM_KINDS]) -> u8 {
         let count = |kinds: &[u8]| kinds.iter().map(|&k| chosen[k as usize]).sum::<usize>();
         let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP, HOPS, BARLEY]));
-        let brewing = self.buildings.iter().flatten().any(|b| b.kind() == Kind::Brewery);
         let pop = self.npcs.len();
         let fed = self.edible() > pop as u32 * self.lean_days();
         let poor = self.farm_potential(x, y, Some(farm)).poor;
         // (Pigs are kept at the pig farms only, since 2026-11-20.)
         let choice = if fed && food_farms >= 2 && cash_farms * 2 < food_farms {
-            // Whichever there is least of - barley only once there is a brewery,
-            // and each only once the town has its seed (`seeds`).
-            let mut cash = vec![(self.hemp, HEMP), (self.hops, HOPS)];
-            if brewing {
-                cash.push((self.barley, BARLEY));
-            }
-            cash.retain(|&(_, crop)| self.seeds[crop as usize]);
-            cash.into_iter().min().map_or(if poor > 0.5 { POTATO } else { WHEAT }, |(_, crop)| crop)
+            // Hemp (hops and barley gone with the trader that brought their
+            // seed: the owner, 2026-11-26).
+            HEMP
         } else if poor > 0.5 && count(&[CATTLE, SHEEP]) <= chosen[POTATO as usize] {
             // (Sheep are kept at the sheep farms only, since 2026-11-19.)
             CATTLE
@@ -3760,8 +3651,8 @@ impl Game {
         // Yesterday's gain or loss in gold and in people (before today's taxes).
         let people = self.people() as u32;
         let d = &mut self.daily;
-        (d.coin_change, d.people_change) = (self.coin as i32 - d.coin_at as i32, people as i32 - d.people_at as i32);
-        (d.coin_at, d.people_at) = (self.coin, people);
+        d.people_change = people as i32 - d.people_at as i32;
+        d.people_at = people;
         // Felled trees built over or sown since are gone from the map.
         let gone: Vec<u32> = self.world.trunks.iter().copied().filter(|&c| self.world.trunk(c as usize).is_none()).collect();
         for c in gone {
@@ -3770,8 +3661,6 @@ impl Game {
         // Taxes in, then the guards' and the soldiers' pay out. (The same
         // whatever the roof, since 2026-11-25: a better roof makes its
         // household work faster instead, `Game::mood_pace`.)
-        self.taxed = (self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count() as f32 / TAX_ADULTS) as u32;
-        self.coin += self.taxed;
         self.pay_guards();
         self.keep_soldiers();
         // What each building made yesterday, into its record of the year.
@@ -4409,7 +4298,7 @@ impl Game {
         // Well into the day no camp is left standing (one whose people did
         // not live to strike it would otherwise stay).
         if self.daytime(0.2..1.0) {
-            self.camps.retain(|c| c.hold);
+            self.camps.clear();
         }
         // Those waiting come in the day's groups - more of them the bigger
         // the town, each its share.
