@@ -1107,7 +1107,10 @@ fn farms_side_by_side_share_the_land() {
 }
 
 /// A farm short of land - here one finished after the sowing - clears the
-/// forest on its land in autumn and winter, for next year's field.
+/// forest on its land in autumn and winter, for next year's field: its
+/// farmers fell the trees as foresters do, tree by tree - down, cut up -
+/// and mine the loose stones on it (the owner, 2026-11-26), with extra
+/// hands while it clears.
 #[test]
 fn farms_clear_forest_off_season() {
     let mut world = World::blank(512);
@@ -1125,18 +1128,33 @@ fn farms_clear_forest_off_season() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 100_000);
     game.clock.tick = (YEAR_TICKS as f32 * 0.45) as u64;
-    game.place_built(pose(Kind::Farm, 256.0, 256.0, 1.0, 0.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 256.0, 256.0, 1.0, 0.0)).unwrap();
+    // Loose stones on its land, in the open west of the barn.
+    let stones: Vec<usize> = [(220.5, 220.5), (220.5, 290.5), (205.5, 256.5)].iter().map(|&(x, y)| {
+        assert!(game.world.lay_stone(x, y, 2));
+        game.world.stone_at(x as i32, y as i32).unwrap()
+    }).collect();
+    game.set_stock(Cargo::Stone, 100);
     let trees = |game: &Game| (190..330).flat_map(|y| (295..345).map(move |x| (x, y))).filter(|&(x, y)| game.world.canopy[game.world.idx(x, y)] != 0).count();
     let (before, wood) = (trees(&game), game.wood);
     // (The stock is the measure while the trees come in; houses burn
     // wood all winter after.)
-    let mut most = wood;
+    let (mut most, mut felling, mut mining, mut hands) = (wood, false, false, 0);
     for _ in 0..(YEAR_TICKS as f32 * 0.5) as u32 {
         game.tick();
-        most = most.max(game.wood);
+        most = most.max(game.wood + game.buildings[farm as usize].as_ref().unwrap().felled as u32);
+        let farmers = game.npcs.iter().filter(|n| n.job == farm);
+        felling |= farmers.clone().any(|n| matches!(n.state, State::Chop | State::Buck));
+        mining |= farmers.clone().any(|n| matches!(n.state, State::ToStones | State::Stones));
+        if game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().is_some_and(|s| s.task == final_defense::sim::sweep::Task::Clear) {
+            hands = hands.max(game.buildings[farm as usize].as_ref().unwrap().workers);
+        }
     }
     assert!(trees(&game) * 2 < before, "most of the wood on the farm's land should be cleared ({} of {before} left)", trees(&game));
     assert!(most > wood, "the felled trees are carried in, wood for the village ({wood} -> at most {most})");
+    assert!(felling, "its farmers fell and cut up the trees");
+    assert!(mining && stones.iter().all(|&c| game.world.stone(c).is_none()), "and mine the stones on its land");
+    assert!(hands > Kind::Farm.jobs(), "extra hands while it clears: {hands}");
 }
 
 /// How many loose stones the stone map holds.
@@ -5250,15 +5268,22 @@ fn farms_sow_at_once() {
         reaped |= game.buildings[farm as usize].as_ref().unwrap().made[0] > 0;
     }
     assert!(reaped, "and the harvest is brought in");
+    // In the forest - a tree every 3 px - each tree is felled as a forester
+    // fells one, cut up and its wood carried to the barn (since 2026-11-26,
+    // the owner: before, the crowns were cleared a patch at a time, and half
+    // a field was sown in three days): slower, but it sows its first spring.
     let (mut game, farm) = farm_at(true);
-    run(&mut game, 3 * DAY_TICKS);
+    let trees = |g: &Game| (0..g.world.trees.len()).filter(|&c| g.world.standing(c).is_some()).count();
+    let before = trees(&game);
+    run(&mut game, 8 * DAY_TICKS);
     let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
-    assert!(s.crop < CATTLE && s.sown > FIELD_CAP / 2, "a farm in the forest sows its first spring ({} sown)", s.sown);
+    assert!(s.crop < CATTLE && s.sown > FIELD_CAP / 8, "a farm in the forest sows its first spring ({} sown)", s.sown);
+    assert!(trees(&game) + 40 < before, "trees felled, whole: {} of {before} left", trees(&game));
     // (The trees it fells are logged as the farm's wood, day by day, for
     // its card.)
     let b = game.buildings[farm as usize].as_ref().unwrap();
     let logged = (b.cleared_days.iter().sum::<u32>(), b.cleared_today);
-    assert!(logged.0 > 0 && logged.0 + logged.1 >= s.sown / CANOPY_PER_WOOD / 2, "the farm's wood logged: {logged:?} for {} sown", s.sown);
+    assert!(logged.0 + logged.1 > 100, "the farm's wood logged: {logged:?}");
 }
 
 /// A new mine in the forest: its miners first fell the trees where the horse

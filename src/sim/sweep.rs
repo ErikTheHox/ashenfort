@@ -40,8 +40,12 @@ pub enum Step {
     /// Nothing left to do.
     Done,
     Sown,
-    /// Trees were cleared to make room; that takes a while.
-    Cleared,
+    /// A tree stands in the way, its crown over this pixel: the farmer
+    /// fells it as a forester does (since 2026-11-26, the owner: before,
+    /// its crown was cleared a patch at a time, no tree felled).
+    Tree(i32, i32),
+    /// A loose stone lies on the land there, mined while clearing.
+    Stone(i32, i32),
     /// A ripe pixel was cut; carries the soil's fertility (1..=100).
     /// A ripe pixel reaped: the soil's fertility, and which crop it was.
     Reaped(u32, u8),
@@ -71,7 +75,7 @@ pub struct Sweep {
     harvest_day: u32,
     clear_day: u32,
     /// Pixels of forest cleared since this year's sowing.
-    cleared: u32,
+    pub(crate) cleared: u32,
     /// Year (+1) the farm last chose what to grow.
     chose_year: u32,
     /// Whether the village wants hay, the day (+1) of the last mowing, and
@@ -418,16 +422,6 @@ impl Sweep {
     }
 
     /// Fells the trees round a pixel of the field (a patch of five).
-    fn clear_patch(world: &mut World, x: i32, y: i32) {
-        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
-            if world.inside(x + dx, y + dy) {
-                let j = world.idx((x + dx) as usize, (y + dy) as usize);
-                world.canopy[j] = 0;
-            }
-        }
-        world.touch(x as usize, y as usize);
-    }
-
     /// A unit of sowing. The sower sows the next step of the field in order,
     /// up to SWATH pixels across the swath (felling the trees there first, if
     /// the others have not); the
@@ -438,9 +432,8 @@ impl Sweep {
             let mut k = self.fell.max(self.next);
             while let Some(&(x, y)) = self.plan.get(k) {
                 if world.canopy[world.idx(x as usize, y as usize)] != 0 {
-                    Self::clear_patch(world, x as i32, y as i32);
                     (self.fell, self.at) = (k + 1, (x as f32 + 0.5, y as f32 + 0.5));
-                    return Step::Cleared;
+                    return Step::Tree(x as i32, y as i32);
                 }
                 k += 1;
             }
@@ -475,8 +468,8 @@ impl Sweep {
                 if cast > 0 {
                     return Step::Sown;
                 }
-                Self::clear_patch(world, x, y);
-                return Step::Cleared;
+                // (Sown once it is felled.)
+                return Step::Tree(x, y);
             }
             self.next += 1;
             // Where the field meets a road, its edge is fenced instead of sown.
@@ -603,7 +596,8 @@ impl Sweep {
             }
             let i = world.idx(x as usize, y as usize);
             let (ground, cover) = (world.ground[i], world.cover[i]);
-            if cover >= C_PORCH || is_water(ground) {
+            // (Loose stones are no obstacle to clearing: they are mined.)
+            if (cover >= C_PORCH && !(cover == C_STONES && self.task == Task::Clear)) || is_water(ground) {
                 self.seen[s] = true;
                 continue;
             }
@@ -624,29 +618,27 @@ impl Sweep {
                     return Step::Reaped(fertility(ground), crop_of(cover));
                 }
                 Task::Clear => {
+                    // Enough for a full field next year (the trees and
+                    // stones felled and mined counted as they are set to).
+                    if !self.short_of_land() {
+                        self.task = Task::Idle;
+                        self.heap.clear();
+                        return Step::Done;
+                    }
                     self.seen[s] = true;
                     if !is_arable(ground) {
                         continue;
                     }
                     self.spread(cx, cy, x, y, world);
+                    if cover == C_STONES {
+                        self.front = here;
+                        return Step::Stone(x, y);
+                    }
                     if world.canopy[i] == 0 {
                         continue;
                     }
-                    for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
-                        if world.inside(x + dx, y + dy) {
-                            let j = world.idx((x + dx) as usize, (y + dy) as usize);
-                            self.cleared += (world.canopy[j] != 0) as u32;
-                            world.canopy[j] = 0;
-                        }
-                    }
-                    world.touch(x as usize, y as usize);
                     self.front = here;
-                    // Enough for a full field next year.
-                    if !self.short_of_land() {
-                        self.task = Task::Idle;
-                        self.heap.clear();
-                    }
-                    return Step::Cleared;
+                    return Step::Tree(x, y);
                 }
                 Task::Mow => {
                     self.seen[s] = true;

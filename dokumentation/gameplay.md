@@ -653,8 +653,9 @@ about with wood short.) Clicking one standing about says why there is nothing fo
 A new village does not all crowd round the hall. Once the settlers know the lie of the land
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
 fire pit and a forester's. The hall itself stands the moment it is placed; the settlers build
-those and a few fell trees. A hall put up whole, as in the test scenarios, skips this. A farm that is sowing or
-reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields
+those and a few fell trees. A hall put up whole, as in the test scenarios, skips this. A farm that is sowing,
+reaping or clearing its land (clearing since 2026-11-26, the owner: "4 extra hands can be used
+to chop down the trees") takes four more hands than its jobs, so in the busy seasons the jobless work the fields
 (only the jobless: nobody leaves other work for a helper's place);
 when the work is done it lets them go again, to fetch and carry or take other work.
 Marking a site leaves its trees standing: clearing them is work. Builders - whoever takes up
@@ -1166,6 +1167,14 @@ posts the fence waits, half built if need be, while the fields are sown and reap
 A crop farm that could not sow a full field - hemmed in by forest, or finished after the sowing
 - clears the forest on its land in autumn, once the day's reaping is done, and through the
 winter, until there is room for a full field next year. The trees are wood for the village.
+**Its farmers fell them as a forester does** (since 2026-11-26, the owner; before, the crowns
+were cleared a patch at a time and no tree felled): the nearest tree on the land is felled, cut
+up where it lies, and its wood carried to the barn, onto the farm's pile of logs for its fences
+and the haulers - tree by tree, about four trees a farmer a day. **The loose stones on its land
+are mined the same way**, each whole, and carried to a store. While sowing, the farmers fell the
+trees in the sowers' way likewise - so a farm deep in forest sows less its first spring than it
+did (in a forest of a tree every 3 px, about a fifth of a field, against half a field in three
+days before).
 
 At sowing time the farm picks the year's field at once - the nearest free ground on its land,
 a full field (6000 pixels) and a tenth more for what gets trodden into paths before it is

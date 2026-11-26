@@ -1048,7 +1048,8 @@ impl Game {
     fn buck(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && self.has_work(n.job);
-        let wanted = if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
+        let farmer = self.kind_of(n.job) == Some(Kind::Farm) && self.has_work(n.job);
+        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
         let Some(cell) = self.world.trunk_at(n.tx, n.ty) else { return self.rethink(n, phase, day) };
         if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
@@ -1068,9 +1069,20 @@ impl Game {
             b.count_made(Cargo::Wood, wood as u32);
             b.note_work(t.cx(), t.cy());
         }
+        // (A farm's land cleared: logged as the farm's wood, for its card.)
+        if farmer && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            b.cleared_today += wood as u32;
+            b.note_made(Cargo::Wood, wood as u32);
+            self.tally(Cargo::Wood, wood as u32, 0);
+        }
+        // A farmer carries it to the barn, and on to the next.
+        if farmer && self.route_hub(n, n.job) {
+            n.state = State::ToWork;
+            return;
+        }
         // On to another lying close by, or the next tree to fell.
         let ticks = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
-        if n.carry >= WOOD_CARRY {
+        if n.carry >= WOOD_CARRY || farmer {
             return self.rethink(n, phase, day);
         }
         if let Some(next) = self.world.trunk_near(n.x, n.y, 26.0).and_then(|c| self.world.tree(c)) {
@@ -3354,6 +3366,17 @@ impl Game {
                 n.at = n.dest;
                 // Back at a mine with its own cart: parked.
                 self.park_mine_cart(n);
+                // A farmer back at the barn with the wood of a tree felled on
+                // the land: on the farm's pile, for its fences and the haulers.
+                if n.dest == n.job
+                    && n.cargo == Cargo::Wood
+                    && n.carry > 0
+                    && self.kind_of(n.job) == Some(Kind::Farm)
+                    && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+                {
+                    b.felled = b.felled.saturating_add(n.carry);
+                    n.carry = 0;
+                }
                 // A sack brought for the workshop is set down inside.
                 if n.dest == n.job
                     && n.carry > 0
@@ -4381,17 +4404,37 @@ impl Game {
         let (mut wood_in, mut wood_out) = (0, 0);
         let step = sweep.work(cx, cy, &mut self.world, sower);
         // The sower steps on along the row; the others go to the next tree.
-        if sowing && matches!(step, Step::Sown | Step::Cleared) {
+        if sowing && matches!(step, Step::Sown) {
             (n.tx, n.ty) = sweep.at;
         }
         match step {
-            Step::Cleared => {
-                // The felled trees are wood for the village.
-                n.timer = SOW_TICKS * CLEARING_WORK;
-                n.reaped += 5;
-                if n.reaped >= CANOPY_PER_WOOD {
-                    n.reaped -= CANOPY_PER_WOOD;
-                    wood_in = 1;
+            // A tree on the land: felled as a forester fells one - down, cut
+            // up where it lies, its wood carried to a store (`chop`, `buck`;
+            // the owner, 2026-11-26) - unless another is at it already. A
+            // wisp of canopy no tree is found for goes at once.
+            Step::Tree(x, y) => {
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                match self.world.tree_at_point(px, py).and_then(|c| self.world.standing(c)) {
+                    Some(t) if !self.npcs.iter().any(|o| matches!(o.state, State::Chop | State::Buck) && (o.tx - t.cx()).abs() < 0.1 && (o.ty - t.cy()).abs() < 0.1) => {
+                        // (Counted toward the land cleared now: `short_of_land`.)
+                        sweep.cleared += (std::f32::consts::PI * t.r() * t.r()) as u32;
+                        (n.tx, n.ty, n.state, n.timer) = (t.cx(), t.cy(), State::Chop, (CHOP_TICKS as f32 / pace) as u32);
+                    }
+                    Some(_) => {}
+                    None => {
+                        let i = self.world.idx(x as usize, y as usize);
+                        self.world.canopy[i] = 0;
+                        self.world.touch(x as usize, y as usize);
+                    }
+                }
+            }
+            // A loose stone on the land: mined, and carried in (`pick_stones`).
+            Step::Stone(x, y) => {
+                if let Some(s) = self.world.stone_at(x, y).and_then(|c| self.world.stone(c))
+                    && !self.npcs.iter().any(|o| matches!(o.state, State::ToStones | State::Stones) && (o.tx - s.cx()).abs() < 0.1 && (o.ty - s.cy()).abs() < 0.1)
+                {
+                    sweep.cleared += (std::f32::consts::PI * s.r() * s.r()) as u32;
+                    (n.tx, n.ty, n.state, n.timer) = (s.cx(), s.cy(), State::Stones, s.size as u32 * STONE_UNIT_TICKS);
                 }
             }
             Step::Reaped(fertility, crop) => {
@@ -4463,7 +4506,9 @@ impl Game {
             return self.plant(n, phase, day);
         }
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && n.state == State::Chop && self.has_work(n.job);
-        let wanted = if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
+        // (A farmer fells the trees on the farm's land: `work`.)
+        let farmer = self.kind_of(n.job) == Some(Kind::Farm) && self.has_work(n.job);
+        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
         if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
         }
@@ -4500,6 +4545,10 @@ impl Game {
                 b.count_made(Cargo::Wood, wood as u32);
                 b.note_work(spot.0, spot.1);
             }
+        }
+        // (A farmer takes it in, and back to the farm for the next.)
+        if farmer {
+            return self.rethink(n, phase, day);
         }
         match self.tree_near(n.x, n.y, !cutter) {
             Some(spot) if n.carry < WOOD_CARRY => {
