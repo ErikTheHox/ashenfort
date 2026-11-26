@@ -92,6 +92,9 @@ pub enum State {
     /// In the bucket line at a burning building (`Npc::dest`), at place
     /// `Npc::work` along it.
     Fire,
+    /// Felling the trees on the ground of their tent in a tent city in the
+    /// forest, quickly, before pitching it (`Game::clear_tent`).
+    ClearTent,
 }
 
 /// What a gang of children is up to: a game, or a chore that brings in a
@@ -1050,7 +1053,8 @@ impl Game {
         let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && self.has_work(n.job);
         let farmer = self.kind_of(n.job) == Some(Kind::Farm) && self.has_work(n.job);
-        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
+        // (Felling for the stores, left off for a site waiting for builders.)
+        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() && !self.builders_wanted };
         let Some(cell) = self.world.trunk_at(n.tx, n.ty) else { return self.rethink(n, phase, day) };
         if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
@@ -1412,6 +1416,7 @@ impl Game {
                     self.rethink(n, phase, now.day);
                 }
             }
+            State::ClearTent => self.clear_tent(n),
             State::Forage => self.forage(n, phase, now.day),
             State::Stones => self.pick_stones(n, phase, now.day),
             State::Pave => self.pave(n, phase, now.day),
@@ -2721,13 +2726,16 @@ impl Game {
             // A forester's hut is built before any other site (the owner,
             // 2026-11-20) - the nearest first, but after a starred one (-1);
             // then a wall a giant broke counts as 32 times as near, any other
-            // wall, gate or moat eight times (the owner, 2026-11-26), a well
-            // four times; the rest by how near they are.
+            // wall, gate or moat eight times (the owner, 2026-11-26) - and so
+            // does a site nobody has begun SITE_WAIT_DAYS after it was marked
+            // (else, with many near, a far house waited all day: the season
+            // test, 2026-11-26) - a well four times; the rest by how near
+            // they are.
             let d = if b.kind() == Kind::Woodcutter {
                 dist2(b) / 1e9 - 0.5
             } else if b.broken {
                 dist2(b) / 1024.0
-            } else if b.kind().laid() {
+            } else if b.kind().laid() || (b.progress == 0 && b.builders == 0 && self.clock.day() >= b.since + SITE_WAIT_DAYS) {
                 dist2(b) / 64.0
             } else if b.kind() == Kind::Well {
                 dist2(b) / 16.0
@@ -3314,7 +3322,10 @@ impl Game {
             }
             State::ToTent => {
                 n.at = NONE;
-                if self.turn_in_tent(n) {
+                // (Trees on its ground: felled first, `clear_tent`.)
+                if self.tent_tree(n).is_some() {
+                    (n.state, n.timer) = (State::ClearTent, TENT_CHOP_TICKS);
+                } else if self.turn_in_tent(n) {
                     n.state = State::Tent;
                 } else {
                     (n.state, n.timer) = (State::Wait, 0);
@@ -4522,7 +4533,8 @@ impl Game {
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && n.state == State::Chop && self.has_work(n.job);
         // (A farmer fells the trees on the farm's land: `work`.)
         let farmer = self.kind_of(n.job) == Some(Kind::Farm) && self.has_work(n.job);
-        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
+        // (Felling for the stores, left off for a site waiting for builders.)
+        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() && !self.builders_wanted };
         if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
         }

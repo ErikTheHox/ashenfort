@@ -3848,7 +3848,8 @@ pub struct Building {
     /// How far it is to open water, up to WATER_SEARCH: what a farm's fields
     /// and a mill's wheel depend on.
     pub water: f32,
-    /// The day it was finished: a mine digs less as it ages.
+    /// The day it was finished: a mine digs less as it ages. A site: the
+    /// day it was marked out (since 2026-11-26).
     pub since: u32,
     /// What it has made: so far this year, and all of last year.
     pub made: [u32; 2],
@@ -4216,8 +4217,8 @@ impl Kind {
             Smithy => &[&[Woodcutter], &[Smelter], &[TileKiln]],
             Weaponsmith => &[&[Smelter], &[TileKiln]],
             Arrowsmith => &[&[Woodcutter]],
-            // The war stable is the first army building (the owner, 2026-11-24).
-            Archery | Swordsmen => &[&[WarStable]],
+            // (Archery and Swordsmen waited for a war stable 2026-11-24 to
+            // 26: every garrison is open from the start since, the owner's.)
             Armory => &[&[Weaponsmith]],
             ArrowSupply => &[&[Arrowsmith]],
             Tannery => &[&[Woodcutter], &[Hunter, SheepFarm, PigFarm]],

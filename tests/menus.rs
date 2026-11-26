@@ -569,3 +569,37 @@ fn the_wave_timer_counts_days_then_hours() {
     assert_eq!(wave_in(0.55), ("WAVE IN 14 H".to_string(), true));
     assert_eq!(wave_in(0.0), ("WAVE NOW".to_string(), true));
 }
+
+/// A smithy clicked opens its card and marks its people: one Esc closes
+/// both (it took two), and so does a right click on the map - which never
+/// asks for the game menu (the owner, 2026-11-26).
+#[test]
+fn one_esc_or_a_right_click_closes_a_building_clicked() {
+    use final_defense::sim::building::Pose;
+    let session = || {
+        let mut g = Game::with_world(World::blank(1024), 1);
+        g.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+        g.place_built(Pose { mirror: false, span: 0, kind: Kind::Smithy, x: 600.0, y: 600.0, dx: 0.0, dy: 1.0 }).unwrap();
+        Session::with_game(g, Camera { x: 600.0, y: 600.0, zoom: 1 })
+    };
+    let (mut world, mut ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
+    let mut go = |s: &mut Session, i: Input| s.frame(&i, 0.05, &mut world, &mut ui);
+    let at = |left: bool, right: bool, keys: Vec<Key>| Input { mx: 160, my: 90, left_pressed: left, left_down: left, right_down: right, keys, ..Default::default() };
+    let click = |go: &mut dyn FnMut(&mut Session, Input), s: &mut Session| {
+        go(s, at(false, false, vec![]));
+        go(s, at(true, false, vec![]));
+        go(s, at(false, false, vec![]));
+        assert!(s.pinned.is_some() && s.linked.is_some(), "the smithy's card open and its people marked");
+    };
+    let mut s = session();
+    click(&mut go, &mut s);
+    go(&mut s, at(false, false, vec![Key::Cancel]));
+    assert!(s.pinned.is_none() && s.linked.is_none() && !s.game_menu, "one Esc closes it");
+    click(&mut go, &mut s);
+    go(&mut s, at(false, true, vec![]));
+    go(&mut s, at(false, false, vec![]));
+    assert!(s.pinned.is_none() && s.linked.is_none(), "a right click closes it");
+    go(&mut s, at(false, true, vec![]));
+    go(&mut s, at(false, false, vec![]));
+    assert!(!s.game_menu, "nor does a right click ask for the game menu");
+}

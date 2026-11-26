@@ -250,8 +250,12 @@ pub const START_SETTLERS: u32 = 50;
 pub const START_CHILDREN: u32 = 8;
 /// (As much as the town hall holds: about 17 days for all of them.)
 pub const START_FOOD: u32 = 1000;
-/// Wood for fifteen houses (200 until 2026-11-21, the owner's).
+/// Wood for fifteen houses (200 until 2026-11-21, the owner's) - and on a
+/// generated map STEPPE_WOOD more since 2026-11-26: its start is a steppe
+/// (`world::START_STEPPE`), no trees on the first sites to fell for their
+/// wood.
 pub const START_WOOD: u32 = 300;
+pub const STEPPE_WOOD: u32 = 600;
 /// The goods table's production and consumption are averages over the last
 /// FLOW_DAYS days; its arrows the latest half of them against the half
 /// before (owner, 2026-11-21: four days, trend over two).
@@ -291,13 +295,17 @@ pub const TOWN_HOUSE_PEOPLE: usize = 100;
 pub const STONE_MINE_PEOPLE: usize = 40;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants come in one wave a day. While there is food in store to see
-/// everyone through to the next harvest, IMMIGRANTS_PER_DAY more people
-/// (fewer in winter, `IMMIGRATION_BY_SEASON`) make up their minds to come,
-/// up to IMMIGRANTS_WAITING; once there are at least GROUP_MIN of them and
-/// fewer than MAX_HOMELESS are without a roof, all who are waiting set out
-/// together of a morning, at most GROUPS_PER_DAY groups a day - about a
-/// third of them children if that leaves more than two grown. A group of
+/// Immigrants stream in every day (the owner, 2026-11-26: "don't make them
+/// all pop in at once"). Each morning, while there is food in store to see
+/// everyone through to the next harvest, the day's newcomers make up their
+/// minds - IMMIGRANTS_PER_DAY and more by the town's size, winter the same
+/// (`IMMIGRATION_BY_SEASON`) - and the day's groups set out one by one,
+/// spread from morning to late afternoon; a group whose hour comes while
+/// MAX_HOMELESS are without a roof, the stores are short or the population
+/// is locked full does not come, nor wait: nothing is kept for another day
+/// (till then up to IMMIGRANTS_WAITING waited, and came all together). At
+/// least GROUP_MIN to a group - about a third of them children if that
+/// leaves more than two grown. A group of
 /// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
 /// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
 pub const IMMIGRATION_TICKS: u64 = 600;
@@ -1071,6 +1079,15 @@ pub const TENT_PEOPLE: u8 = 2;
 pub const TENT_CITY_CLEAR: f32 = 40.0;
 pub const TENT_CITY_FROM: f32 = 120.0;
 pub const TENT_CITY_REACH: f32 = 700.0;
+/// A tent city goes on the open ground nearest the town hall counting the
+/// way walked, not only as the crow flies (the owner, 2026-11-26: a way
+/// round water or a wall more than a quarter longer counts); one more than
+/// TENT_CLEARING_WALK px from the hall so counted is not near enough, and
+/// the city goes into the forest - by the way walked too - its sleepers
+/// felling the trees on their tent's ground, TENT_CHOP_TICKS a tree, before
+/// they pitch it. The ground stays cleared for the tents after them.
+pub const TENT_CLEARING_WALK: f32 = 700.0;
+pub const TENT_CHOP_TICKS: u32 = 120;
 pub const CAMP_RING: usize = 6;
 pub const CAMP_RING_R: f32 = 14.0;
 pub const CAMP_FIRES_APART: f32 = 54.0;
@@ -1263,6 +1280,16 @@ pub const LOSS_MARK_TICKS: u64 = DAY_TICKS as u64;
 /// with a building within this of it (px): further out it has strayed, and
 /// makes straight for the town.
 pub const DEAD_STRAYED: f32 = 200.0;
+/// The dead are drawn to the town's garrisons first, so the soldiers meet
+/// them however slow they are (the owner, 2026-11-26: "a magnetic pull"):
+/// each goes for the building that pulls hardest - its weight over its
+/// distance - a war stable or a bowmen's or swordsmen's garrison
+/// GARRISON_PULL, a home HOME_PULL for each living in it. A garrison it
+/// makes for along the garrison's own way from wherever that reaches; it
+/// looks again every DEAD_PULL_TICKS.
+pub const GARRISON_PULL: f32 = 50.0;
+pub const HOME_PULL: f32 = 1.0;
+pub const DEAD_PULL_TICKS: u64 = 40;
 pub const DEAD_FAR_CELLS: u32 = 8;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
 /// are coming; 12 until 2026-11-24, when the owner had them come a little
@@ -1765,6 +1792,9 @@ pub const SITES_PEOPLE: usize = 20;
 pub const HOMELESS_PER_HOUSE_SITE: usize = 2;
 pub const HOUSE_SITES_LEAST: usize = 4;
 pub const HOUSE_BEDS_AHEAD: usize = 10;
+/// A site nobody has begun this many days after it was marked counts as
+/// eight times as near to those looking for one (`Game::claim_errand`).
+pub const SITE_WAIT_DAYS: u32 = 1;
 /// For this many days after the town hall is marked the villagers build only
 /// what the player marks, so there is time to lay the village out.
 pub const GRACE_DAYS: u32 = 2;
@@ -1972,7 +2002,9 @@ pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
 pub const SNOW_PACE: f32 = 0.7;
 /// How eagerly newcomers arrive, by season.
-pub const IMMIGRATION_BY_SEASON: [f32; 4] = [1.0, 1.0, 1.0, 0.3];
+/// (Winter the same since 2026-11-26, the owner: "even winter the same
+/// stream every day"; a third before.)
+pub const IMMIGRATION_BY_SEASON: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
 // --- Farms -----------------------------------------------------------------
 /// Every chunk with crops gets a growth turn once per this many ticks.

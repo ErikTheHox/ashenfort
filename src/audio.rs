@@ -140,6 +140,13 @@ const CROWD_MANY: f32 = 24.0;
 const MUSIC_QUIET: f32 = 8.0;
 /// The music is mastered quieter than the effects: lifted by this much to sit with them.
 const MUSIC_GAIN_DB: f32 = 4.0;
+
+/// A volume slider's level (1 to 10) in decibels, linear in the sound's
+/// level: 10 full, 5 half as loud (-6 dB), 1 a tenth (-20 dB). (The owner,
+/// 2026-11-26: linear, not logarithmic; until then -3 dB a step.)
+pub fn slider_db(v: u8) -> f32 {
+    20.0 * (v.clamp(1, 10) as f32 / 10.0).log10()
+}
 const MUSIC_FADE: f32 = 6.0;
 /// The dead within this many world pixels of a building or a soldier: the
 /// battle's tunes (`Game::war`).
@@ -239,9 +246,9 @@ impl Audio {
 
     /// The tracks' volumes from the settings (0 to 10; 0 is silence).
     pub fn set_volumes(&mut self, settings: &Settings) {
-        // (Each track's slider and the master's, each 0 to -30 dB, added.)
-        let fall = |v: u8| -30.0 * (1.0 - v as f32 / 10.0);
-        let db = |v: u8| if v == 0 || settings.master == 0 { Decibels::SILENCE } else { Decibels(fall(v) + fall(settings.master)) };
+        // (Each track's slider and the master's, linear in the sound's
+        // level, multiplied: `slider_db`.)
+        let db = |v: u8| if v == 0 || settings.master == 0 { Decibels::SILENCE } else { Decibels(slider_db(v) + slider_db(settings.master)) };
         if let Some(t) = self.effects.as_mut() {
             t.set_volume(db(settings.effects), Tween::default());
         }
@@ -667,6 +674,16 @@ pub fn view_of(game: &Game, cam: &Camera, fw: usize, fh: usize) -> (f32, f32, f3
 
 #[cfg(test)]
 mod tests {
+    /// A slider is linear in the sound's level: half way, half as loud.
+    #[test]
+    fn a_slider_is_linear_in_level() {
+        let level = |v: u8| 10f32.powf(slider_db(v) / 20.0);
+        for v in 1..=10u8 {
+            assert!((level(v) - v as f32 / 10.0).abs() < 1e-4, "{v}: {}", level(v));
+        }
+        assert_eq!(slider_db(10), 0.0);
+    }
+
     use super::*;
 
     /// Every sound built in reads as Ogg, and every noise has a take to play.
