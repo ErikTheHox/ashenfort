@@ -555,7 +555,8 @@ other castle-building games; the rules are our own.
      - It halts with its front at spear's reach, or, all bowmen, at 63 px.
    - **Spearmen** strike within 7 px for two blows every 2 seconds.
    - **Bowmen** loose an arrow every 2.5 seconds at the dead within 90 px. It flies, lands up to
-     3 px off, and strikes what is within 3 px of where it lands.
+     3 px off, and strikes what is within 3 px of where it lands - a hound within 4.5 px (since
+     2026-11-26, the owner: a little better at hitting dogs; `HOUND_ARROW_HIT`).
      Since 2026-11-19 every shot - a bowman's, a tower's, a ballista's - is aimed where its
      target will be when it comes down, going on as it went the tick before: before, a running
      hound was all but never hit (six raiders spent some 40 arrows each on one).
