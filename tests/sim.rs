@@ -6262,6 +6262,48 @@ fn the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall() {
     assert!(off > 150.0, "walked, not hurried, toward the house: {off:.0} px from it after 300 ticks");
 }
 
+/// A raid whose stragglers are stuck - two on an island in a pond, where
+/// the dead's way leads nowhere - goes on without them: those ahead do not
+/// hold for them for good (the owner's save, 2026-11-26: two skeletons in
+/// a lake's corner held eight and a giant a whole day).
+#[test]
+fn a_raid_does_not_wait_for_its_stuck() {
+    use final_defense::sim::dead::{DeadKind, Muster, Skeleton};
+    let mut world = World::blank(2048);
+    // (A pond's ring round an island at (1024, 560).)
+    for y in 480..640usize {
+        for x in 944..1104usize {
+            let d = (x as f32 - 1024.0).hypot(y as f32 - 560.0);
+            if (30.0..70.0).contains(&d) {
+                world.ground[y * 2048 + x] = G_DEEP;
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 61);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.settlers_due = -1000.0;
+    let hall = game.place_built(pose(Kind::TownHall, 1024.5, 1600.5, 0.0, -1.0)).unwrap();
+    for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
+        game.tick();
+    }
+    let at = game.buildings[hall as usize].as_ref().unwrap().pose;
+    // The two stuck the last of the array, the rest before them.
+    let mut ids = Vec::new();
+    for k in 0..20u32 {
+        game.skeletons.push(Skeleton::new(k, 990.0 + (k % 5) as f32 * 16.0, 680.0 + (k / 5) as f32 * 8.0, DeadKind::Skeleton));
+        ids.push(k);
+    }
+    for k in 20..22u32 {
+        game.skeletons.push(Skeleton::new(k, 1018.0 + (k - 20) as f32 * 12.0, 560.0, DeadKind::Skeleton));
+        ids.push(k);
+    }
+    game.musters.push(Muster::arrayed(1, &ids));
+    run(&mut game, DAY_TICKS);
+    let near = game.skeletons.iter().filter(|s| s.id < 20 && (s.x - at.x).hypot(s.y - at.y) < 400.0).count();
+    assert!(near >= 15, "the raid came on without its stuck: {near} of 20 near the town after a day");
+}
+
 /// A raid comes on arrayed: spread across a broad front, halting short of
 /// the town - out of a tower's bowshot - till it is gathered, then storming
 /// together, its giant set off first so that it comes up with the rest.

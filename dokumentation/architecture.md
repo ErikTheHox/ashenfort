@@ -760,7 +760,12 @@ gives all it raises but hounds and crows a slot (`Muster::arrayed`): bands of `R
 apart - an offset across the way it goes and a rank. Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
 in sight and not at the town yet, the way the dead's field leads there (`heading`: `smooth_way`,
-else straight for the town) and their mean rank - and keeps its **muster**: the tick the first
+else the cell's own way, else straight for the town - the cell's way since 2026-11-26) and their
+mean rank, leaving out any **stuck** behind its rank: by `RAID_RANK` where it cannot march at all
+(no way on from its cell, or shut out of `wade_far`), by `DEAD_STUCK_BEHIND` ranks once it stood
+still last tick on the march (`DEAD_STILL`; not while gathering or storming, when those waiting
+stand still) - since 2026-11-26, when two skeletons in a lake's corner held the rest of their raid
+a whole day - and keeps its **muster**: the tick the first
 of it came within `RAID_MUSTER` of the town's works (`Game::muster_reach`, squares of
 `TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach`; the works are `Kind::work` -
 walls, gatehouses, towers, ballistas - or every building if the town has none), and the horn

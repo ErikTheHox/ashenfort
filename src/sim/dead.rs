@@ -949,7 +949,15 @@ impl Game {
         let (tick, mut horn) = (self.clock.tick, false);
         for m in 0..self.musters.len() {
             let (mut n, mut here, mut giants, mut giants_here) = (0u32, 0u32, 0u32, 0u32);
-            let (mut sx, mut sy, mut sr, mut seen) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            // (Those on the march in sight: where, their rank, and how far
+            // behind it each may fall before it counts as stuck - a rank
+            // where it cannot march at all (no way on from there, or shut
+            // out); DEAD_STUCK_BEHIND ranks once it stood still last tick on
+            // the march (not halted to gather nor storming, when those
+            // waiting stand still; and a rear rank stands a moment in the
+            // press); else never.)
+            let on_the_march = self.musters[m].halted.is_none() && self.musters[m].storm.is_none();
+            let mut marching: Vec<(f32, f32, f32, f32)> = Vec::new();
             for &(id, across, rank, go) in &self.musters[m].slots {
                 let Some(&i) = index.get(&id) else { continue };
                 let s = &self.skeletons[i];
@@ -959,13 +967,33 @@ impl Game {
                     (giants, giants_here) = (giants + 1, giants_here + at as u32);
                 }
                 if !s.reached && !self.far_off(s.x, s.y) {
-                    (sx, sy, sr, seen) = (sx + s.x, sy + s.y, sr + rank, seen + 1.0);
+                    let c = CELL as f32;
+                    let no_way = self.dead_far.as_ref().is_some_and(|f| f.dir_at((s.x / c) as i32, (s.y / c) as i32) == DIR_NONE);
+                    let shut_out = matches!(s.kind, DeadKind::Skeleton | DeadKind::Armoured) && self.wade_far.as_ref().is_some_and(|f| !f.reaches(s.x, s.y));
+                    let still = on_the_march && s.step.0.hypot(s.step.1) < DEAD_STILL;
+                    let leeway = if no_way || shut_out { RAID_RANK } else if still { DEAD_STUCK_BEHIND * RAID_RANK } else { f32::MAX };
+                    marching.push((s.x, s.y, rank, leeway));
                 }
                 arrays.slots.insert(id, (m, across, rank, go));
             }
-            let front = (seen > 0.0).then(|| {
-                let c = (sx / seen, sy / seen);
-                Front { c, h: self.heading(c), rank: sr / seen }
+            // Where its front is: the middle of those marching, the way the
+            // dead go there and their mean rank - leaving out any stuck
+            // behind its rank (by water, cut off), not merely slow or
+            // waiting. Else those ahead, holding for them, stood for
+            // good, and the raid with them (the owner's save, 2026-11-26:
+            // two skeletons in a lake's corner held eight and a giant a day).
+            let front_of = |list: &[&(f32, f32, f32, f32)]| {
+                let n = list.len() as f32;
+                (n > 0.0).then(|| {
+                    let c = (list.iter().map(|w| w.0).sum::<f32>() / n, list.iter().map(|w| w.1).sum::<f32>() / n);
+                    Front { c, h: self.heading(c), rank: list.iter().map(|w| w.2).sum::<f32>() / n }
+                })
+            };
+            let all: Vec<&(f32, f32, f32, f32)> = marching.iter().collect();
+            let front = front_of(&all).and_then(|f| {
+                let stuck = |w: &&(f32, f32, f32, f32)| (w.0 - f.c.0) * f.h.0 + (w.1 - f.c.1) * f.h.1 < f.rank - w.2 - w.3;
+                let going: Vec<&(f32, f32, f32, f32)> = all.iter().copied().filter(|w| !stuck(w)).collect();
+                if going.len() == all.len() { Some(f) } else { front_of(&going) }
             });
             arrays.fronts.push(front);
             let mu = &mut self.musters[m];
@@ -1047,11 +1075,23 @@ impl Game {
         x >= 0.0 && y >= 0.0 && self.muster_reach.get(((y / sq) as usize).min(w - 1) * w + ((x / sq) as usize).min(w - 1)).copied().unwrap_or(false)
     }
 
-    /// The way the dead go from a point: their field's, smoothed; else
-    /// straight for the town.
+    /// The way the dead go from a point: their field's, smoothed; else its
+    /// cell's; else straight for the town.
     fn heading(&self, (x, y): (f32, f32)) -> (f32, f32) {
-        let c = CELL as f32;
-        self.dead_far.as_ref().and_then(|f| smooth_way(f, (x / c) as i32, (y / c) as i32)).unwrap_or_else(|| {
+        let (c, far) = (CELL as f32, self.dead_far.as_ref());
+        let (cx, cy) = ((x / c) as i32, (y / c) as i32);
+        // (Where the smoothed way fails - by water, a wall - the cell's own
+        // way, before straight for the town: by a lake the town lay west,
+        // the way north round it, and a giant pushed back into its lane as
+        // far as it walked stood for good, its raid waiting for it - the
+        // owner's save, 2026-11-26.)
+        let cell = || {
+            let d = far?.dir_at(cx, cy);
+            let (dx, dy) = *DIRS.get(d as usize)?;
+            let l = ((dx * dx + dy * dy) as f32).sqrt();
+            Some((dx as f32 / l, dy as f32 / l))
+        };
+        far.and_then(|f| smooth_way(f, cx, cy)).or_else(cell).unwrap_or_else(|| {
             let (tx, ty) = self.centre();
             let d = (tx - x).hypot(ty - y).max(0.01);
             ((tx - x) / d, (ty - y) / d)

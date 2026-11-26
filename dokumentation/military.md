@@ -527,7 +527,10 @@ other castle-building games; the rules are our own.
      and try to engage together"; before, a raid came in a file by one road and was shot down a
      few at a time). All of a raid but its hounds and crows comes on in **bands** of 25, five
      abreast, side by side 24 px apart - a broad front (some 250 px across for 120, 650 for 300)
-     - each walker kept to its place across it, and none running ahead of its rank. It **halts
+     - each walker kept to its place across it, and none running ahead of its rank - but none
+     waits for one stuck behind (since 2026-11-26: two skeletons cut off in a lake's corner, and a
+     giant pushed back into its lane as it went round the water, held a whole raid a day in the
+     owner's town). It **halts
      256 px short of the town's works** - its walls, gatehouses, towers and ballistas, or of any
      building in a town with none: out of a tower's bowshot (175 px), not a ballista's (270) -
      and waits there till four in five of it and every giant are up, or 1,500 ticks (five hours)
