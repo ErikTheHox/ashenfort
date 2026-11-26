@@ -59,12 +59,12 @@ impl Game {
         let b = self.buildings.get(i as usize)?.as_ref()?;
         let kind = b.kind();
         if !b.built {
-            // Wood or stone still to be used and none on the site (as its
-            // card says): it waits for it.
+            // Wood, stone or bricks still to be used and none on the site (as
+            // its card says): it waits for it.
             let work = kind.build_work().max(1);
             let left = |cost: u32| cost - b.progress.min(work) * cost / work;
             let here = |c: Cargo| b.goods[c as usize] + if c == Cargo::Wood { b.felled as u32 } else { 0 } + if self.hall == Some(i) { self.held_at(i, c) } else { 0 };
-            for (c, cost) in [(Cargo::Wood, kind.wood_cost()), (Cargo::Stone, kind.stone_cost())] {
+            for (c, cost) in kind.build_costs() {
                 if left(cost) > 0 && here(c) == 0 {
                     return Some(Why::NoMaterial(c));
                 }
@@ -110,7 +110,7 @@ impl Game {
             return Some(Why::Growing);
         }
         // A smithy with a tool in store for every one wanted.
-        if kind == Kind::Smithy && self.tools >= self.tool_demand {
+        if kind == Kind::Smithy && self.tools >= self.stock_aim(Cargo::Tools) {
             return Some(Why::NotWanted);
         }
         // A workshop with nothing to make, or short of what it makes it from.

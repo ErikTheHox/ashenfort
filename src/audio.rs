@@ -1,8 +1,9 @@
 //! The window's sound (`kira`): the effects of what the sim notes
 //! (`Game::sounds`), heard where the camera is - those on screen only, quieter
 //! the further out it is zoomed and toward the edges, panned to their side,
-//! each a little varied. A sound with several takes (`horn`, `bow_1`,
-//! `bow_2` ...) plays one of them in turn. With no sound device the game runs
+//! each a little varied. A sound with several takes (`axe_1`,
+//! `axe_2` ...) plays one of them in turn; a noise with none (the spade's,
+//! since 2026-11-25) is not heard. With no sound device the game runs
 //! silent.
 
 use final_defense::render::figure::Act;
@@ -238,7 +239,9 @@ impl Audio {
 
     /// The tracks' volumes from the settings (0 to 10; 0 is silence).
     pub fn set_volumes(&mut self, settings: &Settings) {
-        let db = |v: u8| if v == 0 { Decibels::SILENCE } else { Decibels(-30.0 * (1.0 - v as f32 / 10.0)) };
+        // (Each track's slider and the master's, each 0 to -30 dB, added.)
+        let fall = |v: u8| -30.0 * (1.0 - v as f32 / 10.0);
+        let db = |v: u8| if v == 0 || settings.master == 0 { Decibels::SILENCE } else { Decibels(fall(v) + fall(settings.master)) };
         if let Some(t) = self.effects.as_mut() {
             t.set_volume(db(settings.effects), Tween::default());
         }
@@ -246,7 +249,7 @@ impl Audio {
             t.set_volume(db(settings.ambience), Tween::default());
         }
         if let Some(t) = self.music_track.as_mut() {
-            t.set_volume(if settings.music == 0 { Decibels::SILENCE } else { Decibels(db(settings.music).0 + MUSIC_GAIN_DB) }, Tween::default());
+            t.set_volume(if settings.music == 0 || settings.master == 0 { Decibels::SILENCE } else { Decibels(db(settings.music).0 + MUSIC_GAIN_DB) }, Tween::default());
         }
     }
 

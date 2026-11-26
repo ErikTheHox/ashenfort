@@ -368,14 +368,14 @@ impl Game {
     }
 
     /// How many skeletons raid `wave` (the first is 1) brings: RAID_GROUP
-    /// and one for each RAID_PEOPLE of the town's people, RAID_GROWTH times
-    /// more for each raid before it - without end; the first FIRST_RAID
-    /// times as many. From Y2 on, by the year instead (the owner,
-    /// 2026-11-25: as many as the town's people by mid Y3, no one alive by
-    /// the end of it): WAVE_PEOPLE times the town's people, growing
-    /// WAVE_PEOPLE_A_YEAR times a year from mid Y3's - and never fewer than
-    /// the rule's own start, RAID_GROUP and one for each RAID_PEOPLE. (Till
-    /// then Y2's raids were three times the rule, and with the giants'
+    /// and one for each RAID_PEOPLE of the town's people, FIRST_RAID times
+    /// as many; the first raids climbing by RAID_RAMP, the third twice the
+    /// first; then RAID_GROWTH times more for each raid after. From Y2 on,
+    /// by the year instead (the owner, 2026-11-25: as many as the town's
+    /// people by mid Y3, no one alive by the end of it): WAVE_PEOPLE times
+    /// the town's people, growing WAVE_PEOPLE_A_YEAR times a year from mid
+    /// Y3's - and never fewer than RAID_GROUP and one for each RAID_PEOPLE.
+    /// (Till then Y2's raids were three times the rule, and with the giants'
     /// dice the towns fell in Y2's first weeks.)
     pub fn raid_size(&self, wave: u32) -> u32 {
         let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32;
@@ -383,7 +383,9 @@ impl Game {
         let size = if y >= 1.0 {
             (self.pop as f32 * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR.powf(y - WAVE_PEOPLE_YEAR)).max(base)
         } else {
-            base * if wave <= 1 { FIRST_RAID } else { 1.0 } * RAID_GROWTH.powi(wave.saturating_sub(1).min(400) as i32)
+            let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
+            let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
+            base * FIRST_RAID * ramp * RAID_GROWTH.powi(after)
         };
         size.round().min(1.0e6) as u32
     }
@@ -632,6 +634,9 @@ impl Game {
         }
         if self.clock.tick.is_multiple_of(10) {
             self.take_fright();
+        }
+        if self.clock.tick.is_multiple_of(20) || self.town_near.is_empty() {
+            self.keep_town_reach();
         }
         let arrays = self.keep_musters();
         let mut skeletons = std::mem::take(&mut self.skeletons);
@@ -899,9 +904,6 @@ impl Game {
         let mut arrays = Arrays { slots: Default::default(), fronts: Vec::new() };
         if self.musters.is_empty() {
             return arrays;
-        }
-        if self.clock.tick.is_multiple_of(20) || self.muster_reach.is_empty() {
-            self.keep_town_reach();
         }
         let index: std::collections::HashMap<u32, usize> = self.skeletons.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
         self.musters.retain(|m| m.slots.iter().any(|(id, ..)| index.contains_key(id)));
@@ -1274,7 +1276,16 @@ impl Game {
     fn far_off(&self, x: f32, y: f32) -> bool {
         let (cx, cy) = self.centre();
         let seen = self.lod && self.view.as_ref().is_some_and(|v| x >= v.x0 && x <= v.x1 && y >= v.y0 && y <= v.y1);
-        (x - cx).hypot(y - cy) > RAID_DISTANCE && !seen
+        (x - cx).hypot(y - cy) > RAID_DISTANCE && !self.near_town(x, y) && !seen
+    }
+
+    /// Within RAID_DISTANCE of any of the town's buildings (`town_near`):
+    /// a town grown far from its hall is not hurried through (the owner,
+    /// 2026-11-25: a raid "spawned directly in my settalment" - his houses
+    /// stood 1,960 px from the hall, and the dead hurried up to them).
+    fn near_town(&self, x: f32, y: f32) -> bool {
+        let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
+        x >= 0.0 && y >= 0.0 && self.town_near.get(((y / sq) as usize).min(w - 1) * w + ((x / sq) as usize).min(w - 1)).copied().unwrap_or(false)
     }
 
     /// Can one of the dead not step here: into a building - or, for a giant

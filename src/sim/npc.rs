@@ -274,7 +274,7 @@ impl Cargo {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
-            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "ROOF TILES", "POTTERY",
+            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY",
         ][self as usize]
     }
 }
@@ -1582,8 +1582,9 @@ impl Game {
             }
             // A leatherworker's: armour while a garrison wants it, else coats
             // while people will have nothing warm by spring and there is wool
-            // to line them. Leather is what is brought to it; the wool is
-            // drawn from what was carried to it when a coat is done.
+            // to line them, else plain leather clothes while clothes are short
+            // (the owner, 2026-11-25). Leather is what is brought to it; the
+            // wool is drawn from what was carried to it when a coat is done.
             Kind::Leatherworker => {
                 let b = self.buildings[job as usize].as_ref()?;
                 let wool = self.wool > 0 || b.goods[Cargo::Wool as usize] > 0;
@@ -1591,13 +1592,16 @@ impl Game {
                     b.making
                 } else if let Some(armour) = self.armament_but(Kind::Leatherworker, b.off) {
                     armour
-                } else if wool && self.coats < self.undressed as u32 + COATS_KEEP && b.off & (1 << Cargo::Coats as u64) == 0 {
+                } else if wool && self.coats < self.stock_aim(Cargo::Coats) && b.off & (1 << Cargo::Coats as u64) == 0 {
                     Cargo::Coats
+                } else if self.clothes < self.stock_aim(Cargo::Clothes) && b.off & (1 << Cargo::Clothes as u64) == 0 {
+                    Cargo::Clothes
                 } else {
                     return None;
                 };
                 Some(match to {
                     Cargo::Coats => (Cargo::Leather, Cargo::Coats, 2, 1, COAT_TICKS),
+                    Cargo::Clothes => (Cargo::Leather, Cargo::Clothes, 2, 1, LEATHER_CLOTHES_TICKS),
                     _ => (Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS),
                 })
             }
@@ -1618,12 +1622,6 @@ impl Game {
     /// foragers, hunters, fishers, farms - have none.
     pub fn batch(&self, i: u16) -> Option<(Recipe, Option<f32>)> {
         let b = self.buildings.get(i as usize)?.as_ref()?;
-        let furthest = |period: &dyn Fn(&Npc) -> u32| {
-            self.npcs.iter().filter(|n| n.job == i && n.state == State::Work).map(|n| {
-                let p = period(n);
-                (n.work % p) as f32 / p as f32
-            }).reduce(f32::max)
-        };
         match b.kind() {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
                 // The batch: the units dug toward it and the work toward
@@ -1637,9 +1635,10 @@ impl Game {
                 Some(((Cargo::Wood, Cargo::Coal, KILN_WOOD as u8, KILN_COAL as u8, burn), (b.kiln > 0).then(|| 1.0 - b.kiln as f32 / burn as f32)))
             }
             _ => {
+                // (The workshop's one batch, while it is begun or worked at.)
                 let (from, to, need, gives, ticks) = self.recipe_of(i)?;
-                let plain = shop_ticks(b, ticks, &self.clock);
-                Some(((from, to, need, gives, plain), furthest(&|n| ((plain as f32 / self.mood_pace(n)).round() as u32).max(1))))
+                let working = b.dig > 0.0 || self.npcs.iter().any(|n| n.job == i && n.state == State::Work);
+                Some(((from, to, need, gives, shop_ticks(b, ticks, &self.clock)), working.then(|| b.dig.min(1.0))))
             }
         }
     }
@@ -1818,20 +1817,21 @@ impl Game {
             Kind::Hunter => b.yard[0] < LODGE_YARD && self.count(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
             // The river always gives, but not in winter, when it is frozen.
             Kind::Dock => self.clock.season() != WINTER && self.count(Cargo::Fish) < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
-            // The smithy forges only as many tools as there are hands to use them.
-            Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
+            // The smithy forges as many tools as there are hands to use them, and
+            // a few spare (`stock_aim`).
+            Kind::Smithy => self.tools < self.stock_aim(Cargo::Tools) && self.can_process(b, recipe(b.kind())),
             Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             // A tannery tans every hide there is while there is room for the
             // leather (the owner, 2026-11-20: it stopped at 20 leather before).
             Kind::Tannery => self.count(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
             // A weaver weaves while people will go without by spring.
-            Kind::Weaver => self.clothes < self.undressed as u32 + CLOTHES_KEEP && self.can_process(b, recipe(b.kind())),
+            Kind::Weaver => self.clothes < self.stock_aim(Cargo::Clothes) && self.can_process(b, recipe(b.kind())),
             // A clay pit digs while the stores are short of clay; a tile kiln
             // fires while the houses roofing in tiles want more.
             Kind::ClayPit => self.clay < CLAY_KEEP && self.can_process(b, recipe(b.kind())),
-            Kind::TileKiln => self.roof_tiles < self.tiles_wanted + TILES_KEEP && self.can_process(b, recipe(b.kind())),
-            Kind::Potter => self.pottery < self.pots_wanted + POTTERY_KEEP && self.can_process(b, recipe(b.kind())),
+            Kind::TileKiln => self.roof_tiles < self.stock_aim(Cargo::RoofTiles) && self.can_process(b, recipe(b.kind())),
+            Kind::Potter => self.pottery < self.stock_aim(Cargo::Pottery) && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A brewery needs a barrel, brought to it, for every batch.
@@ -3354,7 +3354,7 @@ impl Game {
             }
             State::ToSpot => {
                 n.state = State::Chop;
-                n.timer = CHOP_TICKS;
+                n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
             }
             // At the boat: out on the water.
             State::ToPier => {
@@ -3509,11 +3509,11 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
+            Some(Kind::Weaver) => self.clothes >= self.stock_aim(Cargo::Clothes),
             Some(Kind::Tannery) => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
             Some(Kind::ClayPit) => self.clay >= CLAY_KEEP,
-            Some(Kind::TileKiln) => self.roof_tiles >= self.tiles_wanted + TILES_KEEP,
-            Some(Kind::Potter) => self.pottery >= self.pots_wanted + POTTERY_KEEP,
+            Some(Kind::TileKiln) => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
+            Some(Kind::Potter) => self.pottery >= self.stock_aim(Cargo::Pottery),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
@@ -3544,7 +3544,14 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         n.work += 1;
-        if n.work.is_multiple_of(ticks) {
+        // The workshop's batch, which every worker at it adds to at their
+        // own pace: it fills from 0 to 1 and is done (the owner, 2026-11-25:
+        // "all workers should work to the same goal" - each had a batch of
+        // their own before, and its ring jumped from one's to another's).
+        if b.dig < 1.0 {
+            b.dig += 1.0 / ticks as f32;
+        }
+        if b.dig >= 1.0 {
             // A brewery fills a barrel with every batch, and waits for one
             // to be brought.
             let (kind, shop) = (b.kind(), n.job);
@@ -3566,6 +3573,7 @@ impl Game {
                 self.tally(c, 0, got);
             }
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
+            b.dig = 0.0;
             b.input -= need;
             *b.made_mut() += gives;
             b.count_made(to, gives as u32);
@@ -4644,20 +4652,22 @@ impl Game {
         // site first, then what has been carried to it (`haul::supplies`) -
         // or, for the town hall, what it holds. With none there the work waits.
         let work = b.kind().build_work();
-        let (wood_due, stone_due) = due_next(b);
+        let due = due_next(b);
+        let costs = b.kind().build_costs();
         let site = n.site;
         if !self.can_build(site) {
             return;
         }
-        if wood_due {
-            if let Some(Some(b)) = self.buildings.get_mut(site as usize).filter(|b| b.as_ref().is_some_and(|b| b.felled > 0)) {
+        for ((c, _), due) in costs.into_iter().zip(due) {
+            if !due {
+                continue;
+            }
+            // (Wood felled on the site first.)
+            if c == Cargo::Wood && let Some(Some(b)) = self.buildings.get_mut(site as usize).filter(|b| b.as_ref().is_some_and(|b| b.felled > 0)) {
                 b.felled -= 1;
             } else {
-                self.flow[Cargo::Wood as usize][1] += self.take_here(site, Cargo::Wood, 1);
+                self.flow[c as usize][1] += self.take_here(site, c, 1);
             }
-        }
-        if stone_due {
-            self.flow[Cargo::Stone as usize][1] += self.take_here(site, Cargo::Stone, 1);
         }
         let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
         // (Finished this tick by another builder: nothing more to do here.)
@@ -4759,14 +4769,13 @@ impl Game {
         !self.dead_near(at.0, at.1, REPAIR_SAFE)
     }
 
-    /// Can the next step of work on this site go ahead: is the wood or stone
-    /// it uses there - felled on the site, carried to it, or, for the town
-    /// hall, held in store?
+    /// Can the next step of work on this site go ahead: is the wood, stone
+    /// or bricks it uses there - felled on the site, carried to it, or, for
+    /// the town hall, held in store?
     pub(super) fn can_build(&self, site: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(site as usize) else { return false };
-        let (wood_due, stone_due) = due_next(b);
         let here = |c: Cargo| if self.keeps_stock(site) { self.held_at(site, c) } else { b.goods[c as usize] };
-        !(wood_due && b.felled == 0 && here(Cargo::Wood) == 0) && !(stone_due && here(Cargo::Stone) == 0)
+        b.kind().build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
     }
 
     /// Like `drift`, but round the workplace rather than into it: when the
@@ -5211,10 +5220,11 @@ impl Game {
     }
 }
 
-/// Whether the next step of work on a site uses up a unit of wood, and of stone.
-pub(super) fn due_next(b: &Building) -> (bool, bool) {
-    let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
-    ((b.progress + 1) * cost / work > b.progress * cost / work, (b.progress + 1) * stone / work > b.progress * stone / work)
+/// Whether the next step of work on a site uses up a unit of each of its
+/// building goods (`Kind::build_costs`: wood, stone, bricks).
+pub(super) fn due_next(b: &Building) -> [bool; 3] {
+    let work = b.kind().build_work();
+    b.kind().build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
 }
 
 /// A weaponsmith's or an arrowsmith's: the smiths that arm the soldiers.
@@ -5231,11 +5241,12 @@ pub(super) fn fetch_least(kind: Kind) -> u8 {
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot
 /// from the smelter's furnace takes a unit of coal; a sheaf of
-/// arrows a unit of iron for its heads; iron armour two of iron and one of
+/// arrows a unit of iron for its heads, and a shield one for its boss and
+/// rim (the owner, 2026-11-25); iron armour two of iron and one of
 /// coal; a tannery's batch a unit of wood, its bark for the liquor.
 pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
-        Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
+        Cargo::Arrows | Cargo::Bolts | Cargo::Shields => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],

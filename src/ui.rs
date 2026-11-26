@@ -263,10 +263,12 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "STORAGE",
         &[
-            Tool::Build(Kind::Logistics),
             Tool::Build(Kind::Warehouse),
-            Tool::Build(Kind::TradingPost),
             Tool::Build(Kind::StorageYard),
+            // (The hauler and the trading post just above the armory: the
+            // owner, 2026-11-25.)
+            Tool::Build(Kind::Logistics),
+            Tool::Build(Kind::TradingPost),
             Tool::Build(Kind::Armory),
             Tool::Build(Kind::ArrowSupply),
         ],
@@ -274,11 +276,12 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "TOWN",
         &[
+            // (The town planner first: the owner, 2026-11-25.)
+            Tool::Build(Kind::TownPlanner),
             Tool::Build(Kind::Bridge),
             Tool::Build(Kind::Graveyard),
             Tool::Build(Kind::MassGrave),
             Tool::Build(Kind::FireBrigade),
-            Tool::Build(Kind::TownPlanner),
             Tool::Bulldoze,
         ],
     ),
@@ -458,10 +461,10 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => "AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - EVERY HIDE THERE IS, WHILE THERE IS ROOM FOR THE LEATHER".to_string(),
-            Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, WHILE PEOPLE WILL HAVE NOTHING WARM BY SPRING - ARMOUR FIRST".to_string(),
-            Kind::Weaver => "WHILE PEOPLE WILL HAVE NOTHING WARM TO WEAR BY SPRING - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
+            Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, FOR THOSE WITH NOTHING WARM BY SPRING AND A STOCK BY THE PEOPLE - ARMOUR FIRST; THEN PLAIN CLOTHES OF 2 LEATHER WHILE CLOTHES ARE SHORT".to_string(),
+            Kind::Weaver => "FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
-            Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - TILES ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF"),
+            Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
             Kind::Potter => format!("AND A UNIT OF WOOD A BATCH - A HOUSE OF TIER 2 OR MORE WANTS POTTERY, WHICH LASTS {} YEARS", POTTERY_DAYS / YEAR_DAYS as i32),
             _ => String::new(),
         };
@@ -482,7 +485,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
-        Kind::TradingPost => &["THE TRADER CAMPS BESIDE IT", "WHAT IS FOR SALE GATHERS HERE BEFORE IT COMES"],
+        Kind::TradingPost => &["ITS ONLY PURPOSE: A SPOT OF ITS OWN FOR THE TRADER, AND CHEAPER PRICES", "WITHOUT ONE THE TRADER ASKS 30% MORE FOR ALL IT SELLS"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Tavern => &["32 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
@@ -1495,6 +1498,8 @@ impl Session {
                         let n = kind.and_then(|k| crate::sim::order_goods(k).get(idx as usize)).map_or(n, |c| c.unshown(n));
                         self.set_order(idx as usize, n);
                     } else {
+                        // (Arrows typed by the arrow here too.)
+                        let n = if kind < 2 { Cargo::ALL.get(idx as usize).map_or(n, |c| c.unshown(n)) } else { n };
                         self.set_trade(kind, idx, n);
                     }
                 }
@@ -2906,12 +2911,12 @@ impl Session {
             }
             k if k.is_home() && b.residents == 0 => format!("{} - EMPTY", k.name()),
             k @ (Kind::House | Kind::TownHouse) => {
+                // (Its grown-ups only: no count of children - the owner, 2026-11-25.)
                 let (beds, grown) = k.beds();
                 let adults = index.map_or(0, |i| g.adults_by_home()[i as usize]);
-                let children = b.residents.saturating_sub(adults);
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
                 let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
-                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}", k.name(), beds - grown, b.input, PANTRY_DAYS * beds as u32)
+                format!("{} - {adults}/{grown} ADULTS - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}", k.name(), b.input, PANTRY_DAYS * beds as u32)
             }
             Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
@@ -3317,7 +3322,7 @@ impl Session {
         let (houses, _) = g.housing();
         // Fuel in logs' worth, and what the houses burn through a winter.
         let fuel = g.wood + g.coal * COAL_HEAT;
-        let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3];
+        let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3] * HOUSE_HEAT_PERCENT / 100;
         let mark = |m: Mark, figure: String, colour: [u8; 3], tip: String| (m, figure, colour, tip);
         let warn_if = |n: u32| if n > 0 { WARN } else { INK };
         let idle = c.no_job - c.building - c.carrying;
@@ -4580,7 +4585,7 @@ impl Session {
                 // yet keeps its wood and colours, its name in the warning
                 // colour (the owner, 2026-11-21: tell the two apart).
                 let (locked, short) = match *button {
-                    Button::Pick(Tool::Build(k)) => (g.locked(k).is_some(), k.wood_cost() > g.wood || k.stone_cost() > g.stone),
+                    Button::Pick(Tool::Build(k)) => (g.locked(k).is_some(), k.build_costs().iter().any(|&(c, cost)| cost > g.stock(c))),
                     _ => (false, false),
                 };
                 let tone = if locked { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
@@ -4686,11 +4691,12 @@ impl Session {
             }
             if let Some(kind) = kind {
                 let hours = kind.build_work() / (DAY_TICKS / 24);
-                let stone = if kind.stone_cost() > 0 { format!(" AND {} STONE", kind.stone_cost()) } else { String::new() };
-                let cost = format!("COSTS {} WOOD{stone} - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", kind.wood_cost(), kind.max_builders());
-                lines.push((cost, if kind.wood_cost() > g.wood || kind.stone_cost() > g.stone { WARN } else { INK }));
+                // (Wood always named, the stone and bricks when there are any.)
+                let goods: Vec<String> = kind.build_costs().iter().filter(|&&(c, cost)| cost > 0 || c == Cargo::Wood).map(|&(c, cost)| format!("{cost} {}", c.name())).collect();
+                let cost = format!("COSTS {} - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", goods.join(" AND "), kind.max_builders());
+                lines.push((cost, if kind.build_costs().iter().any(|&(c, cost)| cost > g.stock(c)) { WARN } else { INK }));
                 let people = match kind {
-                    k if k.is_home() => format!("HOUSES {} ADULTS AND {} CHILDREN", k.beds().1, k.beds().0 - k.beds().1),
+                    k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
                     Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
                     _ => String::new(),

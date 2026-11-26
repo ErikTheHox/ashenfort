@@ -3507,6 +3507,10 @@ pull latest and build
 
 Change road stone, change the max to 100 stones aday same 10 as default. but add a line <hr> above it to seperate it from the other bars
 
+Like in the smithy wht after it it 100% does it sometimes start 80% then 20% logically all workers should work to the same goal, the progrsess should always start on 0% and go to 100%
+
+The current wave spawned directly in my settalment, in my current game why?
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3627,6 +3631,55 @@ Make a tower hold 10 instead of 4 bowmen.
 in the garison buildign add an eye icon to the right of that row, if click soom in and select that garison with the camera
 
 Answers: which row - "Each company row (Recommended)"; follow - "Jump once (Recommended)"; zoom - "Closest zoom (Recommended)".
+
+2026-11-25
+is it merged
+
+2026-11-25
+Now change so stone houses only hold 6 adults. dont type out child count on the houses
+
+Answers: beds - "Keep 25 beds (Recommended)"; hide where - "All typed counts (Recommended)".
+
+2026-11-25
+also increase houses engegy consumptions by 25% for both house types
+
+2026-11-25
+Make a forester only have 3 hired worker, yes the prudction will fall by same amount
+
+2026-11-25
+Make a forester only have 4 worker like before, but decrease there production speed by 30% instead
+
+2026-11-25
+Make it so the smiths, smelter, weponsmiths all need tiles to build. rename tile to bricks, and name the tilebuild to brick kiln.
+
+Answers: cost - "10 each (Recommended)"; which - "Smithy, smelter, weaponsmith (Recommended)"; house roofs - "Same good, renamed (Recommended)"; icon - "New brick icon (Recommended)".
+
+2026-11-25
+make tavern give soldier 10% boost in damage. and that it gives 5% in production speed, for normal people.
+
+Answers: soldiers - "Garrisons near a tavern"; people - "Households near a tavern (Recommended)"; alehouse - "Yes, the same (Recommended)".
+
+2026-11-25
+ale houses and tavern ofcourse
+
+2026-11-25
+Shields add that it needs 1 iron ignot to build
+
+2026-11-25
+Shields add that it needs 1 iron ignot to build with the wood
+
+2026-11-25
+Make soldiers try to stick together, slight slow if someone pushes aways. but give the one at the back like 20% more speed than he should naturally have to make him join up
+
+2026-11-25
+And have the T war overlay active by default. show it in top right with some icon that it is active
+
+2026-11-25
+Why is wool production so bad?, can we add lether cloths, just some basic
+
+Answers: wool - "the game last like 3 years, make it production per sheep per 7 days instead, 1 wool per sheep per 7 days, sheep start with random number, just to spread it out"; leather - "Leatherworker makes clothes (Recommended)".
+
+Answers (soldiers sticking together, the war map): slow-down - "10% (Recommended)"; behind - "Over 16 px from their place (Recommended)"; war map - "Icon, click toggles (Recommended)".
 
 == Session cceac610 (2026-11-24) ==
 2026-11-24
@@ -3812,6 +3865,11 @@ fishing places are slightly to weak
   Docks are slightly weak. Which fix? -> Richer water +25%
 is it merged
 Allow the setting of the palling range for the town planner even during construction(will not work during construction, but then you can get all the settings done in one go)
+Make sure if there is workers that they work, untill some minimal level of products exists, like in my town only 12 pots exist but no one works on pots, have a minimum target for a population like atlest 40-50 pots and end game maybe 200-300 when we hit 800 people
+  Which should get a population-based minimum stock? -> All capped goods (Recommended)
+  Which minimum should the stores be kept at? -> 40, +0.3 a head (Recommended)
+think of how to set this min target for most productions
+Add a master volume to the game menu above the other sound volumes
 
 == What came of it: pull requests merged into main ==
 
@@ -4253,3 +4311,13 @@ Allow the setting of the palling range for the town planner even during construc
 2026-11-25 21:45 UTC  PR #495: market stalls one by one, not in pairs
 2026-11-25 21:49 UTC  PR #496: A town planner's site can be set before it is built
 2026-11-25 21:56 UTC  PR #498: Every house pays the same taxes; a better roof works faster, all work a tenth slower
+2026-11-25 22:00 UTC  PR #499: trader 30% dearer without a trading post; arrows by the arrow in trade; mercenary 20; menu order
+2026-11-25 22:24 UTC  PR #500: Workshops keep a least stock by the people
+2026-11-25 22:40 UTC  PR #503: Town houses for 6 adults (no child counts written on houses), houses burn a quarter more fuel, foresters 30% slower
+2026-11-25 22:46 UTC  PR #504: A workshop's workers share one batch: its ring goes from 0% to 100%
+2026-11-25 22:50 UTC  PR #505: A master volume above the other volumes
+2026-11-25 22:52 UTC  PR #507: raids ramp: the third twice the first, growing on from there
+2026-11-25 23:07 UTC  PR #508: The dead hurry out of sight only far from every building, not the hall alone
+2026-11-25 23:25 UTC  PR #509: Bricks - the smithy, smelter and weaponsmith take 10 to build, the tile kiln is the brick kiln; shields take an iron ingot; sounds axe_3, bow_2, spade_1 removed
+2026-11-25 23:41 UTC  PR #510: A tavern or alehouse within a 20 s walk - the houses' grown-ups work 5% faster, the garrisons' soldiers hit 10% harder
+2026-11-26 08:23 UTC  PR #511: Wool a unit a sheep every 7 days, spread over the days; plain leather clothes at the leatherworker

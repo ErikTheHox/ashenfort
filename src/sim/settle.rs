@@ -417,10 +417,12 @@ impl Game {
         if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.seek(Kind::Weaver, |g| g.found_in_town(Kind::Weaver, centre, (48.0, 120.0))) {
             return;
         }
-        // A tile kiln once houses are reaching tier 2 (shingles), and a clay
-        // pit by the water for it.
+        // A brick kiln once houses are reaching tier 2 (shingles), or once
+        // there is an iron mine - the smiths' buildings take bricks - and a
+        // clay pit by the water for it.
         let shingled = self.buildings.iter().flatten().any(|b| b.built && b.kind().is_home() && b.tier >= 2);
-        if afford(Kind::TileKiln) && self.stone >= Kind::TileKiln.stone_cost() && of(Kind::TileKiln) == 0 && shingled && self.seek(Kind::TileKiln, |g| g.found_in_town(Kind::TileKiln, centre, (48.0, 120.0))) {
+        let bricks = shingled || of(Kind::IronMine) > 0;
+        if afford(Kind::TileKiln) && self.stone >= Kind::TileKiln.stone_cost() && of(Kind::TileKiln) == 0 && bricks && self.seek(Kind::TileKiln, |g| g.found_in_town(Kind::TileKiln, centre, (48.0, 120.0))) {
             return;
         }
         // A potter too, for the pottery a house of tier 2 wants.
@@ -428,7 +430,7 @@ impl Game {
             return;
         }
         // The clay pit first: the kiln and the potter are locked till it stands.
-        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && (of(Kind::TileKiln) + of(Kind::Potter) > 0 || shingled) && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
+        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && (of(Kind::TileKiln) + of(Kind::Potter) > 0 || bricks) && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
             return;
         }
         // A tannery once a leatherworker is wanted (wool, and people with

@@ -775,7 +775,8 @@ impl Session {
         let adults = g.adults_by_home()[i as usize];
         let children = b.residents.saturating_sub(adults);
         // Grown-ups and children as people, a dim one for each free bed.
-        let tip = vec![format!("GROWN-UPS {adults} OF {grown} - CHILDREN {children} OF {}", beds - grown)];
+        // (The children's count not written out: the owner, 2026-11-25.)
+        let tip = vec![format!("GROWN-UPS {adults} OF {grown}")];
         let mut rows = vec![Row::Pips(vec![(Pip::Adult, adults as u32, grown as u32), (Pip::Child, children as u32, (beds - grown) as u32)], tip)];
         // Its troubles as signs (their words in the tips), words for the rest.
         let mut signs: Vec<(Trouble, String)> = Vec::new();
@@ -885,7 +886,7 @@ impl Session {
         let mut signs = Vec::new();
         let left = |cost: u32| cost - b.progress.min(work) * cost / work;
         let mut cells = Vec::new();
-        for (c, cost) in [(Cargo::Wood, kind.wood_cost()), (Cargo::Stone, kind.stone_cost())] {
+        for (c, cost) in kind.build_costs() {
             if cost == 0 {
                 continue;
             }

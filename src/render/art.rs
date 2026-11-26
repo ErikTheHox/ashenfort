@@ -440,7 +440,7 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/clothes.png"),
     include_bytes!("../../assets/ui/goods/coats.png"),
     include_bytes!("../../assets/ui/goods/clay.png"),
-    include_bytes!("../../assets/ui/goods/roof_tiles.png"),
+    include_bytes!("../../assets/ui/goods/bricks.png"),
     include_bytes!("../../assets/ui/goods/pottery.png"),
 ];
 

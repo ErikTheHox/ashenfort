@@ -142,7 +142,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | The arrows at the end of the goods in the top bar | Every arrow the town has - in the stores, towers, arrow supplies, garrisons and camps, and the bowmen's quivers - and in brackets how many full quivers (60) that is for each bowman (`800 (1Q)`); red under one quiver a bowman, amber under two (since 2026-11-23, the owner's: how close to death the town is). Never cut from a narrow bar |
 | Point at the arrows in the top bar | The goods table, as for any other good (since 2026-11-23, the owner's: a glance, no lines to read): iron arrows, wooden arrows and bolts, each with what is in store, yesterday's change, and made and used a day. Click: where they are made |
 | Click the available workers in the top bar | The work order's panel, or closes it (since 2026-11-21; its own panel since 2026-11-23) |
-| Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+` (any seed first in Buy, in gold, ruled off); under them what the deal comes to and ACCEPT / CLEAR / SEND THE TRADER OFF (it leaves now by day, at first light by night; grey while a deal is under way). `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
+| Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+` (arrows by the arrow, priced for 20; with no trading post a line says the trader asks 30% more) (any seed first in Buy, in gold, ruled off); under them what the deal comes to and ACCEPT / CLEAR / SEND THE TRADER OFF (it leaves now by day, at first light by night; grey while a deal is under way). `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
 | Click PRIORITY on a workplace's pinned card | Puts it first: filled before every trade, always full; again: back in the work order (since 2026-11-21) |
@@ -185,9 +185,10 @@ show), a scrollbar stands at their right (since 2026-11-23): the wheel scrolls, 
 dragged, a click on the groove above or below it moves a page. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
 `SETTINGS` holds the pixel size (a dropdown: click it, pick a size), fullscreen (a checkbox), the
-autosave (a toggle), and sliders for the sound effects' volume, the ambience's (the town, forest
-and river beds, work and animals) and the music's - press and drag, 0 (off) to 10 (music starts
-at 6, the others at 8). Both are kept in `settings.txt` beside the
+autosave (a toggle), and sliders for the master volume (everything, over the three under it; since
+2026-11-25, starting at 10), the sound effects' volume, the ambience's (the town, forest and river
+beds, work and animals) and the music's - press and drag, 0 (off) to 10 (the three start at 8;
+each slider takes up to 30 dB off, the master's added to each). Both are kept in `settings.txt` beside the
 saves, read at start and written on every change.
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
@@ -226,7 +227,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
-| `tiles` | A clay pit at a river, its pit toward the water, a tile kiln and a potter (`tiles.png`) |
+| `tiles` | A clay pit at a river, its pit toward the water, a brick kiln and a potter (`tiles.png`) |
 | `paved` | Stone roads every way they run - along, across, both slants, a bend, a square: close (`paved.png`), from one and two steps out (`paved_z2.png`, `paved_z4.png`) and under snow (`paved_snow.png`); kept in `dokumentation/roads/` |
 | `alehouse` | The alehouse's three shapes - a corner tower, a wing, a lean-to and kitchen - and one turned and mirrored, by day and at night with its lanterns lit (`alehouse_day`, `alehouse_night`; copies in `dokumentation/alehouse/`) |
 | `tiers` | A cottage and a town house at each tier, side by side: thatch, wood shingles, clay tiles (`house_tiers.png`) |
@@ -294,7 +295,7 @@ Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=
 
 ## Tests
 
-`cargo test` runs 310 integration tests (`tests/sim.rs`), 7 on the sound in the window (`src/audio.rs`: the battle's music ends with the battle; every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 315 integration tests (`tests/sim.rs`), 7 on the sound in the window (`src/audio.rs`: the battle's music ends with the battle; every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -438,7 +439,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 131. A weaver weaves yarn into clothes in autumn, and everyone fetches a set; in winter one with nothing warm walks slower than one dressed and gains a cold more a night in an unheated house.
 132. A deal with the trader: 20 tools for 40 coal - refused before it camps and for more than the town has; the difference paid at once, the coal set aside, one deal at a time; the tools carried to its yard, the coal handed over and carried home, the gold exactly the deal (and beds); the yard taken down once it is gone; a trader that traded well comes back with a pair more. And: what is bought is handed over the dearest first (a coal waits behind a sword); a deal undone keeps the trader past its time but no longer than TRADER_WAIT, and the gold on account comes back.
 133. Raiders on guard ride out by themselves against the dead 300 px past a far house, over 1,000 px from their stable, and shoot; one far from every building is left alone.
-134. A sheep farm's flock grows with lambs in spring to 16, is shorn from the first day of summer (16 wool, brought in), and thinned on the first day of autumn to 12 for meat and hides; in winter, with no hemp, the farmers spin wool into yarn.
+134. A sheep farm's flock grows with lambs in spring to 16, is shorn a unit a head over any 7 days, a few a day (16 wool in the first 7 of summer, never all on one day; once a year in summer before 2026-11-25), and thinned on the first day of autumn to 12 for meat and hides; in winter, with no hemp, the farmers spin wool into yarn.
 135. With no garrison wanting armour, a leatherworker makes coats from leather and wool; villagers take coats before clothes; in a house with no fuel a coat keeps a cold off a night.
 136. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
 137. The trading post: the caravan camps beside it, with no yard of its own; the tools sold in a deal are carried to the post and paid for.
@@ -669,6 +670,13 @@ size with easy raids, each plank and both buttons are found where they are drawn
 362. The eye at the end of a company's row in its garrison's panel, clicked where it is drawn, picks the company out and takes the view as close as it goes: over its front line just hired, at its rally point; over its garrison when it is at home (`src/ui/army.rs`, unit test `a_companys_eye_shows_it`).
 363. A raid of sixty and a giant, arrayed, comes on a front over 100 px across, halts out of a tower's bowshot from the town till it is gathered, and storms together: nobody at the hall before the horn, the giant up with the rest (`a_raid_gathers_out_of_bowshot_and_storms_together`).
 364. A town planner's site, pinned, has its panel: its build area set to 40% holds, and the villagers build nothing in its ring until it is built, then do (`ui::tests::a_planners_site_can_be_set_before_it_is_built`).
+365. With nothing wanted and 12 pots in store, a potter in a town of ten works on to MIN_STOCK (40) pottery and no further (`a_potter_keeps_the_stores_stocked_with_nothing_wanted`; the old rule stopped at 12).
+366. A cottage and a town house, both lived in, with their fuel and none in the stores, each burn 10 logs' worth in four winter days - a quarter more than the 8 before 2026-11-25 (`houses_burn_a_quarter_more_in_winter`).
+367. A bakery's ring with three bakers is one batch for them all: it never goes back, and comes round from full to empty as bread is made (`a_workshops_ring_is_one_batch_for_all_its_workers`).
+368. One of the dead out of sight 340 px from a house that stands 1,500 px from the hall walks toward it, and is still over 150 px off after 300 ticks - not hurried as if far from the town (`the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall`).
+369. A smithy is built of bricks: none can be placed before a brick kiln stands; its site, with wood to spare and no bricks in store, waits for them; the kiln fires them, the haulers carry them over and it is built with its 10 (`a_smithy_is_built_of_bricks_fired_for_it`).
+370. An alehouse within a 20 s walk of a garrison's door marks it - its soldiers hit 10% harder - and a garrison 900 px off is not marked; the house beside it has its inn (`an_alehouse_rallies_the_garrisons_within_a_walk`).
+371. With no garrison wanting armour and no wool, a leatherworker makes plain leather clothes while clothes are short, and no coats (`a_leatherworker_makes_leather_clothes`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

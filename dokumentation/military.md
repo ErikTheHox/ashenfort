@@ -367,11 +367,13 @@ other castle-building games; the rules are our own.
   numbers and faster"; `RAID_DAYS_YEAR2`). A raid rises at dawn, one a day at the most: a game
   saved before then, behind these days, has one each dawn till it has caught up.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
-  town): 4 skeletons and one more for every 50 of the town's people, all of it 1.05 times more
-  with every raid since the first - about twice as many a year on (`Game::raid_size`) - and the
-  first raid half as big again (since 2026-11-21, the owner: `FIRST_RAID` 1.5). A town of
-  100 meets 9 on the first raid (6 before), whatever it has grown to
-  besides. (From the second year a raid was three times that from 2026-11-25, `RAID_LATER`,
+  town): 4 skeletons and one more for every 50 of the town's people, the first raid half as big
+  again (since 2026-11-21, the owner: `FIRST_RAID` 1.5); **the second half as big again as the
+  first and the third twice the first** (`RAID_RAMP`, since 2026-11-25, the owner: on easy the
+  third was too easy - it was smaller than the first, the first's bonus gone and growth only 5%
+  a raid), and from there 1.05 times more with every raid (`Game::raid_size`) - about four times
+  the first a year on. A town of 100 meets 9 on the first raid, 14 on the second and 18 on the
+  third, whatever it has grown to besides. (From the second year a raid was three times that from 2026-11-25, `RAID_LATER`,
   the owner: with 750 people in the second summer a wave was 40 skeletons, "should be 100-150
   at least with like 2 giants". Later the same day the year's own scaling below took its
   place.) The first year's raids are as they were, so a new town does not fall in its first autumn. The owner's
@@ -482,8 +484,9 @@ other castle-building games; the rules are our own.
 3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
    (`sim::dead`):
    - **Raids:** (since 2026-11-19 growing, see The dead) come from one place at the edge of the map
-     (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px they
-     hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
+     (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px of
+     the town hall and of every other building (since 2026-11-25: of the hall alone before, and in a
+     town grown 1,960 px from its hall a raid hurried up to its outer houses) they hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
      arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 2 days after the second, and every day from the second year (`Game::raid_day`).
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.

@@ -336,13 +336,17 @@ tavern or alehouse, `Kind::is_inn` - within `TAVERN_WALK_SECS` of its door, time
 `INN_RADIUS` cells) and `Building::inn` (the nearest such inn with seats left, `Kind::seats`,
 for its drinkers - a third of its grown-ups - houses taken in turn; NONE for none; the evening's
 drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the share of the needs of its
-`tier` met, plus `TAVERN_CHEER`. `HouseNeed::tier` says which tier needs what; `Mood::of` reads
+`tier` met, plus `TAVERN_CHEER`; `mood_pace` then times `TAVERN_PACE` for such a house. The same
+pass marks each garrison with an inn within that walk (`Building::needs` = `TAVERN_BIT`, a
+garrison keeping nothing else there): `Game::rallied` reads it, and `Game::hit` adds a point to a
+sword, charge, arrow (`Arrow::rallied`) or bolt hit of n points with a chance of n x
+`TAVERN_FIGHT` (2026-11-25). `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
 for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
 times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the taxes, and
 `fish`, `mow` and `forage` go by it too) times the
-work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`) sets the pace at the felling, bucking, digging and farm work, and
+work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
 multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
@@ -712,7 +716,9 @@ nearer the town, down to 15% of `RAID_DISTANCE`); `raise_dead` spreads the raid 
 its depth in from it a third of the spread's;
 `Game::raid_start` is that point for the UI's route (`Session::draw_dead_route`), which so runs
 from the edge to the hall. In `step_skeleton` the dead `far_off` - beyond `RAID_DISTANCE` of the
-hall and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - follow
+hall and of every building (`Game::town_near`, squares of `TOWN_SQUARE` within `RAID_DISTANCE` of
+one, from a two-sweep distance over the squares in `keep_town_reach`, kept every 20 ticks while
+the dead are about; since 2026-11-25) and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - follow
 `dead_far` `DEAD_FAR_CELLS` cells a tick, cell centre to cell centre, stopping before a cell that
 is barred, a wall or moat (`climb_pace` under 1), beside a building, or no longer far off; from
 there the ordinary step goes on.
@@ -1256,7 +1262,9 @@ bench went from 2 ms a tick to 250 ms and back). Every change to a store goes th
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for the village's tools wearing out, which no longer happens there: tools wear where they are used (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
-sites, and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
+sites - their `Kind::build_costs`, wood, stone and bricks (`brick_cost`, the smithy's, smelter's
+and weaponsmith's since 2026-11-25), each used a unit at a time as the work goes (`npc::due_next`,
+`can_build`) and counted into the brick kiln's `tiles_wanted` - and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
 the main input, `Game::input_target`, and of the supplies; haulers top them up at a quarter,
 `FILL_HAUL_WEIGHT` in `haul_worth` unless urgent; the crew at half - `running_low` at the end of
 a batch, the `input_short`/`supply_short` checks in `decide` - taking the workshop's own hand
@@ -1487,7 +1495,9 @@ of growing. With every pair wrecked in camp, it leaves at once.
 `Game::deal`; it checks each sold good is in `TRADE_SELLS` and the town `has` it (stores and
 hands), each bought one is left in `Caravan::wares` / `rare` (seed only while unknown), and
 the gold covers `cost - worth` (`deal_worth`: `PRICE` for what is sold, `trader_price` and
-`RARE_PRICE` for what is bought). That is paid at once and becomes `Deal::credit`; the bought
+`RARE_PRICE` for what is bought, through `asked` - NO_POST_MARKUP percent more with no trading
+post, kept as `Deal::dear` so the deal settles at the prices it was struck at; since
+2026-11-25). That is paid at once and becomes `Deal::credit`; the bought
 amounts are taken out of `wares` / `rare` into `Deal::buy` / `rare`. On camping, the caravan sets
 out a `SmallYard` in its ring with `Building::trade` set (`TRADE_YARD` of any good; the flow
 refresh in `haul.rs` lets it pull and send goods its kind has no room for) - or uses the trading
@@ -2038,10 +2048,12 @@ wood, a thinner band), `button_box` / `chosen_box` (`wood_box`: a plank with a b
 gold studs; `Tone::Lit` brighter and ringed in gold, `Pressed` darker with its bevel turned over
 - also the plaques set into the bars - `Disabled` grey stone) and `slot_box` (a near-black
 recess: fields, bars' grooves, a producer's recipe band - filled from `Game::batch`, which gives a
-workshop's, a mine's or a charcoal kiln's recipe at the place's own pace and its ring as the
-furthest worker's `work` counter over their own period, sharing `shop_ticks` and `dig_ticks` with
-`process` and `dig` so the ring comes round as a unit is made - a mine's over its batch, the units
-dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE_BATCH a ring), and the widgets: `slider`, `toggle`,
+workshop's, a mine's or a charcoal kiln's recipe at the place's own pace and its ring - a
+workshop's its one batch (`Building::dig`, 0 to 1, which every worker at it adds `1 / ticks` a
+tick to in `process` at their own pace, `shop_ticks` over their mood, the batch made and the ring
+emptied at 1; since 2026-11-25, each worker's own `work` counter before), a mine's over its batch,
+the units dug toward it (`Building::dug`) and the work into the next (`dig`), MINE_BATCH a ring),
+and the widgets: `slider`, `toggle`,
 `checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
 `warning` and `ok_sign` signs, and `green_button` (the start message's OK). A panel's X is
 `Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and

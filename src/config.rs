@@ -266,15 +266,15 @@ pub const PEN_GRASS: f32 = 0.3;
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
 /// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
-/// holds five households (two before 2026-11-21, the owner):
-/// TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups. Villagers
+/// sleeps TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups (6
+/// since 2026-11-25, the owner's; 10 before, and 4 before 2026-11-21). Villagers
 /// open a stone mine at STONE_MINE_PEOPLE (80 until 2026-11-24: the first
 /// stone roads came only late in summer, or not at all). From TOWN_HOUSE_PEOPLE too, two
 /// cottages side by side in a row are joined into one (`Game::plan_joins`),
 /// JOINS_AT_ONCE pairs at a time, for JOIN_WOOD wood (no stone: the town
 /// seldom keeps any).
 pub const TOWN_HOUSE_CAPACITY: u8 = 25;
-pub const TOWN_HOUSE_ADULTS: u8 = 10;
+pub const TOWN_HOUSE_ADULTS: u8 = 6;
 pub const JOINS_AT_ONCE: usize = 2;
 pub const JOIN_WOOD: u32 = 30;
 pub const TOWN_HOUSE_PEOPLE: usize = 100;
@@ -485,7 +485,8 @@ pub const WARE_CHANCE: [f32; 10] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.3,
 /// wrong can still buy a defence before the first raid).
 pub const RARE_CHANCE: [f32; 5] = [0.35, 1.0, 0.3, 0.3, 0.3];
 pub const RARE_LOAD: [u32; 5] = [1, 4, 1, 1, 1];
-pub const RARE_PRICE: [u32; 5] = [25, 15, 40, 40, 40];
+/// (A mercenary 20 since 2026-11-25, the owner; 15 before.)
+pub const RARE_PRICE: [u32; 5] = [25, 20, 40, 40, 40];
 pub const CARAVAN_SETTLERS: u32 = 2;
 /// The dead wreck one of its horse carts with CART_BLOWS (a giant's blow
 /// counts as GIANT_WOUNDS); a wreck lies by the road WRECK_DAYS. The next
@@ -505,6 +506,15 @@ pub const TRADE_SHRINK: u32 = 5;
 /// The trader's price for a good it sells to the town.
 pub const fn trader_price(cargo: usize) -> u32 {
     PRICE[cargo] + if PRICE[cargo] / 2 > 1 { PRICE[cargo] / 2 } else { 1 }
+}
+/// Without a trading post the trader asks NO_POST_MARKUP percent more for
+/// whatever it sells the town, goods and rarer things alike, rounded up to
+/// whole gold (the owner, 2026-11-25: the post's purpose is a spot of its
+/// own for the trader and cheaper prices). What it pays is the same.
+pub const NO_POST_MARKUP: u32 = 30;
+/// A price the trader asks, with no trading post (`dear`) or with one.
+pub const fn asked(price: u32, dear: bool) -> u32 {
+    if dear { (price * (100 + NO_POST_MARKUP)).div_ceil(100) } else { price }
 }
 /// It looks for the ground with fewest trees out to CARAVAN_REACH along its
 /// road beyond the first with room (stopping at the first with none).
@@ -677,6 +687,13 @@ pub const CONTENT_START: u8 = 50;
 pub const CONTENT_STEP: u8 = 10;
 pub const TAVERN_CHEER: u8 = 15;
 pub const TAVERN_WALK_SECS: f32 = 20.0;
+/// A tavern or alehouse within TAVERN_WALK_SECS of a house's door: its
+/// grown-ups work TAVERN_PACE faster (`Game::mood_pace`); of a garrison's
+/// door: its soldiers hit TAVERN_FIGHT harder - a hit of n points one more
+/// with a chance of n x TAVERN_FIGHT, a tenth more on average (the owner,
+/// 2026-11-25).
+pub const TAVERN_PACE: f32 = 1.05;
+pub const TAVERN_FIGHT: f32 = 0.1;
 pub const CONTENT_HAPPY: u8 = 70;
 pub const CONTENT_UNHAPPY: u8 = 40;
 pub const VARIETY_KINDS: usize = 3;
@@ -717,12 +734,16 @@ pub const CLAY_WATER: f32 = 8.0;
 pub const CLAY_TICKS: u32 = 240;
 pub const CLAY_KEEP: u32 = 40;
 pub const CLAY_SEARCH: f32 = 320.0;
-/// A tile kiln fires 2 clay into 2 roof tiles, with a unit of wood, every
+/// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
+/// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles
-/// still want and TILES_KEEP more. A tiled roof takes ROOF_TILES.
+/// and the sites built of bricks still want, and TILES_KEEP more. A tiled
+/// roof takes ROOF_TILES; a smithy, smelter or weaponsmith SMITH_BRICKS to
+/// build (`Kind::brick_cost`), and none can be placed before a brick kiln.
 pub const TILE_TICKS: u32 = 360;
 pub const TILES_KEEP: u32 = 10;
 pub const ROOF_TILES: u32 = 10;
+pub const SMITH_BRICKS: u32 = 10;
 /// A potter throws and fires 2 clay into 2 pottery, with a unit of wood,
 /// every POT_TICKS, while the stores hold fewer than the houses of tier 2
 /// or more whose pottery is gone or will be within a season, and
@@ -730,24 +751,40 @@ pub const ROOF_TILES: u32 = 10;
 pub const POT_TICKS: u32 = 360;
 pub const POTTERY_KEEP: u32 = 5;
 pub const POTTERY_DAYS: i32 = 3 * YEAR_DAYS as i32;
+/// The least the stores are kept stocked with of what a workshop makes as
+/// it is wanted - pottery, roof tiles, clothes and coats (`Game::stock_aim`):
+/// its makers work on, whatever is wanted now, until the stores hold
+/// MIN_STOCK.0, or MIN_STOCK.1 a head of the people if that is more - 40 to
+/// begin with, 240 at 800 people (the owner, 2026-11-25: 12 pots in the
+/// stores and nobody at the potter's). Tools take iron the arms want too:
+/// MIN_TOOLS, 40 at 800 people.
+pub const MIN_STOCK: (u32, f32) = (40, 0.3);
+pub const MIN_TOOLS: (u32, f32) = (10, 0.05);
 /// A leatherworker makes a coat - leather lined with wool - from 2 leather
 /// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
 /// the people with nothing warm by spring and COATS_KEEP more (armour first,
 /// while a garrison wants it). A coat lasts COAT_DAYS, and keeps COAT_WARMTH
 /// of each cold night's cold off.
 pub const COAT_TICKS: u32 = 600;
+/// With coats enough (or no wool to line them), a leatherworker makes plain
+/// leather clothes - 2 leather a set, in LEATHER_CLOTHES_TICKS - while the
+/// stores hold fewer clothes than wanted (the owner, 2026-11-25).
+pub const LEATHER_CLOTHES_TICKS: u32 = 480;
 pub const COATS_KEEP: u32 = 5;
 pub const COAT_DAYS: i32 = 3 * YEAR_DAYS as i32;
 pub const COAT_WARMTH: u8 = 1;
 /// A sheep farm starts with FLOCK_START ewes. Each spring day, while it has
-/// a shepherd, a lamb for every three head, up to FLOCK_SIZE; from the first
-/// day of summer the flock is shorn, WOOL_PER_HEAD a head, as fast as the
-/// shed has room for the wool; on the first day of
+/// a shepherd, a lamb for every three head, up to FLOCK_SIZE; every sheep is
+/// shorn of WOOL_PER_HEAD every WOOL_DAYS, all year, each on its own day of
+/// the round (since 2026-11-25, the owner: "the game lasts like 3 years";
+/// before, once a year from the first day of summer), as the shed has room
+/// for the wool; on the first day of
 /// autumn it is thinned to FLOCK_KEEP, each culled giving MEAT_PER_SHEEP meat
 /// and a hide.
 pub const FLOCK_START: u8 = 4;
 pub const FLOCK_SIZE: u8 = 16;
 pub const WOOL_PER_HEAD: u8 = 1;
+pub const WOOL_DAYS: u32 = 7;
 pub const FLOCK_KEEP: u8 = 12;
 pub const MEAT_PER_SHEEP: u8 = 3;
 /// A shepherd's round of the pen takes SHEEP_ROUND ticks.
@@ -1131,7 +1168,8 @@ pub const RAID_GROUP: u32 = 4;
 /// at first: towns with no defence but ten raiders fell in their first
 /// autumn.)
 pub const RAID_PEOPLE: u32 = 50;
-/// A raid is RAID_GROWTH times bigger with each raid since the first. (By
+/// A raid is RAID_GROWTH times bigger with each raid after the first ones
+/// (RAID_RAMP). (By
 /// the game's difficulty till 2026-11-25, when the owner took the choice
 /// out: one scaling, fast and hard - `WAVE_PEOPLE` and below.)
 pub const RAID_GROWTH: f32 = 1.05;
@@ -1157,8 +1195,12 @@ pub const GIANTS_A_YEAR: f32 = 10.0;
 pub const NECROS_YEAR: f32 = 1.25;
 pub const NECROS_A_YEAR: f32 = 4.0;
 /// The first raid is FIRST_RAID times the size the rule gives (the owner,
-/// 2026-11-21: half as big again).
+/// 2026-11-21: half as big again), and the first raids climb from it by
+/// RAID_RAMP - the third twice the first (the owner, 2026-11-25: it was too
+/// easy, the third smaller than the first) - the rest growing on from the
+/// last of them by RAID_GROWTH. On every difficulty.
 pub const FIRST_RAID: f32 = 1.5;
+pub const RAID_RAMP: [f32; 3] = [1.0, 1.5, 2.0];
 pub const RAID_DISTANCE: f32 = 1500.0;
 /// Since 2026-11-21 (the owner) a raid rises at the edge of the map,
 /// RAID_EDGE short of it, the way it comes from - always there, since
@@ -1820,13 +1862,17 @@ pub const FRAIL_DAYS: i32 = 24;
 /// Heat a lived-in house needs each day, by season: nothing in spring and
 /// summer, a log's worth in autumn, two in winter. A log gives one unit of
 /// heat, a lump of coal COAL_HEAT - so a house burns coal before wood. Fire
-/// pits burn FIRE_LOGS a day.
+/// pits burn FIRE_LOGS a day. A house - a cottage or a town house - burns
+/// HOUSE_HEAT_PERCENT of it (since 2026-11-25, the owner: 25% more), the
+/// part of a log made up over the days (`sim::house_heat`); the town hall
+/// the plain figure.
 pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
+pub const HOUSE_HEAT_PERCENT: u32 = 125;
 /// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
-/// winter's worth - and burns only that. From summer on, while there is room
+/// winter's worth (24 before the 25% more) - and burns only that. From summer on, while there is room
 /// for a load, its grown-ups (and children past half their childhood) carry
 /// a load home from a store of an evening: coal if there is any, else wood.
-pub const HOUSE_FUEL: u8 = 24;
+pub const HOUSE_FUEL: u8 = 30;
 /// A home keeps a pantry of PANTRY_DAYS meals for each of its beds. Its
 /// people eat supper from it at home while it has food; and when it has room
 /// for half its fill, and the stores hold more than PANTRY_DAYS meals for
@@ -1885,6 +1931,9 @@ pub const CARRY_MAX: u8 = 10;
 /// brought down, and how much is carried before walking it to the hall.
 /// (300 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
 pub const CHOP_TICKS: u32 = 375;
+/// A forester's hut's foresters fell and chop up at FORESTER_PACE
+/// (`Game::pace_of`; since 2026-11-25, the owner's: 30% slower).
+pub const FORESTER_PACE: f32 = 0.7;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const TREE_PIXELS: u32 = 41;
 pub const WOOD_CARRY: u8 = 6;

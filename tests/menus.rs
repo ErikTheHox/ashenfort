@@ -62,6 +62,7 @@ fn a_rebound_key_is_swapped_and_kept() {
     assert_eq!(keys(&s, Action::Pan(0)), ["UP"], "W taken away, the arrow kept");
     s.autosave = false;
     s.pixel = 2;
+    s.master = 4;
     let back = Settings::from_text(&s.to_text());
     assert!(back == s, "read back as written:\n{}", s.to_text());
     let odd = Settings::from_text("key layout = 3\nkey BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");

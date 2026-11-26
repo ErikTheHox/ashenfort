@@ -117,7 +117,7 @@ licence.
 - **Music by state:** title; peace by season (four tracks) and by night; *threat* when a raid
   is due today or the dead are on the map; *battle* while soldiers fight; *giants* when one is
   near the wall. Crossfades of a few seconds, never cut mid-phrase.
-- **Settings:** music, effects and ambience volumes, and mute, on the settings page and in
+- **Settings:** a master volume (2026-11-25) over the music, effects and ambience volumes, and mute, on the settings page and in
   `settings.txt`.
 
 ## A first sound list
@@ -290,3 +290,6 @@ The new files have been checked only by their levels (the blades have almost not
 3 kHz: -54 and -46 dB, against -25 dB for the anvil). Nobody has listened to them yet; the owner
 is to judge with F8.
 
+- **Removed, 2026-11-25** (the owner: "they are just bad"): `axe_3`, `bow_2` and `spade_1` - files
+  and their lines in `tools/sounds.txt`. Axes keep two takes, the bow one; digging is silent until
+  a better spade is made.

@@ -233,8 +233,9 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                 }
                 Some(SetHit::Row(AUTOSAVE, _)) if click => settings.autosave = !settings.autosave,
                 // A volume: set where the slider is pressed, and follows the mouse while held.
-                Some(SetHit::Row(k, level)) if input.left_down && (EFFECTS..=MUSIC).contains(&k) => {
+                Some(SetHit::Row(k, level)) if input.left_down && (MASTER..=MUSIC).contains(&k) => {
                     let v = match k {
+                        MASTER => &mut settings.master,
                         EFFECTS => &mut settings.effects,
                         AMBIENCE => &mut settings.ambience,
                         _ => &mut settings.music,

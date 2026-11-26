@@ -396,8 +396,9 @@ pub struct Game {
     /// every 20 ticks (`Npc::worn_out`).
     #[serde(skip)]
     pub undressed: usize,
-    /// Roof tiles the houses earning tiled roofs still want, recounted every
-    /// 20 ticks: the tile kiln fires while the stores hold fewer.
+    /// Bricks the houses earning tiled roofs and the sites built of bricks
+    /// still want, recounted every 20 ticks: the brick kiln fires while the
+    /// stores hold fewer.
     #[serde(skip)]
     pub tiles_wanted: u32,
     /// Houses of tier 2 or more whose pottery is gone or will be within a
@@ -638,6 +639,10 @@ pub struct Game {
     /// gathers no nearer (`Game::at_muster`), worked out with `town_reach`.
     #[serde(skip)]
     pub(crate) muster_reach: Vec<bool>,
+    /// And those within RAID_DISTANCE of a building: where the dead no
+    /// longer hurry, out of sight (`dead::far_off`).
+    #[serde(skip)]
+    pub(crate) town_near: Vec<bool>,
     /// In the game: never let a tick wait for the background fields - install
     /// them as they finish. Off in tests and headless runs, which wait, so
     /// they come out the same every time.
@@ -720,6 +725,14 @@ impl Setup {
     pub fn plain(size: usize, seed: u64) -> Setup {
         Setup { layout: Layout::Open, size, seed }
     }
+}
+
+/// The heat a lived-in house burns on `day` in `season`: HEAT_BY_SEASON
+/// and HOUSE_HEAT_PERCENT of it, the parts of a log made up over the days
+/// (in autumn 1, 1, 1, 2; in winter 2, 3).
+fn house_heat(season: usize, day: u32) -> u32 {
+    let per = HEAT_BY_SEASON[season] * HOUSE_HEAT_PERCENT;
+    per * (day + 1) / 100 - per * day / 100
 }
 
 impl Game {
@@ -917,6 +930,7 @@ impl Game {
             market_food: 0,
             town_reach: (None, Vec::new()),
             muster_reach: Vec::new(),
+            town_near: Vec::new(),
             gang_spots: Default::default(),
             never_wait: false,
             kinds: vec![Vec::new(); KINDS],
@@ -995,7 +1009,12 @@ impl Game {
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
             let soon = (self.clock.day() + SEASON_DAYS) as i32;
             self.pots_wanted = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.tier >= 2 && b.pots_until <= soon).count() as u32;
-            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
+            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum::<u32>()
+                // (And the bricks the sites built of them have yet to use.)
+                + self.buildings.iter().flatten().filter(|b| !b.built && b.kind().brick_cost() > 0).map(|b| {
+                    let (cost, work) = (b.kind().brick_cost(), b.kind().build_work().max(1));
+                    (cost - b.progress.min(work) * cost / work).saturating_sub(b.goods[Cargo::RoofTiles as usize])
+                }).sum::<u32>();
             self.pavers = self.npcs.iter().filter(|n| n.state == State::Pave || (n.state == State::ToStore && n.reason == explain::Reason::Pave)).count();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
@@ -1628,6 +1647,21 @@ impl Game {
     /// What carpenter's `b` makes next: what the player ordered, one of each
     /// in turn (after what it made last) while the stores have room for it;
     /// with nothing ordered, what the town wants (`carpentry_but`).
+    /// How much of a good made as it is wanted the stores are to hold, its
+    /// makers working while they hold less: what is wanted now and a few
+    /// more, or MIN_STOCK (MIN_TOOLS) by the people, whichever is more.
+    pub fn stock_aim(&self, cargo: Cargo) -> u32 {
+        let least = |(floor, per_head): (u32, f32)| floor.max((per_head * self.pop as f32) as u32);
+        match cargo {
+            Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
+            Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)),
+            Cargo::Clothes => (self.undressed as u32 + CLOTHES_KEEP).max(least(MIN_STOCK)),
+            Cargo::Coats => (self.undressed as u32 + COATS_KEEP).max(least(MIN_STOCK)),
+            Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
+            _ => 0,
+        }
+    }
+
     pub fn carpentry_at(&self, b: &building::Building) -> Option<Cargo> {
         self.ordered_next(b).or_else(|| self.carpentry_but(b.off))
     }
@@ -3426,25 +3460,25 @@ impl Game {
     /// when there is feed for them in the stores. It all waits at the farm to
     /// be carried in.
     /// Each day, at every sheep farm with its pen cleared and a shepherd:
-    /// in spring a lamb for every three head, up to FLOCK_SIZE; from the first
-    /// day of summer the flock shorn, as fast as the shed has room for the
-    /// wool (this year's wool is `made[0]`), left there for the haulers; on
-    /// the first day of autumn the flock thinned to FLOCK_KEEP,
+    /// in spring a lamb for every three head, up to FLOCK_SIZE; every sheep
+    /// whose day of its WOOL_DAYS round it is shorn of WOOL_PER_HEAD - each
+    /// sheep's day its own (by the farm and its place in the flock), so the
+    /// wool comes a little every day - as the shed has room, left there for
+    /// the haulers; on the first day of autumn the flock thinned to FLOCK_KEEP,
     /// the meat and hides of those culled left in its yard.
     fn tend_flocks(&mut self, day: u32) {
         const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
         let (season, first) = (self.clock.season(), day % SEASON_DAYS == 0);
         let (mut wool, mut meat, mut hides) = (0, 0, 0);
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm && b.yard_clear && b.workers > 0) {
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            let Some(b) = b.as_mut().filter(|b| b.built && b.kind() == Kind::SheepFarm && b.yard_clear && b.workers > 0) else { continue };
+            let due = (0..b.flock as u32).filter(|&k| (day + crate::rng::hash2(i as u32, k, 31)) % WOOL_DAYS == 0).count() as u32;
+            let shorn = (due * WOOL_PER_HEAD as u32).min((FULL - b.stored) as u32) as u8;
+            b.stored += shorn;
+            b.count_made(Cargo::Wool, shorn as u32);
+            wool += shorn as u32;
             match season {
                 crate::time::SPRING if b.flock >= 2 => b.flock = (b.flock + (b.flock / 3).max(1)).min(FLOCK_SIZE),
-                crate::time::SUMMER => {
-                    let left = (b.flock as u32 * WOOL_PER_HEAD as u32).saturating_sub(b.made[0]);
-                    let shorn = left.min((FULL - b.stored) as u32) as u8;
-                    b.stored += shorn;
-                    b.count_made(Cargo::Wool, shorn as u32);
-                    wool += shorn as u32;
-                }
                 crate::time::AUTUMN if first && b.flock > FLOCK_KEEP => {
                     let culled = b.flock - FLOCK_KEEP;
                     b.flock = FLOCK_KEEP;
@@ -3722,18 +3756,24 @@ impl Game {
     }
 
     /// From autumn on every lived-in house, and the town hall, must be heated:
-    /// a log a day in autumn, two in winter. Coal is burnt first if there is
+    /// the hall a log a day in autumn, two in winter, a house a quarter more
+    /// (`house_heat`). Coal is burnt first if there is
     /// any, and a lump of it gives twice the heat of a log; what one house does
     /// not need of it warms the next. A house with a fire is warm; without
     /// one it cools, and so does a house nobody lives in.
     fn fuel_houses(&mut self, season: usize) {
+        let day = self.clock.day();
         let mut hall = None;
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && (b.kind().is_home() || b.kind() == Kind::TownHall)) {
             let before = b.heat;
             // (A load for the pantry that never came home is forgotten by morning.)
             b.pantry_due = 0;
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
-            let wanted = if in_use { HEAT_BY_SEASON[season] } else { 0 };
+            let wanted = match (in_use, b.kind().is_home()) {
+                (false, _) => 0,
+                (true, true) => house_heat(season, day),
+                (true, false) => HEAT_BY_SEASON[season],
+            };
             let mut need = wanted;
             // A house burns what its people have carried home (kept in `input`).
             if b.kind().is_home() {

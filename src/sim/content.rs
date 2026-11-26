@@ -186,6 +186,24 @@ impl Game {
             }
             inn_of[i] = (!near.is_empty(), pick.map_or(NONE, |k| inns[k].0));
         }
+        // Which garrisons have one within the same walk: their soldiers
+        // fight TAVERN_FIGHT harder (`Game::rallied`; the owner, 2026-11-25).
+        let rallied: Vec<bool> = self
+            .buildings
+            .iter()
+            .map(|b| {
+                b.as_ref().filter(|b| b.built && super::war::is_garrison(b.kind())).is_some_and(|b| {
+                    let door = b.door_px();
+                    inns.iter().any(|&(t, _)| self.buildings[t as usize].as_ref().is_some_and(|inn| (inn.pose.x - door.0).hypot(inn.pose.y - door.1) <= furthest) && self.walk_secs(door, t).is_some_and(|s| s <= TAVERN_WALK_SECS))
+                })
+            })
+            .collect();
+        for (b, rallied) in self.buildings.iter_mut().zip(rallied) {
+            if let Some(b) = b.as_mut().filter(|b| super::war::is_garrison(b.kind())) {
+                // (A garrison keeps no household's needs: the tavern's bit alone.)
+                b.needs = if rallied { TAVERN_BIT } else { 0 };
+            }
+        }
         let near = |list: &[(f32, f32)], b: &Building, reach: f32| list.iter().any(|p| (p.0 - b.pose.x).powi(2) + (p.1 - b.pose.y).powi(2) <= reach * reach);
         let cold = HEAT_BY_SEASON[self.clock.season()] > 0;
         let season_start = (day - day % SEASON_DAYS) as i32;
@@ -324,8 +342,8 @@ impl Game {
     }
 
     /// Daily, from TOWN_HOUSE_PEOPLE villagers while there is the wood: two
-    /// cottages side by side in a row are to be joined into a town house of
-    /// five households (the owner, 2026-11-21) - the first takes JOIN_WOOD
+    /// cottages side by side in a row are to be joined into a town house
+    /// (the owner, 2026-11-21) - the first takes JOIN_WOOD
     /// wood, brought to it, and a roofer's work, as a new roof does;
     /// JOINS_AT_ONCE pairs at a time.
     pub(super) fn plan_joins(&mut self) {
@@ -401,7 +419,7 @@ impl Game {
     }
 
     /// A grown-up's pace at work from their household's mood (1 with no
-    /// home): HAPPY_PACE, 1 or UNHAPPY_PACE.
+    /// home): HAPPY_PACE, 1 or UNHAPPY_PACE; TAVERN_PACE with an inn near.
     /// (And by its roof, ROOF_PACE, all of it at BASE_PACE: the owner,
     /// 2026-11-25. Every trade's work goes by it - a workshop's batch, a
     /// miner's, a forester's, a farm's, a fisher's catch, a forager's and a
@@ -414,14 +432,19 @@ impl Game {
             _ => 1.0,
         };
         let roof = home.map_or(1.0, |b| ROOF_PACE[(b.tier.clamp(1, 3) - 1) as usize]);
-        BASE_PACE * roof * mood
+        // (A tavern or an alehouse within a walk of the house: TAVERN_PACE,
+        // the owner, 2026-11-25.)
+        let tavern = if home.is_some_and(|b| b.needs & TAVERN_BIT != 0) { TAVERN_PACE } else { 1.0 };
+        BASE_PACE * roof * mood * tavern
     }
 
     /// The pace at the tools trades: the workplace's tools, the town's ale,
-    /// by the household's mood.
+    /// by the household's mood - and at a forester's, FORESTER_PACE.
     pub(super) fn pace_of(&self, n: &super::npc::Npc) -> f32 {
-        let tools = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(1.0, |b| b.tool_pace());
-        tools * self.cheer_pace * self.mood_pace(n)
+        let job = self.buildings.get(n.job as usize).and_then(|b| b.as_ref());
+        let tools = job.map_or(1.0, |b| b.tool_pace());
+        let trade = if job.is_some_and(|b| b.kind() == Kind::Woodcutter) { FORESTER_PACE } else { 1.0 };
+        tools * trade * self.cheer_pace * self.mood_pace(n)
     }
 
     /// How the town draws newcomers and keeps travellers, by the average
