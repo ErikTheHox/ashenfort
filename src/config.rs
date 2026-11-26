@@ -1263,6 +1263,16 @@ pub const LOSS_MARK_TICKS: u64 = DAY_TICKS as u64;
 /// with a building within this of it (px): further out it has strayed, and
 /// makes straight for the town.
 pub const DEAD_STRAYED: f32 = 200.0;
+/// The dead are drawn to the town's garrisons first, so the soldiers meet
+/// them however slow they are (the owner, 2026-11-26: "a magnetic pull"):
+/// each goes for the building that pulls hardest - its weight over its
+/// distance - a war stable or a bowmen's or swordsmen's garrison
+/// GARRISON_PULL, a home HOME_PULL for each living in it. A garrison it
+/// makes for along the garrison's own way from wherever that reaches; it
+/// looks again every DEAD_PULL_TICKS.
+pub const GARRISON_PULL: f32 = 50.0;
+pub const HOME_PULL: f32 = 1.0;
+pub const DEAD_PULL_TICKS: u64 = 40;
 pub const DEAD_FAR_CELLS: u32 = 8;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
 /// are coming; 12 until 2026-11-24, when the owner had them come a little
