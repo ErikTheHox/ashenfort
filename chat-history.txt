@@ -3708,6 +3708,9 @@ Make clay in batches of 5
 
 Answers: pace - "Same pace, 5 at a time (Recommended)".
 
+2026-11-26
+Hover menu over for resources in top should have higher z-index than the modal pinned
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
