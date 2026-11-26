@@ -559,7 +559,15 @@ other castle-building games; the rules are our own.
      again after (since 2026-11-24: with the dead standing near for days, a hundred starved in
      hiding beside full stores; at first only from supper time on, and in a raided valley town
      three more starved waiting for the evening).
-   - **In the town** (since 2026-11-24): one of the dead that has reached the town goes for the
+   - **Drawn to the garrisons** (since 2026-11-26, the owner's: "a magnetic pull", so the
+     soldiers meet them however slow they are): each of the dead goes for the building that pulls
+     hardest, its weight over its distance - a war stable or a bowmen's or swordsmen's garrison 50
+     (`GARRISON_PULL`), a home 1 for each living in it (`HOME_PULL`) - looking again every 40 ticks.
+     A garrison it makes for along the garrison's own way from wherever that reaches, on its way in
+     as in the town; walls and gatehouses stop it as ever. Out of sight far off it still hurries
+     on toward the town. Hounds and necromancers are not drawn.
+   - **In the town** (since 2026-11-24): one of the dead that has reached the town goes for what
+     pulls hardest (above; since 2026-11-26), with neither a garrison nor a home lived in, for the
      nearest building that will burn by a way round what is between - the way the living walk
      to that building, or for a house a way of its own over the same ground - and one there is
      a way to before a nearer one beyond water. (Till then it walked straight at it and stood

@@ -839,8 +839,10 @@ impl Game {
                 if (self.clock.tick + s.id as u64).is_multiple_of(HOUND_ROAM) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none() {
                     s.aim = self.roam_to(s);
                 }
-            } else if (self.clock.tick + s.id as u64).is_multiple_of(40) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
-                s.aim = self.nearest_tinder(s.x, s.y);
+            } else if (self.clock.tick + s.id as u64).is_multiple_of(DEAD_PULL_TICKS) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
+                // (What pulls hardest - a garrison, a home full of people -
+                // else the nearest that will burn.)
+                s.aim = self.pulled_to(s.x, s.y).unwrap_or_else(|| self.nearest_tinder(s.x, s.y));
             }
             let Some(to) = self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
             // By the way the living walk to it, where that is known from
@@ -876,6 +878,16 @@ impl Game {
             if at != (cx, cy) {
                 let to = (at.0 as f32 * c + c / 2.0, at.1 as f32 * c + c / 2.0);
                 (s.look, s.x, s.y) = ((2.0 * to.0 - s.x, 2.0 * to.1 - s.y), to.0, to.1);
+                return;
+            }
+        }
+        // Drawn to a garrison (`pulled_to`): along its own way, from
+        // wherever that reaches; else on toward the town as ever.
+        if !hound && !necro {
+            if (self.clock.tick + s.id as u64).is_multiple_of(DEAD_PULL_TICKS) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
+                s.aim = self.pulled_to(s.x, s.y).unwrap_or(NONE);
+            }
+            if self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_some_and(|b| garrisons(b.kind())) && self.by_its_way(s, s.aim) {
                 return;
             }
         }
@@ -1439,6 +1451,26 @@ impl Game {
     }
 
     /// The nearest building that will burn and is not burning yet.
+    /// The building that pulls one of the dead at (x, y) hardest, if any
+    /// does: a garrison with GARRISON_PULL, a home with HOME_PULL for each
+    /// living in it, over its distance - standing, and not alight.
+    fn pulled_to(&self, x: f32, y: f32) -> Option<u16> {
+        (0..self.buildings.len())
+            .filter_map(|i| {
+                let b = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0)?;
+                let weight = if garrisons(b.kind()) {
+                    GARRISON_PULL
+                } else if b.kind().is_home() && b.residents > 0 {
+                    HOME_PULL * b.residents as f32
+                } else {
+                    return None;
+                };
+                Some((weight / (b.pose.x - x).hypot(b.pose.y - y).max(16.0), i as u16))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, i)| i)
+    }
+
     fn nearest_tinder(&self, x: f32, y: f32) -> u16 {
         // (One there is a way to from here before a nearer one beyond
         // water: `by_its_way`.)
@@ -1801,6 +1833,11 @@ impl Game {
 
 /// Everything burns but stone - the town hall, the armory and a stone
 /// wall's sections (since 2026-11-23) - and what lies on the ground.
+/// The garrisons that draw the dead (`pulled_to`): those with soldiers.
+fn garrisons(kind: Kind) -> bool {
+    matches!(kind, Kind::WarStable | Kind::Archery | Kind::Swordsmen)
+}
+
 fn burns(kind: Kind) -> bool {
     // (Nor a mass grave: a pit, with nothing standing for the dead to
     // come up beside - `building_beside` - so one sent to burn it stood at

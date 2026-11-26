@@ -1075,6 +1075,15 @@ pub const TENT_PEOPLE: u8 = 2;
 pub const TENT_CITY_CLEAR: f32 = 40.0;
 pub const TENT_CITY_FROM: f32 = 120.0;
 pub const TENT_CITY_REACH: f32 = 700.0;
+/// A tent city goes on the open ground nearest the town hall counting the
+/// way walked, not only as the crow flies (the owner, 2026-11-26: a way
+/// round water or a wall more than a quarter longer counts); one more than
+/// TENT_CLEARING_WALK px from the hall so counted is not near enough, and
+/// the city goes into the forest - by the way walked too - its sleepers
+/// felling the trees on their tent's ground, TENT_CHOP_TICKS a tree, before
+/// they pitch it. The ground stays cleared for the tents after them.
+pub const TENT_CLEARING_WALK: f32 = 700.0;
+pub const TENT_CHOP_TICKS: u32 = 120;
 pub const CAMP_RING: usize = 6;
 pub const CAMP_RING_R: f32 = 14.0;
 pub const CAMP_FIRES_APART: f32 = 54.0;
@@ -1267,6 +1276,16 @@ pub const LOSS_MARK_TICKS: u64 = DAY_TICKS as u64;
 /// with a building within this of it (px): further out it has strayed, and
 /// makes straight for the town.
 pub const DEAD_STRAYED: f32 = 200.0;
+/// The dead are drawn to the town's garrisons first, so the soldiers meet
+/// them however slow they are (the owner, 2026-11-26: "a magnetic pull"):
+/// each goes for the building that pulls hardest - its weight over its
+/// distance - a war stable or a bowmen's or swordsmen's garrison
+/// GARRISON_PULL, a home HOME_PULL for each living in it. A garrison it
+/// makes for along the garrison's own way from wherever that reaches; it
+/// looks again every DEAD_PULL_TICKS.
+pub const GARRISON_PULL: f32 = 50.0;
+pub const HOME_PULL: f32 = 1.0;
+pub const DEAD_PULL_TICKS: u64 = 40;
 pub const DEAD_FAR_CELLS: u32 = 8;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
 /// are coming; 12 until 2026-11-24, when the owner had them come a little

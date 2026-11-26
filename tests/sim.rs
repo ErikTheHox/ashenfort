@@ -1649,6 +1649,109 @@ fn a_tent_city_is_pitched_nearest_the_hall() {
     assert!(fires.iter().all(|f| (f.0 - 512.0).hypot(f.1 - 512.0) < 260.0), "in the near clearing, not out across the forest: {fires:?}");
 }
 
+/// A tent city goes on the open ground nearest the hall by the way walked,
+/// not as the crow flies (the owner, 2026-11-26): a clearing near to the
+/// south-east but behind water, walked to only the long way round, loses to
+/// one further off to the north-west straight out through the gap.
+#[test]
+fn a_tent_city_goes_nearest_by_the_way_walked() {
+    let mut world = World::blank(1024);
+    for y in (0..1024).step_by(6) {
+        for x in (0..1024).step_by(6) {
+            let (dx, dy) = (x as f32 - 512.0, y as f32 - 512.0);
+            let d = dx.hypot(dy);
+            let near = dx > 60.0 && dy > 60.0 && d < 280.0;
+            let far = dx < -80.0 && dy < -80.0 && d > 190.0 && d < 330.0;
+            if d > 110.0 && d < 400.0 && !near && !far {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+    }
+    // Water round the town at 100 px, a gap only to the north-west.
+    for y in 0..1024 {
+        for x in 0..1024 {
+            let (dx, dy) = (x as f32 - 512.0, y as f32 - 512.0);
+            let d = dx.hypot(dy);
+            if (100.0..106.0).contains(&d) && !(dx < -30.0 && dy < -30.0) {
+                let i = world.idx(x, y);
+                world.ground[i] = G_WATER;
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 23);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 1_000);
+    game.settlers_due = -1_000.0;
+    while game.clock.day() < 2 || game.clock.day_frac() < 0.04 {
+        game.tick();
+    }
+    let fires: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::CampFire).map(|b| (b.pose.x, b.pose.y)).collect();
+    assert!(!fires.is_empty(), "a tent city");
+    assert!(fires.iter().all(|f| f.0 < 512.0 && f.1 < 512.0), "the north-west clearing, out through the gap - not the nearer one behind the water: {fires:?}");
+}
+
+/// With no open ground near enough by the way walked - the town ringed by
+/// forest - a tent city goes into the forest, its sleepers felling the
+/// trees on their tents' ground before they pitch them (the owner,
+/// 2026-11-26); and the ground stays cleared: once that city is gone, the
+/// next homeless pitch theirs on it again, felling nothing.
+#[test]
+fn a_tent_city_in_the_forest_is_cleared_and_used_again() {
+    use final_defense::sim::npc::State;
+    let mut world = World::blank(1024);
+    for y in (0..1024).step_by(6) {
+        for x in (0..1024).step_by(6) {
+            if (x as f32 - 512.0).hypot(y as f32 - 512.0) > 90.0 {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 24);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 10_000);
+    game.settlers_due = -1_000.0;
+    let night = |game: &mut Game| {
+        let mut cleared = false;
+        let day = game.clock.day() + 1;
+        while game.clock.day() < day || game.clock.day_frac() < 0.04 {
+            game.tick();
+            cleared |= game.npcs.iter().any(|n| n.state == State::ClearTent);
+        }
+        let tents: Vec<Pose> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Tent).map(|b| b.pose).collect();
+        (cleared, tents)
+    };
+    let (cleared, tents) = night(&mut game);
+    assert!(tents.len() >= 4, "tents pitched: {}", tents.len());
+    assert!(cleared, "their trees felled first");
+    let centre = game.tent_cities.iter().find(|c| c.fire.is_some()).map(|c| c.centre).expect("a city with its fire");
+    assert!((centre.0 - 512.0).hypot(centre.1 - 512.0) > 100.0, "out in the forest: {centre:?}");
+    let w = &game.world;
+    for p in &tents {
+        let mut shaded = 0;
+        p.pixels(0.0, |x, y, _, _| shaded += (w.canopy[w.idx(x as usize, y as usize)] != 0) as u32);
+        assert_eq!(shaded, 0, "no crown left over a tent");
+    }
+    // Everyone gone: a noon after a night nobody slept there, the tents are
+    // struck, the fire too.
+    game.npcs.clear();
+    let day = game.clock.day() + 1;
+    while game.clock.day() < day || game.clock.day_frac() < 0.6 {
+        game.tick();
+    }
+    assert!(game.buildings.iter().flatten().all(|b| !matches!(b.kind(), Kind::Tent | Kind::CampFire)), "the city taken down");
+    // New homeless: on the same ground, nothing felled.
+    game.add_settlers(10);
+    let (cleared, tents) = night(&mut game);
+    assert!(tents.len() >= 4, "tents pitched again: {}", tents.len());
+    let again = game.tent_cities.iter().find(|c| c.fire.is_some()).map(|c| c.centre).expect("a city again");
+    assert!((again.0 - centre.0).hypot(again.1 - centre.1) < 10.0, "on the cleared ground: {again:?} against {centre:?}");
+    assert!(!cleared, "nothing felled the second time");
+}
+
 /// A fishery set down by a lake turns its pier to the water by itself, lays
 /// its deck along the water's edge both ways from the pier, and lifts it
 /// again when it is pulled down.
@@ -3624,17 +3727,40 @@ fn from_crows_villagers_run_to_shelter_under_a_tower() {
 /// The war stable is the only army building at the start: archery and
 /// swordsmen wait for one, built or marked (the owner, 2026-11-24).
 #[test]
-fn archery_and_swordsmen_wait_for_a_war_stable() {
+fn every_garrison_is_open_from_the_start() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    for kind in [Kind::Archery, Kind::Swordsmen] {
-        assert!(game.locked(kind).is_some(), "{kind:?} locked with no war stable");
+    // (A war stable first 2026-11-24 to 26; every garrison open since, the owner's.)
+    for kind in [Kind::WarStable, Kind::Archery, Kind::Swordsmen, Kind::Tower] {
+        assert!(game.locked(kind).is_none(), "{kind:?} open with nothing else built");
     }
-    assert!(game.locked(Kind::Tower).is_none(), "a tower is not");
-    game.place(pose(Kind::WarStable, 256.0, 360.0, 0.0, -1.0)).unwrap();
-    for kind in [Kind::Archery, Kind::Swordsmen] {
-        assert!(game.locked(kind).is_none(), "{kind:?} open once a war stable is marked");
+}
+
+/// The dead are drawn to a garrison before the town hall and the houses
+/// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
+/// the north, the hall to the south, a garrison off to the east, goes to
+/// the garrison.
+#[test]
+fn the_dead_make_for_a_garrison_first() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 150.0, 400.0, 0.0, 1.0)).unwrap();
+    for x in [110.0, 190.0] {
+        game.place_built(pose(Kind::House, x, 340.0, 0.0, 1.0)).unwrap();
     }
+    let g = game.place_built(pose(Kind::Archery, 400.0, 250.0, -1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    let mut dead = Skeleton::new(0, 250.0, 120.0, DeadKind::Skeleton);
+    dead.hp = 200;
+    game.skeletons.push(dead);
+    let at = game.buildings[g as usize].as_ref().unwrap().pose;
+    let near = (0..3_000).any(|_| {
+        game.tick();
+        game.skeletons.first().is_some_and(|s| (s.x - at.x).hypot(s.y - at.y) < 30.0)
+    });
+    let s = game.skeletons.first().map(|s| (s.x, s.y));
+    assert!(near, "the skeleton went to the garrison: at {s:?}");
 }
 
 /// Coal and iron mines wait for a stone mine (the owner, 2026-11-26),
@@ -3830,6 +3956,9 @@ fn a_trader_comes_camps_and_goes() {
     let mut game = Game::with_world(World::blank(2048), 29);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    // (The hall's founders gone: homeless, their tent cities ring the hall
+    // and take the ground the trader camps on - not what is tested.)
+    game.npcs.clear();
     game.set_stock(Cargo::Food, 3000);
     game.trader_day = 0;
     let (guests, people) = (game.guests(), game.npcs.len());

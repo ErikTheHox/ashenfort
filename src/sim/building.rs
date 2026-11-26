@@ -4216,8 +4216,8 @@ impl Kind {
             Smithy => &[&[Woodcutter], &[Smelter], &[TileKiln]],
             Weaponsmith => &[&[Smelter], &[TileKiln]],
             Arrowsmith => &[&[Woodcutter]],
-            // The war stable is the first army building (the owner, 2026-11-24).
-            Archery | Swordsmen => &[&[WarStable]],
+            // (Archery and Swordsmen waited for a war stable 2026-11-24 to
+            // 26: every garrison is open from the start since, the owner's.)
             Armory => &[&[Weaponsmith]],
             ArrowSupply => &[&[Arrowsmith]],
             Tannery => &[&[Woodcutter], &[Hunter, SheepFarm, PigFarm]],
