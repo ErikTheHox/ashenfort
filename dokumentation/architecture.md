@@ -2369,3 +2369,13 @@ A building that brings goods in rather than making them (forager, hunter's lodge
 cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
 good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
 number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26).
+
+### Site felling and the slower game (2026-11-26)
+
+`Game::clear_site` brings a site's tree down with `fell_to_ground` (as `chop` does), keeps the
+stump in `n.tx`, `n.ty`, and cuts it up there after a `CHOP_TICKS` timer: `World::felled_at`
+finds a felled tree at its stump on any ground (`trunk_at` counts only open ground, so it misses
+one on a site); `site_wood` gives the wood to the site. `raid_size` takes the first year's rule
+as a floor from Y2 on. `immigrate` sends one group a day (`GROUPS_PER_DAY`) and only the
+population lock holds it; `gather_settlers` no longer skips a town with more dead than living.
+`why` calls an idle hauler NotWanted, as a hay cutter with no want of hay.

@@ -4992,6 +4992,29 @@ impl Game {
         if phase != Phase::Day || !self.safe_to_build(site) {
             return self.rethink(n, phase, day);
         }
+        // A tree brought down lies where it fell: cut up there, as a
+        // forester does (the owner, 2026-11-26), and its wood is the site's.
+        if let Some(cell) = self.world.felled_at(n.tx, n.ty).filter(|_| (n.tx - n.x).hypot(n.ty - n.y) <= CLEAR_REACH + 12.0) {
+            // (Over to it, as far as the ground lets them.)
+            let (dx, dy) = (n.tx - n.x, n.ty - n.y);
+            let d = dx.hypot(dy);
+            if d > CLEAR_REACH {
+                let (nx, ny) = (n.x + dx / d, n.y + dy / d);
+                if self.open_px(nx, ny) || self.building_at(nx, ny) == Some(site) {
+                    (n.x, n.y) = (nx, ny);
+                    return;
+                }
+            }
+            if n.timer > 0 {
+                n.timer -= 1;
+                return;
+            }
+            let wood = self.world.tree(cell).map_or(0, |t| t.wood() as u32);
+            self.world.set_tree(cell, None);
+            self.site_wood(site, wood);
+            n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+            return;
+        }
         let Some(tree) = self.site_tree(site, (n.x, n.y)) else {
             if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
                 b.trees = false;
@@ -5027,19 +5050,33 @@ impl Game {
             n.timer -= 1;
             return;
         }
+        // A tree of the tree map falls to the ground, away from the
+        // feller, and is cut up where it lies (above) - a forester's way,
+        // since 2026-11-26 (till then it went at a stroke).
+        if let Some(stump) = self.fell_to_ground(tree.0, tree.1, (n.x, n.y)) {
+            (n.tx, n.ty, n.timer) = (stump.0, stump.1, (CHOP_TICKS as f32 / self.pace_of(n)) as u32);
+            return;
+        }
         let wood = self.fell(tree.0, tree.1) as u32;
         // (A wisp of canopy no crown was found for goes all the same.)
         let i = self.world.idx(tree.0 as usize, tree.1 as usize);
         self.world.canopy[i] = 0;
-        if wood > 0 {
-            if self.keeps_stock(site) {
-                let put = self.put_whole(site, Cargo::Wood, wood);
-                self.tally(Cargo::Wood, put, 0);
-            } else if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
-                b.felled = (b.felled as u32 + wood).min(u8::MAX as u32) as u8;
-            }
-        }
+        self.site_wood(site, wood);
         n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+    }
+
+    /// Wood from a site's trees: into it if it keeps stock, else counted
+    /// toward its own building (`Building::felled`).
+    fn site_wood(&mut self, site: u16, wood: u32) {
+        if wood == 0 {
+            return;
+        }
+        if self.keeps_stock(site) {
+            let put = self.put_whole(site, Cargo::Wood, wood);
+            self.tally(Cargo::Wood, put, 0);
+        } else if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
+            b.felled = (b.felled as u32 + wood).min(u8::MAX as u32) as u8;
+        }
     }
 
     /// Is a site clear of the dead: none within REPAIR_SAFE of it? (No one

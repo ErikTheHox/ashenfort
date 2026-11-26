@@ -340,6 +340,10 @@ pub struct Game {
     pub skeletons: Vec<dead::Skeleton>,
     pub raid_from: Option<(f32, f32)>,
     pub raids_sent: u32,
+    /// How many the last raid brought, all kinds: the next brings no fewer
+    /// (the owner, 2026-11-26).
+    #[serde(default)]
+    pub last_wave: u32,
     /// The raids on the map that came arrayed (`dead::Muster`): gathering
     /// before the town, or storming it.
     pub musters: Vec<dead::Muster>,
@@ -836,6 +840,7 @@ impl Game {
             over: None,
             peak: 0,
             raids_sent: 0,
+            last_wave: 0,
             lines: Vec::new(),
             war_camps: Vec::new(),
             tent_cities: Vec::new(),
@@ -4318,9 +4323,9 @@ impl Game {
     /// and 205 waited out the winter).
     fn gather_settlers(&mut self) {
         self.groups_today = 0;
-        // (No one comes to a town that has fallen, nor to one overrun: more
-        // of the dead about than the living in it.)
-        if self.over.is_some() || self.skeletons.len() as u32 > self.alive() {
+        // (No one comes to a town that has fallen; to one under attack all
+        // the same - every day, whatever: the owner, 2026-11-26.)
+        if self.over.is_some() {
             return;
         }
         // The day's newcomers, and no more: none kept from the day before
@@ -4368,7 +4373,9 @@ impl Game {
         }
         // Those waiting come in the day's groups - more of them the bigger
         // the town, each its share.
-        let groups = (GROUPS_PER_DAY as usize + self.pop / GROUP_PEOPLE).min(u8::MAX as usize) as u8;
+        // (One group a day, the whole day's: the owner, 2026-11-26 - till
+        // then one more for every GROUP_PEOPLE people.)
+        let groups = GROUPS_PER_DAY;
         // (Group k's hour: k / groups of the way from waking to an hour or
         // two before the evening.)
         let hour = self.groups_today as f32 / groups.max(1) as f32 * 0.8;
@@ -4386,9 +4393,11 @@ impl Game {
         // full: it does not come - nor wait. (Whatever the stores hold:
         // the owner, 2026-11-26, "why is no immigrants joining during the
         // winter?" - from 2026-11-24 none came under the food bar.)
-        let unhoused = self.homeless() + self.arriving();
+        // (Nor too many without a roof since 2026-11-26, the owner: "make
+        // sure everyone streams in no matter what every day" - only the
+        // player's lock holds them.)
         let room = self.room_to_come();
-        if unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE || room == Some(0) {
+        if room == Some(0) {
             self.groups_today += 1;
             self.settlers_due -= size as f32;
             return;

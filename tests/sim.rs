@@ -897,6 +897,11 @@ fn villagers_build_what_is_marked_and_what_they_lack() {
     let mut game = Game::with_world(World::blank(512), 4);
     let hall = game.place(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     assert!(!game.buildings[hall as usize].as_ref().unwrap().built, "a marked site is not yet a building");
+    // (The 50 settlers it was set for: with the 35 of 2026-11-26 the food
+    // lasts and no farm is wanted yet.)
+    game.add_settlers(50 - START_SETTLERS);
+    // (And the wood for a farm at its cost since 2026-11-26, a third more.)
+    game.set_stock(Cargo::Wood, 600);
     run(&mut game, (GRACE_DAYS + 2) * DAY_TICKS);
 
     let built = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).count();
@@ -1346,6 +1351,8 @@ fn remote_woodcutter_gets_a_storage_yard() {
         }
     }
     let mut game = Game::with_world(world, 14);
+    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+    game.settlers_due = -1_000.0;
     game.place_built(pose(Kind::TownHall, 80.0, 256.0, 1.0, 0.0)).unwrap();
     for y in [150.0, 180.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, 50.0, y, 1.0, 0.0)).unwrap();
@@ -2691,6 +2698,8 @@ fn haulers_clear_a_weaponsmiths_full_shelf() {
     let mut game = bare_game(35);
     game.camping = false;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    // (Set for the 50 settlers a town hall brought till 2026-11-26.)
+    game.add_settlers(50 - START_SETTLERS);
     let armory = game.place_built(pose(Kind::Armory, 100.0, 320.0, 0.0, 1.0)).unwrap();
     let hauler = game.place_built(pose(Kind::Logistics, 256.0, 400.0, 0.0, -1.0)).unwrap();
     let smith = game.place_built(pose(Kind::Weaponsmith, 400.0, 300.0, 0.0, 1.0)).unwrap();
@@ -2790,6 +2799,9 @@ fn a_company_of_sixty_is_raised_at_once_and_kept_full() {
         let s = game.soldiers.swap_remove(k);
         game.buildings[s.garrison as usize].as_mut().unwrap().residents -= 1;
     }
+    // (Five newcomers to stand in: they came faster than the 4 a day of
+    // 2026-11-26.)
+    game.add_settlers(5);
     // The garrison's kit gone (the armory's as it was): the armory's taken.
     for c in [Cargo::Swords, Cargo::Shields] {
         game.set_stock(c, 0);
@@ -3301,47 +3313,54 @@ fn raids_and_newcomers_grow_with_the_town() {
     assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
     // (Y1's last raid is still by the rule, a little more than the second.)
     let y1_last = (1..40).rfind(|&w| small.years_in(small.raid_day(w - 1)) < 1.0).unwrap();
-    assert!(small.raid_size(y1_last) > small.raid_size(2), "growing raid by raid in Y1: {}", small.raid_size(y1_last));
+    // (Two raids in Y1 since 2026-11-26, a raid every 6 days: the first
+    // year's rule goes on into Y2, never shrinking.)
+    assert!(small.raid_size(y1_last) >= small.raid_size(2), "growing raid by raid in Y1: {}", small.raid_size(y1_last));
+    assert!(small.raid_size(y1_last + 1) >= small.raid_size(y1_last), "nor smaller in Y2: {}", small.raid_size(y1_last + 1));
     assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
-    // From the second year (the owner, 2026-11-25: fast and hard, no town
-    // outlasting its third year): as many as the town's people by mid Y3,
-    // a tenth of them at mid Y2; giants four by mid Y2, thirty to
-    // fifty by mid Y3; necromancers from a quarter into Y2, more each
-    // quarter.
+    // The war scaling from Y3's spring (the owner, 2026-11-26; a year
+    // sooner till then): as many as the town's people by mid Y4, a tenth
+    // of them at mid Y3; giants four by mid Y3, thirty to fifty by mid
+    // Y4; necromancers from a quarter into Y3, more each quarter.
     let big_people = (big.npcs.len() + big.soldiers.len()) as f32;
     let at = |game: &Game, years: f32| (1..400).find(|&w| game.years_in(game.raid_day(w - 1)) >= years).unwrap();
-    let (mid2, mid3, end3) = (at(&big, 1.5), at(&big, 2.5), at(&big, 3.0));
-    let ratio = |w: u32| big.raid_size(w) as f32 / big_people;
-    assert!((0.07..0.2).contains(&ratio(mid2)), "mid Y2: a tenth or so of the town's {big_people} people: {}", big.raid_size(mid2));
-    assert!((0.9..1.6).contains(&ratio(mid3)), "mid Y3: as many as the people: {}", big.raid_size(mid3));
-    assert!(ratio(end3) >= 2.0, "the end of Y3: more than twice: {}", big.raid_size(end3));
+    let (mid2, mid3, end3) = (at(&big, 2.5), at(&big, 3.5), at(&big, 4.0));
+    // From Y3: a hundred at its first raid, ten times as many a year on,
+    // whatever the town (the owner, 2026-11-26).
+    let y3 = at(&small, 2.0);
+    assert!((100..140).contains(&small.raid_size(y3)), "Y3's first raid a hundred, even on a town of {people}: {}", small.raid_size(y3));
+    let (s3, s4) = (big.raid_size(at(&big, 2.5)), big.raid_size(at(&big, 3.0)));
+    assert!((280..420).contains(&s3), "mid Y3 about 316: {s3}");
+    assert!((900..1300).contains(&s4), "the end of Y3 about a thousand: {s4}");
+    assert!(big.raid_size(mid3) as f32 > big_people * 3.0, "mid Y4 far more than the town's {big_people} people: {}", big.raid_size(mid3));
+    let _ = end3;
     // (Giants and necromancers by how many the field holds: with none on
     // it, a raid brings them all.)
     let day = |w: u32| big.raid_day(w - 1);
-    assert!((3..=6).contains(&big.giants_wanted(day(mid2))), "about four giants by mid Y2: {}", big.giants_wanted(day(mid2)));
-    assert!((30..=50).contains(&big.giants_wanted(day(mid3))), "thirty to fifty by mid Y3: {}", big.giants_wanted(day(mid3)));
+    assert!((3..=6).contains(&big.giants_wanted(day(mid2))), "about four giants by mid Y3: {}", big.giants_wanted(day(mid2)));
+    assert!((30..=50).contains(&big.giants_wanted(day(mid3))), "thirty to fifty by mid Y4: {}", big.giants_wanted(day(mid3)));
     assert_eq!(big.giants_in(mid3), big.giants_wanted(day(mid3)), "a raid onto an empty field brings them all");
-    assert!(big.necros_in(mid2) >= 1, "a necromancer by mid Y2: {}", big.necros_in(mid2));
-    assert!(big.necros_in(mid3) >= 5, "more by mid Y3: {}", big.necros_in(mid3));
+    assert!(big.necros_in(mid2) >= 1, "a necromancer by mid Y3: {}", big.necros_in(mid2));
+    assert!(big.necros_in(mid3) >= 5, "more by mid Y4: {}", big.necros_in(mid3));
     // The kinds that come raid by raid keep the old pace in Y2's daily raids.
     let (y2, later) = (at(&big, 1.0), at(&big, 1.5));
     assert_eq!(big.kinds_wave(y2 - 1), y2 - 1, "Y1's raids as they are");
-    assert!(big.kinds_wave(later) - big.kinds_wave(y2) <= (later - y2) / RAID_DAYS_LATER + 1, "a raid every {RAID_DAYS_LATER} days for them from Y2: {} to {}", big.kinds_wave(y2), big.kinds_wave(later));
-    // A day's newcomers making up their minds (the most waiting in a day:
-    // none set out - neither town has a roof for anyone - and a group whose
-    // hour comes so does not come at all).
+    assert!(big.kinds_wave(later) - big.kinds_wave(y2) <= (day(later) - day(y2)) / RAID_DAYS_LATER + 1, "a raid every {RAID_DAYS_LATER} days for them from Y2: {} to {}", big.kinds_wave(y2), big.kinds_wave(later));
+    // A day's newcomers making up their minds (the most waiting in a day).
+    // (The people counted before the day: its group comes since
+    // 2026-11-26, roofs or not, and would be counted too.)
     let due = |mut game: Game| {
         game.settlers_due = 0.0;
+        let people = (game.npcs.len() + game.soldiers.len()) as f32;
         let mut most = 0.0f32;
         for _ in 0..DAY_TICKS {
             game.tick();
             most = most.max(game.settlers_due);
         }
-        let people = (game.npcs.len() + game.soldiers.len()) as f32;
         (most, IMMIGRANTS_PER_DAY + people * IMMIGRANT_SHARE)
     };
     for (got, want) in [due(town(20)), due(town(200))] {
-        assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (15.6 and 13% of the town)");
+        assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (10.9 and 9.1% of the town)");
     }
 }
 
@@ -3837,7 +3856,9 @@ fn newcomers_come_in_groups() {
     }
     let settlers: Vec<_> = groups.values().filter(|g| !g.0).collect();
     assert_eq!(settlers.first().map(|g| (g.1, g.2)), Some((10, 3)), "the first group: ten, three of them children ({groups:?})");
-    assert!(settlers.len() <= 4 * GROUPS_PER_DAY as usize);
+    // (One group a day - every day since 2026-11-26, nothing holding them:
+    // the first ten and one for each of the four mornings after.)
+    assert!(settlers.len() <= 4 * GROUPS_PER_DAY as usize + 1, "{} groups in four days", settlers.len());
     assert!(groups.values().any(|g| g.0), "travellers should have come by");
     assert!(groups.values().filter(|g| g.0).all(|g| (2..=3).contains(&g.1) && g.2 == 0), "travellers go two or three together: {groups:?}");
     // Groups of six and more bring a wagon: its horse and the wagon stay;
@@ -3864,7 +3885,8 @@ fn a_locked_population_takes_only_grown_newcomers_into_free_beds() {
     let settled = |g: &Game| g.npcs.iter().filter(|n| !n.guest && n.party > 0).count();
     for _ in 0..3 * DAY_TICKS {
         game.tick();
-        assert!(game.villagers() <= 5, "{} villagers over a cap of 5: {:?}", game.villagers(), game.npcs.iter().map(|n| (n.party, n.guest, n.state, n.born)).collect::<Vec<_>>());
+        // (Newcomers: a child born in the town is none of them.)
+        assert!(settled(&game) <= 5, "{} newcomers over a cap of 5: {:?}", settled(&game), game.npcs.iter().map(|n| (n.party, n.guest, n.state, n.born)).collect::<Vec<_>>());
     }
     let day = game.clock.day();
     assert_eq!(settled(&game), 5, "up to the cap");
@@ -4359,6 +4381,8 @@ fn the_traders_people_clear_their_camp() {
 fn the_days_figures_for_the_top_bar() {
     use final_defense::sim::content::HouseNeed;
     let mut game = bare_game(37);
+    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+    game.settlers_due = -1_000.0;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [150.0, 180.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
@@ -4621,11 +4645,15 @@ fn kites_go_up_over_a_meadow_and_only_a_few() {
         }
     }
     let mut game = Game::with_world(world, 33);
+    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+    game.settlers_due = -1_000.0;
     game.autonomy = false;
     // A windy autumn morning.
     let start = (0..).map(|d: u64| d * DAY_TICKS as u64 + DAY_TICKS as u64 * 2 / 5).map(|tick| Clock { tick }).find(|c| c.season() == AUTUMN && c.wind().0 > 0.5).unwrap();
     game.clock.tick = start.tick - DAY_TICKS as u64 / 10;
     game.place_built(pose(Kind::TownHall, 230.0, 256.0, 0.0, 1.0)).unwrap();
+    // (Set for the 50 settlers a town hall brought till 2026-11-26.)
+    game.add_settlers(50 - START_SETTLERS);
     let mut houses = Vec::new();
     for (x, y) in [(170.0, 320.0), (230.0, 320.0), (290.0, 320.0), (170.0, 190.0), (230.0, 190.0), (290.0, 190.0)] {
         houses.push(game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap());
@@ -5336,6 +5364,8 @@ fn foresters_fell_two_days_then_plant_one() {
         }
     }
     let mut game = Game::with_world(world, 9);
+    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+    game.settlers_due = -1_000.0;
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
     for y in [150.0, 180.0, 330.0, 360.0] {
@@ -6319,6 +6349,8 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
     // (No newcomers: their tents would be the town's edge.)
     game.settlers_due = -1000.0;
     let hall = game.place_built(pose(Kind::TownHall, 1024.5, 1600.5, 0.0, -1.0)).unwrap();
+    // (Set for the 50 settlers a town hall brought till 2026-11-26.)
+    game.add_settlers(50 - START_SETTLERS);
     for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
         game.tick();
     }
@@ -6377,12 +6409,17 @@ fn the_next_raid_is_foretold() {
     let (later, side) = game.next_raid().unwrap();
     assert_eq!(later, game.first_raid() + RAIDS_EAST * RAID_DAYS);
     // After the second raid they come faster: every RAID_DAYS_LATER.
-    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1), game.raid_day(4) - game.raid_day(3)), (RAID_DAYS, RAID_DAYS, RAID_DAYS_LATER));
+    // (Every RAID_DAYS_YEAR2 from Y2: the third raid falls in it since the
+    // slower raids of 2026-11-26.)
+    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1)), (RAID_DAYS, RAID_DAYS));
     // And from the raids' second year, one every RAID_DAYS_YEAR2: a wave a day.
     let year2 = (game.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
     let n = (0..40).find(|&n| game.raid_day(n) >= year2).unwrap();
     assert!(game.raid_day(n - 1) < year2 && game.raid_day(n) - game.raid_day(n - 1) >= RAID_DAYS_YEAR2, "the first year at its own pace");
-    assert_eq!((game.raid_day(n + 1) - game.raid_day(n), game.raid_day(n + 30) - game.raid_day(n)), (RAID_DAYS_YEAR2, 30 * RAID_DAYS_YEAR2), "then every day");
+    assert_eq!(game.raid_day(n + 1) - game.raid_day(n), RAID_DAYS_YEAR2, "then every RAID_DAYS_YEAR2");
+    // From the middle of that year, every other day (the owner, 2026-11-26).
+    let m = (0..80).find(|&m| game.raid_day(m) >= year2 + YEAR_DAYS / 2).unwrap();
+    assert_eq!((game.raid_day(m + 1) - game.raid_day(m), game.raid_day(m + 30) - game.raid_day(m)), (RAID_DAYS_MID2, 30 * RAID_DAYS_MID2), "from mid Y2 a wave every other day");
     assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
 }
 
@@ -6950,6 +6987,8 @@ fn a_far_mine_gets_a_yard_and_a_house() {
         }
     }
     let mut game = Game::with_world(world, 45);
+    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+    game.settlers_due = -1_000.0;
     game.autonomy = false;
     game.world.nodes = vec![(765.5, 515.5, G_COAL)];
     game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
@@ -6977,6 +7016,8 @@ fn a_far_mine_gets_a_yard_and_a_house() {
 fn far_food_gets_a_barn_and_a_far_workshop_a_yard() {
     let near = |maker: Kind, store: Kind| {
         let mut game = Game::with_world(World::blank(1024), 45);
+        // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+        game.settlers_due = -1_000.0;
         game.autonomy = false;
         game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
         // (A yard by the hall, which keeps no wood, for the wood to build with.)
@@ -7447,7 +7488,8 @@ fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
     game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
     // (The industry starts with a forester.)
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
-    assert!(game.place(pose(Kind::ClayPit, 200.0, 360.0, 0.0, 1.0)).is_err(), "a clay pit must stand by water");
+    // (Anywhere since 2026-11-26, the owner: "clay anywhere" - the
+    // villagers still look for a shore first.)
     // The villagers mark theirs at the bank nearest the town hall (once the
     // hall's way-finding is made, a moment after it stands).
     run(&mut game, FAR_INSTALL_DELAY as u32 + 100);
@@ -10028,30 +10070,28 @@ fn a_giant_breaks_through_a_wall_raised_again_once_it_is_gone() {
     assert!(b.built && !b.broken, "the builders raise it again once the dead are gone ({} of {})", b.progress, b.kind().build_work());
 }
 
-/// Giants come by chance from the fourth raid: none before it; on the raids
-/// after it some maps get none and some one or more, several at once now and
-/// then; and from GIANT_ALWAYS on, every raid brings at least one.
+/// No giant comes in the first year (its two raids since 2026-11-26, a raid
+/// every 6 days: the chance from the fourth raid never comes up); from the
+/// second year each raid brings what the field is short of the year's
+/// giants (`giants_wanted`), none while it holds them.
 #[test]
-fn giants_come_by_chance_from_the_fourth_raid() {
+fn giants_come_by_the_field_from_the_second_year() {
     let mut game = bare_game(5);
-    let (mut none, mut some, mut several) = (0, 0, 0);
-    for seed in 0..40 {
-        game.world.seed = seed;
-        for wave in 1..GIANTS_FROM {
-            assert_eq!(game.giants_in(wave), 0, "none before raid {GIANTS_FROM}");
-        }
-        for wave in GIANTS_FROM..GIANT_ALWAYS {
-            match game.giants_in(wave) {
-                0 => none += 1,
-                1 => some += 1,
-                _ => several += 1,
-            }
-        }
-        for wave in GIANT_ALWAYS..GIANT_ALWAYS + 20 {
-            assert!(game.giants_in(wave) >= 1, "raid {wave} on map {seed} brings none");
-        }
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let y = |game: &Game, w: u32| game.years_in(game.raid_day(w - 1));
+    for wave in (1..40).take_while(|&w| y(&game, w) < 1.0) {
+        assert_eq!(game.giants_in(wave), 0, "none in Y1's raid {wave}");
     }
-    assert!(none > 0 && some > 0 && several > 0, "by chance: {none} raids with none, {some} with one, {several} with more");
+    let w = (1..200).find(|&w| y(&game, w) >= 2.5).unwrap();
+    let want = game.giants_wanted(game.raid_day(w - 1));
+    assert!(want >= 3, "a few giants wanted by mid Y3: {want}");
+    assert_eq!(game.giants_in(w), want, "onto an empty field, all of them");
+    for k in 0..want {
+        let mut g = final_defense::sim::dead::Skeleton::new(k, 10.0, 10.0, final_defense::sim::dead::DeadKind::Giant);
+        g.hp = 1;
+        game.skeletons.push(g);
+    }
+    assert_eq!(game.giants_in(w), 0, "none while the field holds them");
 }
 
 /// Every weapon hurts a giant: swordsmen and bowmen called out against one
@@ -11096,6 +11136,8 @@ fn the_trader_can_be_sent_off() {
 #[test]
 fn mercenaries_camp_but_take_nothing() {
     let mut game = Game::with_world(World::blank(2048), 31);
+    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+    game.settlers_due = -1_000.0;
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
     for y in [960.0, 990.0, 1060.0, 1090.0] {
@@ -11303,8 +11345,12 @@ fn a_hauler_goes_by_the_most_industry_away_from_other_haulers() {
     let hall = (256.0, 470.0);
     let town = |clusters: &[((f32, f32), usize)]| {
         let mut game = bare_game(47);
+        // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+        game.settlers_due = -1_000.0;
         game.locks_off = true;
         game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+        // (Set for the 50 settlers a town hall brought till 2026-11-26.)
+        game.add_settlers(50 - START_SETTLERS);
         for &((x, y), n) in clusters {
             for k in 0..n {
                 game.place_built(pose(Kind::Carpenter, x - 45.0 + (k % 2) as f32 * 60.0, y - 25.0 + (k / 2) as f32 * 50.0, 0.0, 1.0)).unwrap();
@@ -12289,6 +12335,8 @@ fn a_guest_who_stays_does_not_starve_of_the_visit() {
 #[test]
 fn a_guest_walks_to_the_inns_door_to_bed() {
     let mut game = Game::with_world(World::blank(1024), 34);
+    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
+    game.settlers_due = -1_000.0;
     game.autonomy = false;
     game.trader_day = u32::MAX;
     game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
@@ -12876,21 +12924,86 @@ fn from_the_first_winter_villagers_found_a_tower_among_the_houses() {
 #[test]
 fn no_crows_before_the_second_summer() {
     use final_defense::sim::dead::DeadKind;
-    for (day, want) in [(YEAR_DAYS + SEASON_DAYS - 1, false), (YEAR_DAYS + SEASON_DAYS, true)] {
-        let mut game = bare_game(35);
-        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-        game.add_settlers(10);
-        game.set_stock(Cargo::Food, 1_000);
-        game.raids = true;
-        run(&mut game, 100);
-        // (Raids enough sent for a flock by the old count.)
-        game.raids_sent = CROWS_FROM + 4;
-        game.clock.tick = day as u64 * DAY_TICKS as u64;
+    let mut game = bare_game(35);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 100_000);
+    game.raids = true;
+    run(&mut game, 100);
+    // Raid by raid (each on its morning, the field cleared after) to late
+    // in Y2's summer: the days crows came.
+    let summer = YEAR_DAYS + SEASON_DAYS;
+    let mut crows = Vec::new();
+    while game.raid_day(game.raids_sent) < summer + SEASON_DAYS {
+        game.clock.tick = game.raid_day(game.raids_sent) as u64 * DAY_TICKS as u64;
         let sent = game.raids_sent;
-        run(&mut game, DAY_TICKS);
-        assert!(game.raids_sent > sent, "a raid on day {day}");
-        let crows = game.skeletons.iter().filter(|s| s.kind == DeadKind::Crow).count();
-        assert_eq!(crows > 0, want, "crows on day {day}: {crows}");
+        while game.raids_sent == sent {
+            game.tick();
+        }
+        if game.skeletons.iter().any(|s| s.kind == DeadKind::Crow) {
+            crows.push(game.clock.day());
+        }
+        game.skeletons.clear();
     }
+    assert!(crows.iter().all(|&d| d >= summer), "none before Y2's summer (day {summer}): {crows:?}");
+    assert!(!crows.is_empty(), "a flock in it");
 }
 
+
+/// A tree on a site comes down as a forester fells one: first it lies on
+/// the ground, felled, and is cut up where it lies before its wood counts
+/// (the owner, 2026-11-26: "any one working on a site will fell the tree
+/// the same way as a forester, and then chop up the wood").
+#[test]
+fn a_sites_tree_falls_and_is_cut_up_where_it_lies() {
+    let mut world = World::blank(512);
+    world.plant(300.0, 256.0, 4.0);
+    let mut game = Game::with_world(world, 2);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.settlers_due = -1_000.0;
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    let site = game.place(pose(Kind::House, 300.0, 256.0, 1.0, 0.0)).unwrap();
+    assert!(game.buildings[site as usize].as_ref().unwrap().trees, "a tree on the site");
+    let (mut lay, mut cut) = (false, false);
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        let b = game.buildings[site as usize].as_ref().unwrap();
+        let lying = game.world.felled_at(300.0, 256.0).is_some();
+        lay |= lying;
+        if lay && !lying {
+            cut = true;
+        }
+        assert!(lay || b.felled == 0, "no wood before it lies felled");
+        if cut && !b.trees {
+            break;
+        }
+    }
+    assert!(lay, "the tree lay felled on the ground");
+    assert!(cut, "and was cut up where it lay");
+}
+
+/// A wave is never smaller than the last, all kinds counted - not when the
+/// town shrinks, nor when the field still holds giants (the owner,
+/// 2026-11-26: "enemy wave should never decrease in size").
+#[test]
+fn a_wave_is_never_smaller_than_the_last() {
+    let mut game = bare_game(35);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 100_000);
+    game.raids = true;
+    run(&mut game, 100);
+    // A first raid on a small town, said to follow one of 300.
+    game.last_wave = 300;
+    game.clock.tick = game.raid_day(game.raids_sent) as u64 * DAY_TICKS as u64;
+    let (sent, before) = (game.raids_sent, game.next_skeleton);
+    while game.raids_sent == sent {
+        game.tick();
+    }
+    let came = game.skeletons.iter().filter(|s| s.id >= before).count();
+    assert!(came >= 300, "no smaller than the last: {came} (the rule alone {})", game.raid_size(game.raids_sent));
+    assert_eq!(game.last_wave as usize, came, "and the next measured by it");
+}
