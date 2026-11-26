@@ -3999,6 +3999,13 @@ impl Building {
         if base > 0 && self.kind().holds().is_some() && !is_cart(cargo) {
             base = base.saturating_sub(held.unwrap_or_else(|| self.held()) - self.goods[cargo]);
         }
+        // An arrow supply: one box of ARROW_SUPPLY_STORE sheaves, iron-headed
+        // and wooden arrows sharing it (the owner, 2026-11-26: 600 arrows in
+        // all; 600 of each before).
+        if base > 0 && self.kind() == Kind::ArrowSupply {
+            let quiver: u32 = Cargo::QUIVER.iter().map(|&c| self.goods[c as usize]).sum();
+            base = base.saturating_sub(quiver - self.goods[cargo]);
+        }
         let barrelled = [Cargo::Food, Cargo::Meat, Cargo::Fish, Cargo::Ale].iter().any(|&c| c as usize == cargo);
         if base > 0 && barrelled { base + self.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { base }
     }
