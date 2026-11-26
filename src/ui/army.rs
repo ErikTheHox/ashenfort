@@ -456,6 +456,9 @@ impl Session {
                     add(cargo, n);
                 }
             }
+            if s.arm == crate::sim::war::Arm::Bow && s.sword {
+                add(Cargo::Swords, 1);
+            }
             match s.armour {
                 1 => add(Cargo::LeatherArmour, 1),
                 2 => add(Cargo::Mail, 1),

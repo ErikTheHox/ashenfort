@@ -138,7 +138,8 @@ other castle-building games; the rules are our own.
       climb it.
     - **Further:** a bowman up on a wall shoots 1.25 times as far (112 px).
     - **Stairs** stand on the inside of every wall: one each side of a gatehouse put in as the
-      wall is laid, one near each end, and more between, so none is 160 px from the next. Each
+      wall is laid, one near each end, and more between, so none is 96 px from the next (160
+      until 2026-11-26, the owner: "tighter" - about 66% more stairs on a long wall). Each
       is 6 px along the wall and 6 px deep. A stair is left out where its steps or its foot would
       be on a building, a fence, a bridge, an old road, water or rock. A gatehouse cut in by hand
       takes out a stair where it goes and gets none of its own.
@@ -321,7 +322,13 @@ other castle-building games; the rules are our own.
   2026-11-19 they cost no gold (the owner's choice). Gold buys from the trader and pays
   mercenaries.
 - **Kit:**
-  - A bowman: a bow and up to 60 arrows, refilled at the garrison.
+  - A bowman: a bow and up to 60 arrows, refilled at the garrison - and since 2026-11-26 (the
+    owner) a sword, no shield, as soon as their garrison or a store has one: the bowmen's
+    garrison keeps swords too, each bowman is handed one a day at a time, and the weaponsmith
+    counts a sword for every bowman without. With one of the dead within a sword's reach - one
+    climbed up onto the wall beside them, or come up to them on the ground - a bowman with a
+    sword holds his place and strikes it (two blows to put a skeleton down, as a swordsman's),
+    shooting none; further off he shoots as before. He does not break from his place to chase.
   - A swordsman or a cavalryman: a sword and a shield.
   - Armour if any is in store: bowmen prefer leather, swordsmen and cavalry iron. Iron
     protects more than leather.
@@ -329,7 +336,7 @@ other castle-building games; the rules are our own.
     company, or a tower's or ballista's crew - looks for better kit within 240 px of where they
     stand: in their garrison, an armory, an arrow supply or their camp's kitchen tent (never
     another garrison's store). Better is armour for one with none, iron for the leather of a
-    swordsman or cavalryman, a raider's missing sword, and iron-headed arrows for the
+    swordsman or cavalryman, a raider's or a bowman's missing sword, and iron-headed arrows for the
     wooden ones in a quiver. They walk over, change, hand in what they changed (the leather, the
     wooden arrows) at that store, and go back to their place. Those inside their garrison take
     from its store at once. Nobody goes while any of the dead are within 500 px, and one already

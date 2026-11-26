@@ -1572,7 +1572,8 @@ pub const WALL_REACH: f32 = 1.25;
 /// WALL_FILE apart along it, the front line on the outer half.
 pub const STAIR_WIDTH: f32 = 6.0;
 pub const STAIR_DEPTH: f32 = 6.0;
-pub const STAIR_EVERY: f32 = 160.0;
+/// (160 until 2026-11-26: the owner, "tighter" - about 66% more stairs.)
+pub const STAIR_EVERY: f32 = 96.0;
 pub const STAIR_PACE: f32 = 0.5;
 pub const WALL_FILE: f32 = 4.0;
 pub const GUARD_MAX: usize = 12;
