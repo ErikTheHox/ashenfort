@@ -3854,6 +3854,8 @@ Dont make the fisher aut rotate, make it like any other building. when selecting
 
 Make so flying enemies does not appear until year 2 start of summer
 
+when i click smith and window open, right now i need double click esc to close. should be only once. Also make it so if the user right clicks in the game close it like esc key
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4452,3 +4454,4 @@ Set default town plan to "growth"
 2026-11-26 15:40 UTC  PR #545: Volume sliders linear in the sound's level
 2026-11-26 15:51 UTC  PR #547: The wall's window says what its markers are for
 2026-11-26 16:07 UTC  PR #549: A new game starts with the town hall in hand, the start message reworded
+2026-11-26 16:21 UTC  PR #550: One Esc closes a building clicked; a right click closes as Esc does

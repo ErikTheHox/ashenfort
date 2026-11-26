@@ -1757,19 +1757,11 @@ impl Session {
                 Key::Tool(t) => self.pick(t),
                 // Esc closes one thing at a time; with nothing left to
                 // close it asks for the game menu.
-                Key::Cancel if self.help => self.help = false,
-                Key::Cancel if self.tool == Tool::None && (self.watched.is_some() || self.linked.is_some()) => (self.watched, self.linked) = (None, None),
-                Key::Cancel if self.tool == Tool::None && !self.picked.is_empty() => self.picked.clear(),
-                Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
-                Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
-                Key::Cancel if self.tool == Tool::None && self.trading => self.trading = false,
-                Key::Cancel if self.tool == Tool::None && self.orders && self.game.hall.is_some() => self.orders = false,
-                Key::Cancel if self.tool == Tool::None && self.people && self.game.hall.is_some() => self.people = false,
-                Key::Cancel if self.tool == Tool::None && self.menu.is_some() => self.menu = None,
-                Key::Cancel if self.draft.is_some() => self.draft = None,
-                Key::Cancel if self.detail.is_some() => self.detail = None,
-                Key::Cancel if self.tool != Tool::None => self.tool = Tool::None,
-                Key::Cancel => self.game_menu = true,
+                Key::Cancel => {
+                    if !self.cancel() {
+                        self.game_menu = true;
+                    }
+                }
                 // (Taken up by the wall tool, below.)
                 Key::Confirm => {}
                 Key::Help => self.help = !self.help,
@@ -2166,8 +2158,15 @@ impl Session {
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
         // A right click on the map with nothing in hand and a garrison's
         // panel open: its rally point there (the owner, 2026-11-26).
-        if right_click && !in_hand && !over_ui && self.picked.is_empty()
-            && let Some(g) = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista)))
+        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
+        // Any other right click (not a drag) with nothing in hand closes as
+        // Esc does - but never asks for the game menu (the owner,
+        // 2026-11-26). (With a building in hand it puts it away; a wall
+        // drawn out is kept: as before.)
+        if right_click && !in_hand && rally.is_none() && self.picked.is_empty() {
+            self.cancel();
+        }
+        if let Some(g) = rally
         {
             match self.game.apply(Command::Rally(g, Some((wx, wy)))) {
                 Ok(()) => self.say("RALLY POINT SET"),
@@ -3134,6 +3133,48 @@ impl Session {
     pub(crate) fn mark(&self, frame: &mut Frame, (fx, fy): (i32, i32), (dx, dy): (i32, i32), c: [u8; 3], a: u32) {
         let k = self.fine();
         frame.rect_blend(fx + dx * k - k / 2, fy + dy * k - k / 2, k, k, c, a);
+    }
+
+    /// What Esc closes, one thing at a time (a right click on the map too:
+    /// the owner, 2026-11-26). A building's card and its marks, opened by
+    /// one click, close together (they took two presses till 2026-11-26).
+    /// False with nothing left to close.
+    fn cancel(&mut self) -> bool {
+        let free = self.tool == Tool::None;
+        if self.help {
+            self.help = false;
+        } else if free && (self.watched.is_some() || self.linked.is_some()) {
+            // (The card the same click pinned goes with them.)
+            if let Some(Link::Building(i)) = self.linked
+                && self.pinned == Some(i)
+            {
+                self.pinned = None;
+            }
+            (self.watched, self.linked) = (None, None);
+        } else if free && !self.picked.is_empty() {
+            self.picked.clear();
+        } else if free && self.pinned.is_some() {
+            self.pinned = None;
+        } else if free && self.war {
+            self.war = false;
+        } else if free && self.trading {
+            self.trading = false;
+        } else if free && self.orders && self.game.hall.is_some() {
+            self.orders = false;
+        } else if free && self.people && self.game.hall.is_some() {
+            self.people = false;
+        } else if free && self.menu.is_some() {
+            self.menu = None;
+        } else if self.draft.is_some() {
+            self.draft = None;
+        } else if self.detail.is_some() {
+            self.detail = None;
+        } else if !free {
+            self.tool = Tool::None;
+        } else {
+            return false;
+        }
+        true
     }
 
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
