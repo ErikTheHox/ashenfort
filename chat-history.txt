@@ -4598,3 +4598,4 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
 2026-11-26 22:17 UTC  PR #580: The woodwright: the militia's wooden arms; the weaponsmith waits for it; more bricks; fletcher
 2026-11-26 22:39 UTC  PR #581: upgrades for materials brought and built in, not gold
 2026-11-26 23:04 UTC  PR #582: dropped the trader, gold, mercenaries, hops and barley; upgrades for materials (#581)
+2026-11-26 23:43 UTC  PR #583: fewer stutters in a big town: capped nav refresh, farm calendars spread, dead costs parallel
