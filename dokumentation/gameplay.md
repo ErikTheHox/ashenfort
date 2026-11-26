@@ -643,7 +643,12 @@ nearest trees while the stores have room for wood (up to twice the plan's aim fo
 than ten days of food per head they go foraging, and failing both they mine loose stones (up
 to twice the aim for stone). **While the stores hold under 20 stone, a loose stone comes before
 all of that** (`STONE_KEEP`, since 2026-11-26, the owner: "always try to keep a storage of
-20"). Since 2026-11-20 (the owner's) there is no cap on how many fell -
+20"). And while they hold under 20 and nobody is at it, **one villager is always sent to mine
+stone**, whatever their work (since 2026-11-26, the owner: "someone should always cut stone
+until the 20 mark, at least 1"): the jobless first, then whoever is in the trade last in the
+work order, as for a company - never a builder on a site or one with a load in hand. They
+drop what they were at, mine stone after stone, carrying each in, and go back to their work
+once the stores hold 20 (`Game::cut_stone`). Since 2026-11-20 (the owner's) there is no cap on how many fell -
 sites and loads always come first - and with no tree or stones in reach of the fire or hall they
 stand at (the middle of a grown town is cleared), they walk to the town hall, or the nearest
 forester's hut, that has some in reach, and gather there. (Before: at most a quarter of the
