@@ -4394,3 +4394,4 @@ Now i have a giant stuck on a stream in my current save, check out why, giants, 
 2026-11-26 13:26 UTC  PR #530: Fishery turned by hand; a farm picked is marked whole, with its land
 2026-11-26 13:36 UTC  PR #532: Clay in batches of 5, at the same pace
 2026-11-26 13:46 UTC  PR #533: The top bar's tips (a good's table, the plaques', the wave timer's) drawn over pinned cards
+2026-11-26 13:52 UTC  PR #534: A stone mine before coal and iron; the first clay pit by spring 6
