@@ -9076,12 +9076,13 @@ fn companies_are_boxed_moved_and_drawn_out_together() {
     }
 }
 
-/// The chamber of war's list of companies: a click on a company's name finds
+/// The war panel's list of companies (the chamber of war's until 2026-11-26,
+/// the building dropped): a click on a company's name finds
 /// it - the view taken to it, the company picked out; `REHIRE` on one that
 /// has lost soldiers fills it back to its size; `DISBAND` asks, and on a
 /// second click the company is gone and its soldiers are villagers again.
 #[test]
-fn the_chamber_of_war_finds_rehires_and_disbands() {
+fn the_war_panel_finds_rehires_and_disbands() {
     use final_defense::render::Frame;
     use final_defense::ui::{Input, Session};
     let mut session = Session::new(64, 66);
