@@ -1663,7 +1663,8 @@ impl Game {
     /// percent of PLAN_REACH wide - the nearest, where areas overlap. None:
     /// the villagers mark out nothing of their own there.
     pub fn planner_at(&self, x: f32, y: f32) -> Option<u16> {
-        let plans = |b: &Building| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built);
+        // (Its "auto build" box ticked: the owner, 2026-11-26.)
+        let plans = |b: &Building| !b.auto_off && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
         let mut best: Option<(f32, u16)> = None;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| plans(b)) else { continue };
@@ -1683,7 +1684,7 @@ impl Game {
     /// alone it is always the hall's. None: no planner gives it any weight.
     /// (By the tick, not the dice: the town's luck is not touched.)
     pub fn zone_turn(&self, zone: Zone) -> Option<u16> {
-        let plans = |b: &Building| b.zone[0] > 0 && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
+        let plans = |b: &Building| b.zone[0] > 0 && !b.auto_off && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
         let weights = || self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| plans(b)).map(|b| (i as u16, b.zone[1 + zone as usize] as u32)));
         let all: u32 = weights().map(|(_, w)| w).sum();
         if all == 0 {

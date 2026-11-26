@@ -333,7 +333,13 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
     }
     let new_game = |setup: Setup| {
         println!("map: {}, {} px (seed {})", setup.layout.name(), setup.size, setup.seed);
-        loading(move || Ok(Session::start(&setup)))
+        // (A game the player plays: its town hall's "auto build" box
+        // unticked - the owner, 2026-11-26.)
+        loading(move || {
+            let mut s = Session::start(&setup);
+            s.game.hall_auto = false;
+            Ok(s)
+        })
     };
     // The new game page's picks, kept from game to game while the window is open.
     let mut picks = SETUP_FIRST;
