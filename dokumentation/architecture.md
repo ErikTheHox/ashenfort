@@ -2364,3 +2364,12 @@ and `decide` keeps them there till `up` is cleared (no flyer within FLYER_CALL *
 `settle` calls `found_tower` from `years_in >= 0.75` while towers < houses / TOWER_HOUSES:
 anchored on the four homes (any tier) with most homes within 80 px, out to 140 px (the thick of
 a town has no room within 50), the spot nearest them first, none within TOWER_APART of a tower.
+
+### The build menu's tip (2026-11-26)
+
+A building pointed at in the build menu gets a tip of `MenuTip` rows: its name, its costs by
+icon (`Cost`), what it makes as its card's recipe band (`Band`, from `npc::recipes`), then words.
+A building that brings goods in rather than making them (forager, hunter's lodge, fishery, hay
+cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
+good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
+number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26).
