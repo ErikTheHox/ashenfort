@@ -20,12 +20,18 @@ use final_defense::ui::Session;
 use final_defense::world::*;
 use std::collections::HashMap;
 
+/// Standing still this long is stuck: longer than the muster's wait and the
+/// turn to storm after it.
+const STILL: u64 = RAID_MUSTER_TICKS + RAID_STORM_WAIT + 600;
+
 fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
     std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
 }
 
 /// A valley's first raid followed for `days`: what was found of the dead
-/// standing still 1200 ticks with no building within 120 px, and how far
+/// standing still longer than a raid ever halts on purpose - mustered
+/// before the town till the horn (RAID_MUSTER_TICKS), then its turn to
+/// storm (RAID_STORM_WAIT) - with no building within 120 px, and how far
 /// from the hall each of them is at the end.
 fn follow_raid(seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
     let mut sess = Session::start(&Setup { layout: Layout::Valley, size, seed });
@@ -63,7 +69,7 @@ fn follow_raid(seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
                 continue;
             }
             let near = game.buildings.iter().flatten().any(|b| (b.pose.x - d.x).hypot(b.pose.y - d.y) < 120.0);
-            if tick - e.1 >= 1200 && !near && told.insert(d.id) {
+            if tick - e.1 >= STILL && !near && told.insert(d.id) {
                 let dir = game.dead_far.as_ref().map_or(DIR_NONE, |f| f.dir_at((d.x / CELL as f32).floor() as i32, (d.y / CELL as f32).floor() as i32));
                 let len = (sx - d.x).hypot(sy - d.y);
                 let ahead = (1..len as i32).find_map(|k| {

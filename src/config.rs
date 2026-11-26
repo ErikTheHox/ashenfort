@@ -1744,7 +1744,9 @@ pub const YARD_BULKY: [usize; 4] = {
 /// The armory keeps only arms and armour, and plenty of them: bows, sheaves
 /// of arrows, shields, leather armour, iron armour, swords, sheaves of
 /// wooden arrows. An arrow supply
-/// keeps only arrows, a few sheaves where the bowmen will want them.
+/// keeps only arrows, a few sheaves where the bowmen will want them - its
+/// ARROW_SUPPLY_STORE sheaves (600 arrows) shared by the iron-headed and
+/// the wooden (`Building::room`).
 pub const ARMORY_STORE: [u32; 11] = [200, 600, 200, 200, 200, 200, 200, 600, 100, 200, 200];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// Loose stones (the stone map, `world::Stone`, since 2026-11-26): one to a

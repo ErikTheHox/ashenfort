@@ -690,7 +690,8 @@ impl Session {
         let mut cells: Vec<Cell> = Cargo::ALL
             .iter()
             .filter(|&&c| b.room(c as usize) > 0 && (pinned || b.goods[c as usize] > 0 || b.flow[c as usize] == Flow::Pull))
-            .map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: b.room(c as usize), flow: Some(b.flow[c as usize]), off: None, of: false, per_day: None })
+            // (Arrows by the arrow, as everywhere: `Cargo::shown`.)
+            .map(|&c| Cell { cargo: c, have: c.shown(b.goods[c as usize]), room: c.shown(b.room(c as usize)), flow: Some(b.flow[c as usize]), off: None, of: false, per_day: None })
             .collect();
         // Pinned, the goods in their groups, each under its name, as Whisker
         // Wood's warehouse; pointed at, what it holds first.
@@ -711,9 +712,12 @@ impl Session {
             rows.push(Row::Heading("STORAGE".to_string()));
             // The whole store's room, as Whisker Wood's warehouse shows it.
             // (A yard or a barn: what it holds in all, every good sharing it.)
+            // (An arrow supply: its one box, the arrows of both kinds in it.)
+            let quiver = || Cargo::QUIVER.iter().map(|&c| c.shown(b.goods[c as usize])).sum::<u32>();
             let (have, room) = match b.kind().holds().filter(|_| !b.trade) {
                 Some(all) => (b.held(), all),
-                None => Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + b.goods[c as usize], r + b.room(c as usize)) } else { (h, r) }),
+                None if b.kind() == Kind::ArrowSupply => (quiver(), Cargo::Arrows.shown(crate::config::ARROW_SUPPLY_STORE)),
+                None => Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + c.shown(b.goods[c as usize]), r + c.shown(b.room(c as usize))) } else { (h, r) }),
             };
             rows.push(Row::Bar("CAPACITY".to_string(), have, room));
         }
@@ -1672,5 +1676,25 @@ mod tests {
         assert_eq!(at(5), vec!["STONE MADE YESTERDAY: 6"]);
         assert_eq!(at(0), vec!["STONE MADE 6 DAYS AGO: 1"]);
         assert_eq!(row.tip(0).unwrap(), vec!["STONE MADE THE PAST YEAR: 90"]);
+    }
+
+    /// An arrow supply is one box of 600 arrows, iron-headed and wooden
+    /// sharing it (the owner, 2026-11-26: its card said 60, the sheaves of
+    /// both kinds added up): its card counts by the arrow.
+    #[test]
+    fn an_arrow_supply_holds_six_hundred_arrows() {
+        use crate::sim::building::Pose;
+        let mut s = Session::new(512, 3);
+        s.game.autonomy = false;
+        s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let box_ = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::ArrowSupply, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        let capacity = |s: &Session| s.card(box_, true).unwrap().rows.iter().find_map(|r| match r { Row::Bar(l, have, room) if l == "CAPACITY" => Some((*have, *room)), _ => None }).unwrap();
+        assert_eq!(capacity(&s), (0, 600), "a box of 600 arrows");
+        // Twenty sheaves of iron-headed: room for ten of wooden, no more.
+        assert_eq!(s.game.put(box_, Cargo::Arrows, 20), 20);
+        assert_eq!(s.game.put(box_, Cargo::WoodArrows, 15), 10, "the two kinds share the box");
+        assert_eq!(capacity(&s), (600, 600), "full: 600 arrows");
+        let cells = s.card(box_, true).unwrap().cells;
+        assert!(cells.iter().any(|c| c.cargo == Cargo::Arrows && c.have == 400), "iron-headed by the arrow: {:?}", cells.iter().map(|c| (c.cargo, c.have, c.room)).collect::<Vec<_>>());
     }
 }
