@@ -4356,3 +4356,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-26 10:53 UTC  PR #520: stone map: stones mined whole, 20 kept, some under trees, sites cleared of stones
 2026-11-26 12:13 UTC  PR #521: bowmen carry swords and strike the dead beside them; 66% more wall stairs
 2026-11-26 12:16 UTC  PR #522: The build menu's tip by icons: costs, a clock, and what it makes as a band
+2026-11-26 12:24 UTC  PR #525: A company sent somewhere goes there first - no target taken, blades keep their places, bows shoot in passing - then its order again
