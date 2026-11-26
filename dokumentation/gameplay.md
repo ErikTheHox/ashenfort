@@ -104,7 +104,7 @@ town will be. Each kind of ground behaves differently.
 | Sand | Nothing grows | Slow | Beaches and lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
 | Ditch | Nothing grows | Slow, half pace | A thin stream that can be waded: the shallow top of a stream (since 2026-11-18). Never built on; no tree's crown hangs over it. (Marsh, dike and polder, and the drain mill that made polder of marsh, were taken out on 2026-11-23: too confusing for new players) |
-| Water | — | Impassable | Lakes and rivers: crossed only by bridge |
+| Water | — | Impassable | Lakes and rivers: crossed only by bridge. A stream - water no more than 6 px across, none of it deep - soldiers and the dead wade, at 30% of their pace (since 2026-11-26); villagers keep to its bridges and fords |
 | Mountain | - | Impassable | The crests and peaks of the ranges: nobody crosses them, nothing is built on them |
 | Sea | - | Impassable | Along the south or west edge and up its fjords; never freezes |
 
@@ -225,7 +225,12 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
   (impassable, as the mountain is). Below the mountain, or from its source, the first 150 px of
   a stream no more than four pixels wide is shallow enough to wade - everyone crosses it, the
   dead too, at half pace, as a ditch; after that it is water, crossed only by bridge. On two
-  8192 maps there are some 240 such fords. Big rivers can never be waded.
+  8192 maps there are some 240 such fords. Big rivers can never be waded. Soldiers and the dead
+  wade the whole of a stream, at 30% of their pace (since 2026-11-26, the owner: "giants, and
+  soldiers should not have issues with these small streams" - a giant stood for good on a
+  stream's far bank, its raid beyond it): water no more than 6 px across (`WADE_WIDEST`; the
+  streams run 1 to 5.6 px, rivers 7 and up), none of it deep. Villagers still cross only by
+  the fords and bridges.
 - **Lakes** lie in the hollows where water pools, filled to the brim with a sandy shore; a river
   runs out of each at its lowest point, and may run in. None lies near the start, high up in the
   mountains, or on the line an old road takes.

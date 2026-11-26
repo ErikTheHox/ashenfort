@@ -497,7 +497,8 @@ gone; `Kind::StoneWall` is the wall. The dead's climbing rules below (`climb_pac
 the nav grid's `climb`) are left as they were: they still hold for a wall's timber - its stairs,
 a tower set on it - and for the moat and a trench; a stone wall itself stops the dead (`walled`).
 Since 2026-11-23 a skeleton or an armoured one the town hall's `far` field does not reach is
-shut out (`cut_off` in `step_skeleton`): it chases only prey shut out too; with a giant on the
+shut out (`cut_off` in `step_skeleton`; since 2026-11-26 the hall's `wade_far` field, so a
+stream does not shut it out): it chases only prey shut out too; with a giant on the
 field and not far off it keeps `GIANT_GUARD / 2` ahead of the nearest one along `dead_far`;
 with none, where its step is onto stone, it steps on anyway (and on over while on stone),
 at `climb_pace`. A skeleton's blow on a wall's section or gatehouse going up is `batter` with
@@ -536,6 +537,21 @@ dead go by their own map-wide field to the hall built over those costs (`Game::d
 refreshed with `far`), climbing a wall at `WALL_CLIMB_PACE` and wading a moat at
 `MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
+
+**Streams waded (2026-11-26).** A cell shut by water alone, none of it deep, the sea or a
+mountain, where the water is narrow (`nav::narrow`: the shortest run of water through the cell's
+water pixel nearest its middle, along a row, a column or a diagonal - 1.4 px a step - no more
+than `WADE_WIDEST`) is marked `WADE_MARK` in its wear. `Nav::wade` is `cost` with such a cell at
+`COST_WADE`, kept by `reblock_cells`; the rough grid's blocks, `Nav::search` (only soldiers and
+the dead search) and a company's field (`advance`) go by it, and `dead_costs` gives the cell
+`COST_WADE` too. Villagers' fields still go by `cost`. On the pixels, `Game::wades` (shallow water
+in a stream's cell or beside one) opens water to a soldier's `step_to` and `open_line` and to
+the dead's `barred`; `off_the_way` goes by `wade_at`. In water (`in_water`, not under a bridge)
+soldiers (`pace_here`, a company's anchor) and the dead (`climb_pace`) go at `MOAT_WADE_PACE`.
+Formation places (`near_side`, `open_ground`) and `standable` still go by `cost`: nobody is set
+to stand in a stream. The hall's third map-wide field, `Game::wade_far` (over `Nav::wade`,
+refreshed with `far` and `dead_far`), is what `cut_off` asks: a skeleton across a stream from
+the town is not taken for shut out by a wall.
 
 **Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
@@ -753,7 +769,9 @@ halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn each walker gathered
 it sets off: from the longest walk for its pace to the nearest work (`speed_of`), the rest as
 much later, at most `RAID_STORM_WAIT`. In `step_skeleton`, an arrayed walker on the march in
 sight and not yet at the town takes a step of at most `RAID_LANE_PUSH` across toward its place
-(`keeps_rank`), and stands this tick if it is ahead of its rank by `RAID_RANK`, in the muster
+(`keeps_rank`) - only while its own way (`heading` at itself) is within sixty degrees of the
+front's: since 2026-11-26, when a giant whose way led round a stream, the raid beyond it, was
+pushed back as far as it walked and stood for good - and stands this tick if it is ahead of its rank by `RAID_RANK`, in the muster
 before the horn, or after it before its tick. A raid's prey (the living within sight) it goes
 for as before. Hounds and crows have no slot and run free; a save from before has no musters,
 and its dead march as they did.

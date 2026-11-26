@@ -730,9 +730,12 @@ impl Game {
         }
         // Shut out by a stone wall with no way in for the living (none
         // reaches it from the town hall): the living inside are out of its
-        // reach, so it goes on to the wall (the owner, 2026-11-23).
-        let cut_off = matches!(s.kind, DeadKind::Skeleton | DeadKind::Armoured) && self.far.as_ref().is_some_and(|f| !f.reaches(s.x, s.y));
-        if let Some((px, py)) = at.filter(|&(px, py)| !cut_off || self.far.as_ref().is_some_and(|f| !f.reaches(px, py))) {
+        // reach, so it goes on to the wall (the owner, 2026-11-23). (By the
+        // way of those who wade, `wade_far`: one only across a stream from
+        // the town, which the living do not wade but soldiers and the dead
+        // do, is not shut out.)
+        let cut_off = matches!(s.kind, DeadKind::Skeleton | DeadKind::Armoured) && self.wade_far.as_ref().is_some_and(|f| !f.reaches(s.x, s.y));
+        if let Some((px, py)) = at.filter(|&(px, py)| !cut_off || self.wade_far.as_ref().is_some_and(|f| !f.reaches(px, py))) {
             s.look = (px, py);
             let d = (px - s.x).hypot(py - s.y);
             if d <= reach {
@@ -993,7 +996,14 @@ impl Game {
     fn keeps_rank(&self, s: &mut Skeleton, arrays: &Arrays) -> bool {
         let Some(&(m, across, rank, go)) = arrays.slots.get(&s.id) else { return false };
         let front = arrays.fronts.get(m).copied().flatten();
-        if let Some(f) = front {
+        // (Only while its own way goes on with the front's, within sixty
+        // degrees: one whose way led off round water, the rest beyond it,
+        // was pushed back as far as it walked and stood for good - a giant
+        // on a stream's far bank, the owner's town, 2026-11-26.)
+        if let Some(f) = front.filter(|f| {
+            let own = self.heading((s.x, s.y));
+            own.0 * f.h.0 + own.1 * f.h.1 > 0.5
+        }) {
             let (px, py) = (-f.h.1, f.h.0);
             let push = (across - ((s.x - f.c.0) * px + (s.y - f.c.1) * py)).clamp(-RAID_LANE_PUSH, RAID_LANE_PUSH);
             let (nx, ny) = (s.x + px * push, s.y + py * push);
@@ -1399,7 +1409,7 @@ impl Game {
     }
 
     /// How fast the dead get on here: a crawl climbing a wall, slow wading a
-    /// moat, else at their walking pace (1).
+    /// moat or a stream, else at their walking pace (1).
     fn climb_pace(&self, x: f32, y: f32) -> f32 {
         if !self.world.inside(x as i32, y as i32) {
             return 1.0;
@@ -1407,6 +1417,7 @@ impl Game {
         match self.world.cover[self.world.idx(x as usize, y as usize)] {
             M_MOAT => MOAT_WADE_PACE,
             c if is_wall(c) && c != M_GATE => WALL_CLIMB_PACE,
+            _ if self.in_water(x, y) => MOAT_WADE_PACE,
             _ => 1.0,
         }
     }
@@ -1453,7 +1464,8 @@ impl Game {
     /// A gatehouse still stops them, and a wall those that do not climb.)
     fn off_the_way(&self, kind: DeadKind, x: f32, y: f32) -> bool {
         let c = CELL as f32;
-        if !self.world.inside(x as i32, y as i32) || self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0 {
+        // (A stream's cell is open: the dead wade it.)
+        if !self.world.inside(x as i32, y as i32) || self.nav.wade_at((x / c).floor() as i32, (y / c).floor() as i32) == 0 {
             return true;
         }
         let m = self.world.cover[self.world.idx(x as usize, y as usize)];
@@ -1523,7 +1535,7 @@ impl Game {
             let cell = |x: f32, y: f32| (((x / c).floor() as i32).clamp(0, n - 1), ((y / c).floor() as i32).clamp(0, n - 1));
             // (From the nearest open cell: it may stand at a wall's foot.)
             let (hx, hy) = cell(s.x, s.y);
-            let here = (0..=2i32).flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy)))).map(|(dx, dy)| (hx + dx, hy + dy)).find(|&(x, y)| self.nav.cost_at(x, y) > 0);
+            let here = (0..=2i32).flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy)))).map(|(dx, dy)| (hx + dx, hy + dy)).find(|&(x, y)| self.nav.wade_at(x, y) > 0);
             let mut cells = Vec::new();
             let found = here.is_some_and(|h| self.nav.search(h, cell(door.0 as f32, door.1 as f32), DEAD_SEARCH_CELLS, &mut cells) == super::nav::Search::Found);
             // (The way's points last first, to take them off its end.)
@@ -1581,12 +1593,12 @@ impl Game {
     }
 
     /// Off the way, going straight: a building (or, for a giant, a wall), or
-    /// water (but for a bridge) or a mountain, none of which the dead wade
-    /// or climb.
+    /// water (but for a bridge, and a stream, which they wade) or a
+    /// mountain.
     fn barred(&self, kind: DeadKind, x: f32, y: f32) -> bool {
         self.blocked(kind, x, y) || {
             let i = self.world.idx(x as usize, y as usize);
-            !passable(self.world.ground[i]) && !is_bridge(self.world.cover[i])
+            !passable(self.world.ground[i]) && !is_bridge(self.world.cover[i]) && !self.wades(x, y)
         }
     }
 

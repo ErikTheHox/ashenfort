@@ -269,7 +269,9 @@ other castle-building games; the rules are our own.
     ground the villagers' ways cross: not houses, their gardens, fences, walls or water - bridges
     and gatehouses are open; one standing where a building has been put up steps off it. (Until
     2026-11-18 soldiers could be stuck for good against a house or in its kitchen garden, and
-    could wade water.) A company marches by a way that reaches as far as it has to go (up to
+    could wade water.) A stream (water no more than 6 px across) they wade, at 30% of their
+    pace, and a company marches through it rather than round by a bridge (since 2026-11-26);
+    no place in a formation is taken up in it. A company marches by a way that reaches as far as it has to go (up to
     2,400 px; beyond that it goes straight on till it is in reach). A company goes at the pace of
     its slowest - and keeps together (since 2026-11-26, the owner's): while any soldier in sight
     is more than 16 px from their place it eases to 90% of that pace, and that soldier goes 20%
