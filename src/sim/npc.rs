@@ -2706,7 +2706,9 @@ impl Game {
         if best == NONE && loads {
             // (A house's site counts as any other: a far one waited a whole
             // day for its wood while nearer loads went first, 2026-11-20.)
-            let into_work = |h: &Haul| h.urgent && h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| !b.kind().is_store() && (!b.kind().is_home() || !b.built) && b.kind() != Kind::Market);
+            // (A store's site too: a barn going up waited all day for its
+            // wood while its builders went to other sites - 2026-11-26.)
+            let into_work = |h: &Haul| h.urgent && h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| (!b.kind().is_store() || !b.built) && (!b.kind().is_home() || !b.built) && b.kind() != Kind::Market);
             let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b), worth(h)));
             if let Some((k, from, d, _)) = self.hauls.iter().enumerate().filter(|(_, h)| into_work(h)).filter_map(from).max_by(|a, b| a.3.total_cmp(&b.3)) {
                 (best, best_d, haul, why) = (from, d, Some(k), super::explain::Errand::UrgentInto);
