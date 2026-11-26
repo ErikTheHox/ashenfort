@@ -4537,3 +4537,4 @@ Set default town plan to "growth"
 2026-11-26 17:38 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
 2026-11-26 17:44 UTC  PR #567: Newcomers come whatever the stores hold; a long-waiting site is pulled forward
 2026-11-26 17:56 UTC  PR #568: The war stable and its riders (raiders, cavalry, horse archers, horse pens) dropped - phase 2
+  PR #569: Militia: a militia hall, wooden spears and shields from the weaponsmith
