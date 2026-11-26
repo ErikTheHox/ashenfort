@@ -4556,3 +4556,4 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
 2026-11-26 19:08 UTC  PR #574: The garrison's panel shows each troop as a smith's recipe - kit > troop, a HIRE each
 2026-11-26 19:28 UTC  PR #575: A raid does not wait for its stuck; a walker's own way by its cell
 2026-11-26 20:41 UTC  PR #576: icons everywhere: research and plan (docs)
+2026-11-26 21:19 UTC  PR #577: auto build box: a new game's town hall builds nothing of itself till ticked
