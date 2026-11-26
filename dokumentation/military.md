@@ -252,7 +252,10 @@ other castle-building games; the rules are our own.
     2026-11-18 soldiers could be stuck for good against a house or in its kitchen garden, and
     could wade water.) A company marches by a way that reaches as far as it has to go (up to
     2,400 px; beyond that it goes straight on till it is in reach). A company goes at the pace of
-    its slowest. Disbanded, a
+    its slowest - and keeps together (since 2026-11-26, the owner's): while any soldier in sight
+    is more than 16 px from their place it eases to 90% of that pace, and that soldier goes 20%
+    faster than they otherwise would until they are back in it (`march_pace`, `Soldier::hurry`).
+    Disbanded, a
     rider's horse goes back into the stable; a rider who falls loses the horse too.
   - **Drill:** by day, while no dead are near and their company is at home, soldiers drill in
     their garrison's yard; riders six to a row, further apart.

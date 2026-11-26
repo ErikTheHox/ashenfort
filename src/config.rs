@@ -1100,6 +1100,13 @@ pub const THREAT_RADIUS: f32 = 900.0;
 pub const COMPANY_RANK: usize = 10;
 pub const MUSTER_TICKS: u64 = 600;
 pub const COMPANY_PACE: f32 = 0.8;
+/// A company keeps together (the owner, 2026-11-26): while any of its
+/// soldiers is more than STRAGGLE px from their place, it marches at
+/// STRAGGLE_PACE of its pace, and they go CATCH_UP times their own speed
+/// until they are back in it.
+pub const STRAGGLE: f32 = 16.0;
+pub const STRAGGLE_PACE: f32 = 0.9;
+pub const CATCH_UP: f32 = 1.2;
 /// A war stable trains one troop at a time - raiders, cavalry or horse
 /// archers - up to GARRISON_SIZE of them, as any garrison (owner,
 /// 2026-11-21; raiders were held to 10 before). Each rider needs a horse,

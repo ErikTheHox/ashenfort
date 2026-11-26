@@ -287,6 +287,10 @@ pub struct Soldier {
     pub sword: bool,
     /// Up on a wall (`sim::walkway`): where on it.
     pub up: Option<Up>,
+    /// This tick, back to their place in the line from more than STRAGGLE
+    /// off it: CATCH_UP faster (`Soldier::pace`; set by `to_place`).
+    #[serde(skip)]
+    pub hurry: bool,
     /// What they are doing for their company's camp (`sim::camp`), ticks
     /// left at it, and the firewood they carry.
     pub work: Option<Work>,
@@ -332,6 +336,7 @@ impl Soldier {
             horse_fed: true,
             sword: false,
             up: None,
+            hurry: false,
             work: None,
             timer: 0,
             wood: 0,
@@ -361,6 +366,12 @@ impl Soldier {
     /// How far they go in a tick: a rider on a fed horse faster.
     pub fn speed(&self) -> f32 {
         if self.arm.mounted() && self.horse_fed { SOLDIER_SPEED * RIDE_PACE } else { SOLDIER_SPEED }
+    }
+
+    /// How far they step this tick: their speed, CATCH_UP of it while
+    /// hurrying back to their place (the owner, 2026-11-26).
+    pub fn pace(&self) -> f32 {
+        if self.hurry { self.speed() * CATCH_UP } else { self.speed() }
     }
 
     /// Is the soldier out where they can be seen?
@@ -1226,6 +1237,7 @@ impl Game {
                     }
                 }
             }
+            s.hurry = false;
             match s.duty {
                 Duty::ToGarrison => {
                     if walk(s, s.speed()) {
@@ -1933,9 +1945,8 @@ impl Game {
             }
             // Holding, or none in reach: the dead come to them, or not at all.
             let target = target.or_else(|| self.quarry(BOW_RANGE, anchor, shoots));
+            let pace = self.march_pace(k, &index);
             let members: Vec<&Soldier> = self.companies[k].members.iter().map(|id| &self.soldiers[index[id]]).collect();
-            // A company goes at the pace of its slowest.
-            let pace = members.iter().map(|s| s.speed()).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * COMPANY_PACE;
             let front = members.iter().any(|s| s.arm.front());
             // Mounted bowmen alone keep their distance; raiders among them
             // charge only when cornered.
@@ -2193,6 +2204,21 @@ impl Game {
     /// burns and is built, and the company to the foot of its stair, there
     /// to face out while its soldiers go up. (No way up left, and they hold
     /// where they stand.)
+    /// The pace company `k` marches at: its slowest's, COMPANY_PACE of it -
+    /// and STRAGGLE_PACE of that while any of its soldiers in sight is more
+    /// than STRAGGLE from their place, so they keep together (the owner,
+    /// 2026-11-26; the stragglers meanwhile hurry, `to_place`).
+    fn march_pace(&self, k: usize, index: &std::collections::HashMap<u32, usize>) -> f32 {
+        let c = &self.companies[k];
+        let pace = c.members.iter().map(|id| self.soldiers[index[id]].speed()).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * COMPANY_PACE;
+        let behind = c.members.iter().enumerate().any(|(place, id)| {
+            let s = &self.soldiers[index[id]];
+            let at = self.place_in(k, place);
+            s.visible() && (s.x - at.0).hypot(s.y - at.1) > STRAGGLE
+        });
+        if behind { pace * STRAGGLE_PACE } else { pace }
+    }
+
     fn keep_to_wall(&mut self, k: usize, index: &std::collections::HashMap<u32, usize>) {
         let Some(w) = self.companies[k].wall.and_then(|w| self.keep_post(w)) else {
             let c = &mut self.companies[k];
@@ -2201,7 +2227,7 @@ impl Game {
         };
         let Some(foot) = self.stair_foot(w.line, w.stair) else { return };
         let facing = self.lines[w.line as usize].as_ref().map_or((0.0, 1.0), |l| l.facing(w.s));
-        let pace = self.companies[k].members.iter().map(|id| self.soldiers[index[id]].speed()).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * COMPANY_PACE;
+        let pace = self.march_pace(k, index);
         let c = &mut self.companies[k];
         (c.wall, c.post, c.mustering, c.charging) = (Some(w), foot, None, false);
         let (dx, dy) = (foot.0 - c.anchor.0, foot.1 - c.anchor.1);
@@ -2261,6 +2287,8 @@ impl Game {
                     return;
                 }
                 let at = self.place_in(k, place);
+                // (Fallen behind: they hurry to catch up.)
+                s.hurry = (s.x - at.0).hypot(s.y - at.1) > STRAGGLE;
                 self.go_to(s, at);
             }
         }
@@ -2475,13 +2503,13 @@ impl Game {
             if (end.0 - at.0).hypot(end.1 - at.1) > SOLDIER_REPLAN && (self.clock.tick + s.id as u64).is_multiple_of(20) {
                 self.find_way(s, at);
             }
-            walk(s, s.speed());
+            walk(s, s.pace());
             return;
         }
         (s.next, s.path) = (0, Vec::new());
         self.step_to(s, at);
         // (Sliding along what is in the way gets them no nearer.)
-        let stuck = d - (at.0 - s.x).hypot(at.1 - s.y) < s.speed() * 0.3;
+        let stuck = d - (at.0 - s.x).hypot(at.1 - s.y) < s.pace() * 0.3;
         if d > 1.5 && stuck && (self.clock.tick + s.id as u64).is_multiple_of(5) {
             self.find_way(s, at);
         }
@@ -2641,7 +2669,7 @@ impl Game {
         if d < 0.3 {
             return;
         }
-        let step = s.speed().min(d);
+        let step = s.pace().min(d);
         let (mx, my) = (dx / d * step, dy / d * step);
         // Only onto ground they can stand on: a wall is shut to soldiers on
         // foot too - they go out and in by the gatehouses - and so are
