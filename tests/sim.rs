@@ -7263,8 +7263,8 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
 
 /// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
 /// garrison to arm, the first arrowsmith is marked before summer's 5th day,
-/// and by its 7th a weaponsmith - its coal mine, iron mine and smelter
-/// marked first, so that it is unlocked by then.
+/// and by its 7th a weaponsmith - its stone mine, coal mine, iron mine and
+/// smelter marked first, so that it is unlocked by then.
 #[test]
 fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     let mut world = World::blank(1024);
@@ -7275,7 +7275,7 @@ fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     }
     let mut game = Game::with_world(world, 73);
     game.trader_day = u32::MAX;
-    game.world.nodes = vec![(300.0, 200.0, G_COAL), (300.0, 820.0, G_IRON)];
+    game.world.nodes = vec![(700.0, 200.0, G_ROCK), (300.0, 200.0, G_COAL), (300.0, 820.0, G_IRON)];
     game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Woodcutter, 380.0, 380.0, 0.0, 1.0)).unwrap();
     for x in [450.0, 480.0, 545.0, 575.0] {
@@ -7297,7 +7297,7 @@ fn an_arrowsmith_and_a_weaponsmith_by_summer() {
             arrows = Some(game.clock.day());
         }
     }
-    let kinds: Vec<(&str, usize)> = [Kind::CoalMine, Kind::CharcoalBurner, Kind::IronMine, Kind::Smelter, Kind::TileKiln, Kind::Arrowsmith, Kind::Weaponsmith].iter().map(|&k| (k.name(), of(&game, k))).collect();
+    let kinds: Vec<(&str, usize)> = [Kind::Mine, Kind::CoalMine, Kind::CharcoalBurner, Kind::IronMine, Kind::Smelter, Kind::TileKiln, Kind::Arrowsmith, Kind::Weaponsmith].iter().map(|&k| (k.name(), of(&game, k))).collect();
     assert!(arrows.is_some_and(|d| d < SEASON_DAYS + 4), "an arrowsmith before summer's 5th day: on day {arrows:?}");
     assert!(of(&game, Kind::Weaponsmith) > 0, "a weaponsmith by summer's 7th day: {kinds:?}");
     assert!(of(&game, Kind::IronMine) > 0 && of(&game, Kind::Smelter) > 0, "its iron mine and smelter: {kinds:?}");

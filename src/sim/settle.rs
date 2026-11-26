@@ -164,16 +164,19 @@ impl Game {
         // Arms by summer, ahead of the other sites too (the owner,
         // 2026-11-26): the first arrowsmith from ARROWSMITH_DAY, the first
         // weaponsmith from WEAPONSMITH_DAY - and from the first day of summer
-        // what that one needs to be unlocked by then: coal (a coal mine, or
-        // from CHARCOAL_DAY a charcoal burner where none could be marked),
-        // an iron mine, and a smelter by it once it stands (the brick kilns:
-        // above). The player's own counted; the stone waited for on site.
+        // what that one needs to be unlocked by then: a stone mine (the coal
+        // and iron mines' lock), coal (a coal mine, or from CHARCOAL_DAY a
+        // charcoal burner where none could be marked), an iron mine, and a
+        // smelter by it once it stands (the brick kilns: above). The
+        // player's own counted; the stone waited for on site.
         if day >= ARROWSMITH_DAY && of(Kind::Arrowsmith) == 0 && afford(Kind::Arrowsmith) && self.seek(Kind::Arrowsmith, |g| g.found_smith(Kind::Arrowsmith, centre)) {
             return;
         }
         if summer && of(Kind::Weaponsmith) == 0 {
             let iron_built = self.buildings.iter().flatten().any(|b| b.built && b.kind() == Kind::IronMine);
-            let founded = if of(Kind::CoalMine) + of(Kind::CharcoalBurner) == 0 {
+            let founded = if of(Kind::Mine) == 0 {
+                afford(Kind::Mine) && self.seek(Kind::Mine, |g| g.found_mine(Kind::Mine, centre))
+            } else if of(Kind::CoalMine) + of(Kind::CharcoalBurner) == 0 {
                 (afford(Kind::CoalMine) && self.seek(Kind::CoalMine, |g| g.found_mine(Kind::CoalMine, centre)))
                     || (day >= CHARCOAL_DAY && afford(Kind::CharcoalBurner) && self.seek(Kind::CharcoalBurner, |g| g.found_lodge(Kind::CharcoalBurner, centre, town)))
             } else if of(Kind::IronMine) == 0 {

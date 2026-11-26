@@ -756,9 +756,10 @@ pub const BRICK_KILNS: usize = 2;
 /// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first weaponsmith
 /// from WEAPONSMITH_DAY (summer's 6th) - each the day before the one named,
 /// so it stands marked out by then - and from the first day of summer what
-/// the weaponsmith needs: a coal mine (a charcoal burner from CHARCOAL_DAY
-/// if none could be marked), an iron mine, a smelter once the iron mine
-/// stands. The player's own counted.
+/// the weaponsmith needs: a stone mine (the coal and iron mines' lock), a
+/// coal mine (a charcoal burner from CHARCOAL_DAY if none could be marked),
+/// an iron mine, a smelter once the iron mine stands. The player's own
+/// counted.
 pub const ARROWSMITH_DAY: u32 = SEASON_DAYS + 3;
 pub const WEAPONSMITH_DAY: u32 = SEASON_DAYS + 5;
 pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
