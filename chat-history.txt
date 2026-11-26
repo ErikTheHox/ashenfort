@@ -3946,6 +3946,7 @@ Remove the range indicator for haulers
 Selecting a war stable and then right clicking somewhere will set rally point, same for other garrisons
 pull and build the latest
 Make the sound settings linear than logaritmic.
+When building wall, in the modal explain that the squares are dragable
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
