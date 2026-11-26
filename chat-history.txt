@@ -4402,3 +4402,4 @@ Set default town plan to "growth"
 2026-11-26 13:46 UTC  PR #533: The top bar's tips (a good's table, the plaques', the wave timer's) drawn over pinned cards
 2026-11-26 13:52 UTC  PR #534: A stone mine before coal and iron; the first clay pit by spring 6
 2026-11-26 13:54 UTC  PR #536: A new game starts on the Growth plan; a planned industry stops once its good fills the stores
+2026-11-26 14:11 UTC  PR #538: Faster houses; right click sets a garrison's rally point; no hauler ring
