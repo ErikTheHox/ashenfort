@@ -962,6 +962,8 @@ pub struct Session {
     /// The top bar's skull pointed at; and how many times it has been
     /// clicked, to go to each group of the dead in turn.
     top_dead: std::cell::Cell<bool>,
+    /// The necromancers' count pointed at: a click goes to each in turn.
+    top_necro: std::cell::Cell<bool>,
     dead_turn: usize,
     /// Where the top bar's arrows were last drawn (their left edge): for
     /// the headless shots to point at them.
@@ -1185,6 +1187,7 @@ impl Session {
             top_gold: Default::default(),
             top_workers: Default::default(),
             top_dead: Default::default(),
+            top_necro: Default::default(),
             dead_turn: 0,
             top_arrows_x: Default::default(),
             trading: false,
@@ -1239,7 +1242,6 @@ impl Session {
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
             (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
-            (format!("THE DEAD: {}", g.difficulty.name().to_uppercase()), true),
         ]);
         lines
     }
@@ -1797,6 +1799,13 @@ impl Session {
             } else if self.top_workers.get() {
                 // (The work order: the owner, 2026-11-21.)
                 self.orders = !self.orders;
+            } else if self.top_necro.get() {
+                // A necromancer: the next, by turns.
+                let necros: Vec<(f32, f32)> = self.game.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer).map(|s| (s.x, s.y)).collect();
+                if !necros.is_empty() {
+                    (self.cam.x, self.cam.y) = necros[self.dead_turn % necros.len()];
+                    self.dead_turn += 1;
+                }
             } else if self.top_dead.get() {
                 // The dead: the next group, the biggest first.
                 let groups = self.game.dead_groups();
@@ -4366,6 +4375,19 @@ impl Session {
             let line = if groups == 1 { "CLICK TO GO TO THEM".to_string() } else { format!("IN {groups} GROUPS - CLICK TO GO TO EACH IN TURN, THE BIGGEST FIRST") };
             people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead()), line])));
         }
+        // The necromancers, while one is on the map (the owner, 2026-11-25:
+        // "some icon to indicate a summoner exists, and the amount").
+        let necros: Vec<(f32, f32)> = g.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer).map(|s| (s.x, s.y)).collect();
+        if !necros.is_empty() {
+            let hall = g.hall.and_then(|h| g.buildings[h as usize].as_ref()).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
+            let nearest = necros.iter().map(|p| (p.0 - hall.0).hypot(p.1 - hall.1)).fold(f32::MAX, f32::min);
+            let lines = vec![
+                format!("NECROMANCERS ON THE MAP {}", necros.len()),
+                "EACH RAISES THE FALLEN AS SKELETONS, AT THE MAP'S EDGE".to_string(),
+                format!("THE NEAREST {nearest:.0} PX FROM THE TOWN HALL - CLICK TO GO TO EACH IN TURN"),
+            ];
+            people.push((TopPic::Pic(art::Pic::Necromancer), necros.len().to_string(), LOSS, Tip::Lines(lines)));
+        }
         // The stores: the gold; all the food as one figure; the arms and the
         // other goods, each group as its icon and total - pointing at one lists
         // all its goods; then the basics (TOP_BASICS), always. (The groups
@@ -4437,6 +4459,7 @@ impl Session {
         let mut gold_hover = false;
         let mut workers_hover = false;
         let mut dead_hover = false;
+        let mut necro_hover = false;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
@@ -4478,6 +4501,7 @@ impl Session {
                     gold_hover = matches!(*pic, TopPic::Pic(art::Pic::Gold));
                     workers_hover = matches!(*pic, TopPic::Pic(art::Pic::NoWork));
                     dead_hover = matches!(*pic, TopPic::Pic(art::Pic::Skull));
+                    necro_hover = matches!(*pic, TopPic::Pic(art::Pic::Necromancer));
                 }
                 ix += item_w(label);
             }
@@ -4487,6 +4511,7 @@ impl Session {
         self.top_gold.set(gold_hover);
         self.top_workers.set(workers_hover);
         self.top_dead.set(dead_hover);
+        self.top_necro.set(necro_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,
@@ -5104,6 +5129,39 @@ mod tests {
             seen.push((s.cam.x.round(), s.cam.y.round()));
         }
         assert_eq!(seen, vec![(805.0, 201.0), (200.0, 805.0), (850.0, 850.0), (805.0, 201.0)], "the five, the three, the one, the five again");
+    }
+
+    /// The necromancers on the map have their own figure in the top bar,
+    /// their count (the owner, 2026-11-25), none while there are none; a
+    /// click goes to each in turn.
+    #[test]
+    fn the_necromancers_are_counted_in_the_top_bar() {
+        use crate::sim::building::Pose;
+        use crate::sim::dead::{DeadKind, Skeleton};
+        let mut game = Game::with_world(crate::world::World::blank(1024), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.skeletons.push(Skeleton::new(0, 300.0, 300.0, DeadKind::Skeleton));
+        let mut s = Session::with_game(game, Camera { x: 512.0, y: 512.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let at = |mx: i32, press: bool| Input { mx, my: 8, left_pressed: press, left_down: press, ..Default::default() };
+        let find = |s: &mut Session, world: &mut Frame, ui: &mut Frame| (0..w as i32).find(|&mx| {
+            s.frame(&at(mx, false), 0.0, world, ui);
+            s.top_necro.get()
+        });
+        assert!(find(&mut s, &mut world, &mut ui).is_none(), "no necromancer, no figure");
+        for (k, (x, y)) in [(800.0, 200.0), (200.0, 800.0)].into_iter().enumerate() {
+            s.game.skeletons.push(Skeleton::new(10 + k as u32, x, y, DeadKind::Necromancer));
+        }
+        let mx = find(&mut s, &mut world, &mut ui).expect("the necromancers' figure in the top bar");
+        let mut seen = Vec::new();
+        for _ in 0..2 {
+            s.frame(&at(mx, true), 0.0, &mut world, &mut ui);
+            s.frame(&at(mx, false), 0.0, &mut world, &mut ui);
+            seen.push((s.cam.x.round(), s.cam.y.round()));
+        }
+        assert_eq!(seen, vec![(800.0, 200.0), (200.0, 800.0)], "a click goes to each");
     }
 
     /// Arrows are shown and typed by the arrow, kept by the sheaf (the

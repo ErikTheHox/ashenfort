@@ -133,7 +133,7 @@ impl Game {
             burnt: self.burnt,
             smashed: self.smashed,
             seed: self.world.seed as u64,
-            map: format!("{}, {}", self.world.layout.name(), self.difficulty.name()),
+            map: self.world.layout.name().to_string(),
         }
     }
 }

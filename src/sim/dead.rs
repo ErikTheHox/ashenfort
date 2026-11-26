@@ -235,7 +235,10 @@ impl Game {
             game.skeletons.push(s);
         };
         let (size, first) = (self.raid_size(self.raids_sent), self.next_skeleton);
-        let iron = self.armoured_in(self.raids_sent, size);
+        // (The kinds that come raid by raid - armoured, hounds, crows, the
+        // bloated - by the raids at the old pace, `kinds_wave`.)
+        let kw = self.kinds_wave(self.raids_sent);
+        let iron = self.armoured_in(kw, size);
         for k in 0..size {
             raise(self, k, 6.0, if k < iron { DeadKind::Armoured } else { DeadKind::Skeleton });
         }
@@ -243,13 +246,13 @@ impl Game {
         for k in 0..self.giants_in(self.raids_sent) {
             raise(self, k, 14.0, DeadKind::Giant);
         }
-        for k in 0..self.hounds_in(self.raids_sent) {
+        for k in 0..self.hounds_in(kw) {
             raise(self, k, 10.0, DeadKind::Hound);
         }
-        for k in 0..self.crows_in(self.raids_sent) {
+        for k in 0..self.crows_in(kw) {
             raise(self, k, 8.0, DeadKind::Crow);
         }
-        for k in 0..self.bloated_in(self.raids_sent) {
+        for k in 0..self.bloated_in(kw) {
             raise(self, k, 12.0, DeadKind::Bloated);
         }
         // The necromancers at the very back.
@@ -318,10 +321,40 @@ impl Game {
     /// before NECROS_FROM, then one, one more every NECROS_EVERY raids, up
     /// to NECROS_MOST.
     pub fn necros_in(&self, wave: u32) -> u32 {
-        if wave < NECROS_FROM {
-            return 0;
+        // (And by the year: from NECROS_YEAR, enough to have one more on
+        // the field each quarter.)
+        let y = self.years_in(self.raid_day(wave.saturating_sub(1)));
+        let wanted = if y >= NECROS_YEAR { 1 + ((y - NECROS_YEAR) * NECROS_A_YEAR) as u32 } else { 0 };
+        // (From Y2 on by the field alone: one with every daily raid had
+        // a dozen on the field within a fortnight.)
+        if y >= 1.0 {
+            let on_field = self.skeletons.iter().filter(|s| s.kind == DeadKind::Necromancer).count() as u32;
+            return wanted.saturating_sub(on_field);
         }
-        (1 + (wave - NECROS_FROM) / NECROS_EVERY).min(NECROS_MOST)
+        if wave < NECROS_FROM { 0 } else { (1 + (wave - NECROS_FROM) / NECROS_EVERY).min(NECROS_MOST) }
+    }
+
+    /// The raid `wave` would be at the raids' old pace - a raid every
+    /// RAID_DAYS_LATER days - for the kinds that come raid by raid (the
+    /// armoured, hounds, crows, the bloated). In Y1 the raid itself; from
+    /// Y2, where a raid comes every day, those before Y2 and one for every
+    /// RAID_DAYS_LATER days since. (By the raid, a week of daily raids in
+    /// Y2 brought the armoured and the bloated on together, and the towns
+    /// fell in its first weeks, 2026-11-25.)
+    pub fn kinds_wave(&self, wave: u32) -> u32 {
+        let year2 = self.raids_year2();
+        let day = self.raid_day(wave.saturating_sub(1));
+        if day < year2 {
+            return wave;
+        }
+        let before = (1..=wave).take_while(|&w| self.raid_day(w - 1) < year2).count() as u32;
+        before + 1 + (day - year2) / RAID_DAYS_LATER
+    }
+
+    /// Years since the start of the year the town was founded in, at `day`:
+    /// 0 to 1 in Y1, 1.5 at mid Y2 (the game's own years, `WAVE_PEOPLE`).
+    pub fn years_in(&self, day: u32) -> f32 {
+        (day as f32 - (self.founded / YEAR_DAYS * YEAR_DAYS) as f32) / YEAR_DAYS as f32
     }
 
     /// How many carrion crows raid `wave` (the first is 1) brings: none
@@ -337,29 +370,30 @@ impl Game {
     /// How many skeletons raid `wave` (the first is 1) brings: RAID_GROUP
     /// and one for each RAID_PEOPLE of the town's people, FIRST_RAID times
     /// as many; the first raids climbing by RAID_RAMP, the third twice the
-    /// first; then RAID_GROWTH times more for each raid after - without end.
-    /// By the game's difficulty: RAID_TIMES as many, growing by its
-    /// RAID_GROWTH.
+    /// first; then RAID_GROWTH times more for each raid after. From Y2 on,
+    /// by the year instead (the owner, 2026-11-25: as many as the town's
+    /// people by mid Y3, no one alive by the end of it): WAVE_PEOPLE times
+    /// the town's people, growing WAVE_PEOPLE_A_YEAR times a year from mid
+    /// Y3's - and never fewer than RAID_GROUP and one for each RAID_PEOPLE.
+    /// (Till then Y2's raids were three times the rule, and with the giants'
+    /// dice the towns fell in Y2's first weeks.)
     pub fn raid_size(&self, wave: u32) -> u32 {
-        let hard = self.difficulty as usize;
-        let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
-        let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32 * RAID_TIMES[hard] * FIRST_RAID * ramp;
-        let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
-        (base * self.raid_later(wave) * RAID_GROWTH[hard].powi(after)).round().min(1.0e6) as u32
+        let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32;
+        let y = self.years_in(self.raid_day(wave.saturating_sub(1)));
+        let size = if y >= 1.0 {
+            (self.pop as f32 * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR.powf(y - WAVE_PEOPLE_YEAR)).max(base)
+        } else {
+            let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
+            let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
+            base * FIRST_RAID * ramp * RAID_GROWTH.powi(after)
+        };
+        size.round().min(1.0e6) as u32
     }
 
     /// The day the raids' second year begins: the year after the one the
     /// first raid comes in.
     fn raids_year2(&self) -> u32 {
         (self.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS
-    }
-
-    /// How many times as big raid `wave` (the first is 1) is for the year
-    /// it comes in: 1 in the raids' first year; from the second, RAID_LATER,
-    /// coming on over its first RAID_LATER_RAMP days.
-    fn raid_later(&self, wave: u32) -> f32 {
-        let into = (self.raid_day(wave.saturating_sub(1)) + 1).saturating_sub(self.raids_year2());
-        1.0 + (RAID_LATER - 1.0) * (into as f32 / RAID_LATER_RAMP as f32).min(1.0)
     }
 
     /// How many hounds raid `wave` (the first is 1) brings: none before
@@ -385,7 +419,27 @@ impl Game {
         let chance = (GIANT_CHANCE + on as f32 * GIANT_CHANCE_GROW).min(GIANT_CHANCE_MOST);
         let rolls = GIANT_ROLLS + on / GIANT_ROLL_EVERY;
         let giants = (0..rolls).filter(|&k| hash01(self.world.seed ^ 0x6142, wave, k) < chance).count() as u32;
-        if wave >= GIANT_ALWAYS { giants.max(1) } else { giants }
+        let giants = if wave >= GIANT_ALWAYS { giants.max(1) } else { giants };
+        // From Y2 on, instead, enough to have the year's giants on the field
+        // (`giants_wanted`) with those still on it.
+        let day = self.raid_day(wave - 1);
+        if self.years_in(day) < 1.0 {
+            return giants;
+        }
+        let on_field = self.skeletons.iter().filter(|s| s.kind == DeadKind::Giant).count() as u32;
+        self.giants_wanted(day).saturating_sub(on_field)
+    }
+
+    /// How many giants the field holds at `day`, from Y2 on (the owner,
+    /// 2026-11-25: "by mid year 2 there should be like 4 ... by mid year 3
+    /// ... 30-50"): GIANTS_MID_Y2 at mid Y2, GIANTS_A_YEAR times as many a
+    /// year on. Each raid brings what is short of it - a raid comes every
+    /// day in Y2, and giants are slow to fall: brought that many with
+    /// every raid, twenty stood on the field by mid Y2 and the towns fell
+    /// a year early.
+    pub fn giants_wanted(&self, day: u32) -> u32 {
+        let y = self.years_in(day);
+        if y < 1.0 { 0 } else { (GIANTS_MID_Y2 * GIANTS_A_YEAR.powf(y - GIANTS_YEAR)).round() as u32 }
     }
 
     /// War: the dead are about, or the next raid comes within

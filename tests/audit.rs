@@ -13,7 +13,7 @@ use final_defense::config::*;
 use final_defense::sim::building::{Kind, Pose, NONE};
 use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::war::Duty;
-use final_defense::sim::{Difficulty, Setup};
+use final_defense::sim::Setup;
 use final_defense::save;
 use final_defense::ui::Session;
 use final_defense::world::*;
@@ -45,7 +45,7 @@ fn audit() {
         "passes" => Layout::Passes,
         _ => Layout::Open,
     };
-    let mut sess = Session::start(&Setup { layout, size, difficulty: Difficulty::Easy, seed });
+    let mut sess = Session::start(&Setup { layout, size, seed });
     let load_day: u32 = env("LOAD_DAY", 0);
     let mut loaded = false;
     let game = &mut sess.game;
@@ -65,6 +65,7 @@ fn audit() {
     let mut starved = 0;
     let mut mapped = false;
     let mut risen: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    let mut raids_seen = 0;
     let mut rose: HashMap<u32, (u64, f32, f32, bool)> = HashMap::new();
     let mut world = [[0i64; 4]; GOODS];
     let mut used_before = [0i64; GOODS];
@@ -151,6 +152,12 @@ fn audit() {
             world = now;
             carried.clear();
             carried.extend(game.npcs.iter().filter(|p| p.carry > 0 && !p.guest && !p.home_load).map(|p| (p.id, (p.cargo, p.carry, p.state))));
+        }
+        // --- each raid as it rises: its size, giants and necromancers ------
+        if game.raids_sent != raids_seen {
+            raids_seen = game.raids_sent;
+            let count = |k: final_defense::sim::dead::DeadKind| game.skeletons.iter().filter(|d| d.kind == k).count();
+            eprintln!("RAID {} day {} (year {:.2}): {} people, {} of the dead on the map - giants {} necromancers {}", raids_seen, today, game.years_in(today), game.npcs.len() + game.soldiers.len(), game.skeletons.len(), count(final_defense::sim::dead::DeadKind::Giant), count(final_defense::sim::dead::DeadKind::Necromancer));
         }
         // --- every tick: where each of the dead first stands ---------------
         // (The owner, 2026-11-25: every enemy rises on the map's border.)

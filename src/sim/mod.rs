@@ -364,8 +364,6 @@ pub struct Game {
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
     pub raids: bool,
-    /// How hard they press (`raid_size`).
-    pub difficulty: Difficulty,
     /// Villagers and soldiers the dead have killed, buildings burnt down,
     /// and buildings and wall sections giants have smashed.
     pub killed: u32,
@@ -714,47 +712,18 @@ pub struct Game {
     hub_dirty: Vec<bool>,
 }
 
-/// How hard the dead press, the new game's THE DEAD: how big a raid is and
-/// how fast the raids grow (`config::RAID_TIMES`, `RAID_GROWTH`). Easy is the
-/// game as it was before there was a choice.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Difficulty {
-    #[default]
-    Easy,
-    Normal,
-    Hard,
-}
-
-pub const DIFFICULTIES: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard];
-
-impl Difficulty {
-    pub fn name(self) -> &'static str {
-        match self {
-            Difficulty::Easy => "Easy",
-            Difficulty::Normal => "Normal",
-            Difficulty::Hard => "Hard",
-        }
-    }
-
-    /// The level `--difficulty` names: easy, normal or hard.
-    pub fn named(key: &str) -> Option<Difficulty> {
-        DIFFICULTIES.into_iter().find(|d| d.name().eq_ignore_ascii_case(key))
-    }
-}
-
 /// What a new game is made as: the new game page's choices, and the map's seed.
 #[derive(Clone, Copy, Debug)]
 pub struct Setup {
     pub layout: Layout,
     pub size: usize,
-    pub difficulty: Difficulty,
     pub seed: u64,
 }
 
 impl Setup {
     /// Open land and easy raids: the game as it was before there was a choice.
     pub fn plain(size: usize, seed: u64) -> Setup {
-        Setup { layout: Layout::Open, size, difficulty: Difficulty::Easy, seed }
+        Setup { layout: Layout::Open, size, seed }
     }
 }
 
@@ -778,7 +747,6 @@ impl Game {
         // (After `find_nodes`, which loading a save does again: `save::decode`.)
         game.world.made = game.world.chunk_hashes();
         game.raids = true;
-        game.difficulty = setup.difficulty;
         game
     }
 
@@ -831,7 +799,6 @@ impl Game {
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
-            difficulty: Difficulty::Easy,
             killed: 0,
             fallen: 0,
             burnt: 0,
