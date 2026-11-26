@@ -12533,13 +12533,12 @@ fn newcomers_on_the_road_do_not_go_hungry() {
     assert_eq!(hungriest, 0, "nobody a day without food on the road");
 }
 
-/// Newcomers waiting to come do not set out while the stores are under the
-/// bar - `lean_days` of food a head - and come once it is met again (the
-/// owner, 2026-11-24: up to four days of those waiting still came after
-/// the bar was missed, 139 people into a town of 239 with two and a half
-/// days of food each, and a raid then starved it).
+/// Newcomers waiting to come set out whatever the stores hold (the owner,
+/// 2026-11-26: "why is no immigrants joining during the winter?" - from
+/// 2026-11-24 they waited while the stores held less than `lean_days` of
+/// food a head, and 205 waited out his first winter).
 #[test]
-fn those_waiting_to_come_wait_for_the_stores() {
+fn those_waiting_to_come_come_whatever_the_stores_hold() {
     let mut game = Game::with_world(World::blank(2048), 37);
     game.autonomy = false;
     game.trader_day = u32::MAX;
@@ -12552,7 +12551,7 @@ fn those_waiting_to_come_wait_for_the_stores() {
     game.set_stock(Cargo::Food, 200);
     run(&mut game, DAY_TICKS);
     assert_eq!(game.homeless(), 0, "everyone has a house");
-    // Forty waiting, and a day of food a head: under the bar.
+    // Forty waiting, and a day of food a head: they come all the same.
     let people = |game: &Game| game.npcs.iter().filter(|n| !n.guest && n.adult(game.clock.day())).count();
     let before = people(&game);
     for _ in 0..2 * DAY_TICKS {
@@ -12560,16 +12559,7 @@ fn those_waiting_to_come_wait_for_the_stores() {
         game.set_stock(Cargo::Food, game.npcs.len() as u32);
         game.tick();
     }
-    // (A traveller may stay, a child come of age: no group, which is four at the least.)
-    assert!(people(&game) < before + GROUP_MIN as usize, "no group set out with the stores under the bar: {} grown, {before} before", people(&game));
-    let before = people(&game);
-    // The stores filled: they come.
-    for _ in 0..2 * DAY_TICKS {
-        game.settlers_due = 40.0;
-        game.set_stock(Cargo::Food, 5_000);
-        game.tick();
-    }
-    assert!(people(&game) >= before + 4, "with the stores filled they come: {} grown, {before} before", people(&game));
+    assert!(people(&game) >= before + GROUP_MIN as usize, "with a day of food a head they come: {} grown, {before} before", people(&game));
 }
 
 /// THE COUNT (the owner, 2026-11-24, a corner stone of the game): what is

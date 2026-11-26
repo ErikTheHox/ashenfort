@@ -3523,6 +3523,12 @@ Answers: troubleshooting - "People tooltip + jump (Recommended)"; markets - "Aut
 
 ALso we dont want to show -3 population for they joined the army, that is a 0 sum change in reality
 
+pull and build the latest
+
+why is no imigrants joining during the winter?
+
+Answer: "Drop the food bar".
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

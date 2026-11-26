@@ -1357,17 +1357,17 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 Snow comes to the open land first and creeps in toward roads and buildings, which it reaches
 last. In the thaw the roads clear first, and the drifts against the walls are the last to go.
 
-Newcomers grow with the town (since 2026-11-19): each morning while the food will last, 12 and a
+Newcomers grow with the town (since 2026-11-19): each morning, 12 and a
 tenth of the town's people more make up their minds to come (fewer in winter; times the town's
 draw from its contentment, half to half again, since 2026-11-19), up to four days' worth
 waiting. They come in one group a day and one more for every 50 people, the day's wave
 split between them, each by its own road; a group sets out while fewer than 8 and one for every
-20 people are without a roof, and (since 2026-11-24, the owner) only while the food will last:
-those waiting wait while the stores are under the bar, and come once it is met again. Before,
-up to four days of them still came after the bar was missed - 139 people into a town of 239
-with two and a half days of food a head, which a raid then starved. What it costs: a town thin
-on food grows slower. In three games of 40 days after the change nobody starved; one ended
-with 272 people where it had 430 to 520 before, another with 510 where it had 530. No one makes up their mind to come to a town the dead have
+20 people are without a roof - whatever the stores hold (since 2026-11-26, the owner: "why is no
+immigrants joining during the winter?"). From 2026-11-24 to then they came only while the stores
+held food for everyone to the next harvest (`lean_days` a head): in his first winter that was 19
+days a head against the 14 to 15 his stores held, and 205 waited out the winter; without the bar
+his town went from 211 to 356 in the last days of winter, its food steady and nobody starving.
+No one makes up their mind to come to a town the dead have
 overrun - more of them about than the living in it - nor to one that has fallen. The player can
 lock the population on the town screen: then only grown newcomers come, into free beds, under a
 cap (see *The population lock*).
@@ -1769,7 +1769,7 @@ where the dead come (their next raid's side) - the other side of the map: three
   (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
   screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
-  - While there is food to see everyone through to the next harvest, about 15.6 more people a
+  - Whatever the stores hold (since 2026-11-26), about 15.6 more people a
     day, plus 13% of the town's people, make up their minds to come (three in ten of that in
     winter; more to a content town, fewer to an unhappy one), up to 62 waiting or four days'
     worth, whichever is more (since 2026-11-21, the owner: 30% more than the 12 and 10% before,
