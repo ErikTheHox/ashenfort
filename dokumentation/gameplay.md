@@ -1791,7 +1791,10 @@ where the dead come (their next raid's side) - the other side of the map: three
   (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
   screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
-  - While there is food to see everyone through to the next harvest, about 15.6 more people a
+  - While there is food to see everyone through to the next harvest (the days the top bar shows
+    at least the days to the next harvest and four more, or more food made than eaten; since
+    2026-11-26, the owner, who saw 42 days of food and nobody coming: until then the stores alone,
+    nothing made counted), about 15.6 more people a
     day, plus 13% of the town's people, make up their minds to come (three in ten of that in
     winter; more to a content town, fewer to an unhappy one), up to 62 waiting or four days'
     worth, whichever is more (since 2026-11-21, the owner: 30% more than the 12 and 10% before,
