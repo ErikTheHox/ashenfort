@@ -2077,13 +2077,24 @@ impl Session {
             self.form_from = Some(self.cam.to_world(vw / m, vh / m, wmx / m as i32, wmy / m as i32));
         }
         let wheel = if on_card && card_bar.is_some() { 0 } else { input.wheel };
-        self.move_camera(input, (wmx, wmy), wheel, dt, vw, vh);
+        let in_hand = self.tool != Tool::None || self.draft.is_some();
+        let right_click = self.move_camera(input, (wmx, wmy), wheel, dt, vw, vh);
 
         // Tool under the cursor. Magnified, the world is drawn into a frame
         // half the size, so its pixels and the cursor's are halved too.
         let m = if self.magnified { 2 } else { 1 };
         let (wfw, wfh) = (vw / m, vh / m);
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
+        // A right click on the map with nothing in hand and a garrison's
+        // panel open: its rally point there (the owner, 2026-11-26).
+        if right_click && !in_hand && !over_ui && self.picked.is_empty()
+            && let Some(g) = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista)))
+        {
+            match self.game.apply(Command::Rally(g, Some((wx, wy)))) {
+                Ok(()) => self.say("RALLY POINT SET"),
+                Err(why) => self.say(why),
+            }
+        }
         // The right button let go: the companies to where it was drawn out -
         // a click, there as they stand (each kept where it is from the
         // others); a drag, their fronts along the line, facing to its left
@@ -3041,7 +3052,8 @@ impl Session {
     }
 
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
-    fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), wheel: i32, dt: f32, fw: usize, fh: usize) {
+    /// (True on a right click that did not drag.)
+    fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), wheel: i32, dt: f32, fw: usize, fh: usize) -> bool {
         // World pixels per frame pixel: half a pixel each when magnified.
         // (The keys pan as fast on screen however fine the frame.)
         let z = self.cam.zoom as f32 / if self.magnified { 2.0 } else { 1.0 };
@@ -3052,6 +3064,7 @@ impl Session {
         // Drag with the right or middle button. A right click that did not drag
         // puts the current tool away.
         let right = input.right_down && self.form_from.is_none();
+        let mut clicked = false;
         if right || input.middle_down {
             if let Some((lx, ly)) = self.drag {
                 let (dx, dy) = (mx - lx, my - ly);
@@ -3066,6 +3079,7 @@ impl Session {
             // (While laying a wall, it keeps what is drawn out - its window
             // builds or drops it - and drops only a start marked alone.)
             if self.right_was_down && !self.dragged && self.form_from.is_none() {
+                clicked = true;
                 match self.draft.take() {
                     Some(d) if !d.bends.is_empty() => self.draft = Some(d),
                     Some(_) => {}
@@ -3102,6 +3116,7 @@ impl Session {
         let size = self.game.world.size as f32;
         self.cam.x = self.cam.x.clamp(0.0, size);
         self.cam.y = self.cam.y.clamp(0.0, size);
+        clicked
     }
 
     /// A line about a building: who lives or works there, and how it fares.
@@ -3416,7 +3431,8 @@ impl Session {
             Kind::Ballista => BALLISTA_RANGE,
             Kind::Market => MARKET_REACH,
             Kind::Farm => self.game.farm_land(at.0, at.1, i).1 as f32,
-            Kind::TownHall | Kind::TownPlanner => return None,
+            // (A hauler's none: the owner, 2026-11-26.)
+            Kind::TownHall | Kind::TownPlanner | Kind::Logistics => return None,
             k if crate::sim::war::is_garrison(k) => GUARD_REACH,
             k if k.is_store() => STORE_REACH,
             _ => return None,
@@ -5375,6 +5391,16 @@ mod tests {
         assert_eq!(s.game.planner_at(1500.0, 1500.0), None, "not yet built: the villagers build nothing there");
         s.game.buildings[site as usize].as_mut().unwrap().built = true;
         assert_eq!(s.game.planner_at(1500.0, 1500.0), Some(site), "built: its ring holds");
+    }
+
+    /// A hauler has no ring; a store and a garrison still do (the owner,
+    /// 2026-11-26).
+    #[test]
+    fn a_hauler_has_no_ring() {
+        let s = Session::with_game(Game::with_world(crate::world::World::blank(512), 3), Camera { x: 256.0, y: 256.0, zoom: 2 });
+        assert_eq!(s.reach(Kind::Logistics, (256.0, 256.0), None), None);
+        assert_eq!(s.reach(Kind::Warehouse, (256.0, 256.0), None), Some(STORE_REACH));
+        assert_eq!(s.reach(Kind::Archery, (256.0, 256.0), None), Some(GUARD_REACH));
     }
 
     /// The top bar's skull clicked goes to each group of the dead in turn,

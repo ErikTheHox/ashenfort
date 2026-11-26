@@ -20,6 +20,9 @@ fn bare_game(seed: u64) -> Game {
     game.autonomy = false;
     // (No trader: its caravan, people and settlers are tests of their own.)
     game.trader_day = u32::MAX;
+    // (Even shares, as a game started till 2026-11-26: the tests' figures
+    // are worked out on them, not on the Growth plan a game starts on now.)
+    game.plan = final_defense::sim::plan::EVEN;
     game
 }
 
@@ -1206,6 +1209,71 @@ fn twenty_stone_are_kept_before_anything_else() {
     assert!(fellers > 0 && miners == 0, "thirty in store: wood first ({miners} mining, {fellers} felling)");
 }
 
+/// With every hand at work and under STONE_KEEP in store, one villager is
+/// still sent to mine loose stone, leaving their work (the owner,
+/// 2026-11-26: "someone should always cut stone until the 20 mark, at least
+/// 1") - and kept at it till the stores hold twenty; then nobody is sent.
+#[test]
+fn one_is_always_sent_for_stone_under_twenty() {
+    let mut game = bare_game(16);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    // Two foresters' huts in a wood, wood kept short: always work for all.
+    for y in [140.0, 380.0] {
+        game.place_built(pose(Kind::Woodcutter, 250.0, y, 0.0, 1.0)).unwrap();
+        for k in 0..60 {
+            game.world.plant(200.0 + (k % 10) as f32 * 10.0, y - 40.0 + (k / 10) as f32 * 9.0, 4.0);
+        }
+    }
+    // (The hall's founding settlers gone: six, and work for all of them.)
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Stone, 0);
+    game.apply(Command::Roads(0)).unwrap();
+    for k in 0..12 {
+        assert!(game.world.lay_stone(300.5 + 15.0 * (k % 4) as f32, 236.5 + 15.0 * (k / 4) as f32, 3));
+    }
+    // Everyone at work first (any idle meanwhile mine stone of their own
+    // accord); then the stores emptied of stone.
+    let day = game.clock.day();
+    let employed = |g: &Game| g.npcs.iter().filter(|n| n.adult(day) && !n.guest).all(|n| n.job != NONE);
+    // (Nobody new comes: the six alone.)
+    let tick = |g: &mut Game| {
+        (g.settlers_due, g.wood) = (0.0, 0);
+        g.tick();
+    };
+    for _ in 0..DAY_TICKS {
+        if employed(&game) {
+            break;
+        }
+        tick(&mut game);
+    }
+    assert!(employed(&game), "every hand at work: {:?}", game.npcs.iter().map(|n| n.job).collect::<Vec<_>>());
+    game.set_stock(Cargo::Stone, 0);
+    let mining = |g: &Game| g.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones)).count();
+    let mut most = 0;
+    for _ in 0..2 * DAY_TICKS {
+        tick(&mut game);
+        most = most.max(mining(&game));
+        if game.stone >= STONE_KEEP {
+            break;
+        }
+    }
+    assert!(most >= 1, "one sent for stone");
+    assert!(game.stone >= STONE_KEEP, "kept at it till the stores hold twenty: {}", game.stone);
+    assert!(game.stone_cutter.is_none() || run_and_clear(&mut game), "nobody sent once there are twenty");
+}
+
+/// A few ticks on, nobody is the stone cutter.
+fn run_and_clear(game: &mut Game) -> bool {
+    run(game, 40);
+    game.stone_cutter.is_none()
+}
+
 /// A site marked over loose stones (since 2026-11-26): they lie on it till
 /// its builders mine them, and nothing goes up before; their stone goes to
 /// the building as far as it wants it - a town house's twenty, three stones
@@ -1602,6 +1670,7 @@ fn raiders_ride_out_with_a_bow_and_get_a_sword_later() {
     use final_defense::sim::war::Arm;
     let mut game = Game::with_world(World::blank(2048), 52);
     game.autonomy = false;
+    game.plan = final_defense::sim::plan::EVEN;
     game.camping = false;
     let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
     for y in [960.0, 990.0, 1060.0, 1090.0] {
@@ -3545,6 +3614,25 @@ fn archery_and_swordsmen_wait_for_a_war_stable() {
     game.place(pose(Kind::WarStable, 256.0, 360.0, 0.0, -1.0)).unwrap();
     for kind in [Kind::Archery, Kind::Swordsmen] {
         assert!(game.locked(kind).is_none(), "{kind:?} open once a war stable is marked");
+    }
+}
+
+/// Coal and iron mines wait for a stone mine (the owner, 2026-11-26),
+/// open as soon as one is marked.
+#[test]
+fn coal_and_iron_mines_wait_for_a_stone_mine() {
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    for kind in [Kind::CoalMine, Kind::IronMine] {
+        let why = game.locked(kind);
+        assert!(why.is_some_and(|w| w.contains(Kind::Mine.name())), "{kind:?} locked with no stone mine: {why:?}");
+    }
+    assert!(game.locked(Kind::Mine).is_none(), "a stone mine is not");
+    game.world.nodes.push((380.0, 380.0, Kind::Mine.quarries().unwrap()));
+    game.place(pose(Kind::Mine, 380.0, 380.0, 0.0, -1.0)).unwrap();
+    for kind in [Kind::CoalMine, Kind::IronMine] {
+        assert!(game.locked(kind).is_none(), "{kind:?} open once a stone mine is marked");
     }
 }
 
@@ -7215,6 +7303,28 @@ fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     assert!(of(&game, Kind::IronMine) > 0 && of(&game, Kind::Smelter) > 0, "its iron mine and smelter: {kinds:?}");
 }
 
+/// The villagers' first clay pit stands by the sixth day of spring, in a
+/// town started as a new game starts (the owner, 2026-11-26).
+#[test]
+fn the_first_clay_pit_stands_by_the_sixth_day_of_spring() {
+    let mut world = World::blank(2048);
+    for y in 0..2048 {
+        for x in 1300..1400 {
+            world.ground[y * 2048 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 71);
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.autonomy = true;
+    let by = 6 * DAY_TICKS as u64;
+    let built = |g: &Game| g.buildings.iter().flatten().any(|b| b.kind() == Kind::ClayPit && b.built);
+    while game.clock.tick < by && !built(&game) {
+        game.tick();
+    }
+    assert!(built(&game), "a clay pit built by the end of spring 6 (day {}, pit {:?})", game.clock.day(), game.buildings.iter().flatten().find(|b| b.kind() == Kind::ClayPit).map(|b| (b.progress, b.kind().build_work())));
+}
+
 /// Bricks come early (the owner, 2026-11-26). In the first spring, with no
 /// iron mine, no house of tier 2 and no kiln, nobody marks a clay pit; an
 /// iron mine placed, the villagers mark a clay pit by the water - some 600
@@ -7245,7 +7355,8 @@ fn bricks_are_started_by_an_iron_mine_and_by_summer() {
     game.clock.tick = (GRACE_DAYS + 1) as u64 * DAY_TICKS as u64;
     let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
     run(&mut game, FAR_INSTALL_DELAY as u32 + DAY_TICKS / 2);
-    assert_eq!((of(&game, Kind::ClayPit), of(&game, Kind::TileKiln)), (0, 0), "no bricks wanted yet in spring");
+    // (The first clay pit comes in any case, since 2026-11-26; no kiln yet.)
+    assert_eq!(of(&game, Kind::TileKiln), 0, "no bricks wanted yet in spring");
     game.world.nodes = vec![(1024.0, 1420.0, G_IRON)];
     game.place_built(pose(Kind::IronMine, 1024.5, 1420.5, 0.0, -1.0)).unwrap();
     run(&mut game, DAY_TICKS);
@@ -7382,6 +7493,35 @@ fn walls_are_built_into_the_evening() {
     let at_wall = game.npcs.iter().filter(|n| sections.contains(&n.site)).count();
     assert!(at_wall > 0 && wall(&game) > wall_then, "late in the evening the wall still goes up: {at_wall} at it, {wall_then} -> {}", wall(&game));
     assert_eq!(game.buildings[house as usize].as_ref().unwrap().progress, house_then, "the house's work stopped at the evening");
+}
+
+/// With a garrison's card open, a right click on the map sets its rally
+/// point there; a right drag still moves the view, and with a building in
+/// hand a right click only puts it away (the owner, 2026-11-26).
+#[test]
+fn a_right_click_sets_the_open_garrisons_rally_point() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{Input, Session, Tool};
+    let mut session = Session::new(64, 64);
+    session.game = bare_game(64);
+    session.game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let g = session.game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    session.pinned = Some(g);
+    (session.cam.x, session.cam.y, session.cam.zoom) = (260.0, 310.0, 1);
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    let at = session.cam.to_frame(w, h, 275.0, 365.0);
+    let mut click = |s: &mut Session| {
+        s.frame(&Input { mx: at.0, my: at.1, right_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: at.0, my: at.1, ..Default::default() }, 0.0, &mut world, &mut ui);
+    };
+    session.tool = Tool::Build(Kind::House);
+    click(&mut session);
+    assert!(session.game.buildings[g as usize].as_ref().unwrap().rally.is_none(), "a building in hand: only put away");
+    assert!(session.tool == Tool::None, "and the building put away");
+    click(&mut session);
+    let rally = session.game.buildings[g as usize].as_ref().unwrap().rally;
+    assert!(rally.is_some_and(|(x, y)| (x - 275.0).abs() < 2.0 && (y - 365.0).abs() < 2.0), "the rally point where clicked: {rally:?}");
 }
 
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
@@ -12698,5 +12838,29 @@ fn from_the_first_winter_villagers_found_a_tower_among_the_houses() {
         game.autonomy = true;
         run(&mut game, DAY_TICKS / 2);
         assert_eq!(towers(&game) > 0, want, "a tower at {at} of the year");
+    }
+}
+
+/// Nothing flies before the summer of the second year: a raid at the end
+/// of Y2's spring brings no crows, one on its first summer day does (the
+/// owner, 2026-11-26).
+#[test]
+fn no_crows_before_the_second_summer() {
+    use final_defense::sim::dead::DeadKind;
+    for (day, want) in [(YEAR_DAYS + SEASON_DAYS - 1, false), (YEAR_DAYS + SEASON_DAYS, true)] {
+        let mut game = bare_game(35);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(10);
+        game.set_stock(Cargo::Food, 1_000);
+        game.raids = true;
+        run(&mut game, 100);
+        // (Raids enough sent for a flock by the old count.)
+        game.raids_sent = CROWS_FROM + 4;
+        game.clock.tick = day as u64 * DAY_TICKS as u64;
+        let sent = game.raids_sent;
+        run(&mut game, DAY_TICKS);
+        assert!(game.raids_sent > sent, "a raid on day {day}");
+        let crows = game.skeletons.iter().filter(|s| s.kind == DeadKind::Crow).count();
+        assert_eq!(crows > 0, want, "crows on day {day}: {crows}");
     }
 }

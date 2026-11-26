@@ -127,7 +127,7 @@ impl Game {
         // blueprints out are built first.
         // (At most half the sites the town may have open: the rest are for
         // the work the people are to do.)
-        let house_sites = (homeless / HOMELESS_PER_HOUSE_SITE).clamp(2, ((MAX_OPEN_SITES + pop / SITES_PEOPLE) / 2).max(2));
+        let house_sites = (homeless / HOMELESS_PER_HOUSE_SITE).clamp(HOUSE_SITES_LEAST, ((MAX_OPEN_SITES + pop / SITES_PEOPLE) / 2).max(HOUSE_SITES_LEAST));
         let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { house_sites } else { 1 };
         // (Nor one still locked, `Game::locked`: what it needs stands nowhere.)
         let locks_off = self.locks_off;
@@ -148,12 +148,14 @@ impl Game {
         // and brick kilns, BRICK_KILNS from summer on and one before; the
         // player's own counted. A kiln's site waits for its stone if there is
         // none yet; both kilns may be sites at once.
+        // The first clay pit, though, from the first days: standing by the
+        // sixth day of spring (the owner, 2026-11-26).
+        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
+            return;
+        }
         let shingled = self.buildings.iter().flatten().any(|b| b.built && b.kind().is_home() && b.tier >= 2);
         let summer = day >= SEASON_DAYS;
         if summer || shingled || of(Kind::IronMine) + of(Kind::TileKiln) + of(Kind::Potter) > 0 {
-            if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
-                return;
-            }
             let kilns = if summer { BRICK_KILNS } else { 1 };
             if spare >= Kind::TileKiln.wood_cost() && unlocked(Kind::TileKiln) && of(Kind::TileKiln) < kilns && self.seek(Kind::TileKiln, |g| g.found_in_town(Kind::TileKiln, centre, (48.0, 120.0))) {
                 return;
@@ -209,6 +211,15 @@ impl Game {
         if afford(Kind::MassGrave) && self.foes.len() >= MASS_GRAVE_FOUND && self.foes.len() > pits * MASS_GRAVE_MORE && self.seek(Kind::MassGrave, |g| g.found_graveyard_kind(Kind::MassGrave, centre, town)) {
             return;
         }
+        // Shelter before food for those already without a roof (the owner,
+        // 2026-11-26) - unless the stores will not last to the harvest.
+        // A town house once the village is large and there is stone for it.
+        let town_house = pop >= TOWN_HOUSE_PEOPLE && self.stone >= Kind::TownHouse.stone_cost() && afford(Kind::TownHouse);
+        let home = if town_house { Kind::TownHouse } else { Kind::House };
+        let starving = self.edible() < pop as u32 * self.lean_days() / 2;
+        if !starving && afford(home) && homeless > beds && self.seek(home, |g| g.found_house(centre, home)) {
+            return;
+        }
         // Then food. When the stores will not last to the harvest, the woods
         // feed people now, a new field only next year: a hunter's lodge where
         // there is game, or a forager's hut - whichever there are fewer of,
@@ -221,7 +232,7 @@ impl Game {
         } else {
             &[Kind::Forager, Kind::Hunter]
         };
-        if self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && wild.iter().any(|&kind| afford(kind) && self.seek(kind, |g| g.found_lodge(kind, centre, town))) {
+        if starving && hunters * 16 < pop && wild.iter().any(|&kind| afford(kind) && self.seek(kind, |g| g.found_lodge(kind, centre, town))) {
             return;
         }
         // Food from the water: a fishing dock for every so many people,
@@ -238,11 +249,10 @@ impl Game {
         {
             return;
         }
-        // Then shelter.
-        // A town house once the village is large and there is stone for it.
-        let town_house = pop >= TOWN_HOUSE_PEOPLE && self.stone >= Kind::TownHouse.stone_cost() && afford(Kind::TownHouse);
-        let home = if town_house { Kind::TownHouse } else { Kind::House };
-        if afford(home) && homeless > beds && self.seek(home, |g| g.found_house(centre, home)) {
+        // Then shelter ahead: beds for those on the road and HOUSE_BEDS_AHEAD
+        // more grown-ups, about a day's newcomers (the owner, 2026-11-26).
+        let coming = self.npcs.iter().filter(|n| n.on_the_way() && !n.guest && n.adult(day)).count();
+        if afford(home) && homeless + coming + HOUSE_BEDS_AHEAD > beds && self.seek(home, |g| g.found_house(centre, home)) {
             return;
         }
         // A hauler for every LOGISTICS_PEOPLE people: high in the order
@@ -371,7 +381,8 @@ impl Game {
         }
         // A village of some size opens a coal mine and an iron mine, where
         // there is a seam within reach; and with iron in store, a smithy.
-        for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE), (Kind::Mine, STONE_MINE_PEOPLE)] {
+        // (The stone mine first: coal and iron wait for it, `Kind::requires`.)
+        for (kind, people) in [(Kind::Mine, STONE_MINE_PEOPLE), (Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {
             // (No iron mine before a coal mine is marked: the owner, 2026-11-20.)
             let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) > 0;
             if afford(kind) && of(kind) == 0 && pop >= people && coal_first && self.seek(kind, |g| g.found_mine(kind, centre)) {

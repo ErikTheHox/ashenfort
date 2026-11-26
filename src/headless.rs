@@ -2825,12 +2825,12 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 480 - 4 - 14 - 20, my: 25, ..Default::default() }, "wave_timer");
         session.game.clock.tick = tick;
     }
-    // The town plan under the hall's pinned card, even and at war.
+    // The town plan under the hall's pinned card, as a game starts (growth) and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");
     let _ = session.game.apply(crate::sim::Command::Plan(crate::sim::plan::PRESETS[2].1));
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan_war");
-    let _ = session.game.apply(crate::sim::Command::Plan(crate::sim::plan::EVEN));
+    let _ = session.game.apply(crate::sim::Command::Plan(crate::sim::plan::GROWTH));
     session.pinned = None;
     // Where the wood is made, and the food.
     session.detail = Some(vec![Cargo::Wood]);

@@ -1937,6 +1937,11 @@ impl Game {
             self.moved_away += 1;
             return self.decide_guest(n, phase, day, hall);
         }
+        // The one sent for stone (`cut_stone`): to the nearest loose stone in
+        // reach of where they are, or of the hall - whatever their work.
+        if self.stone_cutter == Some(n.id) && phase == Phase::Day && n.carry == 0 && n.site == NONE && self.stone < STONE_KEEP && self.go_for_stone(n, hall) {
+            return;
+        }
         // Sent for a fire brigade's water cart and called off before taking it.
         if n.cart == 0 && n.mine_cart != NONE {
             n.mine_cart = NONE;
@@ -1990,6 +1995,11 @@ impl Game {
             // A load being carried on to another store is not handed in here.
             if !n.home_load && (n.drop == NONE || n.drop == n.at) {
                 self.unload(n);
+            }
+            // The one sent for stone, their stone handed in: back out for
+            // the next (`cut_stone`).
+            if self.stone_cutter == Some(n.id) && phase == Phase::Day && n.carry == 0 && n.site == NONE && self.stone < STONE_KEEP && self.go_for_stone(n, hall) {
+                return;
             }
             // A cart goes back into store once its load is delivered - a
             // logistics hauler's only at the end of the day, into its own
@@ -4554,6 +4564,70 @@ impl Game {
     /// the village: they roam from spot to spot, hunting what game there is
     /// and gathering mushrooms, berries and roots, and come in only when the
     /// pack is full or the day is over.
+    /// While the stores hold under STONE_KEEP and nobody is mining loose
+    /// stone, one villager is sent to, and kept at it till they hold
+    /// STONE_KEEP (the owner, 2026-11-26: "someone should always cut stone
+    /// until the 20 mark, at least 1"): the jobless first, then those in the
+    /// trades last in the work order (as for a company, `recruit_from`) -
+    /// whatever they were at is dropped. Only with a stone in reach of the
+    /// hall or a forester's hut.
+    pub(super) fn cut_stone(&mut self) {
+        let Some(hall) = self.hall.filter(|_| self.stone < STONE_KEEP) else {
+            self.stone_cutter = None;
+            return;
+        };
+        if self.stone_cutter.is_some_and(|id| self.npcs.iter().any(|n| n.id == id && !n.guest)) {
+            return;
+        }
+        self.stone_cutter = None;
+        let mining = self.npcs.iter().any(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE);
+        let Some(at) = self.buildings.get(hall as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
+        if mining || (self.find_stones(at, hall).is_none() && self.odd_job_hub(hall, false, true).is_none()) {
+            return;
+        }
+        let day = self.clock.day();
+        // (Not a builder at a site, nor one with a load or a cart in hand.)
+        let can = |n: &Npc| !n.guest && n.adult(day) && !n.on_the_way() && n.site == NONE && n.carry == 0 && n.cart == 0 && n.mine_cart == NONE && Some(n.job) != self.hall;
+        let spare = |n: &Npc| match self.kind_of(n.job) {
+            _ if n.temp => usize::MAX,
+            None => usize::MAX,
+            Some(_) if self.buildings[n.job as usize].as_ref().is_some_and(|b| b.first) => 0,
+            Some(kind) => self.order.iter().position(|&k| k == kind).unwrap_or(0),
+        };
+        let Some((.., i)) = (0..self.npcs.len()).filter(|&i| can(&self.npcs[i])).map(|i| (spare(&self.npcs[i]), self.npcs[i].id, i)).max() else { return };
+        let n = &mut self.npcs[i];
+        self.stone_cutter = Some(n.id);
+        // (At work or about: they think again now.)
+        if matches!(n.state, State::Work | State::Rest | State::Loiter | State::ToLoiter | State::ToWork | State::Wait) {
+            (n.state, n.timer, n.doze) = (State::Wait, 0, None);
+        }
+    }
+
+    /// The one sent for stone sets off: to the nearest loose stone in reach
+    /// of the building they are at, or else to the hall - or a forester's
+    /// hut - with one in reach, to set out from there.
+    fn go_for_stone(&mut self, n: &mut Npc, hall: u16) -> bool {
+        let pos = |g: &Game, i: u16| g.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| b.built).map(|b| (b.pose.x, b.pose.y));
+        if let Some(from) = pos(self, n.at)
+            && let Some(spot) = self.find_stones(from, n.at)
+            && self.route_spot(n, n.at, spot)
+        {
+            (n.state, n.reason) = (State::ToStones, super::explain::Reason::Stones);
+            return true;
+        }
+        let hub = match pos(self, hall).and_then(|from| self.find_stones(from, hall)) {
+            Some(_) => Some(hall),
+            None => self.odd_job_hub(hall, false, true).map(|(h, _)| h),
+        };
+        if let Some(hub) = hub.filter(|&h| h != n.at)
+            && self.route_hub(n, hub)
+        {
+            (n.state, n.reason) = (State::ToStore, super::explain::Reason::Stones);
+            return true;
+        }
+        false
+    }
+
     /// One tick of mining a loose stone (the stone map, since 2026-11-26):
     /// a while at it, STONE_UNIT_TICKS for each unit it gives (`n.timer`,
     /// set on getting there), then the whole of it taken up and carried in.

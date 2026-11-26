@@ -680,7 +680,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 371. With no garrison wanting armour and no wool, a leatherworker makes plain leather clothes while clothes are short, and no coats (`a_leatherworker_makes_leather_clothes`).
 372. A company keeps together: on the march a swordsman pulled 40 px back hurries 20% faster while the company eases to 90% - back in place within 80 ticks (86 at the plain paces) - and with all in it marches at full pace again (`a_company_waits_for_its_stragglers`).
 373. The war map's button under the gear, clicked where it is drawn, turns the war map off, and again on (`src/ui.rs`, unit test `the_war_map_button_turns_it_off_and_on`).
-374. Bricks come early: in spring with no iron mine nobody marks a clay pit; an iron mine placed, the villagers mark a clay pit at water 600 px off (beyond the old 320) and a brick kiln with no stone in store; from the first day of summer a second kiln (`bricks_are_started_by_an_iron_mine_and_by_summer`).
+374. Bricks come early: in spring with no iron mine nobody marks a brick kiln (a clay pit comes regardless since 2026-11-26); an iron mine placed, the villagers mark a clay pit at water 600 px off (beyond the old 320) and a brick kiln with no stone in store; from the first day of summer a second kiln (`bricks_are_started_by_an_iron_mine_and_by_summer`).
 375. A skeleton at a stone wall's gatehouse batters it and never sets it alight; knocked down, it is mended with the skeleton 40 px out on the road (`a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended`; before, nobody went near it).
 376. An iron arrow coming down 4 px from a hound strikes it every time; 4 px from a skeleton it misses (`arrows_strike_a_hound_a_little_farther_off`).
 377. Late in the evening - past anyone's own working day - a wall's builders still build and it rises, while a house's site stands still (`walls_are_built_into_the_evening`).
@@ -691,7 +691,12 @@ size with easy raids, each plank and both buttons are found where they are drawn
 382. A crow near a tower: villagers near by, no guards, go up it, and come down once it is gone (`villagers_near_a_tower_go_up_it_against_flyers`).
 383. With 25 houses the villagers found a tower among them in the first winter, not at mid-year (`from_the_first_winter_villagers_found_a_tower_among_the_houses`).
 384. The top bar's tips lie over a pinned card: a good pointed at shows its table pixel for pixel the same with the town hall's card pinned beneath it as with none (`src/ui.rs`, unit test `the_top_bars_tips_lie_over_a_pinned_card`; before 2026-11-26 the card covered it).
-385. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
+385. Coal and iron mines are locked, naming the stone mine, until a stone mine is marked, then open (`coal_and_iron_mines_wait_for_a_stone_mine`).
+386. A town started from its hall alone, by water 300 px off, has its first clay pit built by the sixth day of spring (`the_first_clay_pit_stands_by_the_sixth_day_of_spring`; on day 3 here; none by then before 2026-11-26).
+387. With a war stable's card open, a right click on the map puts its rally point there; with a house in hand the same click only puts the house away (`a_right_click_sets_the_open_garrisons_rally_point`).
+388. A hauler has no ring; a warehouse and a garrison still do (`a_hauler_has_no_ring`).
+389. A raid on the last day of Y2's spring brings no crows, one on its first summer day does (`no_crows_before_the_second_summer`).
+390. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

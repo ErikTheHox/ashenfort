@@ -160,8 +160,10 @@ other castle-building games; the rules are our own.
     from, their own garrison.
   - A company at home given `HOLD`, `GUARD` or `ATTACK` is called out to its garrison's rally
     point first; an attack sets out once they have met there.
-- **The rally point** of a garrison is a flag the player puts on the map from its panel: where
-  its new companies meet, and where one at home is called out to.
+- **The rally point** of a garrison is a flag the player puts on the map from its panel - or, with
+  its card open, by a right click on the map (since 2026-11-26, the owner's; a right drag still moves
+  the view, and with a building in hand a right click only puts it away): where its new companies
+  meet, and where one at home is called out to.
   - **Camp** (`sim::camp`, [camps-plan.md](camps-plan.md)): soldiers never leave their company
     on their own; out at its post, the company makes camp at night.
     - **When:** from the evening (and through the night, for a company that gets there late), at
@@ -453,7 +455,9 @@ other castle-building games; the rules are our own.
   2026-11-24; before, it went to the nearest building that would burn, burnt nothing and stood
   there - nine days on a fire brigade in one game, the eight hiding inside starving).
 - **Carrion crows** (since 2026-11-19) come with every raid from the fifth on: a flock of 6, one
-  more every second raid, up to 20. They fly straight over anything - walls, ditches, water,
+  more every second raid, up to 20 - but none before the summer of the second year (since
+  2026-11-26, the owner: nothing flies till then; the first flock is as big as the raids so far
+  make it). They fly straight over anything - walls, ditches, water,
   buildings - at 1.2 px a tick, a few pixels up (their shadows on the ground), and peck at the
   living out of doors they see within 100 px, soldiers up on the walls too: a peck every 90
   ticks kills a villager or wounds a soldier once. With no one to peck they wheel round the town

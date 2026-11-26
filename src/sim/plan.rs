@@ -27,8 +27,12 @@ pub const GROUP_NAMES: [&str; GROUPS] = ["FOOD", "WOOD", "STONE", "METAL", "WAR"
 /// Every group an even share.
 pub const EVEN: [u8; GROUPS] = [20; GROUPS];
 
+/// The GROWTH plan: more wood and stone, little war. A new game starts on
+/// it (the owner, 2026-11-26; before, `EVEN`).
+pub const GROWTH: [u8; GROUPS] = [25, 30, 25, 15, 5];
+
 /// Ready-made plans: shares for food, wood, stone, metal and war.
-pub const PRESETS: [(&str, [u8; GROUPS]); 3] = [("PEACE", [30, 25, 20, 15, 10]), ("GROWTH", [25, 30, 25, 15, 5]), ("AT WAR", [20, 15, 10, 20, 35])];
+pub const PRESETS: [(&str, [u8; GROUPS]); 3] = [("PEACE", [30, 25, 20, 15, 10]), ("GROWTH", GROWTH), ("AT WAR", [20, 15, 10, 20, 35])];
 
 /// The group a kind of workplace works for, if the plan steers it.
 pub fn group_of(kind: Kind) -> Option<Group> {
@@ -188,9 +192,23 @@ impl Game {
     }
 
     /// Is there anything for an industry of this aim to do: while the town
-    /// holds less than TARGET_KEEP times its target.
+    /// holds less than TARGET_KEEP times its target, and the stores have
+    /// room for more (`full`).
     pub fn short_of(&self, aim: Aim) -> bool {
-        (self.holds(aim) as f32) < self.target(aim) as f32 * TARGET_KEEP
+        (self.holds(aim) as f32) < self.target(aim) as f32 * TARGET_KEEP && !self.full(aim)
+    }
+
+    /// Is there as much of a good as the stores have room for, counting what
+    /// waits where it was made and what is carried (`count`, as `has_work`
+    /// asks): nothing for its industry to do, and none of its places wanted.
+    /// (Till 2026-11-26 the plan went by the stores alone: a forester kept a
+    /// worker standing idle for days, 1,100 wood waiting at the foresters'
+    /// and the stores half full - on the Growth plan a game starts on.)
+    fn full(&self, aim: Aim) -> bool {
+        match aim {
+            Aim::Food => false,
+            Aim::Good(cargo) => self.count(cargo) >= self.rooms[cargo as usize],
+        }
     }
 
 
@@ -312,10 +330,11 @@ impl Game {
         for (k, list) in lists.iter().enumerate() {
             let places: u32 = list.iter().map(|&i| self.jobs_at(i)).sum();
             wanted[k] = match AIMS.get(k) {
-                Some(&planned) if places > 0 => {
+                Some(&planned) if places > 0 && !self.full(planned) => {
                     let w = (want(self.holds(planned), self.target(planned)) * places as f32).round() as u32;
                     if self.short_of(planned) { w.max(1) } else { w }
                 }
+                Some(_) => 0,
                 _ => places,
             };
         }
