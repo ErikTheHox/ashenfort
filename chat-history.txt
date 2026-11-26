@@ -4590,3 +4590,4 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
 2026-11-26 20:41 UTC  PR #576: icons everywhere: research and plan (docs)
 2026-11-26 21:19 UTC  PR #577: auto build box: a new game's town hall builds nothing of itself till ticked
 2026-11-26 21:46 UTC  PR #578: A slower game: raid pace, war from Y3, waves never smaller, dearer buildings, site felling
+2026-11-26 21:47 UTC  PR #579: Take target-main (a build folder) out of the tree
