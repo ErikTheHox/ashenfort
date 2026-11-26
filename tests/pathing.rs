@@ -112,7 +112,6 @@ fn scene_game(scene: Scene, seed: u64) -> Game {
     paint(scene, &mut world);
     let mut game = Game::with_world(world, seed);
     game.autonomy = false;
-    game.trader_day = u32::MAX;
     game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
     game.place_built(pose(Kind::TownHall, 150.5, 512.5, 1.0, 0.0)).unwrap();
     if matches!(scene, Scene::River) {
@@ -133,11 +132,15 @@ fn army(game: &mut Game, swords: u8, bows: u8) -> Vec<u32> {
     // (Settlers come with children: plenty, so the companies fill.)
     game.add_settlers(swords as u32 + bows as u32 + 40);
     game.set_stock(Cargo::Food, 5_000);
-    // (A garrison holds GARRISON_KIT of each.)
+    // (A garrison holds GARRISON_KIT of each; more swords in an armory by
+    // it - the bowmen take swords too.)
     for c in [Cargo::Swords, Cargo::Shields, Cargo::Bows, Cargo::Arrows] {
         game.put(g, c, GARRISON_KIT);
     }
-    game.coin = 5_000;
+    let armory = game.place_built(pose(Kind::Armory, 120.5, 650.5, 0.0, -1.0)).unwrap();
+    for c in [Cargo::Swords, Cargo::Shields] {
+        assert_eq!(game.put(armory, c, GARRISON_KIT), GARRISON_KIT, "room in the armory");
+    }
     game.apply(Command::Rally(g, Some((260.0, 512.0)))).unwrap();
     let mut ids = Vec::new();
     for (arm, n) in [(Arm::Sword, swords), (Arm::Bow, bows)] {
@@ -471,7 +474,6 @@ fn a_company_goes_round_by_a_far_bridge_in_order() {
     }
     let mut game = Game::with_world(world, 9);
     game.autonomy = false;
-    game.trader_day = u32::MAX;
     game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
     game.place_built(pose(Kind::TownHall, 1500.5, 2048.5, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Bridge, 2012.0, 350.5, 1.0, 0.0)).unwrap();
@@ -481,7 +483,6 @@ fn a_company_goes_round_by_a_far_bridge_in_order() {
     for c in [Cargo::Swords, Cargo::Shields] {
         game.put(g, c, GARRISON_KIT);
     }
-    game.coin = 5_000;
     game.apply(Command::Rally(g, Some((1610.0, 2048.0)))).unwrap();
     game.apply(Command::Hire(g, 15, Arm::Sword)).unwrap();
     let id = game.companies[0].id;
@@ -520,7 +521,6 @@ fn marches_on_maps(seeds: &[u64]) -> Vec<String> {
         for &seed in seeds {
             let mut sess = Session::start(&Setup { layout, size: 2048, seed });
             let game = &mut sess.game;
-            game.trader_day = u32::MAX;
             let (sx, sy) = game.world.start();
             game.place(pose(Kind::TownHall, sx.floor() + 0.5, sy.floor() + 0.5, 0.0, 1.0)).expect("hall");
             game.autonomy = false;
@@ -533,7 +533,6 @@ fn marches_on_maps(seeds: &[u64]) -> Vec<String> {
             for c in [Cargo::Swords, Cargo::Shields] {
                 game.put(g, c, GARRISON_KIT);
             }
-            game.coin = 5_000;
             game.apply(Command::Hire(g, 15, Arm::Sword)).unwrap();
             let id = game.companies.last().unwrap().id;
             for _ in 0..2 * DAY_TICKS {
@@ -570,5 +569,6 @@ fn marches_on_more_maps() {
     let bad = marches_on_maps(&seeds);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
 
 
