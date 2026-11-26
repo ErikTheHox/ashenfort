@@ -37,6 +37,8 @@ pub(super) enum ArmyAct {
     /// A planner's slider set (`Command::Zone`): the building, which
     /// slider, the percent.
     Zone(u16, u8, u8),
+    /// A planner's "auto build" box ticked or not.
+    AutoBuild(u16, bool),
     /// A tower's crew slider set (`Command::Crew`): the tower, how many.
     Crew(u16, u8),
     /// The trade panel's deal in the making (`Session::trade_draft`): of a good
@@ -87,6 +89,8 @@ enum Look {
     /// A slider: a groove filled to the share (percent), a knob at its end;
     /// clicked or dragged anywhere along it.
     Slider(u8),
+    /// A checkbox, ticked or not, its label beside it.
+    Check(bool),
 }
 
 /// A piece of a panel, placed within it.
@@ -280,6 +284,10 @@ impl ArmyPanel {
                     frame.rect(x, y + 1, p.w, 1, art::pal::EDGE);
                 }
                 Look::Slider(share) => art::slider(frame, x, y + (p.h - 11) / 2, p.w, share as f32 / 100.0, lit),
+                Look::Check(on) => {
+                    art::checkbox(frame, x, y + (p.h - 10) / 2, on, lit);
+                    text(frame, x + 13, y, &p.text, p.colour);
+                }
                 Look::Eye => {
                     if lit {
                         frame.rect_blend(x, y - 2, p.w, p.h, art::pal::TRIM, 45);
@@ -669,6 +677,15 @@ impl Session {
         // (The zones by the build menu's tabs - homes, food, industry,
         // storage - their names in tips: since 2026-11-23.)
         const TABS: [usize; 4] = [0, 1, 3, 4];
+        // Its "auto build" box (the owner, 2026-11-26): unticked, the
+        // villagers found nothing of their own in its area - a new game's
+        // town hall starts so, a town planner ticked.
+        let on = !b.auto_off;
+        p.put(PANEL_PAD, *y, inner, LINE, "AUTO BUILD".to_string(), INK, Some(ArmyAct::AutoBuild(planner, !on)), Look::Check(on));
+        if let Some(q) = p.pieces.last_mut() {
+            q.tip = Some(if on { "TICKED: THE VILLAGERS PUT UP WHAT THE TOWN LACKS IN THIS RING\nCLICK: ONLY WHAT YOU MARK".to_string() } else { "UNTICKED: THE VILLAGERS BUILD ONLY WHAT YOU MARK HERE\nCLICK: LET THEM PUT UP WHAT THE TOWN LACKS IN THIS RING".to_string() });
+        }
+        *y += LINE + 1;
         for k in 0..=ZONE_NAMES.len() {
             let percent = b.zone[k];
             if k == 0 {
@@ -998,6 +1015,7 @@ impl Session {
             ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
             ArmyAct::Roads(stone) => self.game.apply(Command::Roads(stone)),
             ArmyAct::Zone(planner, slider, percent) => self.game.apply(Command::Zone(planner, slider, percent)),
+            ArmyAct::AutoBuild(planner, on) => self.game.apply(Command::AutoBuild(planner, on)),
             ArmyAct::Crew(tower, size) => self.game.apply(Command::Crew(tower, size)),
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == [c] { Vec::new() } else { vec![c] };

@@ -520,7 +520,12 @@ For the first two days after the town hall is marked they build only what you ma
 is time to lay the village out (no countdown on screen since 2026-11-20).
 
 Since 2026-11-23 they build only inside a build area - the town hall's and any town planner's
-(*The build area and its zones*, below).
+(*The build area and its zones*, below) - and since 2026-11-26 (the owner) only in one whose
+**AUTO BUILD** box is ticked: the box tops the build-area part of the town plan (the hall's) and
+of each town planner's panel. In a new game the town hall's starts unticked - the villagers
+then build only what you mark, until you tick it or build a town planner, whose box starts
+ticked. A town in a save from before plays on as it did (its hall's box ticked); so do the
+tests and the headless scenarios, and a town with a stand-in playing.
 
 They look for sites every 100 ticks of the working day. When a search for a kind of building
 finds nowhere to put it, they leave that kind alone for a while before looking again (since

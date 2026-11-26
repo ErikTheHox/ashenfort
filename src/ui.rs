@@ -5603,6 +5603,34 @@ mod tests {
         assert_eq!(s.game.planner_at(1500.0, 1500.0), Some(site), "built: its ring holds");
     }
 
+    /// A new game the player plays marks its town hall with its "auto
+    /// build" box unticked: the villagers found nothing of their own round
+    /// it till the box on the town plan is ticked. A town planner's is
+    /// ticked from the start, and so is the hall's in a game nobody plays
+    /// (the owner, 2026-11-26).
+    #[test]
+    fn the_town_hall_builds_of_itself_only_when_ticked() {
+        use crate::sim::building::Pose;
+        let pose = |kind: Kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+        (game.autonomy, game.locks_off, game.hall_auto) = (false, true, false);
+        let hall = game.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+        assert!(game.buildings[hall as usize].as_ref().unwrap().auto_off, "unticked in a new game");
+        assert_eq!(game.planner_at(1100.0, 1100.0), None, "nothing of the villagers' own round the hall");
+        let planner = game.place_built(pose(Kind::TownPlanner, 1700.0, 1700.0)).unwrap();
+        assert_eq!(game.planner_at(1700.0, 1700.0), Some(planner), "a town planner's ticked");
+        let mut s = Session::with_game(game, Camera { x: 1024.0, y: 1024.0, zoom: 2 });
+        s.pinned = Some(hall);
+        assert!(s.army_button(1920, 1080, "AUTO BUILD").is_some(), "the box on the town plan");
+        s.army_act(army::ArmyAct::AutoBuild(hall, true));
+        assert_eq!(s.game.planner_at(1100.0, 1100.0), Some(hall), "ticked: its ring holds");
+        // A game nobody plays: ticked.
+        let mut other = Game::with_world(crate::world::World::blank(2048), 3);
+        other.autonomy = false;
+        let hall = other.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+        assert!(!other.buildings[hall as usize].as_ref().unwrap().auto_off);
+    }
+
     /// The notice that the dead have come closes by itself after
     /// DEAD_NOTE_SECS; one without a timer stays (the owner, 2026-11-26).
     #[test]

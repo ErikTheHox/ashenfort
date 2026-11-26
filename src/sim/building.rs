@@ -3834,6 +3834,13 @@ pub struct Building {
     /// the owner, 2026-11-26).
     #[serde(default)]
     pub stones: bool,
+    /// A town hall's or a town planner's "auto build" box unticked: the
+    /// villagers found nothing of their own in its build area (the owner,
+    /// 2026-11-26: a new game's town hall starts with it unticked, a town
+    /// planner ticked). (Missing in an older save: ticked - a town loaded
+    /// plays on as it did.)
+    #[serde(default)]
+    pub auto_off: bool,
     /// A ballista's windlass: crew-ticks of winding till it can loose again.
     pub winding: u16,
     pub quench: u32,
