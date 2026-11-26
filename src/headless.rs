@@ -267,8 +267,8 @@ pub fn run(args: &Args) {
                     if std::env::var("DBGSOLD").is_ok() {
                         use crate::sim::npc::MEALS;
                         let meals = |b: &crate::sim::building::Building| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>();
-                        let stores: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_store() && !matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::FieldCamp)).map(meals).sum();
-                        let garrisons: Vec<(String, u32)> = game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::FieldCamp)).map(|b| (b.kind().name().to_string(), meals(b))).collect();
+                        let stores: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_store() && !matches!(b.kind(), Kind::Garrison | Kind::FieldCamp)).map(meals).sum();
+                        let garrisons: Vec<(String, u32)> = game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Garrison | Kind::FieldCamp)).map(|b| (b.kind().name().to_string(), meals(b))).collect();
                         let houses: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home()).map(meals).sum();
                         let hunger: Vec<u8> = game.soldiers.iter().map(|s| s.hunger).collect();
                         let duties: Vec<String> = game.soldiers.iter().take(6).map(|s| format!("{:?}", s.duty)).collect();
@@ -285,7 +285,7 @@ pub fn run(args: &Args) {
                         let bows: Vec<&crate::sim::war::Soldier> = game.soldiers.iter().filter(|s| s.arm.bow()).collect();
                         let empty = bows.iter().filter(|s| s.arrows == 0).count();
                         let held: u32 = bows.iter().map(|s| s.arrows as u32).sum();
-                        let garrison = |b: &&crate::sim::building::Building| b.built && matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::FieldCamp);
+                        let garrison = |b: &&crate::sim::building::Building| b.built && matches!(b.kind(), Kind::Garrison | Kind::FieldCamp);
                         let meals: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum();
                         let arrows_at: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| (b.goods[Cargo::Arrows as usize] + b.goods[Cargo::WoodArrows as usize]) as u32).sum();
                         let smiths: Vec<(u8, u8)> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Arrowsmith).map(|b| (b.built as u8, b.workers)).collect();
@@ -771,7 +771,7 @@ pub fn run(args: &Args) {
                 let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 50.5 + (k % 2) as f32 * 4.0, dx: 0.0, dy: 1.0 });
             }
             // (A bowmen's garrison, so that arrows are wanted.)
-            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x: 430.5, y: 200.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 430.5, y: 200.5, dx: 0.0, dy: 1.0 });
             // (A span past its layouts keeps the layout given: 2 is the first, 3 the second.)
             let shops = [
                 Pose { mirror: false, span: 2, kind: Kind::Brewery, x: 150.5, y: 180.5, dx: 0.0, dy: 1.0 },
@@ -849,8 +849,8 @@ pub fn run(args: &Args) {
             for x in [60.5, 100.5] {
                 let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodcutter, x, y: 420.5, dx: 0.0, dy: -1.0 });
             }
-            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x: 430.5, y: 200.5, dx: 0.0, dy: 1.0 });
-            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x: 450.5, y: 300.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 430.5, y: 200.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 450.5, y: 300.5, dx: 0.0, dy: 1.0 });
             let shops = [
                 Pose { mirror: false, span: 0, kind: Kind::Smithy, x: 200.5, y: 300.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Weaponsmith, x: 290.5, y: 300.5, dx: 0.0, dy: 1.0 },
@@ -944,8 +944,9 @@ pub fn run(args: &Args) {
             for y in [450.5, 480.5, 550.5, 580.5] {
                 let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 340.5, y, dx: 1.0, dy: 0.0 });
             }
-            let garrison = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x: 480.5, y: 512.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
-            let archery = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x: 480.5, y: 600.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            let garrison = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 480.5, y: 512.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            // (A second garrison for the bowmen: one raises both since 2026-11-26.)
+            let archery = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 480.5, y: 600.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
             game.add_settlers(40);
             game.set_stock(Cargo::Food, 3000);
             game.set_stock(Cargo::Water, 300);
@@ -953,9 +954,9 @@ pub fn run(args: &Args) {
                 game.put(g, c, 20);
             }
             game.coin = 3000;
-            for g in [garrison, archery] {
+            for (g, arm) in [(garrison, crate::sim::war::Arm::Sword), (archery, crate::sim::war::Arm::Bow)] {
                 let _ = game.apply(crate::sim::Command::Rally(g, Some((640.0, 512.0))));
-                let _ = game.apply(crate::sim::Command::Hire(g, 8));
+                let _ = game.apply(crate::sim::Command::Hire(g, 8, arm));
             }
             let mut frame = Frame::new(240, 135);
             let cam = Camera { x: 600.0, y: 520.0, zoom: 1 };
@@ -996,7 +997,7 @@ pub fn run(args: &Args) {
             if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Tower, x: 660.5, y: 380.5, dx: 1.0, dy: 0.0 }) {
                 println!("  could not place a tower: {e}");
             }
-            if let Some(b) = game.buildings.iter_mut().flatten().find(|b| b.kind() == Kind::Swordsmen) {
+            if let Some(b) = game.buildings.iter_mut().flatten().find(|b| b.kind() == Kind::Garrison) {
                 for c in [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::Meat] {
                     b.goods[c as usize] = 0;
                 }
@@ -1334,7 +1335,7 @@ pub fn run(args: &Args) {
                 game.buildings[b as usize].as_mut().unwrap().goods[Cargo::Bolts as usize] = BALLISTA_BOLTS;
                 game.bolts += BALLISTA_BOLTS;
                 game.coin = 2000;
-                let _ = game.apply(crate::sim::Command::Hire(b, 2));
+                let _ = game.apply(crate::sim::Command::Hire(b, 2, crate::sim::war::Arm::Bow));
                 for _ in 0..DAY_TICKS {
                     game.tick();
                     if game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW {
@@ -1409,19 +1410,19 @@ pub fn run(args: &Args) {
                 game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
                 game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
                 game.coin = 3000;
-                let _ = game.apply(crate::sim::Command::Hire(t, TOWER_ARCHERS as u8));
+                let _ = game.apply(crate::sim::Command::Hire(t, TOWER_ARCHERS as u8, crate::sim::war::Arm::Bow));
             }
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 1000);
             game.coin = 3000;
             // A swordsmen's and a bowmen's company, to go up on the first wall.
-            for (kind, x, kit) in [(Kind::Swordsmen, 100.5, [Cargo::Swords, Cargo::Shields]), (Kind::Archery, 200.5, [Cargo::Bows, Cargo::Arrows])] {
-                match game.place_built(Pose { mirror: false, span: 0, kind, x, y: 252.5, dx: 0.0, dy: -1.0 }) {
+            for (arm, x, kit) in [(crate::sim::war::Arm::Sword, 100.5, [Cargo::Swords, Cargo::Shields]), (crate::sim::war::Arm::Bow, 200.5, [Cargo::Bows, Cargo::Arrows])] {
+                match game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x, y: 252.5, dx: 0.0, dy: -1.0 }) {
                     Ok(g) => {
                         for c in kit {
                             game.put(g, c, 20);
                         }
-                        let _ = game.apply(crate::sim::Command::Hire(g, 6));
+                        let _ = game.apply(crate::sim::Command::Hire(g, 6, arm));
                     }
                     Err(e) => println!("  no garrison: {e}"),
                 }
@@ -1504,7 +1505,7 @@ pub fn run(args: &Args) {
             for y in [960.5, 990.5, 1060.5, 1090.5] {
                 let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 540.5, y, dx: 1.0, dy: 0.0 });
             }
-            let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x: 680.5, y: 1024.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 680.5, y: 1024.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
             game.add_settlers(40);
             game.set_stock(Cargo::Food, 3000);
             game.set_stock(Cargo::Water, 300);
@@ -1517,7 +1518,7 @@ pub fn run(args: &Args) {
                 game.tick();
             }
             let _ = game.apply(crate::sim::Command::Rally(g, Some((900.0, 1024.0))));
-            let _ = game.apply(crate::sim::Command::Hire(g, 24));
+            let _ = game.apply(crate::sim::Command::Hire(g, 24, crate::sim::war::Arm::Sword));
             let mut frame = Frame::new(240, 135);
             // The swordsmen's company and its camp.
             let swords = game.companies.iter().find(|c| c.home == g).map_or(0, |c| c.id);
@@ -2687,13 +2688,13 @@ fn ui_shots(game: Game, args: &Args) {
         let g = &mut session.game;
         // (Wherever there is room for it about the village.)
         let spots = (0..64).map(|k| (c + ((k % 8) as f32 - 3.5) * 60.0 + 0.5, c + ((k / 8) as f32 - 3.5) * 60.0 + 0.5));
-        let range = spots.clone().find_map(|(x, y)| g.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x, y, dx: 0.0, dy: -1.0 }).ok());
+        let range = spots.clone().find_map(|(x, y)| g.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x, y, dx: 0.0, dy: -1.0 }).ok());
         let _ = spots.rev().find_map(|(x, y)| g.place_built(Pose { mirror: false, span: 0, kind: Kind::Ballista, x, y, dx: 0.0, dy: 1.0 }).ok());
         if let Some(r) = range {
             g.put(r, Cargo::Arrows, 20);
             g.put(r, Cargo::WoodArrows, 30);
             g.put(r, Cargo::Bows, 12);
-            let _ = g.apply(crate::sim::Command::Hire(r, 10));
+            let _ = g.apply(crate::sim::Command::Hire(r, 10, crate::sim::war::Arm::Bow));
         }
         if let Some(b) = g.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Ballista)) {
             g.put(b as u16, Cargo::Bolts, 9);
@@ -2991,9 +2992,9 @@ fn ui_shots(game: Game, args: &Args) {
     // A swordsmen's garrison: its panel, with its card at the right; a
     // company hired from it, met at its rally flag and picked out, with its
     // order menu; and the war panel listing it.
-    let garrison = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x, y, dx: 0.0, dy: 1.0 }).ok());
+    let garrison = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x, y, dx: 0.0, dy: 1.0 }).ok());
     if let Some(g) = garrison {
-        for cargo in [Cargo::Swords, Cargo::Shields] {
+        for cargo in [Cargo::Swords, Cargo::Shields, Cargo::Bows, Cargo::Arrows] {
             session.game.put(g, cargo, 20);
         }
         session.game.coin += 500;
@@ -3002,7 +3003,7 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(g);
         snap(&mut session, Input { mx: 150, my: 74, ..Default::default() }, "garrison_panel");
         session.hire_size = 15;
-        let _ = session.game.apply(crate::sim::Command::Hire(g, 15));
+        let _ = session.game.apply(crate::sim::Command::Hire(g, 15, crate::sim::war::Arm::Sword));
         for _ in 0..DAY_TICKS / 4 {
             session.game.tick();
         }
@@ -3013,8 +3014,9 @@ fn ui_shots(game: Game, args: &Args) {
             snap(&mut session, Input { mx: 30, my: 215, ..Default::default() }, "company_orders");
         }
         (session.picked, session.cam.x, session.cam.y) = (Vec::new(), c, c);
-        // A second company, still taking recruits, for the war panel's list.
-        let _ = session.game.apply(crate::sim::Command::Hire(g, 5));
+        // A second company, of bowmen, still taking recruits, for the war
+        // panel's list.
+        let _ = session.game.apply(crate::sim::Command::Hire(g, 5, crate::sim::war::Arm::Bow));
     }
     session.war = true;
     snap(&mut session, Input { mx: 250, my: 52, ..Default::default() }, "war_panel");

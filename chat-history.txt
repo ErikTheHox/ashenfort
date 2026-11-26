@@ -4543,3 +4543,4 @@ Set default town plan to "growth"
 2026-11-26 17:44 UTC  PR #567: Newcomers come whatever the stores hold; a long-waiting site is pulled forward
 2026-11-26 17:56 UTC  PR #568: The war stable and its riders (raiders, cavalry, horse archers, horse pens) dropped - phase 2
 2026-11-26 18:12 UTC  PR #569: Militia: a militia hall, wooden spears and shields from the weaponsmith
+2026-11-26 18:33 UTC  PR #573: One garrison - the bowmen's and the swordsmen's merged, HIRE SWORDSMEN and HIRE BOWMEN - phase 3

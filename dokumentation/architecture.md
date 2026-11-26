@@ -1092,8 +1092,8 @@ the places of work that use tools (`Kind::uses_tools`, `Building::jobs`) within 
 of it - 100,000 points a place, only those with no smithy within `SMITHY_GATHER` of them - ruling
 out a spot within `SMITHY_SPACING` of a smithy or, once there is a smithy, with fewer than
 `SMITHY_PLACES` such places. `Game::found_smith` tries a weaponsmith or an arrowsmith 40-120 px
-from the first of these that is not empty: the swordsmen's garrisons (archery ranges) with none
-of its kind within `SMITH_NEAR`; for an arrowsmith the towers, ballistas and arrow supplies with
+from the first of these that is not empty: the garrisons (one kind for both since 2026-11-26)
+with none of its kind within `SMITH_NEAR`; for an arrowsmith the towers, ballistas and arrow supplies with
 none within `SMITH_NEAR_WALL`; every such garrison - less `PULL_KIN` points a pixel from the
 nearest of them and `PULL_TOWN` a pixel from the hall; with none of them, `found_in_town`.
 `Game::found_smelter` pairs each built iron mine with the
@@ -1880,13 +1880,16 @@ and what lies near the town.) A bowman whose quiver is empty leaves the line
 arrows, routed by that building's field; with none, home).
 
 The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Disband` and
-`Rally` (a garrison's rally point, `Building::rally`; `Game::rally_of` falls back to the spawn
+`Rally`. `Hire(garrison, size, arm)` names the arm: one `Kind::Garrison` raises both swordsmen
+and bowmen since 2026-11-26 (the owner's; a bowmen's and a swordsmen's garrison before), each
+company of the arm it was hired as (`Company::arm`), and `enlist` recruits for the first company
+short of soldiers by that company's arm; any other's company is of its own arm, whatever is
+asked (`war::arm_of`: a tower's and a ballista's crew bowmen, a militia hall's militia). `Rally` is a garrison's rally point (`Building::rally`; `Game::rally_of` falls back to the spawn
 point and then to a point out before the door). An order to a company at home calls it out to
 its rally point (`call_out_to`, facing away from the garrison). `Disband` sets its soldiers'
 company to `NO_COMPANY`: those out walk home, and at the garrison (once in from drill) each is
-let go (`Game::dismiss`: a villager again at the door, the kit put back, a horse back in the
-stable). Travellers hired when the dead come (`hire_mercenaries`) form a garrison's hired swords,
-a company with `hired` set and no size, gone with its last soldier.
+let go (`Game::dismiss`: a villager again at the door, the kit put back). Travellers hired when the dead come (`hire_mercenaries`) form a garrison's hired swords,
+a company of each arm with `hired` set and no size, gone with its last soldier.
 
 Moving a soldier is `Game::go_to`: along their path while they have one (a way out of their
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
