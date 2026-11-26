@@ -680,7 +680,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 372. A company keeps together: on the march a swordsman pulled 40 px back hurries 20% faster while the company eases to 90% - back in place within 80 ticks (86 at the plain paces) - and with all in it marches at full pace again (`a_company_waits_for_its_stragglers`).
 373. The war map's button under the gear, clicked where it is drawn, turns the war map off, and again on (`src/ui.rs`, unit test `the_war_map_button_turns_it_off_and_on`).
 
-Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
+Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
 ## Measured performance
 
