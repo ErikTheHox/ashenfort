@@ -872,7 +872,9 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   group's `PLAN_PER_HEAD` (food: `lean_days` + 6) times `Game::focus` times the people, at least
   `PLAN_FLOOR`, and for a good at most the stores' room (`Game::rooms`, worked out once a tick). `plan::want` is
   `1 - smoothstep(1 - TARGET_SPREAD, 1 + TARGET_SPREAD, held / target)`; the industry's places
-  times that, rounded, at least one while `short_of` (under `TARGET_KEEP` times the target), are
+  times that, rounded, at least one while `short_of` (under `TARGET_KEEP` times the target, and
+  not `full`: a good's `count` under the stores' room, `rooms`, as `has_work` asks - none wanted
+  while it is), are
   shared among its buildings in proportion to their places, the rest to the first. `has_work` for
   these kinds is `short_of` (plus a mine's yard, a dock's frozen river, the stores' room).
 - **Any other workplace** wants all its places while `has_work`, and none once `idle_from` is a
