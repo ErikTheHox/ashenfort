@@ -4788,7 +4788,8 @@ impl Session {
         let food = (g.edible_count(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
         // (With the days it lasts at winter's rate, `Game::food_outlook`: the owner, 2026-11-21.)
         let food_days = g.food_outlook().days.map_or("OK".to_string(), |d| format!("{d}D"));
-        goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        // (All the food: shown by the bread, not forage's mushroom.)
+        goods.push((TopPic::Good(Cargo::Bread as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));

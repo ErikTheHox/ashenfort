@@ -3862,6 +3862,10 @@ Make the upgrade button thicker add an up icon to it
 
 change forage food icon to a mushroom
 
+the issue was i have 42 days of food, and no one is joinging
+
+Answer: the newcomers' food check - "Use the shown days (Recommended)".
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.

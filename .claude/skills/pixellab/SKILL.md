@@ -37,7 +37,7 @@ needs the API.
   (`name|description`); edit the line there first.
 - Generate at 64x64:
   `python3 tools/pixellab.py pixflux assets/ui/goods/NAME.png 64 64 "pixel art inventory icon of DESCRIPTION, single item, large, filling the frame, centered, dark outline, no background, no text" SEED`
-- Food (forage) shows as bread (`bread.png`) by the owner's choice; iron ore uses `iron.png`
+- Food (forage) shows as a mushroom (`mushroom.png`, the owner's choice 2026-11-26; bread before); iron ore uses `iron.png`
   (the ore lump), iron ingots `iron_ingots.png`.
 
 ## Build menu pictures
