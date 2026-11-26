@@ -11,8 +11,10 @@ camps, and the chamber of war (its war panel is the left-hand WAR button). The a
 swordsmen, bowmen and the trader's mercenaries. The history below still speaks of them.
 
 **One garrison since 2026-11-26** (the owner's): the bowmen's and the swordsmen's garrisons are
-one, the GARRISON (the swordsmen's look and picture). Its panel has one company size and two
-buttons, `HIRE SWORDSMEN` and `HIRE BOWMEN`; each company is of the arm it was hired as
+one, the GARRISON (the swordsmen's look and picture). Its panel has one company size and a row
+for each troop, as a smith's recipe (since 2026-11-26, the owner: "have paths for the soldiers
+like smiths, show all possible versions"): the kit a recruit takes, with what its store holds -
+red short of the company being hired - `>` the troop, and its own `HIRE`; each company is of the arm it was hired as
 (`Company::arm`), and the garrison houses up to 60 in all. It keeps both kinds of kit. Where the
 text below speaks of a bowmen's or a swordsmen's garrison, it is this one.
 
@@ -55,8 +57,10 @@ building, lives there, and goes out and fights as one body. The idea of the feel
 other castle-building games; the rules are our own.
 
 - **Hiring a company:** in a garrison's own panel (click a garrison or a militia hall) set
-  the company's size with `-` and `+`, five at a click, up to 60, and press `HIRE SWORDSMEN`
-  or `HIRE BOWMEN` (a militia hall: `HIRE MILITIA`; one `HIRE` before 2026-11-26). Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
+  the company's size with `-` and `+`, five at a click, up to 60, and press the `HIRE` on the
+  row of the troop wanted - swords and shields `> SWORDSMEN`, bows and arrows `> BOWMEN` (a
+  militia hall: its one row; one `HIRE` before 2026-11-26, then `HIRE SWORDSMEN` and `HIRE
+  BOWMEN` buttons for a while that day). Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
   can be 60 however many soldiers the garrison has out already - before, no more than the room
   it had left of the 60 it housed, and `+` raised a figure hidden behind that. Any number of
   companies can be raised in one garrison; its panel says how many soldiers belong to it. A

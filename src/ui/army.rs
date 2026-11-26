@@ -363,9 +363,9 @@ impl Session {
         // company up to GARRISON_SIZE, however many are out already.)
         p.line(&mut y, format!("{} SOLDIERS BELONG TO IT", b.residents), DIM);
         p.rule(&mut y);
-        // Hire: - [10] +, then a button for each arm it raises - HIRE
-        // SWORDSMEN and HIRE BOWMEN at a garrison (one for both since
-        // 2026-11-26, the owner's), HIRE MILITIA at a militia hall.
+        // Hire: - [10] +, then a row for each arm it raises, as a smith's
+        // recipe with its HIRE - swordsmen and bowmen at a garrison (one
+        // for both since 2026-11-26, the owner's), militia at a militia hall.
         let arms = if b.kind() == Kind::Garrison { vec![Arm::Sword, Arm::Bow] } else { vec![arm_of(b)] };
         p.line(&mut y, "HIRE A COMPANY".to_string(), INK);
         y += 2;
@@ -374,25 +374,33 @@ impl Session {
         p.put(PANEL_PAD, y, small, PLANK_H, "-".to_string(), INK, Some(ArmyAct::Less), Look::Plank { chosen: false });
         p.put(PANEL_PAD + small + GAP, y, slot, PLANK_H, size.to_string(), INK, None, Look::Slot);
         p.put(PANEL_PAD + small + slot + 2 * GAP, y, small, PLANK_H, "+".to_string(), INK, Some(ArmyAct::More), Look::Plank { chosen: false });
-        y += PLANK_H + GAP;
-        let hires: Vec<_> = arms.iter().map(|&arm| (format!("HIRE {}", arm.name()), 0, ArmyAct::Hire(g, arm), false)).collect();
-        p.planks(&mut y, &hires);
-        // What each recruit takes - of each arm - with what is in store;
-        // and who can go.
+        y += PLANK_H + 4;
+        // Each troop as a smith's recipe (the owner, 2026-11-26: "have
+        // paths for the soldiers like smiths, show all possible versions"):
+        // what each recruit takes, with what is in store - red short of the
+        // company being hired - > the troop, and its HIRE.
         p.line(&mut y, "EACH RECRUIT TAKES, IN STORE:".to_string(), DIM);
-        let mut x = PANEL_PAD;
-        let mut takes: Vec<(Cargo, u32)> = arms.iter().flat_map(|&arm| kit(arm)).map(|&(c, _)| (c, b.goods[c as usize])).collect();
-        if arms.iter().any(|a| a.bow()) {
-            takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
+        let hire = plank_w("HIRE") + 16;
+        let row_h = art::ICON.max(PLANK_H);
+        for &arm in &arms {
+            let mut x = PANEL_PAD;
+            let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, b.goods[c as usize])).collect();
+            if arm.bow() {
+                takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
+            }
+            let at = y + (row_h - art::ICON) / 2;
+            for (c, have) in takes {
+                let short = have < size as u32 * if c == Cargo::Arrows { ARROWS_CARRIED } else { 1 };
+                let figure = have.to_string();
+                let w = art::ICON + 2 + text_width(&figure) + 8;
+                p.put(x, at, w, art::ICON, figure, if short { WARN } else { INK }, None, Look::Icon(c));
+                x += w;
+            }
+            let name = format!("> {}", arm.name());
+            p.put(x, y + (row_h - CHAR_H) / 2, text_width(&name), CHAR_H, name, INK, None, Look::Text);
+            p.put(PANEL_PAD + inner - hire, y + (row_h - PLANK_H) / 2, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g, arm)), Look::Plank { chosen: false });
+            y += row_h + 2;
         }
-        for (c, have) in takes {
-            let short = have < size as u32 * if c == Cargo::Arrows { ARROWS_CARRIED } else { 1 };
-            let figure = have.to_string();
-            let w = art::ICON + 2 + text_width(&figure) + 8;
-            p.put(x, y, w, art::ICON, figure, if short { WARN } else { INK }, None, Look::Icon(c));
-            x += w;
-        }
-        y += art::ICON + 2;
         p.line(&mut y, format!("{} WITHOUT WORK", game.reserves()), DIM);
         // Its companies.
         let here: Vec<&Company> = game.companies.iter().filter(|c| c.home == g).collect();
