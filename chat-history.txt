@@ -3960,6 +3960,9 @@ Faster automatic house placment is wanted
   Villagers mark a new house only when there are more homeless adults than beds already coming; at most 2 house sites at a time (or 1 per 4 homeless); and houses come after food in their once-every-5-seconds list (they mark one building per check). What should make it faster? Pick any. -> Build ahead (Recommended), More sites at once, Houses before food
 Remove the range indicator for haulers
 Selecting a war stable and then right clicking somewhere will set rally point, same for other garrisons
+pull and build the latest
+Make the sound settings linear than logaritmic.
+When building wall, in the modal explain that the squares are dragable
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
@@ -4446,3 +4449,5 @@ Set default town plan to "growth"
 2026-11-26 14:41 UTC  PR #543: Arms by summer - the first arrowsmith by summer's 4th day, a weaponsmith by its 6th with its stone, coal and iron mines and smelter first
 2026-11-26 14:42 UTC  PR #540: farmers fell trees as foresters do, mine their land's stones, 4 extra hands while clearing; urgent loads reach store sites
 2026-11-26 14:52 UTC  PR #544: A building burnt down is marked out again as it stood, first of all, once the dead have gone
+2026-11-26 15:40 UTC  PR #545: Volume sliders linear in the sound's level
+2026-11-26 15:51 UTC  PR #547: The wall's window says what its markers are for

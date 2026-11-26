@@ -5102,14 +5102,17 @@ impl Session {
         if let Some((len, stone, wood, why)) = self.wall_sum {
             let sum = if wood > 0 { format!("{} PX - {stone} STONE, {wood} WOOD", len.round() as u32) } else { format!("{} PX - {stone} STONE", len.round() as u32) };
             let (bw, bh) = WELCOME_OK;
-            let w = text_width(&sum).max(why.map_or(0, text_width)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
-            let h = 2 * NOTE_PAD + LINE * (1 + why.is_some() as i32) + bh + 2;
+            // (What the markers are for: the owner, 2026-11-26.)
+            let drag = "DRAG A SQUARE TO MOVE A POINT, A DIAMOND TO BEND";
+            let w = text_width(&sum).max(why.map_or(0, text_width)).max(text_width(drag)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
+            let h = 2 * NOTE_PAD + LINE * (2 + why.is_some() as i32) + bh + 2;
             let (x, y) = ((fw - w) / 2, layout.y - 22 - h);
             art::panel_box(frame, x, y, w, h);
             text(frame, x + (w - text_width(&sum)) / 2, y + NOTE_PAD, &sum, INK);
             if let Some(why) = why {
                 text(frame, x + (w - text_width(why)) / 2, y + NOTE_PAD + LINE, why, LOSS);
             }
+            text(frame, x + (w - text_width(drag)) / 2, y + NOTE_PAD + LINE * (1 + why.is_some() as i32), drag, DIM);
             let by = y + h - NOTE_PAD - bh + 2;
             for (label, r @ (rx, ry, rw, rh), c) in [("BUILD", (x + w / 2 - bw - 4, by, bw, bh), Close::WallBuild), ("DROP", (x + w / 2 + 4, by, bw, bh), Close::WallDrop)] {
                 let lit = (rx..rx + rw).contains(&self.mouse.0) && (ry..ry + rh).contains(&self.mouse.1);
