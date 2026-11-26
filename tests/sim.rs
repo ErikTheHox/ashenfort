@@ -1139,8 +1139,13 @@ fn farms_clear_forest_off_season() {
     assert!(most > wood, "the felled trees are carried in, wood for the village ({wood} -> at most {most})");
 }
 
-/// Loose stones lying about are picked up by villagers with nothing better to
-/// do, carried to the stores, and do not come back.
+/// How many loose stones the stone map holds.
+fn stones_on_map(game: &Game) -> usize {
+    (0..game.world.stones.len()).filter(|&c| game.world.stone(c).is_some()).count()
+}
+
+/// Loose stones lying about are mined by villagers with nothing better to
+/// do, each whole in one trip, carried to the stores, and do not come back.
 #[test]
 fn loose_stones_are_gathered_once() {
     let mut game = bare_game(13);
@@ -1151,20 +1156,97 @@ fn loose_stones_are_gathered_once() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 300);
-    // 160 pixels of stones in a patch east of the hall: forty units.
-    for y in 240..260 {
-        for x in 300..308 {
-            game.world.put_stones(x, y);
-        }
+    // Eight stones of five east of the hall: forty units.
+    for k in 0..8 {
+        assert!(game.world.lay_stone(300.5 + 15.0 * (k % 4) as f32, 240.5 + 15.0 * (k / 4) as f32, 5));
     }
-    assert_eq!(game.world.stones_left, 160);
+    assert_eq!(stones_on_map(&game), 8);
     // (No stone roads: every stone stays in store.)
     game.apply(Command::Roads(0)).unwrap();
     run(&mut game, 2 * DAY_TICKS);
-    assert_eq!(game.world.stones_left, 0, "every stone should have been picked up");
+    assert_eq!(stones_on_map(&game), 0, "every stone should have been mined");
     assert!(game.stone >= 35, "the stones should be in store ({})", game.stone);
     run(&mut game, DAY_TICKS);
     assert!(!game.world.cover.contains(&C_STONES), "loose stones do not come back");
+}
+
+/// Under STONE_KEEP in store, idle hands mine stone before they fell trees
+/// for wood, however short of wood; over it, the trees come first (the
+/// owner, 2026-11-26: "always try to keep 20").
+#[test]
+fn twenty_stone_are_kept_before_anything_else() {
+    let busy = |stone: u32| {
+        let mut game = bare_game(14);
+        game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+        }
+        game.add_settlers(8);
+        game.set_stock(Cargo::Food, 100_000);
+        game.set_stock(Cargo::Wood, 0);
+        game.set_stock(Cargo::Stone, stone);
+        game.apply(Command::Roads(0)).unwrap();
+        for k in 0..40 {
+            game.world.plant(290.0 + (k % 8) as f32 * 9.0, 180.0 + (k / 8) as f32 * 9.0, 4.0);
+        }
+        for k in 0..6 {
+            game.world.lay_stone(290.5 + 15.0 * k as f32, 320.5, 3);
+        }
+        let (mut miners, mut fellers) = (0, 0);
+        for _ in 0..400 {
+            game.tick();
+            miners = miners.max(game.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones)).count());
+            fellers = fellers.max(game.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop)).count());
+        }
+        (miners, fellers)
+    };
+    let (miners, fellers) = busy(10);
+    assert!(miners > 0 && fellers == 0, "ten in store: stone first ({miners} mining, {fellers} felling)");
+    let (miners, fellers) = busy(30);
+    assert!(fellers > 0 && miners == 0, "thirty in store: wood first ({miners} mining, {fellers} felling)");
+}
+
+/// A site marked over loose stones (since 2026-11-26): they lie on it till
+/// its builders mine them, and nothing goes up before; their stone goes to
+/// the building as far as it wants it - a town house's twenty, three stones
+/// of five toward it - and the rest is carried to a store (a house wants
+/// none: both its stones go there).
+#[test]
+fn a_site_on_stones_is_cleared_of_them_first() {
+    let mut game = bare_game(15);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Stone, 100);
+    game.apply(Command::Roads(0)).unwrap();
+    let stones = [(290.5, 256.5), (300.5, 256.5), (312.5, 256.5), (300.5, 330.5), (314.5, 330.5)];
+    for &(x, y) in &stones {
+        assert!(game.world.lay_stone(x, y, 5));
+    }
+    let cells: Vec<usize> = stones.iter().map(|&(x, y)| game.world.stone_at(x as i32, y as i32).unwrap()).collect();
+    let town = game.place(pose(Kind::TownHouse, 300.5, 256.5, 0.0, 1.0)).unwrap();
+    let house = game.place(pose(Kind::House, 306.5, 330.5, 0.0, 1.0)).unwrap();
+    assert!(game.buildings[town as usize].as_ref().unwrap().stones && game.buildings[house as usize].as_ref().unwrap().stones, "both marked as on stones");
+    assert!(game.world.cover[game.world.idx(300, 256)] == C_STONES, "the stones lie on the site");
+    let b = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.built, b.progress)).unwrap();
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        for (i, these) in [(town, &cells[..3]), (house, &cells[3..])] {
+            if b(&game, i).1 > 0 {
+                assert!(these.iter().all(|&c| game.world.stone(c).is_none()), "nothing goes up on {i} before its stones are mined");
+            }
+        }
+        if b(&game, town).0 && b(&game, house).0 && game.npcs.iter().all(|n| n.carry == 0) {
+            break;
+        }
+    }
+    assert!(b(&game, town).0 && b(&game, house).0, "both built");
+    // (The town house took five from the stores; the house's ten came in.)
+    assert_eq!(game.stone, 100 - 5 + 10, "fifteen to the town house, ten carried in");
 }
 
 /// A woodcutter far from any store gets a (small) storage yard beside it, not a warehouse.

@@ -2926,6 +2926,10 @@ impl Pose {
         let parts = self.parts();
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
+            // (Loose stones on a site lie till they are mined: `site_stone`.)
+            if world.cover[i] == C_STONES && progress < 1.0 {
+                return;
+            }
             let rim = !parts.iter().any(|p| p.holds(u, v, -1.0));
             world.cover[i] = if self.in_garden(u, v) {
                 if progress >= 1.0 { M_GARDEN } else { M_SITE }
@@ -3871,6 +3875,11 @@ pub struct Building {
     /// A site with trees still standing on it: they are felled first -
     /// clearance - and lie on it as its first timber (`Game::site_tree`).
     pub trees: bool,
+    /// A site with loose stones on its ground: once its trees are down they
+    /// are mined - clearance too - toward its stone (`Game::site_stone`;
+    /// the owner, 2026-11-26).
+    #[serde(default)]
+    pub stones: bool,
     /// A ballista's windlass: crew-ticks of winding till it can loose again.
     pub winding: u16,
     pub quench: u32,

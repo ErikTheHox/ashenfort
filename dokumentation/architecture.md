@@ -1121,10 +1121,18 @@ scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on
 
 ## Loose stones
 
-Loose stones are a cover value (`C_STONES`) scattered at map generation. Each 64-pixel chunk counts
-its stone pixels (`World::chunk_stones`, and `stones_left` for the map), so a villager's search
-(`Game::find_stones`) looks chunk by chunk outward only into chunks that have some, and none at all
-once the map is picked clean; a chunk whose stones were built over is found out and marked empty.
+Since 2026-11-26 loose stones make a stone map, like the tree map: `World::stones`, a packed
+`Stone` (`u16`: where in its square, its size 1-5, a bit set) to each `STONE_STEP` (14 px)
+square at most, made from the seed (`scatter_stones`, `lay_stone`). Its pixels are the cover
+value `C_STONES`, drawn as before, under the canopy too. A stone is mined whole
+(`World::mine_stone`): its pixels cleared, the square emptied. Nothing of the map is saved: a
+save's changed cover chunks are laid back on the map made anew and `recount_stones` keeps only
+the stones some of whose pixels are still `C_STONES` - so an old save's picked-over stones stay
+gone. Each 64-pixel chunk counts its stones (`stone_count`, by their middles), so a villager's
+search (`Game::find_stones`) looks chunk by chunk outward only into chunks that have some; a
+stone built over is found out (`stone_lies`) and taken off the map. A site's stamp leaves
+`C_STONES` pixels till it is finished (`Pose::stamp`), so `Game::site_stone` finds them and its
+builders mine them (`Building::stones`, `clear_stone`).
 
 ## Stone roads
 

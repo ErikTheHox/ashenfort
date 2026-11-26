@@ -352,15 +352,18 @@ pub struct World {
     pub chunk_dirty: Vec<bool>,
     /// True if the chunk may hold growing crops.
     pub chunk_crop: Vec<bool>,
-    /// Pixels of loose stones in each chunk (at most; stones built over are
-    /// found out the next time the chunk is searched), and on the whole map.
-    pub chunk_stones: Vec<u16>,
-    pub stones_left: u32,
-    /// Where the stones lie in each chunk, listed the first time it is
-    /// searched (`Game::find_stones`) so it is not scanned pixel by pixel
-    /// again; stones picked up or built over drop out as they are found.
+    /// The stone map (since 2026-11-26, the owner: "like the tree map"):
+    /// every loose stone, one to each STONE_STEP square at most, as a packed
+    /// `Stone` (0: none). Made again from the seed on loading, and a stone
+    /// counted there only while any of its pixels is still loose stones in
+    /// the saved cover (`recount_stones`): a stone is mined whole, so
+    /// nothing else of it need be saved.
     #[serde(skip)]
-    pub stone_lists: Vec<Option<Vec<(u16, u16)>>>,
+    pub stones: Vec<u16>,
+    /// The stones in each chunk (by where their middles are), at most:
+    /// one built over is found out the next time it is looked at.
+    #[serde(skip)]
+    pub stone_count: Vec<u16>,
     /// The tree map: every tree, one to each TREE_CELL square at most, as a
     /// packed `Tree` (0: none). Made again from the seed on loading; the
     /// canopy layer is drawn from it.
@@ -1100,13 +1103,12 @@ impl World {
             ruts: vec![None; chunks],
             chunk_dirty: vec![false; chunks],
             chunk_crop: vec![false; chunks],
-            chunk_stones: vec![0; chunks],
-            stone_lists: Vec::new(),
+            stones: vec![0; size.div_ceil(STONE_STEP).pow(2)],
+            stone_count: vec![0; chunks],
             trees: vec![0; size.div_ceil(TREE_CELL).pow(2)],
             tree_edits: std::collections::BTreeMap::new(),
             tree_record: false,
             trunks: Vec::new(),
-            stones_left: 0,
             relief: vec![0; (size / RELIEF_CELL) * (size / RELIEF_CELL)],
             seed: 0,
             natural_forest: false,
@@ -1419,38 +1421,12 @@ impl World {
         }
     }
 
-    /// Lays a pixel of loose stones, on open ground that can bear it.
-    pub fn put_stones(&mut self, x: usize, y: usize) {
-        let i = self.idx(x, y);
-        if self.cover[i] == C_NONE && self.canopy[i] == 0 && can_build(self.ground[i]) {
-            self.cover[i] = C_STONES;
-            let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
-            self.chunk_stones[c] += 1;
-            self.stones_left += 1;
-            if let Some(Some(list)) = self.stone_lists.get_mut(c) {
-                list.push((x as u16, y as u16));
-            }
-        }
-    }
-
-    /// Picks up a pixel of loose stones, if there are any there.
-    pub fn take_stones(&mut self, x: usize, y: usize) -> bool {
-        let i = self.idx(x, y);
-        if self.cover[i] != C_STONES {
-            return false;
-        }
-        self.cover[i] = C_NONE;
-        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
-        self.chunk_stones[c] = self.chunk_stones[c].saturating_sub(1);
-        self.stones_left = self.stones_left.saturating_sub(1);
-        self.touch(x, y);
-        true
-    }
-
     /// Loose stones in the open, in fields (since 2026-11-20, the owner's,
     /// as Banished has them; scattered pixels before): where a slow noise
     /// rises, stones of 3 to 9 pixels across lie a few to a field - most on
-    /// rock and gravel, fewer on poor ground, rarely on lush grass.
+    /// rock and gravel, fewer on poor ground, rarely on lush grass - and a
+    /// third as many under the trees (since 2026-11-26, the owner: hidden by
+    /// the crowns till they are felled). Each goes into the stone map.
     fn scatter_stones(&mut self, s: u32) {
         let size = self.size;
         for gy in 1..size / STONE_STEP - 1 {
@@ -1466,24 +1442,132 @@ impl World {
                 };
                 // The field: where the slow noise is high enough.
                 let field = fbm(x as f32 / 220.0, y as f32 / 220.0, 2, s ^ 0x5A);
-                let chance = ground * smoothstep(0.58, 0.72, field) * 0.7;
+                let shade = if self.canopy[i] != 0 { STONES_UNDER_TREES } else { 1.0 };
+                let chance = ground * smoothstep(0.58, 0.72, field) * 0.7 * shade;
                 if hash01(ux, uy, s ^ 0xAA) >= chance {
                     continue;
                 }
-                // A stone of its own size, round and a little lumpy.
-                let r = 1.5 + 3.0 * hash01(ux, uy, s ^ 0xBB);
-                let ir = r.ceil() as i32;
-                for dy in -ir..=ir {
-                    for dx in -ir..=ir {
-                        let lump = 0.85 + 0.3 * hash01(ux * 16 + (dx + 8) as u32, uy * 16 + (dy + 8) as u32, s ^ 0xCC);
-                        if ((dx * dx + dy * dy) as f32) <= r * r * lump {
-                            let (px, py) = (x as i32 + dx, y as i32 + dy);
-                            if self.inside(px, py) {
-                                self.put_stones(px as usize, py as usize);
-                            }
-                        }
-                    }
+                let size = 1 + (hash01(ux, uy, s ^ 0xBB) * STONE_MOST as f32).min(STONE_MOST as f32 - 1.0) as u8;
+                self.lay_stone(x as f32, y as f32, size);
+            }
+        }
+    }
+
+    /// Lays a loose stone of `size` (1 to STONE_MOST: the stone it gives)
+    /// with its middle at a point, into its STONE_STEP square of the stone
+    /// map, its pixels on whatever open ground there is under it (under the
+    /// trees too). False if none of it could lie there.
+    pub fn lay_stone(&mut self, x: f32, y: f32, size: u8) -> bool {
+        if !self.inside(x as i32, y as i32) {
+            return false;
+        }
+        let (gx, gy) = (x as usize / STONE_STEP, y as usize / STONE_STEP);
+        let stone = Stone { x: x as u16, y: y as u16, size: size.clamp(1, STONE_MOST) };
+        let cell = gy * self.size.div_ceil(STONE_STEP) + gx;
+        // (A stone already in the square goes first.)
+        self.forget_stone(cell);
+        let mut laid = false;
+        for (px, py) in stone.pixels(self.seed) {
+            if self.inside(px, py) {
+                let i = self.idx(px as usize, py as usize);
+                if self.cover[i] == C_NONE && can_build(self.ground[i]) {
+                    self.cover[i] = C_STONES;
+                    laid = true;
                 }
+            }
+        }
+        if laid {
+            self.stones[cell] = stone.pack();
+            let c = self.chunk_of(x as usize, y as usize);
+            self.stone_count[c] += 1;
+        }
+        laid
+    }
+
+    /// The chunk a pixel is in.
+    fn chunk_of(&self, x: usize, y: usize) -> usize {
+        (y / CHUNK) * (self.size / CHUNK) + x / CHUNK
+    }
+
+    /// The stone of a square of the stone map, if one lies there still -
+    /// by the map, which a stone built over is in till it is looked at
+    /// (`stone_lies`).
+    pub fn stone(&self, cell: usize) -> Option<Stone> {
+        Stone::unpack(self.stones.get(cell).copied().unwrap_or(0), cell, self.size)
+    }
+
+    /// Does the stone of a square lie there still: in the map, and some of
+    /// its pixels still loose stones? One built over, or under a road, is
+    /// taken off the map when it is found out.
+    pub fn stone_lies(&mut self, cell: usize) -> bool {
+        let Some(stone) = self.stone(cell) else { return false };
+        let seed = self.seed;
+        if stone.pixels(seed).any(|(x, y)| self.inside(x, y) && self.cover[self.idx(x as usize, y as usize)] == C_STONES) {
+            return true;
+        }
+        self.forget_stone(cell);
+        false
+    }
+
+    /// Takes a stone off the stone map (its pixels as they are).
+    fn forget_stone(&mut self, cell: usize) {
+        if let Some(stone) = self.stone(cell) {
+            self.stones[cell] = 0;
+            let c = self.chunk_of(stone.x as usize, stone.y as usize);
+            self.stone_count[c] = self.stone_count[c].saturating_sub(1);
+        }
+    }
+
+    /// Mines a stone whole: its pixels cleared - on a site, back to the
+    /// site's ground - and the stone it gives.
+    pub fn mine_stone(&mut self, cell: usize, site: bool) -> u8 {
+        let Some(stone) = self.stone(cell) else { return 0 };
+        for (x, y) in stone.pixels(self.seed) {
+            if self.inside(x, y) {
+                let i = self.idx(x as usize, y as usize);
+                if self.cover[i] == C_STONES {
+                    self.cover[i] = if site { M_SITE } else { C_NONE };
+                    self.touch(x as usize, y as usize);
+                }
+            }
+        }
+        self.forget_stone(cell);
+        stone.size
+    }
+
+    /// The square of the stone map whose stone lies on a pixel, if any.
+    pub fn stone_at(&self, x: i32, y: i32) -> Option<usize> {
+        let cols = self.size.div_ceil(STONE_STEP) as i32;
+        let (gx, gy) = (x.div_euclid(STONE_STEP as i32), y.div_euclid(STONE_STEP as i32));
+        (gy - 1..=gy + 1)
+            .filter(|&cy| cy >= 0 && cy < cols)
+            .flat_map(|cy| (gx - 1..=gx + 1).filter(|&cx| cx >= 0 && cx < cols).map(move |cx| (cy * cols + cx) as usize))
+            .find(|&c| self.stone(c).is_some_and(|s| s.holds(self.seed, x, y)))
+    }
+
+    /// The squares of the stone map whose stones' middles lie in a chunk.
+    pub fn stones_in_chunk(&self, chunk: usize) -> impl Iterator<Item = (usize, Stone)> + '_ {
+        let per_row = self.size / CHUNK;
+        let (x0, y0) = ((chunk % per_row) * CHUNK, (chunk / per_row) * CHUNK);
+        let cols = self.size.div_ceil(STONE_STEP);
+        (y0 / STONE_STEP..((y0 + CHUNK).div_ceil(STONE_STEP)).min(cols))
+            .flat_map(move |gy| (x0 / STONE_STEP..((x0 + CHUNK).div_ceil(STONE_STEP)).min(cols)).map(move |gx| gy * cols + gx))
+            .filter_map(move |c| self.stone(c).map(|s| (c, s)))
+            .filter(move |(_, s)| (x0..x0 + CHUNK).contains(&(s.x as usize)) && (y0..y0 + CHUNK).contains(&(s.y as usize)))
+    }
+
+    /// The stone map set by the cover as it lies (a save laid back on the
+    /// map made anew): a stone with none of its pixels still loose stones
+    /// was mined or built over; and each chunk's count again.
+    pub fn recount_stones(&mut self) {
+        for cell in 0..self.stones.len() {
+            self.stone_lies(cell);
+        }
+        self.stone_count = vec![0; self.stone_count.len()];
+        for cell in 0..self.stones.len() {
+            if let Some(s) = self.stone(cell) {
+                let c = self.chunk_of(s.x as usize, s.y as usize);
+                self.stone_count[c] += 1;
             }
         }
     }
@@ -2642,6 +2726,66 @@ fn crown_shade(dx: f32, dy: f32, r: f32, d2: f32) -> u8 {
 pub enum TreeState {
     Standing,
     Felled,
+}
+
+/// A loose stone on the stone map (`World::stones`): where its middle is,
+/// and its size - the stone it gives, mined whole in one trip.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stone {
+    pub x: u16,
+    pub y: u16,
+    pub size: u8,
+}
+
+impl Stone {
+    /// How far its pixels reach from its middle: 1.5 px for the smallest,
+    /// 4.5 for the largest.
+    pub fn r(&self) -> f32 {
+        0.75 + 0.75 * self.size as f32
+    }
+
+    /// Its pixels: round, and a little lumpy.
+    pub fn pixels(self, seed: u32) -> impl Iterator<Item = (i32, i32)> {
+        let (r, ir) = (self.r(), self.r().ceil() as i32);
+        let (x, y) = (self.x as i32, self.y as i32);
+        (-ir..=ir)
+            .flat_map(move |dy| (-ir..=ir).map(move |dx| (dx, dy)))
+            .filter(move |&(dx, dy)| {
+                let lump = 0.85 + 0.3 * hash01((x * 16 + dx + 8) as u32, (y * 16 + dy + 8) as u32, seed ^ 0xCC);
+                ((dx * dx + dy * dy) as f32) <= r * r * lump
+            })
+            .map(move |(dx, dy)| (x + dx, y + dy))
+    }
+
+    /// Is a pixel one of its own?
+    pub fn holds(&self, seed: u32, x: i32, y: i32) -> bool {
+        (x - self.x as i32).abs() <= 5 && (y - self.y as i32).abs() <= 5 && self.pixels(seed).any(|p| p == (x, y))
+    }
+
+    /// Packed in a `u16` for its square of the stone map: where in the
+    /// square (4 + 4 bits), its size (3 bits), and a bit set (0: none).
+    pub fn pack(&self) -> u16 {
+        let (dx, dy) = (self.x as usize % STONE_STEP, self.y as usize % STONE_STEP);
+        (1 << 11) | ((self.size as u16) << 8) | ((dy as u16) << 4) | dx as u16
+    }
+
+    pub fn unpack(packed: u16, cell: usize, size: usize) -> Option<Stone> {
+        if packed & (1 << 11) == 0 {
+            return None;
+        }
+        let cols = size.div_ceil(STONE_STEP);
+        let (gx, gy) = (cell % cols, cell / cols);
+        let (dx, dy) = ((packed & 15) as usize, ((packed >> 4) & 15) as usize);
+        Some(Stone { x: (gx * STONE_STEP + dx) as u16, y: (gy * STONE_STEP + dy) as u16, size: ((packed >> 8) & 7) as u8 })
+    }
+
+    pub fn cx(&self) -> f32 {
+        self.x as f32 + 0.5
+    }
+
+    pub fn cy(&self) -> f32 {
+        self.y as f32 + 0.5
+    }
 }
 
 /// A tree of the tree map: the pixel its crown is round, its crown's size

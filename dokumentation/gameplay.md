@@ -632,8 +632,10 @@ up on it. The panel shows how much of the day's road stone was taken.
 
 Nobody with free hands sits idle: with no site to build and no load to carry, they fell the
 nearest trees while the stores have room for wood (up to twice the plan's aim for it), with less
-than ten days of food per head they go foraging, and failing both they pick up loose stones (up
-to twice the aim for stone). Since 2026-11-20 (the owner's) there is no cap on how many fell -
+than ten days of food per head they go foraging, and failing both they mine loose stones (up
+to twice the aim for stone). **While the stores hold under 20 stone, a loose stone comes before
+all of that** (`STONE_KEEP`, since 2026-11-26, the owner: "always try to keep a storage of
+20"). Since 2026-11-20 (the owner's) there is no cap on how many fell -
 sites and loads always come first - and with no tree or stones in reach of the fire or hall they
 stand at (the middle of a grown town is cleared), they walk to the town hall, or the nearest
 forester's hut, that has some in reach, and gather there. (Before: at most a quarter of the
@@ -652,7 +654,13 @@ the site, idle villagers among them - fell every tree on it and 2 px round it fi
 and the logs lie on the site as its first timber (a town hall's go into its yards); nothing goes
 up until it is clear, and of an evening the site waits. A tree the builders cannot walk to - water or another building's ground in their way - is left standing and the building is got on with; it goes when the building is finished (since 2026-11-24: before, the site waited for it for ever, its builders walking out and back each day). Until it is clear, its outline shows over
 the trees - a light dashed line, faintly filled - so a site marked in the forest can be seen
-(since 2026-11-18). A building put up whole has its trees gone at once. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
+(since 2026-11-18). A building put up whole has its trees gone at once. **Loose stones on a
+site are cleared too** (since 2026-11-26, the owner; before, a site marked over them buried
+them unmined): they lie on its ground after it is marked, and once its trees are down its
+builders mine them one by one, nothing going up before. Their stone goes to the building as far
+as it still wants stone (a town house's twenty, a smelter's fifteen; the town hall's into its
+store); the rest the builder carries to a store and comes back. A wall, a moat or a road is laid
+over loose stones as before, taking them unmined. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
 uses gets no builders: those on it leave at once for other work - most often carrying that
 wood there - and come back when it has arrived.
 
@@ -991,9 +999,7 @@ the horses need (and the grass is not under snow), villagers with nothing else t
 the grass 25 to 140 px from the hall with a scythe, 5 pixels to a unit, five units to a load
 carried back to a store.
 
-Loose stones lie in fields (since 2026-11-20, as Banished has them; scattered pixels before): where a slow noise rises, stones of 3 to 9 pixels across, lit on one side - most on rock and gravel, fewer on poor ground, rarely on grass. A stone is picked up a pixel at a time, so a big one gives several loads. Anyone with
-nothing better to do picks them up (four pixels make a unit of stone) while the stores have room
-for stone, once felling and foraging have nothing for them. They are gone for good once picked up.
+Loose stones lie in fields (since 2026-11-20, as Banished has them; scattered pixels before): where a slow noise rises, stones of 3 to 9 pixels across, lit on one side - most on rock and gravel, fewer on poor ground, rarely on grass - and since 2026-11-26 under the trees too, a third as many as in the open on the same ground, hidden by the crowns till the trees go (on a 4096 map of lake land 752 of its 1,848 stones). **They make a stone map, like the tree map** (since 2026-11-26, the owner): each stone is one thing, giving 1 to 5 stone by its size, and is mined whole in one trip - a while at it for each unit (150 ticks; four pixels picked up at 38 ticks each before), carried in, and gone for good. Anyone with nothing better to do mines them while the stores have room for stone, once felling and foraging have nothing for them - before those while the stores hold under 20.
 
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
 bread, meat - all of them food - and honey (for the brewery; no longer eaten since 2026-11-19, and

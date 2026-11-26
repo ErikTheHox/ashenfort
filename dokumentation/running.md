@@ -327,7 +327,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 18. At the start, settlers mark out houses, a fire pit and a forester's besides the hall, and at most a quarter fell trees.
 19. Farms side by side split the land and each still sows a full field.
 20. A farm clears forest on its land in autumn and winter.
-21. Loose stones are picked up, and do not come back.
+21. Loose stones are mined, each whole in one trip, and do not come back.
 22. A forester far from the stores gets a storage yard.
 23. Every store keeps its own goods; the village totals are their sum; the hall among houses pulls wood and bread from a store standing alone.
 24. Horses eat only hay: with grain but no hay they go unfed and do not work the mine; in spring they graze their pen.

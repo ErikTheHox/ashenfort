@@ -979,6 +979,9 @@ impl Game {
                 if self.buildings[i].as_ref().is_some_and(|b| !b.built && b.trees) && self.site_tree(i as u16, (0.0, 0.0)).is_none() {
                     self.buildings[i].as_mut().unwrap().trees = false;
                 }
+                if self.buildings[i].as_ref().is_some_and(|b| !b.built && b.stones) && self.site_stone(i as u16, (0.0, 0.0)).is_none() {
+                    self.buildings[i].as_mut().unwrap().stones = false;
+                }
             }
         }
 
@@ -2402,6 +2405,7 @@ impl Game {
             built: false,
             broken: false,
             trees: false,
+            stones: false,
             winding: 0,
             progress: 0,
             builders: 0,
@@ -2576,10 +2580,32 @@ impl Game {
             }
         }
         let trees = self.site_tree(idx as u16, (pose.x, pose.y)).is_some();
+        let stones = self.site_stone(idx as u16, (pose.x, pose.y)).is_some();
         if let Some(b) = self.buildings[idx].as_mut() {
-            b.trees = trees;
+            (b.trees, b.stones) = (trees, stones);
         }
         Ok(idx as u16)
+    }
+
+    /// The middle of the loose stone on site `i`'s ground nearest `from`, and
+    /// the stone it gives, if any (since 2026-11-26). A wall's or a moat's
+    /// takes its stones as it is laid: none.
+    pub(crate) fn site_stone(&self, i: u16, from: (f32, f32)) -> Option<((f32, f32), u8)> {
+        let b = self.buildings.get(i as usize)?.as_ref()?;
+        if b.line.is_some() {
+            return None;
+        }
+        let w = &self.world;
+        let mut cells: Vec<usize> = Vec::new();
+        b.pose.pixels(0.0, |x, y, _, _| {
+            if w.inside(x, y) && w.cover[w.idx(x as usize, y as usize)] == C_STONES && let Some(c) = w.stone_at(x, y) && !cells.contains(&c) {
+                cells.push(c);
+            }
+        });
+        cells.into_iter().filter_map(|c| w.stone(c)).map(|s| ((s.cx(), s.cy()), s.size)).min_by(|a, b| {
+            let d = |p: (f32, f32)| (p.0 - from.0).powi(2) + (p.1 - from.1).powi(2);
+            d(a.0).total_cmp(&d(b.0))
+        })
     }
 
     /// The nearest point to `from` of a tree still standing on site `i` (its
@@ -2775,7 +2801,7 @@ impl Game {
             self.roomy.push(idx);
         }
         // (Whatever canopy is left over it goes: one put up whole was never cleared.)
-        b.trees = false;
+        (b.trees, b.stones) = (false, false);
         match b.line.as_deref() {
             Some(p) => {
                 p.clear(&mut self.world);

@@ -32,7 +32,8 @@ use std::path::PathBuf;
 /// lakes they cross (2026-11-24) changed only water's depth away from the
 /// towns, and a save's own changed chunks are laid back as they were. 4: a
 /// valley's floor twice as wide and walled ranges lower (2026-11-25).
-pub const MAP_TURN: u32 = 4;
+/// 5: the stone map, stones under the trees too (2026-11-26).
+pub const MAP_TURN: u32 = 5;
 /// A save's first bytes: those since 2026-11-24, CBOR; and those from
 /// before, bincode, which cannot be read.
 const MAGIC: &[u8; 8] = b"FDSAVE\x00\x02";
@@ -390,12 +391,16 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
             *t = packed;
         }
     }
+    // The stones as laid; once the town's ground is back on, those mined
+    // or built over since are gone from it (`recount_stones`).
+    (world.stones, world.stone_count) = (made.stones, made.stone_count);
     for Chunk { at, layer, px } in body.chunks.iter().filter(|_| !map_changed) {
         if *at as usize >= world.made.len() || *layer >= 4 || px.len() != CHUNK * CHUNK {
             return Err(damaged());
         }
         world.put_chunk_bytes(*at as usize, *layer as usize, px);
     }
+    world.recount_stones();
     crate::world::progress(0.97, "MAPPING THE WAYS");
     game.nav = Nav::new(&game.world);
     // What another build's save brought that this one has not: buildings of

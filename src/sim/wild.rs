@@ -323,20 +323,20 @@ impl Game {
         best.map(|(_, spot)| spot)
     }
 
-    /// The nearest loose stones that can be reached from a hub: chunk by
-    /// chunk outward, looking only into chunks that have some. A chunk whose
-    /// stones were built over is marked empty when it is found out.
+    /// The nearest loose stone that can be reached from a hub (its middle):
+    /// chunk by chunk outward, looking only into chunks with some on the
+    /// stone map. A stone built over is taken off the map when it is found
+    /// out (`World::stone_lies`).
     pub(super) fn find_stones(&mut self, from: (f32, f32), hub: u16) -> Option<(f32, f32)> {
-        if self.world.stones_left == 0 {
-            return None;
-        }
         let field = self.fields.get(hub as usize)?.as_ref()?;
         let world = &mut self.world;
         let per_row = (world.size / CHUNK) as i32;
         let (cx, cy) = (from.0 as i32 / CHUNK as i32, from.1 as i32 / CHUNK as i32);
         let reach = (HUB_RADIUS * CELL / CHUNK) as i32;
+        // (Again from the start whenever the nearest turns out built over.)
+        'again: loop {
         for ring in 0..=reach {
-            let mut best: Option<(f32, (f32, f32))> = None;
+            let mut best: Option<(f32, usize, (f32, f32))> = None;
             for dy in -ring..=ring {
                 for dx in -ring..=ring {
                     let (kx, ky) = (cx + dx, cy + dy);
@@ -344,44 +344,29 @@ impl Game {
                         continue;
                     }
                     let c = (ky * per_row + kx) as usize;
-                    if world.chunk_stones[c] == 0 {
+                    if world.stone_count[c] == 0 {
                         continue;
                     }
-                    // The chunk's stones, listed once (then kept up to date).
-                    if world.stone_lists.len() != world.chunk_stones.len() {
-                        world.stone_lists = vec![None; world.chunk_stones.len()];
-                    }
-                    if world.stone_lists[c].is_none() {
-                        let (x0, y0) = (kx as usize * CHUNK, ky as usize * CHUNK);
-                        let list = (y0..y0 + CHUNK).flat_map(|y| (x0..x0 + CHUNK).map(move |x| (x, y))).filter(|&(x, y)| world.cover[world.idx(x, y)] == C_STONES).map(|(x, y)| (x as u16, y as u16)).collect();
-                        world.stone_lists[c] = Some(list);
-                    }
-                    let cover = &world.cover;
-                    let size = world.size;
-                    let list = world.stone_lists[c].as_mut().unwrap();
-                    list.retain(|&(x, y)| cover[y as usize * size + x as usize] == C_STONES);
-                    let any = !list.is_empty();
-                    for &(x, y) in list.iter() {
-                        let spot = (x as f32 + 0.5, y as f32 + 0.5);
+                    for (cell, s) in world.stones_in_chunk(c).collect::<Vec<_>>() {
+                        let spot = (s.cx(), s.cy());
                         let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
-                        if best.is_none_or(|(best_d, _)| d < best_d) && field.reaches(spot.0, spot.1) {
-                            best = Some((d, spot));
+                        if best.is_none_or(|(best_d, ..)| d < best_d) && field.reaches(spot.0, spot.1) {
+                            best = Some((d, cell, spot));
                         }
-                    }
-                    if !any {
-                        world.stones_left = world.stones_left.saturating_sub(world.chunk_stones[c] as u32);
-                        world.chunk_stones[c] = 0;
                     }
                 }
             }
-            if let Some((_, spot)) = best {
-                return Some(spot);
+            if let Some((_, cell, spot)) = best {
+                if world.stone_lies(cell) {
+                    return Some(spot);
+                }
+                continue 'again;
             }
         }
-        None
+        return None;
+        }
     }
 
-    /// The nearest pixel of loose stones within a few steps of a point.
     /// Are the horses short of hay, with no farm yet to mow it? Then idle
     /// hands mow the grass near the town (not under snow).
     pub(super) fn hay_short(&self) -> bool {
@@ -443,20 +428,6 @@ impl Game {
             for dx in -3..=3 {
                 if self.grass_at(cx + dx, cy + dy) && best.is_none_or(|(d, _)| dx * dx + dy * dy < d) {
                     best = Some((dx * dx + dy * dy, ((cx + dx) as f32 + 0.5, (cy + dy) as f32 + 0.5)));
-                }
-            }
-        }
-        best.map(|(_, spot)| spot)
-    }
-
-    pub(super) fn stones_near(&self, x: f32, y: f32) -> Option<(f32, f32)> {
-        let (cx, cy) = (x as i32, y as i32);
-        let mut best: Option<(i32, (f32, f32))> = None;
-        for dy in -4..=4 {
-            for dx in -4..=4 {
-                let (px, py) = (cx + dx, cy + dy);
-                if self.world.inside(px, py) && self.world.cover[self.world.idx(px as usize, py as usize)] == C_STONES && best.is_none_or(|(d, _)| dx * dx + dy * dy < d) {
-                    best = Some((dx * dx + dy * dy, (px as f32 + 0.5, py as f32 + 0.5)));
                 }
             }
         }

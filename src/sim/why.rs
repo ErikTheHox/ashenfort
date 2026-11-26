@@ -69,7 +69,7 @@ impl Game {
                     return Some(Why::NoMaterial(c));
                 }
             }
-            let building = self.npcs.iter().any(|n| n.site == i && matches!(n.state, State::Build | State::ToBuild | State::Chop));
+            let building = self.npcs.iter().any(|n| n.site == i && matches!(n.state, State::Build | State::ToBuild | State::Chop | State::Stones));
             return Some(if building { Why::Working } else if self.at_rest() { Why::Evening } else { Why::NoBuilder });
         }
         if kind.jobs() == 0 || kind == Kind::TownHall {
@@ -111,6 +111,11 @@ impl Game {
         }
         // A smithy with a tool in store for every one wanted.
         if kind == Kind::Smithy && self.tools >= self.stock_aim(Cargo::Tools) {
+            return Some(Why::NotWanted);
+        }
+        // A hay cutter with as much hay in store as the horses want (none
+        // with no horses): its mowers are let go after a day (`plan_places`).
+        if kind == Kind::HayCutter && !self.cutting_hay() {
             return Some(Why::NotWanted);
         }
         // A workshop with nothing to make, or short of what it makes it from.
