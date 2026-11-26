@@ -189,7 +189,8 @@ shows the keys as bound; the help (`F1`) and the first hint still name the game'
 autosave (a toggle), and sliders for the master volume (everything, over the three under it; since
 2026-11-25, starting at 10), the sound effects' volume, the ambience's (the town, forest and river
 beds, work and animals) and the music's - press and drag, 0 (off) to 10 (the three start at 8;
-each slider takes up to 30 dB off, the master's added to each). Both are kept in `settings.txt` beside the
+each slider linear in the sound's level - 5 half as loud as 10, 1 a tenth - and the master's
+multiplied in; since 2026-11-26, the owner's: until then 3 dB off a step, logarithmic). Both are kept in `settings.txt` beside the
 saves, read at start and written on every change.
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
@@ -699,6 +700,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 390. Six houses out of every market's reach in a town of eight people get a market among them; five do not (`a_neighbourhood_of_six_houses_without_a_market_gets_one`).
 391. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its stone mine, coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
 392. A carpenter's (locked, no forester) burnt down with one of the dead near the town is not marked out again; the dead gone, it is - the same kind, place and way round - and its ruin cleared (`a_building_burnt_down_is_marked_out_again`).
+393. A volume slider is linear in the sound's level: every step from 1 to 10 is that many tenths of full (`a_slider_is_linear_in_level`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
