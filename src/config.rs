@@ -1732,11 +1732,17 @@ pub const SEEK_DOUBLINGS: u8 = 3;
 /// The player marks sites; villagers do the building. Left to themselves they
 /// also found what they lack, but never more than MAX_OPEN_SITES sites at
 /// once and one more for every SITES_PEOPLE people, so what has been started
-/// (the player's sites included) is finished first. Houses: two sites at a
-/// time, or one for every HOMELESS_PER_HOUSE_SITE homeless if more.
+/// (the player's sites included) is finished first. Houses: HOUSE_SITES_LEAST
+/// sites at a time, or one for every HOMELESS_PER_HOUSE_SITE homeless if
+/// more; and they are built ahead, for HOUSE_BEDS_AHEAD grown-ups besides the
+/// homeless and those on the road - about a day's newcomers (the owner,
+/// 2026-11-26: faster houses; 2 sites, one per 4 homeless, and none ahead
+/// before).
 pub const MAX_OPEN_SITES: usize = 8;
 pub const SITES_PEOPLE: usize = 20;
-pub const HOMELESS_PER_HOUSE_SITE: usize = 4;
+pub const HOMELESS_PER_HOUSE_SITE: usize = 2;
+pub const HOUSE_SITES_LEAST: usize = 4;
+pub const HOUSE_BEDS_AHEAD: usize = 10;
 /// For this many days after the town hall is marked the villagers build only
 /// what the player marks, so there is time to lay the village out.
 pub const GRACE_DAYS: u32 = 2;

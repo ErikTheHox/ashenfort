@@ -3919,6 +3919,10 @@ Make it so a stonemine must be built before coal and iton mines
 Clay pit should be built automaticaly by spring 6 the first one at lest
   When does a stone mine unlock coal and iron mines? -> Once placed (Recommended)
   The villagers open coal and iron mines at 40 people but a stone mine only at 60, so with this rule their coal and iron would wait until 60. What should they do? -> Stone mine at 40 (Recommended)
+Faster automatic house placment is wanted
+  Villagers mark a new house only when there are more homeless adults than beds already coming; at most 2 house sites at a time (or 1 per 4 homeless); and houses come after food in their once-every-5-seconds list (they mark one building per check). What should make it faster? Pick any. -> Build ahead (Recommended), More sites at once, Houses before food
+Remove the range indicator for haulers
+Selecting a war stable and then right clicking somewhere will set rally point, same for other garrisons
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
