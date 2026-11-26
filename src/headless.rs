@@ -3104,10 +3104,10 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 60, my: 160, ..Default::default() }, "garrison_hired");
         session.pinned = None;
         if let Some(co) = session.game.companies.first() {
-            (session.picked, session.cam.x, session.cam.y) = (Some(co.id), co.anchor.0, co.anchor.1 + 20.0);
+            (session.picked, session.cam.x, session.cam.y) = (vec![co.id], co.anchor.0, co.anchor.1 + 20.0);
             snap(&mut session, Input { mx: 30, my: 215, ..Default::default() }, "company_orders");
         }
-        (session.picked, session.cam.x, session.cam.y) = (None, c, c);
+        (session.picked, session.cam.x, session.cam.y) = (Vec::new(), c, c);
         // A second company, still taking recruits, for the war panel's list.
         let _ = session.game.apply(crate::sim::Command::Hire(g, 5));
     }
@@ -3244,16 +3244,39 @@ fn ui_shots(game: Game, args: &Args) {
     match bowmen {
         Some((id, at)) => {
             let _ = session.game.apply(crate::sim::Command::Order(id, crate::sim::war::Order::Guard));
-            session.picked = Some(id);
+            session.picked = vec![id];
             let was = (session.cam.x, session.cam.y);
             (session.cam.x, session.cam.y) = at;
             snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, "picked_bowmen_far");
             session.cam.zoom = 1;
             snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, "picked_bowmen");
-            session.picked = None;
+            session.picked.clear();
             (session.cam.x, session.cam.y) = was;
         }
         None => println!("  no company of bowmen out to pick"),
+    }
+    // The companies out boxed in together (the owner, 2026-11-26): their
+    // order menu, then a line being drawn out with the right button, each
+    // soldier's spot in it shown (`picked_group`, `line_preview`); let go,
+    // they go to it.
+    let out: Vec<(u32, (f32, f32))> = session.game.companies.iter().filter(|c| c.formed && c.out && !session.game.is_crew(c.id)).map(|c| (c.id, c.anchor)).collect();
+    if out.len() >= 2 {
+        let n = out.len() as f32;
+        let mid = (out.iter().map(|c| c.1 .0).sum::<f32>() / n, out.iter().map(|c| c.1 .1).sum::<f32>() / n);
+        let was = (session.cam.x, session.cam.y, session.cam.zoom);
+        (session.cam.x, session.cam.y, session.cam.zoom) = (mid.0, mid.1, 1);
+        session.picked = out.iter().map(|c| c.0).collect();
+        snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, "picked_group");
+        session.menu = None;
+        // (Out on the map right of the order menu.)
+        let (a, b) = ((250, 120), (420, 100));
+        snap(&mut session, Input { mx: a.0, my: a.1, right_down: true, ..Default::default() }, "line_preview");
+        snap(&mut session, Input { mx: b.0, my: b.1, right_down: true, ..Default::default() }, "line_preview");
+        snap(&mut session, Input { mx: b.0, my: b.1, ..Default::default() }, "line_sent");
+        session.picked.clear();
+        (session.cam.x, session.cam.y, session.cam.zoom) = was;
+    } else {
+        println!("  fewer than two companies out to box in");
     }
     // A wall being drawn out: pressed, dragged to its end, its middle marker
     // dragged out to bend it - not yet built.
