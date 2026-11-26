@@ -729,19 +729,26 @@ pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 /// A clay pit stands by water - some of the water within CLAY_WATER px of
 /// it - and its diggers bring up a unit of clay every CLAY_TICKS while the
 /// stores hold under CLAY_KEEP. Villagers found one within CLAY_SEARCH px of
-/// the town hall once there is a tile kiln.
+/// the town hall (320 until 2026-11-26, the owner's: a town with no water
+/// so near had no bricks, and so no smelter or smiths) when bricks are
+/// wanted: from the end of the first spring, or once there is an iron mine,
+/// a house of tier 2, a kiln or a potter - and then BRICK_KILNS kilns (one
+/// before summer), ahead of the town's other sites (`Game::settle`).
 pub const CLAY_WATER: f32 = 8.0;
 pub const CLAY_TICKS: u32 = 240;
 pub const CLAY_KEEP: u32 = 40;
-pub const CLAY_SEARCH: f32 = 320.0;
+pub const CLAY_SEARCH: f32 = 640.0;
+pub const BRICK_KILNS: usize = 2;
 /// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
 /// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles
 /// and the sites built of bricks still want, and TILES_KEEP more. A tiled
 /// roof takes ROOF_TILES; a smithy, smelter or weaponsmith SMITH_BRICKS to
 /// build (`Kind::brick_cost`), and none can be placed before a brick kiln.
+/// TILES_KEEP is enough for all three (10 until 2026-11-26, the owner's:
+/// bricks ready for the smelter as soon as it is wanted).
 pub const TILE_TICKS: u32 = 360;
-pub const TILES_KEEP: u32 = 10;
+pub const TILES_KEEP: u32 = 30;
 pub const ROOF_TILES: u32 = 10;
 pub const SMITH_BRICKS: u32 = 10;
 /// A potter throws and fires 2 clay into 2 pottery, with a unit of wood,

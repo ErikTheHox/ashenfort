@@ -141,6 +141,24 @@ impl Game {
         if short && !waiting(Kind::Woodcutter) && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.seek(Kind::Woodcutter, |g| g.found_lodge(Kind::Woodcutter, centre, town)) {
             return;
         }
+        // Bricks, ahead of the other sites (the owner, 2026-11-26): from the
+        // end of the first spring - or sooner, once there is an iron mine,
+        // for the smelter and the smiths are built of bricks, a house of
+        // tier 2 earning tiles, or a kiln or potter wanting clay - a clay pit
+        // and brick kilns, BRICK_KILNS from summer on and one before; the
+        // player's own counted. A kiln's site waits for its stone if there is
+        // none yet; both kilns may be sites at once.
+        let shingled = self.buildings.iter().flatten().any(|b| b.built && b.kind().is_home() && b.tier >= 2);
+        let summer = day >= SEASON_DAYS;
+        if summer || shingled || of(Kind::IronMine) + of(Kind::TileKiln) + of(Kind::Potter) > 0 {
+            if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
+                return;
+            }
+            let kilns = if summer { BRICK_KILNS } else { 1 };
+            if spare >= Kind::TileKiln.wood_cost() && unlocked(Kind::TileKiln) && of(Kind::TileKiln) < kilns && self.seek(Kind::TileKiln, |g| g.found_in_town(Kind::TileKiln, centre, (48.0, 120.0))) {
+                return;
+            }
+        }
         // Beyond that, only while few sites are open: what has been started
         // (the player's sites included) comes first.
         if self.sites.len() >= MAX_OPEN_SITES + pop / SITES_PEOPLE {
@@ -417,20 +435,10 @@ impl Game {
         if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.seek(Kind::Weaver, |g| g.found_in_town(Kind::Weaver, centre, (48.0, 120.0))) {
             return;
         }
-        // A brick kiln once houses are reaching tier 2 (shingles), or once
-        // there is an iron mine - the smiths' buildings take bricks - and a
-        // clay pit by the water for it.
-        let shingled = self.buildings.iter().flatten().any(|b| b.built && b.kind().is_home() && b.tier >= 2);
-        let bricks = shingled || of(Kind::IronMine) > 0;
-        if afford(Kind::TileKiln) && self.stone >= Kind::TileKiln.stone_cost() && of(Kind::TileKiln) == 0 && bricks && self.seek(Kind::TileKiln, |g| g.found_in_town(Kind::TileKiln, centre, (48.0, 120.0))) {
-            return;
-        }
-        // A potter too, for the pottery a house of tier 2 wants.
+        // (The clay pit and brick kilns: up at the top, with the bricks.)
+        // A potter, for the pottery a house of tier 2 wants (once the clay
+        // pit stands: it is locked till then).
         if afford(Kind::Potter) && of(Kind::Potter) == 0 && shingled && self.seek(Kind::Potter, |g| g.found_in_town(Kind::Potter, centre, (48.0, 120.0))) {
-            return;
-        }
-        // The clay pit first: the kiln and the potter are locked till it stands.
-        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && (of(Kind::TileKiln) + of(Kind::Potter) > 0 || bricks) && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
             return;
         }
         // A tannery once a leatherworker is wanted (wool, and people with
