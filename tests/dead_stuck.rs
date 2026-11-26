@@ -9,8 +9,9 @@
 //! rank with it, stood with it, 870 to 1,420 px out, on seeds 1 to 3. Now
 //! one off its way goes back onto it first (`Game::way_back`).
 //!
-//! `SEED=1 DAYS=3 cargo test --release --test dead_stuck -- --ignored
-//! --nocapture` prints each one found stuck: where, what it stands on, what
+//! `SEED=1 DAYS=3 LAYOUT=valley cargo test --release --test dead_stuck --
+//! --ignored --nocapture` (LAYOUT valley, passes or open) prints each one
+//! found stuck: where, what it stands on, what
 //! lies straight on to the town, and its last steps.
 use final_defense::config::*;
 use final_defense::sim::building::{Kind, Pose};
@@ -33,8 +34,8 @@ fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
 /// before the town till the horn (RAID_MUSTER_TICKS), then its turn to
 /// storm (RAID_STORM_WAIT) - with no building within 120 px, and how far
 /// from the hall each of them is at the end.
-fn follow_raid(seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
-    let mut sess = Session::start(&Setup { layout: Layout::Valley, size, seed });
+fn follow_raid(layout: Layout, seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
+    let mut sess = Session::start(&Setup { layout, size, seed });
     let game = &mut sess.game;
     game.raids = true;
     game.stand_in = true;
@@ -90,7 +91,7 @@ fn follow_raid(seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
 #[test]
 fn a_valleys_first_raid_reaches_the_town() {
     for seed in [1, 3] {
-        let (stuck, away) = follow_raid(seed, 4096, 3);
+        let (stuck, away) = follow_raid(Layout::Valley, seed, 4096, 3);
         assert!(stuck.is_empty(), "seed {seed}: the dead stood still on their way in:\n{}", stuck.join("\n"));
         assert!(away.iter().all(|&d| d < 400), "seed {seed}: at the town by the third day: {away:?}");
     }
@@ -99,7 +100,12 @@ fn a_valleys_first_raid_reaches_the_town() {
 #[test]
 #[ignore = "a look for the stuck, printed: see the file's head"]
 fn look_for_the_stuck() {
-    let (stuck, away) = follow_raid(env("SEED", 1), env("SIZE", 4096), env("DAYS", 3));
+    let layout = match std::env::var("LAYOUT").as_deref() {
+        Ok("passes") => Layout::Passes,
+        Ok("open") => Layout::Open,
+        _ => Layout::Valley,
+    };
+    let (stuck, away) = follow_raid(layout, env("SEED", 1), env("SIZE", 4096), env("DAYS", 3));
     for s in &stuck {
         eprintln!("STUCK {s}");
     }

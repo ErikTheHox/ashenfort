@@ -1940,6 +1940,13 @@ the last open ground before it, so nobody is sent round a river or a block of ho
 25 px from the rest (before, the nearest open cell to it, which could be across the water). A company's own
 field (`advance`) reaches as far as it is going (`COMPANY_FIELD_CELLS` to `COMPANY_FIELD_MAX`
 cells either way) and is made afresh when the dead have moved an eighth of the way, or four cells.
+Where the field is made but does not reach the company's middle (the way round goes further out
+than it), `Game::way_on` steps the middle along the cells of a search to the goal (`Nav::search`,
+`SOLDIER_SEARCH_CELLS`, as a soldier's way round: `Company::way`, not saved); a search that finds
+no way at all (`Search::Nowhere`) halts it at the last open ground toward the goal (`near_side`),
+searching again every `SOLDIER_LOST` ticks - halted there on a march, the march ends and its post
+is where it stands; one given up as too far leaves it to go straight on
+as before (since 2026-11-26: `tests/pathing.rs`).
 
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
