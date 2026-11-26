@@ -1404,6 +1404,10 @@ pub const GIANT_GUARD: f32 = 3.0 * DEAD_SPREAD;
 pub const GIANT_WOUNDS: u8 = 2;
 /// No one works on a site with one of the dead within this of it.
 pub const REPAIR_SAFE: f32 = FEAR_RADIUS;
+/// A wall's section or gatehouse knocked down is raised again unless one of
+/// the dead is within this of it (the owner, 2026-11-26: "breaches repaired
+/// at once").
+pub const BREACH_SAFE: f32 = 16.0;
 
 /// A ballista (`Kind::Ballista`): manned by two town guards, it looses a
 /// bolt at once at the nearest giant within BALLISTA_RANGE - three times a
