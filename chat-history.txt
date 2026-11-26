@@ -4517,3 +4517,4 @@ Set default town plan to "growth"
 2026-11-26 17:09 UTC  PR #559: Forage food shows as a mushroom
 2026-11-26 17:20 UTC  PR #561: Menu pictures by name (the bridge a bridge again); houses show grown-ups only; a horse farm after a built hay cutter; a site nobody builds counts four times as near
 2026-11-26 17:13 UTC  PR #560: the dead off their way go back onto it (raids stuck in valleys); red ring on the formation
+2026-11-26 17:30 UTC  PR #564: dead_stuck test allows a raid's muster wait
