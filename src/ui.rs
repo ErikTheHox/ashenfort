@@ -188,6 +188,14 @@ pub struct Input {
     pub typed: Vec<char>,
 }
 
+/// A left-button drag boxing companies in (`Session::boxing`).
+struct Boxing {
+    from: (f32, f32),
+    screen: (i32, i32),
+    moved: bool,
+    before: (Option<u16>, Option<u32>, Option<Link>, Vec<u32>),
+}
+
 /// A wall or moat being drawn out, length after length, end to end: the
 /// points it runs through (the first where it starts, each next the end of
 /// a length), each length's bend (None: straight), which marker is being
@@ -352,7 +360,7 @@ struct Open {
     trading: bool,
     orders: bool,
     help: bool,
-    picked: Option<u32>,
+    picked: Vec<u32>,
     watched: (Option<u32>, Option<Link>),
     detail: Option<Vec<Cargo>>,
 }
@@ -702,7 +710,7 @@ enum Tip {
     Goods(Vec<Cargo>),
 }
 
-const HELP: [&str; 18] = [
+const HELP: [&str; 19] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
@@ -715,7 +723,8 @@ const HELP: [&str; 18] = [
     "F                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
-    "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
+    "CLICK OR BOX SOLDIERS        PICK COMPANIES (SHIFT ADDS, CTRL DROPS): HOLD GUARD ATTACK JOIN",
+    "RIGHT CLICK / RIGHT DRAG     MOVE THE PICKED COMPANIES / DRAW OUT THEIR BATTLE LINE",
     "T                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1-4  SPEED X1 X2 X4 X8 (NO BUILD LIST OPEN)",
@@ -889,7 +898,7 @@ pub struct Session {
     pub links: Vec<[f32; 4]>,
     /// The company picked out (its id): its soldiers marked, its order menu
     /// at the bottom left.
-    pub picked: Option<u32>,
+    pub picked: Vec<u32>,
     /// The debug view: the reach of the building pointed at or pinned, and
     /// of every company on guard.
     pub debug: bool,
@@ -1000,9 +1009,14 @@ pub struct Session {
     drag: Option<(i32, i32)>,
     dragged: bool,
     right_was_down: bool,
-    /// Where a right-button drag drawing out the picked company's line
+    /// Where a right-button drag drawing out the picked companies' line
     /// began, in world pixels (Total War style: the line is its front).
     form_from: Option<(f32, f32)>,
+    /// A left-button drag boxing companies in (the owner, 2026-11-26):
+    /// where it began in the world and on screen, whether it has moved far
+    /// enough to be a box, and what the press itself opened or closed - put
+    /// back once it is a box.
+    boxing: Option<Boxing>,
     /// Where the mouse is, in UI pixels.
     mouse: (i32, i32),
     /// Ctrl and Shift held this frame: how far a - or + steps (`Session::step`).
@@ -1159,7 +1173,7 @@ impl Session {
             watched: None,
             linked: None,
             links: Vec::new(),
-            picked: None,
+            picked: Vec::new(),
             debug: false,
             hire_size: HIRE_SIZE,
             disbanding: None,
@@ -1214,6 +1228,7 @@ impl Session {
             dragged: false,
             right_was_down: false,
             form_from: None,
+            boxing: None,
             mouse: (0, 0),
             mods: (false, false),
             town_at: None,
@@ -1308,7 +1323,7 @@ impl Session {
             Close::Pinned => self.pinned = None,
             Close::Held => self.held = None,
             Close::Plan => self.plan_shut = true,
-            Close::Picked => self.picked = None,
+            Close::Picked => self.picked.clear(),
             Close::Trade => self.trading = false,
             Close::War => self.war = false,
             Close::Town => self.people = false,
@@ -1359,7 +1374,7 @@ impl Session {
     /// The panels open, to put back those pinned that anything but their X
     /// closed (`keep_pinned`).
     fn open_panels(&self) -> Open {
-        Open { people: self.people, stats: self.stats, war: self.war, trading: self.trading, orders: self.orders, help: self.help, picked: self.picked, watched: (self.watched, self.linked), detail: self.detail.clone() }
+        Open { people: self.people, stats: self.stats, war: self.war, trading: self.trading, orders: self.orders, help: self.help, picked: self.picked.clone(), watched: (self.watched, self.linked), detail: self.detail.clone() }
     }
 
     /// Puts back each pinned panel that was open (`was`) and has been closed
@@ -1378,8 +1393,8 @@ impl Session {
                 *now = true;
             }
         }
-        if k(Close::Picked) && self.picked.is_none() && was.picked.is_some_and(|c| self.game.company(c).is_some()) {
-            self.picked = was.picked;
+        if k(Close::Picked) && self.picked.is_empty() {
+            self.picked = was.picked.iter().copied().filter(|&c| self.game.company(c).is_some()).collect();
         }
         if k(Close::Watched) && self.watched.is_none() && self.linked.is_none() {
             (self.watched, self.linked) = was.watched;
@@ -1528,7 +1543,7 @@ impl Session {
             if let Some(&tool) = list.get((d as usize - '0' as usize + 9) % 10) {
                 let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
                 self.pick(tool);
-                self.picked = None;
+                self.picked.clear();
                 if !refused && self.game.hall.is_some() {
                     self.menu = None;
                 }
@@ -1551,7 +1566,7 @@ impl Session {
                 // close it asks for the game menu.
                 Key::Cancel if self.help => self.help = false,
                 Key::Cancel if self.tool == Tool::None && (self.watched.is_some() || self.linked.is_some()) => (self.watched, self.linked) = (None, None),
-                Key::Cancel if self.tool == Tool::None && self.picked.is_some() => self.picked = None,
+                Key::Cancel if self.tool == Tool::None && !self.picked.is_empty() => self.picked.clear(),
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None && self.trading => self.trading = false,
@@ -1577,7 +1592,7 @@ impl Session {
                 // As a click on the tab.
                 Key::Category(c) if self.game.hall.is_some() && c < MENU.len() => {
                     self.menu = if self.menu == Some(c) { None } else { Some(c) };
-                    self.picked = None;
+                    self.picked.clear();
                 }
                 Key::Category(_) => {}
                 // F flips the building in hand front to back, across the
@@ -1734,9 +1749,8 @@ impl Session {
         }
         let war_hit = self.war_hit(fw as i32, fh as i32, input.mx, input.my);
         // A garrison's panel, and the picked company's order menu above the build menu.
-        if self.picked.is_some_and(|c| self.game.company(c).is_none()) {
-            self.picked = None;
-        }
+        // (A company gone - fallen, disbanded, joined to another - drops out.)
+        self.picked.retain(|&c| self.game.company(c).is_some());
         let army_panels = self.army_panels(fw as i32, fh as i32);
         let on_army = army_panels.iter().any(|p| p.contains(input.mx, input.my));
         let army_hit = army_panels.iter().find_map(|p| p.hit(input.mx, input.my));
@@ -1912,14 +1926,14 @@ impl Session {
                 Some(Button::Pick(tool)) => {
                     let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
                     self.pick(tool);
-                    self.picked = None;
+                    self.picked.clear();
                     if self.game.hall.is_some() && !refused {
                         self.menu = None;
                     }
                 }
                 Some(Button::Tab(c)) => {
                     self.menu = if self.menu == Some(c) { None } else { Some(c) };
-                    self.picked = None;
+                    self.picked.clear();
                 }
                 None => {}
             }
@@ -1934,9 +1948,9 @@ impl Session {
         }
 
         // (The wheel only zooms: Q and E turn a building in hand.)
-        // A company picked: a right press starts drawing out its line.
+        // Companies picked: a right press starts drawing out their line.
         let pressed_right = input.right_down && !self.right_was_down;
-        if pressed_right && self.tool == Tool::None && !over_ui && self.picked.is_some() {
+        if pressed_right && self.tool == Tool::None && !over_ui && !self.picked.is_empty() {
             let m = if self.magnified { 2 } else { 1 };
             self.form_from = Some(self.cam.to_world(vw / m, vh / m, wmx / m as i32, wmy / m as i32));
         }
@@ -1948,27 +1962,52 @@ impl Session {
         let m = if self.magnified { 2 } else { 1 };
         let (wfw, wfh) = (vw / m, vh / m);
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
-        // The right button let go: the company to where it was drawn out -
-        // a click, there as it stands; a drag, its front along the line,
-        // facing to the line's left (drawn left to right on screen: facing
-        // up), as many across as the line is long.
+        // The right button let go: the companies to where it was drawn out -
+        // a click, there as they stand (each kept where it is from the
+        // others); a drag, their fronts along the line, facing to its left
+        // (drawn left to right on screen: facing up), shared out among them
+        // by their sizes (`Session::line_out`).
         if let Some(from) = self.form_from.filter(|_| !input.right_down)
-            && let Some(c) = self.picked
+            && !self.picked.is_empty()
         {
             self.form_from = None;
-            let (dx, dy) = (wx - from.0, wy - from.1);
-            let len = dx.hypot(dy);
-            let done = if len < 6.0 {
-                self.game.apply(Command::Move(c, from))
+            let done = if (wx - from.0).hypot(wy - from.1) < 6.0 {
+                self.move_picked(from)
             } else {
-                let rank = (len / 5.0).round() as u8 + 1;
-                self.game.apply(Command::Form(c, ((from.0 + wx) / 2.0, (from.1 + wy) / 2.0), (dy, -dx), rank))
+                self.line_out(from, (wx, wy)).into_iter().map(|(c, at, facing, rank, _)| self.game.apply(Command::Form(c, at, facing, rank))).fold(Ok(()), Result::and)
             };
             if let Err(why) = done {
                 self.say(why);
             }
-        } else if self.picked.is_none() {
+        } else if self.picked.is_empty() {
             self.form_from = None;
+        }
+        // A left press on the map with nothing in hand may be the start of a
+        // box round companies; let go, every company with a soldier in it is
+        // picked (Shift: added to those picked), and what the press opened
+        // or closed is put back.
+        if input.left_pressed && self.tool == Tool::None && !over_ui {
+            self.boxing = Some(Boxing { from: (wx, wy), screen: (input.mx, input.my), moved: false, before: (self.pinned, self.watched, self.linked, self.picked.clone()) });
+        }
+        if let Some(b) = self.boxing.as_mut() {
+            b.moved |= (input.mx - b.screen.0).abs().max((input.my - b.screen.1).abs()) > 4;
+        }
+        if !input.left_down
+            && let Some(b) = self.boxing.take()
+            && b.moved
+        {
+            let (x0, x1, y0, y1) = (b.from.0.min(wx), b.from.0.max(wx), b.from.1.min(wy), b.from.1.max(wy));
+            let mut picked = if input.shift { b.before.3.clone() } else { Vec::new() };
+            for s in self.game.soldiers.iter().filter(|s| s.visible() && (x0..=x1).contains(&s.x) && (y0..=y1).contains(&s.y)) {
+                if !picked.contains(&s.company) && self.game.company(s.company).is_some() && !self.game.is_crew(s.company) {
+                    picked.push(s.company);
+                }
+            }
+            (self.pinned, self.watched, self.linked) = (b.before.0, b.before.1, b.before.2);
+            self.picked = picked;
+            if !self.picked.is_empty() {
+                self.menu = None;
+            }
         }
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
         // A wall or a moat in hand: the very pixels each of its lengths
@@ -2191,6 +2230,14 @@ impl Session {
             }
             Tool::Join(c) if input.left_pressed && !over_ui => {
                 match self.company_at(wx, wy) {
+                    // (Several picked: all of them into the one clicked.)
+                    Some(other) if self.picked.len() > 1 => {
+                        let from: Vec<u32> = self.picked.iter().copied().filter(|&p| p != other).collect();
+                        if let Err(why) = from.into_iter().map(|p| self.game.apply(Command::Join(other, p))).fold(Ok(()), Result::and) {
+                            self.say(why);
+                        }
+                        self.picked = vec![other];
+                    }
                     Some(other) => {
                         if let Err(why) = self.game.apply(Command::Join(c, other)) {
                             self.say(why);
@@ -2204,15 +2251,28 @@ impl Session {
             // trading post: the trade window opens, nothing is picked out.
             Tool::None if input.left_pressed && !over_ui && self.on_trader(wx, wy) => {
                 self.trading = true;
-                (self.pinned, self.picked, self.linked, self.watched) = (None, None, None, None);
+                (self.pinned, self.linked, self.watched) = (None, None, None);
+                self.picked.clear();
             }
-            // A company's soldiers or its flag: picked out, for its orders.
+            // A company's soldiers or its flag: picked out, for its orders -
+            // Shift adds it to those picked, Ctrl drops it from them.
             Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {
-                self.picked = self.company_at(wx, wy);
+                let c = self.company_at(wx, wy).unwrap_or_default();
+                if input.ctrl {
+                    self.picked.retain(|&p| p != c);
+                } else if input.shift {
+                    if !self.picked.contains(&c) {
+                        self.picked.push(c);
+                    }
+                } else {
+                    self.picked = vec![c];
+                }
                 (self.menu, self.watched, self.linked) = (None, None, None);
             }
             Tool::None if input.left_pressed && !over_ui => {
-                self.picked = None;
+                if !input.shift {
+                    self.picked.clear();
+                }
                 let near = |n: &&crate::sim::npc::Npc| (n.x - wx).hypot(n.y - wy);
                 let hit = self.game.building_at(wx, wy);
                 // A villager under the click: lines to their home and work,
@@ -2536,7 +2596,7 @@ impl Session {
                 for k in 0..=steps {
                     let t = k as f32 / steps as f32;
                     let (fx, fy) = self.cam.to_frame(target.w, target.h, from.0 + dx * t, from.1 + dy * t);
-                    target.blend(fx, fy, [250, 226, 120], 230);
+                    target.blend(fx, fy, [250, 226, 120], 110);
                 }
                 if len >= 6.0 {
                     let (mx, my) = ((from.0 + wx) / 2.0, (from.1 + wy) / 2.0);
@@ -2544,6 +2604,29 @@ impl Session {
                         let (fx, fy) = self.cam.to_frame(target.w, target.h, mx + dy / len * k as f32 * 2.0, my - dx / len * k as f32 * 2.0);
                         target.blend(fx, fy, [250, 226, 120], 230);
                     }
+                    // Where each soldier will stand in it (the owner,
+                    // 2026-11-26), company by company.
+                    // (White and gold by turns, so each company's stretch shows.)
+                    for (k, (_, _, _, _, spots)) in self.line_out(from, (wx, wy)).into_iter().enumerate() {
+                        let colour = if k % 2 == 0 { [255, 255, 255] } else { [250, 200, 70] };
+                        for p in spots {
+                            let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
+                            self.mark(target, at, (0, 0), colour, 255);
+                        }
+                    }
+                }
+            }
+            // A box being drawn round companies.
+            if let Some(b) = self.boxing.as_ref().filter(|b| b.moved) {
+                let (a, z) = (self.cam.to_frame(target.w, target.h, b.from.0, b.from.1), self.cam.to_frame(target.w, target.h, wx, wy));
+                let (x0, x1, y0, y1) = (a.0.min(z.0), a.0.max(z.0), a.1.min(z.1), a.1.max(z.1));
+                for x in x0..=x1 {
+                    target.blend(x, y0, [250, 226, 120], 200);
+                    target.blend(x, y1, [250, 226, 120], 200);
+                }
+                for y in y0..=y1 {
+                    target.blend(x0, y, [250, 226, 120], 200);
+                    target.blend(x1, y, [250, 226, 120], 200);
                 }
             }
             // The build areas (`Game::planner_at`), while a planner - the
@@ -3745,7 +3828,7 @@ impl Session {
         lines.push((line, String::new(), INK, acts, Vec::new()));
         for c in g.companies.iter().skip(page * COMPANY_PAGE).take(COMPANY_PAGE) {
             let name = c.name();
-            let colour = if self.picked == Some(c.id) { GOOD } else { INK };
+            let colour = if self.picked.contains(&c.id) { GOOD } else { INK };
             let mut line = format!("{name}  ");
             let mut acts = vec![(0, name.len(), WarAct::Find(c.id))];
             // (Short, it takes recruits by itself: no REHIRE since 2026-11-24.)
@@ -3824,7 +3907,7 @@ impl Session {
                 if let Some((x, y)) = at {
                     (self.cam.x, self.cam.y) = (x, y);
                 }
-                (self.picked, self.menu) = (Some(c), None);
+                (self.picked, self.menu) = (vec![c], None);
                 Ok(())
             }
             WarAct::Disband(c) if self.disbanding == Some(c) => {
@@ -3934,7 +4017,7 @@ impl Session {
             }
         };
         for c in self.game.companies.iter().filter(|c| c.formed && c.out) {
-            flag(frame, c.post, false, if self.picked == Some(c.id) { [240, 196, 70] } else { [196, 48, 40] });
+            flag(frame, c.post, false, if self.picked.contains(&c.id) { [240, 196, 70] } else { [196, 48, 40] });
         }
         // The picked company's reach (the owner, 2026-11-24: its engage
         // range on guard; then "the attack range and engage range of
@@ -3942,7 +4025,7 @@ impl Session {
         // it goes out over against the dead, in red how far its bowmen
         // shoot from where they stand (`Game::company_reach`; the order
         // menu says both in words, in the same colours).
-        if let Some(reach) = self.picked.and_then(|id| self.game.company_reach(id)) {
+        for reach in self.picked.iter().filter_map(|&id| self.game.company_reach(id)) {
             if let Some((at, r)) = reach.engages {
                 self.draw_ring(frame, at, r, ENGAGE_RING);
             }
