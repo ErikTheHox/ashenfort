@@ -462,7 +462,9 @@ gatehouse stays standing while it has any progress left, then falls all at once:
 `broken` true, stamped at its progress (all trench), pushed onto `sites`, the nav grid rebuilt
 around it, and anyone up on its walkway set down. `finish` clears `broken`; builders count a
 broken site as eight times nearer, and `safe_to_build` keeps everyone off a site with the dead
-within REPAIR_SAFE. The trench (`M_TRENCH`, which `Piece::stamp` and a laid kind's
+within REPAIR_SAFE - a broken laid piece within BREACH_SAFE only, and `fear_of` gives those whose
+`site` or `drop` it is BREACH_SAFE too (2026-11-26). `burns` leaves out `Kind::Gate`; a skeleton's
+`building_beside` takes a finished gatehouse and `batter`s it. The trench (`M_TRENCH`, which `Piece::stamp` and a laid kind's
 `Pose::stamp` lay where nothing stands yet) stands up for the living, as a site does, but the
 dead walk through it (`walled`), and the nav grid marks a cell shut only by it as climbable for
 them (`scan_cell`'s `climb`).

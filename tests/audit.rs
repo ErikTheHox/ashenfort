@@ -10,7 +10,8 @@
 //! (LAYOUT open, valley or passes; SIZE the map's side; LOAD_DAY saves and
 //! loads the game on that day and plays on; WALLS=day puts a stone wall
 //! round nine houses in ten that morning, built, a tower at each of its
-//! eight joints, and from then prints a line a day - EACH: the army, the
+//! eight joints and one in the town for every 25 houses where they stand
+//! thickest, and from then prints a line a day - EACH: the army, the
 //! dead by kind, deaths, burnt and smashed; GATES: the gatehouses and
 //! sections standing; CAME IN: how the dead crossed the ring, by kind;
 //! DEEDS: who killed and set alight, inside the ring or out; WHERE: the
@@ -136,7 +137,26 @@ fn audit() {
                     towers += 1;
                 }
             }
-            eprintln!("WALLS on day {today}: a ring of {r:.0} px round the hall, {lengths} of 8 lengths, {towers} towers, {} sections and gates", game.lines.iter().flatten().map(|l| l.sections.len() + l.gates.len()).sum::<usize>());
+            // And towers in the town where the houses stand thickest, one
+            // for every 25 houses, 150 px apart at least: for the crows
+            // that fly over the wall (the owner, 2026-11-26).
+            let homes: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
+            let mut thick: Vec<(usize, (f32, f32))> = homes.iter().map(|&(x, y)| (homes.iter().filter(|&&(u, v)| (u - x).hypot(v - y) < 80.0).count(), (x, y))).collect();
+            thick.sort_by(|a, b| b.0.cmp(&a.0));
+            let (mut inner, mut stood): (usize, Vec<(f32, f32)>) = (0, Vec::new());
+            for (_, (x, y)) in thick {
+                if inner >= homes.len() / 25 + 1 || stood.iter().any(|&(u, v)| (u - x).hypot(v - y) < 150.0) {
+                    continue;
+                }
+                // (Beside the houses there: the first spot free round them.)
+                let spot = (0..48).map(|k| (x + ((k as f32 * 0.79).cos()) * (24.0 + (k / 8) as f32 * 8.0), y + ((k as f32 * 0.79).sin()) * (24.0 + (k / 8) as f32 * 8.0)))
+                    .find(|&(u, v)| game.place_built(Pose { mirror: false, span: 0, kind: Kind::Tower, x: u.floor() + 0.5, y: v.floor() + 0.5, dx: 0.0, dy: 1.0 }).is_ok());
+                if let Some(p) = spot {
+                    stood.push(p);
+                    inner += 1;
+                }
+            }
+            eprintln!("WALLS on day {today}: a ring of {r:.0} px round the hall, {lengths} of 8 lengths, {towers} towers on it and {inner} in the town, {} sections and gates", game.lines.iter().flatten().map(|l| l.sections.len() + l.gates.len()).sum::<usize>());
         }
         let tick = game.clock.tick;
         let today = game.clock.day();

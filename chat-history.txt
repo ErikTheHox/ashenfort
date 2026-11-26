@@ -3792,6 +3792,8 @@ youu  have one shell stuck
 2026-11-26
 yes merge it, then try to run  and see why a town with wall,towers collapses
 
+Answer: the fixes - "Gatehouses of stone (Recommended)", "Breaches repaired at once (Recommended)", and "Also place random towers on dense areas, several towers in the town to allow the killing of birds".
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4339,4 +4341,5 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-26 09:41 UTC  PR #516: box-select companies, group move, one battle line with each soldier's spot shown
 2026-11-26 10:02 UTC  PR #517: stone map plan (docs)
 2026-11-26 10:17 UTC  PR #518: Bricks come early - a clay pit and 2 brick kilns from summer (one as soon as there is an iron mine), ahead of other sites, no stone waited for; clay searched to 640 px; 30 bricks kept
+2026-11-26 10:48 UTC  PR #519: Gatehouses of stone, breaches mended with the dead near, towers in the walled test town
 2026-11-26 10:53 UTC  PR #520: stone map: stones mined whole, 20 kept, some under trees, sites cleared of stones

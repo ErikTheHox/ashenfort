@@ -569,8 +569,19 @@ impl Game {
     /// in hiding beside full stores). At any hour, as one a day without
     /// eats at any hour (`npc::breakfast`); at first only from the evening
     /// on, and three more starved waiting for it.
+    /// And one mending a breach in a wall, or carrying to it, works on with
+    /// the dead no nearer than BREACH_SAFE (the owner, 2026-11-26:
+    /// "breaches repaired at once": the builders sent ran from the dead
+    /// outside the gap, and it stood open).
     pub(super) fn fear_of(&self, n: &Npc) -> f32 {
-        if n.hunger >= 1 && n.fed_day != self.clock.day() { FEAR_HUNGRY } else { FEAR_RADIUS }
+        let breach = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.broken && b.kind().laid());
+        if breach(n.site) || breach(n.drop) {
+            BREACH_SAFE
+        } else if n.hunger >= 1 && n.fed_day != self.clock.day() {
+            FEAR_HUNGRY
+        } else {
+            FEAR_RADIUS
+        }
     }
 
     /// Villagers out in the open who see the dead coming run for the nearest
@@ -770,9 +781,10 @@ impl Game {
         {
             s.wait = swing;
             s.look = self.buildings[b as usize].as_ref().map_or(s.look, |b| (b.pose.x, b.pose.y));
-            // (A wall's section or a gatehouse going up is torn down; what
-            // stands finished, set alight.)
-            if self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid() && !b.built) {
+            // (A wall's section or a gatehouse going up is torn down, and
+            // a gatehouse standing - it is stone; what stands finished,
+            // set alight.)
+            if self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid() && (!b.built || b.kind() == Kind::Gate)) {
                 self.batter(b, SKELETON_BLOW);
             } else {
                 self.set_alight(b);
@@ -1587,9 +1599,10 @@ impl Game {
         let (reaches, ways): (&[f32], &[(f32, f32)]) = if giant { (&[3.0, GIANT_REACH], &WAYS) } else { (&[STRIKE_REACH + 1.0], &[WAYS[0], WAYS[2], WAYS[4], WAYS[6]]) };
         let breaks = |b: &Building| match (giant, b.kind().laid() && !b.built) {
             (true, _) => b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || burns(b.kind())),
-            // (A skeleton tears down a wall going up, and sets alight what will burn.)
+            // (A skeleton tears down a wall going up, and a gatehouse
+            // standing; and sets alight what will burn.)
             (false, true) => b.kind() != Kind::Moat && b.progress > 0,
-            (false, false) => b.burning == 0 && burns(b.kind()),
+            (false, false) => b.kind() == Kind::Gate || b.burning == 0 && burns(b.kind()),
         };
         ways.iter()
             .flat_map(|&(ux, uy)| reaches.iter().map(move |&r| (ux * r, uy * r)))
@@ -1774,7 +1787,10 @@ fn burns(kind: Kind) -> bool {
     // (Nor a mass grave: a pit, with nothing standing for the dead to
     // come up beside - `building_beside` - so one sent to burn it stood at
     // it for good, thirteen days in the audit's valley game, 2026-11-24.)
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::MassGrave)
+    // (Nor a gatehouse, of stone like its wall, since 2026-11-25: the dead
+    // batter it down. It burned like a cottage, and the roads led them to
+    // it - the walled towns' way in, in two days.)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::MassGrave)
 }
 
 /// A place to hide from the dead in: a hub, but not among the graves
