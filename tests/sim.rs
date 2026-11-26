@@ -20,6 +20,9 @@ fn bare_game(seed: u64) -> Game {
     game.autonomy = false;
     // (No trader: its caravan, people and settlers are tests of their own.)
     game.trader_day = u32::MAX;
+    // (Even shares, as a game started till 2026-11-26: the tests' figures
+    // are worked out on them, not on the Growth plan a game starts on now.)
+    game.plan = final_defense::sim::plan::EVEN;
     game
 }
 
@@ -1602,6 +1605,7 @@ fn raiders_ride_out_with_a_bow_and_get_a_sword_later() {
     use final_defense::sim::war::Arm;
     let mut game = Game::with_world(World::blank(2048), 52);
     game.autonomy = false;
+    game.plan = final_defense::sim::plan::EVEN;
     game.camping = false;
     let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
     for y in [960.0, 990.0, 1060.0, 1090.0] {

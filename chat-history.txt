@@ -3924,6 +3924,8 @@ Clay pit should be built automaticaly by spring 6 the first one at lest
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
   Who should wade? -> All the dead + soldiers (Recommended)
   How fast do they go through a stream? -> Slow, like a moat (Recommended)
+pull latest and build it
+Set default town plan to "growth"
 
 == What came of it: pull requests merged into main ==
 
@@ -4395,3 +4397,4 @@ Now i have a giant stuck on a stream in my current save, check out why, giants, 
 2026-11-26 13:36 UTC  PR #532: Clay in batches of 5, at the same pace
 2026-11-26 13:46 UTC  PR #533: The top bar's tips (a good's table, the plaques', the wave timer's) drawn over pinned cards
 2026-11-26 13:52 UTC  PR #534: A stone mine before coal and iron; the first clay pit by spring 6
+2026-11-26 13:54 UTC  PR #536: A new game starts on the Growth plan; a planned industry stops once its good fills the stores

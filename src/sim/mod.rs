@@ -887,7 +887,7 @@ impl Game {
             horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
-            plan: plan::EVEN,
+            plan: plan::GROWTH,
             road_budget: ROAD_BUDGET,
             paved_today: 0,
             pave_miss: 0,
