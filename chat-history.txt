@@ -3817,6 +3817,8 @@ If nc are attacked, hitting the tower any time is needed, if flyers are close fi
 
 Dont make the fisher aut rotate, make it like any other building. when selecting farm select entire area (during construction i saw it selected only main building)
 
+Make so flying enemies does not appear until year 2 start of summer
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4402,4 +4404,5 @@ Set default town plan to "growth"
 2026-11-26 13:46 UTC  PR #533: The top bar's tips (a good's table, the plaques', the wave timer's) drawn over pinned cards
 2026-11-26 13:52 UTC  PR #534: A stone mine before coal and iron; the first clay pit by spring 6
 2026-11-26 13:54 UTC  PR #536: A new game starts on the Growth plan; a planned industry stops once its good fills the stores
+2026-11-26 14:03 UTC  PR #537: No crows before the summer of the second year
 2026-11-26 14:11 UTC  PR #538: Faster houses; right click sets a garrison's rally point; no hauler ring

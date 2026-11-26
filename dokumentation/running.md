@@ -695,6 +695,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 386. A town started from its hall alone, by water 300 px off, has its first clay pit built by the sixth day of spring (`the_first_clay_pit_stands_by_the_sixth_day_of_spring`; on day 3 here; none by then before 2026-11-26).
 387. With a war stable's card open, a right click on the map puts its rally point there; with a house in hand the same click only puts the house away (`a_right_click_sets_the_open_garrisons_rally_point`).
 388. A hauler has no ring; a warehouse and a garrison still do (`a_hauler_has_no_ring`).
+389. A raid on the last day of Y2's spring brings no crows, one on its first summer day does (`no_crows_before_the_second_summer`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
