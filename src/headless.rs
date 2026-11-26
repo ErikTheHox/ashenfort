@@ -108,9 +108,11 @@ pub fn run(args: &Args) {
             println!("mountains: {:.1}% of the map", game.world.ground.iter().filter(|&&g| g == crate::world::G_MOUNTAIN).count() as f32 * 100.0 / game.world.ground.len() as f32);
             // The stoniest spot, close up: a field of loose stones.
             let per_row = game.world.size / CHUNK;
-            if let Some((k, _)) = game.world.chunk_stones.iter().enumerate().max_by_key(|&(_, &n)| n) {
+            if let Some((k, _)) = game.world.stone_count.iter().enumerate().max_by_key(|&(_, &n)| n) {
                 let (sx, sy) = (((k % per_row) * CHUNK + CHUNK / 2) as f32, ((k / per_row) * CHUNK + CHUNK / 2) as f32);
-                println!("loose stones: {} pixels; the stoniest chunk has {}", game.world.stones_left, game.world.chunk_stones[k]);
+                let all = game.world.stone_count.iter().map(|&n| n as u32).sum::<u32>();
+                let under = (0..game.world.stones.len()).filter_map(|c| game.world.stone(c)).filter(|s| game.world.canopy[game.world.idx(s.x as usize, s.y as usize)] != 0).count();
+                println!("loose stones: {all} ({under} under the trees); the stoniest chunk has {}", game.world.stone_count[k]);
                 shot(&game, &mut renderer, sx, sy, 1, "map_stones", &args.out);
             }
             let (sx, sy) = game.world.start();

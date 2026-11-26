@@ -51,6 +51,26 @@ fn a_saved_game_loads_as_it_was() {
     }
 }
 
+/// The stone map (since 2026-11-26): made from the seed - some stones under
+/// the trees - and a stone mined is still gone once saved and loaded, the
+/// others all there.
+#[test]
+fn a_mined_stone_stays_gone() {
+    let mut s = Session::new(1024, 3);
+    let on_map = |w: &final_defense::world::World| (0..w.stones.len()).filter(|&c| w.stone(c).is_some()).collect::<Vec<usize>>();
+    let w = &mut s.game.world;
+    let cells = on_map(w);
+    assert!(cells.len() > 20, "{} stones", cells.len());
+    let under = cells.iter().filter_map(|&c| w.stone(c)).filter(|st| w.canopy[w.idx(st.x as usize, st.y as usize)] != 0).count();
+    assert!(under > 0, "some under the trees");
+    let gone = cells[cells.len() / 2];
+    assert!(w.mine_stone(gone, false) > 0);
+    let loaded = save::decode(&save::encode(&s)).unwrap();
+    let after = on_map(&loaded.game.world);
+    assert!(!after.contains(&gone), "the mined stone is gone");
+    assert_eq!(after.len(), cells.len() - 1, "the others all there");
+}
+
 /// A save from before saves carried over (bincode, by position) is
 /// refused, and its header still reads, so the menus can say why.
 #[test]

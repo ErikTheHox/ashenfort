@@ -1646,15 +1646,19 @@ pub const YARD_BULKY: [usize; 4] = {
 /// keeps only arrows, a few sheaves where the bowmen will want them.
 pub const ARMORY_STORE: [u32; 9] = [200, 600, 200, 200, 200, 200, 200, 600, 100];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
-/// Loose stones: how many pixels of them make a unit of stone, and how much
-/// one villager picks up before carrying it in.
-pub const STONE_PIXELS: u8 = 4;
-/// Loose stones are laid one to a STONE_STEP square at most, where a field of them lies.
+/// Loose stones (the stone map, `world::Stone`, since 2026-11-26): one to a
+/// STONE_STEP square at most, where a field of them lies; STONES_UNDER_TREES
+/// as many under the trees as on the same ground in the open. Each gives 1
+/// to STONE_MOST stone by its size, mined whole in one trip - STONE_UNIT_TICKS
+/// a unit (four pixels picked up at 38 ticks each before) - and carried in.
+/// While the stores hold under STONE_KEEP, idle hands mine stones before any
+/// other odd job (the owner, 2026-11-26: "always try to keep 20").
 pub const STONE_STEP: usize = 14;
-pub const STONE_CARRY: u8 = 5;
-/// Ticks spent picking up each pixel of loose stones.
-/// (30 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
-pub const STONE_TICKS: u32 = 38;
+pub const STONES_UNDER_TREES: f32 = 1.0 / 3.0;
+pub const STONE_MOST: u8 = 5;
+pub const STONE_CARRY: u8 = STONE_MOST;
+pub const STONE_UNIT_TICKS: u32 = 150;
+pub const STONE_KEEP: u32 = 20;
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;
