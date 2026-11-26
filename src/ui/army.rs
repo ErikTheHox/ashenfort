@@ -23,7 +23,6 @@ pub(super) enum ArmyAct {
     Show(u32),
     Rally(u16),
     RallyClear(u16),
-    Troop(u16),
     Order(u32, Order),
     Join(u32),
     /// A tower's own crew let go.
@@ -357,7 +356,7 @@ impl Session {
             (p.x, p.y) = (2, TOP_BAR + 2);
             return Some(p);
         }
-        let title = if b.kind() == Kind::WarStable { format!("WAR STABLE - {}", arm.name()) } else { b.kind().name().to_string() };
+        let title = b.kind().name().to_string();
         p.line(&mut y, title, INK);
         // (No limit to how many it raises since 2026-11-24, the owner's: a
         // company up to GARRISON_SIZE, however many are out already.)
@@ -388,8 +387,7 @@ impl Session {
             x += w;
         }
         y += art::ICON + 2;
-        let horses = if arm.mounted() { format!(" - {} HORSES WAITING", b.horses) } else { String::new() };
-        p.line(&mut y, format!("{} WITHOUT WORK{horses}", game.reserves()), DIM);
+        p.line(&mut y, format!("{} WITHOUT WORK", game.reserves()), DIM);
         // Its companies.
         let here: Vec<&Company> = game.companies.iter().filter(|c| c.home == g).collect();
         if !here.is_empty() {
@@ -414,10 +412,6 @@ impl Session {
             row.push(("CLEAR".to_string(), 0, ArmyAct::RallyClear(g), false));
         }
         p.planks(&mut y, &row);
-        // A war stable may change its troop while it has no company.
-        if b.kind() == Kind::WarStable && b.residents == 0 && !game.companies.iter().any(|c| c.home == g) {
-            p.planks(&mut y, &[(format!("TRAIN {} INSTEAD", b.troop.next_troop().name()), 0, ArmyAct::Troop(g), false)]);
-        }
         p.h = y + PANEL_PAD - GAP;
         (p.x, p.y) = (2, TOP_BAR + 2);
         p.close = Some(if Some(g) == self.held { Close::Held } else { Close::Pinned });
@@ -465,10 +459,9 @@ impl Session {
             None if n > 0 => gear.push((cargo, n)),
             None => {}
         };
-        let mut horses = 0;
         for s in self.game.soldiers.iter().filter(|s| c.members.contains(&s.id)) {
             for &(cargo, n) in kit(s.arm) {
-                if (cargo != Cargo::Swords || s.arm != crate::sim::war::Arm::Raider || s.sword) && !s.kit_due.contains(&cargo) {
+                if !s.kit_due.contains(&cargo) {
                     add(cargo, n);
                 }
             }
@@ -482,11 +475,10 @@ impl Session {
             }
             add(Cargo::Arrows, s.iron_arrows as u32);
             add(Cargo::WoodArrows, s.arrows.saturating_sub(s.iron_arrows) as u32);
-            horses += s.arm.mounted() as u32;
         }
         if !gear.is_empty() {
             y += 2;
-            p.line(&mut y, format!("EQUIPMENT{}", if horses > 0 { format!(" - {horses} HORSES") } else { String::new() }), DIM);
+            p.line(&mut y, "EQUIPMENT".to_string(), DIM);
             let mut x = PANEL_PAD;
             for (cargo, n) in gear {
                 let figure = n.to_string();
@@ -1008,10 +1000,6 @@ impl Session {
                 Ok(())
             }
             ArmyAct::RallyClear(g) => self.game.apply(Command::Rally(g, None)),
-            ArmyAct::Troop(g) => match self.game.buildings[g as usize].as_ref().map(|b| b.troop) {
-                Some(troop) => self.game.apply(Command::Troop(g, troop.next_troop())),
-                None => Ok(()),
-            },
             ArmyAct::Order(c, order) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Order(c, order))).fold(Ok(()), Result::and),
             ArmyAct::Sell(g, more) | ArmyAct::Buy(g, more) | ArmyAct::Rare(g, more) => {
                 let kind = match act {

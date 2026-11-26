@@ -616,7 +616,7 @@ pub fn animal_at(b: &final_defense::sim::building::Building) -> Option<&'static 
         }),
         Kind::SheepFarm if b.flock > 0 => Some("sheep"),
         Kind::PigFarm if b.flock > 0 => Some("pig"),
-        Kind::Stable | Kind::WarStable if b.horses > 0 => Some("horse"),
+        Kind::Stable if b.horses > 0 => Some("horse"),
         _ => None,
     }
 }

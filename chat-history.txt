@@ -3784,6 +3784,8 @@ We are droppign the war stable. only keeping the garrison building, also drop th
 
 Answers: riders - "Drop mounted soldiers (Recommended)"; garrisons - "Merge into one garrison".
 
+Answers (the merged garrison): hiring - "Two hire buttons (Recommended)"; room - "60 in all (Recommended)"; look - "The swordsmen's (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4527,3 +4529,4 @@ Set default town plan to "growth"
 2026-11-26 17:40 UTC  PR #566: Food buildings' build menu tips show what they bring in
 2026-11-26 17:25 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
 2026-11-26 17:38 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
+2026-11-26 17:56 UTC  PR #568: The war stable and its riders (raiders, cavalry, horse archers, horse pens) dropped - phase 2

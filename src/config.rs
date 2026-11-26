@@ -1102,10 +1102,6 @@ pub const WATCH_RING_FROM: usize = 16;
 pub const WATCH_EVERY: usize = 8;
 pub const WATCH_LEAST: usize = 4;
 pub const WATCH_SMALL: usize = 2;
-/// A company with riders pitches a horse pen for every PEN_HORSES of them
-/// beside the kitchen tent, keeping PEN_HAY hay for their horses.
-pub const PEN_HORSES: usize = 12;
-pub const PEN_HAY: u32 = 40;
 /// A camp that stays grows, only for the look: a fence round it on its
 /// CAMP_FENCE_DAY (counted from 0, the day pitched), a little watchtower at
 /// each watch post on its CAMP_TOWER_DAY, and CAMP_CLUTTER_A_DAY crates and
@@ -1159,23 +1155,9 @@ pub const COMPANY_PACE: f32 = 0.8;
 pub const STRAGGLE: f32 = 16.0;
 pub const STRAGGLE_PACE: f32 = 0.9;
 pub const CATCH_UP: f32 = 1.2;
-/// A war stable trains one troop at a time - raiders, cavalry or horse
-/// archers - up to GARRISON_SIZE of them, as any garrison (owner,
-/// 2026-11-21; raiders were held to 10 before). Each rider needs a horse,
-/// brought to the stable, and goes RIDE_PACE times a soldier's pace while
-/// the horse is fed (a bale of hay, or grain, a day); horse and rider take
-/// RIDER_WOUNDS more blows; a cavalryman's sword strikes for CHARGE_HIT.
-pub const RIDE_PACE: f32 = 2.0;
-pub const RIDER_WOUNDS: u8 = 2;
-pub const CHARGE_HIT: u8 = 3;
-/// Mounted bowmen keep the dead off: closer than KEEP_OFF, their company falls
-/// back. Raiders charge in with the sword only when they cannot fall back;
-/// with their arrows gone they ride back for more, each alone.
-pub const KEEP_OFF: f32 = 45.0;
-/// Raiders on guard ride out by themselves against the dead within
-/// RAIDER_REACH of any building of the town, worked out on squares of
-/// TOWN_SQUARE px.
-pub const RAIDER_REACH: f32 = 500.0;
+/// (The war stable's riders - raiders, cavalry and horse archers - were
+/// dropped with it on 2026-11-26, the owner's.) Where the town reaches is
+/// worked out on squares of TOWN_SQUARE px (`Game::keep_town_reach`).
 pub const TOWN_SQUARE: usize = 64;
 pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
