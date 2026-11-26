@@ -4432,3 +4432,4 @@ Set default town plan to "growth"
 2026-11-26 14:41 UTC  PR #543: Arms by summer - the first arrowsmith by summer's 4th day, a weaponsmith by its 6th with its stone, coal and iron mines and smelter first
 2026-11-26 14:42 UTC  PR #540: farmers fell trees as foresters do, mine their land's stones, 4 extra hands while clearing; urgent loads reach store sites
 2026-11-26 14:52 UTC  PR #544: A building burnt down is marked out again as it stood, first of all, once the dead have gone
+2026-11-26 15:40 UTC  PR #545: Volume sliders linear in the sound's level
