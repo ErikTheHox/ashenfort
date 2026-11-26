@@ -623,6 +623,13 @@ fn gear_button(fw: i32) -> (i32, i32, i32, i32) {
     (fw - 2 - PLAQUE_H, 2, PLAQUE_H, PLAQUE_H)
 }
 
+/// The war map's button, under the gear beside the wave timer: lit while
+/// the war map is on, a click turns it on or off as T does (the owner,
+/// 2026-11-26) (x, y, w, h).
+fn war_map_button(fw: i32) -> (i32, i32, i32, i32) {
+    (fw - 2 - PLAQUE_H, TOP_BAR, PLAQUE_H, PLAQUE_H)
+}
+
 /// The left-hand buttons, one under another at the middle of the left edge:
 /// the town hall, the town screen, statistics, the war panel, help (x, y, w, h).
 fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 5] {
@@ -1773,6 +1780,9 @@ impl Session {
             if inside(gear_button(fw as i32)) {
                 self.game_menu = true;
             }
+            if inside(war_map_button(fw as i32)) {
+                self.renderer.war_map = !self.renderer.war_map;
+            }
             if on_mini {
                 let size = self.game.world.size as f32;
                 (self.cam.x, self.cam.y) = ((input.mx - mini.0) as f32 / mini.2 as f32 * size, (input.my - mini.1) as f32 / mini.3 as f32 * size);
@@ -1781,7 +1791,7 @@ impl Session {
         // (The status overlay's strip of counts, under the top bar.)
         let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
         let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
-        let on_wave = self.game.next_raid().is_some() && inside(wave_plaque(fw as i32));
+        let on_wave = (self.game.next_raid().is_some() && inside(wave_plaque(fw as i32))) || inside(war_map_button(fw as i32));
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
@@ -4431,6 +4441,15 @@ impl Session {
         let lit = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
         art::button_box(frame, gx, gy, gw, gh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
         art::side_icon(frame, 5, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
+        // The war map's button under it: the Arms tab's crossed swords,
+        // darkened while the war map is off.
+        let (mx, my, mw, mh) = war_map_button(fw);
+        let (on, lit) = (self.renderer.war_map, (mx..mx + mw).contains(&self.mouse.0) && (my..my + mh).contains(&self.mouse.1));
+        art::button_box(frame, mx, my, mw, mh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
+        art::tab_icon_sized(frame, 6, mx + (mw - 12) / 2, my + (mh - 12) / 2, 12);
+        if !on {
+            frame.rect_blend(mx + 1, my + 1, mw - 2, mh - 2, [20, 14, 10], 170);
+        }
         text(frame, px - 6 - text_width(&date), 2 + (PLAQUE_H - CHAR_H) / 2, &date, INK);
         for k in 0..=SPEEDS.len() as i32 {
             let (bx, by, _, bh) = speed_button(fw, k);
@@ -4451,6 +4470,11 @@ impl Session {
             if (wx..wx + ww).contains(&self.mouse.0) && (wy..wy + wh).contains(&self.mouse.1) {
                 wave_tip = Some(format!("THE NEXT RAID COMES ON DAY {raid}, FROM {side}"));
             }
+        }
+        // (Its tip is the war map button's too, in the same place.)
+        let (mx, my, mw, mh) = war_map_button(fw);
+        if (mx..mx + mw).contains(&self.mouse.0) && (my..my + mh).contains(&self.mouse.1) {
+            wave_tip = Some(if self.renderer.war_map { "WAR MAP ON - CLICK OR T TO TURN IT OFF" } else { "WAR MAP OFF - CLICK OR T TO TURN IT ON" }.to_string());
         }
 
         // The plaques at the left, the second stopping short of the clock.
@@ -5129,6 +5153,27 @@ mod tests {
             seen.push((s.cam.x.round(), s.cam.y.round()));
         }
         assert_eq!(seen, vec![(805.0, 201.0), (200.0, 805.0), (850.0, 850.0), (805.0, 201.0)], "the five, the three, the one, the five again");
+    }
+
+    /// The war map's button under the gear (the owner, 2026-11-26): clicked,
+    /// the war map goes off; clicked again, on - as T does.
+    #[test]
+    fn the_war_map_button_turns_it_off_and_on() {
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.renderer.war_map = true;
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let (bx, by, bw, bh) = war_map_button(w as i32);
+        let at = |press: bool| Input { mx: bx + bw / 2, my: by + bh / 2, left_pressed: press, left_down: press, ..Default::default() };
+        let mut click = |s: &mut Session| {
+            s.frame(&at(true), 0.0, &mut world, &mut ui);
+            s.frame(&at(false), 0.0, &mut world, &mut ui);
+            s.renderer.war_map
+        };
+        assert!(!click(&mut s), "off");
+        assert!(click(&mut s), "on again");
     }
 
     /// The necromancers on the map have their own figure in the top bar,
