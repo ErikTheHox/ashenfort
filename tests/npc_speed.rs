@@ -36,7 +36,6 @@ const OTHER_GAMES: [(u32, &str); 1] = [(PLAIN_CORES, "walkers moved ahead on all
 /// run to mid-morning of its first day.
 fn town(size: usize, houses: u32, plain: u32) -> Game {
     let mut game = Game::new(size, 7);
-    game.trader_day = u32::MAX;
     ready_town(&mut game, houses, true).expect("room for the town");
     // (Two garrisons: a bowmen's and a swordsmen's before 2026-11-26.)
     for _ in 0..2 {
@@ -196,7 +195,7 @@ fn the_stores_room_is_added_up_over_the_stores() {
     println!("the stores' room: plain {plain:.2} ms, over the stores {fast:.2} ms ({:.1}x)", plain / fast);
     assert!(fast * 5.0 < plain, "over the stores {fast:.2} ms against {plain:.2} ms the plain way");
     // The table alone against the rules: a store asked after every good.
-    let kinds = [Kind::StorageYard, Kind::Warehouse, Kind::TownHall, Kind::Armory, Kind::TradingPost, Kind::House];
+    let kinds = [Kind::StorageYard, Kind::Warehouse, Kind::TownHall, Kind::Armory, Kind::Logistics, Kind::House];
     let table = fastest(7, || { std::hint::black_box((0..2000).map(|_| kinds.iter().map(|k| (0..GOODS).map(|c| std::hint::black_box(*k).store_room(c)).sum::<u32>()).sum::<u32>()).sum::<u32>()); });
     let rules = fastest(7, || { std::hint::black_box((0..2000).map(|_| kinds.iter().map(|k| (0..GOODS).map(|c| std::hint::black_box(*k).store_room_plain(c)).sum::<u32>()).sum::<u32>()).sum::<u32>()); });
     println!("a store's room: by the rules {rules:.2} ms, from the table {table:.2} ms ({:.1}x)", rules / table);
@@ -289,7 +288,7 @@ fn a_good_waiting_where_it_was_made_is_looked_for_among_its_makers() {
 }
 
 /// Whether a building fits a spot asks only the few buildings that keep
-/// ground clear before them - taverns, alehouses, trading posts, picked
+/// ground clear before them - taverns, alehouses, graveyards, picked
 /// out once - whether the spot is theirs, not every building for every
 /// pixel of the footprint: the same answer for every spot tried across a
 /// town, at least ten times as fast.
@@ -297,7 +296,7 @@ fn a_good_waiting_where_it_was_made_is_looked_for_among_its_makers() {
 fn a_spot_is_checked_against_the_few_that_keep_ground() {
     let mut game = town(2048, 500, 0);
     stand(&mut game, Kind::Tavern);
-    stand(&mut game, Kind::TradingPost);
+    stand(&mut game, Kind::Graveyard);
     let hall = game.buildings[game.hall.unwrap() as usize].as_ref().unwrap().pose;
     let spots: Vec<Pose> = (0..900)
         .map(|k| Pose { mirror: false, span: 0, kind: [Kind::House, Kind::Farm, Kind::Tavern, Kind::Tent][k % 4], x: hall.x - 600.0 + (k % 30) as f32 * 40.0 + 3.0, y: hall.y - 600.0 + (k / 30) as f32 * 40.0 + 5.0, dx: 0.0, dy: 1.0 })

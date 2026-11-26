@@ -188,51 +188,6 @@ pub fn run(args: &Args) {
             }
             println!("under trees: {:.1}% of the map; dense forest: {:.1}% of the map", trees as f32 / total, dense as f32 * 100.0 / (blocks * blocks) as f32);
         }
-        "trader" => {
-            // A village a few days old, then the trader: on its road, camped
-            // in its ring, and driving off.
-            build_village(&mut game, c, c);
-            // A trading post, on the first ground round the village it fits.
-            let post = (0..48).find_map(|k| {
-                let (r, a) = (110.0 + (k / 16) as f32 * 30.0, (k % 16) as f32 * std::f32::consts::TAU / 16.0);
-                game.place_built(Pose { mirror: false, span: 0, kind: Kind::TradingPost, x: c + a.cos() * r, y: c + a.sin() * r, dx: 0.0, dy: 1.0 }).ok()
-            });
-            if let Some(p) = post.and_then(|p| game.buildings[p as usize].as_ref()) {
-                println!("trading post at {:.0},{:.0}", p.pose.x, p.pose.y);
-            }
-            game.trader_day = 1_000;
-            for _ in 0..3 * DAY_TICKS {
-                game.tick();
-            }
-            game.trader_day = 0;
-            let (mut on_road, mut camped, mut going) = (false, false, false);
-            for _ in 0..4 * DAY_TICKS {
-                game.tick();
-                let Some(cv) = game.caravan.clone() else {
-                    if going {
-                        break;
-                    }
-                    continue;
-                };
-                let lead = cv.at(cv.along).map(|(at, _)| at);
-                if !on_road && cv.along > 3.5 * CARAVAN_GAP
-                    && let Some(at) = lead
-                {
-                    on_road = true;
-                    shot(&game, &mut renderer, at.0, at.1, 1, "trader_road", &args.out);
-                }
-                if !camped && cv.camped() {
-                    camped = true;
-                    println!("camped at {:.0},{:.0}, ring radius {:.0}, {} carts, {} guests", cv.centre.0, cv.centre.1, cv.radius, cv.pairs * 2, game.guests());
-                    shot(&game, &mut renderer, cv.centre.0, cv.centre.1, 1, "trader_camp", &args.out);
-                    shot(&game, &mut renderer, cv.centre.0, cv.centre.1, 2, "trader_camp_town", &args.out);
-                }
-                if !going && cv.going && cv.along > cv.length() + 120.0 {
-                    going = true;
-                    shot(&game, &mut renderer, cv.centre.0, cv.centre.1, 1, "trader_leaving", &args.out);
-                }
-            }
-        }
         "winter" => {
             // (As in `settle`: a stand-in raises the garrisons.)
             game.stand_in = true;
@@ -329,7 +284,7 @@ pub fn run(args: &Args) {
                 println!("house spacing {near:.0}");
                 println!("hay {} horses {} (spare {}) horse carts out {}", game.stock(Cargo::Hay), game.horses, game.spare_horses, game.carts_out[1]);
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} stone {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} stone {} coal {} iron {} tools {} ale {} barrels {} carts {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -377,7 +332,6 @@ pub fn run(args: &Args) {
                     game.ale,
                     game.barrels,
                     game.carts,
-                    game.coin,
                     game.born,
                     game.arrived,
                     game.visitors,
@@ -661,7 +615,6 @@ pub fn run(args: &Args) {
             // close up: how each good lies in its squares.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
-            game.trader_day = u32::MAX;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 });
             let yard = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 300.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
             game.npcs.clear();
@@ -795,7 +748,7 @@ pub fn run(args: &Args) {
             for &i in &placed {
                 if let Some(b) = game.buildings[i as usize].as_mut() {
                     b.input = 20;
-                    for c in [Cargo::Barley, Cargo::Barrels, Cargo::Wood, Cargo::Iron, Cargo::Grain, Cargo::Coal, Cargo::Flour] {
+                    for c in [Cargo::Honey, Cargo::Barrels, Cargo::Wood, Cargo::Iron, Cargo::Grain, Cargo::Coal, Cargo::Flour] {
                         b.goods[c as usize] = 20;
                     }
                 }
@@ -953,7 +906,6 @@ pub fn run(args: &Args) {
             for (g, c) in [(garrison, Cargo::Swords), (garrison, Cargo::Shields), (archery, Cargo::Bows), (archery, Cargo::Arrows)] {
                 game.put(g, c, 20);
             }
-            game.coin = 3000;
             for (g, arm) in [(garrison, crate::sim::war::Arm::Sword), (archery, crate::sim::war::Arm::Bow)] {
                 let _ = game.apply(crate::sim::Command::Rally(g, Some((640.0, 512.0))));
                 let _ = game.apply(crate::sim::Command::Hire(g, 8, arm));
@@ -1183,7 +1135,6 @@ pub fn run(args: &Args) {
             // coming in on their houses by day.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
-            game.trader_day = u32::MAX;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 330.5, dx: 0.0, dy: -1.0 });
             for x in [190.5, 220.5, 290.5, 320.5] {
                 let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 270.5, dx: 0.0, dy: -1.0 });
@@ -1236,7 +1187,6 @@ pub fn run(args: &Args) {
             }
             let mut game = Game::with_world(world, args.seed);
             game.autonomy = false;
-            game.trader_day = u32::MAX;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 384.5, y: 620.5, dx: 0.0, dy: -1.0 });
             for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
                 game.tick();
@@ -1334,7 +1284,6 @@ pub fn run(args: &Args) {
             if let Ok(b) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Ballista, x: 256.5, y: 290.5, dx: 0.0, dy: -1.0 }) {
                 game.buildings[b as usize].as_mut().unwrap().goods[Cargo::Bolts as usize] = BALLISTA_BOLTS;
                 game.bolts += BALLISTA_BOLTS;
-                game.coin = 2000;
                 let _ = game.apply(crate::sim::Command::Hire(b, 2, crate::sim::war::Arm::Bow));
                 for _ in 0..DAY_TICKS {
                     game.tick();
@@ -1409,12 +1358,10 @@ pub fn run(args: &Args) {
             if let Ok(t) = game.place_built(tower) {
                 game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
                 game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
-                game.coin = 3000;
                 let _ = game.apply(crate::sim::Command::Hire(t, TOWER_ARCHERS as u8, crate::sim::war::Arm::Bow));
             }
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 1000);
-            game.coin = 3000;
             // A swordsmen's and a bowmen's company, to go up on the first wall.
             for (arm, x, kit) in [(crate::sim::war::Arm::Sword, 100.5, [Cargo::Swords, Cargo::Shields]), (crate::sim::war::Arm::Bow, 200.5, [Cargo::Bows, Cargo::Arrows])] {
                 match game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x, y: 252.5, dx: 0.0, dy: -1.0 }) {
@@ -1512,7 +1459,6 @@ pub fn run(args: &Args) {
             for c in [Cargo::Swords, Cargo::Shields] {
                 game.put(g, c, 30);
             }
-            game.coin = 3000;
             game.set_stock(Cargo::Wood, 300);
             while game.clock.day_frac() < 0.3 || game.clock.day_frac() > 0.35 {
                 game.tick();
@@ -2263,7 +2209,7 @@ pub fn ready_town(game: &mut Game, houses: u32, work: bool) -> Option<((f32, f32
         // What the workshops work on, in the barns and yards as far as they have room.
         if let Some(hall) = game.hall {
             let people = game.npcs.len() as u32;
-            for (cargo, share) in [(Cargo::Wood, 24), (Cargo::Stone, 4), (Cargo::Grain, 2), (Cargo::Flour, 1), (Cargo::Barley, 1), (Cargo::Hops, 1), (Cargo::Iron, 1), (Cargo::Coal, 1), (Cargo::Hides, 1), (Cargo::Hemp, 1), (Cargo::Barrels, 1), (Cargo::Leather, 1), (Cargo::Carts, 1)] {
+            for (cargo, share) in [(Cargo::Wood, 24), (Cargo::Stone, 4), (Cargo::Grain, 2), (Cargo::Flour, 1), (Cargo::Honey, 1), (Cargo::Hops, 1), (Cargo::Iron, 1), (Cargo::Coal, 1), (Cargo::Hides, 1), (Cargo::Hemp, 1), (Cargo::Barrels, 1), (Cargo::Leather, 1), (Cargo::Carts, 1)] {
                 game.put_near(hall, cargo, people * share / 4);
             }
         }
@@ -2728,13 +2674,8 @@ fn ui_shots(game: Game, args: &Args) {
     session.detail = Some(Cargo::EDIBLE.to_vec());
     snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_food");
     session.detail = None;
-    // The trade panel with no trader here.
-    session.trading = true;
-    snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade");
-    session.trading = false;
-    // Notices under the top bar: the dead, and a trader.
+    // Notices under the top bar: the dead.
     session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None, left: Some(crate::ui::DEAD_NOTE_SECS * 0.6) });
-    session.notes.push(crate::ui::Note { title: "A TRADER HAS COME".to_string(), line: "6 CARTS - CLICK ITS CAMP TO TRADE".to_string(), warn: false, at: None, left: None });
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "notes");
     session.notes.clear();
     // The statistics panel (a left-hand button).
@@ -2837,7 +2778,6 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan_area");
     }
     session.pinned = None;
-    session.trading = false;
     // The status overlay held: a sign over each building in trouble.
     snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, "status");
     // Its other layers (Tab while R is held): hauling, contentment, work.
@@ -3008,7 +2948,6 @@ fn ui_shots(game: Game, args: &Args) {
         for cargo in [Cargo::Swords, Cargo::Shields, Cargo::Bows, Cargo::Arrows] {
             session.game.put(g, cargo, 20);
         }
-        session.game.coin += 500;
         let _ = session.game.apply(crate::sim::Command::Rally(g, Some((c + 60.0, c + 70.0))));
         let _ = session.game.apply(crate::sim::Command::SpawnPoint(Some((c - 60.0, c + 70.0))));
         session.pinned = Some(g);
@@ -3257,60 +3196,6 @@ fn ui_shots(game: Game, args: &Args) {
     }
     session.cam.zoom = zoom;
     (session.tool, session.menu) = (Tool::None, None);
-    // The trader's badge: camped, its ring full, then half spent.
-    for _ in 0..4 * DAY_TICKS {
-        match &session.game.caravan {
-            Some(c) if c.camped() => break,
-            Some(_) => {}
-            None => session.game.trader_day = 0,
-        }
-        session.game.tick();
-    }
-    if let Some(cv) = session.game.caravan.clone().filter(|c| c.camped()) {
-        (session.cam.x, session.cam.y) = cv.centre;
-        snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "badge_trader");
-        // The trade panel with the trader camped: a deal in the making (a
-        // figure being typed), then struck and under way.
-        session.game.set_stock(Cargo::Tools, 30);
-        session.game.set_stock(Cargo::Barrels, 12);
-        session.game.coin += 200;
-        if let Some(c) = session.game.caravan.as_mut() {
-            for (k, n) in [(3, 40), (4, 4), (8, 30)] {
-                c.wares[k] = c.wares[k].max(n);
-            }
-            c.rare = vec![2, 0, 0, 1, 0];
-        }
-        session.trading = true;
-        for (cargo, n) in [(Cargo::Tools, 10), (Cargo::Barrels, 6)] {
-            session.trade_draft.sell[cargo as usize] = n;
-        }
-        for (cargo, n) in [(Cargo::Coal, 20), (Cargo::Swords, 2)] {
-            session.trade_draft.buy[cargo as usize] = n;
-        }
-        session.trade_draft.rare[0] = 1;
-        session.typing = Some((1, Cargo::Coal as u8, "2".to_string()));
-        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade_draft");
-        // A good to sell pointed at: its name, shown by its icon alone.
-        snap(&mut session, Input { mx: 264, my: 90, ..Default::default() }, "trade_tip");
-        session.typing = None;
-        let deal = crate::sim::Command::Deal(vec![(Cargo::Tools, 10), (Cargo::Barrels, 6)], vec![(Cargo::Coal, 20), (Cargo::Swords, 2)], vec![(0, 1)]);
-        let struck = session.game.apply(deal);
-        if let Err(why) = &struck {
-            println!("  the deal was refused: {why}");
-        }
-        if struck.is_ok() {
-            session.trade_draft = crate::ui::TradeDraft::default();
-            for _ in 0..DAY_TICKS / 16 {
-                session.game.tick();
-            }
-            snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade_deal");
-        }
-        session.trading = false;
-        for _ in 0..TRADER_STAY / 2 {
-            session.game.tick();
-        }
-        snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "badge_trader_half");
-    }
 }
 
 /// One of every building, at several angles, on open ground: to see that each

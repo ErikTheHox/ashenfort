@@ -29,7 +29,7 @@ pub struct Haul {
 }
 
 /// The kinds of store there are: a building looks to the nearest of each.
-const STORE_KINDS: [Kind; 4] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard, Kind::TraderYard];
+const STORE_KINDS: [Kind; 3] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard];
 
 /// What households eat as it comes. A store among houses is short of food
 /// when it is short of all of these together, not of each.
@@ -280,12 +280,11 @@ impl Game {
             let Some(b) = self.buildings[s as usize].as_mut() else { continue };
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
-                    // (The trader's yard has room for anything.)
                     // (What it holds with no room for it - the wood left over
-                    // from building it, what a trader left in its yard - is
-                    // sent to a store that keeps it: the audit, 2026-11-24.)
-                    _ if b.kind().store_room(g) == 0 && !b.trade && b.goods[g] > 0 && b.kind() != Kind::TownHall => Flow::Empty,
-                    _ if b.kind().store_room(g) == 0 && !b.trade => Flow::Keep,
+                    // from building it - is sent to a store that keeps it:
+                    // the audit, 2026-11-24.)
+                    _ if b.kind().store_room(g) == 0 && b.goods[g] > 0 && b.kind() != Kind::TownHall => Flow::Empty,
+                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
                     Flow::Auto if wants[k][g] => Flow::Pull,
                     // The town hall is the middle of the village: it has nowhere to send things.
                     Flow::Auto if gives[k][g] && b.kind() != Kind::TownHall => Flow::Empty,

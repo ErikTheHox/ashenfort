@@ -62,10 +62,6 @@ pub enum Kind {
     /// A hut by a charcoal kiln: a stack of wood, covered over and burned
     /// slowly into coal.
     CharcoalBurner,
-    /// The trader's yard: two squares of crates set out in its camp's ring
-    /// when the town has no trading post. Nobody builds one (the small yard,
-    /// buildable until 2026-11-22: the owner took it out, not worth having).
-    TraderYard,
     // A company's camp (`sim::camp`): a tent for four soldiers, a ring of
     // stones for a fire, and a pile of firewood. (Its kitchen tent is the
     // `FieldCamp`.)
@@ -88,10 +84,6 @@ pub enum Kind {
     /// Keeps a flock of sheep in a fenced pen: wool at shearing, meat and
     /// hides at the autumn cull.
     SheepFarm,
-    /// The trading post (`trader.rs`): a shed where the goods the town sells
-    /// gather before the trader comes, and what it buys is unloaded; the
-    /// trader's caravan camps beside it.
-    TradingPost,
     /// Digs clay from a pit by the water, for the brick kiln.
     ClayPit,
     /// The brick kiln (the tile kiln until 2026-11-25): fires clay into
@@ -160,7 +152,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 61;
+pub const KINDS: usize = 59;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -613,7 +605,6 @@ const CHARCOAL_BURNER: [Part; 2] = [rect(0.0, 0.0, 5.5, 5.5), disc(0.0, -17.0, 1
 // An open yard of trodden earth within a low rail, its gate in front.
 const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
 // The trader's: two squares of crates side by side.
-const TRADER_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
 // The fire brigade: the cart house, and at its side the round cistern the
 // water cart is filled from. (The cart stands before the cistern while it
 // is home: drawn by `render`, not part of the footprint.)
@@ -624,7 +615,6 @@ const TOWN_PLANNER: [Part; 2] = [rect(0.0, 0.0, 9.5, 9.5), disc(0.0, PLANNER_BAY
 /// A town planner's round room: how far behind the middle, and its radius.
 const PLANNER_BAY: (f32, f32) = (-9.5, 6.5);
 // The trading post: a planked shed.
-const TRADING_POST: [Part; 1] = [rect(0.0, 0.0, 12.5, 6.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
 // stable behind, and at its side the cart yard - open ground where the horse
 // carts stand with their horses; the hitching rail before it is one of its
@@ -842,8 +832,6 @@ impl Kind {
             Kind::Brewery => "BREWERY",
             Kind::Stable => "HORSE FARM",
             Kind::StorageYard => "STORAGE YARD",
-            Kind::TraderYard => "TRADER'S YARD",
-            Kind::TradingPost => "TRADING POST",
             Kind::Tent => "TENT",
             Kind::CampFire => "CAMP FIRE",
             Kind::WoodPile => "WOOD PILE",
@@ -911,8 +899,6 @@ impl Kind {
             Kind::Brewery => &BREWERY,
             Kind::Stable => &STABLE,
             Kind::StorageYard => &STORAGE_YARD,
-            Kind::TraderYard => &TRADER_YARD,
-            Kind::TradingPost => &TRADING_POST,
             Kind::Tent => &TENT,
             Kind::CampFire => &CAMP_FIRE,
             Kind::WoodPile => &WOOD_PILE,
@@ -977,7 +963,7 @@ impl Kind {
 
     /// Keeps ground clear beyond its footprint (`Pose::owns`).
     pub fn keeps_ground(self) -> bool {
-        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::TradingPost | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Graveyard)
+        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Graveyard)
     }
 
     /// How many travellers an inn lodges a night.
@@ -1028,8 +1014,7 @@ impl Kind {
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::TraderYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
-            Kind::TradingPost => 18000,
+            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -1067,8 +1052,6 @@ impl Kind {
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile => 0,
             Kind::FirePit => 5,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard | Kind::MassGrave => 8,
-            Kind::TraderYard => 4,
-            Kind::TradingPost => 60,
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
@@ -1117,12 +1100,12 @@ impl Kind {
 
     /// A storage yard or the trader's: open all round, crates in squares.
     pub fn is_yard(self) -> bool {
-        matches!(self, Kind::StorageYard | Kind::TraderYard)
+        matches!(self, Kind::StorageYard)
     }
 
     /// How many squares of crates a yard has.
     pub fn squares(self) -> usize {
-        if self == Kind::TraderYard { TRADER_YARD_SQUARES } else { YARD_SQUARES }
+        YARD_SQUARES
     }
 
     /// What a yard or a barn holds in all, one to an item, shared by every
@@ -1130,7 +1113,7 @@ impl Kind {
     /// goods each have room of their own.
     pub fn holds(self) -> Option<u32> {
         match self {
-            Kind::StorageYard | Kind::TraderYard => Some(YARD_HOLDS * self.squares() as u32 / YARD_SQUARES as u32),
+            Kind::StorageYard => Some(YARD_HOLDS * self.squares() as u32 / YARD_SQUARES as u32),
             Kind::Warehouse => Some(BARN_HOLDS),
             _ => None,
         }
@@ -1334,7 +1317,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::TraderYard | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)
     }
 
     /// The soldiers' buildings and their stores: loads into them go before
@@ -1360,15 +1343,14 @@ impl Kind {
         match self {
             Kind::TownHall => HALL_STORE[cargo],
             // (Carts in slots of their own, outside its total.)
-            Kind::StorageYard | Kind::Warehouse | Kind::TraderYard if is_cart(cargo) => {
-                let slots = CART_SLOTS[[Kind::StorageYard, Kind::Warehouse, Kind::TraderYard].iter().position(|&k| k == self).unwrap_or(0)];
+            Kind::StorageYard | Kind::Warehouse if is_cart(cargo) => {
+                let slots = CART_SLOTS[[Kind::StorageYard, Kind::Warehouse].iter().position(|&k| k == self).unwrap_or(0)];
                 if cargo == super::npc::Cargo::Carts as usize { slots.0 } else { slots.1 }
             }
             // (Its whole room, when it holds nothing else: `holds`.)
             Kind::Warehouse if barn_takes(cargo) => self.holds().unwrap_or(0),
-            Kind::StorageYard | Kind::TraderYard if yard_takes(cargo) => self.holds().unwrap_or(0),
+            Kind::StorageYard if yard_takes(cargo) => self.holds().unwrap_or(0),
             // What the trader deals in, and nothing else.
-            Kind::TradingPost if TRADE_SELLS.iter().chain(&TRADE_BUYS).any(|&c| c as usize == cargo) => TRADE_YARD,
             Kind::Logistics => match cargo {
                 c if c == super::npc::Cargo::Carts as usize => LOGISTICS_STORE.0,
                 c if c == super::npc::Cargo::HorseCarts as usize => LOGISTICS_STORE.1,
@@ -1667,10 +1649,6 @@ impl Pose {
         match self.kind {
             Kind::Tavern => u.abs() <= 25.0 && v >= front && v <= front + 16.0,
             Kind::Alehouse => u.abs() <= 13.5 && v >= front && v <= front + 8.0,
-            Kind::TradingPost => {
-                let (cx, cy) = self.post_ring();
-                (px - cx).hypot(py - cy) <= POST_FENCE
-            }
             Kind::SheepFarm | Kind::PigFarm | Kind::Stable => self.pen_box().is_some_and(|p| p.holds(u, v, 0.5) || p.lane(u, v)),
             Kind::Graveyard => {
                 (u - GRAVE_PEN.0).abs() <= GRAVE_PEN_HALF + 1.0 && (v - GRAVE_PEN.1).abs() <= GRAVE_PEN_HALF + 1.0
@@ -1679,27 +1657,14 @@ impl Pose {
         }
     }
 
-    /// A trading post's ring: its middle, before the shed (radius POST_RING).
-    pub fn post_ring(&self) -> (f32, f32) {
-        self.world(0.0, self.front() + 3.0 + POST_RING)
-    }
-
-    /// Just outside a trading post's wagon gate, on the far side of its
-    /// ring from the shed: where the caravan turns in.
-    pub fn post_gate(&self) -> (f32, f32) {
-        self.world(0.0, self.front() + 3.0 + POST_RING + POST_FENCE + 8.0)
-    }
-
     /// How far from its middle a building's ground reaches: its footprint,
-    /// or for a trading post, the far side of its fence; for an animal farm
-    /// or a graveyard, its pen's.
+    /// or for an animal farm or a graveyard, its pen's.
     pub fn reach_all(&self) -> f32 {
         if let Some(p) = self.pen_box() {
             let far = |u: f32| (u * u + p.v.0 * p.v.0).sqrt();
             return self.radius().max(far(p.u.0 - PEN_LANE)).max(far(p.u.1)) + 1.0;
         }
         match self.kind {
-            Kind::TradingPost => self.front() + 3.0 + POST_RING + POST_FENCE,
             Kind::Graveyard => GRAVE_PEN_HALF.hypot(-GRAVE_PEN.1 + GRAVE_PEN_HALF) + 1.0,
             _ => self.radius(),
         }
@@ -2324,7 +2289,7 @@ impl Pose {
                 }
             }
             // Trodden earth; what is stored there is drawn over it.
-            (Kind::StorageYard | Kind::TraderYard, _) => M_YARD,
+            (Kind::StorageYard, _) => M_YARD,
             // (Drawn above, before the outline.)
             (Kind::StoneWall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
@@ -2600,7 +2565,7 @@ impl Pose {
             // fishers go out along them to their boats.
             (Kind::Dock, _) => C_BRIDGE,
             // A long shed: a plank roof crossed by beams.
-            (Kind::Warehouse | Kind::TradingPost, _) => {
+            (Kind::Warehouse, _) => {
                 if (pu.round() as i32).rem_euclid(8) < 2 {
                     M_RIDGE
                 } else {
@@ -2707,8 +2672,7 @@ impl Pose {
         // trading post, an animal farm, a graveyard - those near enough,
         // picked out once. (The trader's own tents and fire go up in a
         // post's ring.)
-        let free = matches!(self.kind, Kind::Tent | Kind::CampFire);
-        let other = |p: &Pose| !(p.x == self.x && p.y == self.y && p.kind == self.kind) && !(free && p.kind == Kind::TradingPost);
+        let other = |p: &Pose| !(p.x == self.x && p.y == self.y && p.kind == self.kind);
         let near = |p: &Pose| {
             let d = p.reach_all() + self.reach_all() + 2.0;
             (p.x - self.x).abs() <= d && (p.y - self.y).abs() <= d
@@ -3107,31 +3071,6 @@ impl Pose {
                             put(u + du, v + dv, m);
                         }
                     }
-                }
-            }
-            // Crates either side of its door, and a barrel; and round its
-            // ring, the trader's ground, a fence: the wagon gate on the far
-            // side, a post either side of it, and open beside the shed.
-            Kind::TradingPost => {
-                for u in [-8.0, 4.0, 8.0] {
-                    for (du, dv, m) in CRATE {
-                        put(u + du, front + dv, m);
-                    }
-                }
-                for (du, dv, m) in BARREL {
-                    put(-4.0 + du, front + dv, m);
-                }
-                let (near, mid) = (self.front() + 3.0, self.front() + 3.0 + POST_RING);
-                let n = (std::f32::consts::TAU * POST_FENCE * 2.0) as u32;
-                for k in 0..n {
-                    let a = k as f32 / n as f32 * std::f32::consts::TAU;
-                    let (u, v) = (a.cos() * POST_FENCE, mid + a.sin() * POST_FENCE);
-                    let far = v > mid;
-                    if v < near || (far && u.abs() < POST_GATE) {
-                        continue;
-                    }
-                    let post = (far && u.abs() < POST_GATE + 1.5) || v < near + 1.5;
-                    put(u, v, if post { M_FRAME } else { C_FENCE });
                 }
             }
             Kind::Warehouse => {
@@ -3929,10 +3868,6 @@ pub struct Building {
     /// A fishery's deck along the water's edge, laid when it is finished:
     /// each pixel and its cover (`Pose::shore_deck`).
     pub deck: Vec<(u16, u16, u8)>,
-    /// The trader's yard at its camp (`trader.rs`): room for TRADE_YARD of
-    /// any good.
-    #[serde(default)]
-    pub trade: bool,
     /// A mass grave's pit: the digging done on it (of MASS_GRAVE_DIG), the
     /// dead thrown in (of MASS_GRAVE_HOLDS), the covering done (of
     /// MASS_GRAVE_FILL). All back to 0 when it is covered.
@@ -4035,9 +3970,6 @@ impl Building {
     #[inline(always)]
     fn room_given(&self, cargo: usize, held: Option<u32>) -> u32 {
         use super::npc::Cargo;
-        if self.trade {
-            return TRADE_YARD;
-        }
         let mut base = self.kind().store_room(cargo);
         // A yard or a barn: its whole room, less what the other goods in it
         // take up.
