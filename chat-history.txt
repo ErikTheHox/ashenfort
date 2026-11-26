@@ -4413,3 +4413,4 @@ Set default town plan to "growth"
 2026-11-26 14:03 UTC  PR #537: No crows before the summer of the second year
 2026-11-26 14:11 UTC  PR #538: Faster houses; right click sets a garrison's rally point; no hauler ring
 2026-11-26 13:47 UTC  PR #531: one villager always mines stone while under 20
+2026-11-26 14:36 UTC  PR #541: What the town has lost, where and why; people count soldiers; markets wherever six houses lack one
