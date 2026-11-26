@@ -18,7 +18,8 @@ pub enum Prey {
     None,
     Villager(u32),
     Soldier(u32),
-    /// One of the trader's horse carts (its pair, `trader.rs`).
+    /// One of the trader's horse carts, when there was a trader (till
+    /// 2026-11-26; kept for older saves - after nothing).
     Cart(u8),
 }
 
@@ -238,27 +239,34 @@ impl Game {
         // (The kinds that come raid by raid - armoured, hounds, crows, the
         // bloated - by the raids at the old pace, `kinds_wave`.)
         let kw = self.kinds_wave(self.raids_sent);
+        // The others first counted: a wave is never smaller than the last
+        // (the owner, 2026-11-26) - what is short of it comes as skeletons.
+        let (giants, hounds, necros) = (self.giants_in(self.raids_sent), self.hounds_in(kw), self.necros_in(self.raids_sent));
+        let crows = if self.years_in(self.clock.day()) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
+        let bloated = self.bloated_in(kw);
+        let others = giants + hounds + crows + bloated + necros;
+        let size = size.max(self.last_wave.saturating_sub(others));
+        self.last_wave = size + others;
         let iron = self.armoured_in(kw, size);
         for k in 0..size {
             raise(self, k, 6.0, if k < iron { DeadKind::Armoured } else { DeadKind::Skeleton });
         }
         // The giants walk at the back; the hounds run on ahead.
-        for k in 0..self.giants_in(self.raids_sent) {
+        for k in 0..giants {
             raise(self, k, 14.0, DeadKind::Giant);
         }
-        for k in 0..self.hounds_in(kw) {
+        for k in 0..hounds {
             raise(self, k, 10.0, DeadKind::Hound);
         }
         // (Nothing flies before Y2's summer: CROWS_YEAR.)
-        let crows = if self.years_in(self.clock.day()) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
         for k in 0..crows {
             raise(self, k, 8.0, DeadKind::Crow);
         }
-        for k in 0..self.bloated_in(kw) {
+        for k in 0..bloated {
             raise(self, k, 12.0, DeadKind::Bloated);
         }
         // The necromancers at the very back.
-        for k in 0..self.necros_in(self.raids_sent) {
+        for k in 0..necros {
             raise(self, k, 20.0, DeadKind::Necromancer);
         }
         // All but the hounds and crows come on arrayed (`Muster`).
@@ -382,13 +390,16 @@ impl Game {
     pub fn raid_size(&self, wave: u32) -> u32 {
         let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32;
         let y = self.years_in(self.raid_day(wave.saturating_sub(1)));
-        let size = if y >= 1.0 {
-            (self.pop as f32 * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR.powf(y - WAVE_PEOPLE_YEAR)).max(base)
-        } else {
-            let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
-            let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
-            base * FIRST_RAID * ramp * RAID_GROWTH.powi(after)
-        };
+        let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
+        let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
+        let rule = base * FIRST_RAID * ramp * RAID_GROWTH.powi(after);
+        // (From Y2 by the year, but never under the first year's rule: with
+        // the slower raids of 2026-11-26 the third raid falls in Y2, and by
+        // the year alone it came smaller than the first.)
+        let size = if y >= 1.0 { (self.pop as f32 * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR.powf(y - WAVE_PEOPLE_YEAR)).max(rule) } else { rule };
+        // From Y3: WAR_FIRST at its first raid, WAR_A_YEAR times as many a
+        // year on - outgrowing any town (the owner, 2026-11-26).
+        let size = if y >= WAR_YEAR { size.max(WAR_FIRST * WAR_A_YEAR.powf(y - WAR_YEAR)) } else { size };
         size.round().min(1.0e6) as u32
     }
 
@@ -457,12 +468,24 @@ impl Game {
     /// raid rises at dawn, one a day at the most: a game behind these days
     /// - saved before 2026-11-25 - catches up a raid a day.)
     pub fn raid_day(&self, n: u32) -> u32 {
-        let early = |n: u32| self.first_raid() + n.min(RAIDS_SLOW) * RAID_DAYS + n.saturating_sub(RAIDS_SLOW) * RAID_DAYS_LATER;
+        // Raid by raid: the first year's gaps, then RAID_DAYS_YEAR2 in the
+        // raids' second year, and from its middle RAID_DAYS_MID2 (the
+        // owner, 2026-11-26: "from mid year 2 I want a wave every other day").
         let year2 = self.raids_year2();
-        match (0..n).find(|&k| early(k) >= year2) {
-            Some(k) => early(k) + (n - k) * RAID_DAYS_YEAR2,
-            None => early(n),
+        let mid2 = year2 + YEAR_DAYS / 2;
+        let mut day = self.first_raid();
+        for k in 0..n.min(2000) {
+            day += if day >= mid2 {
+                RAID_DAYS_MID2
+            } else if day >= year2 {
+                RAID_DAYS_YEAR2
+            } else if k < RAIDS_SLOW {
+                RAID_DAYS
+            } else {
+                RAID_DAYS_LATER
+            };
         }
+        day
     }
 
     /// The day the dead first come: mid-autumn, the first that falls once the
@@ -724,8 +747,7 @@ impl Game {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
             // (A soldier up on a wall is out of reach but for the dead climbing it.)
             Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id && m.visible() && (m.up.is_none() || self.climbing(s.x, s.y))).map(|m| (m.x, m.y)),
-            Prey::Cart(j) => self.caravan.as_ref().and_then(|c| c.cart_at(j as usize)),
-            Prey::None => None,
+            Prey::Cart(_) | Prey::None => None,
         };
         if at.is_none() {
             s.prey = Prey::None;
@@ -949,7 +971,15 @@ impl Game {
         let (tick, mut horn) = (self.clock.tick, false);
         for m in 0..self.musters.len() {
             let (mut n, mut here, mut giants, mut giants_here) = (0u32, 0u32, 0u32, 0u32);
-            let (mut sx, mut sy, mut sr, mut seen) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            // (Those on the march in sight: where, their rank, and how far
+            // behind it each may fall before it counts as stuck - a rank
+            // where it cannot march at all (no way on from there, or shut
+            // out); DEAD_STUCK_BEHIND ranks once it stood still last tick on
+            // the march (not halted to gather nor storming, when those
+            // waiting stand still; and a rear rank stands a moment in the
+            // press); else never.)
+            let on_the_march = self.musters[m].halted.is_none() && self.musters[m].storm.is_none();
+            let mut marching: Vec<(f32, f32, f32, f32)> = Vec::new();
             for &(id, across, rank, go) in &self.musters[m].slots {
                 let Some(&i) = index.get(&id) else { continue };
                 let s = &self.skeletons[i];
@@ -959,13 +989,33 @@ impl Game {
                     (giants, giants_here) = (giants + 1, giants_here + at as u32);
                 }
                 if !s.reached && !self.far_off(s.x, s.y) {
-                    (sx, sy, sr, seen) = (sx + s.x, sy + s.y, sr + rank, seen + 1.0);
+                    let c = CELL as f32;
+                    let no_way = self.dead_far.as_ref().is_some_and(|f| f.dir_at((s.x / c) as i32, (s.y / c) as i32) == DIR_NONE);
+                    let shut_out = matches!(s.kind, DeadKind::Skeleton | DeadKind::Armoured) && self.wade_far.as_ref().is_some_and(|f| !f.reaches(s.x, s.y));
+                    let still = on_the_march && s.step.0.hypot(s.step.1) < DEAD_STILL;
+                    let leeway = if no_way || shut_out { RAID_RANK } else if still { DEAD_STUCK_BEHIND * RAID_RANK } else { f32::MAX };
+                    marching.push((s.x, s.y, rank, leeway));
                 }
                 arrays.slots.insert(id, (m, across, rank, go));
             }
-            let front = (seen > 0.0).then(|| {
-                let c = (sx / seen, sy / seen);
-                Front { c, h: self.heading(c), rank: sr / seen }
+            // Where its front is: the middle of those marching, the way the
+            // dead go there and their mean rank - leaving out any stuck
+            // behind its rank (by water, cut off), not merely slow or
+            // waiting. Else those ahead, holding for them, stood for
+            // good, and the raid with them (the owner's save, 2026-11-26:
+            // two skeletons in a lake's corner held eight and a giant a day).
+            let front_of = |list: &[&(f32, f32, f32, f32)]| {
+                let n = list.len() as f32;
+                (n > 0.0).then(|| {
+                    let c = (list.iter().map(|w| w.0).sum::<f32>() / n, list.iter().map(|w| w.1).sum::<f32>() / n);
+                    Front { c, h: self.heading(c), rank: list.iter().map(|w| w.2).sum::<f32>() / n }
+                })
+            };
+            let all: Vec<&(f32, f32, f32, f32)> = marching.iter().collect();
+            let front = front_of(&all).and_then(|f| {
+                let stuck = |w: &&(f32, f32, f32, f32)| (w.0 - f.c.0) * f.h.0 + (w.1 - f.c.1) * f.h.1 < f.rank - w.2 - w.3;
+                let going: Vec<&(f32, f32, f32, f32)> = all.iter().copied().filter(|w| !stuck(w)).collect();
+                if going.len() == all.len() { Some(f) } else { front_of(&going) }
             });
             arrays.fronts.push(front);
             let mu = &mut self.musters[m];
@@ -1047,11 +1097,23 @@ impl Game {
         x >= 0.0 && y >= 0.0 && self.muster_reach.get(((y / sq) as usize).min(w - 1) * w + ((x / sq) as usize).min(w - 1)).copied().unwrap_or(false)
     }
 
-    /// The way the dead go from a point: their field's, smoothed; else
-    /// straight for the town.
+    /// The way the dead go from a point: their field's, smoothed; else its
+    /// cell's; else straight for the town.
     fn heading(&self, (x, y): (f32, f32)) -> (f32, f32) {
-        let c = CELL as f32;
-        self.dead_far.as_ref().and_then(|f| smooth_way(f, (x / c) as i32, (y / c) as i32)).unwrap_or_else(|| {
+        let (c, far) = (CELL as f32, self.dead_far.as_ref());
+        let (cx, cy) = ((x / c) as i32, (y / c) as i32);
+        // (Where the smoothed way fails - by water, a wall - the cell's own
+        // way, before straight for the town: by a lake the town lay west,
+        // the way north round it, and a giant pushed back into its lane as
+        // far as it walked stood for good, its raid waiting for it - the
+        // owner's save, 2026-11-26.)
+        let cell = || {
+            let d = far?.dir_at(cx, cy);
+            let (dx, dy) = *DIRS.get(d as usize)?;
+            let l = ((dx * dx + dy * dy) as f32).sqrt();
+            Some((dx as f32 / l, dy as f32 / l))
+        };
+        far.and_then(|f| smooth_way(f, cx, cy)).or_else(cell).unwrap_or_else(|| {
             let (tx, ty) = self.centre();
             let d = (tx - x).hypot(ty - y).max(0.01);
             ((tx - x) / d, (ty - y) / d)
@@ -1699,14 +1761,6 @@ impl Game {
         for m in self.soldiers.iter().filter(|m| m.visible() && (m.up.is_none() || up_too)) {
             consider(m.x, m.y, Prey::Soldier(m.id));
         }
-        // The trader's carts, on the road or in its camp (not for crows).
-        if let Some(c) = self.caravan.as_ref().filter(|_| !aloft) {
-            for j in 0..c.pairs as usize {
-                if let Some((cx, cy)) = c.cart_at(j) {
-                    consider(cx, cy, Prey::Cart(j as u8));
-                }
-            }
-        }
         best.0
     }
 
@@ -1717,8 +1771,7 @@ impl Game {
         let at = match prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id).map(|n| (n.x, n.y)),
             Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id).map(|m| (m.x, m.y)),
-            Prey::Cart(j) => self.caravan.as_ref().and_then(|c| c.cart_at(j as usize)),
-            Prey::None => None,
+            Prey::Cart(_) | Prey::None => None,
         };
         if let Some((x, y)) = at {
             self.hear(if giant { Noise::Club } else { Noise::Blade }, x, y);
@@ -1749,8 +1802,7 @@ impl Game {
                     self.discharge_fallen(&m);
                 }
             }
-            Prey::Cart(j) => self.strike_cart(j as usize, if giant { GIANT_WOUNDS } else { 1 }),
-            Prey::None => {}
+            Prey::Cart(_) | Prey::None => {}
         }
     }
 

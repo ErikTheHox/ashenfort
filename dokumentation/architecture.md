@@ -760,7 +760,12 @@ gives all it raises but hounds and crows a slot (`Muster::arrayed`): bands of `R
 apart - an offset across the way it goes and a rank. Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
 in sight and not at the town yet, the way the dead's field leads there (`heading`: `smooth_way`,
-else straight for the town) and their mean rank - and keeps its **muster**: the tick the first
+else the cell's own way, else straight for the town - the cell's way since 2026-11-26) and their
+mean rank, leaving out any **stuck** behind its rank: by `RAID_RANK` where it cannot march at all
+(no way on from its cell, or shut out of `wade_far`), by `DEAD_STUCK_BEHIND` ranks once it stood
+still last tick on the march (`DEAD_STILL`; not while gathering or storming, when those waiting
+stand still) - since 2026-11-26, when two skeletons in a lake's corner held the rest of their raid
+a whole day - and keeps its **muster**: the tick the first
 of it came within `RAID_MUSTER` of the town's works (`Game::muster_reach`, squares of
 `TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach`; the works are `Kind::work` -
 walls, gatehouses, towers, ballistas - or every building if the town has none), and the horn
@@ -1952,7 +1957,9 @@ The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, show
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
 picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
 text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
-and hit-tested from the one layout. A company's row in the garrison panel ends in an eye (`Look::Eye`,
+and hit-tested from the one layout. Each arm the garrison raises is a row as a smith's recipe
+(2026-11-26): its `kit` (and a quiver for bowmen) as goods icons with the store's figures, `WARN`
+short of `hire_size`, `> NAME`, and `ArmyAct::Hire(g, arm)` at the row's end. A company's row in the garrison panel ends in an eye (`Look::Eye`,
 `art::EYE`): `ArmyAct::Show` picks the company out and `show_company` takes the camera to it at
 the ladder's first step (`view_ladder`) - over its `anchor` when it is formed up, else over its
 garrison. `Session::company_at` finds the company under a click by its
@@ -2369,3 +2376,13 @@ A building that brings goods in rather than making them (forager, hunter's lodge
 cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
 good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
 number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26).
+
+### Site felling and the slower game (2026-11-26)
+
+`Game::clear_site` brings a site's tree down with `fell_to_ground` (as `chop` does), keeps the
+stump in `n.tx`, `n.ty`, and cuts it up there after a `CHOP_TICKS` timer: `World::felled_at`
+finds a felled tree at its stump on any ground (`trunk_at` counts only open ground, so it misses
+one on a site); `site_wood` gives the wood to the site. `raid_size` takes the first year's rule
+as a floor from Y2 on. `immigrate` sends one group a day (`GROUPS_PER_DAY`) and only the
+population lock holds it; `gather_settlers` no longer skips a town with more dead than living.
+`why` calls an idle hauler NotWanted, as a hay cutter with no want of hay.

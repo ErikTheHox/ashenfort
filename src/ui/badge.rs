@@ -26,48 +26,19 @@ const HAMMER: [&str; 11] = [
     "...........",
 ];
 
-/// The trader: a sack of coin, tied at the neck.
-const SACK: [&str; 11] = [
-    "...#...#...",
-    "....###....",
-    ".....#.....",
-    "....###....",
-    "...#####...",
-    "..#######..",
-    ".####.####.",
-    ".###...###.",
-    ".####.####.",
-    "..#######..",
-    "...........",
-];
-
 pub(super) enum Icon {
     Hammer,
-    Sack,
 }
 
 impl Session {
     /// The badges of this frame on the UI layer (`fw` x `fh` the world's
-    /// frame): the trader's while it comes and stays, and the site the mouse
-    /// is on, if any.
+    /// frame): the site the mouse is on, if any.
     pub(super) fn draw_badges(&self, ui: &mut Frame, fw: usize, fh: usize, site: Option<u16>) {
         let (pw, ph) = (ui.pw() as i32, ui.ph() as i32);
         let at = |x: f32, y: f32| {
             let (fx, fy) = self.cam.to_frame(fw, fh, x, y);
             (fx * pw / fw.max(1) as i32, fy * ph / fh.max(1) as i32)
         };
-        if let Some(c) = self.game.caravan.as_ref().filter(|c| !c.going) {
-            // Over the camp once it has made it, else over the lead cart.
-            let (place, left) = if c.camped() {
-                let left = c.leaves.saturating_sub(self.game.clock.tick) as f32 / TRADER_STAY as f32;
-                (Some((c.centre.0, c.centre.1 - c.radius - 10.0)), left)
-            } else {
-                ((0..c.pairs as usize).find_map(|j| c.cart_at(j)).map(|(x, y)| (x, y - 14.0)), 1.0)
-            };
-            if let Some((x, y)) = place {
-                badge(ui, at(x, y), left, Icon::Sack, [240, 196, 70]);
-            }
-        }
         if let Some(b) = site.and_then(|i| self.game.buildings[i as usize].as_ref()).filter(|b| !b.built) {
             let built = b.progress as f32 / b.kind().build_work().max(1) as f32;
             badge(ui, at(b.pose.x, b.pose.y), built, Icon::Hammer, [120, 220, 120]);
@@ -99,7 +70,6 @@ pub(super) fn badge(ui: &mut Frame, (cx, cy): (i32, i32), filled: f32, icon: Ico
     }
     let rows = match icon {
         Icon::Hammer => &HAMMER,
-        Icon::Sack => &SACK,
     };
     let half = rows.len() as i32 * DOT / 2;
     for (j, row) in rows.iter().enumerate() {

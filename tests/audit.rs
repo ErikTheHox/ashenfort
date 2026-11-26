@@ -8,7 +8,12 @@
 //! Not part of the suite (it finds things): run it with
 //! `SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`
 //! (LAYOUT open, valley or passes; SIZE the map's side; LOAD_DAY saves and
-//! loads the game on that day and plays on; WALLS=day puts a stone wall
+//! loads the game on that day and plays on; SMITH=day marks a woodwright
+//! that morning and prints when it stands and makes its first wooden arms,
+//! and from then plays as a player would: the nearest coal and iron mines
+//! and a town planner by each, and a planner more in the town for every
+//! 150 people (PLAYER lines);
+//! WALLS=day puts a stone wall
 //! round nine houses in ten that morning, built, a tower at each of its
 //! eight joints and one in the town for every 25 houses where they stand
 //! thickest, and from then prints a line a day - EACH: the army, the
@@ -72,6 +77,11 @@ fn audit() {
     let mut starved = 0;
     let mut mapped = false;
     let walls_day: u32 = env("WALLS", 0);
+    let smith_day: u32 = env("SMITH", 0);
+    let mut wave_from: Option<u32> = None;
+    let mut next_dead: u32;
+    let mut smith: Option<(u16, bool, bool)> = None;
+    let mut played = false;
     let mut walled = false;
     // The ring walled round (its middle, its radius); each of the dead's
     // side of it last tick; how they came in, and who did what inside and out.
@@ -107,7 +117,69 @@ fn audit() {
             eprintln!("LOADED at day {}", sess.game.clock.day());
         }
         let game = &mut sess.game;
+        next_dead = game.next_skeleton;
         game.tick();
+        // SMITH=day: that morning a woodwright (the weaponsmith till
+        // 2026-11-26, iron only since) marked out in the town, as
+        // a player would; SMITH lines when it stands and when its first
+        // wooden arms are made (the owner, 2026-11-26: built by midsummer
+        // in Y1, wooden arms at least).
+        if smith_day > 0 && smith.is_none() && game.clock.day() >= smith_day && game.clock.day_frac() > 0.3 {
+            if let Some(hall) = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y)) {
+                let before = game.buildings.len();
+                let ok = game.found_in_town(Kind::Woodwright, hall, (48.0, 160.0));
+                let i = (0..game.buildings.len() as u16).rev().find(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::Woodwright));
+                eprintln!("SMITH day {} marked {ok} ({} buildings before), wood {} stone {}", game.clock.day(), before, game.wood, game.stone);
+                smith = i.map(|i| (i, false, false)).or(Some((NONE, true, true)));
+            }
+        }
+        // And as a player would from then (the owner, 2026-11-26: "just
+        // always build out the closest iron and coal mine; build town
+        // planner buildings during the test"): the coal and iron mines
+        // nearest the hall, wherever they are, a town planner by each, and
+        // one more planner in the town for every 150 people, up to six.
+        if smith_day > 0 && game.clock.day() >= smith_day && game.clock.day_frac() > 0.3 && let Some(hall) = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y)) {
+            let ring = |game: &mut final_defense::sim::Game, kind: Kind, at: (f32, f32), r: (f32, f32)| -> Option<(f32, f32)> {
+                (0..64).find_map(|k| {
+                    let (rad, a) = (r.0 + (r.1 - r.0) * (k / 16) as f32 / 3.0, k as f32 * 0.3927);
+                    let (x, y) = ((at.0 + rad * a.cos()).floor() + 0.5, (at.1 + rad * a.sin()).floor() + 0.5);
+                    let (dx, dy) = ((hall.0 - x) / (hall.0 - x).hypot(hall.1 - y).max(1.0), (hall.1 - y) / (hall.0 - x).hypot(hall.1 - y).max(1.0));
+                    game.place(Pose { mirror: false, span: 0, kind, x, y, dx, dy }).ok().map(|_| (x, y))
+                })
+            };
+            if !played {
+                played = true;
+                for kind in [Kind::CoalMine, Kind::IronMine] {
+                    let ore = kind.quarries().unwrap();
+                    let mut nodes: Vec<(f32, f32)> = game.world.nodes.iter().filter(|n| n.2 == ore).map(|n| (n.0, n.1)).collect();
+                    nodes.sort_by(|a, b| (a.0 - hall.0).hypot(a.1 - hall.1).total_cmp(&(b.0 - hall.0).hypot(b.1 - hall.1)));
+                    let placed = nodes.iter().find_map(|&(x, y)| {
+                        [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)].iter().find_map(|&(dx, dy)| game.place(Pose { mirror: false, span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy }).ok().map(|_| (x, y)))
+                    });
+                    let planner = placed.and_then(|at| ring(game, Kind::TownPlanner, at, (50.0, 140.0)));
+                    eprintln!("PLAYER day {}: {kind:?} at {placed:?}, {:.0} px from the hall, a town planner at {planner:?}", game.clock.day(), placed.map_or(0.0, |p| (p.0 - hall.0).hypot(p.1 - hall.1)));
+                }
+            }
+            let planners = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownPlanner).count();
+            let want = (2 + (game.npcs.len() / 150)).min(6);
+            if planners < want && game.clock.tick.is_multiple_of(200) {
+                let at = ring(game, Kind::TownPlanner, hall, (150.0, 320.0));
+                eprintln!("PLAYER day {}: a town planner in the town at {at:?} ({} people)", game.clock.day(), game.npcs.len());
+            }
+        }
+        if let Some((i, built, made)) = smith.as_mut()
+            && let Some(b) = game.buildings.get(*i as usize).and_then(|b| b.as_ref())
+        {
+            if !*built && b.built {
+                *built = true;
+                eprintln!("SMITH built day {} ({:.2} of the year)", game.clock.day(), game.clock.year_frac());
+            }
+            let arms: u32 = [Cargo::Shields, Cargo::WoodSpears, Cargo::WoodShields].iter().map(|&c| game.count(c)).sum();
+            if *built && !*made && arms > 0 {
+                *made = true;
+                eprintln!("SMITH first wooden arms day {} ({:.2} of the year): {arms}", game.clock.day(), game.clock.year_frac());
+            }
+        }
         // WALLS=day: that morning a stone wall all round the town, built
         // at once, its ring 60 px out past nine houses in ten, in
         // eight bent lengths, a tower at each joint (the stand-in mans
@@ -227,6 +299,16 @@ fn audit() {
         // --- each raid as it rises: its size, giants and necromancers ------
         if game.raids_sent != raids_seen {
             raids_seen = game.raids_sent;
+            // (What this raid brought, kind by kind: the dead that rose this
+            // tick - none a necromancer raised before; and the day counted
+            // from the first raid.)
+            {
+                use final_defense::sim::dead::DeadKind;
+                let first = *wave_from.get_or_insert(today);
+                let new: Vec<_> = game.skeletons.iter().filter(|d| d.id >= next_dead).collect();
+                let by = |k: DeadKind| new.iter().filter(|d| d.kind == k).count();
+                eprintln!("WAVE {} day {} (+{} from the first): {} in all - skeletons {} armoured {} giants {} hounds {} crows {} bloated {} necromancers {}", raids_seen, today, today - first, new.len(), by(DeadKind::Skeleton), by(DeadKind::Armoured), by(DeadKind::Giant), by(DeadKind::Hound), by(DeadKind::Crow), by(DeadKind::Bloated), by(DeadKind::Necromancer));
+            }
             let count = |k: final_defense::sim::dead::DeadKind| game.skeletons.iter().filter(|d| d.kind == k).count();
             eprintln!("RAID {} day {} (year {:.2}): {} people, {} of the dead on the map - giants {} necromancers {}", raids_seen, today, game.years_in(today), game.npcs.len() + game.soldiers.len(), game.skeletons.len(), count(final_defense::sim::dead::DeadKind::Giant), count(final_defense::sim::dead::DeadKind::Necromancer));
         }
@@ -419,7 +501,7 @@ fn audit() {
                     if b.built && b.goods[g] > b.room(g) && b.room(g) > 0 {
                         log.hit(&format!("store over its room: {k:?}"), today, || format!("{k:?} {i} {:?} {} of {}", Cargo::ALL[g], b.goods[g], b.room(g)));
                     }
-                    if b.built && b.goods[g] > 0 && b.room(g) == 0 && !b.trade {
+                    if b.built && b.goods[g] > 0 && b.room(g) == 0 {
                         log.hit(&format!("store holds what it has no room for: {k:?}"), today, || format!("{k:?} {i} {:?} {}", Cargo::ALL[g], b.goods[g]));
                     }
                 }
@@ -557,6 +639,15 @@ fn audit() {
         }
         if today != day {
             day = today;
+            // Every 10 days the iron's way to arms (the owner, 2026-11-26:
+            // "when iron weapons"): each kind built and marked, and the goods.
+            if today % 10 == 0 {
+                let kinds = [Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::CharcoalBurner, Kind::IronMine, Kind::ClayPit, Kind::TileKiln, Kind::Smelter, Kind::Smithy, Kind::Woodwright, Kind::Weaponsmith, Kind::Arrowsmith];
+                let of = |k: Kind, built: bool| game.buildings.iter().flatten().filter(|b| b.kind() == k && b.built == built).count();
+                let line: Vec<String> = kinds.iter().map(|&k| format!("{} {}+{}", k.name(), of(k, true), of(k, false))).collect();
+                let goods: Vec<String> = [Cargo::IronOre, Cargo::Coal, Cargo::Iron, Cargo::RoofTiles, Cargo::Tools, Cargo::Swords, Cargo::Mail, Cargo::Shields, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows].iter().map(|&c| format!("{c:?} {}", game.count(c))).collect();
+                eprintln!("IRON {today}: {} | {}", line.join(", "), goods.join(" "));
+            }
             // From WALLS (or day 35), a line a day: the army, the dead by kind, what burns.
             if today >= walls_day.max(35) {
                 use final_defense::sim::dead::DeadKind;

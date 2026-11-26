@@ -273,10 +273,8 @@ const MENU: [(&str, &[Tool]); 8] = [
         &[
             Tool::Build(Kind::Warehouse),
             Tool::Build(Kind::StorageYard),
-            // (The hauler and the trading post just above the armory: the
-            // owner, 2026-11-25.)
+            // (The hauler just above the armory: the owner, 2026-11-25.)
             Tool::Build(Kind::Logistics),
-            Tool::Build(Kind::TradingPost),
             Tool::Build(Kind::Armory),
             Tool::Build(Kind::ArrowSupply),
         ],
@@ -296,6 +294,7 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "ARMS",
         &[
+            Tool::Build(Kind::Woodwright),
             Tool::Build(Kind::Weaponsmith),
             Tool::Build(Kind::Arrowsmith),
             Tool::Build(Kind::Leatherworker),
@@ -354,7 +353,6 @@ struct Open {
     people: bool,
     stats: bool,
     war: bool,
-    trading: bool,
     orders: bool,
     help: bool,
     picked: Vec<u32>,
@@ -371,7 +369,6 @@ enum Close {
     Held,
     Plan,
     Picked,
-    Trade,
     War,
     Town,
     Orders,
@@ -529,7 +526,7 @@ fn gathered(kind: Kind) -> Vec<Batch> {
         Kind::HayCutter => vec![out(Cargo::Hay, HAY_CARRY as u32)],
         Kind::SheepFarm => vec![out(Cargo::Wool, 1), out(Cargo::Meat, MEAT_PER_SHEEP as u32), out(Cargo::Hides, 1)],
         Kind::PigFarm => vec![out(Cargo::Meat, MEAT_PER_PIG as u32), out(Cargo::Hides, 1)],
-        Kind::Farm => [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp, Cargo::Hops].map(|c| out(c, 0)).to_vec(),
+        Kind::Farm => [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp].map(|c| out(c, 0)).to_vec(),
         _ => Vec::new(),
     }
 }
@@ -638,7 +635,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::TownHall => &["STORES FOOD - THE VILLAGE EATS HERE - TWO YARDS COME WITH IT", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES FUEL FROM AUTUMN - NO GARDEN"],
-        Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
+        Kind::Farm => &["GRAIN, POTATOES OR HEMP - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
         Kind::Forager => &["MAKES FOOD FROM MUSHROOMS, BERRIES AND ROOTS - NOT IN WINTER"],
@@ -649,12 +646,11 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
-        Kind::TradingPost => &["ITS ONLY PURPOSE: A SPOT OF ITS OWN FOR THE TRADER, AND CHEAPER PRICES", "WITHOUT ONE THE TRADER ASKS 30% MORE FOR ALL IT SELLS"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Tavern => &["32 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Alehouse => &["A SMALL TAVERN: 16 SEATS FOR HOUSES WITHIN A 20 SECOND WALK - IN ONE OF THREE SHAPES", "LODGES 4 TRAVELLERS A NIGHT AT 2 COIN EACH"],
-        Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
+        Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING, OR THE TOWN HALL'S - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
         Kind::FireBrigade => &["ONE WATER CART: A VOLUNTEER PULLS IT TO ANY FIRE WITHIN 400 PX AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - A SECOND FIRE WHILE THE CART IS OUT GETS A BUCKET LINE"],
@@ -663,10 +659,11 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
         Kind::MassGrave => &["ITS TWO GRAVEDIGGERS DIG A PIT AND THROW IN THE FALLEN DEAD", "20 TO A PIT, THEN COVERED WITH EARTH AND DUG AGAIN - NONE IN IT RISES"],
         Kind::Graveyard => &["ITS GRAVEDIGGER FETCHES THE DEAD FROM WHERE THEY LIE AND BURIES THEM", "THE FENCED GROUND BEHIND THE STONE HOLDS ABOUT 20 GRAVES"],
-        Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
-        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF"],
+        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT FIRST"],
+        Kind::Woodwright => &["A WOODEN SPEAR FROM 1 WOOD, A WOODEN SHIELD FROM 2", "THE MILITIA'S ARMS - WANTS NO IRON"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
@@ -778,7 +775,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Stable => "horse_farm",
         Kind::Logistics => "logistics",
         Kind::Warehouse => "barn",
-        Kind::TradingPost => "trading_post",
         Kind::StorageYard => "yard",
         Kind::Armory => "armory",
         Kind::ArrowSupply => "arrow_supply",
@@ -788,6 +784,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::FireBrigade => "fire_brigade",
         Kind::TownPlanner => "town_planner",
         Kind::Weaponsmith => "weaponsmith",
+        Kind::Woodwright => "woodwright",
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
         Kind::Garrison => "garrison",
@@ -878,10 +875,8 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 10] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
-pub const TOP_OTHERS: [Cargo; 20] = [
+pub const TOP_OTHERS: [Cargo; 18] = [
     Cargo::Hemp,
-    Cargo::Hops,
-    Cargo::Barley,
     Cargo::Honey,
     Cargo::Hay,
     Cargo::Hides,
@@ -1067,22 +1062,6 @@ pub fn note_close((x, y, w, h): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
     (x + w - SIZE - 7, y + (h - SIZE) / 2, SIZE, SIZE)
 }
 
-/// A deal with the trader in the making: of each good (by its place in
-/// `Cargo::ALL`) how many to sell and to buy, and of each rarer thing
-/// (`trader::RARES`) how many to buy.
-#[derive(Clone)]
-pub struct TradeDraft {
-    pub sell: Vec<u32>,
-    pub buy: Vec<u32>,
-    pub rare: Vec<u32>,
-}
-
-impl Default for TradeDraft {
-    fn default() -> TradeDraft {
-        TradeDraft { sell: vec![0; GOODS], buy: vec![0; GOODS], rare: vec![0; crate::sim::trader::RARES.len()] }
-    }
-}
-
 pub struct Session {
     pub game: Game,
     pub cam: Camera,
@@ -1188,10 +1167,6 @@ pub struct Session {
     /// list's rows (where on the screen, which building).
     pub detail: Option<Vec<Cargo>>,
     pub(crate) top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
-    /// Whether the top bar's trader, or its gold, was under the mouse as
-    /// last drawn; and whether the trade panel is open (the gold clicked).
-    top_trader: std::cell::Cell<bool>,
-    top_gold: std::cell::Cell<bool>,
     /// The available workers in the top bar pointed at: a click opens the
     /// town screen, its work order.
     top_workers: std::cell::Cell<bool>,
@@ -1208,12 +1183,9 @@ pub struct Session {
     /// Where the top bar's arrows were last drawn (their left edge): for
     /// the headless shots to point at them.
     pub(crate) top_arrows_x: std::cell::Cell<Option<i32>>,
-    pub trading: bool,
-    /// A trade figure being typed: which (0 keep, 1 buy, 2 a rare thing's
-    /// order), of which good or thing, and the digits so far.
+    /// A figure being typed: which (`ORDER_TYPING`, `CAP_TYPING`), of
+    /// which good, and the digits so far.
     pub typing: Option<(u8, u8, String)>,
-    /// The deal with the trader in the making (the trade panel's figures).
-    pub trade_draft: TradeDraft,
     /// The notices showing (`Note`), and the raids already told of.
     pub notes: Vec<Note>,
     /// The statistics panel open (a left-hand button).
@@ -1223,8 +1195,6 @@ pub struct Session {
     /// The minimap as last drawn (fine pixels, a row at a time) and when.
     minimap: std::cell::RefCell<(u64, Vec<[u8; 4]>)>,
     raids_seen: u32,
-    /// The trader as last seen: 0 none, 1 on its way, 2 camped, 3 leaving.
-    trader_seen: u8,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     message: String,
     pub(crate) message_time: f32,
@@ -1431,8 +1401,6 @@ impl Session {
             wall_box: Default::default(),
             detail: None,
             top_goods: Default::default(),
-            top_trader: Default::default(),
-            top_gold: Default::default(),
             top_workers: Default::default(),
             top_dead: Default::default(),
             top_necro: Default::default(),
@@ -1440,15 +1408,12 @@ impl Session {
             loss_turn: 0,
             dead_turn: 0,
             top_arrows_x: Default::default(),
-            trading: false,
             typing: None,
-            trade_draft: TradeDraft::default(),
             notes: Vec::new(),
             stats: false,
             turn_held: None,
             minimap: std::cell::RefCell::new((u64::MAX, Vec::new())),
             raids_seen: 0,
-            trader_seen: 0,
             detail_rows: Default::default(),
             message: String::new(),
             message_time: 0.0,
@@ -1554,7 +1519,6 @@ impl Session {
             Close::Held => self.held = None,
             Close::Plan => self.plan_shut = true,
             Close::Picked => self.picked.clear(),
-            Close::Trade => self.trading = false,
             Close::War => self.war = false,
             Close::Town => self.people = false,
             Close::Orders => self.orders = false,
@@ -1604,7 +1568,7 @@ impl Session {
     /// The panels open, to put back those pinned that anything but their X
     /// closed (`keep_pinned`).
     fn open_panels(&self) -> Open {
-        Open { people: self.people, stats: self.stats, war: self.war, trading: self.trading, orders: self.orders, help: self.help, picked: self.picked.clone(), watched: (self.watched, self.linked), detail: self.detail.clone() }
+        Open { people: self.people, stats: self.stats, war: self.war, orders: self.orders, help: self.help, picked: self.picked.clone(), watched: (self.watched, self.linked), detail: self.detail.clone() }
     }
 
     /// Puts back each pinned panel that was open (`was`) and has been closed
@@ -1618,7 +1582,7 @@ impl Session {
         if self.pinned.is_some() && self.pinned == self.held {
             self.pinned = None;
         }
-        for (c, open, now) in [(Close::Town, was.people, &mut self.people), (Close::Stats, was.stats, &mut self.stats), (Close::War, was.war, &mut self.war), (Close::Trade, was.trading, &mut self.trading), (Close::Orders, was.orders, &mut self.orders), (Close::Help, was.help, &mut self.help)] {
+        for (c, open, now) in [(Close::Town, was.people, &mut self.people), (Close::Stats, was.stats, &mut self.stats), (Close::War, was.war, &mut self.war), (Close::Orders, was.orders, &mut self.orders), (Close::Help, was.help, &mut self.help)] {
             if k(c) && open {
                 *now = true;
             }
@@ -1714,13 +1678,6 @@ impl Session {
     /// One frame: handle input, advance the simulation, draw. `dt` in seconds.
     /// The world is drawn into `world`; the menus, cards and notes into `ui`,
     /// a clear layer laid over it (F2 sizes only the world's pixels).
-    /// Is (x, y) the trader's: within its camp's ring while it is camped,
-    /// or on the trading post?
-    fn on_trader(&self, x: f32, y: f32) -> bool {
-        let camp = self.game.caravan.as_ref().is_some_and(|c| c.camped() && (c.centre.0 - x).hypot(c.centre.1 - y) <= c.radius + 4.0);
-        let post = self.game.building_at(x, y).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::TradingPost));
-        camp || post
-    }
 
     pub fn frame(&mut self, input: &Input, dt: f32, world: &mut Frame, ui: &mut Frame) {
         ui.clear();
@@ -1785,13 +1742,9 @@ impl Session {
                         let kind = self.order_at().and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
                         let n = kind.and_then(|k| crate::sim::order_goods(k).get(idx as usize)).map_or(n, |c| c.unshown(n));
                         self.set_order(idx as usize, n);
-                    } else {
-                        // (Arrows typed by the arrow here too.)
-                        let n = if kind < 2 { Cargo::ALL.get(idx as usize).map_or(n, |c| c.unshown(n)) } else { n };
-                        self.set_trade(kind, idx, n);
                     }
                 }
-            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else if order { self.order_at().is_some() } else { self.trading }) {
+            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else { order && self.order_at().is_some() }) {
                 self.typing = Some((kind, idx, digits));
             }
             keys.clear();
@@ -2076,8 +2029,6 @@ impl Session {
             let top = self.top_goods.borrow().clone();
             if let Some(goods) = top {
                 self.detail = if self.detail.as_ref() == Some(&goods) { None } else { Some(goods) };
-            } else if self.top_gold.get() {
-                self.trading = !self.trading;
             } else if self.top_workers.get() {
                 // (The work order: the owner, 2026-11-21.)
                 self.orders = !self.orders;
@@ -2102,11 +2053,6 @@ impl Session {
                 if !groups.is_empty() {
                     (self.cam.x, self.cam.y) = groups[self.dead_turn % groups.len()].0;
                     self.dead_turn += 1;
-                }
-            } else if self.top_trader.get() {
-                // The trader: its camp, or where its first cart is.
-                if let Some(c) = self.game.caravan.as_ref() {
-                    (self.cam.x, self.cam.y) = if c.camped() { c.centre } else { c.at(c.along).map_or(c.centre, |(at, _)| at) };
                 }
             } else if let Some(i) = detail_row
                 && let Some(b) = self.game.buildings[i as usize].as_ref()
@@ -2526,13 +2472,6 @@ impl Session {
                 }
                 self.tool = Tool::None;
             }
-            // The trader's camp - its ring of carts, its tents - or the
-            // trading post: the trade window opens, nothing is picked out.
-            Tool::None if input.left_pressed && !over_ui && self.on_trader(wx, wy) => {
-                self.trading = true;
-                (self.pinned, self.linked, self.watched) = (None, None, None);
-                self.picked.clear();
-            }
             // A company's soldiers or its flag: picked out, for its orders -
             // Shift adds it to those picked, Ctrl drops it from them.
             Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {
@@ -2621,7 +2560,6 @@ impl Session {
             self.loss_turn = 0;
         }
         self.seen_loss = Some(latest.map_or(self.seen_loss.unwrap_or(0), |l| l.tick));
-        // The trader: a notice when it has come, and when it leaves.
         // The dead: a notice when a raid sets out, saying which way it comes.
         if self.game.raids_sent > self.raids_seen {
             if self.raids_seen > 0 || self.game.raids_sent == 1 {
@@ -2636,19 +2574,6 @@ impl Session {
                 self.note(Note { title: "THE DEAD HAVE COME".to_string(), line: way, warn: true, at, left: Some(DEAD_NOTE_SECS) });
             }
             self.raids_seen = self.game.raids_sent;
-        }
-        let trader = self.game.caravan.as_ref().map_or((0, 0), |c| (if c.going { 3 } else if c.camped() { 2 } else { 1 }, c.pairs as u32 * 2));
-        if trader.0 != self.trader_seen {
-            match trader.0 {
-                2 => {
-                    self.say(&format!("A TRADER HAS COME WITH {} CARTS", trader.1));
-                    let at = self.game.caravan.as_ref().map(|c| c.centre);
-                    self.note(Note { title: "A TRADER HAS COME".to_string(), line: format!("{} CARTS - CLICK ITS CAMP TO TRADE", trader.1), warn: false, at, left: None });
-                }
-                3 => self.say("THE TRADER IS LEAVING"),
-                _ => {}
-            }
-            self.trader_seen = trader.0;
         }
 
         // (The clicks taken: pinned panels closed by any of them open again.)
@@ -2941,8 +2866,7 @@ impl Session {
             }
         }
         self.zoomed = zoomed;
-        // The trader's badge (how long it stays), and the site pointed at's
-        // (how far it is built).
+        // The site pointed at's badge (how far it is built).
         self.draw_badges(ui, wfw, wfh, hovered);
         // A skull where someone was lost, for a day; pointed at, what it was.
         if let Some(line) = self.draw_losses(ui, wfw, wfh, (input.mx, input.my)) {
@@ -3234,8 +3158,6 @@ impl Session {
             self.pinned = None;
         } else if free && self.war {
             self.war = false;
-        } else if free && self.trading {
-            self.trading = false;
         } else if free && self.orders && self.game.hall.is_some() {
             self.orders = false;
         } else if free && self.people && self.game.hall.is_some() {
@@ -3386,7 +3308,7 @@ impl Session {
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             k @ (Kind::Tavern | Kind::Alehouse) => format!("{} - {} OF {} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", k.name(), b.residents, k.inn_beds(), g.guests()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
-            Kind::Warehouse | Kind::StorageYard | Kind::TraderYard | Kind::TradingPost => kind.name().to_string(),
+            Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
             Kind::Smelter => format!("{workers} - {} ORE TO WORK ON{held}", b.input),
@@ -3395,7 +3317,7 @@ impl Session {
             Kind::CharcoalBurner => format!("{workers} - {} OF {KILN_WOOD} WOOD STACKED IN THE KILN", b.input),
             Kind::Carpenter => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
-            Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
+            Kind::Market => format!("{workers} - MINDING THE STALLS"),
             Kind::Dock if g.salmon_run() => format!("{workers} - THE SALMON ARE RUNNING"),
             Kind::Dock => {
                 let (tx, ty) = b.pose.pier_tip();
@@ -3408,7 +3330,7 @@ impl Session {
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
             // What it makes is whatever the garrisons are furthest short of now.
-            Kind::Weaponsmith | Kind::Arrowsmith => match g.armament(kind) {
+            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => match g.armament(kind) {
                 Some(arms) => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", arms.name(), b.input),
                 None => format!("{workers} - NOTHING WANTED - {} WOOD TO WORK ON{held}", b.input),
             },
@@ -4529,12 +4451,9 @@ impl Session {
             }
         }
         // A graveyard's fenced ground comes with it: its fence is shown
-        // too, open at the gate. So does a trading post's ring, the
-        // traders' compound (owner, 2026-11-21): its fence, open by the
-        // shed and at the wagon gate, and the ground within it faintly.
+        // too, open at the gate.
         let pen = match pose.kind {
             Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_HALF)),
-            Kind::TradingPost => Some(((0.0, front + 3.0 + POST_RING), POST_FENCE)),
             _ => None,
         };
         if let Some(((pu, pv), radius)) = pen {
@@ -4547,14 +4466,11 @@ impl Session {
                     let (u, v) = pose.local(wx, wy);
                     let gate = match pose.kind {
                         Kind::Graveyard => v > pv && u.abs() < crate::sim::building::GATE_HALF,
-                        Kind::TradingPost => (v > pv && u.abs() < POST_GATE) || v < front + 3.0,
                         _ => false,
                     };
                     let d = if pose.kind == Kind::Graveyard { (u - pu).abs().max((v - pv).abs()) } else { (u - pu).hypot(v - pv) };
                     if (d - radius).abs() < 0.5 * z.max(1.0) && !gate {
                         frame.blend(fx, fy, color, 170);
-                    } else if pose.kind == Kind::TradingPost && d < radius && v >= front + 3.0 {
-                        frame.blend(fx, fy, color, 30);
                     }
                 }
             }
@@ -4803,17 +4719,6 @@ impl Session {
         if soldiers > 0 {
             people.push((TopPic::Good(Cargo::Swords as usize), soldiers.to_string(), INK, Tip::Lines(vec![format!("SOLDIERS {soldiers}, {bowmen} OF THEM WITH BOWS")])));
         }
-        if let Some(c) = g.caravan.as_ref() {
-            let hours = c.leaves.saturating_sub(g.clock.tick) * 24 / DAY_TICKS as u64;
-            let line = if c.going {
-                "THE TRADER IS LEAVING".to_string()
-            } else if c.camped() {
-                format!("A TRADER IS CAMPED BY THE TOWN - LEAVES IN {hours} HOURS")
-            } else {
-                "A TRADER IS ON ITS WAY".to_string()
-            };
-            people.push((TopPic::Good(Cargo::HorseCarts as usize), (c.pairs * 2).to_string(), INK, Tip::Lines(vec![line, format!("{} HORSE CARTS, EACH PULLING A WAGON - CLICK TO SEE IT", c.pairs)])));
-        }
         if g.the_dead() > 0 {
             let groups = g.dead_groups().len();
             let line = if groups == 1 { "CLICK TO GO TO THEM".to_string() } else { format!("IN {groups} GROUPS - CLICK TO GO TO EACH IN TURN, THE BIGGEST FIRST") };
@@ -4832,13 +4737,13 @@ impl Session {
             ];
             people.push((TopPic::Pic(art::Pic::Necromancer), necros.len().to_string(), LOSS, Tip::Lines(lines)));
         }
-        // The stores: the gold; all the food as one figure; the arms and the
+        // The stores: all the food as one figure; the arms and the
         // other goods, each group as its icon and total - pointing at one lists
         // all its goods; then the basics (TOP_BASICS), always. (The groups
         // before the basics, so a narrow screen never cuts them off.) A
         // figure turns amber when the store for it is nearly full; a group
         // shows its goods' total, amber when one of them is.
-        let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), by_change(d.coin_change as i64), Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY - YESTERDAY {:+}", g.coin, g.taxed, d.coin_change), "THE TAVERN, THE MARKETS AND SELLING TO THE TRADER BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string(), "CLICK: TRADE WITH THE TRADER".to_string()]))];
+        let mut goods = Vec::new();
         // (A store nearly full shows amber, before the day's change.)
         let full = |have: u32, room: u32| have * 10 >= room * 9;
         // (Every figure is the count, `Game::count`: in the stores, where
@@ -4914,8 +4819,6 @@ impl Session {
 
         // The plaques at the left, the second stopping short of the clock.
         let mut tip: Option<(i32, &Tip)> = None;
-        let mut trader_hover = false;
-        let mut gold_hover = false;
         let mut workers_hover = false;
         let mut dead_hover = false;
         let mut necro_hover = false;
@@ -4957,8 +4860,6 @@ impl Session {
                 text(frame, ix + art::TOP_ICON + 2, 2 + (PLAQUE_H - CHAR_H) / 2, label, *colour);
                 if (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1) {
                     tip = Some((ix, item_tip));
-                    trader_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::HorseCarts as usize);
-                    gold_hover = matches!(*pic, TopPic::Pic(art::Pic::Gold));
                     workers_hover = matches!(*pic, TopPic::Pic(art::Pic::NoWork));
                     dead_hover = matches!(*pic, TopPic::Pic(art::Pic::Skull));
                     necro_hover = matches!(*pic, TopPic::Pic(art::Pic::Necromancer));
@@ -4968,8 +4869,6 @@ impl Session {
             }
             x += w + 4;
         }
-        self.top_trader.set(trader_hover);
-        self.top_gold.set(gold_hover);
         self.top_workers.set(workers_hover);
         self.top_dead.set(dead_hover);
         self.top_necro.set(necro_hover);
@@ -5601,6 +5500,34 @@ mod tests {
         assert_eq!(s.game.planner_at(1500.0, 1500.0), None, "not yet built: the villagers build nothing there");
         s.game.buildings[site as usize].as_mut().unwrap().built = true;
         assert_eq!(s.game.planner_at(1500.0, 1500.0), Some(site), "built: its ring holds");
+    }
+
+    /// A new game the player plays marks its town hall with its "auto
+    /// build" box unticked: the villagers found nothing of their own round
+    /// it till the box on the town plan is ticked. A town planner's is
+    /// ticked from the start, and so is the hall's in a game nobody plays
+    /// (the owner, 2026-11-26).
+    #[test]
+    fn the_town_hall_builds_of_itself_only_when_ticked() {
+        use crate::sim::building::Pose;
+        let pose = |kind: Kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+        (game.autonomy, game.locks_off, game.hall_auto) = (false, true, false);
+        let hall = game.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+        assert!(game.buildings[hall as usize].as_ref().unwrap().auto_off, "unticked in a new game");
+        assert_eq!(game.planner_at(1100.0, 1100.0), None, "nothing of the villagers' own round the hall");
+        let planner = game.place_built(pose(Kind::TownPlanner, 1700.0, 1700.0)).unwrap();
+        assert_eq!(game.planner_at(1700.0, 1700.0), Some(planner), "a town planner's ticked");
+        let mut s = Session::with_game(game, Camera { x: 1024.0, y: 1024.0, zoom: 2 });
+        s.pinned = Some(hall);
+        assert!(s.army_button(1920, 1080, "AUTO BUILD").is_some(), "the box on the town plan");
+        s.army_act(army::ArmyAct::AutoBuild(hall, true));
+        assert_eq!(s.game.planner_at(1100.0, 1100.0), Some(hall), "ticked: its ring holds");
+        // A game nobody plays: ticked.
+        let mut other = Game::with_world(crate::world::World::blank(2048), 3);
+        other.autonomy = false;
+        let hall = other.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+        assert!(!other.buildings[hall as usize].as_ref().unwrap().auto_off);
     }
 
     /// The notice that the dead have come closes by itself after

@@ -11,8 +11,10 @@ camps, and the chamber of war (its war panel is the left-hand WAR button). The a
 swordsmen, bowmen and the trader's mercenaries. The history below still speaks of them.
 
 **One garrison since 2026-11-26** (the owner's): the bowmen's and the swordsmen's garrisons are
-one, the GARRISON (the swordsmen's look and picture). Its panel has one company size and two
-buttons, `HIRE SWORDSMEN` and `HIRE BOWMEN`; each company is of the arm it was hired as
+one, the GARRISON (the swordsmen's look and picture). Its panel has one company size and a row
+for each troop, as a smith's recipe (since 2026-11-26, the owner: "have paths for the soldiers
+like smiths, show all possible versions"): the kit a recruit takes, with what its store holds -
+red short of the company being hired - `>` the troop, and its own `HIRE`; each company is of the arm it was hired as
 (`Company::arm`), and the garrison houses up to 60 in all. It keeps both kinds of kit. Where the
 text below speaks of a bowmen's or a swordsmen's garrison, it is this one.
 
@@ -31,8 +33,9 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 
 | Building | Makes or holds |
 |---|---|
-| Weaponsmith | Shields (2 wood + 1 iron), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal); and, for the militia (since 2026-11-26), wooden spears (1 wood) and wooden shields (2 wood). Open with a forester |
-| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons (`QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
+| Woodwright | Since 2026-11-26 (the owner): the militia's wooden spears (1 wood) and wooden shields (2 wood), spears first, as the militia halls want them. Open with a forester; the weaponsmith waits for one |
+| Weaponsmith | Shields (2 wood + 1 iron), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal) - the iron arms only since 2026-11-26 (the wooden spears and shields went to the woodwright). Needs a woodwright and a brick kiln, and 26 bricks (`ARMS_BRICKS` 20, +30%) |
+| Fletcher (the arrowsmith; by name since 2026-11-26) | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons (`QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
@@ -55,8 +58,10 @@ building, lives there, and goes out and fights as one body. The idea of the feel
 other castle-building games; the rules are our own.
 
 - **Hiring a company:** in a garrison's own panel (click a garrison or a militia hall) set
-  the company's size with `-` and `+`, five at a click, up to 60, and press `HIRE SWORDSMEN`
-  or `HIRE BOWMEN` (a militia hall: `HIRE MILITIA`; one `HIRE` before 2026-11-26). Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
+  the company's size with `-` and `+`, five at a click, up to 60, and press the `HIRE` on the
+  row of the troop wanted - swords and shields `> SWORDSMEN`, bows and arrows `> BOWMEN` (a
+  militia hall: its one row; one `HIRE` before 2026-11-26, then `HIRE SWORDSMEN` and `HIRE
+  BOWMEN` buttons for a while that day). Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
   can be 60 however many soldiers the garrison has out already - before, no more than the room
   it had left of the 60 it housed, and `+` raised a figure hidden behind that. Any number of
   companies can be raised in one garrison; its panel says how many soldiers belong to it. A
@@ -391,9 +396,18 @@ other castle-building games; the rules are our own.
   wood: every open cell costs them alike, so they come the straight way, over fields and
   through forest. Their steps wear the ground twice as hard as a villager's: the way the raids
   come by widens, turns to dirt and, worn far enough, loses its trees; it fades as any path.
-- The first raid comes in mid-autumn of the first year, the second 3 days later, then one every 2
-  days - and **from the second year one every day** (since 2026-11-25, the owner: "larger
-  numbers and faster"; `RAID_DAYS_YEAR2`). A raid rises at dawn, one a day at the most: a game
+- The first raid comes in mid-autumn of the first year, then **one every 6 days in the first
+  year, one every 4 in the first half of the second, and every other day from the middle of
+  the second** (`RAID_DAYS_MID2`, the owner, 2026-11-26: "from mid year 2 I want a wave every
+  other day"). **A wave is never smaller than the last**, all kinds counted: what is short comes
+  as skeletons (`Game::last_wave`, the owner, 2026-11-26). **From Y3, a hundred at its first
+  raid and ten times as many a year on** - about a third more each raid, a thousand by the end
+  of Y3, outgrowing any town (`WAR_FIRST`, `WAR_A_YEAR`, the owner, 2026-11-26: "from year 3
+  first wave I want 100, then scale even faster, I want it to overshadow the human population
+  in growth"). Before these, the first year's pace: (since 2026-11-26, the owner: "make the first enemy
+  appear as now, but make the rest of the game slow"; `RAID_DAYS`, `RAID_DAYS_LATER`,
+  `RAID_DAYS_YEAR2`. From 2026-11-25 the second came 3 days after the first, then one every 2
+  days, and from the second year one every day.) A raid rises at dawn, one a day at the most: a game
   saved before then, behind these days, has one each dawn till it has caught up.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, the first raid half as big
@@ -410,7 +424,14 @@ other castle-building games; the rules are our own.
   10 crows, a bloated one and a necromancer; a week of raids on, 167 and 4 giants. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)
-- **Fast and hard: no town outlasts its third year** (since 2026-11-25, the owner: "by mid year
+- **The war scales from the spring of Y3** (since 2026-11-26, the owner: "spring year 3 is the
+  point we want the war to start scaling"): the year curves below all a year later
+  (`WAVE_PEOPLE_YEAR` 3.5, `GIANTS_YEAR` 2.5, `NECROS_YEAR` 2.25) - the first giant at the start of
+  Y3, four by its middle, forty by mid Y4; a wave as big as the town by mid Y4. From Y2 a raid is
+  never smaller than the first year's rule would make it (with a raid every 6 days the third
+  falls in Y2, and by the year alone it came smaller than the first). Crows still from Y2's
+  summer. The rest of this entry is the 2026-11-25 scaling as it stood, a year sooner:
+- **Fast and hard: no town outlasts its third year** (2026-11-25 to 26, the owner: "by mid year
   2 there should be like 4 [giants], necron summoner should appear ... by mid year 3 the wave can
   be the size of the town people, and the giant count can be in the 30-50 range ... by the end
   of year 3 no one should be alive, drop the difficulty"). The years are the game's own: Y1 the
@@ -521,14 +542,17 @@ other castle-building games; the rules are our own.
      (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px of
      the town hall and of every other building (since 2026-11-25: of the hall alone before, and in a
      town grown 1,960 px from its hall a raid hurried up to its outer houses) they hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
-     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 2 days after the second, and every day from the second year (`Game::raid_day`).
+     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 6 days after it in the first year and every 4 from the second (`Game::raid_day`, since 2026-11-26).
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.
    - **Arrayed, gathering, storming** (since 2026-11-25, the owner: "spread out, hold toghter,
      and try to engage together"; before, a raid came in a file by one road and was shot down a
      few at a time). All of a raid but its hounds and crows comes on in **bands** of 25, five
      abreast, side by side 24 px apart - a broad front (some 250 px across for 120, 650 for 300)
-     - each walker kept to its place across it, and none running ahead of its rank. It **halts
+     - each walker kept to its place across it, and none running ahead of its rank - but none
+     waits for one stuck behind (since 2026-11-26: two skeletons cut off in a lake's corner, and a
+     giant pushed back into its lane as it went round the water, held a whole raid a day in the
+     owner's town). It **halts
      256 px short of the town's works** - its walls, gatehouses, towers and ballistas, or of any
      building in a town with none: out of a tower's bowshot (175 px), not a ballista's (270) -
      and waits there till four in five of it and every giant are up, or 1,500 ticks (five hours)

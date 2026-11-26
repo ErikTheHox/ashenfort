@@ -186,6 +186,11 @@ impl Game {
         if day >= ARROWSMITH_DAY && of(Kind::Arrowsmith) == 0 && afford(Kind::Arrowsmith) && self.seek(Kind::Arrowsmith, |g| g.found_smith(Kind::Arrowsmith, centre)) {
             return;
         }
+        // The woodwright first (the owner, 2026-11-26): the wooden arms by
+        // midsummer, wanting no iron; the weaponsmith waits for it.
+        if day >= WEAPONSMITH_DAY && of(Kind::Woodwright) == 0 && afford(Kind::Woodwright) && self.seek(Kind::Woodwright, |g| g.found_smith(Kind::Woodwright, centre)) {
+            return;
+        }
         if summer && of(Kind::Weaponsmith) == 0 {
             let iron_built = self.buildings.iter().flatten().any(|b| b.built && b.kind() == Kind::IronMine);
             let founded = if of(Kind::Mine) == 0 {
@@ -407,7 +412,9 @@ impl Game {
         // (The stone mine first: coal and iron wait for it, `Kind::requires`.)
         for (kind, people) in [(Kind::Mine, STONE_MINE_PEOPLE), (Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {
             // (No iron mine before a coal mine is marked: the owner, 2026-11-20.)
-            let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) > 0;
+            // (A charcoal burner's coal counts too since 2026-11-26, the
+            // owner: a town burning its coal never opened an iron mine.)
+            let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) + of(Kind::CharcoalBurner) > 0;
             if afford(kind) && of(kind) == 0 && pop >= people && coal_first && self.seek(kind, |g| g.found_mine(kind, centre)) {
                 return;
             }
@@ -439,7 +446,7 @@ impl Game {
         // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for (kind, garrisons) in [(Kind::Weaponsmith, &[Kind::Garrison, Kind::MilitiaHall][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison, Kind::MilitiaHall][..])] {
+        for (kind, garrisons) in [(Kind::Woodwright, &[Kind::Garrison, Kind::MilitiaHall][..]), (Kind::Weaponsmith, &[Kind::Garrison][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison, Kind::MilitiaHall][..])] {
             let wanted = garrisons.iter().any(|&g| of(g) > 0) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
                 return;
@@ -809,7 +816,8 @@ impl Game {
     /// and with none standing, with the industry (`found_in_town`).
     pub fn found_smith(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let (users, more): (&[Kind], &[Kind]) = match kind {
-            Kind::Weaponsmith => (&[Kind::Garrison, Kind::MilitiaHall], &[]),
+            Kind::Woodwright => (&[Kind::Garrison, Kind::MilitiaHall], &[]),
+            Kind::Weaponsmith => (&[Kind::Garrison], &[]),
             Kind::Arrowsmith => (&[Kind::Garrison], &[Kind::Tower, Kind::Ballista, Kind::ArrowSupply]),
             _ => return self.found_in_town(kind, centre, (48.0, 120.0)),
         };
@@ -1037,7 +1045,11 @@ impl Game {
                 }
             }
         }
-        false
+        // No shore within reach: clay dug from the earth by the town (the
+        // owner, 2026-11-26: "clay anywhere").
+        // (In the town, as a kiln: out on its own the dead took it for the
+        // town reached and stood there, 480 px out - dead_stuck.)
+        self.found_in_town(Kind::ClayPit, centre, (48.0, 160.0))
     }
 
     /// How much water a fishery's pier would stand over, on water wide
@@ -1663,7 +1675,8 @@ impl Game {
     /// percent of PLAN_REACH wide - the nearest, where areas overlap. None:
     /// the villagers mark out nothing of their own there.
     pub fn planner_at(&self, x: f32, y: f32) -> Option<u16> {
-        let plans = |b: &Building| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built);
+        // (Its "auto build" box ticked: the owner, 2026-11-26.)
+        let plans = |b: &Building| !b.auto_off && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
         let mut best: Option<(f32, u16)> = None;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| plans(b)) else { continue };
@@ -1683,7 +1696,7 @@ impl Game {
     /// alone it is always the hall's. None: no planner gives it any weight.
     /// (By the tick, not the dice: the town's luck is not touched.)
     pub fn zone_turn(&self, zone: Zone) -> Option<u16> {
-        let plans = |b: &Building| b.zone[0] > 0 && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
+        let plans = |b: &Building| b.zone[0] > 0 && !b.auto_off && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
         let weights = || self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| plans(b)).map(|b| (i as u16, b.zone[1 + zone as usize] as u32)));
         let all: u32 = weights().map(|(_, w)| w).sum();
         if all == 0 {
@@ -1893,7 +1906,7 @@ enum Quarter {
 /// the rest of the trades out where their work is.)
 fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
-        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
+        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
         Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
         _ => None,

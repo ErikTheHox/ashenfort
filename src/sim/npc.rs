@@ -606,7 +606,8 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Carpenter => Some(b.making),
         // (Only ever arms: a smith that has made nothing yet holds the
         // default - barrels - which is never its.)
-        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail | Cargo::WoodSpears | Cargo::WoodShields)),
+        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail)),
+        Kind::Woodwright => Some(b.making).filter(|c| matches!(c, Cargo::WoodSpears | Cargo::WoodShields)),
         Kind::Arrowsmith => Some(b.making).filter(|c| matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Bolts)),
         Kind::Leatherworker => Some(b.making),
         Kind::Tannery => Some(Cargo::Leather),
@@ -655,8 +656,8 @@ fn ordered(kind: Kind, to: Cargo) -> Recipe {
 /// charcoal kiln's burn.
 pub fn recipes(kind: Kind) -> Vec<Recipe> {
     match kind {
-        Kind::Brewery => [Cargo::Barley, Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
-        Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
+        Kind::Brewery => [Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
+        Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
         Kind::Mine | Kind::CoalMine | Kind::IronMine => {
             let c = match kind {
                 Kind::Mine => Cargo::Stone,
@@ -1045,7 +1046,7 @@ impl Game {
             for off in [0.0, 20.0, -20.0, CAMP_ASIDE, -CAMP_ASIDE] {
                 let spot = (p.0 + side.0 * off, p.1 + side.1 * off);
                 if self.open_px(spot.0, spot.1) && self.clear_walk(p, spot) && self.trees_on(spot.0, spot.1) == 0 {
-                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3], hold: false });
+                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3] });
                     return (spot.0 - n.x).hypot(spot.1 - n.y) < CAMP_STOP;
                 }
             }
@@ -1116,8 +1117,7 @@ impl Game {
         if n.horse == 1 {
             return false;
         }
-        // (A camp held for the trader is cleared but for CAMP_CLEARED.)
-        let Some(k) = self.party_camp(n).filter(|&k| self.camps[k].trees > if self.camps[k].hold { CAMP_CLEARED } else { CAMP_TREES_LEFT } || (n.timer > 0 && self.camps[k].trees > 0)) else { return false };
+        let Some(k) = self.party_camp(n).filter(|&k| self.camps[k].trees > CAMP_TREES_LEFT || (n.timer > 0 && self.camps[k].trees > 0)) else { return false };
         let (cx, cy) = (self.camps[k].x, self.camps[k].y);
         if n.timer == 0 {
             // The nearest crown on the camp's ground.
@@ -1167,7 +1167,7 @@ impl Game {
                     }
                 }
             }
-            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0, guests: [0; 3], hold: false });
+            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0, guests: [0; 3] });
             self.camps.len() - 1
         });
         let camp = &mut self.camps[k];
@@ -1313,9 +1313,7 @@ impl Game {
                     let pace = if (n.tx - n.x).hypot(n.ty - n.y) > CAMP_ROOM { NPC_SPEED } else { 0.6 };
                     self.drift(n, pace);
                 }
-                // (The trader's people go on only once its camp is cleared.)
-                let clearing = self.party_camp(n).is_some_and(|k| self.camps[k].hold && self.camps[k].trees > CAMP_CLEARED);
-                if !(dark || dusk) && !clearing {
+                if !(dark || dusk) {
                     self.break_camp(n);
                 }
             }
@@ -1509,16 +1507,6 @@ impl Game {
             // hall, which knows the way out.
             self.untie(n);
             n.leave_day = 0;
-            if let Some(market) = self.nearest_market(n).or(self.market).filter(|_| n.fed_day != day) {
-                if n.at != market && self.route_hub(n, market) {
-                    n.state = State::ToStore;
-                    return;
-                }
-                if n.at == market {
-                    self.sell(n);
-                }
-                n.fed_day = day;
-            }
             let seed = hash2(n.id, self.clock.tick as u32, 8);
             if n.at == hall && self.far.as_ref().is_some_and(|f| self.nav.route(f, n.exit, n.exit, true, seed, STRAY, &mut n.path)) {
                 n.state = State::Leave;
@@ -1558,7 +1546,6 @@ impl Game {
             && b.residents < b.kind().inn_beds()
         {
             b.residents += 1;
-            self.coin += TAVERN_NIGHT;
             n.state = State::Home;
             // The horse is tied at the rail behind the inn for the night, if
             // there is room there - with hay set out from the inn's own, if
@@ -1594,23 +1581,6 @@ impl Game {
         (0..roads).map(|k| self.world.gate((first + k) % roads)).find(|g| self.far.as_ref().is_some_and(|f| f.reaches(g.0, g.1)))
     }
 
-    /// A traveller buys provisions for the road, one each of the best there
-    /// is - if the village has food to spare. The coin stays in the village.
-    fn sell(&mut self, n: &mut Npc) {
-        if self.edible() <= self.pop as u32 * self.lean_days() / 2 {
-            return;
-        }
-        let Some(Some(m)) = self.buildings.get_mut(n.at as usize) else { return };
-        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Fish, Cargo::Food, Cargo::Potatoes] {
-            if n.carry < PROVISIONS && m.goods[cargo as usize] > 0 {
-                m.goods[cargo as usize] -= 1;
-                self.flow[cargo as usize][1] += 1;
-                self.coin += PRICE[cargo as usize];
-                n.take_up(cargo, 1);
-            }
-        }
-    }
-
     /// What the workplace makes of what right now, if it is a workshop: the
     /// mill, the bakery, the smithy - and a farm in winter, spinning.
     pub fn recipe_of(&self, job: u16) -> Option<Recipe> {
@@ -1623,7 +1593,9 @@ impl Game {
             // A brewery brews from barley if there is any, else from honey or
             // potatoes, whichever the stores hold more of.
             Kind::Brewery => {
-                let from = [Cargo::Barley, Cargo::Honey, Cargo::Potatoes].into_iter().max_by_key(|&c| (c == Cargo::Barley && self.barley > 0, self.stock(c)))?;
+                // (Of honey or potatoes, whichever there is more of: barley
+                // gone with the trader, the owner, 2026-11-26.)
+                let from = [Cargo::Honey, Cargo::Potatoes].into_iter().max_by_key(|&c| self.stock(c))?;
                 Some((from, Cargo::Ale, 2, 2, BREW_TICKS))
             }
             // A carpenter's finishes what is on its benches before it starts
@@ -1636,7 +1608,7 @@ impl Game {
             // So does a weaponsmith's or an arrowsmith's: wood is what is
             // brought to it, and the iron for heads is drawn from the stores
             // when a batch is done.
-            Kind::Weaponsmith | Kind::Arrowsmith => {
+            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => {
                 let b = self.buildings[job as usize].as_ref()?;
                 let to = if b.stored > 0 { b.making } else { self.smithing_at(b)? };
                 Some(ordered(Kind::Weaponsmith, to))
@@ -1899,7 +1871,7 @@ impl Game {
             Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
-            Kind::Weaponsmith | Kind::Arrowsmith => b.stored > 0 || (self.smithing_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => b.stored > 0 || (self.smithing_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
             // (Armour or coats: `recipe_of` says which, if either is wanted.)
             Kind::Leatherworker => b.stored > 0 || self.can_process(b, self.recipe_of(job)),
             // More horses while mines want their pairs or horse carts their
@@ -1994,6 +1966,21 @@ impl Game {
         // At a store - the hall or a warehouse, whichever was nearest: hand in
         // what was gathered, and eat.
         let at_store = n.state != State::Home && self.keeps_stock(n.at);
+        // A load for a building's upgrade, set down for its builders (in
+        // its own count, store or not: `Building::up_goods`); any over goes
+        // back.
+        if n.drop == n.at
+            && n.carry > 0
+            && let Some(Some(b)) = self.buildings.get_mut(n.at as usize)
+            && b.upgrading
+            && let Some(k) = b.kind().upgrade_cost().iter().position(|&(c, _)| c == n.cargo)
+        {
+            let put = (n.carry as u32).min(b.kind().upgrade_cost()[k].1.saturating_sub(b.up_goods[k] as u32));
+            b.up_goods[k] += put as u16;
+            n.carry -= put as u8;
+            n.drop = NONE;
+            self.tally(n.cargo, 0, put);
+        }
         // Of an evening at the tavern, a mug of ale while there is any.
         if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at).is_some_and(Kind::is_inn) {
             // (From the tavern's own barrels.)
@@ -2416,6 +2403,8 @@ impl Game {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
                     // (A roof to put on is building too.)
                     let roofing = self.buildings[errand as usize].as_ref().is_some_and(|b| b.roofing && b.kind().is_home());
+                    // (So is an upgrade to work in.)
+                    let roofing = roofing || n.errand == super::explain::Errand::Upgrade;
                     n.reason = super::explain::Reason::Errand;
                     Want::Hub(errand, if built && !roofing { State::ToFetch } else { State::ToBuild })
                 } else if dedicated {
@@ -2757,6 +2746,15 @@ impl Game {
             let d = if b.builders == 0 { d / 16.0 } else { d };
             if b.builders < b.kind().max_builders() && d < best_d && (b.trees || b.stones || self.can_build(s)) && self.safe_to_build(s) {
                 (best, best_d, why) = (s, d, super::explain::Errand::Build);
+            }
+        }
+        // A building's upgrade ordered, its materials all there: up to
+        // UPGRADE_BUILDERS at it (since 2026-11-26).
+        for &u in self.upgrades.iter().filter(|_| haul.is_none() && !dedicated) {
+            let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()) else { continue };
+            let there = b.kind().upgrade_cost().iter().zip(b.up_goods).all(|(&(_, k), have)| have as u32 >= k);
+            if b.upgrading && b.builders < UPGRADE_BUILDERS && there && dist2(b) < best_d {
+                (best, best_d, why) = (u, dist2(b), super::explain::Errand::Upgrade);
             }
         }
         // A house earning its new roof, the wood for it there: a roofer, one
@@ -3512,9 +3510,8 @@ impl Game {
             State::ToStore | State::Arrive => {
                 n.at = n.dest;
                 if n.state == State::Arrive && n.guest {
-                    // A night's rest, then on - the trader's people on the
-                    // day it leaves, lodging at the tavern till then.
-                    n.leave_day = self.caravan.as_ref().filter(|c| c.leaves > 0 && c.folk == n.party).map_or(day + 1, |c| (c.leaves / DAY_TICKS as u64) as u32);
+                    // A night's rest, then on.
+                    n.leave_day = day + 1;
                     self.visitors += 1;
                 } else if n.state == State::Arrive {
                     self.arrived += 1;
@@ -3564,7 +3561,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard | Kind::MassGrave => {
                         n.path.clear();
@@ -3629,7 +3626,7 @@ impl Game {
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
             // (So at a smith's.)
-            Some(Kind::Weaponsmith | Kind::Arrowsmith) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.smithing_at(b) {
+            Some(Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.smithing_at(b) {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
@@ -3977,6 +3974,32 @@ impl Game {
         b.roof_work += 1;
         if b.roof_work >= ROOF_WORK {
             self.roofed(site, day);
+            self.leave_errand(n);
+            (n.state, n.timer) = (State::Wait, 0);
+        }
+    }
+
+    /// One tick of a builder working in a building's upgrade (as a roofer
+    /// works a roof): UPGRADE_WORK ticks of work in all, by however many are
+    /// at it; done, the building is upgraded (`Game::upgraded`).
+    fn upgrade_work(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
+        if my_turn && (phase != Phase::Day || self.has_work(n.job)) {
+            return self.decide(n, phase, day);
+        }
+        if my_turn && self.rng.below(6) == 0 {
+            self.pick_site_spot(n);
+        }
+        self.drift(n, 0.6);
+        let site = n.site;
+        let Some(Some(b)) = self.buildings.get_mut(site as usize) else { return };
+        if !b.upgrading {
+            self.leave_errand(n);
+            (n.state, n.timer) = (State::Wait, 0);
+            return;
+        }
+        b.up_work += 1;
+        if b.up_work >= UPGRADE_WORK {
+            let _ = self.upgraded(site);
             self.leave_errand(n);
             (n.state, n.timer) = (State::Wait, 0);
         }
@@ -4385,7 +4408,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
@@ -4885,6 +4908,10 @@ impl Game {
         if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.roofing) {
             return self.roof(n, phase, day, my_turn);
         }
+        // Or a building's upgrade.
+        if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.upgrading) {
+            return self.upgrade_work(n, phase, day, my_turn);
+        }
         // Clearance first: a tree still standing on the site is felled
         // before anything goes up (`clear_site`, the logs left on the site);
         // of an evening the site waits.
@@ -4992,6 +5019,29 @@ impl Game {
         if phase != Phase::Day || !self.safe_to_build(site) {
             return self.rethink(n, phase, day);
         }
+        // A tree brought down lies where it fell: cut up there, as a
+        // forester does (the owner, 2026-11-26), and its wood is the site's.
+        if let Some(cell) = self.world.felled_at(n.tx, n.ty).filter(|_| (n.tx - n.x).hypot(n.ty - n.y) <= CLEAR_REACH + 12.0) {
+            // (Over to it, as far as the ground lets them.)
+            let (dx, dy) = (n.tx - n.x, n.ty - n.y);
+            let d = dx.hypot(dy);
+            if d > CLEAR_REACH {
+                let (nx, ny) = (n.x + dx / d, n.y + dy / d);
+                if self.open_px(nx, ny) || self.building_at(nx, ny) == Some(site) {
+                    (n.x, n.y) = (nx, ny);
+                    return;
+                }
+            }
+            if n.timer > 0 {
+                n.timer -= 1;
+                return;
+            }
+            let wood = self.world.tree(cell).map_or(0, |t| t.wood() as u32);
+            self.world.set_tree(cell, None);
+            self.site_wood(site, wood);
+            n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+            return;
+        }
         let Some(tree) = self.site_tree(site, (n.x, n.y)) else {
             if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
                 b.trees = false;
@@ -5027,19 +5077,33 @@ impl Game {
             n.timer -= 1;
             return;
         }
+        // A tree of the tree map falls to the ground, away from the
+        // feller, and is cut up where it lies (above) - a forester's way,
+        // since 2026-11-26 (till then it went at a stroke).
+        if let Some(stump) = self.fell_to_ground(tree.0, tree.1, (n.x, n.y)) {
+            (n.tx, n.ty, n.timer) = (stump.0, stump.1, (CHOP_TICKS as f32 / self.pace_of(n)) as u32);
+            return;
+        }
         let wood = self.fell(tree.0, tree.1) as u32;
         // (A wisp of canopy no crown was found for goes all the same.)
         let i = self.world.idx(tree.0 as usize, tree.1 as usize);
         self.world.canopy[i] = 0;
-        if wood > 0 {
-            if self.keeps_stock(site) {
-                let put = self.put_whole(site, Cargo::Wood, wood);
-                self.tally(Cargo::Wood, put, 0);
-            } else if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
-                b.felled = (b.felled as u32 + wood).min(u8::MAX as u32) as u8;
-            }
-        }
+        self.site_wood(site, wood);
         n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+    }
+
+    /// Wood from a site's trees: into it if it keeps stock, else counted
+    /// toward its own building (`Building::felled`).
+    fn site_wood(&mut self, site: u16, wood: u32) {
+        if wood == 0 {
+            return;
+        }
+        if self.keeps_stock(site) {
+            let put = self.put_whole(site, Cargo::Wood, wood);
+            self.tally(Cargo::Wood, put, 0);
+        } else if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
+            b.felled = (b.felled as u32 + wood).min(u8::MAX as u32) as u8;
+        }
     }
 
     /// Is a site clear of the dead: none within REPAIR_SAFE of it? (No one
@@ -5518,7 +5582,7 @@ pub(super) fn due_next(b: &Building) -> [bool; 3] {
 
 /// A weaponsmith's or an arrowsmith's: the smiths that arm the soldiers.
 pub(super) fn arms_smith(kind: Kind) -> bool {
-    matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith)
+    matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright)
 }
 
 /// How many of what a workplace made wait there before they are fetched: a

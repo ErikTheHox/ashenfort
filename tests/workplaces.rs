@@ -52,7 +52,6 @@ fn at_work(kind: Kind, days: u32) -> Run {
     }
     let mut game = Game::with_world(world, 11);
     game.autonomy = false;
-    game.trader_day = u32::MAX;
     let at = if let Some(g) = ore {
         game.world.nodes = vec![(380.5, 380.5, g)];
         (380.5, 380.5)

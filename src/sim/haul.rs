@@ -29,7 +29,7 @@ pub struct Haul {
 }
 
 /// The kinds of store there are: a building looks to the nearest of each.
-const STORE_KINDS: [Kind; 4] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard, Kind::TraderYard];
+const STORE_KINDS: [Kind; 3] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard];
 
 /// What households eat as it comes. A store among houses is short of food
 /// when it is short of all of these together, not of each.
@@ -142,7 +142,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::CharcoalBurner => (&[], &[Coal]),
         Kind::Brewery => (&[Barley, Honey, Potatoes, Barrels], &[Ale]),
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
-        Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Mail, WoodSpears, WoodShields]),
+        Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Swords, Mail]),
+        Kind::Woodwright => (&[Wood], &[WoodSpears, WoodShields]),
         Kind::Leatherworker => (&[Leather, Wool], &[LeatherArmour, Coats, Clothes]),
         Kind::Weaver => (&[Yarn], &[Clothes]),
         Kind::ClayPit => (&[], &[Clay]),
@@ -279,12 +280,11 @@ impl Game {
             let Some(b) = self.buildings[s as usize].as_mut() else { continue };
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
-                    // (The trader's yard has room for anything.)
                     // (What it holds with no room for it - the wood left over
-                    // from building it, what a trader left in its yard - is
-                    // sent to a store that keeps it: the audit, 2026-11-24.)
-                    _ if b.kind().store_room(g) == 0 && !b.trade && b.goods[g] > 0 && b.kind() != Kind::TownHall => Flow::Empty,
-                    _ if b.kind().store_room(g) == 0 && !b.trade => Flow::Keep,
+                    // from building it - is sent to a store that keeps it:
+                    // the audit, 2026-11-24.)
+                    _ if b.kind().store_room(g) == 0 && b.goods[g] > 0 && b.kind() != Kind::TownHall => Flow::Empty,
+                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
                     Flow::Auto if wants[k][g] => Flow::Pull,
                     // The town hall is the middle of the village: it has nowhere to send things.
                     Flow::Auto if gives[k][g] && b.kind() != Kind::TownHall => Flow::Empty,
@@ -524,6 +524,23 @@ impl Game {
                     // (Tools while it has fewer than one a place.)
                     let tools_short = c == Cargo::Tools && b.goods[c as usize] < b.jobs() as u32;
                     hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || tools_short || (b.goods[c as usize] + felled == 0 && c != Cargo::Carts), amount: (keep - have).min(free(s, sb, c)) });
+                }
+            }
+        }
+        // An upgrade ordered (`Game::upgrade`): all its materials, into its
+        // own count (`Building::up_goods` - a logistics center is a store,
+        // and they are not stock), from the nearest other store.
+        for &u in &self.upgrades {
+            let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()).filter(|b| b.upgrading) else { continue };
+            for (k, &(c, need)) in b.kind().upgrade_cost().iter().enumerate() {
+                let have = b.up_goods[k] as u32 + coming(u, c);
+                if have >= need {
+                    continue;
+                }
+                let holds = |&&(s, sb): &&(u16, &Building)| s != u && free(s, sb, c) > 0;
+                if let Some(&(s, sb)) = stores.iter().filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
+                    let loads = (need - have).div_ceil(load).clamp(1, 3);
+                    hauls.push(Haul { from: s, to: u, cargo: c, loads: loads as u8, urgent: false, amount: (need - have).min(free(s, sb, c)) });
                 }
             }
         }

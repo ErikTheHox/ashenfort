@@ -714,7 +714,7 @@ impl Session {
             // (A yard or a barn: what it holds in all, every good sharing it.)
             // (An arrow supply: its one box, the arrows of both kinds in it.)
             let quiver = || Cargo::QUIVER.iter().map(|&c| c.shown(b.goods[c as usize])).sum::<u32>();
-            let (have, room) = match b.kind().holds().filter(|_| !b.trade) {
+            let (have, room) = match b.kind().holds() {
                 Some(all) => (b.held(), all),
                 None if b.kind() == Kind::ArrowSupply => (quiver(), Cargo::Arrows.shown(crate::config::ARROW_SUPPLY_STORE)),
                 None => Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + c.shown(b.goods[c as usize]), r + c.shown(b.room(c as usize))) } else { (h, r) }),
@@ -755,11 +755,7 @@ impl Session {
             return vec![Row::Pair("WORKERS".to_string(), format!("{}/{most}", b.workers), INK)];
         }
         let mut rows = vec![Row::Heading("WORK".to_string()), Row::Workers { have: b.workers, most, set: b.staff.is_some() }];
-        rows.push(if b.upgraded {
-            Row::Line("UPGRADED: TWICE THE HAULERS".to_string(), DIM)
-        } else {
-            Row::Button(format!("UPGRADE: TWICE THE HAULERS - {} GOLD", Kind::Logistics.upgrade_gold()), g.coin >= Kind::Logistics.upgrade_gold())
-        });
+        rows.extend(upgrade_rows(b, "HAULERS"));
         rows.push(Row::Rule);
         rows.push(Row::Heading("HAULING IN THE TOWN".to_string()));
         let (loads, urgent) = g.hauls.iter().fold((0u32, 0u32), |(l, u), h| (l + h.loads as u32, u + if h.urgent { h.loads as u32 } else { 0 }));
@@ -938,13 +934,9 @@ impl Session {
                 rows.push(Row::Line("PRIORITY: FIRST, ALWAYS FULL".to_string(), GOLD));
             }
         }
-        // A mine, pinned: its upgrade, for gold - twice the miners.
+        // A mine, pinned: its upgrade - twice the miners.
         if pinned && kind.upgradable() && b.built {
-            rows.push(if b.upgraded {
-                Row::Line("UPGRADED: TWICE THE MINERS".to_string(), DIM)
-            } else {
-                Row::Button(format!("UPGRADE: TWICE THE MINERS - {} GOLD", crate::config::MINE_UPGRADE_GOLD), g.coin >= crate::config::MINE_UPGRADE_GOLD)
-            });
+            rows.extend(upgrade_rows(b, "MINERS"));
         }
         // An animal farm's pen: how many it holds, of the most it keeps.
         let pen = match kind {
@@ -1656,10 +1648,33 @@ impl Row {
 pub(super) fn products(kind: Kind) -> &'static [Cargo] {
     match kind {
         Kind::Carpenter => &[Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts],
-        Kind::Weaponsmith => &[Cargo::Shields, Cargo::Swords, Cargo::Mail, Cargo::WoodSpears, Cargo::WoodShields],
+        Kind::Weaponsmith => &[Cargo::Shields, Cargo::Swords, Cargo::Mail],
+        Kind::Woodwright => &[Cargo::WoodSpears, Cargo::WoodShields],
         Kind::Arrowsmith => &[Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts],
         _ => &[],
     }
+}
+
+
+/// A mine's or a logistics center's upgrade on its card (since 2026-11-26,
+/// for materials brought and built in; for gold before): done; under way -
+/// its work as a bar, and what is still to be brought; or the button, with
+/// what it takes.
+fn upgrade_rows(b: &Building, who: &str) -> Vec<Row> {
+    let cost = b.kind().upgrade_cost();
+    let list = |f: &dyn Fn(Cargo, u32) -> String| cost.iter().map(|&(c, n)| f(c, n)).collect::<Vec<_>>().join(", ");
+    if b.upgraded {
+        return vec![Row::Line(format!("UPGRADED: TWICE THE {who}"), DIM)];
+    }
+    if !b.upgrading {
+        return vec![Row::Button(format!("UPGRADE: TWICE THE {who} - {}", list(&|c, n| format!("{n} {}", c.name()))), true)];
+    }
+    let mut rows = vec![Row::Bar(format!("UPGRADING: TWICE THE {who}"), b.up_work, crate::config::UPGRADE_WORK)];
+    let have = |c: Cargo| cost.iter().position(|&(d, _)| d == c).map_or(0, |k| b.up_goods[k] as u32);
+    if cost.iter().any(|&(c, n)| have(c) < n) {
+        rows.push(Row::Line(format!("BRINGING {}", list(&|c, n| format!("{}/{n} {}", have(c), c.name()))), WARN));
+    }
+    rows
 }
 
 #[cfg(test)]
