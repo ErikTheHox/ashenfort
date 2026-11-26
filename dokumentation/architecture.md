@@ -943,7 +943,9 @@ within 3 px of its parts beyond the main one, ties broken by a hash of the posit
 (the villagers' foundings) and `place_built` (set-ups) call it for everything placed with `span` 0
 (a span already set is kept), and `found_farm` before its free-ground test. The player's
 blueprint is static (the owner, 2026-11-21: a brewery's changed size as it was moved about): the
-build tool shows every kind in its first layout - a farm as its barn alone - and
+build tool shows every kind in its first layout - a farm as its barn alone (in hand only: a
+farm placed, site or built, is marked whole, `draw_placed`, its land ringed when its card is
+open; 2026-11-26), a fishery turned only by hand (2026-11-26; `fit_dock` is the villagers') - and
 `Command::Place` builds it so (`place_as_shown`), never fitted; only a farm is fitted on
 placing, its silo and shed set where there is room. A layout may move the floor (`Pose::floor_part`; `Pose::walked_part`
 makes it open ground at its rim), its own spots (`work_spots`) and route
