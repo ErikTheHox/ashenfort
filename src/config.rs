@@ -2142,8 +2142,10 @@ pub const TURN_DELAY: f32 = 0.25;
 pub const TICK_BUDGET_MS: f32 = 8.0;
 
 /// A farm looks at its calendar every FARM_CALENDAR_SPREAD rounds of 20 ticks, at its own turn,
-/// so a new day's sweeps are spread out rather than all begun in one tick.
-pub const FARM_CALENDAR_SPREAD: u64 = 4;
+/// so a new day's sweeps are spread out rather than all begun in one tick. (16 since
+/// 2026-11-26, 4 before: a town of 300 farms spent 50-80 ms a round for four rounds each
+/// morning - a stutter - now about a quarter of that over some 320 ticks.)
+pub const FARM_CALENDAR_SPREAD: u64 = 16;
 
 /// Off screen a villager only walking or idling is stepped every LOD_OFF_SCREEN ticks, that many
 /// ticks' worth at once; LOD_MARGIN world pixels round the screen count as on it.

@@ -2252,6 +2252,8 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
         }
     }
     let mean = times.iter().sum::<f64>() / times.len() as f64;
+    // (The stutters: ticks longer than a 60 fps frame.)
+    println!("ticks over 16.6 ms: {} of {}, over 33 ms: {}", times.iter().filter(|&&t| t > 16.6).count(), times.len(), times.iter().filter(|&&t| t > 33.0).count());
     times.sort_by(|a, b| a.total_cmp(b));
     let pct = |p: f64| times[((times.len() - 1) as f64 * p) as usize];
     println!("tick ms: mean {mean:.3}  median {:.3}  p99 {:.3}  max {:.3}", pct(0.5), pct(0.99), pct(1.0));

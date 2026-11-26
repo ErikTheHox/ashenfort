@@ -43,7 +43,17 @@ pub struct Nav {
     /// its cells change (`reblock_cells`).
     blocks: Vec<Block>,
     nb: usize,
+    /// Where the next refresh starts looking for changed chunks: it does at
+    /// most REFRESH_CHUNKS, from here round (`refresh`).
+    refresh_from: usize,
 }
+
+/// The most changed chunks one refresh works out again (since 2026-11-26:
+/// a town of 10,000 wore some 1,500 a round, 10-17 ms every 120 ticks - a
+/// stutter). The rest wait a round or two: the costs only lag the wear a
+/// little, which nobody sees; buildings change theirs at once
+/// (`Game::rebuild_nav_around`).
+pub const REFRESH_CHUNKS: usize = 512;
 
 /// Cells to a side of a block of the rough grid (`Nav::search`).
 pub const BLOCK: usize = 8;
@@ -345,7 +355,7 @@ impl Nav {
     pub fn new(world: &World) -> Nav {
         let n = world.size / CELL;
         let nb = n.div_ceil(BLOCK);
-        let mut nav = Nav { n, cost: vec![0; n * n], wade: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], plain: false, blocks: vec![Block::default(); nb * nb], nb };
+        let mut nav = Nav { n, cost: vec![0; n * n], wade: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], plain: false, blocks: vec![Block::default(); nb * nb], nb, refresh_from: 0 };
         nav.rebuild(world);
         nav
     }
@@ -355,7 +365,12 @@ impl Nav {
         let n = self.n;
         let per_row = world.size / CHUNK;
         let cells = CHUNK / CELL;
-        let dirty: Vec<usize> = (0..world.chunk_dirty.len()).filter(|&c| world.chunk_dirty[c]).collect();
+        let all = world.chunk_dirty.len();
+        let from = self.refresh_from % all.max(1);
+        let dirty: Vec<usize> = (0..all).map(|k| (from + k) % all).filter(|&c| world.chunk_dirty[c]).take(REFRESH_CHUNKS).collect();
+        if dirty.len() == REFRESH_CHUNKS {
+            self.refresh_from = dirty[REFRESH_CHUNKS - 1] + 1;
+        }
         let origin = |c: usize| ((c % per_row) * cells, (c / per_row) * cells);
 
         // Scanning pixels is the expensive part: do the chunks in parallel.
@@ -387,13 +402,21 @@ impl Nav {
             })
             .collect();
         for (&c, chunk) in dirty.iter().zip(&costs) {
-            let (xa, xb, ya, yb) = border(c);
+            let (xa, xb, ya, _) = border(c);
             for (row, values) in chunk.chunks(xb - xa).enumerate() {
                 self.cost[(ya + row) * n + xa..(ya + row) * n + xb].copy_from_slice(values);
             }
             world.chunk_dirty[c] = false;
-            self.reblock_cells(xa, ya, xb - 1, yb - 1);
         }
+        // (Each block once, in order, however many chunks it lies under.)
+        let mut marked = vec![false; self.nb * self.nb];
+        for &c in &dirty {
+            let (xa, xb, ya, yb) = border(c);
+            self.rewade(xa, ya, xb - 1, yb - 1);
+            self.blocks_over(xa, ya, xb - 1, yb - 1, |k| marked[k] = true);
+        }
+        let list: Vec<usize> = (0..marked.len()).filter(|&k| marked[k]).collect();
+        self.reblock(&list);
     }
 
     /// Recomputes every cell from the world.
@@ -426,57 +449,81 @@ impl Nav {
     /// blocks west and north of them, whose crossings east and south are
     /// over these cells' edge.
     fn reblock_cells(&mut self, x0: usize, y0: usize, x1: usize, y1: usize) {
-        let (nb, n) = (self.nb, self.n);
-        // (The costs to those who wade first: the blocks go by them.)
+        self.rewade(x0, y0, x1, y1);
+        let mut list = Vec::new();
+        self.blocks_over(x0, y0, x1, y1, |k| list.push(k));
+        self.reblock(&list);
+    }
+
+    /// The costs to those who wade, over cells (x0, y0) to (x1, y1): the
+    /// blocks go by them.
+    fn rewade(&mut self, x0: usize, y0: usize, x1: usize, y1: usize) {
+        let n = self.n;
         for y in y0..=y1.min(n.saturating_sub(1)) {
             for x in x0..=x1.min(n.saturating_sub(1)) {
                 let i = y * n + x;
                 self.wade[i] = if self.cost[i] == 0 && self.base[i] == 0 && self.wear[i] == WADE_MARK { COST_WADE as u8 } else { self.cost[i] };
             }
         }
+    }
+
+    /// Each block over cells (x0, y0) to (x1, y1), and those west and north
+    /// of them: to be worked out again (`reblock`).
+    fn blocks_over(&self, x0: usize, y0: usize, x1: usize, y1: usize, mut each: impl FnMut(usize)) {
+        let nb = self.nb;
         if nb == 0 {
             return;
         }
         let (bx0, by0) = ((x0 / BLOCK).saturating_sub(1), (y0 / BLOCK).saturating_sub(1));
         let (bx1, by1) = ((x1 / BLOCK).min(nb - 1), (y1 / BLOCK).min(nb - 1));
-        // Regions first, every block of them; then the crossings, which
-        // need the neighbours' regions.
         for by in by0..=by1 {
-            for bx in bx0..=bx1 {
-                let block = self.regions(bx, by);
-                self.blocks[by * nb + bx] = block;
-            }
+            (bx0..=bx1).for_each(|bx| each(by * nb + bx));
         }
-        for by in by0..=by1 {
-            for bx in bx0..=bx1 {
-                let (cx, cy) = (bx * BLOCK, by * BLOCK);
-                let at = |b: &Block, x: usize, y: usize| b.region[(y % BLOCK) * BLOCK + x % BLOCK];
-                let here = self.blocks[by * nb + bx];
-                let mut east = 0u16;
-                if bx + 1 < nb {
-                    let there = &self.blocks[by * nb + bx + 1];
-                    let ex = cx + BLOCK - 1;
-                    for y in cy..(cy + BLOCK).min(n) {
-                        let (a, b) = (at(&here, ex, y), at(there, ex + 1, y));
-                        if a != 0 && b != 0 {
-                            east |= 1 << ((a as usize - 1) * REGIONS + b as usize - 1);
-                        }
+    }
+
+    /// These blocks worked out again: their regions first, all of them
+    /// and on every core; then their crossings, which need the neighbours'
+    /// regions. (Each block once, however many changed patches it lies
+    /// under: the refresh of a town's worn chunks did the same blocks some
+    /// five times over, one by one - the owner's check, 2026-11-26.)
+    fn reblock(&mut self, list: &[usize]) {
+        let (nb, n) = (self.nb, self.n);
+        if nb == 0 {
+            return;
+        }
+        let made: Vec<Block> = list.par_iter().map(|&k| self.regions(k % nb, k / nb)).collect();
+        for (&k, block) in list.iter().zip(made) {
+            self.blocks[k] = block;
+        }
+        for &k in list {
+            let (bx, by) = (k % nb, k / nb);
+            let (cx, cy) = (bx * BLOCK, by * BLOCK);
+            let at = |b: &Block, x: usize, y: usize| b.region[(y % BLOCK) * BLOCK + x % BLOCK];
+            let here = self.blocks[by * nb + bx];
+            let mut east = 0u16;
+            if bx + 1 < nb {
+                let there = &self.blocks[by * nb + bx + 1];
+                let ex = cx + BLOCK - 1;
+                for y in cy..(cy + BLOCK).min(n) {
+                    let (a, b) = (at(&here, ex, y), at(there, ex + 1, y));
+                    if a != 0 && b != 0 {
+                        east |= 1 << ((a as usize - 1) * REGIONS + b as usize - 1);
                     }
                 }
-                let mut south = 0u16;
-                if by + 1 < nb {
-                    let there = &self.blocks[(by + 1) * nb + bx];
-                    let sy = cy + BLOCK - 1;
-                    for x in cx..(cx + BLOCK).min(n) {
-                        let (a, b) = (at(&here, x, sy), at(there, x, sy + 1));
-                        if a != 0 && b != 0 {
-                            south |= 1 << ((a as usize - 1) * REGIONS + b as usize - 1);
-                        }
-                    }
-                }
-                let block = &mut self.blocks[by * nb + bx];
-                (block.east, block.south) = (east, south);
             }
+            let mut south = 0u16;
+            if by + 1 < nb {
+                let there = &self.blocks[(by + 1) * nb + bx];
+                let sy = cy + BLOCK - 1;
+                for x in cx..(cx + BLOCK).min(n) {
+                    let (a, b) = (at(&here, x, sy), at(there, x, sy + 1));
+                    if a != 0 && b != 0 {
+                        south |= 1 << ((a as usize - 1) * REGIONS + b as usize - 1);
+                    }
+                }
+            }
+            let block = &mut self.blocks[by * nb + bx];
+            (block.east, block.south) = (east, south);
         }
     }
 
@@ -545,9 +592,10 @@ impl Nav {
     /// a cell shut only by a moat or a wall's timber costs COST_CLIMB, one
     /// shut by a stone wall COST_STONE, a stream's COST_WADE.
     pub fn dead_costs(&self) -> Vec<u8> {
+        // (On every core: a map's 16 million cells took the tick some 10 ms.)
         self.cost
-            .iter()
-            .zip(self.base.iter().zip(self.wear.iter()))
+            .par_iter()
+            .zip(self.base.par_iter().zip(self.wear.par_iter()))
             .map(|(&c, (&b, &w))| match (b, w) {
                 (0, CLIMB_MARK) => COST_CLIMB as u8,
                 (0, STONE_MARK) => COST_STONE as u8,
