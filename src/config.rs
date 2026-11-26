@@ -150,6 +150,12 @@ pub const MOAT_WADE_PACE: f32 = 0.3;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_WADE: u32 = 56;
+/// Soldiers and the dead wade a stream (the owner, 2026-11-26: "giants, and
+/// soldiers should not have issues with these small streams"): water no
+/// wider across than WADE_WIDEST px, none of it deep - the streams run 1 to
+/// 5.6 px, rivers 7 and up. Slowly, at MOAT_WADE_PACE; a cell of it costs
+/// them COST_WADE. Villagers keep to the bridges and fords.
+pub const WADE_WIDEST: u32 = 6;
 pub const COST_FIELD: u32 = 32;
 pub const COST_FOREST: u32 = 34;
 /// Cell-average wear at which ground is as cheap as it gets.

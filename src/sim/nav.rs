@@ -9,7 +9,9 @@
 //! five times as cheap as grass, wear off the roads builds at a quarter of
 //! the rate, and packed road fades only slowly. Grid paths are replaced by
 //! straight chords wherever the chord costs at most a little more. A bridge costs ten times
-//! ordinary ground, so it is crossed only when the water must be.
+//! ordinary ground, so it is crossed only when the water must be. Soldiers
+//! and the dead wade a stream (`Nav::wade`); villagers keep to its bridges
+//! and fords.
 
 use crate::config::*;
 use crate::rng::hash2;
@@ -26,6 +28,11 @@ pub struct Nav {
     pub n: usize,
     /// Cost of crossing each cell; 0 = blocked.
     pub cost: Vec<u8>,
+    /// The same to those who wade a stream - soldiers and the dead: a
+    /// stream's cell costs COST_WADE (`WADE_MARK`). Their ways are searched
+    /// over it (`Nav::search`, and the rough grid's blocks), a company's
+    /// field made over it. Kept with the blocks (`reblock_cells`).
+    pub wade: Vec<u8>,
     base: Vec<u8>,
     wear: Vec<u8>,
     /// The speed tests' switch (`PLAIN_ROUTE`): a way is traced into lists
@@ -122,7 +129,7 @@ thread_local! {
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     let (mut building, mut water, mut canopy, mut field, mut rough, mut wade, mut wear, mut bridge, mut road, mut yard, mut wall, mut climb) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
-    let mut stone = 0u32;
+    let (mut stone, mut deep) = (0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -154,6 +161,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 bridge += 1;
             } else if !passable(g) {
                 water += 1;
+                // (Deep water, the sea and a mountain are never waded.)
+                deep += (g != G_WATER) as u32;
             } else if g == G_DITCH {
                 wade += 1;
             } else if is_laid(g) {
@@ -198,13 +207,40 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     if base == 0 && stone > 0 && water < half && building - climb - stone < BLOCK_PIXELS {
         return (0, STONE_MARK);
     }
+    // Shut by a stream alone: soldiers and the dead wade it (`Nav::wade`).
+    if base == 0 && building == 0 && deep == 0 && narrow(world, cx, cy) {
+        return (0, WADE_MARK);
+    }
     (base as u8, (wear / (CELL * CELL) as u32) as u8)
 }
 
+/// Is the water through a cell a stream, not a river or a lake: the
+/// shortest way across it - along a row, a column or a diagonal, through
+/// the cell's water pixel nearest its middle - no more than WADE_WIDEST px?
+fn narrow(world: &World, cx: usize, cy: usize) -> bool {
+    let off = |v: usize, c: usize| (2 * v as i32 - (2 * c * CELL + CELL - 1) as i32).abs();
+    let pixels = (cy * CELL..cy * CELL + CELL).flat_map(|y| (cx * CELL..cx * CELL + CELL).map(move |x| (x, y)));
+    let Some((x, y)) = pixels.filter(|&(x, y)| is_water(world.ground[y * world.size + x])).min_by_key(|&(x, y)| off(x, cx) + off(y, cy)) else { return false };
+    // (In tenths of a pixel: a step on the slant is 1.4 px.)
+    let most = WADE_WIDEST as i32 * 10;
+    [(1, 0, 10), (0, 1, 10), (1, 1, 14), (1, -1, 14)].into_iter().any(|(dx, dy, step)| {
+        let mut across = step;
+        for sign in [1, -1] {
+            let (mut px, mut py) = (x as i32 + dx * sign, y as i32 + dy * sign);
+            while across <= most && world.inside(px, py) && is_water(world.ground[world.idx(px as usize, py as usize)]) {
+                (across, px, py) = (across + step, px + dx * sign, py + dy * sign);
+            }
+        }
+        across <= most
+    })
+}
+
 /// The wear that marks a shut cell the dead may climb (a wall or a moat),
-/// and one shut by a stone wall, which only a giant breaks.
+/// one shut by a stone wall, which only a giant breaks, and one shut by a
+/// stream, which soldiers and the dead wade.
 const CLIMB_MARK: u8 = 255;
 const STONE_MARK: u8 = 254;
+const WADE_MARK: u8 = 253;
 
 fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     let b = base[cy * n + cx];
@@ -309,7 +345,7 @@ impl Nav {
     pub fn new(world: &World) -> Nav {
         let n = world.size / CELL;
         let nb = n.div_ceil(BLOCK);
-        let mut nav = Nav { n, cost: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], plain: false, blocks: vec![Block::default(); nb * nb], nb };
+        let mut nav = Nav { n, cost: vec![0; n * n], wade: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], plain: false, blocks: vec![Block::default(); nb * nb], nb };
         nav.rebuild(world);
         nav
     }
@@ -391,6 +427,13 @@ impl Nav {
     /// over these cells' edge.
     fn reblock_cells(&mut self, x0: usize, y0: usize, x1: usize, y1: usize) {
         let (nb, n) = (self.nb, self.n);
+        // (The costs to those who wade first: the blocks go by them.)
+        for y in y0..=y1.min(n.saturating_sub(1)) {
+            for x in x0..=x1.min(n.saturating_sub(1)) {
+                let i = y * n + x;
+                self.wade[i] = if self.cost[i] == 0 && self.base[i] == 0 && self.wear[i] == WADE_MARK { COST_WADE as u8 } else { self.cost[i] };
+            }
+        }
         if nb == 0 {
             return;
         }
@@ -438,11 +481,12 @@ impl Nav {
     }
 
     /// A block's open cells in regions (`Block`), and each region's mean
-    /// cost; its crossings left to `reblock_cells`.
+    /// cost; its crossings left to `reblock_cells`. (By the costs to those
+    /// who wade, `wade`: only soldiers and the dead search for a way.)
     fn regions(&self, bx: usize, by: usize) -> Block {
         let n = self.n;
         let (cx, cy) = (bx * BLOCK, by * BLOCK);
-        let open = |x: usize, y: usize| cx + x < n && cy + y < n && self.cost[(cy + y) * n + cx + x] != 0;
+        let open = |x: usize, y: usize| cx + x < n && cy + y < n && self.wade[(cy + y) * n + cx + x] != 0;
         let mut block = Block::default();
         let (mut sum, mut count) = ([0u32; REGIONS], [0u32; REGIONS]);
         let mut regions = 0usize;
@@ -457,7 +501,7 @@ impl Nav {
             stack.push(start);
             while let Some(k) = stack.pop() {
                 let (x, y) = (k % BLOCK, k / BLOCK);
-                let c = self.cost[(cy + y) * n + cx + x] as u32;
+                let c = self.wade[(cy + y) * n + cx + x] as u32;
                 (sum[r as usize - 1], count[r as usize - 1]) = (sum[r as usize - 1] + c, count[r as usize - 1] + 1);
                 let around = [(x + 1 < BLOCK).then(|| k + 1), (x > 0).then(|| k - 1), (y + 1 < BLOCK).then(|| k + BLOCK), (y > 0).then(|| k - BLOCK)];
                 for j in around.into_iter().flatten() {
@@ -499,7 +543,7 @@ impl Nav {
     /// they keep to no road and go round no wood - the way they come is
     /// the straight one, and they trample it themselves, `Game::trample`);
     /// a cell shut only by a moat or a wall's timber costs COST_CLIMB, one
-    /// shut by a stone wall COST_STONE.
+    /// shut by a stone wall COST_STONE, a stream's COST_WADE.
     pub fn dead_costs(&self) -> Vec<u8> {
         self.cost
             .iter()
@@ -507,6 +551,7 @@ impl Nav {
             .map(|(&c, (&b, &w))| match (b, w) {
                 (0, CLIMB_MARK) => COST_CLIMB as u8,
                 (0, STONE_MARK) => COST_STONE as u8,
+                (0, WADE_MARK) => COST_WADE as u8,
                 (0, _) => c,
                 _ => COST_GRASS as u8,
             })
@@ -518,7 +563,19 @@ impl Nav {
         if cx < 0 || cy < 0 || cx >= self.n as i32 || cy >= self.n as i32 { 0 } else { self.cost[cy as usize * self.n + cx as usize] }
     }
 
-    /// A* over the cost grid from cell `from` to cell `to`, by the steps a
+    /// `cost_at` to those who wade a stream (`wade`): soldiers and the dead.
+    #[inline]
+    pub fn wade_at(&self, cx: i32, cy: i32) -> u8 {
+        if cx < 0 || cy < 0 || cx >= self.n as i32 || cy >= self.n as i32 { 0 } else { self.wade[cy as usize * self.n + cx as usize] }
+    }
+
+    /// Is this cell shut by a stream, which soldiers and the dead wade?
+    pub fn stream_at(&self, cx: i32, cy: i32) -> bool {
+        self.cost_at(cx, cy) == 0 && self.wade_at(cx, cy) != 0
+    }
+
+    /// A* over the cost grid to those who wade (`wade`: only soldiers and
+    /// the dead search) from cell `from` to cell `to`, by the steps a
     /// flow field takes (`build_field`: no corner cut past a blocked cell):
     /// the cells of the cheapest way into `out`, `from` left out and `to`
     /// last (`Search::Found`); `Search::Nowhere` if every cell reachable
@@ -543,7 +600,7 @@ impl Nav {
     /// way at once.
     fn search_in(&self, sc: &mut Scratch, from: (i32, i32), to: (i32, i32), cap: usize, out: &mut Vec<(i32, i32)>) -> Search {
         out.clear();
-        if self.cost_at(from.0, from.1) == 0 || self.cost_at(to.0, to.1) == 0 {
+        if self.wade_at(from.0, from.1) == 0 || self.wade_at(to.0, to.1) == 0 {
             return Search::Nowhere;
         }
         let b = BLOCK as i32;
@@ -693,7 +750,8 @@ impl Nav {
         // (A bridge as dear as the ground: to soldiers it is no way out of
         // their way, and at ten times it, all the bank nearer was looked at
         // before it.)
-        let cost = |x: i32, y: i32| match self.cost_at(x, y) as u32 {
+        // (Over the costs to those who wade: soldiers and the dead search.)
+        let cost = |x: i32, y: i32| match self.wade_at(x, y) as u32 {
             COST_BRIDGE => COST_GRASS,
             c => c,
         };
