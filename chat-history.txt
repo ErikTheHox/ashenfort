@@ -4006,6 +4006,10 @@ the bar can be 2px high
 Make a change in the military, allow all garisons in the begining. make the enemy gravitas toward enemy garisons first. thhis way they will work even if they are not so fast
   How should the dead go for garrisons first? -> I want it to be a magnetic pull if x pixel then aim for them, if far away aim for them. when the enemy start out go toward garisons first but weigh in houses population as well but weaker
   Which buildings count as garrisons for this? -> The three with soldiers (Recommended)
+Make the wepon smith have wooden spear and wooden shield. and in the new garrison building allow the hiring of militia, they just need wooden spere and shields, but only the spear is required, they can also use leather armor
+  There is no new garrison building in the game yet (only the war stable, bowmen's and swordsmen's garrisons). Where should militia be hired? -> New militia hall (Recommended)
+  The weaponsmith needs a smelter and a brick kiln before it can be built, so wooden arms made there would come late. What should happen? -> Open it from the start (Recommended)
+  How should militia fight? -> Weaker front line (Recommended)
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him

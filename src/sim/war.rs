@@ -23,6 +23,9 @@ pub enum Arm {
     Raider,
     Cavalry,
     HorseArcher,
+    /// From a militia hall: villagers with a wooden spear, a weaker front
+    /// line (the owner, 2026-11-26).
+    Militia,
 }
 
 impl Arm {
@@ -48,6 +51,7 @@ impl Arm {
             Arm::Raider => "RAIDERS",
             Arm::Cavalry => "CAVALRY",
             Arm::HorseArcher => "HORSE ARCHERS",
+            Arm::Militia => "MILITIA",
         }
     }
 
@@ -295,6 +299,9 @@ pub struct Soldier {
     /// the owner: to hold and fight the dead that climb up to them, or come
     /// within reach - `bow_sword`).
     pub sword: bool,
+    /// One of the militia with a wooden shield (`WOOD_SHIELD_WOUNDS`).
+    #[serde(default)]
+    pub shield: bool,
     /// Up on a wall (`sim::walkway`): where on it.
     pub up: Option<Up>,
     /// This tick, back to their place in the line from more than STRAGGLE
@@ -345,6 +352,7 @@ impl Soldier {
             kit_due: Vec::new(),
             horse_fed: true,
             sword: false,
+            shield: false,
             up: None,
             hurry: false,
             work: None,
@@ -360,6 +368,7 @@ impl Soldier {
     pub fn toughness(&self) -> u8 {
         SOLDIER_WOUNDS
             + if self.arm.mounted() { RIDER_WOUNDS } else { 0 }
+            + if self.shield { WOOD_SHIELD_WOUNDS } else { 0 }
             + match self.armour {
                 1 => LEATHER_WOUNDS,
                 2 => IRON_WOUNDS,
@@ -398,6 +407,8 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
         Arm::Sword | Arm::Cavalry => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
         // A bow to keep the dead off, a sword for the charge.
         Arm::Raider => &[(Cargo::Bows, 1), (Cargo::Swords, 1)],
+        // (A wooden shield and leather armour too, if there are any: `kit_from`.)
+        Arm::Militia => &[(Cargo::WoodSpears, 1)],
     }
 }
 
@@ -409,8 +420,13 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
 fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
     let mut takes = Vec::new();
     let armour = if s.arm.bow() { [(Cargo::LeatherArmour, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::LeatherArmour, 1)] };
-    if let Some((c, _)) = armour.into_iter().find(|&(c, worn)| has(c) > 0 && (s.armour == 0 || !s.arm.bow() && worn > s.armour)) {
+    // (The militia wear leather only.)
+    let wears = |c: Cargo| s.arm != Arm::Militia || c == Cargo::LeatherArmour;
+    if let Some((c, _)) = armour.into_iter().find(|&(c, worn)| wears(c) && has(c) > 0 && (s.armour == 0 || !s.arm.bow() && worn > s.armour)) {
         takes.push((c, 1));
+    }
+    if s.arm == Arm::Militia && !s.shield && has(Cargo::WoodShields) > 0 {
+        takes.push((Cargo::WoodShields, 1));
     }
     if matches!(s.arm, Arm::Raider | Arm::Bow) && !s.sword && has(Cargo::Swords) > 0 {
         takes.push((Cargo::Swords, 1));
@@ -437,13 +453,14 @@ pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
         Kind::Archery | Kind::Tower | Kind::Ballista => Arm::Bow,
         Kind::WarStable => b.troop,
+        Kind::MilitiaHall => Arm::Militia,
         _ => Arm::Sword,
     }
 }
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Archery | Kind::Swordsmen | Kind::WarStable | Kind::Tower | Kind::Ballista)
+    matches!(kind, Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::WarStable | Kind::Tower | Kind::Ballista)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -1023,6 +1040,7 @@ impl Game {
             match c {
                 _ if got == 0 => {}
                 Cargo::Swords => s.sword = true,
+                Cargo::WoodShields => s.shield = true,
                 Cargo::Arrows => {
                     s.iron_arrows += (got * ARROW_SHEAF) as u8;
                     self.hand_in(store, Cargo::WoodArrows, got);
@@ -2561,7 +2579,7 @@ impl Game {
         // ENGAGE_RANGE of him, and fights on his own - back to his place
         // when none is that near (the owner, 2026-11-24: the line kept its
         // shape and wheeled about, striking).
-        let blade = matches!(s.arm, Arm::Sword | Arm::Cavalry) || (s.arm == Arm::Raider && s.sword && self.companies[k].charging);
+        let blade = matches!(s.arm, Arm::Sword | Arm::Cavalry | Arm::Militia) || (s.arm == Arm::Raider && s.sword && self.companies[k].charging);
         // (Not on the march where the player sent them: they keep their places.)
         let chase = if watch.is_none() && blade && s.up.is_none() && !self.companies[k].marching { self.nearest_dead(s.x, s.y, ENGAGE_RANGE, false) } else { None };
         if let Some(d) = chase {
@@ -2594,6 +2612,7 @@ impl Game {
         let sword = (s.arm == Arm::Raider && s.sword && company.charging) || self.bow_sword(s);
         let reach = match s.arm {
             Arm::Sword | Arm::Cavalry => SWORD_REACH,
+            Arm::Militia => MILITIA_REACH,
             Arm::Raider | Arm::Bow if sword => SWORD_REACH,
             Arm::Bow | Arm::HorseArcher | Arm::Raider if self.up_tower(s.x, s.y) => BOW_RANGE * TOWER_REACH,
             Arm::Bow | Arm::HorseArcher | Arm::Raider if on_wall => BOW_RANGE * WALL_REACH,
@@ -2618,6 +2637,13 @@ impl Game {
             }
             Arm::Raider | Arm::Bow if sword => {
                 let hit = self.hit(SWORD_HIT, rallied);
+                let d = &mut self.skeletons[k];
+                d.hp = d.hp.saturating_sub(hit);
+                self.hear(Noise::Sword, tx, ty);
+                (s.cool, s.fought) = (SWORD_SWING, 0);
+            }
+            Arm::Militia => {
+                let hit = self.hit(MILITIA_HIT, rallied);
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
@@ -2941,7 +2967,8 @@ impl Game {
             Cargo::HorseCarts => self.carts_out[1],
             Cargo::LeatherArmour => soldiers(&|s| (s.armour == 1) as u32),
             Cargo::Mail => soldiers(&|s| (s.armour == 2) as u32),
-            Cargo::Bows | Cargo::Swords | Cargo::Shields => {
+            Cargo::WoodShields => soldiers(&|s| s.shield as u32),
+            Cargo::Bows | Cargo::Swords | Cargo::Shields | Cargo::WoodSpears => {
                 let issued = soldiers(&|s| {
                     let kit: u32 = kit(s.arm).iter().filter(|&&(k, _)| k == c && (c != Cargo::Swords || s.arm != Arm::Raider || s.sword)).map(|&(_, n)| n).sum();
                     let bow_sword = (c == Cargo::Swords && s.arm == Arm::Bow && s.sword) as u32;

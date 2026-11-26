@@ -1223,7 +1223,7 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
             continue;
         }
         match b.kind() {
-            Kind::Archery | Kind::Swordsmen | Kind::WarStable => {
+            Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::WarStable => {
                 if game.to_raise(i as u16) > 0 && war::kit(war::arm_of(b)).iter().any(|&(c, n)| b.goods[c as usize] < n) {
                     alerts.push((at.0, at.1, WarAlert::NoKit));
                 }
@@ -1635,6 +1635,8 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             Arm::Raider => ([104, 70, 42], [124 + tint, 92 + tint, 56], if s.sword { Kit::Sword } else { Kit::Bow }),
             Arm::Cavalry => ([150, 152, 160], [52 + tint, 62 + tint, 116], Kit::Sword),
             Arm::HorseArcher => ([70, 96, 58], [140 + tint, 118 + tint, 80], Kit::Bow),
+            // The militia: bare-headed, in undyed homespun.
+            Arm::Militia => ([104, 70, 42], [150 + tint, 132 + tint, 98], Kit::Spear(s.shield)),
         };
         // Armour over it: mail grey, leather brown. A hired sword keeps the
         // traveller's hood.

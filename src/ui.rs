@@ -308,6 +308,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::WarStable),
             Tool::Build(Kind::Archery),
             Tool::Build(Kind::Swordsmen),
+            Tool::Build(Kind::MilitiaHall),
             Tool::Build(Kind::StoneWall),
             Tool::Build(Kind::Moat),
             Tool::Build(Kind::Gate),
@@ -656,6 +657,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
+        Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A WOODEN SPEAR - A WOODEN SHIELD AND LEATHER ARMOUR IF THERE ARE ANY"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
@@ -3367,7 +3369,7 @@ impl Session {
             // A tent in one of the homeless's tent cities, not a company's.
             Kind::Tent if index.is_some_and(|i| g.tent_cities.iter().any(|c| c.places.iter().any(|p| p.tent == Some(i)))) => "HOMELESS TENT".to_string(),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
-            Kind::Archery | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::WarStable => format!("WAR STABLE - {} OF {GARRISON_SIZE} {} - {} HORSES WAITING{held}", b.residents, b.troop.name(), b.horses),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
@@ -4053,7 +4055,7 @@ impl Session {
         lines.push(marks(vec![raid, (Mark::Pic(art::Pic::Skull), g.raids_sent.to_string(), DIM, format!("RAIDS SO FAR {}", g.raids_sent)), (Mark::Glyph(&art::CROSS), g.slain.to_string(), GOOD, format!("THE DEAD SLAIN {}", g.slain))]));
         // Under arms, each arm by its weapon.
         use crate::sim::war::Arm;
-        let arms: Vec<card::MarkItem> = [(Arm::Sword, Cargo::Swords), (Arm::Bow, Cargo::Bows), (Arm::Raider, Cargo::Shields), (Arm::Cavalry, Cargo::HorseCarts), (Arm::HorseArcher, Cargo::Arrows)]
+        let arms: Vec<card::MarkItem> = [(Arm::Sword, Cargo::Swords), (Arm::Bow, Cargo::Bows), (Arm::Raider, Cargo::Shields), (Arm::Cavalry, Cargo::HorseCarts), (Arm::HorseArcher, Cargo::Arrows), (Arm::Militia, Cargo::WoodSpears)]
             .into_iter()
             .map(|(a, c)| (a, c, g.soldiers.iter().filter(|s| s.arm == a).count()))
             .filter(|&(.., n)| n > 0)

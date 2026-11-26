@@ -442,6 +442,8 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/clay.png"),
     include_bytes!("../../assets/ui/goods/bricks.png"),
     include_bytes!("../../assets/ui/goods/pottery.png"),
+    include_bytes!("../../assets/ui/goods/wood_spears.png"),
+    include_bytes!("../../assets/ui/goods/wood_shields.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its
@@ -497,7 +499,7 @@ impl Sprite {
 /// `tools/building_icons.txt`), in the menu's order (`ui::MENU`, read
 /// through, then the town hall's), painted at 56x56: `BUILDING_ICON` pixels of the layout, one
 /// finer pixel to a painted one.
-const BUILDINGS: [&[u8]; 55] = [
+const BUILDINGS: [&[u8]; 56] = [
     include_bytes!("../../assets/ui/buildings/house.png"),
     include_bytes!("../../assets/ui/buildings/town_house.png"),
     include_bytes!("../../assets/ui/buildings/fire_pit.png"),
@@ -546,6 +548,7 @@ const BUILDINGS: [&[u8]; 55] = [
     include_bytes!("../../assets/ui/buildings/war_stable.png"),
     include_bytes!("../../assets/ui/buildings/bowmen.png"),
     include_bytes!("../../assets/ui/buildings/swordsmen.png"),
+    include_bytes!("../../assets/ui/buildings/militia_hall.png"),
     include_bytes!("../../assets/ui/buildings/stone_wall.png"),
     include_bytes!("../../assets/ui/buildings/moat.png"),
     include_bytes!("../../assets/ui/buildings/gatehouse.png"),

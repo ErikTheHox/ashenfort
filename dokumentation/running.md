@@ -706,6 +706,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 395. A smithy clicked: one Esc closes its card and its people's marks together, and so does a right click, which never asks for the game menu (`one_esc_or_a_right_click_closes_a_building_clicked`, `tests/menus.rs`).
 396. The notice that the dead have come is up after 6 s and gone after 11; the trader's, with no timer, stays (`the_dead_notice_closes_after_ten_seconds`).
 397. One of the dead coming in from the north, the town hall and two houses to the south, a bowmen's garrison off to the east: it goes to the garrison (`the_dead_make_for_a_garrison_first`; before, to the houses).
+398. With a forester alone the weaponsmith and the militia hall are open; with no iron the weaponsmith makes wooden spears, then wooden shields; four militia hired each get a spear and a shield (a blow more to fell), and they put down one of the dead (`militia_are_raised_with_wooden_arms_and_fight`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

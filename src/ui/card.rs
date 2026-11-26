@@ -1651,7 +1651,7 @@ impl Row {
 pub(super) fn products(kind: Kind) -> &'static [Cargo] {
     match kind {
         Kind::Carpenter => &[Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts],
-        Kind::Weaponsmith => &[Cargo::Shields, Cargo::Swords, Cargo::Mail],
+        Kind::Weaponsmith => &[Cargo::Shields, Cargo::Swords, Cargo::Mail, Cargo::WoodSpears, Cargo::WoodShields],
         Kind::Arrowsmith => &[Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts],
         _ => &[],
     }

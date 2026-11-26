@@ -52,6 +52,9 @@ pub enum Kit {
     None,
     Bow,
     Sword,
+    /// A wooden spear held upright, and a wooden shield if there is one
+    /// (the militia's, 2026-11-26).
+    Spear(bool),
 }
 
 impl Act {
@@ -129,6 +132,8 @@ const SHIELD_RIM: Rgb = [220, 180, 80];
 const BOW: Rgb = [150, 104, 58];
 const STRING: Rgb = [220, 214, 196];
 const SHAFT: Rgb = [112, 82, 52];
+/// A wooden spear's fire-hardened point.
+const SPEAR_TIP: Rgb = [58, 42, 30];
 const STEEL: Rgb = [184, 186, 192];
 const IRON: Rgb = [72, 72, 78];
 const SEED: Rgb = [214, 196, 120];
@@ -238,6 +243,20 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
                 for k in 1..=3 {
                     frame.put(hx + fx * k, hy + fy * k, STEEL);
                 }
+            }
+        }
+        Kit::Spear(shield) => {
+            // The shield of planks on the left arm; the spear upright in
+            // the right hand, its point blackened in the fire.
+            if shield {
+                let (lx, ly) = hand(b'h');
+                frame.put(lx - rx, ly - ry, BOW);
+                frame.put(lx - rx + fx, ly - ry + fy, SHAFT);
+                frame.put(lx + fx, ly + fy, SHAFT);
+            }
+            let (hx, hy) = hand(b'R');
+            for k in -1..=3 {
+                frame.put(hx + rx, hy + ry - k, if k == 3 { SPEAR_TIP } else { SHAFT });
             }
         }
         Kit::Bow => {
