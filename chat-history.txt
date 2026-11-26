@@ -3950,6 +3950,10 @@ enemy wave should never decrease in size
 
 increase the material cost of buildings by 20-40%, houses should be 0% change
 
+increase the brick usage of the wepon smith and smelter. change the arrowsmiths name to fletcher, he can make bows and arrows and bolts like now. but make a new building woodwright. that needs to be built before weponsmith. woodwright can produce spears, wooden shields for the meilitia.
+
+Answers: history - "Leave history (Recommended)"; bricks - "20 each (Recommended)"; weaponsmith - "Iron arms; woodwright first (Recommended)".
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4591,3 +4595,4 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
 2026-11-26 21:19 UTC  PR #577: auto build box: a new game's town hall builds nothing of itself till ticked
 2026-11-26 21:46 UTC  PR #578: A slower game: raid pace, war from Y3, waves never smaller, dearer buildings, site felling
 2026-11-26 21:47 UTC  PR #579: Take target-main (a build folder) out of the tree
+2026-11-26 22:17 UTC  PR #580: The woodwright: the militia's wooden arms; the weaponsmith waits for it; more bricks; fletcher

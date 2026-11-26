@@ -550,6 +550,7 @@ building_pictures!(
     "fire_brigade",
     "town_planner",
     "clear",
+    "woodwright",
     "weaponsmith",
     "arrowsmith",
     "leatherworker",

@@ -296,6 +296,7 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "ARMS",
         &[
+            Tool::Build(Kind::Woodwright),
             Tool::Build(Kind::Weaponsmith),
             Tool::Build(Kind::Arrowsmith),
             Tool::Build(Kind::Leatherworker),
@@ -666,7 +667,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
-        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF"],
+        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT FIRST"],
+        Kind::Woodwright => &["A WOODEN SPEAR FROM 1 WOOD, A WOODEN SHIELD FROM 2", "THE MILITIA'S ARMS - WANTS NO IRON"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
@@ -788,6 +790,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::FireBrigade => "fire_brigade",
         Kind::TownPlanner => "town_planner",
         Kind::Weaponsmith => "weaponsmith",
+        Kind::Woodwright => "woodwright",
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
         Kind::Garrison => "garrison",
@@ -3408,7 +3411,7 @@ impl Session {
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
             // What it makes is whatever the garrisons are furthest short of now.
-            Kind::Weaponsmith | Kind::Arrowsmith => match g.armament(kind) {
+            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => match g.armament(kind) {
                 Some(arms) => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", arms.name(), b.input),
                 None => format!("{workers} - NOTHING WANTED - {} WOOD TO WORK ON{held}", b.input),
             },

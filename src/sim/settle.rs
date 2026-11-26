@@ -186,6 +186,11 @@ impl Game {
         if day >= ARROWSMITH_DAY && of(Kind::Arrowsmith) == 0 && afford(Kind::Arrowsmith) && self.seek(Kind::Arrowsmith, |g| g.found_smith(Kind::Arrowsmith, centre)) {
             return;
         }
+        // The woodwright first (the owner, 2026-11-26): the wooden arms by
+        // midsummer, wanting no iron; the weaponsmith waits for it.
+        if day >= WEAPONSMITH_DAY && of(Kind::Woodwright) == 0 && afford(Kind::Woodwright) && self.seek(Kind::Woodwright, |g| g.found_smith(Kind::Woodwright, centre)) {
+            return;
+        }
         if summer && of(Kind::Weaponsmith) == 0 {
             let iron_built = self.buildings.iter().flatten().any(|b| b.built && b.kind() == Kind::IronMine);
             let founded = if of(Kind::Mine) == 0 {
@@ -441,7 +446,7 @@ impl Game {
         // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for (kind, garrisons) in [(Kind::Weaponsmith, &[Kind::Garrison, Kind::MilitiaHall][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison, Kind::MilitiaHall][..])] {
+        for (kind, garrisons) in [(Kind::Woodwright, &[Kind::Garrison, Kind::MilitiaHall][..]), (Kind::Weaponsmith, &[Kind::Garrison][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison, Kind::MilitiaHall][..])] {
             let wanted = garrisons.iter().any(|&g| of(g) > 0) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
                 return;
@@ -811,7 +816,8 @@ impl Game {
     /// and with none standing, with the industry (`found_in_town`).
     pub fn found_smith(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let (users, more): (&[Kind], &[Kind]) = match kind {
-            Kind::Weaponsmith => (&[Kind::Garrison, Kind::MilitiaHall], &[]),
+            Kind::Woodwright => (&[Kind::Garrison, Kind::MilitiaHall], &[]),
+            Kind::Weaponsmith => (&[Kind::Garrison], &[]),
             Kind::Arrowsmith => (&[Kind::Garrison], &[Kind::Tower, Kind::Ballista, Kind::ArrowSupply]),
             _ => return self.found_in_town(kind, centre, (48.0, 120.0)),
         };
@@ -1900,7 +1906,7 @@ enum Quarter {
 /// the rest of the trades out where their work is.)
 fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
-        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
+        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
         Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
         _ => None,

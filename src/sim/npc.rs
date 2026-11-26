@@ -606,7 +606,8 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Carpenter => Some(b.making),
         // (Only ever arms: a smith that has made nothing yet holds the
         // default - barrels - which is never its.)
-        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail | Cargo::WoodSpears | Cargo::WoodShields)),
+        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail)),
+        Kind::Woodwright => Some(b.making).filter(|c| matches!(c, Cargo::WoodSpears | Cargo::WoodShields)),
         Kind::Arrowsmith => Some(b.making).filter(|c| matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Bolts)),
         Kind::Leatherworker => Some(b.making),
         Kind::Tannery => Some(Cargo::Leather),
@@ -656,7 +657,7 @@ fn ordered(kind: Kind, to: Cargo) -> Recipe {
 pub fn recipes(kind: Kind) -> Vec<Recipe> {
     match kind {
         Kind::Brewery => [Cargo::Barley, Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
-        Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
+        Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
         Kind::Mine | Kind::CoalMine | Kind::IronMine => {
             let c = match kind {
                 Kind::Mine => Cargo::Stone,
@@ -1636,7 +1637,7 @@ impl Game {
             // So does a weaponsmith's or an arrowsmith's: wood is what is
             // brought to it, and the iron for heads is drawn from the stores
             // when a batch is done.
-            Kind::Weaponsmith | Kind::Arrowsmith => {
+            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => {
                 let b = self.buildings[job as usize].as_ref()?;
                 let to = if b.stored > 0 { b.making } else { self.smithing_at(b)? };
                 Some(ordered(Kind::Weaponsmith, to))
@@ -1899,7 +1900,7 @@ impl Game {
             Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
-            Kind::Weaponsmith | Kind::Arrowsmith => b.stored > 0 || (self.smithing_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => b.stored > 0 || (self.smithing_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
             // (Armour or coats: `recipe_of` says which, if either is wanted.)
             Kind::Leatherworker => b.stored > 0 || self.can_process(b, self.recipe_of(job)),
             // More horses while mines want their pairs or horse carts their
@@ -3564,7 +3565,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard | Kind::MassGrave => {
                         n.path.clear();
@@ -3629,7 +3630,7 @@ impl Game {
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
             // (So at a smith's.)
-            Some(Kind::Weaponsmith | Kind::Arrowsmith) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.smithing_at(b) {
+            Some(Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.smithing_at(b) {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
@@ -4385,7 +4386,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
@@ -5555,7 +5556,7 @@ pub(super) fn due_next(b: &Building) -> [bool; 3] {
 
 /// A weaponsmith's or an arrowsmith's: the smiths that arm the soldiers.
 pub(super) fn arms_smith(kind: Kind) -> bool {
-    matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith)
+    matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright)
 }
 
 /// How many of what a workplace made wait there before they are fetched: a

@@ -800,6 +800,10 @@ pub const TILE_TICKS: u32 = 360;
 pub const TILES_KEEP: u32 = 30;
 pub const ROOF_TILES: u32 = 10;
 pub const SMITH_BRICKS: u32 = 10;
+/// The smelter's and the weaponsmith's bricks (the owner, 2026-11-26:
+/// "increase the brick usage of the weaponsmith and smelter"), before
+/// COST_RAISE.
+pub const ARMS_BRICKS: u32 = 20;
 /// A potter throws and fires 2 clay into 2 pottery, with a unit of wood,
 /// every POT_TICKS, while the stores hold fewer than the houses of tier 2
 /// or more whose pottery is gone or will be within a season, and

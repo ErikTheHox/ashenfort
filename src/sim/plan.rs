@@ -37,7 +37,7 @@ pub const PRESETS: [(&str, [u8; GROUPS]); 3] = [("PEACE", [30, 25, 20, 15, 10]),
 /// The group a kind of workplace works for, if the plan steers it.
 pub fn group_of(kind: Kind) -> Option<Group> {
     match kind {
-        Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(Group::War),
+        Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker => Some(Group::War),
         k => aim(k).map(Aim::group),
     }
 }
@@ -354,7 +354,7 @@ impl Game {
     /// smelt that iron.
     fn war_inputs(&self) -> [u32; AIMS.len()] {
         let (mut wood, mut iron, mut coal) = (0, 0, 0);
-        for smith in [Kind::Weaponsmith, Kind::Arrowsmith] {
+        for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright] {
             for (c, want) in self.arm_wants(smith) {
                 let short = want.saturating_sub(self.arm_held(c));
                 let (w, i, k) = match c {
@@ -428,7 +428,7 @@ impl Game {
                 out.extend_from_slice(found);
             }
         }
-        for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
+        for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::Leatherworker] {
             // Short of what the stores hold the metal for: with none of it
             // to spare the smiths that stand are waiting for it, and another
             // would only wait with them (ten weaponsmiths on one smelter's
@@ -438,7 +438,7 @@ impl Game {
             let (want, have) = self.arm_wants(smith).iter().filter(|&&(c, _)| metal(c)).fold((0, 0), |(w, h), &(c, want)| (w + want, h + self.arm_held(c)));
             // (And no more of them than one for so many people, begun.)
             let people = match smith {
-                Kind::Weaponsmith => PEOPLE_PER_WEAPONSMITH,
+                Kind::Weaponsmith | Kind::Woodwright => PEOPLE_PER_WEAPONSMITH,
                 Kind::Arrowsmith => PEOPLE_PER_ARROWSMITH,
                 Kind::Leatherworker => PEOPLE_PER_LEATHERWORKER,
                 _ => 0,
@@ -473,7 +473,7 @@ impl Game {
             o.holds += self.holds(planned);
             o.target += self.target(planned);
         }
-        for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
+        for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::Leatherworker] {
             for (c, want) in self.arm_wants(smith) {
                 out[Group::War as usize].target += want;
                 out[Group::War as usize].holds += self.arm_held(c);

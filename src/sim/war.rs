@@ -640,7 +640,7 @@ impl Game {
             let (b, i) = (b.as_ref()?, i as u16);
             let have = if self.keeps_stock(i) && (!is_garrison(b.kind()) || i == g) {
                 b.goods[c as usize]
-            } else if b.built && matches!(b.kind(), Kind::Weaponsmith | Kind::Arrowsmith) && npc::output_of(b) == Some(c) {
+            } else if b.built && matches!(b.kind(), Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright) && npc::output_of(b) == Some(c) {
                 b.stored as u32
             } else {
                 0
