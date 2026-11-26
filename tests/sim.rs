@@ -5424,6 +5424,53 @@ fn a_company_keeps_its_order() {
     assert!((anchor(&game).0 - 800.0).hypot(anchor(&game).1 - 1100.0) < 3.0, "moved where they were sent");
 }
 
+/// A company keeps together (the owner, 2026-11-26): on the march, a
+/// soldier pulled 40 px back from their place hurries CATCH_UP faster while
+/// the company eases to STRAGGLE_PACE - back in place within 80 ticks (some
+/// 120 at the plain paces) - and once all are in, it marches at full pace.
+#[test]
+fn a_company_waits_for_its_stragglers() {
+    let mut game = Game::with_world(World::blank(2048), 47);
+    (game.autonomy, game.camping) = (false, false);
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Swordsmen, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 6)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let c = game.companies[0].id;
+    game.apply(Command::Move(c, (1500.0, 1024.0))).unwrap();
+    run(&mut game, 60);
+    let anchor = |game: &Game| game.companies[0].anchor.0;
+    let laggard = game.companies[0].members[0];
+    let s = game.soldiers.iter_mut().find(|s| s.id == laggard).unwrap();
+    s.x -= 40.0;
+    let from = anchor(&game);
+    run(&mut game, 20);
+    let eased = anchor(&game) - from;
+    let full = 20.0 * SOLDIER_SPEED * COMPANY_PACE;
+    assert!(eased < full * (STRAGGLE_PACE + 1.0) / 2.0, "the company eases while one lags: {eased:.1} of {full:.1} px");
+    // (Six swordsmen stand in one rank: each one's place is level with the
+    // middle of the front line, across the way they march.)
+    let mut ticks = 20;
+    while game.soldiers.iter().find(|s| s.id == laggard).unwrap().x < anchor(&game) - STRAGGLE && ticks < 200 {
+        run(&mut game, 1);
+        ticks += 1;
+    }
+    assert!(ticks < 80, "caught up in {ticks} ticks");
+    let from = anchor(&game);
+    run(&mut game, 40);
+    assert!(anchor(&game) - from > 40.0 * SOLDIER_SPEED * COMPANY_PACE * (STRAGGLE_PACE + 1.0) / 2.0, "all in: on at full pace");
+}
+
 /// A swordsmen's and a bowmen's company out at two posts, joined: one
 /// company of both, the swordsmen in front and the bowmen behind, at the
 /// first one's post. A company that has lost soldiers is not filled again
@@ -8370,7 +8417,7 @@ fn soldiers_take_the_stairs_onto_the_wall() {
             let (x, y) = (s.x, s.y);
             if let Some(&(px, py)) = last.get(&s.id) {
                 let step = (x - px).hypot(y - py);
-                assert!(step <= s.speed() + 0.01, "soldier {} jumped {step:.2} px", s.id);
+                assert!(step <= s.pace() + 0.01, "soldier {} jumped {step:.2} px", s.id);
             }
             if s.duty == final_defense::sim::war::Duty::Line {
                 last.insert(s.id, (x, y));
@@ -8500,7 +8547,7 @@ fn a_company_makes_camp_at_nightfall() {
         game.tick();
         for s in &game.soldiers {
             if let Some(&(px, py)) = last.get(&s.id) {
-                assert!((s.x - px).hypot(s.y - py) <= s.speed() + 0.01, "soldier {} jumped", s.id);
+                assert!((s.x - px).hypot(s.y - py) <= s.pace() + 0.01, "soldier {} jumped", s.id);
             }
             last.insert(s.id, (s.x, s.y));
         }

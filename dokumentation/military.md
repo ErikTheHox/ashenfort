@@ -252,7 +252,10 @@ other castle-building games; the rules are our own.
     2026-11-18 soldiers could be stuck for good against a house or in its kitchen garden, and
     could wade water.) A company marches by a way that reaches as far as it has to go (up to
     2,400 px; beyond that it goes straight on till it is in reach). A company goes at the pace of
-    its slowest. Disbanded, a
+    its slowest - and keeps together (since 2026-11-26, the owner's): while any soldier in sight
+    is more than 16 px from their place it eases to 90% of that pace, and that soldier goes 20%
+    faster than they otherwise would until they are back in it (`march_pace`, `Soldier::hurry`).
+    Disbanded, a
     rider's horse goes back into the stable; a rider who falls loses the horse too.
   - **Drill:** by day, while no dead are near and their company is at home, soldiers drill in
     their garrison's yard; riders six to a row, further apart.
@@ -277,7 +280,9 @@ other castle-building games; the rules are our own.
   companies out), a skull (the dead on the map); a horn with the days and the side short ("14D -
   E"), a skull (raids so far), a green cross (the dead slain); each arm's weapon with its count;
   a shield (fallen), people (killed), a flame (burnt), a broken roof (smashed).
-- **War map:** `T` (`M` until 2026-11-23), or `MAP` on the war panel, turns it on and off.
+- **War map:** on from the start of a game, new or loaded (since 2026-11-26, the owner's; off
+  before). `T` (`M` until 2026-11-23), `MAP` on the war panel, or its button under the settings'
+  gear at the top right - the crossed swords, darkened while it is off - turns it on and off.
   Over the picture as it is (until 2026-11-23 it was greyed toward a narrow middle band; the
   owner wanted only the colours over the map) our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
   dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For

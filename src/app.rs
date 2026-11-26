@@ -464,6 +464,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                             session.speed = SPEEDS.len() - 1;
                         }
                         session.keys = settings.game_keys();
+                        // The war map on from the start (the owner, 2026-11-26): T,
+                        // or its button under the gear, turns it off.
+                        session.renderer.war_map = true;
                         // (A town loaded already fallen: its fall was recorded then.)
                         session.over_seen = session.game.over.is_some();
                         let saved_day = session.game.clock.day();

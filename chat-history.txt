@@ -3679,6 +3679,12 @@ Why is wool production so bad?, can we add lether cloths, just some basic
 
 Answers: wool - "the game last like 3 years, make it production per sheep per 7 days instead, 1 wool per sheep per 7 days, sheep start with random number, just to spread it out"; leather - "Leatherworker makes clothes (Recommended)".
 
+2026-11-25
+remve the sound axe_3 and bow_2, spade_1
+
+2026-11-25
+they are just bad
+
 Answers (soldiers sticking together, the war map): slow-down - "10% (Recommended)"; behind - "Over 16 px from their place (Recommended)"; war map - "Icon, click toggles (Recommended)".
 
 == Session cceac610 (2026-11-24) ==
@@ -4322,3 +4328,5 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-25 23:41 UTC  PR #510: A tavern or alehouse within a 20 s walk - the houses' grown-ups work 5% faster, the garrisons' soldiers hit 10% harder
 2026-11-26 08:23 UTC  PR #511: Wool a unit a sheep every 7 days, spread over the days; plain leather clothes at the leatherworker
 2026-11-26 08:46 UTC  PR #512: Raids by the game's years: no difficulty, giants and necromancers by Y2 and Y3, the necromancers counted
+2026-11-26 08:57 UTC  PR #513: A company keeps together - 10% slower while anyone is over 16 px from their place, the laggard 20% faster
+2026-11-26 09:07 UTC  PR #514: The war map on from the start, its button (crossed swords) under the settings' gear
