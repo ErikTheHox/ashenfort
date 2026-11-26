@@ -3679,6 +3679,8 @@ Why is wool production so bad?, can we add lether cloths, just some basic
 
 Answers: wool - "the game last like 3 years, make it production per sheep per 7 days instead, 1 wool per sheep per 7 days, sheep start with random number, just to spread it out"; leather - "Leatherworker makes clothes (Recommended)".
 
+Answers (soldiers sticking together, the war map): slow-down - "10% (Recommended)"; behind - "Over 16 px from their place (Recommended)"; war map - "Icon, click toggles (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4312,3 +4314,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-25 23:07 UTC  PR #508: The dead hurry out of sight only far from every building, not the hall alone
 2026-11-25 23:25 UTC  PR #509: Bricks - the smithy, smelter and weaponsmith take 10 to build, the tile kiln is the brick kiln; shields take an iron ingot; sounds axe_3, bow_2, spade_1 removed
 2026-11-25 23:41 UTC  PR #510: A tavern or alehouse within a 20 s walk - the houses' grown-ups work 5% faster, the garrisons' soldiers hit 10% harder
+2026-11-26 08:23 UTC  PR #511: Wool a unit a sheep every 7 days, spread over the days; plain leather clothes at the leatherworker

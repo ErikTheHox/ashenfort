@@ -143,7 +143,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Brewery => (&[Barley, Honey, Potatoes, Barrels], &[Ale]),
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Mail]),
-        Kind::Leatherworker => (&[Leather, Wool], &[LeatherArmour, Coats]),
+        Kind::Leatherworker => (&[Leather, Wool], &[LeatherArmour, Coats, Clothes]),
         Kind::Weaver => (&[Yarn], &[Clothes]),
         Kind::ClayPit => (&[], &[Clay]),
         Kind::TileKiln => (&[Clay, Wood], &[RoofTiles]),

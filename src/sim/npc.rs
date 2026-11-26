@@ -1582,8 +1582,9 @@ impl Game {
             }
             // A leatherworker's: armour while a garrison wants it, else coats
             // while people will have nothing warm by spring and there is wool
-            // to line them. Leather is what is brought to it; the wool is
-            // drawn from what was carried to it when a coat is done.
+            // to line them, else plain leather clothes while clothes are short
+            // (the owner, 2026-11-25). Leather is what is brought to it; the
+            // wool is drawn from what was carried to it when a coat is done.
             Kind::Leatherworker => {
                 let b = self.buildings[job as usize].as_ref()?;
                 let wool = self.wool > 0 || b.goods[Cargo::Wool as usize] > 0;
@@ -1593,11 +1594,14 @@ impl Game {
                     armour
                 } else if wool && self.coats < self.stock_aim(Cargo::Coats) && b.off & (1 << Cargo::Coats as u64) == 0 {
                     Cargo::Coats
+                } else if self.clothes < self.stock_aim(Cargo::Clothes) && b.off & (1 << Cargo::Clothes as u64) == 0 {
+                    Cargo::Clothes
                 } else {
                     return None;
                 };
                 Some(match to {
                     Cargo::Coats => (Cargo::Leather, Cargo::Coats, 2, 1, COAT_TICKS),
+                    Cargo::Clothes => (Cargo::Leather, Cargo::Clothes, 2, 1, LEATHER_CLOTHES_TICKS),
                     _ => (Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS),
                 })
             }
