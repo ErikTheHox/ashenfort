@@ -407,10 +407,14 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
     takes
 }
 
-/// What a garrison's soldiers fight with, by its kind.
+/// What a garrison's soldiers fight with, by its kind: a tower's and a
+/// ballista's crew bowmen, a militia hall's militia. A garrison raises
+/// swordsmen and bowmen (one for both since 2026-11-26, the owner's), each
+/// company of the arm it is hired as (`Company::arm`); for it this is the
+/// first, swordsmen.
 pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
-        Kind::Archery | Kind::Tower | Kind::Ballista => Arm::Bow,
+        Kind::Tower | Kind::Ballista => Arm::Bow,
         Kind::MilitiaHall => Arm::Militia,
         _ => Arm::Sword,
     }
@@ -418,7 +422,7 @@ pub fn arm_of(b: &Building) -> Arm {
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::Tower | Kind::Ballista)
+    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -501,12 +505,16 @@ impl Game {
     /// Raises a company of `size` in garrison `g`. Its recruits come as the
     /// villagers can be spared (`recruit`) and meet at the garrison's rally
     /// point, to stand there on guard.
-    pub(super) fn hire(&mut self, g: u16, size: u8) -> Result<u32, &'static str> {
+    pub(super) fn hire(&mut self, g: u16, size: u8, arm: Arm) -> Result<u32, &'static str> {
         let b = self.buildings.get(g as usize).and_then(|b| b.as_ref()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
         if !b.built {
             return Err("THE GARRISON IS NOT BUILT YET");
         }
-        let (arm, tower) = (arm_of(b), crew_post(b.kind()));
+        // (A garrison's company is of the arm it is hired as - one garrison
+        // for both since 2026-11-26, the owner's; any other's of its own,
+        // whatever is asked.)
+        let tower = crew_post(b.kind());
+        let arm = if b.kind() == Kind::Garrison { arm } else { arm_of(b) };
         // (A company up to GARRISON_SIZE, however many the garrison has out
         // already - the owner, 2026-11-24; a tower's or a ballista's crew
         // no more than it holds.)
@@ -574,12 +582,12 @@ impl Game {
         let day = self.clock.day();
         {
             let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { return false };
-            let arm = arm_of(b);
             if crew_post(b.kind()) && b.residents as u32 >= holds(b) {
                 return false;
             }
-            // The first of its companies short of soldiers.
+            // The first of its companies short of soldiers, of its arm.
             let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.short()) else { return false };
+            let arm = self.companies[k].arm;
             // (A ballista's crew works the machine: no kit, no quiver.)
             let ballista = b.kind() == Kind::Ballista;
             let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
@@ -976,9 +984,8 @@ impl Game {
         let wanted = self.skeletons.len() * COUNTER_SOLDIERS;
         while self.soldiers.len() < wanted && self.coin >= (self.daily_pay() + MERCENARY_PAY) * GUARD_FUNDED {
             let (front, bows) = self.soldiers.iter().fold((0, 0), |(f, b), m| if m.arm.front() { (f + 1, b) } else { (f, b + 1) });
-            let room = |kind: Kind| (0..self.buildings.len()).find(|&g| self.buildings[g].as_ref().is_some_and(|b| b.built && b.kind() == kind && (b.residents as u32) < GARRISON_SIZE));
-            let first = if bows < front * 3 { [Kind::Archery, Kind::Swordsmen] } else { [Kind::Swordsmen, Kind::Archery] };
-            let Some((g, _)) = first.into_iter().find_map(|k| room(k).map(|g| (g, k))) else { return };
+            let Some(g) = (0..self.buildings.len()).find(|&g| self.buildings[g].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Garrison && (b.residents as u32) < GARRISON_SIZE)) else { return };
+            let arm = if bows < front * 3 { Arm::Bow } else { Arm::Sword };
             let Some(i) = (0..self.npcs.len()).find(|&i| {
                 let n = &self.npcs[i];
                 n.guest && n.visible() && !matches!(n.state, npc::State::Arrive | npc::State::Leave | npc::State::Gone)
@@ -987,8 +994,8 @@ impl Game {
             };
             let n = self.npcs.swap_remove(i);
             self.release(&n);
-            let Some((arm, door)) = self.buildings[g].as_ref().map(|b| (arm_of(b), b.door_px())) else { return };
-            let k = match self.companies.iter().position(|c| c.home == g as u16 && c.hired) {
+            let Some(door) = self.buildings[g].as_ref().map(|b| b.door_px()) else { return };
+            let k = match self.companies.iter().position(|c| c.home == g as u16 && c.hired && c.arm == arm) {
                 Some(k) => k,
                 None => {
                     self.next_company += 1;
@@ -1762,7 +1769,7 @@ impl Game {
         let size = size.min(TOWER_ARCHERS as u8);
         match self.companies.iter().position(|c| c.home == t) {
             None if size == 0 => Ok(()),
-            None => self.hire(t, size).map(|_| ()),
+            None => self.hire(t, size, Arm::Bow).map(|_| ()),
             Some(k) if size == 0 => self.disband_company(self.companies[k].id),
             Some(k) => {
                 let c = &mut self.companies[k];

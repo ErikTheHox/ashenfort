@@ -14,10 +14,11 @@ use crate::world::*;
 impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
     /// A stand-in for the player's defence, for the headless scenarios that
-    /// leave everything to the villagers: as the villagers once did, raise a
-    /// swordsmen's and a bowmen's garrison by the stores from GARRISON_PEOPLE,
-    /// and hire in them companies of a third of the villagers in all, on
-    /// guard where they meet. The game itself
+    /// leave everything to the villagers: as the villagers once did, raise
+    /// two garrisons by the stores from GARRISON_PEOPLE (a swordsmen's and a
+    /// bowmen's before 2026-11-26), and hire in them companies of a third of
+    /// the villagers in all, half swordsmen and half bowmen, on guard where
+    /// they meet. The game itself
     /// never does this: garrisons and companies are the player's.
     pub fn stand_in_defence(&mut self) {
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
@@ -29,28 +30,31 @@ impl Game {
         }
         let stores: Vec<(f32, f32)> = self.store_list().iter().filter_map(|&s| self.buildings[s as usize].as_ref().map(|b| (b.pose.x, b.pose.y))).collect();
         let stores = if stores.is_empty() { vec![centre] } else { stores };
-        for (kind, people) in [(Kind::Swordsmen, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE)] {
-            if have[kind as usize] == 0 && pop >= people && self.wood >= kind.wood_cost() && self.stone >= kind.stone_cost() && self.found_at(kind, &stores, (60.0, 180.0)) {
-                return;
-            }
+        let kind = Kind::Garrison;
+        if have[kind as usize] < 2 && pop >= GARRISON_PEOPLE && self.wood >= kind.wood_cost() && self.stone >= kind.stone_cost() && self.found_at(kind, &stores, (60.0, 180.0)) {
+            return;
         }
         // A company in each garrison, a third of the people in all (in
-        // fives), raised further as the village grows. (A sixth in each:
-        // with three garrisons filled, half the town were soldiers and its
-        // farms went untended - in a long game 60 soldiers to 66 grown-ups
-        // starved together; 2026-11-21.)
+        // fives), raised further as the village grows - in a garrison one
+        // of swordsmen and one of bowmen, half each (one garrison for both
+        // since 2026-11-26). (A sixth in each: with three garrisons filled,
+        // half the town were soldiers and its farms went untended - in a
+        // long game 60 soldiers to 66 grown-ups starved together;
+        // 2026-11-21.)
+        use super::war::Arm;
         let garrisons = self.buildings.iter().flatten().filter(|b| b.built && super::war::is_garrison(b.kind())).count().max(1);
         let size = ((pop / 3 / garrisons).min(GARRISON_SIZE as usize) / HIRE_STEP as usize * HIRE_STEP as usize) as u8;
         for g in 0..self.buildings.len() as u16 {
-            if size == 0 || !self.buildings[g as usize].as_ref().is_some_and(|b| b.built && super::war::is_garrison(b.kind())) {
-                continue;
-            }
-            match self.companies.iter_mut().find(|c| c.home == g && !c.hired) {
-                None => {
-                    let _ = self.hire(g, size);
+            let Some((kind, own)) = self.buildings[g as usize].as_ref().filter(|b| b.built && super::war::is_garrison(b.kind())).map(|b| (b.kind(), super::war::arm_of(b))) else { continue };
+            let (arms, each) = if kind == Kind::Garrison { (vec![Arm::Sword, Arm::Bow], size / 2 / HIRE_STEP * HIRE_STEP) } else { (vec![own], size) };
+            for &arm in arms.iter().filter(|_| each > 0) {
+                match self.companies.iter_mut().find(|c| c.home == g && !c.hired && c.arm == arm) {
+                    None => {
+                        let _ = self.hire(g, each, arm);
+                    }
+                    Some(c) if c.size < each => (c.size, c.filling) = (each, true),
+                    _ => {}
                 }
-                Some(c) if c.size < size => (c.size, c.filling) = (size, true),
-                _ => {}
             }
         }
     }
@@ -437,7 +441,7 @@ impl Game {
         // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for (kind, garrisons) in [(Kind::Weaponsmith, &[Kind::Swordsmen, Kind::MilitiaHall][..]), (Kind::Arrowsmith, &[Kind::Archery][..]), (Kind::Leatherworker, &[Kind::Archery, Kind::MilitiaHall][..])] {
+        for (kind, garrisons) in [(Kind::Weaponsmith, &[Kind::Garrison, Kind::MilitiaHall][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison, Kind::MilitiaHall][..])] {
             let wanted = garrisons.iter().any(|&g| of(g) > 0) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
                 return;
@@ -500,7 +504,7 @@ impl Game {
         if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (self.wool > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
             return;
         }
-        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Archery) + of(Kind::Swordsmen) + of(Kind::MilitiaHall) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
+        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Garrison) + of(Kind::MilitiaHall) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
             return;
         }
         // A carpenter's, once there are people for carts and stores for barrels.
@@ -807,8 +811,8 @@ impl Game {
     /// and with none standing, with the industry (`found_in_town`).
     pub fn found_smith(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let (users, more): (&[Kind], &[Kind]) = match kind {
-            Kind::Weaponsmith => (&[Kind::Swordsmen, Kind::MilitiaHall], &[]),
-            Kind::Arrowsmith => (&[Kind::Archery], &[Kind::Tower, Kind::Ballista, Kind::ArrowSupply]),
+            Kind::Weaponsmith => (&[Kind::Garrison, Kind::MilitiaHall], &[]),
+            Kind::Arrowsmith => (&[Kind::Garrison], &[Kind::Tower, Kind::Ballista, Kind::ArrowSupply]),
             _ => return self.found_in_town(kind, centre, (48.0, 120.0)),
         };
         let d = |p: &(f32, f32), x: f32, y: f32| ((p.0 - x).powi(2) + (p.1 - y).powi(2)).sqrt();
@@ -1037,7 +1041,9 @@ impl Game {
         }
         // No shore within reach: clay dug from the earth by the town (the
         // owner, 2026-11-26: "clay anywhere").
-        self.found_at(Kind::ClayPit, &[centre], (120.0, 320.0))
+        // (In the town, as a kiln: out on its own the dead took it for the
+        // town reached and stood there, 480 px out - dead_stuck.)
+        self.found_in_town(Kind::ClayPit, centre, (48.0, 160.0))
     }
 
     /// How much water a fishery's pier would stand over, on water wide
@@ -1663,7 +1669,8 @@ impl Game {
     /// percent of PLAN_REACH wide - the nearest, where areas overlap. None:
     /// the villagers mark out nothing of their own there.
     pub fn planner_at(&self, x: f32, y: f32) -> Option<u16> {
-        let plans = |b: &Building| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built);
+        // (Its "auto build" box ticked: the owner, 2026-11-26.)
+        let plans = |b: &Building| !b.auto_off && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
         let mut best: Option<(f32, u16)> = None;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| plans(b)) else { continue };
@@ -1683,7 +1690,7 @@ impl Game {
     /// alone it is always the hall's. None: no planner gives it any weight.
     /// (By the tick, not the dice: the town's luck is not touched.)
     pub fn zone_turn(&self, zone: Zone) -> Option<u16> {
-        let plans = |b: &Building| b.zone[0] > 0 && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
+        let plans = |b: &Building| b.zone[0] > 0 && !b.auto_off && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
         let weights = || self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| plans(b)).map(|b| (i as u16, b.zone[1 + zone as usize] as u32)));
         let all: u32 = weights().map(|(_, w)| w).sum();
         if all == 0 {

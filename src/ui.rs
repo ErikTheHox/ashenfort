@@ -304,8 +304,7 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "MILITARY",
         &[
-            Tool::Build(Kind::Archery),
-            Tool::Build(Kind::Swordsmen),
+            Tool::Build(Kind::Garrison),
             Tool::Build(Kind::MilitiaHall),
             Tool::Build(Kind::StoneWall),
             Tool::Build(Kind::Moat),
@@ -667,12 +666,11 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
-        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SWORDSMEN'S GARRISONS AND THE WAR STABLES ARE SHORT OF"],
-        Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
+        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF"],
+        Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
-        Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
-        Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
+        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN AND OF BOWMEN, HOUSES UP TO 60 - CLICK IT TO HIRE", "A SWORDSMAN NEEDS A SWORD AND A SHIELD, A BOWMAN A BOW AND ARROWS, FROM THE STORES"],
         Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A WOODEN SPEAR - A WOODEN SHIELD AND LEATHER ARMOUR IF THERE ARE ANY"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
@@ -792,8 +790,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Weaponsmith => "weaponsmith",
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
-        Kind::Archery => "bowmen",
-        Kind::Swordsmen => "swordsmen",
+        Kind::Garrison => "garrison",
         Kind::MilitiaHall => "militia_hall",
         Kind::StoneWall => "stone_wall",
         Kind::Moat => "moat",
@@ -3431,7 +3428,7 @@ impl Session {
             // A tent in one of the homeless's tent cities, not a company's.
             Kind::Tent if index.is_some_and(|i| g.tent_cities.iter().any(|c| c.places.iter().any(|p| p.tent == Some(i)))) => "HOMELESS TENT".to_string(),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
-            Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::Garrison | Kind::MilitiaHall => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
         }
@@ -5606,6 +5603,34 @@ mod tests {
         assert_eq!(s.game.planner_at(1500.0, 1500.0), Some(site), "built: its ring holds");
     }
 
+    /// A new game the player plays marks its town hall with its "auto
+    /// build" box unticked: the villagers found nothing of their own round
+    /// it till the box on the town plan is ticked. A town planner's is
+    /// ticked from the start, and so is the hall's in a game nobody plays
+    /// (the owner, 2026-11-26).
+    #[test]
+    fn the_town_hall_builds_of_itself_only_when_ticked() {
+        use crate::sim::building::Pose;
+        let pose = |kind: Kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+        (game.autonomy, game.locks_off, game.hall_auto) = (false, true, false);
+        let hall = game.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+        assert!(game.buildings[hall as usize].as_ref().unwrap().auto_off, "unticked in a new game");
+        assert_eq!(game.planner_at(1100.0, 1100.0), None, "nothing of the villagers' own round the hall");
+        let planner = game.place_built(pose(Kind::TownPlanner, 1700.0, 1700.0)).unwrap();
+        assert_eq!(game.planner_at(1700.0, 1700.0), Some(planner), "a town planner's ticked");
+        let mut s = Session::with_game(game, Camera { x: 1024.0, y: 1024.0, zoom: 2 });
+        s.pinned = Some(hall);
+        assert!(s.army_button(1920, 1080, "AUTO BUILD").is_some(), "the box on the town plan");
+        s.army_act(army::ArmyAct::AutoBuild(hall, true));
+        assert_eq!(s.game.planner_at(1100.0, 1100.0), Some(hall), "ticked: its ring holds");
+        // A game nobody plays: ticked.
+        let mut other = Game::with_world(crate::world::World::blank(2048), 3);
+        other.autonomy = false;
+        let hall = other.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+        assert!(!other.buildings[hall as usize].as_ref().unwrap().auto_off);
+    }
+
     /// The notice that the dead have come closes by itself after
     /// DEAD_NOTE_SECS; one without a timer stays (the owner, 2026-11-26).
     #[test]
@@ -5628,7 +5653,7 @@ mod tests {
         let s = Session::with_game(Game::with_world(crate::world::World::blank(512), 3), Camera { x: 256.0, y: 256.0, zoom: 2 });
         assert_eq!(s.reach(Kind::Logistics, (256.0, 256.0), None), None);
         assert_eq!(s.reach(Kind::Warehouse, (256.0, 256.0), None), Some(STORE_REACH));
-        assert_eq!(s.reach(Kind::Archery, (256.0, 256.0), None), Some(GUARD_REACH));
+        assert_eq!(s.reach(Kind::Garrison, (256.0, 256.0), None), Some(GUARD_REACH));
     }
 
     /// The top bar's skull clicked goes to each group of the dead in turn,

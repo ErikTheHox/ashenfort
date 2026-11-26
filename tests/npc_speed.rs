@@ -38,8 +38,9 @@ fn town(size: usize, houses: u32, plain: u32) -> Game {
     let mut game = Game::new(size, 7);
     game.trader_day = u32::MAX;
     ready_town(&mut game, houses, true).expect("room for the town");
-    for kind in [Kind::Archery, Kind::Swordsmen] {
-        stand(&mut game, kind);
+    // (Two garrisons: a bowmen's and a swordsmen's before 2026-11-26.)
+    for _ in 0..2 {
+        stand(&mut game, Kind::Garrison);
     }
     game.plain = plain;
     game

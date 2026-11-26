@@ -93,7 +93,7 @@ fn no_building_shuts_its_own_door() {
     // (Not a hauler's: its door is in its own cart yard.)
     let kinds = [
         Kind::Alehouse, Kind::Forager, Kind::Tavern, Kind::Bakery, Kind::Smithy, Kind::Brewery, Kind::Mill, Kind::Hunter, Kind::Woodcutter, Kind::Warehouse, Kind::Carpenter, Kind::Weaver, Kind::Tannery, Kind::Potter, Kind::TileKiln,
-        Kind::Leatherworker, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Stable, Kind::House, Kind::TownHouse, Kind::Archery, Kind::Swordsmen, Kind::Armory, Kind::HayCutter, Kind::CharcoalBurner, Kind::FireBrigade, Kind::Market,
+        Kind::Leatherworker, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Stable, Kind::House, Kind::TownHouse, Kind::Garrison, Kind::Armory, Kind::HayCutter, Kind::CharcoalBurner, Kind::FireBrigade, Kind::Market,
     ];
     // Sixteen headings, and a few off the grid's lines.
     let headings: Vec<(f32, f32)> = (0..16).map(|k| (k as f32 / 16.0 * std::f32::consts::TAU).sin_cos()).chain([(0.3f32, 0.954), (-0.6, 0.8), (0.96, 0.28)]).collect();

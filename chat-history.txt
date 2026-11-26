@@ -3529,6 +3529,8 @@ why is no imigrants joining during the winter?
 
 Answer: "Drop the food bar".
 
+Check my save and try to figure out why the enemy is stuck
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4074,6 +4076,13 @@ Now i have a giant stuck on a stream in my current save, check out why, giants, 
   How fast do they go through a stream? -> Slow, like a moat (Recommended)
 pull latest and build it
 Set default town plan to "growth"
+Combine the garrison building into one. have paths for the soldiers like smiths, show all possibles versions, like horse archer horse sword and combination.
+  One garrison for all troops: how is the troop chosen? -> Per company (Recommended)
+  Which troops should it offer? -> The five there are (Recommended)
+  What does the one garrison look like? -> The war stable's (Recommended)
+  The bowmen's and swordsmen's garrisons already standing in your save? -> Keep working, not buildable (Recommended)
+  (Another agent had meanwhile dropped the war stable and its riders, #568.) Riders? -> No riders: redo on main (Recommended)
+  (That agent then merged the one garrison, #573; what was left is the panel's troops as smiths' recipes.)
 
 == What came of it: pull requests merged into main ==
 
@@ -4575,3 +4584,8 @@ Set default town plan to "growth"
 2026-11-26 17:44 UTC  PR #567: Newcomers come whatever the stores hold; a long-waiting site is pulled forward
 2026-11-26 17:56 UTC  PR #568: The war stable and its riders (raiders, cavalry, horse archers, horse pens) dropped - phase 2
 2026-11-26 18:12 UTC  PR #569: Militia: a militia hall, wooden spears and shields from the weaponsmith
+2026-11-26 18:33 UTC  PR #573: One garrison - the bowmen's and the swordsmen's merged, HIRE SWORDSMEN and HIRE BOWMEN - phase 3
+2026-11-26 19:08 UTC  PR #574: The garrison's panel shows each troop as a smith's recipe - kit > troop, a HIRE each
+2026-11-26 19:28 UTC  PR #575: A raid does not wait for its stuck; a walker's own way by its cell
+2026-11-26 20:41 UTC  PR #576: icons everywhere: research and plan (docs)
+2026-11-26 21:19 UTC  PR #577: auto build box: a new game's town hall builds nothing of itself till ticked

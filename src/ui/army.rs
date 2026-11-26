@@ -7,7 +7,7 @@ use crate::sim::building::ZONE_NAMES;
 use crate::sim::plan::{reshare, GROUP_LIST, GROUP_NAMES, PRESETS};
 use crate::sim::trader::{Rare, RARES};
 use super::TradeDraft;
-use crate::sim::war::{arm_of, is_garrison, kit, Company};
+use crate::sim::war::{arm_of, is_garrison, kit, Arm, Company};
 
 /// What a click on a garrison's panel or a company's order menu does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -15,7 +15,9 @@ pub(super) enum ArmyAct {
     /// The size of the company to hire, down or up a step.
     Less,
     More,
-    Hire(u16),
+    /// A company hired at a garrison, of swordsmen or of bowmen (a tower's
+    /// or a ballista's crew: bowmen).
+    Hire(u16, Arm),
     /// A company picked out (its id).
     Pick(u32),
     /// A company picked out and the view taken to it, close up (the eye at
@@ -35,6 +37,8 @@ pub(super) enum ArmyAct {
     /// A planner's slider set (`Command::Zone`): the building, which
     /// slider, the percent.
     Zone(u16, u8, u8),
+    /// A planner's "auto build" box ticked or not.
+    AutoBuild(u16, bool),
     /// A tower's crew slider set (`Command::Crew`): the tower, how many.
     Crew(u16, u8),
     /// The trade panel's deal in the making (`Session::trade_draft`): of a good
@@ -85,6 +89,8 @@ enum Look {
     /// A slider: a groove filled to the share (percent), a knob at its end;
     /// clicked or dragged anywhere along it.
     Slider(u8),
+    /// A checkbox, ticked or not, its label beside it.
+    Check(bool),
 }
 
 /// A piece of a panel, placed within it.
@@ -278,6 +284,10 @@ impl ArmyPanel {
                     frame.rect(x, y + 1, p.w, 1, art::pal::EDGE);
                 }
                 Look::Slider(share) => art::slider(frame, x, y + (p.h - 11) / 2, p.w, share as f32 / 100.0, lit),
+                Look::Check(on) => {
+                    art::checkbox(frame, x, y + (p.h - 10) / 2, on, lit);
+                    text(frame, x + 13, y, &p.text, p.colour);
+                }
                 Look::Eye => {
                     if lit {
                         frame.rect_blend(x, y - 2, p.w, p.h, art::pal::TRIM, 45);
@@ -314,7 +324,6 @@ impl Session {
         let game = &self.game;
         let g = [self.pinned, self.held].into_iter().flatten().find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
         let b = game.buildings.get(g as usize)?.as_ref().filter(|b| b.built && is_garrison(b.kind()))?;
-        let arm = arm_of(b);
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
@@ -349,7 +358,7 @@ impl Session {
             } else {
                 match game.companies.iter().find(|c| c.home == g) {
                     Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
-                    None => p.planks(&mut y, &[("STAFF BALLISTA".to_string(), 0, ArmyAct::Hire(g), false)]),
+                    None => p.planks(&mut y, &[("STAFF BALLISTA".to_string(), 0, ArmyAct::Hire(g, Arm::Bow), false)]),
                 }
             }
             p.h = y + PANEL_PAD - GAP;
@@ -362,31 +371,44 @@ impl Session {
         // company up to GARRISON_SIZE, however many are out already.)
         p.line(&mut y, format!("{} SOLDIERS BELONG TO IT", b.residents), DIM);
         p.rule(&mut y);
-        // Hire: - [10] +   HIRE
-        p.line(&mut y, format!("HIRE A COMPANY OF {}", arm.name()), INK);
+        // Hire: - [10] +, then a row for each arm it raises, as a smith's
+        // recipe with its HIRE - swordsmen and bowmen at a garrison (one
+        // for both since 2026-11-26, the owner's), militia at a militia hall.
+        let arms = if b.kind() == Kind::Garrison { vec![Arm::Sword, Arm::Bow] } else { vec![arm_of(b)] };
+        p.line(&mut y, "HIRE A COMPANY".to_string(), INK);
         y += 2;
         let size = self.hire_size;
-        let (small, slot, hire) = (24, 34, plank_w("HIRE") + 16);
+        let (small, slot) = (24, 34);
         p.put(PANEL_PAD, y, small, PLANK_H, "-".to_string(), INK, Some(ArmyAct::Less), Look::Plank { chosen: false });
         p.put(PANEL_PAD + small + GAP, y, slot, PLANK_H, size.to_string(), INK, None, Look::Slot);
         p.put(PANEL_PAD + small + slot + 2 * GAP, y, small, PLANK_H, "+".to_string(), INK, Some(ArmyAct::More), Look::Plank { chosen: false });
-        p.put(PANEL_PAD + inner - hire, y, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g)), Look::Plank { chosen: false });
         y += PLANK_H + 4;
-        // What each recruit takes, with what is in store; and who can go.
+        // Each troop as a smith's recipe (the owner, 2026-11-26: "have
+        // paths for the soldiers like smiths, show all possible versions"):
+        // what each recruit takes, with what is in store - red short of the
+        // company being hired - > the troop, and its HIRE.
         p.line(&mut y, "EACH RECRUIT TAKES, IN STORE:".to_string(), DIM);
-        let mut x = PANEL_PAD;
-        let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, b.goods[c as usize])).collect();
-        if arm.bow() {
-            takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
+        let hire = plank_w("HIRE") + 16;
+        let row_h = art::ICON.max(PLANK_H);
+        for &arm in &arms {
+            let mut x = PANEL_PAD;
+            let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, b.goods[c as usize])).collect();
+            if arm.bow() {
+                takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
+            }
+            let at = y + (row_h - art::ICON) / 2;
+            for (c, have) in takes {
+                let short = have < size as u32 * if c == Cargo::Arrows { ARROWS_CARRIED } else { 1 };
+                let figure = have.to_string();
+                let w = art::ICON + 2 + text_width(&figure) + 8;
+                p.put(x, at, w, art::ICON, figure, if short { WARN } else { INK }, None, Look::Icon(c));
+                x += w;
+            }
+            let name = format!("> {}", arm.name());
+            p.put(x, y + (row_h - CHAR_H) / 2, text_width(&name), CHAR_H, name, INK, None, Look::Text);
+            p.put(PANEL_PAD + inner - hire, y + (row_h - PLANK_H) / 2, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g, arm)), Look::Plank { chosen: false });
+            y += row_h + 2;
         }
-        for (c, have) in takes {
-            let short = have < size as u32 * if c == Cargo::Arrows { ARROWS_CARRIED } else { 1 };
-            let figure = have.to_string();
-            let w = art::ICON + 2 + text_width(&figure) + 8;
-            p.put(x, y, w, art::ICON, figure, if short { WARN } else { INK }, None, Look::Icon(c));
-            x += w;
-        }
-        y += art::ICON + 2;
         p.line(&mut y, format!("{} WITHOUT WORK", game.reserves()), DIM);
         // Its companies.
         let here: Vec<&Company> = game.companies.iter().filter(|c| c.home == g).collect();
@@ -655,6 +677,15 @@ impl Session {
         // (The zones by the build menu's tabs - homes, food, industry,
         // storage - their names in tips: since 2026-11-23.)
         const TABS: [usize; 4] = [0, 1, 3, 4];
+        // Its "auto build" box (the owner, 2026-11-26): unticked, the
+        // villagers found nothing of their own in its area - a new game's
+        // town hall starts so, a town planner ticked.
+        let on = !b.auto_off;
+        p.put(PANEL_PAD, *y, inner, LINE, "AUTO BUILD".to_string(), INK, Some(ArmyAct::AutoBuild(planner, !on)), Look::Check(on));
+        if let Some(q) = p.pieces.last_mut() {
+            q.tip = Some(if on { "TICKED: THE VILLAGERS PUT UP WHAT THE TOWN LACKS IN THIS RING\nCLICK: ONLY WHAT YOU MARK".to_string() } else { "UNTICKED: THE VILLAGERS BUILD ONLY WHAT YOU MARK HERE\nCLICK: LET THEM PUT UP WHAT THE TOWN LACKS IN THIS RING".to_string() });
+        }
+        *y += LINE + 1;
         for k in 0..=ZONE_NAMES.len() {
             let percent = b.zone[k];
             if k == 0 {
@@ -968,7 +999,7 @@ impl Session {
                 self.hire_size = if act == ArmyAct::More { self.hire_size.saturating_add(by).min(most) } else { self.hire_size.saturating_sub(by).max(HIRE_STEP) };
                 Ok(())
             }
-            ArmyAct::Hire(g) => self.game.apply(Command::Hire(g, self.hire_size)).map(|()| {
+            ArmyAct::Hire(g, arm) => self.game.apply(Command::Hire(g, self.hire_size, arm)).map(|()| {
                 if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista)) {
                     self.say(if kind == Kind::Tower { "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY" } else { "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY" });
                 } else if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
@@ -984,6 +1015,7 @@ impl Session {
             ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
             ArmyAct::Roads(stone) => self.game.apply(Command::Roads(stone)),
             ArmyAct::Zone(planner, slider, percent) => self.game.apply(Command::Zone(planner, slider, percent)),
+            ArmyAct::AutoBuild(planner, on) => self.game.apply(Command::AutoBuild(planner, on)),
             ArmyAct::Crew(tower, size) => self.game.apply(Command::Crew(tower, size)),
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == [c] { Vec::new() } else { vec![c] };
@@ -1185,7 +1217,7 @@ mod tests {
         let mut s = Session::new(512, 3);
         s.game.autonomy = false;
         s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
-        let g = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        let g = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
         s.game.buildings[g as usize].as_mut().unwrap().residents = 11;
         s.pinned = Some(g);
         let shown = |s: &Session| s.garrison_panel().unwrap().pieces.iter().find(|q| matches!(q.look, Look::Slot)).map(|q| q.text.clone()).unwrap();
@@ -1239,11 +1271,11 @@ mod tests {
         (game.autonomy, game.camping) = (false, false);
         let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
         game.place_built(pose(Kind::TownHall, 300.0, 512.0)).unwrap();
-        let g = game.place_built(pose(Kind::Archery, 600.0, 512.0)).unwrap();
+        let g = game.place_built(pose(Kind::Garrison, 600.0, 512.0)).unwrap();
         game.coin = 2_000;
         game.apply(Command::Rally(g, Some((800.0, 512.0)))).unwrap();
         let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 8 });
-        s.army_act(ArmyAct::Hire(g));
+        s.army_act(ArmyAct::Hire(g, crate::sim::war::Arm::Bow));
         let c = s.game.companies[0].id;
         s.pinned = Some(g);
         // The eye clicked where the panel draws it.

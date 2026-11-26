@@ -760,7 +760,12 @@ gives all it raises but hounds and crows a slot (`Muster::arrayed`): bands of `R
 apart - an offset across the way it goes and a rank. Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
 in sight and not at the town yet, the way the dead's field leads there (`heading`: `smooth_way`,
-else straight for the town) and their mean rank - and keeps its **muster**: the tick the first
+else the cell's own way, else straight for the town - the cell's way since 2026-11-26) and their
+mean rank, leaving out any **stuck** behind its rank: by `RAID_RANK` where it cannot march at all
+(no way on from its cell, or shut out of `wade_far`), by `DEAD_STUCK_BEHIND` ranks once it stood
+still last tick on the march (`DEAD_STILL`; not while gathering or storming, when those waiting
+stand still) - since 2026-11-26, when two skeletons in a lake's corner held the rest of their raid
+a whole day - and keeps its **muster**: the tick the first
 of it came within `RAID_MUSTER` of the town's works (`Game::muster_reach`, squares of
 `TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach`; the works are `Kind::work` -
 walls, gatehouses, towers, ballistas - or every building if the town has none), and the horn
@@ -1092,8 +1097,8 @@ the places of work that use tools (`Kind::uses_tools`, `Building::jobs`) within 
 of it - 100,000 points a place, only those with no smithy within `SMITHY_GATHER` of them - ruling
 out a spot within `SMITHY_SPACING` of a smithy or, once there is a smithy, with fewer than
 `SMITHY_PLACES` such places. `Game::found_smith` tries a weaponsmith or an arrowsmith 40-120 px
-from the first of these that is not empty: the swordsmen's garrisons (archery ranges) with none
-of its kind within `SMITH_NEAR`; for an arrowsmith the towers, ballistas and arrow supplies with
+from the first of these that is not empty: the garrisons (one kind for both since 2026-11-26)
+with none of its kind within `SMITH_NEAR`; for an arrowsmith the towers, ballistas and arrow supplies with
 none within `SMITH_NEAR_WALL`; every such garrison - less `PULL_KIN` points a pixel from the
 nearest of them and `PULL_TOWN` a pixel from the hall; with none of them, `found_in_town`.
 `Game::found_smelter` pairs each built iron mine with the
@@ -1880,13 +1885,16 @@ and what lies near the town.) A bowman whose quiver is empty leaves the line
 arrows, routed by that building's field; with none, home).
 
 The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Disband` and
-`Rally` (a garrison's rally point, `Building::rally`; `Game::rally_of` falls back to the spawn
+`Rally`. `Hire(garrison, size, arm)` names the arm: one `Kind::Garrison` raises both swordsmen
+and bowmen since 2026-11-26 (the owner's; a bowmen's and a swordsmen's garrison before), each
+company of the arm it was hired as (`Company::arm`), and `enlist` recruits for the first company
+short of soldiers by that company's arm; any other's company is of its own arm, whatever is
+asked (`war::arm_of`: a tower's and a ballista's crew bowmen, a militia hall's militia). `Rally` is a garrison's rally point (`Building::rally`; `Game::rally_of` falls back to the spawn
 point and then to a point out before the door). An order to a company at home calls it out to
 its rally point (`call_out_to`, facing away from the garrison). `Disband` sets its soldiers'
 company to `NO_COMPANY`: those out walk home, and at the garrison (once in from drill) each is
-let go (`Game::dismiss`: a villager again at the door, the kit put back, a horse back in the
-stable). Travellers hired when the dead come (`hire_mercenaries`) form a garrison's hired swords,
-a company with `hired` set and no size, gone with its last soldier.
+let go (`Game::dismiss`: a villager again at the door, the kit put back). Travellers hired when the dead come (`hire_mercenaries`) form a garrison's hired swords,
+a company of each arm with `hired` set and no size, gone with its last soldier.
 
 Moving a soldier is `Game::go_to`: along their path while they have one (a way out of their
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
@@ -1942,7 +1950,9 @@ The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, show
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
 picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
 text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
-and hit-tested from the one layout. A company's row in the garrison panel ends in an eye (`Look::Eye`,
+and hit-tested from the one layout. Each arm the garrison raises is a row as a smith's recipe
+(2026-11-26): its `kit` (and a quiver for bowmen) as goods icons with the store's figures, `WARN`
+short of `hire_size`, `> NAME`, and `ArmyAct::Hire(g, arm)` at the row's end. A company's row in the garrison panel ends in an eye (`Look::Eye`,
 `art::EYE`): `ArmyAct::Show` picks the company out and `show_company` takes the camera to it at
 the ladder's first step (`view_ladder`) - over its `anchor` when it is formed up, else over its
 garrison. `Session::company_at` finds the company under a click by its
