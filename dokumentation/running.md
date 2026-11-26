@@ -679,6 +679,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 369. A smithy is built of bricks: none can be placed before a brick kiln stands; its site, with wood to spare and no bricks in store, waits for them; the kiln fires them, the haulers carry them over and it is built with its 10 (`a_smithy_is_built_of_bricks_fired_for_it`).
 370. An alehouse within a 20 s walk of a garrison's door marks it - its soldiers hit 10% harder - and a garrison 900 px off is not marked; the house beside it has its inn (`an_alehouse_rallies_the_garrisons_within_a_walk`).
 371. With no garrison wanting armour and no wool, a leatherworker makes plain leather clothes while clothes are short, and no coats (`a_leatherworker_makes_leather_clothes`).
+372. A company keeps together: on the march a swordsman pulled 40 px back hurries 20% faster while the company eases to 90% - back in place within 80 ticks (86 at the plain paces) - and with all in it marches at full pace again (`a_company_waits_for_its_stragglers`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md)), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
