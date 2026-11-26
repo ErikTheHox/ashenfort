@@ -4419,3 +4419,4 @@ Set default town plan to "growth"
 2026-11-26 14:11 UTC  PR #538: Faster houses; right click sets a garrison's rally point; no hauler ring
 2026-11-26 13:47 UTC  PR #531: one villager always mines stone while under 20
 2026-11-26 14:36 UTC  PR #541: What the town has lost, where and why; people count soldiers; markets wherever six houses lack one
+2026-11-26 14:41 UTC  PR #543: Arms by summer - the first arrowsmith by summer's 4th day, a weaponsmith by its 6th with its stone, coal and iron mines and smelter first
