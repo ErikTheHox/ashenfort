@@ -3809,6 +3809,8 @@ If nc are attacked, hitting the tower any time is needed, if flyers are close fi
 
 Dont make the fisher aut rotate, make it like any other building. when selecting farm select entire area (during construction i saw it selected only main building)
 
+Make so flying enemies does not appear until year 2 start of summer
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.

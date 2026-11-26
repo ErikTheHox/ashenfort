@@ -1346,6 +1346,9 @@ pub const CROW_PECK: u16 = 90;
 pub const CROW_CIRCLE: f32 = 90.0;
 pub const CROW_HP: u8 = 1;
 pub const CROWS_FROM: u32 = 5;
+/// And none before the summer of the second year (`Game::years_in`; the
+/// owner, 2026-11-26).
+pub const CROWS_YEAR: f32 = 1.25;
 pub const CROW_FLOCK: u32 = 6;
 pub const CROW_FLOCK_EVERY: u32 = 2;
 pub const CROW_FLOCK_MOST: u32 = 20;

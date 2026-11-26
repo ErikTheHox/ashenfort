@@ -12658,3 +12658,27 @@ fn from_the_first_winter_villagers_found_a_tower_among_the_houses() {
         assert_eq!(towers(&game) > 0, want, "a tower at {at} of the year");
     }
 }
+
+/// Nothing flies before the summer of the second year: a raid at the end
+/// of Y2's spring brings no crows, one on its first summer day does (the
+/// owner, 2026-11-26).
+#[test]
+fn no_crows_before_the_second_summer() {
+    use final_defense::sim::dead::DeadKind;
+    for (day, want) in [(YEAR_DAYS + SEASON_DAYS - 1, false), (YEAR_DAYS + SEASON_DAYS, true)] {
+        let mut game = bare_game(35);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(10);
+        game.set_stock(Cargo::Food, 1_000);
+        game.raids = true;
+        run(&mut game, 100);
+        // (Raids enough sent for a flock by the old count.)
+        game.raids_sent = CROWS_FROM + 4;
+        game.clock.tick = day as u64 * DAY_TICKS as u64;
+        let sent = game.raids_sent;
+        run(&mut game, DAY_TICKS);
+        assert!(game.raids_sent > sent, "a raid on day {day}");
+        let crows = game.skeletons.iter().filter(|s| s.kind == DeadKind::Crow).count();
+        assert_eq!(crows > 0, want, "crows on day {day}: {crows}");
+    }
+}

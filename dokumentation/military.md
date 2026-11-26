@@ -453,7 +453,9 @@ other castle-building games; the rules are our own.
   2026-11-24; before, it went to the nearest building that would burn, burnt nothing and stood
   there - nine days on a fire brigade in one game, the eight hiding inside starving).
 - **Carrion crows** (since 2026-11-19) come with every raid from the fifth on: a flock of 6, one
-  more every second raid, up to 20. They fly straight over anything - walls, ditches, water,
+  more every second raid, up to 20 - but none before the summer of the second year (since
+  2026-11-26, the owner: nothing flies till then; the first flock is as big as the raids so far
+  make it). They fly straight over anything - walls, ditches, water,
   buildings - at 1.2 px a tick, a few pixels up (their shadows on the ground), and peck at the
   living out of doors they see within 100 px, soldiers up on the walls too: a peck every 90
   ticks kills a villager or wounds a soldier once. With no one to peck they wheel round the town
