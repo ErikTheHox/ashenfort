@@ -1421,11 +1421,12 @@ pub const ALARM_REACH: f32 = 300.0;
 pub const FLYER_CALL: f32 = BOW_RANGE * TOWER_REACH;
 pub const TOWER_CALL: f32 = 120.0;
 /// From the first winter, the villagers found an arrow tower of their own
-/// where the houses stand thickest: one for every TOWER_HOUSES houses, none
+/// where the houses stand thickest: one for every TOWER_HOUSES houses (an
+/// upgraded one counts; 25 gave a town of 45 houses one tower), none
 /// within TOWER_APART of another (the owner, 2026-11-26: "when winter year
 /// one hits, auto building arrow towers are allowed by the citizens for
 /// protecting dense areas").
-pub const TOWER_HOUSES: usize = 25;
+pub const TOWER_HOUSES: usize = 12;
 pub const TOWER_APART: f32 = 150.0;
 
 /// A ballista (`Kind::Ballista`): manned by two town guards, it looses a

@@ -167,7 +167,8 @@ impl Game {
         // From the first winter, an arrow tower where the houses stand
         // thickest: one for every TOWER_HOUSES houses, none within
         // TOWER_APART of another (the owner, 2026-11-26).
-        if self.years_in(day) >= 0.75 && afford(Kind::Tower) && of(Kind::Tower) < of(Kind::House) / TOWER_HOUSES && self.seek(Kind::Tower, |g| g.found_tower()) {
+        let homes = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).count();
+        if self.years_in(day) >= 0.75 && afford(Kind::Tower) && of(Kind::Tower) < homes / TOWER_HOUSES && self.seek(Kind::Tower, |g| g.found_tower()) {
             return;
         }
         // The dead are buried: a graveyard when they lie waiting and none has
@@ -812,7 +813,10 @@ impl Game {
         if anchors.is_empty() {
             return false;
         }
-        self.found_scored(Kind::Tower, &anchors, (20.0, 48.0), &|x, y| if clear(x, y) { 0.0 } else { f32::NEG_INFINITY })
+        // (The thick of the town has no room as a rule: the nearest spot
+        // free, out to 140 px.)
+        let (cx, cy) = (anchors.iter().map(|a| a.0).sum::<f32>() / anchors.len() as f32, anchors.iter().map(|a| a.1).sum::<f32>() / anchors.len() as f32);
+        self.found_scored(Kind::Tower, &anchors, (20.0, 140.0), &|x, y| if clear(x, y) { -(x - cx).hypot(y - cy) * 100.0 } else { f32::NEG_INFINITY })
     }
 
     fn found_scored(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32), pull: &dyn Fn(f32, f32) -> f32) -> bool {

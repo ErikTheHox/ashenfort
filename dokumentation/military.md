@@ -606,7 +606,7 @@ other castle-building games; the rules are our own.
      - **Villagers near by**, a flyer within its bowshot: those nearest its door, within
        120 px, fill its empty places, from indoors too, and come down once no flyer is near
        (2026-11-26).
-   - *Towers founded by the villagers* (2026-11-26): from the first winter, one for every 25
+   - *Towers founded by the villagers* (2026-11-26): from the first winter, one for every 12
      houses where they stand thickest, 150 px apart.
    - *Towers on walls done* (2026-11-18): a tower set down within its own size of a wall goes onto
      it - over the wall's middle where it is nearest, its door on the inside. The wall under it

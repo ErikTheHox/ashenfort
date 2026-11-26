@@ -1558,7 +1558,7 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   (175 px), the grown villagers nearest its door, within 120 px, fill its empty places - out of
   their houses too - and shoot with its bows and arrows; they come down once no flyer is within
   half as far again. From the first winter the villagers found arrow towers themselves where the
-  houses stand thickest: one for every 25 houses, none within 150 px of another tower.
+  houses stand thickest: one for every 12 houses, none within 150 px of another tower.
 - **Taxes:** at midnight the grown villagers pay four coins for every 25 of them (one for every 5 until 2026-11-25), before mercenaries
   are paid - the same in every house (from 2026-11-19 to 2026-11-25 those in a tier 2 house
   counted twice, a tier 3 house three times; a better roof now works faster instead, see

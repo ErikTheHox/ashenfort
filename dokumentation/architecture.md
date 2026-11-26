@@ -2333,4 +2333,5 @@ grown villagers nearest a tower's door within TOWER_CALL when a flyer is within 
 and routes them there (`State::ToLoiter`); `on_tower` counts them, `take_fright` passes them by,
 and `decide` keeps them there till `up` is cleared (no flyer within FLYER_CALL * 1.5). Founding:
 `settle` calls `found_tower` from `years_in >= 0.75` while towers < houses / TOWER_HOUSES:
-anchored on the four houses with most houses within 80 px, no spot within TOWER_APART of a tower.
+anchored on the four homes (any tier) with most homes within 80 px, out to 140 px (the thick of
+a town has no room within 50), the spot nearest them first, none within TOWER_APART of a tower.
