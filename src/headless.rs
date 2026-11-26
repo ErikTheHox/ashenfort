@@ -2843,8 +2843,8 @@ fn ui_shots(game: Game, args: &Args) {
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade");
     session.trading = false;
     // Notices under the top bar: the dead, and a trader.
-    session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None });
-    session.notes.push(crate::ui::Note { title: "A TRADER HAS COME".to_string(), line: "6 CARTS - CLICK ITS CAMP TO TRADE".to_string(), warn: false, at: None });
+    session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None, left: Some(crate::ui::DEAD_NOTE_SECS * 0.6) });
+    session.notes.push(crate::ui::Note { title: "A TRADER HAS COME".to_string(), line: "6 CARTS - CLICK ITS CAMP TO TRADE".to_string(), warn: false, at: None, left: None });
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "notes");
     session.notes.clear();
     // The statistics panel (a left-hand button).
