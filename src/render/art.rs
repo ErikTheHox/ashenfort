@@ -402,7 +402,7 @@ pub fn slot_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
 
 /// Each good's icon as generated (64x64), in the order of `Cargo::ALL`.
 const GOODS: [&[u8]; crate::config::GOODS] = [
-    include_bytes!("../../assets/ui/goods/bread.png"), // Food shows as bread.
+    include_bytes!("../../assets/ui/goods/mushroom.png"), // Food (forage) shows as a mushroom (the owner, 2026-11-26; bread till then).
     include_bytes!("../../assets/ui/goods/wood.png"),
     include_bytes!("../../assets/ui/goods/stone.png"),
     include_bytes!("../../assets/ui/goods/coal.png"),

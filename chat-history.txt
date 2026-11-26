@@ -3892,6 +3892,10 @@ Make the upgrade button thicker add an up icon to it
 
 change forage food icon to a mushroom
 
+the issue was i have 42 days of food, and no one is joinging
+
+Answer: the newcomers' food check - "Use the shown days (Recommended)".
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4501,4 +4505,6 @@ Set default town plan to "growth"
 2026-11-26 16:45 UTC  PR #554: The upgrade button thicker, with an up arrow
 2026-11-26 16:55 UTC  PR #556: Every garrison open from the start; the dead drawn to garrisons first
 2026-11-26 16:56 UTC  PR #558: A steppe round the start (no forest within 200 px), 600 more starting wood on a generated map, builders first
+2026-11-26 16:52 UTC  PR #555: newcomers stream in every day, winter the same, groups spread through the day
+2026-11-26 17:09 UTC  PR #559: Forage food shows as a mushroom
 2026-11-26 17:13 UTC  PR #560: the dead off their way go back onto it (raids stuck in valleys); red ring on the formation

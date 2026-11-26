@@ -4317,10 +4317,17 @@ impl Game {
         if self.over.is_some() || self.skeletons.len() as u32 > self.alive() {
             return;
         }
+        // The day's newcomers, and no more: none kept from the day before
+        // (the owner, 2026-11-26). (A figure below nought holds them off:
+        // the tests' way of keeping a town to itself.)
+        if self.settlers_due < 0.0 {
+            return;
+        }
+        self.settlers_due = 0.0;
         if self.stores_for_more() {
             // (Word gets round: more come to a content town, fewer to an unhappy one.)
             let daily = (IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE) * self.draw();
-            self.settlers_due = (self.settlers_due + daily * IMMIGRATION_BY_SEASON[self.clock.season()]).min(IMMIGRANTS_WAITING.max(daily * IMMIGRANT_DAYS));
+            self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()];
         }
     }
 
@@ -4342,10 +4349,11 @@ impl Game {
         part.contains(&((self.clock.day_frac() - wake) / (evening - wake)))
     }
 
-    /// Immigrants come in groups, by the old roads, setting out of a morning
-    /// once enough of them have gathered for the next group and those who
-    /// came before have roofs. They do not wait for beds: they will build
-    /// their own.
+    /// Immigrants come in groups, by the old roads, the day's groups one by
+    /// one through the day, each at its hour - from morning to late
+    /// afternoon. A group whose hour comes while too many are without a
+    /// roof, the stores are short or the town is locked full does not come.
+    /// They do not wait for beds: they will build their own.
     fn immigrate(&mut self) {
         // Well into the day no camp is left standing (one whose people did
         // not live to strike it would otherwise stay).
@@ -4355,26 +4363,34 @@ impl Game {
         // Those waiting come in the day's groups - more of them the bigger
         // the town, each its share.
         let groups = (GROUPS_PER_DAY as usize + self.pop / GROUP_PEOPLE).min(u8::MAX as usize) as u8;
-        let left = groups.saturating_sub(self.groups_today).max(1) as u32;
-        let mut size = (self.settlers_due as u32).div_ceil(left).max(GROUP_MIN.min(self.settlers_due as u32));
-        let unhoused = self.homeless() + self.arriving();
-        if !self.daytime(0.0..0.5) || self.groups_today >= groups || size < GROUP_MIN || !self.hall_built() || unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE {
+        // (Group k's hour: k / groups of the way from waking to an hour or
+        // two before the evening.)
+        let hour = self.groups_today as f32 / groups.max(1) as f32 * 0.8;
+        if self.groups_today >= groups || !self.daytime(hour..0.9) || !self.hall_built() || self.settlers_due < 1.0 {
             return;
         }
-        // Those waiting wait while the stores are under the bar (the owner,
-        // 2026-11-24: up to four days of them still came after it was
-        // missed - 139 people into a town of 239 with two and a half days
-        // of food each, and a raid then starved it).
-        if !self.stores_for_more() {
+        let left = groups.saturating_sub(self.groups_today).max(1) as u32;
+        let mut size = (self.settlers_due as u32).div_ceil(left).max(GROUP_MIN.min(self.settlers_due as u32));
+        // (Too small a group joins the next, the day's last of all.)
+        if size < GROUP_MIN && left > 1 {
+            self.groups_today += 1;
+            return;
+        }
+        // Its hour come with too many without a roof, the stores under the
+        // bar (the owner, 2026-11-24: 139 people came into a town of 239
+        // with two and a half days of food each, and a raid then starved
+        // it) or the town locked full: it does not come - nor wait.
+        let unhoused = self.homeless() + self.arriving();
+        let room = self.room_to_come();
+        if unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE || !self.stores_for_more() || room == Some(0) {
+            self.groups_today += 1;
+            self.settlers_due -= size as f32;
             return;
         }
         // (Locked: no more than there is room and beds for - a group of
         // one if that is all.)
-        if let Some(room) = self.room_to_come() {
+        if let Some(room) = room {
             size = size.min(room);
-            if size == 0 {
-                return;
-            }
         }
         let edge = self.world.size as f32;
         for attempt in 0..12 {
