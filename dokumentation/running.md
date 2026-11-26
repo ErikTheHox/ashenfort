@@ -587,7 +587,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 276. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
 277. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
 278. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
-279. Archery and swordsmen are locked until a war stable stands, built or marked (`archery_and_swordsmen_wait_for_a_war_stable`).
+279. Every garrison - war stable, bowmen's, swordsmen's, tower - is open with nothing else built (`every_garrison_is_open_from_the_start`; locked till a war stable stood, 2026-11-24 to 26).
 280. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 281. A war stable called to arms at ten in the morning has horses led over and its first raiders enlisted within four hours, the same day (`a_war_stable_called_to_arms_has_its_horses_the_same_day`).
 282. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
@@ -652,7 +652,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 341. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
 342. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
 343. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
-344. Archery and swordsmen are locked until a war stable stands, built or marked (`archery_and_swordsmen_wait_for_a_war_stable`).
+344. Every garrison - war stable, bowmen's, swordsmen's, tower - is open with nothing else built (`every_garrison_is_open_from_the_start`; locked till a war stable stood, 2026-11-24 to 26).
 345. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 346. A war stable called to arms at ten in the morning has horses led over and its first raiders enlisted within four hours, the same day (`a_war_stable_called_to_arms_has_its_horses_the_same_day`).
 347. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
@@ -705,6 +705,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 394. A new game starts with the town hall in hand and the start message up, saying to mark where it shall stand; a game loaded with nothing in hand (`src/ui.rs`, unit test `a_new_game_starts_with_the_town_hall_in_hand`).
 395. A smithy clicked: one Esc closes its card and its people's marks together, and so does a right click, which never asks for the game menu (`one_esc_or_a_right_click_closes_a_building_clicked`, `tests/menus.rs`).
 396. The notice that the dead have come is up after 6 s and gone after 11; the trader's, with no timer, stays (`the_dead_notice_closes_after_ten_seconds`).
+397. One of the dead coming in from the north, the town hall and two houses to the south, a bowmen's garrison off to the east: it goes to the garrison (`the_dead_make_for_a_garrison_first`; before, to the houses).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
