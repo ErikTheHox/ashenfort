@@ -1578,8 +1578,9 @@ pub const SMELTER_COAL_NEAR: f32 = 300.0;
 /// day. By day they walk the streets; by night, with a lamp, they walk between the
 /// taverns and the fire pits.
 pub const GUARD_PER_PEOPLE: usize = 25;
-/// Villagers raise a swordsmen's and a bowmen's garrison from GARRISON_PEOPLE
-/// people, the workshops that arm them once a garrison wants kit, and an
+/// Villagers raise two garrisons (a swordsmen's and a bowmen's before
+/// 2026-11-26) from GARRISON_PEOPLE people, the workshops that arm them once
+/// a garrison wants kit, and an
 /// armory from ARMORY_PEOPLE. Walls, towers and arrow supplies are the
 /// player's alone.
 pub const GARRISON_PEOPLE: usize = 60;

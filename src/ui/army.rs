@@ -7,7 +7,7 @@ use crate::sim::building::ZONE_NAMES;
 use crate::sim::plan::{reshare, GROUP_LIST, GROUP_NAMES, PRESETS};
 use crate::sim::trader::{Rare, RARES};
 use super::TradeDraft;
-use crate::sim::war::{arm_of, is_garrison, kit, Company};
+use crate::sim::war::{is_garrison, kit, Arm, Company};
 
 /// What a click on a garrison's panel or a company's order menu does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -15,7 +15,9 @@ pub(super) enum ArmyAct {
     /// The size of the company to hire, down or up a step.
     Less,
     More,
-    Hire(u16),
+    /// A company hired at a garrison, of swordsmen or of bowmen (a tower's
+    /// or a ballista's crew: bowmen).
+    Hire(u16, Arm),
     /// A company picked out (its id).
     Pick(u32),
     /// A company picked out and the view taken to it, close up (the eye at
@@ -314,7 +316,6 @@ impl Session {
         let game = &self.game;
         let g = [self.pinned, self.held].into_iter().flatten().find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
         let b = game.buildings.get(g as usize)?.as_ref().filter(|b| b.built && is_garrison(b.kind()))?;
-        let arm = arm_of(b);
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
@@ -349,7 +350,7 @@ impl Session {
             } else {
                 match game.companies.iter().find(|c| c.home == g) {
                     Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
-                    None => p.planks(&mut y, &[("STAFF BALLISTA".to_string(), 0, ArmyAct::Hire(g), false)]),
+                    None => p.planks(&mut y, &[("STAFF BALLISTA".to_string(), 0, ArmyAct::Hire(g, Arm::Bow), false)]),
                 }
             }
             p.h = y + PANEL_PAD - GAP;
@@ -362,23 +363,23 @@ impl Session {
         // company up to GARRISON_SIZE, however many are out already.)
         p.line(&mut y, format!("{} SOLDIERS BELONG TO IT", b.residents), DIM);
         p.rule(&mut y);
-        // Hire: - [10] +   HIRE
-        p.line(&mut y, format!("HIRE A COMPANY OF {}", arm.name()), INK);
+        // Hire: - [10] +, then HIRE SWORDSMEN and HIRE BOWMEN (one garrison
+        // for both since 2026-11-26, the owner's).
+        p.line(&mut y, "HIRE A COMPANY".to_string(), INK);
         y += 2;
         let size = self.hire_size;
-        let (small, slot, hire) = (24, 34, plank_w("HIRE") + 16);
+        let (small, slot) = (24, 34);
         p.put(PANEL_PAD, y, small, PLANK_H, "-".to_string(), INK, Some(ArmyAct::Less), Look::Plank { chosen: false });
         p.put(PANEL_PAD + small + GAP, y, slot, PLANK_H, size.to_string(), INK, None, Look::Slot);
         p.put(PANEL_PAD + small + slot + 2 * GAP, y, small, PLANK_H, "+".to_string(), INK, Some(ArmyAct::More), Look::Plank { chosen: false });
-        p.put(PANEL_PAD + inner - hire, y, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g)), Look::Plank { chosen: false });
-        y += PLANK_H + 4;
-        // What each recruit takes, with what is in store; and who can go.
+        y += PLANK_H + GAP;
+        p.planks(&mut y, &[(format!("HIRE {}", Arm::Sword.name()), 0, ArmyAct::Hire(g, Arm::Sword), false), (format!("HIRE {}", Arm::Bow.name()), 0, ArmyAct::Hire(g, Arm::Bow), false)]);
+        // What each recruit takes - a swordsman, a bowman - with what is in
+        // store; and who can go.
         p.line(&mut y, "EACH RECRUIT TAKES, IN STORE:".to_string(), DIM);
         let mut x = PANEL_PAD;
-        let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, b.goods[c as usize])).collect();
-        if arm.bow() {
-            takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
-        }
+        let mut takes: Vec<(Cargo, u32)> = kit(Arm::Sword).iter().chain(kit(Arm::Bow)).map(|&(c, _)| (c, b.goods[c as usize])).collect();
+        takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
         for (c, have) in takes {
             let short = have < size as u32 * if c == Cargo::Arrows { ARROWS_CARRIED } else { 1 };
             let figure = have.to_string();
@@ -968,7 +969,7 @@ impl Session {
                 self.hire_size = if act == ArmyAct::More { self.hire_size.saturating_add(by).min(most) } else { self.hire_size.saturating_sub(by).max(HIRE_STEP) };
                 Ok(())
             }
-            ArmyAct::Hire(g) => self.game.apply(Command::Hire(g, self.hire_size)).map(|()| {
+            ArmyAct::Hire(g, arm) => self.game.apply(Command::Hire(g, self.hire_size, arm)).map(|()| {
                 if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista)) {
                     self.say(if kind == Kind::Tower { "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY" } else { "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY" });
                 } else if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
@@ -1185,7 +1186,7 @@ mod tests {
         let mut s = Session::new(512, 3);
         s.game.autonomy = false;
         s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
-        let g = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        let g = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
         s.game.buildings[g as usize].as_mut().unwrap().residents = 11;
         s.pinned = Some(g);
         let shown = |s: &Session| s.garrison_panel().unwrap().pieces.iter().find(|q| matches!(q.look, Look::Slot)).map(|q| q.text.clone()).unwrap();
@@ -1239,11 +1240,11 @@ mod tests {
         (game.autonomy, game.camping) = (false, false);
         let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
         game.place_built(pose(Kind::TownHall, 300.0, 512.0)).unwrap();
-        let g = game.place_built(pose(Kind::Archery, 600.0, 512.0)).unwrap();
+        let g = game.place_built(pose(Kind::Garrison, 600.0, 512.0)).unwrap();
         game.coin = 2_000;
         game.apply(Command::Rally(g, Some((800.0, 512.0)))).unwrap();
         let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 8 });
-        s.army_act(ArmyAct::Hire(g));
+        s.army_act(ArmyAct::Hire(g, crate::sim::war::Arm::Bow));
         let c = s.game.companies[0].id;
         s.pinned = Some(g);
         // The eye clicked where the panel draws it.

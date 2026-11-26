@@ -132,8 +132,10 @@ pub enum Command {
     Promote(Kind),
     /// Moves a trade one place down the work order.
     Demote(Kind),
-    /// Raises a new company of so many in a garrison (`war::Company`).
-    Hire(u16, u8),
+    /// Raises a new company of so many in a garrison (`war::Company`), of
+    /// swordsmen or of bowmen (a tower's or a ballista's crew bowmen,
+    /// whatever is given).
+    Hire(u16, u8, war::Arm),
     /// A company's order (by its id); one at home is called out to its
     /// garrison's rally point first.
     Order(u32, war::Order),
@@ -1886,7 +1888,7 @@ impl Game {
         let focus = self.focus(plan::Group::War);
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                let places = room(Kind::Swordsmen);
+                let places = room(Kind::Garrison);
                 let swords = kit(places);
                 let front = bare(war::Arm::Sword) + swords;
                 // (And a sword for every bowman without one, no shield: since
@@ -1895,7 +1897,7 @@ impl Game {
                 vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
-                let (free, bowmen) = (kit(room(Kind::Archery)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
+                let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron the tools, swords
                 // and mail do not want, else wooden ones.
                 let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Swords | Cargo::Mail) && self.arm_held(c) < want);
@@ -1904,7 +1906,7 @@ impl Game {
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
-            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + kit(room(Kind::Archery)))],
+            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + kit(room(Kind::Garrison)))],
             _ => Vec::new(),
         };
         wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()
@@ -2275,7 +2277,7 @@ impl Game {
                     None => Err("NO TRADER CAMPED HERE"),
                 }
             }
-            Command::Hire(garrison, size) => self.hire(garrison, size).map(|_| ()),
+            Command::Hire(garrison, size, arm) => self.hire(garrison, size, arm).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
             Command::Form(company, at, facing, rank) => self.form_company(company, at, facing, rank),
