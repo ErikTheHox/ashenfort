@@ -866,7 +866,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// the order their tables list them: weapons, armour, then what is shot;
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-pub const TOP_ARMS: [Cargo; 8] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
+pub const TOP_ARMS: [Cargo; 10] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
 pub const TOP_OTHERS: [Cargo; 20] = [
     Cargo::Hemp,
     Cargo::Hops,
