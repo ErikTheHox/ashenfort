@@ -75,7 +75,7 @@ other castle-building games; the rules are our own.
     worth in its store to be enlisted) and armour, and from there joins the company.
   - A company that loses soldiers takes recruits again by itself till it is back to the size it
     was raised to - a replacement for each that falls, wherever the company is (since
-    2026-11-24, the owner's; till then only when rehired, `REHIRE` on the chamber of war, gone
+    2026-11-24, the owner's; till then only when rehired, `REHIRE` on the war panel, gone
     now). Hired swords are never replaced.
 - **A garrison is a store** of its soldiers' kit, armour, arrows and food (20 of each piece of
   kit, 40 of each food), which it gathers from the other stores: haulers bring it. Soldiers eat
@@ -86,7 +86,7 @@ other castle-building games; the rules are our own.
   - **At home**, a company turns out against the dead that come within 500 px of
     its garrison, and goes back in when they are gone.
 - **Orders** (click the company's soldiers, or its flag, for a small menu at the bottom left;
-  the chamber of war lists every company):
+  the war panel lists every company):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
     about, striking): under any order a swordsman, a cavalryman, or a raider with his sword drawn
@@ -96,7 +96,7 @@ other castle-building games; the rules are our own.
     within 40. Bowmen and horse archers keep their places and shoot.
   - `GUARD` (a new company's order) - keep the ground round where it stands: go out against the
     dead within 500 px of it, then back. Picked, a company on guard shows that reach as a gold
-    ring round its post (since 2026-11-24; at a close zoom it lies beyond the screen). **A picked company's reach is shown in full** (since 2026-11-24, the owner: "the attack range and engage range of bowmen, just to have all the information"): a red ring round its bowmen for how far they shoot - 90 px from the ground, 112 up on a wall, 175 on a tower - and the gold ring for the ground it goes out over against the dead: 500 px round its post on guard, 500 px round its garrison while it is in; none on hold (it fights only what comes within its own reach) or on attack (it goes after the dead anywhere). Its order menu says both in the rings' colours: `SHOOTS 90 PX`, and `ENGAGES 500 PX ROUND ITS POST`, `... ROUND ITS GARRISON`, `ENGAGES ONLY WHAT COMES IN REACH` or `ENGAGES ANYWHERE`. **Raiders on guard** (since 2026-11-19) ride out by
+    ring round its post (since 2026-11-24; at a close zoom it lies beyond the screen). **A picked company's reach is shown in full** (since 2026-11-24, the owner: "the attack range and engage range of bowmen, just to have all the information"): a red ring round its bowmen for how far they shoot - 90 px from the ground, 112 up on a wall, 175 on a tower; round its formation when it stands formed up out of doors, else round its median bowman (since 2026-11-26, the owner; round their average before, which a straggler dragged off the company) - and the gold ring for the ground it goes out over against the dead: 500 px round its post on guard, 500 px round its garrison while it is in; none on hold (it fights only what comes within its own reach) or on attack (it goes after the dead anywhere). Its order menu says both in the rings' colours: `SHOOTS 90 PX`, and `ENGAGES 500 PX ROUND ITS POST`, `... ROUND ITS GARRISON`, `ENGAGES ONLY WHAT COMES IN REACH` or `ENGAGES ANYWHERE`. **Raiders on guard** (since 2026-11-19) ride out by
     themselves against the dead anywhere within 500 px of any building of the town (sites too),
     the nearest first, from home or from their post; when none are left they ride back to their
     post. Those further out are left alone.
@@ -284,7 +284,7 @@ other castle-building games; the rules are our own.
     their garrison's yard; riders six to a row, further apart.
   - **Spawn point:** set once from the war panel; every garrison built after takes it as its
     rally point.
-- **War panel** (the chamber of war's list): opened by clicking a chamber of war, or the "WAR"
+- **War panel** (once the chamber of war's list; the building dropped 2026-11-26, the owner's): opened by the "WAR"
   line on the town screen. It shows the soldiers and those who can be spared, the spawn point,
   and every company, a row each, six to a page (`MORE` turns the page): its name, how many it
   has of its size, and its order - or at home, or turned out. A click on a company's name takes
@@ -654,6 +654,21 @@ other castle-building games; the rules are our own.
        quicker.
 7. Companies (2026-11-18): the levies and the garrison-wide modes gave way to companies hired
    in the garrison's own panel, called out to a post, ordered (hold, guard, attack, move, home,
-   join), and listed on the chamber of war with rehire and disband (see Soldiers above).
+   join), and listed on the war panel with rehire and disband (see Soldiers above).
    Soldiers no longer get stuck on houses: they keep to the ground the way-finding knows, find a
    way round from anywhere, and a place in the formation on a building is taken up beside it.
+
+### The dead stuck on their way in (2026-11-26)
+
+The owner saw raids standing still in the mountains. A test (`tests/dead_stuck.rs`) follows a
+valley's first raid and reports any of the dead standing still far from the town. It found every
+raid on seeds 1 to 3 stuck for good, 870 to 1,420 px out: the valley's way in crosses water,
+which the dead wade, and one pushed a step off its way at the water's edge (keeping its rank)
+stood where the way does not lead. Off its way it made straight for the town; the water barred
+that, so it stood - and the rest of the raid, keeping rank with it, stood too. Now one off its
+way goes back onto it first - the nearest cell within four that the way leads on from - and only
+with none makes straight for the town (`Game::way_back`); every raid of those seeds now reaches
+the town on its third day. `SEED=n DAYS=d cargo test --release --test dead_stuck -- --ignored
+--nocapture` prints, for any found stuck, where, what it stands on, what lies straight on to the
+town and its last steps.
+

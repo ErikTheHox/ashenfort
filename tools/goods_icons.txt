@@ -1,4 +1,4 @@
-food|a wicker basket full of berries, mushrooms and nuts
+food|a single red fly agaric mushroom with white spots on its cap and a pale stem
 wood|a stack of three thick cut logs
 stone|a pile of grey quarried stone blocks
 coal|a pile of shiny black coal lumps

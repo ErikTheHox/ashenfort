@@ -313,7 +313,6 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Gate),
             Tool::Build(Kind::Tower),
             Tool::Build(Kind::Ballista),
-            Tool::Build(Kind::ChamberOfWar),
         ],
     ),
 ];
@@ -513,9 +512,28 @@ enum MenuTip {
 /// A clock face, the hours a building takes.
 const CLOCK: [&str; 7] = ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."];
 const TIP_GOLD: [u8; 3] = art::pal::TRIM_LIGHT;
-/// A good in a band: its icon and how many.
+/// A good in a band: its icon and how many (no figure for 0: as much as
+/// the year gives, a farm's crops).
 fn tip_good_w(n: u32) -> i32 {
-    art::ICON + 2 + text_width(&n.to_string())
+    if n == 0 { art::ICON } else { art::ICON + 2 + text_width(&n.to_string()) }
+}
+
+/// What a building that gathers, hunts, fishes, mows or keeps animals
+/// brings in, as a band of what it makes with nothing going in: each good
+/// and how much a trip or a head, a farm's crops as it chooses (the owner,
+/// 2026-11-26: the food buildings' tips like the mines').
+fn gathered(kind: Kind) -> Vec<Batch> {
+    let out = |c: Cargo, n: u32| (Vec::new(), (c, n));
+    match kind {
+        Kind::Forager => vec![out(Cargo::Food, FORAGE_FOOD as u32)],
+        Kind::Hunter => vec![out(Cargo::Meat, GAME_MEAT as u32), out(Cargo::Hides, 1)],
+        Kind::Dock => vec![out(Cargo::Fish, FISH_CATCH as u32)],
+        Kind::HayCutter => vec![out(Cargo::Hay, HAY_CARRY as u32)],
+        Kind::SheepFarm => vec![out(Cargo::Wool, 1), out(Cargo::Meat, MEAT_PER_SHEEP as u32), out(Cargo::Hides, 1)],
+        Kind::PigFarm => vec![out(Cargo::Meat, MEAT_PER_PIG as u32), out(Cargo::Hides, 1)],
+        Kind::Farm => [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp, Cargo::Hops].map(|c| out(c, 0)).to_vec(),
+        _ => Vec::new(),
+    }
 }
 
 /// A batch's width in a band: its goods in, ">", what comes out.
@@ -572,7 +590,9 @@ impl MenuTip {
                 let mid = y + (h - 2) / 2;
                 let good = |frame: &mut Frame, c: Cargo, n: u32, x: i32, y: i32| {
                     art::goods_icon(frame, c as usize, x, y);
-                    text(frame, x + art::ICON + 2, y + (art::ICON - CHAR_H) / 2, &n.to_string(), TIP_GOLD);
+                    if n > 0 {
+                        text(frame, x + art::ICON + 2, y + (art::ICON - CHAR_H) / 2, &n.to_string(), TIP_GOLD);
+                    }
                 };
                 let mut x = x + 3;
                 for (k, batch @ (ins, (to, n))) in batches.iter().enumerate() {
@@ -651,7 +671,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SWORDSMEN'S GARRISONS AND THE WAR STABLES ARE SHORT OF"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
-        Kind::ChamberOfWar => &["EVERY COMPANY LISTED: FIND IT, REHIRE IT, DISBAND IT", "CLICK IT TO OPEN THE WAR PANEL - NOT NEEDED TO HIRE"],
         Kind::WarStable => &["TRAINS UP TO 60 RIDERS AT A TIME: RAIDERS, CAVALRY OR HORSE ARCHERS", "CLICK IT TO HIRE A COMPANY - EACH NEEDS A HORSE BROUGHT HERE, AND HAY", "RAIDERS RIDE OUT WITH A BOW, SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS - THE SWORD COMES WHEN ONE IS MADE"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
@@ -719,21 +738,72 @@ fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     art::goods_icon(frame, cargo, x, y);
 }
 
-// (One picture for each entry and the town hall's, or the build fails.)
-const _: () = {
-    let (mut n, mut i) = (0, 0);
-    while i < MENU.len() {
-        n += MENU[i].1.len();
-        i += 1;
-    }
-    assert!(n + 1 == art::BUILDING_PICTURES, "one picture in assets/ui/buildings for each build menu entry");
-};
-
-/// A build menu entry's picture: its place in the menu (`MENU`, read
-/// through, then `HALL_BUTTON`), as the pictures are kept
-/// (`art::building_icon`).
+/// A build menu entry's picture: its place among `art::BUILDING_NAMES`, by
+/// the name `picture_name` gives it (the owner, 2026-11-26: by their place
+/// in the menu, a reordered menu showed the bridge a graveyard).
 fn menu_picture(tool: Tool) -> usize {
-    MENU.iter().flat_map(|(_, items)| items.iter()).chain([&HALL_BUTTON]).position(|&t| t == tool).unwrap_or(0)
+    art::BUILDING_NAMES.iter().position(|&n| n == picture_name(tool)).unwrap_or(0)
+}
+
+/// The name of a build menu entry's picture (`assets/ui/buildings/NAME.png`).
+fn picture_name(tool: Tool) -> &'static str {
+    let Tool::Build(kind) = tool else { return if tool == Tool::Bulldoze { "clear" } else { "" } };
+    match kind {
+        Kind::House => "house",
+        Kind::TownHouse => "town_house",
+        Kind::FirePit => "fire_pit",
+        Kind::Tavern => "tavern",
+        Kind::Alehouse => "alehouse",
+        Kind::Market => "market",
+        Kind::Farm => "farm",
+        Kind::Forager => "forager",
+        Kind::Hunter => "hunter",
+        Kind::HayCutter => "hay_cutter",
+        Kind::SheepFarm => "sheep_farm",
+        Kind::PigFarm => "pig_farm",
+        Kind::Dock => "fishery",
+        Kind::Mill => "mill",
+        Kind::Bakery => "bakery",
+        Kind::Brewery => "brewery",
+        Kind::Woodcutter => "woodcutter",
+        Kind::ClayPit => "clay_pit",
+        Kind::Mine => "quarry",
+        Kind::CoalMine => "coal_mine",
+        Kind::IronMine => "iron_mine",
+        Kind::Smithy => "smithy",
+        Kind::Carpenter => "carpenter",
+        Kind::Smelter => "smelter",
+        Kind::CharcoalBurner => "charcoal",
+        Kind::Tannery => "tannery",
+        Kind::Weaver => "weaver",
+        Kind::TileKiln => "tile_kiln",
+        Kind::Potter => "potter",
+        Kind::Stable => "horse_farm",
+        Kind::Logistics => "logistics",
+        Kind::Warehouse => "barn",
+        Kind::TradingPost => "trading_post",
+        Kind::StorageYard => "yard",
+        Kind::Armory => "armory",
+        Kind::ArrowSupply => "arrow_supply",
+        Kind::Bridge => "bridge",
+        Kind::Graveyard => "graveyard",
+        Kind::MassGrave => "mass_grave",
+        Kind::FireBrigade => "fire_brigade",
+        Kind::TownPlanner => "town_planner",
+        Kind::Weaponsmith => "weaponsmith",
+        Kind::Arrowsmith => "arrowsmith",
+        Kind::Leatherworker => "leatherworker",
+        Kind::WarStable => "war_stable",
+        Kind::Archery => "bowmen",
+        Kind::Swordsmen => "swordsmen",
+        Kind::StoneWall => "stone_wall",
+        Kind::Moat => "moat",
+        Kind::Gate => "gatehouse",
+        Kind::Tower => "tower",
+        Kind::Ballista => "ballista",
+        Kind::TownHall => "town_hall",
+        _ => "",
+    }
 }
 
 /// Pause and the speeds, at the right of the top bar: each button's width.
@@ -1161,7 +1231,7 @@ pub struct Session {
     trader_seen: u8,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     message: String,
-    message_time: f32,
+    pub(crate) message_time: f32,
     ticks_owed: f32,
     /// Mouse position while a pan drag is in progress, and whether it has moved.
     drag: Option<(i32, i32)>,
@@ -2434,9 +2504,6 @@ impl Session {
                 let _ = self.game.apply(Command::SpawnPoint(Some((wx, wy))));
                 self.tool = Tool::None;
             }
-            Tool::None if input.left_pressed && !over_ui && self.game.building_at(wx, wy).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::ChamberOfWar)) => {
-                (self.war, self.pinned) = (!self.war, None);
-            }
             // A company: where it is to go, or the one that is to join it.
             Tool::Move(c) if input.left_pressed && !over_ui => {
                 if let Err(why) = self.game.apply(Command::Move(c, (wx, wy))) {
@@ -3360,7 +3427,6 @@ impl Session {
                 format!("BALLISTA - {by}, {at} OF {BALLISTA_CREW} AT IT{held}")
             }
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
-            Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
             Kind::HorsePen => format!("HORSE PEN{held} - HAY FOR THE COMPANY'S HORSES"),
@@ -4788,7 +4854,8 @@ impl Session {
         let food = (g.edible_count(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
         // (With the days it lasts at winter's rate, `Game::food_outlook`: the owner, 2026-11-21.)
         let food_days = g.food_outlook().days.map_or("OK".to_string(), |d| format!("{d}D"));
-        goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        // (All the food: shown by the bread, not forage's mushroom.)
+        goods.push((TopPic::Good(Cargo::Bread as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
@@ -5094,6 +5161,7 @@ impl Session {
                         (ins, (to, to.shown(gives as u32)))
                     })
                     .collect();
+                let batches = if batches.is_empty() { gathered(kind) } else { batches };
                 if !batches.is_empty() {
                     lines.push(MenuTip::Band(batches));
                 }
@@ -5596,6 +5664,22 @@ mod tests {
             seen.push((s.cam.x.round(), s.cam.y.round()));
         }
         assert_eq!(seen, vec![(805.0, 201.0), (200.0, 805.0), (850.0, 850.0), (805.0, 201.0)], "the five, the three, the one, the five again");
+    }
+
+    /// Every build menu entry and the town hall's button has its own picture,
+    /// found by its name (the owner, 2026-11-26: by place, the bridge showed
+    /// a graveyard and the town planner a fire brigade).
+    #[test]
+    fn every_menu_entry_has_its_own_picture() {
+        let tools: Vec<Tool> = MENU.iter().flat_map(|(_, items)| items.iter().copied()).chain([HALL_BUTTON]).collect();
+        let mut seen = std::collections::HashSet::new();
+        for &tool in &tools {
+            let name = picture_name(tool);
+            assert!(art::BUILDING_NAMES.contains(&name), "a picture for {}: {name:?}", tool_name(tool));
+            assert!(seen.insert(name), "{name} shown for two entries");
+        }
+        assert_eq!(picture_name(Tool::Build(Kind::Bridge)), "bridge");
+        assert_eq!(art::BUILDING_NAMES[menu_picture(Tool::Build(Kind::TownPlanner))], "town_planner");
     }
 
     /// A new game starts with the town hall in hand (the owner, 2026-11-26),

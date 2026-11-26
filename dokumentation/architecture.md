@@ -2191,7 +2191,7 @@ fraction while fed); the good is `card::charted` - `output_of`,
 or a forager's food, a hunter's meat, a fishery's fish - and the statistics panel's `Row::Tally`
 the same) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
 player's most, gold). A pointed-at card (`Card::glance`) turns the signs back into lines.
-Houses and sites (phase 2): `Row::Pips` (grown-ups and children, `Pip::Adult`/`Child`; a site's
+Houses and sites (phase 2): `Row::Pips` (grown-ups, `Pip::Adult` - children no longer, since 2026-11-26; a site's
 builders), `Row::Built` (a hammer and a bar), `Mark::Roof(tier)`, `Mark::Face(mood)` and
 `Mark::Rank`; the glance keeps the first `Pair` or `Pips` row, `Built` and the troubles.
 The town screen (phase 3) is a `Card` too (`Session::town_card`, drawn by `draw_card`, tips by
@@ -2364,3 +2364,12 @@ and `decide` keeps them there till `up` is cleared (no flyer within FLYER_CALL *
 `settle` calls `found_tower` from `years_in >= 0.75` while towers < houses / TOWER_HOUSES:
 anchored on the four homes (any tier) with most homes within 80 px, out to 140 px (the thick of
 a town has no room within 50), the spot nearest them first, none within TOWER_APART of a tower.
+
+### The build menu's tip (2026-11-26)
+
+A building pointed at in the build menu gets a tip of `MenuTip` rows: its name, its costs by
+icon (`Cost`), what it makes as its card's recipe band (`Band`, from `npc::recipes`), then words.
+A building that brings goods in rather than making them (forager, hunter's lodge, fishery, hay
+cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
+good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
+number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26).

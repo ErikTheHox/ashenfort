@@ -171,11 +171,11 @@ pub(super) fn marks_tip(marks: &[MarkItem], rx: i32) -> Option<Vec<String>> {
     })
 }
 
-/// A person on a `Row::Pips`: grown, or a child (smaller).
+/// A person on a `Row::Pips`: a grown-up (houses no longer show their
+/// children: the owner, 2026-11-26).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Pip {
     Adult,
-    Child,
 }
 
 /// The marks' pictures, seven pixels high.
@@ -776,13 +776,12 @@ impl Session {
     fn home_card(&self, b: &Building, i: u16) -> Card {
         let g = &self.game;
         let kind = b.kind();
-        let (beds, grown) = kind.beds();
+        let grown = kind.beds().1;
         let adults = g.adults_by_home()[i as usize];
-        let children = b.residents.saturating_sub(adults);
-        // Grown-ups and children as people, a dim one for each free bed.
-        // (The children's count not written out: the owner, 2026-11-25.)
+        // Its grown-ups as people, a dim one for each free place - no
+        // children counted (the owner, 2026-11-25 and 26).
         let tip = vec![format!("GROWN-UPS {adults} OF {grown}")];
-        let mut rows = vec![Row::Pips(vec![(Pip::Adult, adults as u32, grown as u32), (Pip::Child, children as u32, (beds - grown) as u32)], tip)];
+        let mut rows = vec![Row::Pips(vec![(Pip::Adult, adults as u32, grown as u32)], tip)];
         // Its troubles as signs (their words in the tips), words for the rest.
         let mut signs: Vec<(Trouble, String)> = Vec::new();
         // Its tier, by its roof, and how its household feels: the needs of
@@ -1303,7 +1302,9 @@ impl Session {
                 Row::Pips(groups, _) => {
                     let mut x = px;
                     for &(pip, have, most) in groups {
-                        let glyph: &[&str] = if pip == Pip::Adult { &PERSON } else { &CHILD };
+                        let glyph: &[&str] = match pip {
+                            Pip::Adult => &PERSON,
+                        };
                         let top = py + 1 + (PERSON.len() - glyph.len()) as i32;
                         for k in 0..most.min(PIPS_MOST as u32) {
                             art::glyph(frame, glyph, x + k as i32 * 4, top, if k < have { BRIGHT } else { MARK_KEEP });
