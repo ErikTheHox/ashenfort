@@ -796,6 +796,7 @@ impl Game {
                 if gone.state != State::Gone {
                     self.starved += 1;
                     self.lay_out(gone.x, gone.y);
+                    self.lose(super::remember::Loss::Starved, gone.x, gone.y);
                 }
             }
         }
@@ -1935,6 +1936,7 @@ impl Game {
             (n.home, n.job, n.site, n.temp) = (NONE, NONE, NONE, false);
             (n.guest, n.leave_day, n.exit) = (true, 0, exit);
             self.moved_away += 1;
+            self.lose(super::remember::Loss::MovedAway, n.x, n.y);
             return self.decide_guest(n, phase, day, hall);
         }
         // Sent for a fire brigade's water cart and called off before taking it.

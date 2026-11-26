@@ -3517,6 +3517,12 @@ pull the latest and build it
 
 Now make the tooltip for building menu use icons instead of 20 wood 10 bricks. make it with real icon. laber time is not required, but a clock and a number in hours can be fine. for the production shoing the same row as in the production building is a nice verion for it. keep the description
 
+Checkout why people are dying in my current save. is it starvation? whatever it is we need a way to toruble shoot this as a player, figure out some tooltip dropdown, and mabye even see where the npc died, so i can TS it as a player right now it is a black box. and solve why the npc dies in my town, there is plenty of food and so on. even an autobuild if market is nto covering a house area, plan and figure out how to do this
+
+Answers: troubleshooting - "People tooltip + jump (Recommended)"; markets - "Auto-found at 6+ houses (Recommended)".
+
+ALso we dont want to show -3 population for they joined the army, that is a 0 sum change in reality
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

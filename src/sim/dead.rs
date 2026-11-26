@@ -1679,6 +1679,7 @@ impl Game {
                     self.hear(Noise::Falls, x, y);
                     self.leave_remains(x, y, false);
                     self.lay_out(x, y);
+                    self.lose(super::remember::Loss::Killed, x, y);
                 }
             }
             Prey::Soldier(id) => {

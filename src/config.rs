@@ -533,15 +533,19 @@ pub const CARAVAN_REACH: f32 = 600.0;
 pub const POST_REACH: f32 = 120.0;
 
 // --- Market, mill, bakery and dock ----------------------------------------------
-/// Markets hand out food to the houses around them. Villagers found one for
-/// every MARKET_PEOPLE of them, in a neighbourhood with none within
-/// MARKET_SPACING; households eat at a market within MARKET_REACH. Carters
+/// Markets hand out food to the houses around them: households eat at a
+/// market within MARKET_REACH. Villagers found one wherever MARKET_UNSERVED
+/// houses or more, within MARKET_CLUSTER of one another, have none in reach
+/// (since 2026-11-26; one for every MARKET_PEOPLE of them, in a
+/// neighbourhood with none within MARKET_SPACING, before). Carters
 /// keep each one stocked with up to MARKET_FOOD food from the stores.
 /// Travellers buy up to PROVISIONS things
 /// there for the road, at these prices in coin (in `Cargo` order).
 pub const MARKET_PEOPLE: usize = 40;
 pub const MARKET_SPACING: f32 = 250.0;
 pub const MARKET_REACH: f32 = 250.0;
+pub const MARKET_UNSERVED: usize = 6;
+pub const MARKET_CLUSTER: f32 = 200.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const PROVISIONS: u8 = 3;
 pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8, 1, 3, 3];
@@ -1236,6 +1240,10 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// 4 px) a tick along their way - so they come about when they did, and
 /// the way they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
+/// The losses the town remembers (`Game::losses`): the last so many; and
+/// how long a skull marks where one was lost, in ticks.
+pub const LOSSES_KEPT: usize = 50;
+pub const LOSS_MARK_TICKS: u64 = DAY_TICKS as u64;
 /// One of the dead where its way does not lead has reached the town only
 /// with a building within this of it (px): further out it has strayed, and
 /// makes straight for the town.

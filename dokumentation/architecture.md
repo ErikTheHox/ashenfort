@@ -1700,7 +1700,13 @@ brigades by `settle::found_brigade`.
 ## What the village remembers (`sim/remember.rs`)
 
 Every death pushes a `Body` where it happened (`Game::lay_out`: old age and cold at
-midnight, hunger, the dead's blows, soldiers fallen or starved). A graveyard (`Kind::Graveyard`)
+midnight, hunger, the dead's blows, soldiers fallen or starved). Every loss to the town - those
+deaths, and a household moving away unhappy - is also kept as a `Lost` (its `Loss` cause, tick
+and place) in `Game::losses` by `Game::lose`, the last `LOSSES_KEPT` (since 2026-11-26): the
+people's tip lists them (`ui::losses_lines`), a click on the people figure takes the view to
+each in turn (`Session::loss_turn`), `Session::draw_losses` marks those of the last
+`LOSS_MARK_TICKS` with a skull, and a new one is told as a notice (`seen_loss`). The people
+figure and its daily change count `Game::people` - villagers and soldiers. A graveyard (`Kind::Graveyard`)
 is a standing stone (its footprint) beside a gate; its fence is a yard thing, a ring round
 `GRAVE_PEN` open at the gate, like the horse farm's pen, and its trees are cleared first by the
 same `clearing_yard`. `Pose::plots` lists its plots in its own terms, far rows first, so the

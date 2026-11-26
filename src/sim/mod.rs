@@ -621,6 +621,8 @@ pub struct Game {
     /// gravedigger; the graves dug - the graveyard, the plot and the day;
     /// remains where someone fell; buildings burned down, and when.
     pub bodies: Vec<remember::Body>,
+    /// The last LOSSES_KEPT lost to the town, why, when and where (`lose`).
+    pub losses: Vec<remember::Lost>,
     /// The fallen dead (the enemy) lying where they were cut down, till a
     /// mass grave's diggers throw them in - or a necromancer raises them.
     #[serde(default)]
@@ -938,6 +940,7 @@ impl Game {
             wildfires: Vec::new(),
             strikes: Vec::new(),
             bodies: Vec::new(),
+            losses: Vec::new(),
             foes: Vec::new(),
             graves: Vec::new(),
             remains: Vec::new(),
@@ -3110,6 +3113,12 @@ impl Game {
         self.npcs.len() - self.guests()
     }
 
+    /// The town's people, its soldiers among them: one who joins the army
+    /// is not lost (the owner, 2026-11-26: "a 0 sum change in reality").
+    pub fn people(&self) -> usize {
+        self.villagers() + self.soldiers.len()
+    }
+
     /// Newcomers still on the road in.
     pub fn arriving(&self) -> usize {
         self.npcs.iter().filter(|n| n.on_the_way() && !n.guest).count()
@@ -3672,7 +3681,7 @@ impl Game {
         self.flow_days.truncate(FLOW_DAYS);
         self.paved_today = 0;
         // Yesterday's gain or loss in gold and in people (before today's taxes).
-        let people = self.villagers() as u32;
+        let people = self.people() as u32;
         let d = &mut self.daily;
         (d.coin_change, d.people_change) = (self.coin as i32 - d.coin_at as i32, people as i32 - d.people_at as i32);
         (d.coin_at, d.people_at) = (self.coin, people);
@@ -3727,6 +3736,7 @@ impl Game {
             let (old, frozen) = (day as i32 >= n.dies, n.cold >= if frail { COLD_LIMIT_FRAIL } else { COLD_LIMIT });
             if old || frozen {
                 self.lay_out(n.x, n.y);
+                self.lose(if old { remember::Loss::OldAge } else { remember::Loss::Froze }, n.x, n.y);
                 self.died_old += old as u32;
                 self.frozen += (frozen && !old) as u32;
                 self.release(n);
