@@ -3157,6 +3157,13 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pinned_house");
         session.pinned = None;
     }
+    // The build menu's tip: costs by icon, what it makes as its card's band.
+    for (kind, name) in [(Kind::Bakery, "menu_bakery"), (Kind::Weaponsmith, "menu_weaponsmith"), (Kind::Mine, "menu_mine"), (Kind::House, "menu_house")] {
+        if let Some((mx, my)) = session.menu_button(kind, 480, 270) {
+            snap(&mut session, Input { mx, my, ..Default::default() }, name);
+        }
+    }
+    session.menu = None;
     for (kind, name) in [(Kind::Farm, "hover_farm"), (Kind::TownHall, "hover_hall"), (Kind::Woodcutter, "hover_woodcutter"), (Kind::FirePit, "hover_firepit"), (Kind::Well, "hover_well"), (Kind::Mine, "hover_mine")] {
         if let Some((x, y)) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)) {
             let (input, was) = aim(&mut session, x, y);

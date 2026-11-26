@@ -18,7 +18,7 @@ use crate::render::font::{pen_as_is, shown, text, text_as_is, text_shadow, text_
 use crate::render::{art, view_ladder, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
-use crate::sim::npc::{recipe, Cargo};
+use crate::sim::npc::{extras, recipe, recipes, Cargo};
 use crate::sim::war::Order;
 use crate::sim::{Command, Game, Setup};
 
@@ -459,6 +459,108 @@ const TOP_BAR: i32 = PLAQUE_H + 4;
 const RIGHT_TOP: i32 = TOP_BAR + PLAQUE_H + 2;
 /// What a building is for, in a line or two for its card on the build menu:
 /// what it makes, from what, and what else it does.
+/// A batch as the build menu's tip shows it: what goes in, each good with
+/// how many, and what comes out.
+type Batch = (Vec<(Cargo, u32)>, (Cargo, u32));
+
+/// A row of the build menu's tip: a line of words; what a building costs,
+/// by the goods' icons (each with its figure, and whether the stores lack
+/// it), the hours it takes to build and the most who build it at once; or
+/// what it makes, as its card's recipe band - each batch it can make side
+/// by side, what goes in > what comes out, by the goods' icons.
+enum MenuTip {
+    Text(String, [u8; 3]),
+    Cost(Vec<(Cargo, u32, bool)>, u32, u32),
+    Band(Vec<Batch>),
+}
+
+/// A clock face, the hours a building takes.
+const CLOCK: [&str; 7] = ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."];
+const TIP_GOLD: [u8; 3] = art::pal::TRIM_LIGHT;
+/// A good in a band: its icon and how many.
+fn tip_good_w(n: u32) -> i32 {
+    art::ICON + 2 + text_width(&n.to_string())
+}
+
+/// A batch's width in a band: its goods in, ">", what comes out.
+fn tip_batch_w((ins, (_, n)): &Batch) -> i32 {
+    ins.iter().map(|&(_, k)| tip_good_w(k)).max().map_or(0, |w| w + 3 * CHAR_W) + tip_good_w(*n)
+}
+
+impl MenuTip {
+    fn builders(most: u32) -> String {
+        format!("UP TO {most} BUILDERS")
+    }
+
+    fn height(&self) -> i32 {
+        match self {
+            MenuTip::Text(..) => LINE,
+            MenuTip::Cost(..) => LINE + 3,
+            MenuTip::Band(batches) => (batches.iter().map(|b| b.0.len()).max().unwrap_or(1).max(1) as i32 * (art::ICON + 1) + 6).max(art::ICON + 6) + 2,
+        }
+    }
+
+    fn width(&self) -> i32 {
+        match self {
+            MenuTip::Text(l, _) => text_width(l),
+            MenuTip::Cost(goods, hours, most) => {
+                goods.iter().map(|&(_, n, _)| art::TOP_ICON + 2 + text_width(&n.to_string()) + 2 * CHAR_W).sum::<i32>() + CLOCK[0].len() as i32 + 2 + text_width(&format!("{hours}H")) + 2 * CHAR_W + text_width(&MenuTip::builders(*most))
+            }
+            MenuTip::Band(batches) => 6 + batches.iter().map(tip_batch_w).sum::<i32>() + (batches.len() as i32 - 1) * 4 * CHAR_W,
+        }
+    }
+
+    /// Drawn with its top left at (x, y), `inner` wide.
+    fn draw(&self, frame: &mut Frame, x: i32, y: i32, inner: i32) {
+        match self {
+            MenuTip::Text(l, c) => text(frame, x, y, l, *c),
+            MenuTip::Cost(goods, hours, most) => {
+                let (mut x, ty) = (x, y + (art::TOP_ICON - CHAR_H) / 2);
+                for &(c, n, short) in goods {
+                    art::goods_icon_small(frame, c as usize, x, y);
+                    x += art::TOP_ICON + 2;
+                    let n = n.to_string();
+                    text(frame, x, ty, &n, if short { WARN } else { INK });
+                    x += text_width(&n) + 2 * CHAR_W;
+                }
+                art::glyph(frame, &CLOCK, x, y + (art::TOP_ICON - CLOCK.len() as i32) / 2, INK);
+                x += CLOCK[0].len() as i32 + 2;
+                let hours = format!("{hours}H");
+                text(frame, x, ty, &hours, INK);
+                x += text_width(&hours) + 2 * CHAR_W;
+                text(frame, x, ty, &MenuTip::builders(*most), DIM);
+            }
+            MenuTip::Band(batches) => {
+                let h = self.height() - 2;
+                art::slot_box(frame, x, y, inner, h - 2, art::Tone::Plain);
+                let mid = y + (h - 2) / 2;
+                let good = |frame: &mut Frame, c: Cargo, n: u32, x: i32, y: i32| {
+                    art::goods_icon(frame, c as usize, x, y);
+                    text(frame, x + art::ICON + 2, y + (art::ICON - CHAR_H) / 2, &n.to_string(), TIP_GOLD);
+                };
+                let mut x = x + 3;
+                for (k, batch @ (ins, (to, n))) in batches.iter().enumerate() {
+                    // (Between batches a thin rule.)
+                    if k > 0 {
+                        frame.rect(x - 2 * CHAR_W, y + 3, 1, h - 8, art::pal::WOOD_LIGHT);
+                    }
+                    let (start, top) = (x, mid - ins.len() as i32 * (art::ICON + 1) / 2);
+                    for (k, &(c, n)) in ins.iter().enumerate() {
+                        good(frame, c, n, x, top + k as i32 * (art::ICON + 1));
+                    }
+                    if !ins.is_empty() {
+                        x += ins.iter().map(|&(_, n)| tip_good_w(n)).max().unwrap_or(0) + CHAR_W;
+                        text(frame, x, mid - CHAR_H / 2, ">", TIP_GOLD);
+                        x += 2 * CHAR_W;
+                    }
+                    good(frame, *to, *n, x, mid - art::ICON / 2);
+                    x = start + tip_batch_w(batch) + 4 * CHAR_W;
+                }
+            }
+        }
+    }
+}
+
 fn kind_makes(kind: Kind) -> Vec<String> {
     // Workshops: straight from their recipes, so the card cannot go stale.
     if let Some((from, to, need, gives, _)) = recipe(kind) {
@@ -1418,6 +1520,17 @@ impl Session {
 
     /// The build menu as it stands: the buildings of the open category (or
     /// the town hall, before there is one), then the categories.
+    /// The build menu opened at the tab with building `kind`, and a point
+    /// on its button - for the headless pictures of its tip.
+    pub fn menu_button(&mut self, kind: Kind, fw: i32, fh: i32) -> Option<(i32, i32)> {
+        self.menu = Some(MENU.iter().position(|(_, tools)| tools.contains(&Tool::Build(kind)))?);
+        let rows = self.menu_rows();
+        let items = list_layout(&rows[0], &Layout::tabs(&rows[1], fw, fh), self.menu, fw, fh);
+        let i = rows[0].iter().position(|(_, b)| matches!(b, Button::Pick(Tool::Build(k)) if *k == kind))?;
+        let (x, y) = items.button(i);
+        Some((x + 2, y + 2))
+    }
+
     fn menu_rows(&self) -> [Vec<(&'static str, Button)>; 2] {
         if self.game.hall.is_none() {
             return [vec![(tool_name(HALL_BUTTON), Button::Pick(HALL_BUTTON))], Vec::new()];
@@ -4792,16 +4905,29 @@ impl Session {
                 Button::Pick(Tool::Build(kind)) => Some(kind),
                 _ => None,
             });
-            let mut lines: Vec<(String, [u8; 3])> = vec![(label.to_string(), [250, 226, 170])];
+            let mut lines: Vec<MenuTip> = vec![MenuTip::Text(label.to_string(), [250, 226, 170])];
             if let Some(why) = kind.and_then(|k| g.locked(k)) {
-                lines.push((why.to_string(), WARN));
+                lines.push(MenuTip::Text(why.to_string(), WARN));
             }
             if let Some(kind) = kind {
-                let hours = kind.build_work() / (DAY_TICKS / 24);
-                // (Wood always named, the stone and bricks when there are any.)
-                let goods: Vec<String> = kind.build_costs().iter().filter(|&&(c, cost)| cost > 0 || c == Cargo::Wood).map(|&(c, cost)| format!("{cost} {}", c.name())).collect();
-                let cost = format!("COSTS {} - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", goods.join(" AND "), kind.max_builders());
-                lines.push((cost, if kind.build_costs().iter().any(|&(c, cost)| cost > g.stock(c)) { WARN } else { INK }));
+                // What it costs by the goods' icons - wood always, the stone
+                // and bricks when there are any, a figure the stores lack in
+                // red - and the hours of building by a clock; then what it
+                // makes as its card's band shows it (the owner, 2026-11-25).
+                let goods = kind.build_costs().iter().filter(|&&(c, cost)| cost > 0 || c == Cargo::Wood).map(|&(c, cost)| (c, cost, cost > g.stock(c))).collect();
+                lines.push(MenuTip::Cost(goods, kind.build_work() / (DAY_TICKS / 24), kind.max_builders() as u32));
+                let batches: Vec<Batch> = recipes(kind)
+                    .into_iter()
+                    .map(|(from, to, need, gives, _)| {
+                        let mut ins: Vec<(Cargo, u32)> = (need > 0).then_some((from, need as u32)).into_iter().collect();
+                        let barrel = (kind == Kind::Brewery).then_some((Cargo::Barrels, 1));
+                        ins.extend(extras(to).iter().chain(barrel.as_ref()).copied());
+                        (ins, (to, to.shown(gives as u32)))
+                    })
+                    .collect();
+                if !batches.is_empty() {
+                    lines.push(MenuTip::Band(batches));
+                }
                 let people = match kind {
                     k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
                     Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
@@ -4809,33 +4935,43 @@ impl Session {
                     _ => String::new(),
                 };
                 if !people.is_empty() {
-                    lines.push((people, INK));
+                    lines.push(MenuTip::Text(people, INK));
                 }
-                lines.extend(kind_makes(kind).into_iter().map(|l| (l, DIM)));
+                // (A workshop's "makes so much from so much" is its band.)
+                let described = kind_makes(kind).into_iter().skip(usize::from(recipe(kind).is_some()));
+                lines.extend(described.map(|l| MenuTip::Text(l, DIM)));
                 if kind == Kind::Smithy {
-                    lines.push(("FORGES ONLY AS MANY TOOLS AS THERE ARE HANDS TO USE THEM".to_string(), DIM));
+                    lines.push(MenuTip::Text("FORGES ONLY AS MANY TOOLS AS THERE ARE HANDS TO USE THEM".to_string(), DIM));
                 }
                 if kind == Kind::Farm {
-                    lines.push((format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
+                    lines.push(MenuTip::Text(format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
                 }
                 if kind.uses_tools() {
                     let faster = (TOOL_BOOST * 100.0) as u32;
-                    lines.push((format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE A WORKER - EACH LASTS {TOOL_LIFE} DAYS OF WORK"), DIM));
+                    lines.push(MenuTip::Text(format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE A WORKER - EACH LASTS {TOOL_LIFE} DAYS OF WORK"), DIM));
                 }
             } else {
-                lines.push(("REMOVES A BUILDING OR SITE".to_string(), DIM));
+                lines.push(MenuTip::Text("REMOVES A BUILDING OR SITE".to_string(), DIM));
             }
-            let lines: Vec<(String, [u8; 3])> = lines.into_iter().flat_map(|(l, c)| wrap(&l, fw - 16).into_iter().map(move |part| (part, c))).collect();
-            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
+            let lines: Vec<MenuTip> = lines
+                .into_iter()
+                .flat_map(|t| match t {
+                    MenuTip::Text(l, c) => wrap(&l, fw - 16).into_iter().map(|part| MenuTip::Text(part, c)).collect(),
+                    t => vec![t],
+                })
+                .collect();
+            let w = lines.iter().map(MenuTip::width).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let h = lines.iter().map(MenuTip::height).sum::<i32>() + 2 * NOTE_PAD - 3;
             // To the right of the list (or its left, if there is no room),
             // its foot level with the list's.
             let foot = layout.y + rows[0].len() as i32 * (layout.h + 2) - 2;
             let x = if layout.x + layout.w + 4 + w <= fw { layout.x + layout.w + 4 } else { (layout.x - 4 - w).max(0) };
             let y = (foot - h).max(TOP_BAR + 1);
             art::note_box(frame, x, y, w, h);
-            for (k, (line, colour)) in lines.iter().enumerate() {
-                text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, *colour);
+            let mut ty = y + NOTE_PAD;
+            for line in &lines {
+                line.draw(frame, x + NOTE_PAD, ty, w - 2 * NOTE_PAD);
+                ty += line.height();
             }
         } else if matches!(self.tool, Tool::Build(_)) {
             let hint = if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat)) {
