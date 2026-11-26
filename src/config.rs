@@ -1317,6 +1317,11 @@ pub const RAID_FILE: f32 = 8.0;
 pub const RAID_RANK: f32 = 7.0;
 pub const RAID_GAP: f32 = 24.0;
 pub const RAID_LANE_PUSH: f32 = 0.25;
+/// One of the dead that moved less than this last tick on the march stood
+/// still: DEAD_STUCK_BEHIND ranks or more behind its rank, it is stuck, and
+/// left out of its raid's front (`keep_musters`).
+pub const DEAD_STILL: f32 = 0.02;
+pub const DEAD_STUCK_BEHIND: f32 = 4.0;
 pub const RAID_MUSTER: f32 = 256.0;
 pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;

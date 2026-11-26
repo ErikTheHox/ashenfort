@@ -296,7 +296,7 @@ Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=
 
 ## Tests
 
-`cargo test` runs 336 integration tests (`tests/sim.rs`), 7 on the sound in the window (`src/audio.rs`: the battle's music ends with the battle; every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 337 integration tests (`tests/sim.rs`), 7 on the sound in the window (`src/audio.rs`: the battle's music ends with the battle; every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -703,6 +703,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 394. The notice that the dead have come is up after 6 s and gone after 11; the trader's, with no timer, stays (`the_dead_notice_closes_after_ten_seconds`).
 395. One of the dead coming in from the north, the town hall and two houses to the south, a bowmen's garrison off to the east: it goes to the garrison (`the_dead_make_for_a_garrison_first`; before, to the houses).
 396. With a garrison's card open, a right click on the map puts its rally point there; with a house in hand the same click only puts the house away (`a_right_click_sets_the_open_garrisons_rally_point`).
+397. A raid of twenty arrayed, its last two on an island in a pond where the dead's way leads nowhere, comes on without them: fifteen or more within 400 px of the town hall in a day (`a_raid_does_not_wait_for_its_stuck`; none on the code before).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
