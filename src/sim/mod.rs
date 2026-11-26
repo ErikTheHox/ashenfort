@@ -259,6 +259,8 @@ fn first_seeds() -> [bool; CROPS] {
 const FAR: usize = usize::MAX;
 /// And the dead's way to it.
 const DEAD_FAR: usize = usize::MAX - 1;
+/// And the way to it of those who wade a stream.
+const WADE_FAR: usize = usize::MAX - 2;
 
 /// A round of flow fields being rebuilt on other threads.
 struct Refresh {
@@ -287,6 +289,11 @@ pub struct Game {
     pub far: Option<Field>,
     /// The way the dead go to the hall: over walls and through moats, slowly (`Nav::dead_costs`).
     pub dead_far: Option<Field>,
+    /// The hall's map-wide field to those who wade a stream (`Nav::wade`):
+    /// where it does not reach, a wall shuts the way in - not a stream the
+    /// living do not wade (`Game::step_skeleton`, shut out).
+    #[serde(default)]
+    pub wade_far: Option<Field>,
     /// For each kind of building: the tick of the villagers' last search for
     /// somewhere to found one, and how many in a row have found nowhere
     /// (`Game::seek`: such a kind is left alone a while).
@@ -766,6 +773,7 @@ impl Game {
             sought: vec![(0, 0); building::KINDS],
             far: None,
             dead_far: None,
+            wade_far: None,
             npcs: Vec::new(),
             soldiers: Vec::new(),
             enlisted: 0,
@@ -3271,16 +3279,19 @@ impl Game {
         let Some(hall) = self.hall else { return };
         let (goal, _, serial) = self.hub_goal(hall as usize);
         let (snapshot, n) = (self.nav.cost.clone(), self.nav.n);
-        let dead = self.nav.dead_costs();
+        let (dead, wade) = (self.nav.dead_costs(), self.nav.wade.clone());
         let (tx, rx) = channel();
-        let tx2 = tx.clone();
+        let (tx2, tx3) = (tx.clone(), tx.clone());
         background().spawn(move || {
             let _ = tx.send((FAR, serial, build_field(&snapshot, n, goal, None)));
         });
         background().spawn(move || {
             let _ = tx2.send((DEAD_FAR, serial, build_field(&dead, n, goal, None)));
         });
-        self.far_refresh = Some(Refresh { install_at: self.clock.tick + FAR_INSTALL_DELAY, rx, jobs: 2, got: 0 });
+        background().spawn(move || {
+            let _ = tx3.send((WADE_FAR, serial, build_field(&wade, n, goal, None)));
+        });
+        self.far_refresh = Some(Refresh { install_at: self.clock.tick + FAR_INSTALL_DELAY, rx, jobs: 3, got: 0 });
     }
 
     /// Installs finished fields. Always at the same tick, in the same order,
@@ -3304,6 +3315,8 @@ impl Game {
                 self.far = Some(field);
             } else if i == DEAD_FAR {
                 self.dead_far = Some(field);
+            } else if i == WADE_FAR {
+                self.wade_far = Some(field);
             } else if self.buildings[i].as_ref().is_some_and(|b| b.serial == serial) {
                 self.fields[i] = Some(field);
             }
