@@ -3679,6 +3679,8 @@ Why is wool production so bad?, can we add lether cloths, just some basic
 
 Answers: wool - "the game last like 3 years, make it production per sheep per 7 days instead, 1 wool per sheep per 7 days, sheep start with random number, just to spread it out"; leather - "Leatherworker makes clothes (Recommended)".
 
+Answers (soldiers sticking together, the war map): slow-down - "10% (Recommended)"; behind - "Over 16 px from their place (Recommended)"; war map - "Icon, click toggles (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray

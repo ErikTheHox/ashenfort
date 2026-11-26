@@ -3493,25 +3493,25 @@ impl Game {
     /// when there is feed for them in the stores. It all waits at the farm to
     /// be carried in.
     /// Each day, at every sheep farm with its pen cleared and a shepherd:
-    /// in spring a lamb for every three head, up to FLOCK_SIZE; from the first
-    /// day of summer the flock shorn, as fast as the shed has room for the
-    /// wool (this year's wool is `made[0]`), left there for the haulers; on
-    /// the first day of autumn the flock thinned to FLOCK_KEEP,
+    /// in spring a lamb for every three head, up to FLOCK_SIZE; every sheep
+    /// whose day of its WOOL_DAYS round it is shorn of WOOL_PER_HEAD - each
+    /// sheep's day its own (by the farm and its place in the flock), so the
+    /// wool comes a little every day - as the shed has room, left there for
+    /// the haulers; on the first day of autumn the flock thinned to FLOCK_KEEP,
     /// the meat and hides of those culled left in its yard.
     fn tend_flocks(&mut self, day: u32) {
         const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
         let (season, first) = (self.clock.season(), day % SEASON_DAYS == 0);
         let (mut wool, mut meat, mut hides) = (0, 0, 0);
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm && b.yard_clear && b.workers > 0) {
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            let Some(b) = b.as_mut().filter(|b| b.built && b.kind() == Kind::SheepFarm && b.yard_clear && b.workers > 0) else { continue };
+            let due = (0..b.flock as u32).filter(|&k| (day + crate::rng::hash2(i as u32, k, 31)) % WOOL_DAYS == 0).count() as u32;
+            let shorn = (due * WOOL_PER_HEAD as u32).min((FULL - b.stored) as u32) as u8;
+            b.stored += shorn;
+            b.count_made(Cargo::Wool, shorn as u32);
+            wool += shorn as u32;
             match season {
                 crate::time::SPRING if b.flock >= 2 => b.flock = (b.flock + (b.flock / 3).max(1)).min(FLOCK_SIZE),
-                crate::time::SUMMER => {
-                    let left = (b.flock as u32 * WOOL_PER_HEAD as u32).saturating_sub(b.made[0]);
-                    let shorn = left.min((FULL - b.stored) as u32) as u8;
-                    b.stored += shorn;
-                    b.count_made(Cargo::Wool, shorn as u32);
-                    wool += shorn as u32;
-                }
                 crate::time::AUTUMN if first && b.flock > FLOCK_KEEP => {
                     let culled = b.flock - FLOCK_KEEP;
                     b.flock = FLOCK_KEEP;

@@ -766,18 +766,25 @@ pub const MIN_TOOLS: (u32, f32) = (10, 0.05);
 /// while a garrison wants it). A coat lasts COAT_DAYS, and keeps COAT_WARMTH
 /// of each cold night's cold off.
 pub const COAT_TICKS: u32 = 600;
+/// With coats enough (or no wool to line them), a leatherworker makes plain
+/// leather clothes - 2 leather a set, in LEATHER_CLOTHES_TICKS - while the
+/// stores hold fewer clothes than wanted (the owner, 2026-11-25).
+pub const LEATHER_CLOTHES_TICKS: u32 = 480;
 pub const COATS_KEEP: u32 = 5;
 pub const COAT_DAYS: i32 = 3 * YEAR_DAYS as i32;
 pub const COAT_WARMTH: u8 = 1;
 /// A sheep farm starts with FLOCK_START ewes. Each spring day, while it has
-/// a shepherd, a lamb for every three head, up to FLOCK_SIZE; from the first
-/// day of summer the flock is shorn, WOOL_PER_HEAD a head, as fast as the
-/// shed has room for the wool; on the first day of
+/// a shepherd, a lamb for every three head, up to FLOCK_SIZE; every sheep is
+/// shorn of WOOL_PER_HEAD every WOOL_DAYS, all year, each on its own day of
+/// the round (since 2026-11-25, the owner: "the game lasts like 3 years";
+/// before, once a year from the first day of summer), as the shed has room
+/// for the wool; on the first day of
 /// autumn it is thinned to FLOCK_KEEP, each culled giving MEAT_PER_SHEEP meat
 /// and a hide.
 pub const FLOCK_START: u8 = 4;
 pub const FLOCK_SIZE: u8 = 16;
 pub const WOOL_PER_HEAD: u8 = 1;
+pub const WOOL_DAYS: u32 = 7;
 pub const FLOCK_KEEP: u8 = 12;
 pub const MEAT_PER_SHEEP: u8 = 3;
 /// A shepherd's round of the pen takes SHEEP_ROUND ticks.

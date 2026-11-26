@@ -1886,10 +1886,35 @@ fn buildings_are_locked_until_what_they_need_stands() {
     }
 }
 
+/// With no garrison wanting armour and no wool for coats, a leatherworker
+/// makes plain leather clothes - 2 leather a set - while clothes are short
+/// (the owner, 2026-11-25).
+#[test]
+fn a_leatherworker_makes_leather_clothes() {
+    let mut game = bare_game(47);
+    game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [110.0, 140.0, 260.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let shop = game.place_built(pose(Kind::Leatherworker, 330.0, 300.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Leather, 40);
+    for c in [Cargo::Wool, Cargo::Clothes, Cargo::Coats] {
+        game.set_stock(c, 0);
+    }
+    run(&mut game, 2 * DAY_TICKS);
+    let b = game.buildings[shop as usize].as_ref().unwrap();
+    assert!(b.made[0] > 0 && game.count(Cargo::Clothes) > 0, "clothes of leather made: {} made, {} clothes", b.made[0], game.count(Cargo::Clothes));
+    assert_eq!(game.count(Cargo::Coats), 0, "no coats without wool");
+}
+
 /// A sheep farm: its shepherds' flock grows with lambs in spring to
-/// FLOCK_SIZE, is shorn on the first day of summer - the wool brought in to
-/// the stores - and thinned on the first day of autumn to FLOCK_KEEP for
-/// meat and hides. In winter, with no hemp, the farmers spin wool into yarn.
+/// FLOCK_SIZE; every sheep is shorn once every WOOL_DAYS, each on a day of
+/// its own (since 2026-11-25; once a year in summer before) - a flock's
+/// worth in any WOOL_DAYS, a little every day, brought in to the stores -
+/// and it is thinned on the first day of autumn to FLOCK_KEEP for meat and
+/// hides. In winter, with no hemp, the farmers spin wool into yarn.
 #[test]
 fn a_sheep_farm_keeps_a_flock_for_wool() {
     let mut game = bare_game(41);
@@ -1912,10 +1937,17 @@ fn a_sheep_farm_keeps_a_flock_for_wool() {
     // Spring: lambs.
     until(&mut game, SEASON_DAYS - 1);
     assert_eq!(flock(&game), FLOCK_SIZE, "lambs in spring, up to the most the pen keeps");
-    // The first day of summer: shorn, and the wool carried in.
-    until(&mut game, SEASON_DAYS + 3);
-    let shorn = game.buildings[fold as usize].as_ref().map_or(0, |b| b.made[0]);
-    assert_eq!(shorn, (FLOCK_SIZE * WOOL_PER_HEAD) as u32, "a unit a head at shearing");
+    // Over the next WOOL_DAYS the whole flock shorn once, a few a day.
+    let made = |game: &Game| game.buildings[fold as usize].as_ref().map_or(0, |b| b.made[0]);
+    let (mut most, before) = (0, made(&game));
+    for day in SEASON_DAYS..SEASON_DAYS + WOOL_DAYS {
+        let was = made(&game);
+        until(&mut game, day);
+        most = most.max(made(&game) - was);
+    }
+    assert_eq!(made(&game) - before, (FLOCK_SIZE * WOOL_PER_HEAD) as u32, "a unit a head in a round of WOOL_DAYS");
+    assert!(most < FLOCK_SIZE as u32, "spread over the days, not all at once ({most} in one day)");
+    until(&mut game, SEASON_DAYS + WOOL_DAYS + 1);
     assert!(game.wool > 0, "the wool brought in to the stores");
     // The first day of autumn: thinned for meat and hides.
     until(&mut game, 2 * SEASON_DAYS + 1);
