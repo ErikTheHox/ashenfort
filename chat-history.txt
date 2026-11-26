@@ -3794,6 +3794,8 @@ yes merge it, then try to run  and see why a town with wall,towers collapses
 
 Answer: the fixes - "Gatehouses of stone (Recommended)", "Breaches repaired at once (Recommended)", and "Also place random towers on dense areas, several towers in the town to allow the killing of birds".
 
+If nc are attacked, hitting the tower any time is needed, if flyers are close fill the towers with close by npc, even if they are in building, when winter year on hit, auto building arrow towers are allowed by the citisen for protecting dense area
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.

@@ -643,6 +643,11 @@ pub struct Game {
     /// longer hurry, out of sight (`dead::far_off`).
     #[serde(skip)]
     pub(crate) town_near: Vec<bool>,
+    /// The town under attack: one of the dead within ALARM_REACH of a
+    /// building or a soldier (`war`'s battle), looked at every 50 ticks.
+    /// Every guard mans the towers while it is.
+    #[serde(skip)]
+    pub alarm: bool,
     /// In the game: never let a tick wait for the background fields - install
     /// them as they finish. Off in tests and headless runs, which wait, so
     /// they come out the same every time.
@@ -931,6 +936,7 @@ impl Game {
             town_reach: (None, Vec::new()),
             muster_reach: Vec::new(),
             town_near: Vec::new(),
+            alarm: false,
             gang_spots: Default::default(),
             never_wait: false,
             kinds: vec![Vec::new(); KINDS],
@@ -1065,6 +1071,9 @@ impl Game {
         }
         if tick % ENLIST_TICKS == 9 {
             self.recruit();
+        }
+        if tick % 50 == 23 {
+            self.alarm = self.war(ALARM_REACH) == dead::War::Battle;
         }
         if self.stand_in && tick % 100 == 61 {
             self.stand_in_defence();

@@ -682,6 +682,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 373. The war map's button under the gear, clicked where it is drawn, turns the war map off, and again on (`src/ui.rs`, unit test `the_war_map_button_turns_it_off_and_on`).
 374. Bricks come early: in spring with no iron mine nobody marks a clay pit; an iron mine placed, the villagers mark a clay pit at water 600 px off (beyond the old 320) and a brick kiln with no stone in store; from the first day of summer a second kiln (`bricks_are_started_by_an_iron_mine_and_by_summer`).
 375. A skeleton at a stone wall's gatehouse batters it and never sets it alight; knocked down, it is mended with the skeleton 40 px out on the road (`a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended`; before, nobody went near it).
+376. Attacked at night, the guards off shift leave their beds and man the towers (`attacked_every_guard_mans_the_towers`).
+377. A crow near a tower: villagers near by, no guards, go up it, and come down once it is gone (`villagers_near_a_tower_go_up_it_against_flyers`).
+378. With 25 houses the villagers found a tower among them in the first winter, not at mid-year (`from_the_first_winter_villagers_found_a_tower_among_the_houses`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

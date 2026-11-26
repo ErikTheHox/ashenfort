@@ -164,6 +164,12 @@ impl Game {
         if self.sites.len() >= MAX_OPEN_SITES + pop / SITES_PEOPLE {
             return;
         }
+        // From the first winter, an arrow tower where the houses stand
+        // thickest: one for every TOWER_HOUSES houses, none within
+        // TOWER_APART of another (the owner, 2026-11-26).
+        if self.years_in(day) >= 0.75 && afford(Kind::Tower) && of(Kind::Tower) < of(Kind::House) / TOWER_HOUSES && self.seek(Kind::Tower, |g| g.found_tower()) {
+            return;
+        }
         // The dead are buried: a graveyard when they lie waiting and none has
         // room for them, well out of the town.
         let room_to_bury = self.buildings.iter().flatten().any(|b| b.kind() == Kind::Graveyard && (!b.built || self.free_plot(b).is_some()));
@@ -794,6 +800,21 @@ impl Game {
 
     /// `found_at`, with `pull` added to how busy a place is (a spot it puts
     /// at minus infinity is not taken).
+    /// An arrow tower among the houses where they stand thickest (the most
+    /// others within 80 px), beside them, none within TOWER_APART of a tower.
+    fn found_tower(&mut self) -> bool {
+        let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
+        let towers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Tower).map(|b| (b.pose.x, b.pose.y)).collect();
+        let clear = |x: f32, y: f32| towers.iter().all(|t| (t.0 - x).hypot(t.1 - y) >= TOWER_APART);
+        let mut thick: Vec<(usize, (f32, f32))> = homes.iter().filter(|h| clear(h.0, h.1)).map(|&(x, y)| (homes.iter().filter(|h| (h.0 - x).hypot(h.1 - y) < 80.0).count(), (x, y))).collect();
+        thick.sort_by(|a, b| b.0.cmp(&a.0));
+        let anchors: Vec<(f32, f32)> = thick.iter().take(4).map(|t| t.1).collect();
+        if anchors.is_empty() {
+            return false;
+        }
+        self.found_scored(Kind::Tower, &anchors, (20.0, 48.0), &|x, y| if clear(x, y) { 0.0 } else { f32::NEG_INFINITY })
+    }
+
     fn found_scored(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32), pull: &dyn Fn(f32, f32) -> f32) -> bool {
         let best = self.best_scored(kind, anchors, reach, pull);
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())

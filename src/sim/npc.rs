@@ -420,6 +420,9 @@ pub struct Npc {
     pub arrows: u8,
     #[serde(default)]
     pub iron_arrows: u8,
+    /// Called up the tower this is, flyers being near (`Game::call_up`).
+    #[serde(default)]
+    pub up: Option<u16>,
     /// Loads set aside when something else was taken up (`take_up`,
     /// `take_load`): each a good, how much, and whether it is still to be
     /// counted as come in. Put into the stores when the villager's turn
@@ -486,6 +489,7 @@ impl Npc {
             bow: false,
             arrows: 0,
             iron_arrows: 0,
+            up: None,
             reason: Default::default(),
             errand: Default::default(),
         }
@@ -1190,7 +1194,8 @@ impl Game {
         }
         // Dozing: nothing to do yet, so nothing is worked out.
         if let Some((until, state)) = n.doze {
-            if now.tick < until && n.state == state {
+            // (A guard is woken when the town is attacked.)
+            if now.tick < until && n.state == state && !(self.alarm && self.hall == Some(n.job) && n.adult(now.day)) {
                 return n.hunger < STARVE_DAYS;
             }
             n.doze = None;
@@ -1218,7 +1223,8 @@ impl Game {
         let crossed = move |every: u64| if k == 1 { at.is_multiple_of(every) } else { at / every != at.saturating_sub(k) / every };
         let my_turn = if k == 1 { (now.tick + n.id as u64).is_multiple_of(20) } else { crossed(20) };
         // The guards on the night shift are up when everyone else is abed.
-        let watch = self.hall == Some(n.job) && night_shift(n, night_of(&self.clock));
+        // (And all of them while the town is attacked: `Game::alarm`.)
+        let watch = self.hall == Some(n.job) && (night_shift(n, night_of(&self.clock)) || self.alarm);
         // Nobody walks the roads by night: far from the village, they camp.
         // (By the sun, not their own hours, so a group stops as one.)
         let dark = now.t >= now.sleep || now.t < now.wake;
@@ -1269,9 +1275,9 @@ impl Game {
                 }
             }
             State::Tent => {
-                if phase != Phase::Night && my_turn {
+                if (phase != Phase::Night || watch) && my_turn {
                     self.decide(n, phase, now.day);
-                } else if phase == Phase::Night {
+                } else if phase == Phase::Night && !watch {
                     n.doze = Some((now.tick + ticks_to(now.t, now.wake + o), State::Tent));
                 }
             }
@@ -1869,6 +1875,17 @@ impl Game {
         if n.guest {
             return self.decide_guest(n, phase, day, hall);
         }
+        // Called up a tower: there, or on the way (`Game::call_up`).
+        if let Some(t) = n.up {
+            if n.at == t && n.state == State::Loiter {
+                return;
+            }
+            if self.route_hub(n, t) {
+                n.state = State::ToLoiter;
+                return;
+            }
+            n.up = None;
+        }
         // A household leaving: by day, with nothing in hand and the dead
         // gone from the map, each of them gives up work and home and takes
         // the road out as a traveller does (by the market and the hall).
@@ -2046,7 +2063,9 @@ impl Game {
         // Guards keep their shift - those on by night sleep by day; a market
         // stall is minded by day, by a child if may be.
         let guard = adult && n.job == hall;
-        let night_duty = guard && night_shift(n, if phase == Phase::Night { night_of(&self.clock) } else { day });
+        // (While the town is attacked every guard is on, the towers manned
+        // at any hour: the owner, 2026-11-26.)
+        let night_duty = guard && (night_shift(n, if phase == Phase::Night { night_of(&self.clock) } else { day }) || self.alarm);
         let keeper = trade == Some(Kind::Market);
         if phase == Phase::Day {
             n.stroll = NONE;
@@ -2139,7 +2158,7 @@ impl Game {
             self.take_own_cart(n);
         }
         // Building and carrying are daytime work for whoever has no job to do.
-        let resting = night_duty && n.home != NONE;
+        let resting = night_duty && n.home != NONE && !self.alarm;
         let free = phase == Phase::Day && adult && n.carry == 0 && !working && !guard;
         // The dead lying out come before any load: a hauler with a cart
         // carts them to the graveyard first.
@@ -2316,7 +2335,7 @@ impl Game {
                 } else if working {
                     n.reason = super::explain::Reason::ToWork;
                     Want::Hub(n.job, State::ToWork)
-                } else if guard && !night_duty {
+                } else if guard && (!night_duty || self.alarm) {
                     n.reason = super::explain::Reason::Rounds;
                     Want::Loiter(self.rounds(n, hall, false))
                 } else if resting {
