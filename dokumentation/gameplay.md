@@ -97,7 +97,9 @@ ragged - room for a small town - and no seedling takes root there either. With n
 first sites to fell for their wood, the town starts with 900 wood (300 before; 300 on a blank
 test map, which has no steppe), and villagers
 felling for the stores leave off whenever a site with its materials has nobody building it
-(builders first: on the steppe the trees are far, and such sites waited days). Each kind of
+(builders first: on the steppe the trees are far, and such sites waited days) - and a site
+nobody is building counts as four times as near to a free hand, so each has a builder before a
+near one has its third. Each kind of
 ground behaves differently.
 
 | Ground | Farming | Walking | Notes |
@@ -385,7 +387,7 @@ leatherworker). Pulling down the last of what a building needs locks it again.
 | Building | Needs one of |
 |---|---|
 | Stone, coal and iron mines, charcoal burner, clay pit | forester (the industry starts with one, 2026-11-21) |
-| Horse farm | forester, and a hay cutter |
+| Horse farm | forester, and a hay cutter built (since 2026-11-26; before, its site was enough) |
 | Mill | farm |
 | Bakery | mill |
 | Brewery | farm |

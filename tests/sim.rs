@@ -2140,10 +2140,13 @@ fn buildings_are_locked_until_what_they_need_stands() {
     let stable = pose(Kind::Stable, 120.0, 380.0, 0.0, -1.0);
     assert_eq!(game.place(stable), Err("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
     assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
-    // A marked hay cutter's site unlocks it.
-    game.place(pose(Kind::HayCutter, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    // A hay cutter only marked out does not unlock it; built, it does (the
+    // owner, 2026-11-26: before, its site did).
+    let cutter = game.place(pose(Kind::HayCutter, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"), "its site is not enough");
+    game.finish(cutter);
     assert_eq!(game.locked(Kind::Stable), None);
-    assert!(game.place(stable).is_ok(), "unlocked by the hay cutter's site");
+    assert!(game.place(stable).is_ok(), "unlocked by the hay cutter built");
     // Two needs: the first missing one is named.
     assert_eq!(game.locked(Kind::Smelter), Some("BUILD AN IRON MINE BEFORE A SMELTER"));
     // The stores of arms wait for their makers; the pig farm for a farm.
@@ -12933,6 +12936,13 @@ fn a_bow_companys_reach_is_told() {
     let (at, far) = reach.shoots.expect("bowmen out: they shoot");
     assert_eq!(far, BOW_RANGE, "from the ground, BOW_RANGE");
     assert!((at.0 - 900.0).hypot(at.1 - 1024.0) < 30.0, "from where the bowmen stand: {at:?}");
+    // (Round its formation, formed up out of doors - a straggler far off
+    // does not drag it away: the owner, 2026-11-26.)
+    assert_eq!(at, game.companies[0].anchor, "round its formation");
+    if let Some(s) = game.soldiers.iter_mut().find(|s| s.company == c) {
+        (s.x, s.y) = (1300.0, 1024.0);
+    }
+    assert_eq!(game.company_reach(c).unwrap().shoots.unwrap().0, game.companies[0].anchor, "a straggler does not move it");
     assert_eq!(reach.engages, Some((game.companies[0].post, GUARD_REACH)), "on guard: GUARD_REACH round its post");
     assert!(!reach.anywhere);
     // On hold: it goes out over nothing; it still shoots.
