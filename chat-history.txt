@@ -4406,3 +4406,4 @@ Set default town plan to "growth"
 2026-11-26 13:54 UTC  PR #536: A new game starts on the Growth plan; a planned industry stops once its good fills the stores
 2026-11-26 14:03 UTC  PR #537: No crows before the summer of the second year
 2026-11-26 14:11 UTC  PR #538: Faster houses; right click sets a garrison's rally point; no hauler ring
+2026-11-26 13:47 UTC  PR #531: one villager always mines stone while under 20

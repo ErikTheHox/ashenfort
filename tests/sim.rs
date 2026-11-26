@@ -1209,6 +1209,71 @@ fn twenty_stone_are_kept_before_anything_else() {
     assert!(fellers > 0 && miners == 0, "thirty in store: wood first ({miners} mining, {fellers} felling)");
 }
 
+/// With every hand at work and under STONE_KEEP in store, one villager is
+/// still sent to mine loose stone, leaving their work (the owner,
+/// 2026-11-26: "someone should always cut stone until the 20 mark, at least
+/// 1") - and kept at it till the stores hold twenty; then nobody is sent.
+#[test]
+fn one_is_always_sent_for_stone_under_twenty() {
+    let mut game = bare_game(16);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    // Two foresters' huts in a wood, wood kept short: always work for all.
+    for y in [140.0, 380.0] {
+        game.place_built(pose(Kind::Woodcutter, 250.0, y, 0.0, 1.0)).unwrap();
+        for k in 0..60 {
+            game.world.plant(200.0 + (k % 10) as f32 * 10.0, y - 40.0 + (k / 10) as f32 * 9.0, 4.0);
+        }
+    }
+    // (The hall's founding settlers gone: six, and work for all of them.)
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Stone, 0);
+    game.apply(Command::Roads(0)).unwrap();
+    for k in 0..12 {
+        assert!(game.world.lay_stone(300.5 + 15.0 * (k % 4) as f32, 236.5 + 15.0 * (k / 4) as f32, 3));
+    }
+    // Everyone at work first (any idle meanwhile mine stone of their own
+    // accord); then the stores emptied of stone.
+    let day = game.clock.day();
+    let employed = |g: &Game| g.npcs.iter().filter(|n| n.adult(day) && !n.guest).all(|n| n.job != NONE);
+    // (Nobody new comes: the six alone.)
+    let tick = |g: &mut Game| {
+        (g.settlers_due, g.wood) = (0.0, 0);
+        g.tick();
+    };
+    for _ in 0..DAY_TICKS {
+        if employed(&game) {
+            break;
+        }
+        tick(&mut game);
+    }
+    assert!(employed(&game), "every hand at work: {:?}", game.npcs.iter().map(|n| n.job).collect::<Vec<_>>());
+    game.set_stock(Cargo::Stone, 0);
+    let mining = |g: &Game| g.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones)).count();
+    let mut most = 0;
+    for _ in 0..2 * DAY_TICKS {
+        tick(&mut game);
+        most = most.max(mining(&game));
+        if game.stone >= STONE_KEEP {
+            break;
+        }
+    }
+    assert!(most >= 1, "one sent for stone");
+    assert!(game.stone >= STONE_KEEP, "kept at it till the stores hold twenty: {}", game.stone);
+    assert!(game.stone_cutter.is_none() || run_and_clear(&mut game), "nobody sent once there are twenty");
+}
+
+/// A few ticks on, nobody is the stone cutter.
+fn run_and_clear(game: &mut Game) -> bool {
+    run(game, 40);
+    game.stone_cutter.is_none()
+}
+
 /// A site marked over loose stones (since 2026-11-26): they lie on it till
 /// its builders mine them, and nothing goes up before; their stone goes to
 /// the building as far as it wants it - a town house's twenty, three stones
