@@ -196,6 +196,10 @@ const CHILD: [&str; 4] = [".#.", "###", ".#.", "#.#"];
 const HAMMER: [&str; 7] = ["..####", ".#####", "..###.", ".##...", "##....", "#.....", "......"];
 /// A person, for the workers' pips: filled at work, dim for a free place.
 const PERSON: [&str; 5] = [".#.", "###", ".#.", ".#.", "#.#"];
+/// A `Button` row's height, and the up arrow at its left (the owner,
+/// 2026-11-26: the upgrade button thicker, with an up icon).
+const BUTTON_H: i32 = LINE + 7;
+const UP_ICON: [&str; 7] = ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."];
 /// The most pips drawn; more, and the figure says it alone.
 const PIPS_MOST: u8 = 10;
 /// A sign's plate, and a day's bar on a `Days` row.
@@ -284,7 +288,8 @@ impl Row {
         match self {
             Row::Rule => 5,
             Row::Recipe { from, .. } => RECIPE_H.max(from.len() as i32 * STOCK_H + 6),
-            Row::Bar(..) | Row::Workers { .. } | Row::Button(..) => LINE + 3,
+            Row::Bar(..) | Row::Workers { .. } => LINE + 3,
+            Row::Button(..) => BUTTON_H + 2,
             Row::Order { .. } | Row::Cap { .. } => ORDER_H,
             Row::Signs(_) => SIGN_W + 3,
             Row::Days { .. } => DAYS_H,
@@ -308,7 +313,7 @@ impl Row {
             }
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Workers { most, .. } => pips_w(*most).max(text_width("WORKERS")) + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
-            Row::Button(t, _) => text_width(t) + 4 * CHAR_W,
+            Row::Button(t, _) => text_width(t) + 4 * CHAR_W + UP_ICON[0].len() as i32 + 4,
             Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
             Row::Marks(v) => marks_w(v),
@@ -509,7 +514,7 @@ impl Card {
     /// Is (mx, my) on its button, and may it be pressed, for a card drawn at (x, y)?
     pub fn button_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
         let Some((ry, Row::Button(_, on))) = self.row_top(y, |r| matches!(r, Row::Button(..))) else { return false };
-        *on && (ry..ry + LINE + 1).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
+        *on && (ry..ry + BUTTON_H).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
     }
 
     /// The workers' - (-1) or + (1) at (mx, my), for a card drawn at (x, y).
@@ -1275,8 +1280,13 @@ impl Session {
                     text(frame, px + inner - 3 - text_width(&f), py + 2, &f, BRIGHT);
                 }
                 Row::Button(label, on) => {
-                    art::button_box(frame, px, py, inner, LINE + 1, if *on { art::Tone::Lit } else { art::Tone::Disabled });
-                    text(frame, px + (inner - text_width(label)) / 2, py + 2, label, if *on { BRIGHT } else { DIM });
+                    art::button_box(frame, px, py, inner, BUTTON_H, if *on { art::Tone::Lit } else { art::Tone::Disabled });
+                    let (iw, ih) = (UP_ICON[0].len() as i32, UP_ICON.len() as i32);
+                    let w = iw + 4 + text_width(label);
+                    let left = px + (inner - w) / 2;
+                    let ink = if *on { BRIGHT } else { DIM };
+                    art::glyph(frame, &UP_ICON, left, py + (BUTTON_H - ih) / 2, ink);
+                    text(frame, left + iw + 4, py + (BUTTON_H - CHAR_H) / 2, label, ink);
                 }
                 Row::Signs(signs) => {
                     // As the status overlay's: a plate, red-rimmed for fire.
