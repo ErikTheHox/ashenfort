@@ -280,7 +280,9 @@ other castle-building games; the rules are our own.
   companies out), a skull (the dead on the map); a horn with the days and the side short ("14D -
   E"), a skull (raids so far), a green cross (the dead slain); each arm's weapon with its count;
   a shield (fallen), people (killed), a flame (burnt), a broken roof (smashed).
-- **War map:** `T` (`M` until 2026-11-23), or `MAP` on the war panel, turns it on and off.
+- **War map:** on from the start of a game, new or loaded (since 2026-11-26, the owner's; off
+  before). `T` (`M` until 2026-11-23), `MAP` on the war panel, or its button under the settings'
+  gear at the top right - the crossed swords, darkened while it is off - turns it on and off.
   Over the picture as it is (until 2026-11-23 it was greyed toward a narrow middle band; the
   owner wanted only the colours over the map) our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
   dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For
