@@ -1071,6 +1071,15 @@ pub const TENT_PEOPLE: u8 = 2;
 pub const TENT_CITY_CLEAR: f32 = 40.0;
 pub const TENT_CITY_FROM: f32 = 120.0;
 pub const TENT_CITY_REACH: f32 = 700.0;
+/// A tent city goes on the open ground nearest the town hall counting the
+/// way walked, not only as the crow flies (the owner, 2026-11-26: a way
+/// round water or a wall more than a quarter longer counts); one more than
+/// TENT_CLEARING_WALK px from the hall so counted is not near enough, and
+/// the city goes into the forest - by the way walked too - its sleepers
+/// felling the trees on their tent's ground, TENT_CHOP_TICKS a tree, before
+/// they pitch it. The ground stays cleared for the tents after them.
+pub const TENT_CLEARING_WALK: f32 = 700.0;
+pub const TENT_CHOP_TICKS: u32 = 120;
 pub const CAMP_RING: usize = 6;
 pub const CAMP_RING_R: f32 = 14.0;
 pub const CAMP_FIRES_APART: f32 = 54.0;

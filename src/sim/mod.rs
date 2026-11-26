@@ -4136,11 +4136,14 @@ impl Game {
             let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.jobs());
             let found = if looking && grown && !afloat {
                 jobs[..below].iter().enumerate().find_map(|(r, list)| {
-                    if employed || n.temp || homeless {
+                    // (One who has taken up a bow keeps off the hall's watch,
+                    // as the watch keeps off the bows: `bowman`.)
+                    let watch = |j: u16| n.bow && Some(j) == self.hall;
+                    if employed || n.temp || homeless || n.bow {
                         // (Not back into staff at the center it temps at,
                         // nor a logistics staff place for the homeless.)
                         let staff_place = |j: u16| kind_at(&self.buildings, j) == Some(Kind::Logistics);
-                        let open: Vec<u16> = list.iter().copied().filter(|&j| (!employed || !helping(&self.buildings, j)) && j != n.job && !(homeless && staff_place(j))).collect();
+                        let open: Vec<u16> = list.iter().copied().filter(|&j| (!employed || !helping(&self.buildings, j)) && j != n.job && !(homeless && staff_place(j)) && !watch(j)).collect();
                         nearest(&open, &self.buildings, &self.fields, door, via).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
                     } else {
                         nearest(list, &self.buildings, &self.fields, door, via).map(|(k, j)| (r, k, j))

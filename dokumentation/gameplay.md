@@ -1698,8 +1698,17 @@ where the dead come (their next raid's side) - the other side of the map: three
   six tents round a fire, on the open ground nearest the town hall, every way round looked at (since
   2026-11-20; before, the first way round with room, which could be far out across a forest), beyond the town's last house that way (at least
   120 px from the town hall, nothing built, sown or fenced within 40 px, off any farm's land and
-  off busy paths). At bedtime each walks to their place; the first there pitches the tent (and lays
-  the fire, lit with what they find lying about - no wood from the stores). A tent is free and
+  off busy paths) - nearest **counting the way walked** (since
+  2026-11-26, the owner; as the crow flies before: a clearing behind water was taken over one a
+  short walk off): as the crow flies, plus whatever a way round adds beyond a quarter more. With no
+  open ground within 700 px of the hall so counted, the city goes **into the forest** instead, the
+  nearest forest so counted: the first of its sleepers to reach a tent's place fells the trees on
+  its ground (and the fire's) quickly, a tree every 6 seconds, down whole, then pitches it; a city
+  at the forest's edge gives out its open places first. (Since 2026-11-26 a villager who has taken
+  up a bow is never put on the hall's watch, as the watch never takes up bows.) The ground stays cleared: a later city there
+  - the same homeless or others - pitches on it with nothing to fell. At bedtime each walks to their
+  place; the first there pitches the tent (and lays the fire, lit with what they find lying about -
+  no wood from the stores). A tent is free and
   keeps out the cold like the hall. A tent nobody slept in last night is taken down at noon, and
   with a city's last tent its fire. Those in tents still count as homeless, so houses are still
   built for them; whoever gets a house gives up their place.
