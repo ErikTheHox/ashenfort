@@ -3702,6 +3702,45 @@ fn one_garrison_raises_swordsmen_and_bowmen() {
     assert_eq!((game.stock(Cargo::Shields), game.stock(Cargo::Bows)), (5, 5), "a shield to each swordsman, a bow to each bowman");
 }
 
+/// The militia (the owner, 2026-11-26): the weaponsmith is open with a
+/// forester alone and, with no iron, makes wooden spears and wooden
+/// shields; the militia hall, open from the start, raises a company with
+/// them - spears first, then shields - and they put down the dead.
+#[test]
+fn militia_are_raised_with_wooden_arms_and_fight() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Arm;
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    for kind in [Kind::Weaponsmith, Kind::MilitiaHall] {
+        assert!(game.locked(kind).is_none(), "{kind:?} open with a forester alone");
+    }
+    for x in [100.0, 130.0, 160.0, 350.0, 380.0, 410.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::StorageYard, 330.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Weaponsmith, 180.0, 300.0, 0.0, -1.0)).unwrap();
+    let hall = game.place_built(pose(Kind::MilitiaHall, 330.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 600);
+    game.set_stock(Cargo::Iron, 0);
+    game.apply(Command::Hire(hall, 4, Arm::Militia)).unwrap();
+    let militia = |g: &Game| g.soldiers.iter().filter(|s| s.arm == Arm::Militia).count();
+    let raised = (0..4 * DAY_TICKS).any(|_| {
+        game.tick();
+        militia(&game) >= 4 && game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.shield)
+    });
+    assert!(raised, "four militia raised, each with a wooden shield: {} of them, {} shields, spears {} shields {} in store", militia(&game), game.soldiers.iter().filter(|s| s.shield).count(), game.stock(Cargo::WoodSpears), game.stock(Cargo::WoodShields));
+    assert!(game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.toughness() == SOLDIER_WOUNDS + WOOD_SHIELD_WOUNDS + if s.armour == 1 { LEATHER_WOUNDS } else { 0 }), "a wooden shield takes a blow more");
+    // One of the dead walks up to them where they stand.
+    let c = game.companies.iter().find(|c| c.home == hall).unwrap().anchor;
+    game.skeletons.push(Skeleton::new(0, c.0 + 30.0, c.1, DeadKind::Skeleton));
+    run(&mut game, DAY_TICKS / 6);
+    assert!(game.skeletons.is_empty() && game.slain >= 1, "the militia put it down: {} left", game.skeletons.len());
+}
+
 /// The dead are drawn to a garrison before the town hall and the houses
 /// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
 /// the north, the hall to the south, a garrison off to the east, goes to
@@ -9865,10 +9904,9 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     // shields before a second was founded.)
     game.place_built(pose(Kind::Garrison, 360.0, 330.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
-    // A smelter and a brick kiln, as a played town has: the weaponsmith's
-    // lock (`Kind::requires`).
-    game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::TileKiln, 60.0, 420.0, 1.0, 0.0)).unwrap();
+    // A forester, as a played town has: the weaponsmith's lock
+    // (`Kind::requires`; a smelter and a brick kiln 2026-11-25 to 26).
+    game.place_built(pose(Kind::Woodcutter, 60.0, 120.0, 1.0, 0.0)).unwrap();
     // (More than PEOPLE_PER_WEAPONSMITH of them, or one weaponsmith is all
     // the villagers found; and iron and coal to spare, so that the swords
     // and mail count as short: `Game::plan_short`.)
@@ -12374,13 +12412,12 @@ fn newcomers_on_the_road_do_not_go_hungry() {
     assert_eq!(hungriest, 0, "nobody a day without food on the road");
 }
 
-/// Newcomers waiting to come do not set out while the stores are under the
-/// bar - `lean_days` of food a head - and come once it is met again (the
-/// owner, 2026-11-24: up to four days of those waiting still came after
-/// the bar was missed, 139 people into a town of 239 with two and a half
-/// days of food each, and a raid then starved it).
+/// Newcomers waiting to come set out whatever the stores hold (the owner,
+/// 2026-11-26: "why is no immigrants joining during the winter?" - from
+/// 2026-11-24 they waited while the stores held less than `lean_days` of
+/// food a head, and 205 waited out his first winter).
 #[test]
-fn those_waiting_to_come_wait_for_the_stores() {
+fn those_waiting_to_come_come_whatever_the_stores_hold() {
     let mut game = Game::with_world(World::blank(2048), 37);
     game.autonomy = false;
     game.trader_day = u32::MAX;
@@ -12393,7 +12430,7 @@ fn those_waiting_to_come_wait_for_the_stores() {
     game.set_stock(Cargo::Food, 200);
     run(&mut game, DAY_TICKS);
     assert_eq!(game.homeless(), 0, "everyone has a house");
-    // Forty waiting, and a day of food a head: under the bar.
+    // Forty waiting, and a day of food a head: they come all the same.
     let people = |game: &Game| game.npcs.iter().filter(|n| !n.guest && n.adult(game.clock.day())).count();
     let before = people(&game);
     for _ in 0..2 * DAY_TICKS {
@@ -12401,16 +12438,7 @@ fn those_waiting_to_come_wait_for_the_stores() {
         game.set_stock(Cargo::Food, game.npcs.len() as u32);
         game.tick();
     }
-    // (A traveller may stay, a child come of age: no group, which is four at the least.)
-    assert!(people(&game) < before + GROUP_MIN as usize, "no group set out with the stores under the bar: {} grown, {before} before", people(&game));
-    let before = people(&game);
-    // The stores filled: they come.
-    for _ in 0..2 * DAY_TICKS {
-        game.settlers_due = 40.0;
-        game.set_stock(Cargo::Food, 5_000);
-        game.tick();
-    }
-    assert!(people(&game) >= before + 4, "with the stores filled they come: {} grown, {before} before", people(&game));
+    assert!(people(&game) >= before + GROUP_MIN as usize, "with a day of food a head they come: {} grown, {before} before", people(&game));
 }
 
 /// THE COUNT (the owner, 2026-11-24, a corner stone of the game): what is
@@ -12824,33 +12852,3 @@ fn no_crows_before_the_second_summer() {
     }
 }
 
-/// Newcomers come while the food lasts the days the top bar shows - all
-/// that is held, the houses' pantries too - to the next harvest and more;
-/// not with too little (the owner, 2026-11-26: 42 days of food shown and
-/// no one came, the stores alone below the old bar).
-#[test]
-fn newcomers_come_while_the_food_shown_lasts_to_the_harvest() {
-    let fed = |pantry: u32| {
-        let mut game = bare_game(27);
-        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-        let mut houses = Vec::new();
-        for y in [120.0, 160.0, 360.0, 400.0] {
-            for x in [120.0, 160.0, 200.0, 300.0, 340.0, 380.0] {
-                houses.push(game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap());
-            }
-        }
-        game.add_settlers(20);
-        let need = game.npcs.len() as u32 * game.lean_days();
-        // The stores under the old bar (a head count of lean days); the
-        // pantries make up the rest.
-        game.set_stock(Cargo::Food, need * 2 / 3);
-        for &h in houses.iter().take(10) {
-            game.buildings[h as usize].as_mut().unwrap().goods[Cargo::Food as usize] = pantry;
-        }
-        (game.food_for_newcomers(), game.food_outlook().days, game.lean_days())
-    };
-    let (yes, days, lean) = fed(200);
-    assert!(yes, "with the pantries full the food lasts {days:?} days of the {lean} wanted: they come");
-    let (no, days, lean) = fed(0);
-    assert!(!no, "the stores alone last {days:?} days of the {lean}: nobody comes");
-}

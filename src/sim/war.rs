@@ -18,6 +18,9 @@ use super::*;
 pub enum Arm {
     Bow,
     Sword,
+    /// From a militia hall: villagers with a wooden spear, a weaker front
+    /// line (the owner, 2026-11-26).
+    Militia,
 }
 
 impl Arm {
@@ -36,6 +39,7 @@ impl Arm {
         match self {
             Arm::Bow => "BOWMEN",
             Arm::Sword => "SWORDSMEN",
+            Arm::Militia => "MILITIA",
         }
     }
 }
@@ -268,6 +272,9 @@ pub struct Soldier {
     /// the owner: to hold and fight the dead that climb up to them, or come
     /// within reach - `bow_sword`).
     pub sword: bool,
+    /// One of the militia with a wooden shield (`WOOD_SHIELD_WOUNDS`).
+    #[serde(default)]
+    pub shield: bool,
     /// Up on a wall (`sim::walkway`): where on it.
     pub up: Option<Up>,
     /// This tick, back to their place in the line from more than STRAGGLE
@@ -317,6 +324,7 @@ impl Soldier {
             recruit: true,
             kit_due: Vec::new(),
             sword: false,
+            shield: false,
             up: None,
             hurry: false,
             work: None,
@@ -331,6 +339,7 @@ impl Soldier {
     /// The blows it takes to fell this soldier: more in armour.
     pub fn toughness(&self) -> u8 {
         SOLDIER_WOUNDS
+            + if self.shield { WOOD_SHIELD_WOUNDS } else { 0 }
             + match self.armour {
                 1 => LEATHER_WOUNDS,
                 2 => IRON_WOUNDS,
@@ -367,6 +376,8 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
         // (And a quiver of arrows, of either kind: `Game::fill_quiver`.)
         Arm::Bow => &[(Cargo::Bows, 1)],
         Arm::Sword => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
+        // (A wooden shield and leather armour too, if there are any: `kit_from`.)
+        Arm::Militia => &[(Cargo::WoodSpears, 1)],
     }
 }
 
@@ -378,8 +389,13 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
 fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
     let mut takes = Vec::new();
     let armour = if s.arm.bow() { [(Cargo::LeatherArmour, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::LeatherArmour, 1)] };
-    if let Some((c, _)) = armour.into_iter().find(|&(c, worn)| has(c) > 0 && (s.armour == 0 || !s.arm.bow() && worn > s.armour)) {
+    // (The militia wear leather only.)
+    let wears = |c: Cargo| s.arm != Arm::Militia || c == Cargo::LeatherArmour;
+    if let Some((c, _)) = armour.into_iter().find(|&(c, worn)| wears(c) && has(c) > 0 && (s.armour == 0 || !s.arm.bow() && worn > s.armour)) {
         takes.push((c, 1));
+    }
+    if s.arm == Arm::Militia && !s.shield && has(Cargo::WoodShields) > 0 {
+        takes.push((Cargo::WoodShields, 1));
     }
     if s.arm == Arm::Bow && !s.sword && has(Cargo::Swords) > 0 {
         takes.push((Cargo::Swords, 1));
@@ -391,9 +407,22 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
     takes
 }
 
+/// What a garrison's soldiers fight with, by its kind: a tower's and a
+/// ballista's crew bowmen, a militia hall's militia. A garrison raises
+/// swordsmen and bowmen (one for both since 2026-11-26, the owner's), each
+/// company of the arm it is hired as (`Company::arm`); for it this is the
+/// first, swordsmen.
+pub fn arm_of(b: &Building) -> Arm {
+    match b.kind() {
+        Kind::Tower | Kind::Ballista => Arm::Bow,
+        Kind::MilitiaHall => Arm::Militia,
+        _ => Arm::Sword,
+    }
+}
+
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Garrison | Kind::Tower | Kind::Ballista)
+    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -481,11 +510,11 @@ impl Game {
         if !b.built {
             return Err("THE GARRISON IS NOT BUILT YET");
         }
-        // (A tower's or a ballista's crew are bowmen, whatever is asked; a
-        // garrison's company is of the arm it is hired as - one garrison
-        // for both since 2026-11-26, the owner's.)
+        // (A garrison's company is of the arm it is hired as - one garrison
+        // for both since 2026-11-26, the owner's; any other's of its own,
+        // whatever is asked.)
         let tower = crew_post(b.kind());
-        let arm = if tower { Arm::Bow } else { arm };
+        let arm = if b.kind() == Kind::Garrison { arm } else { arm_of(b) };
         // (A company up to GARRISON_SIZE, however many the garrison has out
         // already - the owner, 2026-11-24; a tower's or a ballista's crew
         // no more than it holds.)
@@ -930,6 +959,7 @@ impl Game {
             match c {
                 _ if got == 0 => {}
                 Cargo::Swords => s.sword = true,
+                Cargo::WoodShields => s.shield = true,
                 Cargo::Arrows => {
                     s.iron_arrows += (got * ARROW_SHEAF) as u8;
                     self.hand_in(store, Cargo::WoodArrows, got);
@@ -2382,7 +2412,7 @@ impl Game {
         // ENGAGE_RANGE of him, and fights on his own - back to his place
         // when none is that near (the owner, 2026-11-24: the line kept its
         // shape and wheeled about, striking).
-        let blade = s.arm == Arm::Sword;
+        let blade = matches!(s.arm, Arm::Sword | Arm::Militia);
         // (Not on the march where the player sent them: they keep their places.)
         let chase = if watch.is_none() && blade && s.up.is_none() && !self.companies[k].marching { self.nearest_dead(s.x, s.y, ENGAGE_RANGE, false) } else { None };
         if let Some(d) = chase {
@@ -2413,6 +2443,7 @@ impl Game {
         let sword = self.bow_sword(s);
         let reach = match s.arm {
             Arm::Sword => SWORD_REACH,
+            Arm::Militia => MILITIA_REACH,
             Arm::Bow if sword => SWORD_REACH,
             Arm::Bow if self.up_tower(s.x, s.y) => BOW_RANGE * TOWER_REACH,
             Arm::Bow if on_wall => BOW_RANGE * WALL_REACH,
@@ -2437,6 +2468,13 @@ impl Game {
             }
             Arm::Bow if sword => {
                 let hit = self.hit(SWORD_HIT, rallied);
+                let d = &mut self.skeletons[k];
+                d.hp = d.hp.saturating_sub(hit);
+                self.hear(Noise::Sword, tx, ty);
+                (s.cool, s.fought) = (SWORD_SWING, 0);
+            }
+            Arm::Militia => {
+                let hit = self.hit(MILITIA_HIT, rallied);
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
@@ -2758,7 +2796,8 @@ impl Game {
             Cargo::HorseCarts => self.carts_out[1],
             Cargo::LeatherArmour => soldiers(&|s| (s.armour == 1) as u32),
             Cargo::Mail => soldiers(&|s| (s.armour == 2) as u32),
-            Cargo::Bows | Cargo::Swords | Cargo::Shields => {
+            Cargo::WoodShields => soldiers(&|s| s.shield as u32),
+            Cargo::Bows | Cargo::Swords | Cargo::Shields | Cargo::WoodSpears => {
                 let issued = soldiers(&|s| {
                     let kit: u32 = kit(s.arm).iter().filter(|&&(k, _)| k == c).map(|&(_, n)| n).sum();
                     let bow_sword = (c == Cargo::Swords && s.arm == Arm::Bow && s.sword) as u32;

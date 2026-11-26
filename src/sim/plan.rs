@@ -361,7 +361,8 @@ impl Game {
                     Cargo::Arrows | Cargo::Bolts => (1, 1, 0),
                     Cargo::Shields | Cargo::Bows => (2, 0, 0),
                     Cargo::Mail | Cargo::Swords => (0, 2, 1),
-                    Cargo::WoodArrows => (1, 0, 0),
+                    Cargo::WoodArrows | Cargo::WoodSpears => (1, 0, 0),
+                    Cargo::WoodShields => (2, 0, 0),
                     _ => (0, 0, 0),
                 };
                 (wood, iron, coal) = (wood + short * w, iron + short * i, coal + short * k);

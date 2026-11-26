@@ -45,8 +45,8 @@ impl Game {
         let garrisons = self.buildings.iter().flatten().filter(|b| b.built && super::war::is_garrison(b.kind())).count().max(1);
         let size = ((pop / 3 / garrisons).min(GARRISON_SIZE as usize) / HIRE_STEP as usize * HIRE_STEP as usize) as u8;
         for g in 0..self.buildings.len() as u16 {
-            let Some(kind) = self.buildings[g as usize].as_ref().filter(|b| b.built && super::war::is_garrison(b.kind())).map(|b| b.kind()) else { continue };
-            let (arms, each): (&[Arm], u8) = if kind == Kind::Garrison { (&[Arm::Sword, Arm::Bow], size / 2 / HIRE_STEP * HIRE_STEP) } else { (&[Arm::Bow], size) };
+            let Some((kind, own)) = self.buildings[g as usize].as_ref().filter(|b| b.built && super::war::is_garrison(b.kind())).map(|b| (b.kind(), super::war::arm_of(b))) else { continue };
+            let (arms, each) = if kind == Kind::Garrison { (vec![Arm::Sword, Arm::Bow], size / 2 / HIRE_STEP * HIRE_STEP) } else { (vec![own], size) };
             for &arm in arms.iter().filter(|_| each > 0) {
                 match self.companies.iter_mut().find(|c| c.home == g && !c.hired && c.arm == arm) {
                     None => {
@@ -439,8 +439,8 @@ impl Game {
         // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for (kind, garrison) in [(Kind::Weaponsmith, Kind::Garrison), (Kind::Arrowsmith, Kind::Garrison), (Kind::Leatherworker, Kind::Garrison)] {
-            let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
+        for (kind, garrisons) in [(Kind::Weaponsmith, &[Kind::Garrison, Kind::MilitiaHall][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison, Kind::MilitiaHall][..])] {
+            let wanted = garrisons.iter().any(|&g| of(g) > 0) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
                 return;
             }
@@ -502,7 +502,7 @@ impl Game {
         if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (self.wool > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
             return;
         }
-        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Garrison) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
+        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Garrison) + of(Kind::MilitiaHall) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
             return;
         }
         // A carpenter's, once there are people for carts and stores for barrels.
@@ -809,7 +809,7 @@ impl Game {
     /// and with none standing, with the industry (`found_in_town`).
     pub fn found_smith(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let (users, more): (&[Kind], &[Kind]) = match kind {
-            Kind::Weaponsmith => (&[Kind::Garrison], &[]),
+            Kind::Weaponsmith => (&[Kind::Garrison, Kind::MilitiaHall], &[]),
             Kind::Arrowsmith => (&[Kind::Garrison], &[Kind::Tower, Kind::Ballista, Kind::ArrowSupply]),
             _ => return self.found_in_town(kind, centre, (48.0, 120.0)),
         };

@@ -205,6 +205,11 @@ pub enum Cargo {
     RoofTiles,
     /// Pots, jugs and bowls from the potter: a tier 2 household's need.
     Pottery,
+    /// Of wood alone, from the weaponsmith (the owner, 2026-11-26): a
+    /// spear with a fire-hardened point, the militia's weapon, and a shield
+    /// of planks, the militia's if there is one.
+    WoodSpears,
+    WoodShields,
 }
 
 impl Cargo {
@@ -249,10 +254,12 @@ impl Cargo {
         Cargo::Clay,
         Cargo::RoofTiles,
         Cargo::Pottery,
+        Cargo::WoodSpears,
+        Cargo::WoodShields,
     ];
 
     /// Arms and armour, kept in the armory.
-    pub const ARMS: [Cargo; 8] = [Cargo::Bows, Cargo::Arrows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts];
+    pub const ARMS: [Cargo; 10] = [Cargo::Bows, Cargo::Arrows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
 
     /// Arrows of either kind, iron-headed first.
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
@@ -277,7 +284,7 @@ impl Cargo {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
-            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY",
+            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS",
         ][self as usize]
     }
 }
@@ -599,7 +606,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Carpenter => Some(b.making),
         // (Only ever arms: a smith that has made nothing yet holds the
         // default - barrels - which is never its.)
-        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail)),
+        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail | Cargo::WoodSpears | Cargo::WoodShields)),
         Kind::Arrowsmith => Some(b.making).filter(|c| matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Bolts)),
         Kind::Leatherworker => Some(b.making),
         Kind::Tannery => Some(Cargo::Leather),
@@ -635,6 +642,8 @@ fn ordered(kind: Kind, to: Cargo) -> Recipe {
         Cargo::Mail => (Cargo::Wood, Cargo::Mail, 0, 1, MAIL_TICKS),
         Cargo::Swords => (Cargo::Wood, Cargo::Swords, 0, 1, SWORD_TICKS),
         Cargo::WoodArrows => (Cargo::Wood, Cargo::WoodArrows, 1, 1, WOOD_ARROW_TICKS),
+        Cargo::WoodSpears => (Cargo::Wood, Cargo::WoodSpears, 1, 1, WOOD_SPEAR_TICKS),
+        Cargo::WoodShields => (Cargo::Wood, Cargo::WoodShields, 2, 1, WOOD_SHIELD_TICKS),
         Cargo::Bolts => (Cargo::Wood, Cargo::Bolts, 1, 1, BOLT_TICKS),
         _ => (Cargo::Wood, Cargo::Arrows, 1, 1, ARROW_TICKS),
     }
@@ -2726,13 +2735,16 @@ impl Game {
             // A forester's hut is built before any other site (the owner,
             // 2026-11-20) - the nearest first, but after a starred one (-1);
             // then a wall a giant broke counts as 32 times as near, any other
-            // wall, gate or moat eight times (the owner, 2026-11-26), a well
-            // four times; the rest by how near they are.
+            // wall, gate or moat eight times (the owner, 2026-11-26) - and so
+            // does a site nobody has begun SITE_WAIT_DAYS after it was marked
+            // (else, with many near, a far house waited all day: the season
+            // test, 2026-11-26) - a well four times; the rest by how near
+            // they are.
             let d = if b.kind() == Kind::Woodcutter {
                 dist2(b) / 1e9 - 0.5
             } else if b.broken {
                 dist2(b) / 1024.0
-            } else if b.kind().laid() {
+            } else if b.kind().laid() || (b.progress == 0 && b.builders == 0 && self.clock.day() >= b.since + SITE_WAIT_DAYS) {
                 dist2(b) / 64.0
             } else if b.kind() == Kind::Well {
                 dist2(b) / 16.0

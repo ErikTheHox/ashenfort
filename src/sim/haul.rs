@@ -142,7 +142,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::CharcoalBurner => (&[], &[Coal]),
         Kind::Brewery => (&[Barley, Honey, Potatoes, Barrels], &[Ale]),
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
-        Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Mail]),
+        Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Mail, WoodSpears, WoodShields]),
         Kind::Leatherworker => (&[Leather, Wool], &[LeatherArmour, Coats, Clothes]),
         Kind::Weaver => (&[Yarn], &[Clothes]),
         Kind::ClayPit => (&[], &[Clay]),
@@ -259,7 +259,7 @@ impl Game {
         // (A mercenaries' camp keeps what it has and asks for nothing.)
         let mercs = self.merc_camp_pieces();
         for (i, b) in self.buildings.iter_mut().enumerate() {
-            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::FieldCamp | Kind::WoodPile)) else { continue };
+            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)) else { continue };
             if mercs.contains(&(i as u16)) {
                 b.flow = [Flow::Keep; GOODS];
                 continue;
@@ -347,7 +347,7 @@ impl Game {
                 let empty = due[t] < load && !READY_FOOD.contains(&c);
                 // Soldiers live on their store alone: theirs is filled from
                 // any store with plenty, not only once it is empty.
-                let military = matches!(tb.kind(), Kind::Garrison | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::WoodPile);
+                let military = matches!(tb.kind(), Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::WoodPile);
                 if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
                     continue;
                 }
@@ -442,7 +442,7 @@ impl Game {
         // of one before it gave any, and companies starved beside full
         // stores.)
         let mercs = self.merc_camp_pieces();
-        for &(t, tb) in stores.iter().filter(|(t, b)| matches!(b.kind(), Kind::Garrison | Kind::FieldCamp) && !mercs.contains(t)) {
+        for &(t, tb) in stores.iter().filter(|(t, b)| matches!(b.kind(), Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp) && !mercs.contains(t)) {
             let room = tb.room(Cargo::Food as usize);
             let due: u32 = super::npc::MEALS.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
             if room == 0 || due * 2 >= room {
@@ -450,7 +450,7 @@ impl Game {
             }
             let most = stores
                 .iter()
-                .filter(|&&(s, b)| s != t && !matches!(b.kind(), Kind::Garrison | Kind::FieldCamp))
+                .filter(|&&(s, b)| s != t && !matches!(b.kind(), Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp))
                 .flat_map(|&(s, b)| super::npc::MEALS.iter().map(move |&c| (free(s, b, c), s, c)))
                 .filter(|&(amount, ..)| amount > 0)
                 .max_by(|a, b| a.0.cmp(&b.0).then_with(|| apart(stores.iter().find(|x| x.0 == b.1).unwrap().1, tb).total_cmp(&apart(stores.iter().find(|x| x.0 == a.1).unwrap().1, tb))));

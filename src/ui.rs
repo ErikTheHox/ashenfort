@@ -305,6 +305,7 @@ const MENU: [(&str, &[Tool]); 8] = [
         "MILITARY",
         &[
             Tool::Build(Kind::Garrison),
+            Tool::Build(Kind::MilitiaHall),
             Tool::Build(Kind::StoneWall),
             Tool::Build(Kind::Moat),
             Tool::Build(Kind::Gate),
@@ -670,6 +671,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN AND OF BOWMEN, HOUSES UP TO 60 - CLICK IT TO HIRE", "A SWORDSMAN NEEDS A SWORD AND A SHIELD, A BOWMAN A BOW AND ARROWS, FROM THE STORES"],
+        Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A WOODEN SPEAR - A WOODEN SHIELD AND LEATHER ARMOUR IF THERE ARE ANY"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
@@ -789,6 +791,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
         Kind::Garrison => "garrison",
+        Kind::MilitiaHall => "militia_hall",
         Kind::StoneWall => "stone_wall",
         Kind::Moat => "moat",
         Kind::Gate => "gatehouse",
@@ -874,7 +877,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// the order their tables list them: weapons, armour, then what is shot;
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-pub const TOP_ARMS: [Cargo; 8] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
+pub const TOP_ARMS: [Cargo; 10] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
 pub const TOP_OTHERS: [Cargo; 20] = [
     Cargo::Hemp,
     Cargo::Hops,
@@ -3425,7 +3428,7 @@ impl Session {
             // A tent in one of the homeless's tent cities, not a company's.
             Kind::Tent if index.is_some_and(|i| g.tent_cities.iter().any(|c| c.places.iter().any(|p| p.tent == Some(i)))) => "HOMELESS TENT".to_string(),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
-            Kind::Garrison => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::Garrison | Kind::MilitiaHall => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
         }
@@ -4110,7 +4113,7 @@ impl Session {
         lines.push(marks(vec![raid, (Mark::Pic(art::Pic::Skull), g.raids_sent.to_string(), DIM, format!("RAIDS SO FAR {}", g.raids_sent)), (Mark::Glyph(&art::CROSS), g.slain.to_string(), GOOD, format!("THE DEAD SLAIN {}", g.slain))]));
         // Under arms, each arm by its weapon.
         use crate::sim::war::Arm;
-        let arms: Vec<card::MarkItem> = [(Arm::Sword, Cargo::Swords), (Arm::Bow, Cargo::Bows)]
+        let arms: Vec<card::MarkItem> = [(Arm::Sword, Cargo::Swords), (Arm::Bow, Cargo::Bows), (Arm::Militia, Cargo::WoodSpears)]
             .into_iter()
             .map(|(a, c)| (a, c, g.soldiers.iter().filter(|s| s.arm == a).count()))
             .filter(|&(.., n)| n > 0)

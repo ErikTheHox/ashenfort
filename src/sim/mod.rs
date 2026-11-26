@@ -110,6 +110,8 @@ pub struct Camp {
 /// What a carpenter's makes, in the order its card lists them.
 pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts];
 /// What a weaponsmith's and an arrowsmith's make, in that order.
+/// (What may be ordered at a weaponsmith: four at most, `Building::orders`.
+/// Its wooden spears and shields are made as the militia want them.)
 pub const WEAPONRY: [Cargo; 3] = [Cargo::Shields, Cargo::Swords, Cargo::Mail];
 pub const FLETCHING: [Cargo; 4] = [Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
 
@@ -493,6 +495,10 @@ pub struct Game {
     pub clay: u32,
     pub roof_tiles: u32,
     pub pottery: u32,
+    #[serde(default)]
+    pub wood_spears: u32,
+    #[serde(default)]
+    pub wood_shields: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -901,6 +907,8 @@ impl Game {
             clay: 0,
             roof_tiles: 0,
             pottery: 0,
+            wood_spears: 0,
+            wood_shields: 0,
             carts_out: [0, 0],
             carting: 0,
             spare_horses: 0,
@@ -1290,6 +1298,8 @@ impl Game {
             Cargo::Clay => self.clay,
             Cargo::RoofTiles => self.roof_tiles,
             Cargo::Pottery => self.pottery,
+            Cargo::WoodSpears => self.wood_spears,
+            Cargo::WoodShields => self.wood_shields,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1335,6 +1345,8 @@ impl Game {
             Cargo::Clay => &mut self.clay,
             Cargo::RoofTiles => &mut self.roof_tiles,
             Cargo::Pottery => &mut self.pottery,
+            Cargo::WoodSpears => &mut self.wood_spears,
+            Cargo::WoodShields => &mut self.wood_shields,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -1851,7 +1863,7 @@ impl Game {
         let (iron, coal) = (self.iron_spare() + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal));
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
-        let rank = |c: Cargo| if armour(c) { 0 } else if c == Cargo::Shields { 1 } else { 2 };
+        let rank = |c: Cargo| if armour(c) { 0 } else if matches!(c, Cargo::Shields | Cargo::WoodShields) { 1 } else { 2 };
         let weapons: u32 = [Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
         let makers = self.built_of(Kind::Weaponsmith).count() + self.built_of(Kind::Arrowsmith).count();
         let armour_now = weapons >= ARMOUR_AFTER_WEAPONS || (!self.soldiers.is_empty() && makers > 1);
@@ -1894,7 +1906,11 @@ impl Game {
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
                 let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
+                // The militia: a wooden spear for each place free, and a
+                // wooden shield for each of them without one (2026-11-26).
+                let militia = kit(room(Kind::MilitiaHall));
+                let unshielded = self.soldiers.iter().filter(|s| s.arm == war::Arm::Militia && !s.shield).count() as u32;
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front), (Cargo::WoodSpears, militia), (Cargo::WoodShields, militia + unshielded)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
@@ -1906,7 +1922,7 @@ impl Game {
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
-            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + kit(room(Kind::Garrison)))],
+            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison) + room(Kind::MilitiaHall)))],
             _ => Vec::new(),
         };
         wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()
@@ -2582,6 +2598,10 @@ impl Game {
         }
 
         self.sites.push(idx as u16);
+        let day = self.clock.day();
+        if let Some(Some(b)) = self.buildings.get_mut(idx) {
+            b.since = day;
+        }
         if pose.kind == Kind::TownHall {
             // The first settlers arrive with what they carry, and start building.
             self.hall = Some(idx as u16);
@@ -4273,20 +4293,11 @@ impl Game {
         }
     }
 
-    /// Each morning more people make up their minds to come, while there is
-    /// food to see everyone through to the next harvest. Few do in winter.
-    /// Is there food enough for more people: the days it lasts as the top
-    /// bar shows them (`food_outlook`: all held, pantries too, with what is
-    /// made at winter's rate) at least `lean_days`, or more made than eaten?
-    /// The bar for newcomers making up their minds to come
-    /// (`gather_settlers`) and, since 2026-11-24, for those waiting to set
-    /// out (`immigrate`). (Until 2026-11-26 the stores alone against a head
-    /// count with nothing made counted: the owner saw 42 days of food and
-    /// no one coming.)
-    pub fn food_for_newcomers(&self) -> bool {
-        self.hall_built() && self.food_outlook().days.is_none_or(|d| d >= self.lean_days())
-    }
-
+    /// Each morning more people make up their minds to come, winter or not,
+    /// whatever the stores hold (the owner, 2026-11-26: "why is no
+    /// immigrants joining during the winter?" - till then none came while
+    /// the stores held less than food for everyone to the next harvest,
+    /// and 205 waited out the winter).
     fn gather_settlers(&mut self) {
         self.groups_today = 0;
         // (No one comes to a town that has fallen, nor to one overrun: more
@@ -4301,7 +4312,7 @@ impl Game {
             return;
         }
         self.settlers_due = 0.0;
-        if self.food_for_newcomers() {
+        if self.hall_built() {
             // (Word gets round: more come to a content town, fewer to an unhappy one.)
             let daily = (IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE) * self.draw();
             self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()];
@@ -4353,13 +4364,13 @@ impl Game {
             self.groups_today += 1;
             return;
         }
-        // Its hour come with too many without a roof, the stores under the
-        // bar (the owner, 2026-11-24: 139 people came into a town of 239
-        // with two and a half days of food each, and a raid then starved
-        // it) or the town locked full: it does not come - nor wait.
+        // Its hour come with too many without a roof or the town locked
+        // full: it does not come - nor wait. (Whatever the stores hold:
+        // the owner, 2026-11-26, "why is no immigrants joining during the
+        // winter?" - from 2026-11-24 none came under the food bar.)
         let unhoused = self.homeless() + self.arriving();
         let room = self.room_to_come();
-        if unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE || !self.food_for_newcomers() || room == Some(0) {
+        if unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE || room == Some(0) {
             self.groups_today += 1;
             self.settlers_due -= size as f32;
             return;

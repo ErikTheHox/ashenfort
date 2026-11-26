@@ -7,7 +7,7 @@ use crate::sim::building::ZONE_NAMES;
 use crate::sim::plan::{reshare, GROUP_LIST, GROUP_NAMES, PRESETS};
 use crate::sim::trader::{Rare, RARES};
 use super::TradeDraft;
-use crate::sim::war::{is_garrison, kit, Arm, Company};
+use crate::sim::war::{arm_of, is_garrison, kit, Arm, Company};
 
 /// What a click on a garrison's panel or a company's order menu does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -363,8 +363,10 @@ impl Session {
         // company up to GARRISON_SIZE, however many are out already.)
         p.line(&mut y, format!("{} SOLDIERS BELONG TO IT", b.residents), DIM);
         p.rule(&mut y);
-        // Hire: - [10] +, then HIRE SWORDSMEN and HIRE BOWMEN (one garrison
-        // for both since 2026-11-26, the owner's).
+        // Hire: - [10] +, then a button for each arm it raises - HIRE
+        // SWORDSMEN and HIRE BOWMEN at a garrison (one for both since
+        // 2026-11-26, the owner's), HIRE MILITIA at a militia hall.
+        let arms = if b.kind() == Kind::Garrison { vec![Arm::Sword, Arm::Bow] } else { vec![arm_of(b)] };
         p.line(&mut y, "HIRE A COMPANY".to_string(), INK);
         y += 2;
         let size = self.hire_size;
@@ -373,13 +375,16 @@ impl Session {
         p.put(PANEL_PAD + small + GAP, y, slot, PLANK_H, size.to_string(), INK, None, Look::Slot);
         p.put(PANEL_PAD + small + slot + 2 * GAP, y, small, PLANK_H, "+".to_string(), INK, Some(ArmyAct::More), Look::Plank { chosen: false });
         y += PLANK_H + GAP;
-        p.planks(&mut y, &[(format!("HIRE {}", Arm::Sword.name()), 0, ArmyAct::Hire(g, Arm::Sword), false), (format!("HIRE {}", Arm::Bow.name()), 0, ArmyAct::Hire(g, Arm::Bow), false)]);
-        // What each recruit takes - a swordsman, a bowman - with what is in
-        // store; and who can go.
+        let hires: Vec<_> = arms.iter().map(|&arm| (format!("HIRE {}", arm.name()), 0, ArmyAct::Hire(g, arm), false)).collect();
+        p.planks(&mut y, &hires);
+        // What each recruit takes - of each arm - with what is in store;
+        // and who can go.
         p.line(&mut y, "EACH RECRUIT TAKES, IN STORE:".to_string(), DIM);
         let mut x = PANEL_PAD;
-        let mut takes: Vec<(Cargo, u32)> = kit(Arm::Sword).iter().chain(kit(Arm::Bow)).map(|&(c, _)| (c, b.goods[c as usize])).collect();
-        takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
+        let mut takes: Vec<(Cargo, u32)> = arms.iter().flat_map(|&arm| kit(arm)).map(|&(c, _)| (c, b.goods[c as usize])).collect();
+        if arms.iter().any(|a| a.bow()) {
+            takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
+        }
         for (c, have) in takes {
             let short = have < size as u32 * if c == Cargo::Arrows { ARROWS_CARRIED } else { 1 };
             let figure = have.to_string();
