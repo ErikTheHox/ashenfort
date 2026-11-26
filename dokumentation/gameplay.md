@@ -356,8 +356,11 @@ with a picture; when the screen is too narrow for them all at full width, each t
 wide as its picture and name; every building is shown by a picture of what it is
 for - a bucket for the well, a mug for the tavern, a fish for the dock, an anvil for the smithy; clicking one opens its
 buildings above it. A building the woodpile cannot pay for is dimmed. Pointing at one opens its
-card: its cost in wood and in hours of labour, how many it houses or employs, what it makes and
-from what, and whether its workers use tools. Every building also has its own key.
+card: its cost by the goods' icons (wood, and stone and bricks where it takes them - a figure the
+stores lack in warning colour), a clock and the hours it takes to build, and the most who build it
+at once; how many it houses or employs; what it makes as its own card's band shows it - every
+batch it can make side by side, what goes in > what comes out by the goods' icons and how many
+(since 2026-11-25, the owner's: words before); its description; and whether its workers use tools. Every building also has its own key.
 
 **Locked buildings** (since 2026-11-20, the owner's). Some buildings can be marked only once a
 building they need stands somewhere in the town - finished, or only marked as a site. Until then
@@ -1294,8 +1297,10 @@ A bridge being built can be clicked like any site: its card, and the star to put
 
 A starred site first; then a forester's hut, the nearest first, before any other site however
 near (since 2026-11-20, the owner's: wood first; before, it only counted as four times as near,
-as a well still does); a wall a giant broke counts as eight times as near; the rest by how near
-they are.
+as a well still does); any wall, gate or moat counts as eight times as near, and one a giant
+broke as 32 times (since 2026-11-26, the owner's: walls first; before, only a broken wall, at eight);
+the rest by how near they are. A builder on a wall's site works on two hours past the evening
+(`WALL_OVERTIME`, since 2026-11-26), while every other site's builders stop.
 
 ## Workers help build
 

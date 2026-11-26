@@ -54,6 +54,9 @@ pub const SLEEP_AFTER_SUNSET: f32 = 0.13 + 1.0 / 24.0;
 pub const WORK_EARLIEST: f32 = 0.20 - 1.0 / 24.0;
 pub const WORK_LATEST: f32 = 0.75 + 1.0 / 24.0;
 pub const SLEEP_LATEST: f32 = 0.90 + 1.0 / 24.0;
+/// A builder on the site of a wall, gate or moat works on WALL_OVERTIME
+/// past the evening (two hours; the owner, 2026-11-26).
+pub const WALL_OVERTIME: f32 = 2.0 / 24.0;
 /// Those who spend the evening at their inn (a third of the grown-ups,
 /// `Game::inn_goer`) stay on this much longer than the rest, so the inns are
 /// the last places astir (the owner, 2026-11-24).
@@ -1166,6 +1169,10 @@ pub const SHOOT_TICKS: u16 = 50;
 pub const ARROW_SPEED: f32 = 4.0;
 pub const ARROW_SPREAD: f32 = 3.0;
 pub const ARROW_HIT: f32 = 3.0;
+/// A hound, quick and turning, is struck by an arrow landing within
+/// HOUND_ARROW_HIT of it (the owner, 2026-11-26: arrows a little better at
+/// hitting dogs; ARROW_HIT before).
+pub const HOUND_ARROW_HIT: f32 = 4.5;
 
 // --- The dead -------------------------------------------------------------------
 /// The dead come in groups of RAID_GROUP skeletons from one place
@@ -1585,7 +1592,8 @@ pub const WALL_REACH: f32 = 1.25;
 /// WALL_FILE apart along it, the front line on the outer half.
 pub const STAIR_WIDTH: f32 = 6.0;
 pub const STAIR_DEPTH: f32 = 6.0;
-pub const STAIR_EVERY: f32 = 160.0;
+/// (160 until 2026-11-26: the owner, "tighter" - about 66% more stairs.)
+pub const STAIR_EVERY: f32 = 96.0;
 pub const STAIR_PACE: f32 = 0.5;
 pub const WALL_FILE: f32 = 4.0;
 pub const GUARD_MAX: usize = 12;
