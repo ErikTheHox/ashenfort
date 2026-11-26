@@ -8,7 +8,13 @@
 //! Not part of the suite (it finds things): run it with
 //! `SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`
 //! (LAYOUT open, valley or passes; SIZE the map's side; LOAD_DAY saves and
-//! loads the game on that day and plays on).
+//! loads the game on that day and plays on; WALLS=day puts a stone wall
+//! round nine houses in ten that morning, built, a tower at each of its
+//! eight joints, and from then prints a line a day - EACH: the army, the
+//! dead by kind, deaths, burnt and smashed; GATES: the gatehouses and
+//! sections standing; CAME IN: how the dead crossed the ring, by kind;
+//! DEEDS: who killed and set alight, inside the ring or out; WHERE: the
+//! 40 px squares most crossed in. Each raid as it rises: RAID.)
 use final_defense::config::*;
 use final_defense::sim::building::{Kind, Pose, NONE};
 use final_defense::sim::npc::{Cargo, State};
@@ -64,6 +70,20 @@ fn audit() {
     let mut was: HashMap<u32, (u8, bool, State, f32, f32, u32, u16, u16)> = HashMap::new();
     let mut starved = 0;
     let mut mapped = false;
+    let walls_day: u32 = env("WALLS", 0);
+    let mut walled = false;
+    // The ring walled round (its middle, its radius); each of the dead's
+    // side of it last tick; how they came in, and who did what inside and out.
+    let mut ring: Option<((f32, f32), f32)> = None;
+    let mut side: HashMap<u32, bool> = HashMap::new();
+    let mut came_in: BTreeMap<String, u32> = BTreeMap::new();
+    let mut crossed: HashMap<u32, (f32, f32)> = HashMap::new();
+    let mut counted: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    let mut gaps: BTreeMap<(i32, i32), u32> = BTreeMap::new();
+    let mut deeds: BTreeMap<String, u32> = BTreeMap::new();
+    let mut burning: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    let mut killed_before = 0;
+    let mut people_at: HashMap<u32, (f32, f32)> = HashMap::new();
     let mut risen: std::collections::HashSet<u32> = std::collections::HashSet::new();
     let mut raids_seen = 0;
     let mut rose: HashMap<u32, (u64, f32, f32, bool)> = HashMap::new();
@@ -87,6 +107,37 @@ fn audit() {
         }
         let game = &mut sess.game;
         game.tick();
+        // WALLS=day: that morning a stone wall all round the town, built
+        // at once, its ring 60 px out past nine houses in ten, in
+        // eight bent lengths, a tower at each joint (the stand-in mans
+        // them as it does its garrisons).
+        if walls_day > 0 && !walled && game.clock.day() >= walls_day {
+            walled = true;
+            let today = game.clock.day();
+            let hall = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y)).unwrap();
+            // (Round nine houses in ten: outlying mines and lodges are left out.)
+            let mut far: Vec<f32> = game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x - hall.0).hypot(b.pose.y - hall.1)).collect();
+            far.sort_by(|a, b| a.total_cmp(b));
+            let r = far.get(far.len() * 9 / 10).copied().unwrap_or(200.0) + 60.0;
+            ring = Some((hall, r));
+            let at = |k: f32| (hall.0 + (k * std::f32::consts::TAU / 8.0).cos() * r, hall.1 + (k * std::f32::consts::TAU / 8.0).sin() * r);
+            let (mut lengths, mut towers) = (0, 0);
+            for k in 0..8 {
+                let plan = game.plan_line(Kind::StoneWall, at(k as f32), Some(at(k as f32 + 0.5)), at(k as f32 + 1.0), false);
+                match game.place_line(plan, true) {
+                    Ok(_) => lengths += 1,
+                    Err(e) => eprintln!("WALL length {k}: {e}"),
+                }
+            }
+            for k in 0..8 {
+                let (x, y) = at(k as f32);
+                let (dx, dy) = ((x - hall.0) / r, (y - hall.1) / r);
+                if game.place_built(Pose { mirror: false, span: 0, kind: Kind::Tower, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy }).is_ok() {
+                    towers += 1;
+                }
+            }
+            eprintln!("WALLS on day {today}: a ring of {r:.0} px round the hall, {lengths} of 8 lengths, {towers} towers, {} sections and gates", game.lines.iter().flatten().map(|l| l.sections.len() + l.gates.len()).sum::<usize>());
+        }
         let tick = game.clock.tick;
         let today = game.clock.day();
         let w = &game.world;
@@ -172,6 +223,51 @@ fn audit() {
             }
         }
         // --- every tick: who starved, jumps, positions --------------------
+        // (The ring: how each of the dead came in, who kills and burns where.)
+        if let Some((c, r)) = ring {
+            use final_defense::sim::dead::DeadKind;
+            let within = |x: f32, y: f32| (x - c.0).hypot(y - c.1) < r - 12.0;
+            for d in &game.skeletons {
+                let dist = (d.x - c.0).hypot(d.y - c.1);
+                // (Where it first came within the ring; counted once, when 60 px inside.)
+                if dist < r {
+                    crossed.entry(d.id).or_insert((d.x, d.y));
+                }
+                let now_in = dist < r - 60.0;
+                if side.insert(d.id, now_in) != Some(true) && now_in && counted.insert(d.id) {
+                    let (cx, cy) = crossed.get(&d.id).copied().unwrap_or((d.x, d.y));
+                    let i = game.world.idx(cx as usize, cy as usize);
+                    let cover = game.world.cover[i];
+                    let on = if d.kind == DeadKind::Crow { "flew" } else if cover == M_GATE { "a gate" } else if is_wall(cover) { "over a wall" } else {
+                        // (Through a gap: the nearest built wall piece within 30 px, or none.)
+                        let near = game.lines.iter().flatten().flat_map(|l| l.sections.iter().chain(&l.gates)).any(|&k| game.buildings[k as usize].as_ref().is_some_and(|b| b.built && b.line.as_deref().is_some_and(|p| (-15..=15).any(|dy| (-15..=15).any(|dx| p.holds(cx as i32 + dx, cy as i32 + dy))))));
+                        if near { "by a wall's foot" } else { "where no wall stands" }
+                    };
+                    *came_in.entry(format!("{:?} {on}", d.kind)).or_default() += 1;
+                    if on == "where no wall stands" || on == "by a wall's foot" {
+                        *gaps.entry(((cx / 40.0) as i32 * 40, (cy / 40.0) as i32 * 40)).or_default() += 1;
+                    }
+                }
+            }
+            if game.killed > killed_before {
+                for (id, &(x, y)) in &people_at {
+                    if !game.npcs.iter().any(|p| p.id == *id) {
+                        let k = game.skeletons.iter().min_by(|a, b| (a.x - x).hypot(a.y - y).total_cmp(&(b.x - x).hypot(b.y - y))).map_or("?".to_string(), |d| format!("{:?}", d.kind));
+                        *deeds.entry(format!("killed {} by {k}", if within(x, y) { "inside" } else { "outside" })).or_default() += 1;
+                    }
+                }
+                killed_before = game.killed;
+            }
+            people_at.clear();
+            people_at.extend(game.npcs.iter().map(|p| (p.id, (p.x, p.y))));
+            for (i, b) in game.buildings.iter().enumerate() {
+                let Some(b) = b.as_ref().filter(|b| b.burning > 0) else { continue };
+                if burning.insert(i) {
+                    let k = game.skeletons.iter().min_by(|a, d| (a.x - b.pose.x).hypot(a.y - b.pose.y).total_cmp(&(d.x - b.pose.x).hypot(d.y - b.pose.y))).map_or("?".to_string(), |d| format!("{:?}", d.kind));
+                    *deeds.entry(format!("set alight {} by {k}", if within(b.pose.x, b.pose.y) { "inside" } else { "outside" })).or_default() += 1;
+                }
+            }
+        }
         if game.starved > starved {
             starved = game.starved;
             for (id, w) in was.iter().filter(|(id, _)| !game.npcs.iter().any(|p| p.id == **id)) {
@@ -441,6 +537,23 @@ fn audit() {
         }
         if today != day {
             day = today;
+            // From WALLS (or day 35), a line a day: the army, the dead by kind, what burns.
+            if today >= walls_day.max(35) {
+                use final_defense::sim::dead::DeadKind;
+                let kinds: Vec<String> = [DeadKind::Skeleton, DeadKind::Armoured, DeadKind::Giant, DeadKind::Hound, DeadKind::Crow, DeadKind::Bloated, DeadKind::Necromancer].iter().map(|&k| format!("{:?} {}", k, game.skeletons.iter().filter(|d| d.kind == k).count())).collect();
+                let hall = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
+                let inside = game.skeletons.iter().filter(|d| (d.x - hall.0).hypot(d.y - hall.1) < 400.0).count();
+                let walls = game.lines.iter().flatten().map(|l| l.sections.iter().chain(&l.gates).filter(|&&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.built)).count()).sum::<usize>();
+                let towers = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Tower).count();
+                let gates: Vec<&final_defense::sim::building::Building> = game.lines.iter().flatten().flat_map(|l| l.gates.iter()).filter_map(|&k| game.buildings[k as usize].as_ref()).collect();
+                let all_gates: usize = game.lines.iter().flatten().map(|l| l.gates.len()).sum();
+                eprintln!("GATES {today}: {} in the plan, {} standing, {} built, {} burning, {} sections standing of {}", all_gates, gates.len(), gates.iter().filter(|b| b.built).count(), gates.iter().filter(|b| b.burning > 0).count(), game.lines.iter().flatten().map(|l| l.sections.iter().filter(|&&k| game.buildings[k as usize].as_ref().is_some_and(|b| b.built)).count()).sum::<usize>(), game.lines.iter().flatten().map(|l| l.sections.len()).sum::<usize>());
+                let manned = game.towers.iter().filter(|&&t| game.soldiers.iter().any(|s| s.garrison == t)).count();
+                let mut top: Vec<_> = gaps.iter().collect();
+                top.sort_by(|a, b| b.1.cmp(a.1));
+                eprintln!("CAME IN {came_in:?}\nDEEDS {deeds:?}\nWHERE (40 px squares, most first) {:?}", &top[..top.len().min(8)]);
+                eprintln!("EACH {today}: people {} soldiers {} | dead {} within 400 px of the hall {inside} [{}] | killed {} fallen {} starved {} burnt {} smashed {} | wall pieces standing {walls}, towers {towers} manned {manned} | food {} arrows {}", game.villagers(), game.soldiers.len(), game.skeletons.len(), kinds.join(", "), game.killed, game.fallen, game.starved, game.burnt, game.smashed, game.edible(), game.arrow_count().total());
+            }
             if today % 5 == 0 || today == days {
                 let paved = w.ground.iter().filter(|&&g| g == G_PAVED).count();
                 eprintln!(
