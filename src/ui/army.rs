@@ -382,7 +382,7 @@ impl Session {
             y += 2;
             for c in here {
                 let filling = if c.short() { "+" } else { "" };
-                let colour = if self.picked == Some(c.id) { GOOD } else { INK };
+                let colour = if self.picked.contains(&c.id) { GOOD } else { INK };
                 let state = match (c.formed, c.out) {
                     (false, _) => "HOME",
                     (true, false) => "OUT",
@@ -412,7 +412,10 @@ impl Session {
     /// `bottom`: its name, size and whereabouts, and the orders - the one
     /// it is under pressed in.
     pub(super) fn order_menu(&self, bottom: i32) -> Option<ArmyPanel> {
-        let c = self.game.company(self.picked?)?;
+        if self.picked.len() > 1 {
+            return self.group_menu(bottom);
+        }
+        let c = self.game.company(*self.picked.first()?)?;
         let w = 50;
         let mut p = ArmyPanel::new(3 * w + 2 * GAP + 2 * PANEL_PAD);
         let mut y = PANEL_PAD;
@@ -488,6 +491,35 @@ impl Session {
         (p.x, p.y) = (2, bottom - p.h);
         p.close = Some(Close::Picked);
         Some(p)
+    }
+
+    /// The order menu with several companies picked (the owner,
+    /// 2026-11-26): how many and how many soldiers between them, and the
+    /// orders, for all of them - an order pressed in when all are under it.
+    fn group_menu(&self, bottom: i32) -> Option<ArmyPanel> {
+        let picked: Vec<&crate::sim::war::Company> = self.picked.iter().filter_map(|&c| self.game.company(c)).collect();
+        let lead = picked.first()?.id;
+        let w = 50;
+        let mut p = ArmyPanel::new(3 * w + 2 * GAP + 2 * PANEL_PAD);
+        let mut y = PANEL_PAD;
+        p.line(&mut y, format!("{} COMPANIES", picked.len()), INK);
+        p.line(&mut y, format!("{} SOLDIERS", picked.iter().map(|c| c.members.len()).sum::<usize>()), DIM);
+        y += 3;
+        let under = |o: Order| picked.iter().all(|c| c.formed && c.out && c.order == o);
+        let orders = [Order::Hold, Order::Guard, Order::Attack].map(|o| (o.name().to_string(), w, ArmyAct::Order(lead, o), under(o)));
+        p.planks(&mut y, &orders);
+        p.planks(&mut y, &[("JOIN".to_string(), w, ArmyAct::Join(lead), self.tool == Tool::Join(lead)), ("DISBAND".to_string(), w, ArmyAct::Disband(lead), false)]);
+        p.w = p.w.max(p.pieces.iter().map(|q| q.w).max().unwrap_or(0) + 2 * PANEL_PAD);
+        p.h = y + PANEL_PAD - GAP;
+        (p.x, p.y) = (2, bottom - p.h);
+        p.close = Some(Close::Picked);
+        Some(p)
+    }
+
+    /// The companies an order for `c` goes to: all those picked, if it is
+    /// one of them; else `c` alone.
+    fn ordered(&self, c: u32) -> Vec<u32> {
+        if self.picked.contains(&c) { self.picked.clone() } else { vec![c] }
     }
 
     /// The garrison panel and the order menu as they stand on a `fw` x `fh`
@@ -929,12 +961,12 @@ impl Session {
                 if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista)) {
                     self.say(if kind == Kind::Tower { "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY" } else { "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY" });
                 } else if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
-                    self.picked = Some(id);
+                    self.picked = vec![id];
                     self.say(&format!("{name} HIRED - THEY MEET AT THE RALLY POINT"));
                 }
             }),
-            ArmyAct::Disband(c) => self.game.apply(Command::Disband(c)).map(|()| {
-                self.picked = None;
+            ArmyAct::Disband(c) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Disband(c))).fold(Ok(()), Result::and).map(|()| {
+                self.picked.clear();
                 self.say("LET GO - THEY GO HOME AND ARE VILLAGERS AGAIN");
             }),
             ArmyAct::Share(g, to) => self.game.apply(Command::Plan(reshare(self.game.plan, g as usize, to))),
@@ -942,11 +974,11 @@ impl Session {
             ArmyAct::Roads(stone) => self.game.apply(Command::Roads(stone)),
             ArmyAct::Zone(planner, slider, percent) => self.game.apply(Command::Zone(planner, slider, percent)),
             ArmyAct::Pick(c) => {
-                self.picked = if self.picked == Some(c) { None } else { Some(c) };
+                self.picked = if self.picked == [c] { Vec::new() } else { vec![c] };
                 Ok(())
             }
             ArmyAct::Show(c) => {
-                self.picked = Some(c);
+                self.picked = vec![c];
                 self.show_company(c);
                 Ok(())
             }
@@ -960,7 +992,7 @@ impl Session {
                 Some(troop) => self.game.apply(Command::Troop(g, troop.next_troop())),
                 None => Ok(()),
             },
-            ArmyAct::Order(c, order) => self.game.apply(Command::Order(c, order)),
+            ArmyAct::Order(c, order) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Order(c, order))).fold(Ok(()), Result::and),
             ArmyAct::Sell(g, more) | ArmyAct::Buy(g, more) | ArmyAct::Rare(g, more) => {
                 let kind = match act {
                     ArmyAct::Sell(..) => 0,
@@ -1000,7 +1032,7 @@ impl Session {
             }
             ArmyAct::Join(c) => {
                 self.tool = if self.tool == Tool::Join(c) { Tool::None } else { Tool::Join(c) };
-                self.say("CLICK ANOTHER COMPANY: ITS SOLDIERS JOIN THESE");
+                self.say(if self.picked.len() > 1 { "CLICK A COMPANY: THESE ALL JOIN IT" } else { "CLICK ANOTHER COMPANY: ITS SOLDIERS JOIN THESE" });
                 Ok(())
             }
         };
@@ -1037,10 +1069,91 @@ impl Session {
         self.game.companies.iter().filter(|c| c.formed && c.out).find(|c| wx >= c.post.0 - 2.0 * z && wx <= c.post.0 + 5.0 * z && wy >= c.post.1 - 8.0 * z && wy <= c.post.1 + 2.0 * z).map(|c| c.id)
     }
 
-    /// The picked company's soldiers marked, each with a light point above.
-    pub(super) fn draw_picked(&self, frame: &mut Frame) {
-        let Some(id) = self.picked else { return };
+    /// Where a company is now: the middle of its soldiers out of doors, else
+    /// where it stands formed up, else its post.
+    fn company_now(&self, id: u32) -> Option<(f32, f32)> {
+        let c = self.game.company(id)?;
+        let (mut sum, mut n) = ((0.0, 0.0), 0.0);
         for s in self.game.soldiers.iter().filter(|s| s.company == id && s.visible()) {
+            (sum, n) = ((sum.0 + s.x, sum.1 + s.y), n + 1.0);
+        }
+        Some(if n > 0.0 { (sum.0 / n, sum.1 / n) } else if c.formed { c.anchor } else { c.post })
+    }
+
+    /// The picked companies to `at`, as they stand (the owner, 2026-11-26):
+    /// each kept where it is from the middle of them all - one alone, to
+    /// `at` itself; one whose own spot will not do (water, a wall's face),
+    /// to `at`.
+    pub(super) fn move_picked(&mut self, at: (f32, f32)) -> Result<(), &'static str> {
+        let now: Vec<(u32, (f32, f32))> = self.picked.iter().filter_map(|&c| Some((c, self.company_now(c)?))).collect();
+        let n = now.len().max(1) as f32;
+        let mid = (now.iter().map(|p| p.1 .0).sum::<f32>() / n, now.iter().map(|p| p.1 .1).sum::<f32>() / n);
+        let mut done = Ok(());
+        for (c, (x, y)) in now {
+            let own = (at.0 + x - mid.0, at.1 + y - mid.1);
+            done = done.and(self.game.apply(Command::Move(c, own)).or_else(|_| self.game.apply(Command::Move(c, at))));
+        }
+        done
+    }
+
+    /// The picked companies drawn out along the line `from` - `to` (the
+    /// owner, 2026-11-26): a place in it for every 5 px, shared out among
+    /// them by their sizes, each taking the stretch nearest where it is now
+    /// (so none crosses another), facing to the line's left. For each: the
+    /// company, the middle of its stretch, the way it faces, how many
+    /// across - and where each of its soldiers will stand.
+    pub fn line_out(&self, from: (f32, f32), to: (f32, f32)) -> Vec<(u32, (f32, f32), (f32, f32), u8, Vec<(f32, f32)>)> {
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        let len = dx.hypot(dy).max(0.01);
+        let (ux, uy) = (dx / len, dy / len);
+        let mut along: Vec<(f32, u32, usize)> = self.picked.iter().filter_map(|&c| {
+            let (x, y) = self.company_now(c)?;
+            Some(((x - from.0) * ux + (y - from.1) * uy, c, self.game.company(c)?.members.len().max(1)))
+        }).collect();
+        along.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if along.is_empty() {
+            return Vec::new();
+        }
+        // The places, each company's share of them (at least one), the
+        // rounding made up by the largest remainders.
+        let places = ((len / 5.0).round() as usize + 1).max(along.len());
+        let total: usize = along.iter().map(|a| a.2).sum();
+        let exact: Vec<f32> = along.iter().map(|a| places as f32 * a.2 as f32 / total as f32).collect();
+        let mut share: Vec<usize> = exact.iter().map(|&e| (e.floor() as usize).max(1)).collect();
+        let mut order: Vec<usize> = (0..share.len()).collect();
+        order.sort_by(|&a, &b| (exact[b] - exact[b].floor()).total_cmp(&(exact[a] - exact[a].floor())));
+        for &k in order.iter().cycle().take(places * 2) {
+            let sum: usize = share.iter().sum();
+            if sum == places {
+                break;
+            }
+            if sum < places {
+                share[k] += 1;
+            } else if share[k] > 1 {
+                share[k] -= 1;
+            }
+        }
+        let gap = if places > 1 { len / (places - 1) as f32 } else { 0.0 };
+        let (fx, fy) = (uy, -ux);
+        let mut first = 0;
+        along
+            .iter()
+            .zip(share)
+            .filter_map(|(&(_, id, _), n)| {
+                let at = (first as f32 + (n as f32 - 1.0) / 2.0) * gap;
+                first += n;
+                let middle = (from.0 + ux * at, from.1 + uy * at);
+                let rank = (n as u8).clamp(1, crate::sim::war::LINE_WIDEST);
+                let c = self.game.company(id)?;
+                let spots = (0..c.members.len()).map(|place| self.game.spot_in_line(middle, (fx, fy), (c.front.min(c.members.len()), c.members.len()), rank, place)).collect();
+                Some((id, middle, (fx, fy), rank, spots))
+            })
+            .collect()
+    }
+
+    /// The picked companies' soldiers marked, each with a light point above.
+    pub(super) fn draw_picked(&self, frame: &mut Frame) {
+        for s in self.game.soldiers.iter().filter(|s| self.picked.contains(&s.company) && s.visible()) {
             let at = self.cam.to_frame(frame.w, frame.h, s.x, s.y);
             let up = if self.view() >= 4.0 { 3 } else { 7 };
             self.mark(frame, at, (0, -up), [250, 226, 120], 256);
@@ -1130,9 +1243,9 @@ mod tests {
             let p = s.garrison_panel().unwrap();
             let q = p.pieces.iter().find(|q| q.act == Some(ArmyAct::Show(c))).expect("an eye on the company's row");
             let act = p.hit(p.x + q.x + q.w / 2, p.y + q.y + q.h / 2).unwrap();
-            (s.picked, s.cam.zoom) = (None, 8);
+            (s.picked, s.cam.zoom) = (Vec::new(), 8);
             s.army_act(act);
-            assert_eq!(s.picked, Some(c), "picked out");
+            assert_eq!(s.picked, vec![c], "picked out");
             assert_eq!((s.scale, s.cam.zoom), view_ladder(s.pixel, s.finest)[0], "as close as it goes");
             (s.cam.x, s.cam.y)
         };

@@ -1636,7 +1636,7 @@ impl Game {
         if d > 0.01 && c.wall.is_none() {
             c.stand = Some((facing.0 / d, facing.1 / d));
         }
-        c.rank = rank.clamp(1, COMPANY_RANK as u8 * 3);
+        c.rank = rank.clamp(1, LINE_WIDEST);
         Ok(())
     }
 
@@ -2120,24 +2120,16 @@ impl Game {
     /// eight behind them.
     pub fn place_in(&self, k: usize, place: usize) -> (f32, f32) {
         let c = &self.companies[k];
-        let front = c.front.min(c.members.len());
-        let (fx, fy) = c.facing;
-        let (sx, sy) = (-fy, fx);
-        let wide = (c.rank as usize).max(1);
-        let (back, across) = if place < front {
-            let (rank, file) = (place / wide, place % wide);
-            let in_rank = (front - rank * wide).min(wide);
-            (rank as f32 * 5.0, (file as f32 - (in_rank as f32 - 1.0) / 2.0) * 5.0)
-        } else {
-            // (Bowmen stand closer: as wide a row takes a few more of them.)
-            let row = (wide * 5 / 4).max(1);
-            let j = place - front;
-            let ranks = front.div_ceil(wide);
-            let rows_from = if front > 0 { (ranks - 1) as f32 * 5.0 + 8.0 } else { 0.0 };
-            let in_row = (c.members.len() - front - j / row * row).min(row);
-            (rows_from + (j / row) as f32 * 5.0, ((j % row) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
-        };
-        self.near_side(c.anchor, (c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
+        self.spot_in_line(c.anchor, c.facing, (c.front.min(c.members.len()), c.members.len()), c.rank, place)
+    }
+
+    /// Where the soldier in `place` stands in a company of (`front` in its
+    /// front line, `members` in all) formed up round `middle`, facing
+    /// `facing`, `rank` across (`slot`) - on its own side of whatever is in
+    /// the way (`near_side`). Also where a line being drawn out shows them.
+    pub fn spot_in_line(&self, middle: (f32, f32), (fx, fy): (f32, f32), (front, members): (usize, usize), rank: u8, place: usize) -> (f32, f32) {
+        let (back, across) = slot(front, members, rank, place);
+        self.near_side(middle, (middle.0 - fx * back - fy * across, middle.1 - fy * back + fx * across))
     }
 
     /// `to`, or - the straight way there from `from`, a company's middle,
@@ -2869,6 +2861,31 @@ fn walk(s: &mut Soldier, speed: f32) -> bool {
         (s.x, s.y) = (s.x + dx / d * speed, s.y + dy / d * speed);
     }
     s.next >= s.path.len()
+}
+
+/// The most a company's line is drawn out across (`Command::Form`).
+pub const LINE_WIDEST: u8 = COMPANY_RANK as u8 * 3;
+
+/// Where the soldier in `place` of a company of `members`, `front` of them in
+/// its front line, stands in formation, `rank` across: (how far back from
+/// its middle, how far to its right) - the front line in ranks of `rank`
+/// side by side, 5 px apart, the bowmen in rows a little wider behind them,
+/// 4 px apart (`Game::place_in`; the line being drawn out, `Session`).
+pub fn slot(front: usize, members: usize, rank: u8, place: usize) -> (f32, f32) {
+    let wide = (rank as usize).max(1);
+    if place < front {
+        let (rank, file) = (place / wide, place % wide);
+        let in_rank = (front - rank * wide).min(wide);
+        (rank as f32 * 5.0, (file as f32 - (in_rank as f32 - 1.0) / 2.0) * 5.0)
+    } else {
+        // (Bowmen stand closer: as wide a row takes a few more of them.)
+        let row = (wide * 5 / 4).max(1);
+        let j = place - front;
+        let ranks = front.div_ceil(wide);
+        let rows_from = if front > 0 { (ranks - 1) as f32 * 5.0 + 8.0 } else { 0.0 };
+        let in_row = (members - front - j / row * row).min(row);
+        (rows_from + (j / row) as f32 * 5.0, ((j % row) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
+    }
 }
 
 #[cfg(test)]

@@ -111,6 +111,20 @@ other castle-building games; the rules are our own.
     every 5 px; bowmen rows a quarter wider), facing to the line's left - drawn left to right
     on the screen, it faces up. While a company is picked the right button draws lines rather
     than dragging the view (the middle button and the keys still move it).
+  - **Several companies at once** (since 2026-11-26, the owner): hold the left button on the map
+    and drag a box - every company with a soldier in it is picked (tower and ballista crews
+    left out); Shift and a box, or Shift and a click on a company, adds to those picked; Ctrl
+    and a click on a picked company drops it; a click on open ground lets them all go. The
+    order menu then says how many companies and soldiers, and `HOLD`, `GUARD`, `ATTACK` and
+    `DISBAND` go to all of them (an order pressed in when all are under it); `JOIN` and a click
+    on a company puts all of them into that one. A right click moves them **as they stand**:
+    each keeps where it was from the middle of them all, round the click (one whose own spot
+    is water or a wall's face goes to the click itself). A right drag draws them out **along
+    one line**: a place every 5 px, shared out by their sizes, each company on the stretch
+    nearest where it is now so none crosses another, all facing the line's left. While the
+    line is drawn **each soldier's spot shows** as a dot - white and gold company by company -
+    where it will stand, pulled back onto its own side of a house or water as the soldiers
+    will be (`Session::line_out`, `Game::spot_in_line`).
   - A move onto a built wall puts the company **up on the wall**. It marches to the foot of the
     nearest stair to where the wall was clicked (on the same unbroken stretch of wall), and its
     soldiers climb the stair one after another, at half their pace, and walk along the walkway
