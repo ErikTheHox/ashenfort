@@ -815,7 +815,9 @@ toward that rather than stopping dead at a fixed stock (the plan and what is sti
 | Metal | half a coal, half an iron ore and half an ingot per villager | 30 of each | coal and iron mines, smelters |
 | War | what the garrisons want: a reserve of kit for their free places (one of each weapon for every tenth villager), arrows for every bowman, armour for every soldier without | - | weaponsmiths, arrowsmiths, leatherworkers |
 
-A good's target is never more than the stores have room for. How many of an industry's places are
+A good's target is never more than the stores have room for, and once there is as much of it as
+the stores have room for - what waits where it was made and what is carried counted in - none of
+its industry's places are wanted (since 2026-11-26: till then a worker stayed on, idle). How many of an industry's places are
 wanted falls smoothly with how much the town holds against its target, so a few keep working as
 others stop:
 
@@ -845,7 +847,8 @@ the hall on the map.
 - **Roads:** below a rule apart from the work's bars (since 2026-11-25), the stone a day for stone roads (0 to 100) and how much of it was
   taken today (see *Stone roads*).
 - **Ready-made plans:** Peace (food 30, wood 25, stone 20, metal 15, war 10), Growth (25, 30, 25,
-  15, 5) and At war (20, 15, 10, 20, 35). The town starts with a fifth each.
+  15, 5) and At war (20, 15, 10, 20, 35). The town starts on Growth (since 2026-11-26, the owner's;
+  before, a fifth each). A save keeps the plan it had.
 - **For each group:** what the town holds against its aim and yesterday's change, then how many
   work for it against the places wanted - or, short of hands, the places wanted and how many it
   will get, in red.
