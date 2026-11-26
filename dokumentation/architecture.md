@@ -365,10 +365,11 @@ tier 2; `supplies`, `claim_errand`, `roofed` and the house card all go by it. `p
 roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (recounted
 every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay` -> 2
 `RoofTiles`, `TILE_TICKS`, a unit of wood in `extras`, wood hauled by `supplies`) works while
-`roof_tiles < tiles_wanted + TILES_KEEP`. A `ClayPit` (recipe 0 -> 1 `Clay`, `CLAY_TICKS`, like a
-well's) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
-`CLAY_WATER` of its footprint. `settle` founds a kiln once a home is tier 2, and a pit (first,
-since the kiln and potter are locked till one stands) with
+`roof_tiles < tiles_wanted + TILES_KEEP`. A `ClayPit` (recipe 0 -> `CLAY_BATCH` `Clay` in `CLAY_BATCH` x
+`CLAY_TICKS`, five at a time since 2026-11-26) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
+`CLAY_WATER` of its footprint. `settle` founds a pit (first, since the kiln and potter are locked
+till one stands) and then kilns - `BRICK_KILNS` from the first day of summer, one before once
+there is an iron mine, a home of tier 2 or a potter - ahead of the open-sites limit, with
 `found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
 inland of one, turned to the water. Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
 `POT_TICKS`, wood in `extras`) works while `pottery < pots_wanted + POTTERY_KEEP`; `pots_wanted`
