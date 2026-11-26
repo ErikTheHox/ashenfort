@@ -106,6 +106,10 @@ other castle-building games; the rules are our own.
     pressed with none of the dead on the map turned to `HOLD` at once).
   - **Moving** (no button): with the company picked, right-click the map - it marches there and
     keeps its order there (an attack is called off: it holds there), facing the way it came.
+    On the way it turns aside for none of the dead (since 2026-11-26, the owner's: raiders on
+    guard rode on after flyers over a lake): its blades keep their places, striking only what
+    comes within reach, its bows shoot in passing; once there, its order again
+    (`Company::marching`).
     Or hold the right button and drag, Total War style: the line drawn is its new front. It
     marches to the line's middle and stands there as many across as the line is long (one
     every 5 px; bowmen rows a quarter wider), facing to the line's left - drawn left to right
@@ -138,7 +142,8 @@ other castle-building games; the rules are our own.
       climb it.
     - **Further:** a bowman up on a wall shoots 1.25 times as far (112 px).
     - **Stairs** stand on the inside of every wall: one each side of a gatehouse put in as the
-      wall is laid, one near each end, and more between, so none is 160 px from the next. Each
+      wall is laid, one near each end, and more between, so none is 96 px from the next (160
+      until 2026-11-26, the owner: "tighter" - about 66% more stairs on a long wall). Each
       is 6 px along the wall and 6 px deep. A stair is left out where its steps or its foot would
       be on a building, a fence, a bridge, an old road, water or rock. A gatehouse cut in by hand
       takes out a stair where it goes and gets none of its own.
@@ -323,7 +328,13 @@ other castle-building games; the rules are our own.
   2026-11-19 they cost no gold (the owner's choice). Gold buys from the trader and pays
   mercenaries.
 - **Kit:**
-  - A bowman: a bow and up to 60 arrows, refilled at the garrison.
+  - A bowman: a bow and up to 60 arrows, refilled at the garrison - and since 2026-11-26 (the
+    owner) a sword, no shield, as soon as their garrison or a store has one: the bowmen's
+    garrison keeps swords too, each bowman is handed one a day at a time, and the weaponsmith
+    counts a sword for every bowman without. With one of the dead within a sword's reach - one
+    climbed up onto the wall beside them, or come up to them on the ground - a bowman with a
+    sword holds his place and strikes it (two blows to put a skeleton down, as a swordsman's),
+    shooting none; further off he shoots as before. He does not break from his place to chase.
   - A swordsman or a cavalryman: a sword and a shield.
   - Armour if any is in store: bowmen prefer leather, swordsmen and cavalry iron. Iron
     protects more than leather.
@@ -331,7 +342,7 @@ other castle-building games; the rules are our own.
     company, or a tower's or ballista's crew - looks for better kit within 240 px of where they
     stand: in their garrison, an armory, an arrow supply or their camp's kitchen tent (never
     another garrison's store). Better is armour for one with none, iron for the leather of a
-    swordsman or cavalryman, a raider's missing sword, and iron-headed arrows for the
+    swordsman or cavalryman, a raider's or a bowman's missing sword, and iron-headed arrows for the
     wooden ones in a quiver. They walk over, change, hand in what they changed (the leather, the
     wooden arrows) at that store, and go back to their place. Those inside their garrison take
     from its store at once. Nobody goes while any of the dead are within 500 px, and one already
@@ -557,7 +568,8 @@ other castle-building games; the rules are our own.
      - It halts with its front at spear's reach, or, all bowmen, at 63 px.
    - **Spearmen** strike within 7 px for two blows every 2 seconds.
    - **Bowmen** loose an arrow every 2.5 seconds at the dead within 90 px. It flies, lands up to
-     3 px off, and strikes what is within 3 px of where it lands.
+     3 px off, and strikes what is within 3 px of where it lands - a hound within 4.5 px (since
+     2026-11-26, the owner: a little better at hitting dogs; `HOUND_ARROW_HIT`).
      Since 2026-11-19 every shot - a bowman's, a tower's, a ballista's - is aimed where its
      target will be when it comes down, going on as it went the tick before: before, a running
      hound was all but never hit (six raiders spent some 40 arrows each on one).
@@ -592,18 +604,23 @@ other castle-building games; the rules are our own.
      dead while up a tower.
    - *Tower crews done* (2026-11-18, [camps-plan.md](camps-plan.md) phase 4). Who mans a tower,
      first to last:
-     - **Its own crew:** a click on a tower opens its panel. `STAFF TOWER` raises a crew of 10
-       bowmen for it (4 until 2026-11-25, the owner's), enlisted from the villagers like any
+     - **Its own crew:** a click on a tower opens its panel. Its `CREW` slider (since 2026-11-26, the
+       owner's; `STAFF TOWER`, all 10, before) sets how many of its 10 places its own bowmen take,
+       0 to 10 (`Command::Crew`): raised if it has none, cut to size (the last to join go home), or
+       let go at 0. Bowmen (4 places until 2026-11-25, the owner's) are enlisted from the villagers like any
        company, each taking a bow from the tower's store (which now keeps 10 bows besides its
        arrows, gathered by the haulers). They live in the tower and stand on it - the
        platform's corners, then the bastions and boxes round it, none by the door
        (`TOWER_PLACES`) - shooting 1.95 times as far as from the ground (175 px; half as far again until 2026-11-24)
-       with arrows from its store. They take no orders ("A TOWER'S CREW STAYS ON ITS TOWER");
-       `DISBAND` on the panel lets them go.
+       with arrows from its store. They take no orders ("A TOWER'S CREW STAYS ON ITS TOWER").
+     - **Those hiding in it:** the places its crew leaves open go first to the grown villagers who
+       took refuge in the tower from the dead - they climb up to them and shoot with its bows and
+       arrows while they hide there (since 2026-11-26, the owner's: "part of the staff while they
+       are refuge"); children stay inside. Who flees where is unchanged: the nearest shelter.
      - **Bowmen posted by it:** with no crew, the first 10 bowmen of a company standing at its
        post within 60 px of the tower go in by its door and up to those places, shooting from
        there as far as a crew. They come down when the company moves on.
-     - **The town guards** on duty, as before, when no soldiers man it.
+     - **The town guards** on duty take what places are still open.
    - *Towers on walls done* (2026-11-18): a tower set down within its own size of a wall goes onto
      it - over the wall's middle where it is nearest, its door on the inside. The wall under it
      is cut away (and a stair there with it), as for a gatehouse; the way through stays shut, and

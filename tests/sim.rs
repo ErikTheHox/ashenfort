@@ -2361,6 +2361,54 @@ fn wooden_arrows_without_iron() {
     assert!(!bowmen.is_empty() && bowmen.iter().all(|s| s.iron_arrows == 0), "bowmen should enlist with wooden arrows");
 }
 
+/// Bowmen take a sword each, no shield, from their garrison (the owner,
+/// 2026-11-26): with one of the dead within a sword's reach a bowman holds
+/// his place and strikes it, shooting none; further off he shoots as before.
+/// The weaponsmith counts a sword for every bowman without one.
+#[test]
+fn bowmen_take_swords_and_strike_the_dead_beside_them() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Arm;
+    let mut game = bare_game(46);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let archery = game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    for (c, n) in [(Cargo::Bows, 10), (Cargo::Arrows, 20)] {
+        game.put(archery, c, n);
+    }
+    game.apply(Command::Hire(archery, 5)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.soldiers.iter().all(|s| s.arm == Arm::Bow && !s.sword), "no swords yet: none in store");
+    // (No swordsmen nor riders: the swords wanted are the bowmen's.)
+    assert!(game.arm_wants(Kind::Weaponsmith).iter().any(|&(c, n)| c == Cargo::Swords && n > 0), "swords wanted for the bowmen: {:?}", game.arm_wants(Kind::Weaponsmith));
+    assert_eq!(game.put(archery, Cargo::Swords, 10), 10, "the bowmen's garrison keeps swords");
+    run(&mut game, DAY_TICKS + 10);
+    assert!(game.soldiers.iter().all(|s| s.sword), "each has a sword now");
+    // One of the dead beside the first of them, slow to fall.
+    let (id, at) = game.soldiers.iter().find(|s| s.visible()).map(|s| (s.id, (s.x, s.y))).unwrap();
+    let mut d = Skeleton::new(900, at.0 + 2.0, at.1, DeadKind::Skeleton);
+    d.hp = 200;
+    game.skeletons.push(d);
+    let arrows = |g: &Game| g.soldiers.iter().find(|s| s.id == id).map(|s| s.arrows).unwrap();
+    let before = arrows(&game);
+    for _ in 0..120 {
+        game.tick();
+        if let Some(d) = game.skeletons.iter_mut().find(|d| d.id == 900) {
+            // (Held where it stands, the bowman beside it.)
+            let s = game.soldiers.iter().find(|s| s.id == id).map(|s| (s.x, s.y)).unwrap();
+            (d.x, d.y) = (s.0 + 2.0, s.1);
+        }
+    }
+    let hp = game.skeletons.iter().find(|d| d.id == 900).map_or(0, |d| d.hp);
+    assert!(hp < 200, "struck with the sword: {hp} left");
+    assert_eq!(arrows(&game), before, "no arrow shot at one so near");
+}
+
 /// A company is hired in a garrison: nobody enlists before; then - with no
 /// gold at all, soldiers cost none - it fills from the villagers - those who can be spared
 /// first - each taking their kit from the garrison's store, and its soldiers
@@ -2855,6 +2903,31 @@ fn the_armoured_dead_shrug_off_arrows() {
     assert!(bare_wood > 15, "wooden arrows bite a bare skeleton: {bare_wood} of 60");
     assert_eq!(iron_wood, 0, "and glance off iron");
     assert!((8..=32).contains(&iron_iron), "iron arrows bite about a third: {iron_iron} of 60");
+}
+
+/// An arrow coming down 4 px from a hound strikes it - HOUND_ARROW_HIT,
+/// the owner's "a little better at hitting dogs", 2026-11-26 - where 4 px
+/// from a skeleton it misses (ARROW_HIT).
+#[test]
+fn arrows_strike_a_hound_a_little_farther_off() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Arrow;
+    let mut game = bare_game(79);
+    let mut hits = |kind: DeadKind| {
+        game.skeletons.clear();
+        let mut d = Skeleton::new(0, 256.0, 256.0, kind);
+        d.hp = 200;
+        game.skeletons.push(d);
+        for _ in 0..20 {
+            game.skeletons[0].step = (0.0, 0.0);
+            (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, rallied: false });
+            game.tick();
+        }
+        200 - game.skeletons[0].hp as u32
+    };
+    assert_eq!(hits(DeadKind::Skeleton), 0, "4 px off a skeleton: a miss");
+    assert!(hits(DeadKind::Hound) >= 20, "4 px off a hound: every iron arrow strikes");
 }
 
 /// The bloated dead come from the twelfth raid. One makes its way to a
@@ -3377,6 +3450,49 @@ fn guards_man_the_towers() {
     run(&mut game, DAY_TICKS / 6);
     assert!(game.slain > 0, "the tower's archers should put some of the dead down");
     assert!(game.arrows < 20, "with the tower's arrows");
+}
+
+/// A tower's crew is set by its slider (`Command::Crew`): raised, cut,
+/// let go. The places it leaves open go to the grown villagers hiding in
+/// the tower, who shoot from them with its arrows (the owner, 2026-11-26).
+#[test]
+fn a_towers_crew_is_set_and_its_refugees_take_the_open_places() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let t = game.place_built(pose(Kind::Tower, 300.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 1_000);
+    let crew = |game: &Game| game.companies.iter().find(|c| c.home == t).map(|c| c.size);
+    game.apply(Command::Crew(t, 4)).unwrap();
+    assert_eq!(crew(&game), Some(4), "a crew of four raised");
+    game.apply(Command::Crew(t, 2)).unwrap();
+    assert_eq!(crew(&game), Some(2), "cut to two");
+    game.apply(Command::Crew(t, 0)).unwrap();
+    assert_eq!(crew(&game), None, "let go");
+    // Twelve grown villagers hiding in it, one of the dead in its reach:
+    // ten of them up at its places, shooting.
+    game.buildings[t as usize].as_mut().unwrap().goods[Cargo::Arrows as usize] = 20;
+    let door = game.buildings[t as usize].as_ref().unwrap().door_px();
+    let day = game.clock.day();
+    let hiding: Vec<u32> = game.npcs.iter().filter(|n| n.adult(day)).take(12).map(|n| n.id).collect();
+    assert_eq!(hiding.len(), 12);
+    for n in game.npcs.iter_mut().filter(|n| hiding.contains(&n.id)) {
+        (n.state, n.at, n.x, n.y) = (State::Hide, t, door.0, door.1);
+    }
+    // (Near enough to keep them hiding: within FEAR_RADIUS; held still.)
+    let mut dead = Skeleton::new(0, 300.0, 370.0, DeadKind::Skeleton);
+    dead.hp = 200;
+    game.skeletons.push(dead);
+    for _ in 0..200 {
+        (game.skeletons[0].x, game.skeletons[0].y, game.skeletons[0].step) = (300.0, 370.0, (0.0, 0.0));
+        game.tick();
+    }
+    // (A guard on duty may stand by as well, with no place left for it.)
+    assert_eq!(game.tower_up.len(), TOWER_ARCHERS, "ten of the twelve up");
+    assert!(game.tower_up.iter().all(|id| hiding.contains(id)), "all of them those hiding there");
+    assert!(game.npcs.iter().filter(|n| game.tower_up.contains(&n.id)).all(|n| game.on_tower(n) == Some(t)), "and counted as up on it");
+    assert!(game.skeletons.first().is_some_and(|d| d.hp < 200), "and shooting");
 }
 
 /// With a crow after them, a villager runs past the nearest shelter to one
@@ -5506,6 +5622,56 @@ fn a_company_keeps_its_order() {
     assert!((anchor(&game).0 - 800.0).hypot(anchor(&game).1 - 1100.0) < 3.0, "moved where they were sent");
 }
 
+/// A company sent somewhere goes there (the owner, 2026-11-26: raiders on
+/// guard rode on after flyers over a lake instead): on guard, with one of
+/// the dead in its reach off to the side of the way, it marches to the
+/// point, its swordsmen keeping their places; there, on guard again, it
+/// goes out after it.
+#[test]
+fn a_company_sent_somewhere_goes_there_first() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Order;
+    let mut game = Game::with_world(World::blank(2048), 47);
+    (game.autonomy, game.camping) = (false, false);
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Swordsmen, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 6)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let c = game.companies[0].id;
+    game.apply(Command::Order(c, Order::Guard)).unwrap();
+    run(&mut game, 50);
+    let (post, foe) = ((1250.0, 1024.0), (1150.0, 1250.0));
+    let mut dead = Skeleton::new(0, foe.0, foe.1, DeadKind::Skeleton);
+    (dead.hp, dead.wait) = (99, u16::MAX);
+    game.skeletons.push(dead);
+    game.apply(Command::Move(c, post)).unwrap();
+    let mut there = None;
+    for t in 0..900 {
+        game.tick();
+        game.skeletons[0].hp = 99;
+        let a = game.companies[0].anchor;
+        assert!((a.1 - 1024.0).abs() < 4.0, "straight on to the point, not off after the dead: {a:?} at tick {t}");
+        if (a.0 - post.0).hypot(a.1 - post.1) < 3.0 {
+            there = Some(t);
+            break;
+        }
+    }
+    assert!(there.is_some(), "at the point it was sent to");
+    run(&mut game, 300);
+    let a = game.companies[0].anchor;
+    assert!((a.0 - foe.0).hypot(a.1 - foe.1) < (post.0 - foe.0).hypot(post.1 - foe.1) - 20.0, "there, on guard again: out after the dead: {a:?}");
+}
+
 /// A company keeps together (the owner, 2026-11-26): on the march, a
 /// soldier pulled 40 px back from their place hurries CATCH_UP faster while
 /// the company eases to STRAGGLE_PACE - back in place within 80 ticks (some
@@ -7140,6 +7306,40 @@ fn a_potter_keeps_the_stores_stocked_with_nothing_wanted() {
     run(&mut game, 6 * DAY_TICKS);
     let pots = game.stock(Cargo::Pottery);
     assert!((MIN_STOCK.0..MIN_STOCK.0 + 6).contains(&pots), "pottery made up to the least kept, and no more: {pots}");
+}
+
+/// A wall's builders work on past the evening, two hours (WALL_OVERTIME),
+/// while a house's stop (the owner, 2026-11-26).
+#[test]
+fn walls_are_built_into_the_evening() {
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 300.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    for (c, n) in [(Cargo::Food, 3_000), (Cargo::Wood, 500), (Cargo::Stone, 500)] {
+        game.set_stock(c, n);
+    }
+    let house = game.place(pose(Kind::House, 200.0, 330.0, 0.0, 1.0)).unwrap();
+    let plan = game.plan_line(Kind::StoneWall, (150.0, 140.0), None, (360.0, 140.0), false);
+    let line = game.place_line(plan, false).unwrap();
+    let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
+    let wall = |game: &Game| sections.iter().map(|&s| game.buildings[s as usize].as_ref().map_or(0, |b| b.progress)).sum::<u32>();
+    // Past the evening, later than anyone's working day runs on its own
+    // (T_STAGGER): the wall's builders still at it.
+    run(&mut game, 60);
+    let evening = game.clock.schedule().1;
+    let late = (1.0 - T_EARLY) * T_STAGGER + 0.002;
+    while game.clock.day_frac() < evening + late {
+        game.tick();
+    }
+    let (house_then, wall_then) = (game.buildings[house as usize].as_ref().unwrap().progress, wall(&game));
+    assert!(wall_then > 0, "the wall was begun first");
+    while game.clock.day_frac() < evening + late + 0.03 {
+        game.tick();
+    }
+    let at_wall = game.npcs.iter().filter(|n| sections.contains(&n.site)).count();
+    assert!(at_wall > 0 && wall(&game) > wall_then, "late in the evening the wall still goes up: {at_wall} at it, {wall_then} -> {}", wall(&game));
+    assert_eq!(game.buildings[house as usize].as_ref().unwrap().progress, house_then, "the house's work stopped at the evening");
 }
 
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.

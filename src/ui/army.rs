@@ -36,6 +36,8 @@ pub(super) enum ArmyAct {
     /// A planner's slider set (`Command::Zone`): the building, which
     /// slider, the percent.
     Zone(u16, u8, u8),
+    /// A tower's crew slider set (`Command::Crew`): the tower, how many.
+    Crew(u16, u8),
     /// The trade panel's deal in the making (`Session::trade_draft`): of a good
     /// (its place in `Cargo::ALL`), sell one fewer or more; buy one fewer or
     /// more; of a rarer thing (`trader::RARES`), one fewer or more.
@@ -198,6 +200,7 @@ impl ArmyPanel {
         self.pieces.iter().filter(|p| (p.x..p.x + p.w).contains(&u) && (p.y..p.y + p.h).contains(&v)).find_map(|p| match (p.act, p.look) {
             (Some(ArmyAct::Share(g, _)), Look::Slider(_)) => Some(ArmyAct::Share(g, ((u - p.x) * 100 / (p.w - 1).max(1)).clamp(0, 100) as u8)),
             (Some(ArmyAct::Zone(b, k, _)), Look::Slider(_)) => Some(ArmyAct::Zone(b, k, ((u - p.x) * 100 / (p.w - 1).max(1)).clamp(0, 100) as u8)),
+            (Some(ArmyAct::Crew(t, _)), Look::Slider(_)) => Some(ArmyAct::Crew(t, (((u - p.x) as f32 / (p.w - 1).max(1) as f32 * TOWER_ARCHERS as f32).round() as i32).clamp(0, TOWER_ARCHERS as i32) as u8)),
             (Some(ArmyAct::Roads(_)), Look::Slider(_)) => Some(ArmyAct::Roads(((u - p.x) * ROAD_BUDGET_MAX as i32 / (p.w - 1).max(1)).clamp(0, ROAD_BUDGET_MAX as i32) as u8)),
             (act, _) => act,
         })
@@ -325,17 +328,30 @@ impl Session {
                 let bows = b.goods[Cargo::Bows as usize];
                 let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
                 p.line(&mut y, format!("{bows} BOWS AND {arrows} ARROWS IN ITS STORE"), DIM);
-                p.line(&mut y, "WITHOUT A CREW: BOWMEN POSTED BY IT, OR THE GUARDS".to_string(), DIM);
+                p.line(&mut y, "OPEN PLACES: THOSE HIDING IN IT, THEN THE GUARDS".to_string(), DIM);
+                p.line(&mut y, "NO CREW: BOWMEN POSTED BY IT TAKE THEM ALL".to_string(), DIM);
             } else {
                 p.line(&mut y, format!("ITS OWN CREW: {} OF {BALLISTA_CREW}", b.residents), DIM);
                 p.line(&mut y, format!("{} BOLTS IN ITS STORE", b.goods[Cargo::Bolts as usize]), DIM);
                 p.line(&mut y, "WITHOUT A CREW: TWO OF A COMPANY POSTED BY IT".to_string(), DIM);
             }
             p.rule(&mut y);
-            let staff = if tower { "STAFF TOWER" } else { "STAFF BALLISTA" };
-            match game.companies.iter().find(|c| c.home == g) {
-                Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
-                None => p.planks(&mut y, &[(staff.to_string(), 0, ArmyAct::Hire(g), false)]),
+            if tower {
+                // (A slider for its crew, 0 to TOWER_ARCHERS: the owner, 2026-11-26 -
+                // STAFF TOWER and DISBAND before, all or none.)
+                let size = game.companies.iter().find(|c| c.home == g).map_or(0, |c| c.size);
+                let label_w = text_width("CREW 10") + CHAR_W;
+                p.put(PANEL_PAD, y, label_w, LINE, format!("CREW {size}"), INK, None, Look::Text);
+                if let Some(q) = p.pieces.last_mut() {
+                    q.tip = Some(format!("DRAG: HOW MANY OF ITS {TOWER_ARCHERS} PLACES ITS OWN BOWMEN TAKE"));
+                }
+                p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Crew(g, size)), Look::Slider((size as u32 * 100 / TOWER_ARCHERS as u32) as u8));
+                y += LINE + 1;
+            } else {
+                match game.companies.iter().find(|c| c.home == g) {
+                    Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
+                    None => p.planks(&mut y, &[("STAFF BALLISTA".to_string(), 0, ArmyAct::Hire(g), false)]),
+                }
             }
             p.h = y + PANEL_PAD - GAP;
             (p.x, p.y) = (2, TOP_BAR + 2);
@@ -455,6 +471,9 @@ impl Session {
                 if (cargo != Cargo::Swords || s.arm != crate::sim::war::Arm::Raider || s.sword) && !s.kit_due.contains(&cargo) {
                     add(cargo, n);
                 }
+            }
+            if s.arm == crate::sim::war::Arm::Bow && s.sword {
+                add(Cargo::Swords, 1);
             }
             match s.armour {
                 1 => add(Cargo::LeatherArmour, 1),
@@ -973,6 +992,7 @@ impl Session {
             ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
             ArmyAct::Roads(stone) => self.game.apply(Command::Roads(stone)),
             ArmyAct::Zone(planner, slider, percent) => self.game.apply(Command::Zone(planner, slider, percent)),
+            ArmyAct::Crew(tower, size) => self.game.apply(Command::Crew(tower, size)),
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == [c] { Vec::new() } else { vec![c] };
                 Ok(())
@@ -1252,5 +1272,24 @@ mod tests {
         assert_eq!(eye(&mut s), (800.0, 512.0), "out: over its front line, at the rally point");
         s.game.companies[0].formed = false;
         assert_eq!(eye(&mut s), (600.0, 512.0), "at home: over its garrison");
+    }
+
+    /// A tower's panel has a slider for its crew: pressed two fifths along,
+    /// a crew of four (the owner, 2026-11-26).
+    #[test]
+    fn a_towers_crew_slider_sets_its_crew() {
+        let mut game = Game::with_world(crate::world::World::blank(1024), 7);
+        (game.autonomy, game.camping) = (false, false);
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        game.place_built(pose(Kind::TownHall, 300.0, 512.0)).unwrap();
+        let t = game.place_built(pose(Kind::Tower, 600.0, 512.0)).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 8 });
+        s.pinned = Some(t);
+        let p = s.garrison_panel().unwrap();
+        let q = p.pieces.iter().find(|q| matches!(q.act, Some(ArmyAct::Crew(..)))).expect("a crew slider");
+        let act = p.hit(p.x + q.x + (q.w - 1) * 2 / 5, p.y + q.y + q.h / 2).unwrap();
+        assert_eq!(act, ArmyAct::Crew(t, 4));
+        s.army_act(act);
+        assert_eq!(s.game.companies.iter().find(|c| c.home == t).map(|c| c.size), Some(4), "a crew of four raised");
     }
 }

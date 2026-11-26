@@ -615,6 +615,45 @@ pub fn night_of(clock: &crate::time::Clock) -> u32 {
     if clock.day_frac() < 0.5 { day.saturating_sub(1) } else { day }
 }
 
+/// A batch of `to` at a carpenter's (`Kind::Carpenter`), else at a
+/// weaponsmith's or an arrowsmith's: wood is what is brought to it.
+fn ordered(kind: Kind, to: Cargo) -> Recipe {
+    match to {
+        Cargo::Carts => (Cargo::Wood, Cargo::Carts, 3, 1, CART_TICKS),
+        Cargo::HorseCarts => (Cargo::Wood, Cargo::HorseCarts, 5, 1, HORSE_CART_TICKS),
+        _ if kind == Kind::Carpenter => (Cargo::Wood, Cargo::Barrels, 1, 2, BARREL_TICKS),
+        Cargo::Shields => (Cargo::Wood, Cargo::Shields, 2, 1, SHIELD_TICKS),
+        Cargo::Bows => (Cargo::Wood, Cargo::Bows, 2, 1, BOW_TICKS),
+        // Nothing is brought for armour: the iron and coal come from the stores.
+        Cargo::Mail => (Cargo::Wood, Cargo::Mail, 0, 1, MAIL_TICKS),
+        Cargo::Swords => (Cargo::Wood, Cargo::Swords, 0, 1, SWORD_TICKS),
+        Cargo::WoodArrows => (Cargo::Wood, Cargo::WoodArrows, 1, 1, WOOD_ARROW_TICKS),
+        Cargo::Bolts => (Cargo::Wood, Cargo::Bolts, 1, 1, BOLT_TICKS),
+        _ => (Cargo::Wood, Cargo::Arrows, 1, 1, ARROW_TICKS),
+    }
+}
+
+/// Every batch a kind of building can make, as its card's recipe band
+/// shows it - for the build menu's tip: a workshop's recipe, or each it
+/// may brew or make on order; a mine's batch (nothing brought); the
+/// charcoal kiln's burn.
+pub fn recipes(kind: Kind) -> Vec<Recipe> {
+    match kind {
+        Kind::Brewery => [Cargo::Barley, Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
+        Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
+        Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+            let c = match kind {
+                Kind::Mine => Cargo::Stone,
+                Kind::CoalMine => Cargo::Coal,
+                _ => Cargo::IronOre,
+            };
+            vec![(c, c, 0, MINE_BATCH, MINE_TICKS * MINE_BATCH as u32)]
+        }
+        Kind::CharcoalBurner => vec![(Cargo::Wood, Cargo::Coal, KILN_WOOD as u8, KILN_COAL as u8, KILN_DAYS * DAY_TICKS)],
+        _ => recipe(kind).into_iter().collect(),
+    }
+}
+
 /// What a workshop makes of what: (goods in, goods out, units in, units out,
 /// ticks of work per batch).
 pub fn recipe(kind: Kind) -> Option<Recipe> {
@@ -1203,11 +1242,13 @@ impl Game {
             let end = bed + INN_LATE;
             ((now.t >= bed && now.t < end) || (end > 1.0 && now.t < end - 1.0)) && self.inn_goer(n, now.day)
         };
+        // (A builder on a wall's site works on WALL_OVERTIME past the evening.)
+        let overtime = if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.built && b.kind().laid()) { WALL_OVERTIME } else { 0.0 };
         let phase = if late {
             Phase::Evening
         } else if now.t < now.wake + o || now.t >= bed {
             Phase::Night
-        } else if now.t < now.evening + o {
+        } else if now.t < now.evening + o + overtime {
             Phase::Day
         } else {
             Phase::Evening
@@ -1557,11 +1598,7 @@ impl Game {
             Kind::Carpenter => {
                 let b = self.buildings[job as usize].as_ref()?;
                 let to = if b.stored > 0 { b.making } else { self.carpentry_at(b)? };
-                Some(match to {
-                    Cargo::Carts => (Cargo::Wood, Cargo::Carts, 3, 1, CART_TICKS),
-                    Cargo::HorseCarts => (Cargo::Wood, Cargo::HorseCarts, 5, 1, HORSE_CART_TICKS),
-                    _ => (Cargo::Wood, Cargo::Barrels, 1, 2, BARREL_TICKS),
-                })
+                Some(ordered(Kind::Carpenter, to))
             }
             // So does a weaponsmith's or an arrowsmith's: wood is what is
             // brought to it, and the iron for heads is drawn from the stores
@@ -1569,16 +1606,7 @@ impl Game {
             Kind::Weaponsmith | Kind::Arrowsmith => {
                 let b = self.buildings[job as usize].as_ref()?;
                 let to = if b.stored > 0 { b.making } else { self.smithing_at(b)? };
-                Some(match to {
-                    Cargo::Shields => (Cargo::Wood, Cargo::Shields, 2, 1, SHIELD_TICKS),
-                    Cargo::Bows => (Cargo::Wood, Cargo::Bows, 2, 1, BOW_TICKS),
-                    // Nothing is brought for armour: the iron and coal come from the stores.
-                    Cargo::Mail => (Cargo::Wood, Cargo::Mail, 0, 1, MAIL_TICKS),
-                    Cargo::Swords => (Cargo::Wood, Cargo::Swords, 0, 1, SWORD_TICKS),
-                    Cargo::WoodArrows => (Cargo::Wood, Cargo::WoodArrows, 1, 1, WOOD_ARROW_TICKS),
-                    Cargo::Bolts => (Cargo::Wood, Cargo::Bolts, 1, 1, BOLT_TICKS),
-                    _ => (Cargo::Wood, Cargo::Arrows, 1, 1, ARROW_TICKS),
-                })
+                Some(ordered(Kind::Weaponsmith, to))
             }
             // A leatherworker's: armour while a garrison wants it, else coats
             // while people will have nothing warm by spring and there is wool
@@ -2647,11 +2675,14 @@ impl Game {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
             // A forester's hut is built before any other site (the owner,
             // 2026-11-20) - the nearest first, but after a starred one (-1);
-            // then a wall a giant broke counts as eight times as near, a well
+            // then a wall a giant broke counts as 32 times as near, any other
+            // wall, gate or moat eight times (the owner, 2026-11-26), a well
             // four times; the rest by how near they are.
             let d = if b.kind() == Kind::Woodcutter {
                 dist2(b) / 1e9 - 0.5
             } else if b.broken {
+                dist2(b) / 1024.0
+            } else if b.kind().laid() {
                 dist2(b) / 64.0
             } else if b.kind() == Kind::Well {
                 dist2(b) / 16.0
@@ -5331,7 +5362,7 @@ pub(super) fn fetch_least(kind: Kind) -> u8 {
 /// arrows a unit of iron for its heads, and a shield one for its boss and
 /// rim (the owner, 2026-11-25); iron armour two of iron and one of
 /// coal; a tannery's batch a unit of wood, its bark for the liquor.
-pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
+pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
         Cargo::Arrows | Cargo::Bolts | Cargo::Shields => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],

@@ -3511,6 +3511,12 @@ Like in the smithy wht after it it 100% does it sometimes start 80% then 20% log
 
 The current wave spawned directly in my settalment, in my current game why?
 
+pull the latest chnages and build it
+
+pull the latest and build it
+
+Now make the tooltip for building menu use icons instead of 20 wood 10 bricks. make it with real icon. laber time is not required, but a clock and a number in hours can be fine. for the production shoing the same row as in the production building is a nice verion for it. keep the description
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3691,6 +3697,11 @@ We are gonna handle bricks now. if the player does not start them of by end of s
 Answers: count - "Yes, top up to 1 + 2 (Recommended)"; stone - "Place anyway, wait for stone"; no water - "Search up to 640 px (Recommended)"; spare - "30: smelter, smithy, weaponsmith (Recommended)".
 
 Answers (soldiers sticking together, the war map): slow-down - "10% (Recommended)"; behind - "Over 16 px from their place (Recommended)"; war map - "Icon, click toggles (Recommended)".
+
+2026-11-26
+When a rader company have aim in on a enemy, and i click them to move, i expect them to follow my command and nut just hunt the enemy dow. in my case it was flyers over a lake, this was iritating
+
+Answers: on the way - "Keep marching, shoot in passing (Recommended)"; arrived - "Resume their order"; who - "All companies (Recommended)".
 
 == Session cceac610 (2026-11-24) ==
 2026-11-24
@@ -3883,6 +3894,15 @@ Make sure if there is workers that they work, untill some minimal level of produ
   Which minimum should the stores be kept at? -> 40, +0.3 a head (Recommended)
 think of how to set this min target for most productions
 Add a master volume to the game menu above the other sound volumes
+one shell is stuck
+all merged?
+Arrows need to be slightly better at hitting dogs. Walls needs higher priority for construction
+they can stay longer to work on walls like 2h more than other jobs
+  How much higher should wall sites (wall, gate, moat) rank when builders pick their next site? -> Counted 8x nearer
+And add staffing level for tower, add a dragable, so i can staff a few persons in a tower, still refuge, and if open slot they will be part of the "staff" while they are refuge in the towers
+  Tower staffing: today STAFF TOWER hires a full crew of 10 bowmen (soldiers) and DISBAND lets them go. What should the new slider on the tower's panel set? -> Soldier crew 0-10 (Recommended)
+  Who fills the places the crew leaves open (10 minus the slider) while the dead are near? -> Refugees, then guards (Recommended)
+  Should villagers fleeing the dead prefer a tower with open places over a nearer shelter? -> No, nearest as now (Recommended)
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
@@ -4348,3 +4368,8 @@ Now i have a giant stuck on a stream in my current save, check out why, giants, 
 2026-11-26 10:17 UTC  PR #518: Bricks come early - a clay pit and 2 brick kilns from summer (one as soon as there is an iron mine), ahead of other sites, no stone waited for; clay searched to 640 px; 30 bricks kept
 2026-11-26 10:48 UTC  PR #519: Gatehouses of stone, breaches mended with the dead near, towers in the walled test town
 2026-11-26 10:53 UTC  PR #520: stone map: stones mined whole, 20 kept, some under trees, sites cleared of stones
+2026-11-26 12:13 UTC  PR #521: bowmen carry swords and strike the dead beside them; 66% more wall stairs
+2026-11-26 12:16 UTC  PR #522: The build menu's tip by icons: costs, a clock, and what it makes as a band
+2026-11-26 12:23 UTC  PR #523: Walls go first and into the evening; arrows a little surer on hounds
+2026-11-26 12:24 UTC  PR #525: A company sent somewhere goes there first - no target taken, blades keep their places, bows shoot in passing - then its order again
+2026-11-26 12:35 UTC  PR #526: A tower's crew by a slider; those hiding in it take the open places

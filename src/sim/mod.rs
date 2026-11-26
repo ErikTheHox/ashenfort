@@ -150,6 +150,9 @@ pub enum Command {
     Rehire(u32),
     /// A company is disbanded: its soldiers go home and are villagers again.
     Disband(u32),
+    /// A tower's own crew set to so many bowmen, 0 to TOWER_ARCHERS: raised,
+    /// grown, cut (the last to join let go) or let go (the owner, 2026-11-26).
+    Crew(u16, u8),
     /// Where a garrison's new companies meet (None: the spawn point).
     Rally(u16, Option<(f32, f32)>),
     /// Where new garrisons' companies meet, by default.
@@ -319,6 +322,10 @@ pub struct Game {
     /// while the villagers are out of `npcs`, stepping).
     #[serde(skip)]
     pub bowmen: (u32, u32),
+    /// The villagers hiding in a tower who are up on it, at the places its
+    /// crew leaves open (`man_towers`, every tick).
+    #[serde(skip)]
+    pub tower_up: Vec<u32>,
     /// What the taxes brought in last midnight.
     pub taxed: u32,
     /// The dead put down, and travellers hired to fight them.
@@ -783,6 +790,7 @@ impl Game {
             arrows_flying: Vec::new(),
             half_sheaves: Vec::new(),
             bowmen: (0, 0),
+            tower_up: Vec::new(),
             slain: 0,
             hired: 0,
             taxed: 0,
@@ -1876,7 +1884,10 @@ impl Game {
                 let places = room(Kind::Swordsmen) + ride(war::Arm::Cavalry);
                 let swords = kit(places + ride(war::Arm::Raider)) + unarmed;
                 let front = bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + swords;
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords), (Cargo::Mail, front)]
+                // (And a sword for every bowman without one, no shield: since
+                // 2026-11-26.)
+                let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (kit(room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
@@ -2267,6 +2278,7 @@ impl Game {
             Command::Join(into, from) => self.join_companies(into, from),
             Command::Rehire(company) => self.rehire(company),
             Command::Disband(company) => self.disband_company(company),
+            Command::Crew(tower, size) => self.set_crew(tower, size),
             Command::Rally(garrison, at) => self.set_rally(garrison, at),
             Command::Troop(stable, arm) => self.set_troop(stable, arm),
             Command::SpawnPoint(at) => {
