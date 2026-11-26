@@ -4379,3 +4379,4 @@ Now i have a giant stuck on a stream in my current save, check out why, giants, 
 2026-11-26 12:35 UTC  PR #526: A tower's crew by a slider; those hiding in it take the open places
 2026-11-26 12:37 UTC  PR #528: Towers manned when attacked or against flyers; villagers found towers from the first winter
 2026-11-26 12:42 UTC  PR #529: Soldiers and the dead wade streams (up to 6 px, slowly); a raid's lane push no longer fights a walker's way
+2026-11-26 13:26 UTC  PR #530: Fishery turned by hand; a farm picked is marked whole, with its land
