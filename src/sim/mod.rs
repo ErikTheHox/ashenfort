@@ -157,8 +157,6 @@ pub enum Command {
     Rally(u16, Option<(f32, f32)>),
     /// Where new garrisons' companies meet, by default.
     SpawnPoint(Option<(f32, f32)>),
-    /// The troop a war stable trains (only while it has no company).
-    Troop(u16, war::Arm),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
     /// A deal with the trader while it is camped: what the town sells (to be
@@ -663,10 +661,10 @@ pub struct Game {
     /// The food the markets hold, counted once a tick.
     #[serde(skip)]
     market_food: u32,
-    /// The TOWN_SQUARE squares within RAIDER_REACH of a building, and the
-    /// buildings' mark they were worked out for (`Game::keep_town_reach`).
+    /// The buildings' mark the town's reach (`muster_reach`, `town_near`)
+    /// was last worked out for (`Game::keep_town_reach`).
     #[serde(skip)]
-    pub(crate) town_reach: (Option<u64>, Vec<bool>),
+    pub(crate) town_reach: Option<u64>,
     /// The same squares within RAID_MUSTER of a building: where a raid
     /// gathers no nearer (`Game::at_muster`), worked out with `town_reach`.
     #[serde(skip)]
@@ -971,7 +969,7 @@ impl Game {
             pickups: Vec::new(),
             rooms: [0; GOODS],
             market_food: 0,
-            town_reach: (None, Vec::new()),
+            town_reach: None,
             muster_reach: Vec::new(),
             town_near: Vec::new(),
             alarm: false,
@@ -1105,9 +1103,6 @@ impl Game {
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
             self.nearer_hands();
-        }
-        if tick % LEVY_TICKS == 29 {
-            self.lead_horses(true);
         }
         if tick % ENLIST_TICKS == 9 {
             self.recruit();
@@ -1490,15 +1485,10 @@ impl Game {
 
     /// Horses sent where they are wanted - a pair at every mine whose gin is
     /// cleared and one for its horse cart, one for each horse cart a
-    /// logistics center keeps, and one for every rider a war stable has
-    /// still to raise - each from the nearest horse farm with more than its
-    /// breeding pair, or one kept at a logistics center, a farm or the hall.
-    /// Every morning for all of them (`feed_horses`); and for the riders
-    /// alone (`riders_only`) at every levy, so a war stable called to arms
-    /// has its horses as soon as they can walk there, not the next morning
-    /// (the owner, 2026-11-24: a stable of 19 horses, and nobody enlisted
-    /// till midnight).
-    fn lead_horses(&mut self, riders_only: bool) {
+    /// logistics center keeps - each from the nearest horse farm with more
+    /// than its breeding pair, or one kept at a logistics center, a farm or
+    /// the hall. Every morning (`feed_horses`).
+    fn lead_horses(&mut self) {
         // Where horses are wanted: a pair at every mine whose gin is cleared
         // and one for its horse cart, and at a logistics center one for each
         // horse cart it keeps.
@@ -1506,20 +1496,15 @@ impl Game {
             .filter_map(|i| {
                 let b = self.buildings[i].as_ref().filter(|b| b.built)?;
                 let want = match b.kind() {
-                    k if k.quarries().is_some() && b.yard_clear && !riders_only => HORSES_PER_MINE + MINE_CART_HORSES,
-                    Kind::FireBrigade if !riders_only => BRIGADE_HORSES,
-                    Kind::Logistics if !riders_only => b.goods[Cargo::HorseCarts as usize],
-                    // A war stable: a horse for every rider still to be raised.
-                    Kind::WarStable => self.to_raise(i as u16),
+                    k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
+                    Kind::FireBrigade => BRIGADE_HORSES,
+                    Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     _ => return None,
                 };
                 let have = b.horses as u32 + b.cart_away as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
                 (have < want).then_some((i, want - have))
             })
             .collect();
-        // A war stable's riders are mounted first.
-        let mut wanted = wanted;
-        wanted.sort_by_key(|&(i, _)| self.buildings[i].as_ref().is_none_or(|b| b.kind() != Kind::WarStable));
         for (to, short) in wanted {
             for _ in 0..short {
                 let Some(at) = self.buildings[to].as_ref().map(|b| (b.pose.x, b.pose.y)) else { break };
@@ -1532,16 +1517,12 @@ impl Game {
                     d(a).total_cmp(&d(b))
                 });
                 let Some(f) = from else { break };
-                let Some((door, drew)) = self.buildings[f].as_mut().map(|b| {
+                let Some(door) = self.buildings[f].as_mut().map(|b| {
                     b.horses -= 1;
-                    (b.door_px(), b.horsed && b.kind().own_cart().is_none())
+                    b.door_px()
                 }) else {
                     break;
                 };
-                // (Between the mornings' counts: one fewer to draw a horse cart.)
-                if riders_only && drew {
-                    self.spare_horses = self.spare_horses.saturating_sub(1);
-                }
                 self.send_horse(door, to as u16);
             }
         }
@@ -1556,11 +1537,9 @@ impl Game {
     /// only while its herd is fed; fed horses beyond the pairs may draw the
     /// horse carts.
     fn feed_horses(&mut self) {
-        self.lead_horses(false);
+        self.lead_horses();
         // (Counting the horses on their way, and those drawing horse carts.)
-        // (And those the riders ride.)
-        let riders = self.soldiers.iter().filter(|s| s.arm.mounted()).count() as u32;
-        let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1] + riders, 0);
+        let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1], 0);
         for i in 0..self.buildings.len() {
             let Some((kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| (b.kind(), b.horses as u32)) else { continue };
             // In spring and summer they graze their pen while it is grass
@@ -1571,7 +1550,7 @@ impl Game {
             self.tally(Cargo::Hay, 0, hay);
             let fed = grazing || hay == horses;
             total += horses;
-            if fed && kind.own_cart().is_none() && kind != Kind::WarStable {
+            if fed && kind.own_cart().is_none() {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
             }
             if let Some(b) = self.buildings[i].as_mut() {
@@ -1607,14 +1586,12 @@ impl Game {
     }
 
     /// Horses wanted that are not yet there: a pair at every mine and one
-    /// for its cart, one for every horse cart, less the spare ones, and one
-    /// for every rider a war stable is still to raise.
+    /// for its cart, and one for every horse cart, less the spare ones.
     pub fn horses_wanted(&self) -> u32 {
         let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u32;
         let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter_map(|(i, b)| b.kind().own_cart().filter(|_| b.built).map(|gin| (gin + MINE_CART_HORSES).saturating_sub(b.horses as u32 + b.cart_away as u32 + coming(i)))).sum();
         let carts = (self.horse_carts + self.carts_out[1]).saturating_sub(self.spare_horses);
-        let riders: u32 = (0..self.buildings.len()).filter_map(|i| self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::WarStable).map(|b| self.to_raise(i as u16).saturating_sub(b.horses as u32 + coming(i)))).sum();
-        at_mines + carts + riders
+        at_mines + carts
     }
 
     /// Where a horse that came with a wagon is kept: at the nearest horse
@@ -1903,27 +1880,22 @@ impl Game {
     /// bowman's quiver, armour for every soldier without.
     pub fn arm_wants(&self, smith: Kind) -> Vec<(Cargo, u32)> {
         let room = |kind: Kind| self.built_of(kind).map(|(_, b)| GARRISON_SIZE.saturating_sub(b.residents as u32)).sum::<u32>();
-        // War stables, by the troop each trains: room for riders, as a garrison's.
-        let ride = |arm: war::Arm| self.built_of(Kind::WarStable).filter(|(_, b)| b.troop == arm).map(|(i, _)| self.to_raise(i)).sum::<u32>();
         let reserve = ((self.pop as f32 * ARMS_SHARE) as u32).max(ARMS_FLOOR);
         let kit = |places: u32| places.min(reserve);
         let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
         let focus = self.focus(plan::Group::War);
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                // (A raider fights with bow and sword: no shield. Those who
-                // rode out with the bow alone still want theirs.)
-                let unarmed = self.soldiers.iter().filter(|s| s.arm == war::Arm::Raider && !s.sword).count() as u32;
-                let places = room(Kind::Swordsmen) + ride(war::Arm::Cavalry);
-                let swords = kit(places + ride(war::Arm::Raider)) + unarmed;
-                let front = bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + swords;
+                let places = room(Kind::Swordsmen);
+                let swords = kit(places);
+                let front = bare(war::Arm::Sword) + swords;
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
                 let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
                 vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
-                let (free, bowmen) = (kit(room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
+                let (free, bowmen) = (kit(room(Kind::Archery)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron the tools, swords
                 // and mail do not want, else wooden ones.
                 let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Swords | Cargo::Mail) && self.arm_held(c) < want);
@@ -1932,7 +1904,7 @@ impl Game {
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
-            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + kit(room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider)))],
+            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + kit(room(Kind::Archery)))],
             _ => Vec::new(),
         };
         wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()
@@ -2313,7 +2285,6 @@ impl Game {
             Command::Disband(company) => self.disband_company(company),
             Command::Crew(tower, size) => self.set_crew(tower, size),
             Command::Rally(garrison, at) => self.set_rally(garrison, at),
-            Command::Troop(stable, arm) => self.set_troop(stable, arm),
             Command::SpawnPoint(at) => {
                 self.spawn_point = at;
                 Ok(())
@@ -2517,7 +2488,6 @@ impl Game {
             tool_wear: 0,
             seat_next: 0,
             rally: None,
-            troop: war::Arm::Raider,
             tied: 0,
             raised: 0,
             // An armory gathers arms and armour, an arrow supply arrows.

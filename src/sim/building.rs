@@ -53,8 +53,6 @@ pub enum Kind {
     Graveyard,
     // Tents pitched by soldiers stationed out at a rally point.
     FieldCamp,
-    // Raiders, cavalry and horse archers, and their horses.
-    WarStable,
     // A ditch of water before the walls.
     Moat,
     /// Smelts iron ore with coal into iron ingots.
@@ -72,8 +70,6 @@ pub enum Kind {
     Tent,
     CampFire,
     WoodPile,
-    /// A camp's pen for its riders' horses, with a hay rack.
-    HorsePen,
     /// A hunter's lodge: its people range far out after small game, and bring
     /// back meat and hides.
     Hunter,
@@ -153,7 +149,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 62;
+pub const KINDS: usize = 60;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -654,8 +650,6 @@ const TENT: [Part; 1] = [rect(0.0, 0.0, 3.5, 4.0)];
 const CAMP_FIRE: [Part; 1] = [disc(0.0, 0.0, 2.5)];
 // A camp's wood pile: one square of stacked firewood.
 const WOOD_PILE: [Part; 1] = [rect(0.0, 0.0, 3.5, 3.5)];
-// A camp's horse pen: stakes round trodden ground, the hay rack at the back.
-const HORSE_PEN: [Part; 1] = [rect(0.0, 0.0, 8.5, 6.5)];
 // A hall of stone with a tower of its own, where the war is planned.
 // An arrow supply: a covered box of arrows, as big as a market stall.
 const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
@@ -804,8 +798,6 @@ const TOWER: [Part; 8] = [
     rect(-12.5, 0.0, 2.0, 3.0),
 ];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
-// A long stable of stalls, and the riding ground fenced behind it.
-const WAR_STABLE: [Part; 2] = [rect(0.0, 0.0, 18.5, 8.5), rect(0.0, -21.5, 19.5, 12.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -19.0);
 
@@ -845,7 +837,6 @@ impl Kind {
             Kind::Tent => "TENT",
             Kind::CampFire => "CAMP FIRE",
             Kind::WoodPile => "WOOD PILE",
-            Kind::HorsePen => "HORSE PEN",
             Kind::Smelter => "SMELTER",
             Kind::CharcoalBurner => "CHARCOAL BURNER",
             Kind::Carpenter => "CARPENTER",
@@ -867,7 +858,6 @@ impl Kind {
             Kind::PigFarm => "PIG FARM",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
-            Kind::WarStable => "WAR STABLE",
             Kind::Moat => "MOAT",
             Kind::FieldCamp => "KITCHEN TENT",
             Kind::Graveyard => "GRAVEYARD",
@@ -915,7 +905,6 @@ impl Kind {
             Kind::Tent => &TENT,
             Kind::CampFire => &CAMP_FIRE,
             Kind::WoodPile => &WOOD_PILE,
-            Kind::HorsePen => &HORSE_PEN,
             Kind::Smelter => &SMELTER,
             Kind::CharcoalBurner => &CHARCOAL_BURNER,
             Kind::Carpenter => &CARPENTER,
@@ -937,7 +926,6 @@ impl Kind {
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
             Kind::FieldCamp => &FIELD_CAMP,
-            Kind::WarStable => &WAR_STABLE,
             Kind::Moat => &MOAT,
             Kind::Graveyard => &GRAVEYARD,
             Kind::MassGrave => &MASS_GRAVE,
@@ -1029,7 +1017,7 @@ impl Kind {
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::TraderYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::TraderYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
             Kind::TradingPost => 18000,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
@@ -1042,7 +1030,7 @@ impl Kind {
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::TileKiln | Kind::Potter => 9600,
-            Kind::Archery | Kind::Swordsmen | Kind::WarStable => 12800,
+            Kind::Archery | Kind::Swordsmen => 12800,
             Kind::Dock => 8000,
             Kind::Market | Kind::ClayPit => 6400,
         }
@@ -1054,7 +1042,7 @@ impl Kind {
     pub fn wood_cost(self) -> u32 {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
-            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 0,
+            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile => 0,
             Kind::FirePit => 5,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard | Kind::MassGrave => 8,
             Kind::TraderYard => 4,
@@ -1066,7 +1054,7 @@ impl Kind {
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Tavern => 35,
-            Kind::Archery | Kind::Swordsmen | Kind::WarStable => 50,
+            Kind::Archery | Kind::Swordsmen => 50,
             Kind::Bridge | Kind::Logistics => 50,
             Kind::Tower => 60,
             Kind::Ballista => 30,
@@ -1183,7 +1171,7 @@ impl Kind {
             Kind::Dock => "FISHER",
             Kind::Smithy => "SMITH",
             Kind::Brewery => "BREWER",
-            Kind::Stable | Kind::WarStable => "STABLEHAND",
+            Kind::Stable => "STABLEHAND",
             Kind::Smelter => "SMELTER",
             Kind::CharcoalBurner => "CHARCOAL BURNER",
             Kind::Carpenter => "CARPENTER",
@@ -1318,13 +1306,13 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::TraderYard | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::TraderYard | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Swordsmen | Kind::FieldCamp | Kind::WoodPile)
     }
 
     /// The soldiers' buildings and their stores: loads into them go before
     /// any civil load (`Game::claim_errand`).
     pub fn is_military(self) -> bool {
-        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Swordsmen | Kind::FieldCamp | Kind::WoodPile)
     }
 
 
@@ -1372,7 +1360,6 @@ impl Kind {
             // A camp's wood pile keeps a little firewood.
             Kind::WoodPile if cargo == super::npc::Cargo::Wood as usize => CAMP_WOOD,
             // A camp's horse pen keeps hay for its riders' horses.
-            Kind::HorsePen if cargo == super::npc::Cargo::Hay as usize => PEN_HAY,
             // A camp's kitchen tent keeps food, water, arrows and hay for its soldiers.
             Kind::FieldCamp => {
                 use super::npc::Cargo;
@@ -1383,13 +1370,11 @@ impl Kind {
                     _ => 0,
                 }
             }
-            // A garrison keeps its soldiers' kit, armour, arrows and food; a
-            // war stable the kit of all three troops, and hay.
-            Kind::Archery | Kind::Swordsmen | Kind::WarStable => {
+            // A garrison keeps its soldiers' kit, armour, arrows and food.
+            Kind::Archery | Kind::Swordsmen => {
                 use super::npc::Cargo;
                 let c = Cargo::ALL[cargo];
                 let kit = match self {
-                    Kind::WarStable => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Mail | Cargo::LeatherArmour | Cargo::Hay),
                     // (Swords for the bowmen too, no shields: since 2026-11-26.)
                     Kind::Archery => matches!(c, Cargo::Bows | Cargo::Swords | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour),
                     _ => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail),
@@ -2405,17 +2390,6 @@ impl Pose {
                     M_STONE
                 }
             }
-            // A horse pen: a fence of stakes round trodden ground, the hay
-            // rack along the back.
-            (Kind::HorsePen, _) => {
-                if pu.abs() > 7.5 || pv.abs() > 5.5 {
-                    if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
-                } else if pv < -4.0 && pu.abs() < 5.0 {
-                    M_HAY
-                } else {
-                    M_YARD
-                }
-            }
             // A wood pile: split logs stacked, their ends showing.
             (Kind::WoodPile, _) => {
                 if (pv.round() as i32).rem_euclid(3) == 0 { M_BARREL + 1 } else { M_LOGS }
@@ -2558,21 +2532,6 @@ impl Pose {
             // The swordsmen's: trodden earth, a row of pells - posts to cut at.
             (Kind::Swordsmen, _) => {
                 if ((pu / 6.0).round() * 6.0 - pu).abs() < 1.0 && (pv + 3.0).abs() < 1.0 { M_FRAME } else { M_PADDOCK }
-            }
-            // The war stable: a long roof over the stalls, its ridge along
-            // the front; the riding ground behind, fenced with rails, a hay
-            // rack at its back.
-            (Kind::WarStable, 0) => gable_u(3),
-            (Kind::WarStable, _) => {
-                let (au, av) = (pu.abs(), pv.abs());
-                // Two rails round it, a post every few pixels.
-                if (16.5..17.5).contains(&au) && av < 10.5 || (9.0..10.0).contains(&av) && au < 17.5 {
-                    M_FRAME
-                } else if pv < -8.5 && pu.abs() < 5.5 {
-                    M_HAY
-                } else {
-                    M_PADDOCK
-                }
             }
             // The workshop, and its open lean-to: a plank floor, a sawhorse
             // with a log across it.
@@ -3913,8 +3872,6 @@ pub struct Building {
     /// A garrison: where its new companies meet (else the spawn point, or
     /// out before its door).
     pub rally: Option<(f32, f32)>,
-    /// A war stable: the troop it trains (`war::Arm`, a mounted one).
-    pub troop: super::war::Arm,
     /// Which of its seats is offered next to someone looking for one.
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it
@@ -4042,6 +3999,13 @@ impl Building {
         // take up.
         if base > 0 && self.kind().holds().is_some() && !is_cart(cargo) {
             base = base.saturating_sub(held.unwrap_or_else(|| self.held()) - self.goods[cargo]);
+        }
+        // An arrow supply: one box of ARROW_SUPPLY_STORE sheaves, iron-headed
+        // and wooden arrows sharing it (the owner, 2026-11-26: 600 arrows in
+        // all; 600 of each before).
+        if base > 0 && self.kind() == Kind::ArrowSupply {
+            let quiver: u32 = Cargo::QUIVER.iter().map(|&c| self.goods[c as usize]).sum();
+            base = base.saturating_sub(quiver - self.goods[cargo]);
         }
         let barrelled = [Cargo::Food, Cargo::Meat, Cargo::Fish, Cargo::Ale].iter().any(|&c| c as usize == cargo);
         if base > 0 && barrelled { base + self.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { base }

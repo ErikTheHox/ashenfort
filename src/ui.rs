@@ -304,8 +304,6 @@ const MENU: [(&str, &[Tool]); 8] = [
     (
         "MILITARY",
         &[
-            // (The riders first: the owner, 2026-11-21.)
-            Tool::Build(Kind::WarStable),
             Tool::Build(Kind::Archery),
             Tool::Build(Kind::Swordsmen),
             Tool::Build(Kind::StoneWall),
@@ -671,7 +669,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SWORDSMEN'S GARRISONS AND THE WAR STABLES ARE SHORT OF"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
-        Kind::WarStable => &["TRAINS UP TO 60 RIDERS AT A TIME: RAIDERS, CAVALRY OR HORSE ARCHERS", "CLICK IT TO HIRE A COMPANY - EACH NEEDS A HORSE BROUGHT HERE, AND HAY", "RAIDERS RIDE OUT WITH A BOW, SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS - THE SWORD COMES WHEN ONE IS MADE"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
@@ -793,7 +790,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Weaponsmith => "weaponsmith",
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
-        Kind::WarStable => "war_stable",
         Kind::Archery => "bowmen",
         Kind::Swordsmen => "swordsmen",
         Kind::StoneWall => "stone_wall",
@@ -3429,12 +3425,10 @@ impl Session {
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
-            Kind::HorsePen => format!("HORSE PEN{held} - HAY FOR THE COMPANY'S HORSES"),
             // A tent in one of the homeless's tent cities, not a company's.
             Kind::Tent if index.is_some_and(|i| g.tent_cities.iter().any(|c| c.places.iter().any(|p| p.tent == Some(i)))) => "HOMELESS TENT".to_string(),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
             Kind::Archery | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
-            Kind::WarStable => format!("WAR STABLE - {} OF {GARRISON_SIZE} {} - {} HORSES WAITING{held}", b.residents, b.troop.name(), b.horses),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
         }
@@ -4119,7 +4113,7 @@ impl Session {
         lines.push(marks(vec![raid, (Mark::Pic(art::Pic::Skull), g.raids_sent.to_string(), DIM, format!("RAIDS SO FAR {}", g.raids_sent)), (Mark::Glyph(&art::CROSS), g.slain.to_string(), GOOD, format!("THE DEAD SLAIN {}", g.slain))]));
         // Under arms, each arm by its weapon.
         use crate::sim::war::Arm;
-        let arms: Vec<card::MarkItem> = [(Arm::Sword, Cargo::Swords), (Arm::Bow, Cargo::Bows), (Arm::Raider, Cargo::Shields), (Arm::Cavalry, Cargo::HorseCarts), (Arm::HorseArcher, Cargo::Arrows)]
+        let arms: Vec<card::MarkItem> = [(Arm::Sword, Cargo::Swords), (Arm::Bow, Cargo::Bows)]
             .into_iter()
             .map(|(a, c)| (a, c, g.soldiers.iter().filter(|s| s.arm == a).count()))
             .filter(|&(.., n)| n > 0)

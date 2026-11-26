@@ -2,8 +2,13 @@
 
 **No spears since 2026-11-23** (the owner: swordsmen already do for the front line, spears
 were needless). The spearmen's garrison, the spear and the weaponsmith's spear are gone;
-cavalry and the town guards carry swords. The *Phases* below are the history of how it was
+the town guards carry swords. The *Phases* below are the history of how it was
 built and still speak of spearmen.
+
+**No war stable since 2026-11-26** (the owner's): it is dropped, and with it the riders it
+trained - raiders, cavalry, horse archers - their horses' pace and feed, the horse pens of their
+camps, and the chamber of war (its war panel is the left-hand WAR button). The army is
+swordsmen, bowmen and the trader's mercenaries. The history below still speaks of them.
 
 The village's defence against the dead. The fortifications - walls, gates, towers - and the
 arrow supplies are **built only by the player**. The villagers raise everything else on their
@@ -27,7 +32,6 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
 | Bowmen's garrison | Raises companies of bowmen, up to 60 each |
 | Swordsmen's garrison | Raises companies of swordsmen (sword and shield), up to 60 each |
-| War stable | Trains one troop of riders at a time, up to 60 of it as any garrison (since 2026-11-21; raiders were held to 10 before): raiders (a bow and a sword - since 2026-11-19 they ride out with the bow, arrows and a horse, and are issued the sword once the stable has one; till then they only shoot, refilling as horse archers do), or cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders; the troop can be changed in its panel (`TROOP`) only while it has no company and no riders. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
 | Stone wall | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple). 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, no wood - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; its window above the build bar shows its length, stone and, in red, why it cannot be built; BUILD (or Enter) builds all of it, DROP (or Esc) drops it (since 2026-11-23). It may cross a river up to 60 px wide, standing in it. With a wall, gatehouse, tower or ballista in hand, each wall's inside is lined white and each stair foot and gatehouse inner door has a white bar: the safe side and the ways in. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the wall rising along it; a skeleton beside what has risen strikes it, every blow knocking off a 32nd of the section's building (a quarter of a giant's), and the dead walk through what is still trench. Finished, it never burns (skeletons set it alight till 2026-11-23). The dead go by a gatehouse and strike that; with no way in for the living (none reaches them from the town hall), skeletons and the armoured go to the nearest giant once near the town and crowd the wall's face before it, the way it goes, till it clubs a section down to its trench - then on through the gap after it; with no giant on the field they climb over at a crawl (6% of their pace) and fight the soldiers up on it as they cross. The builders raise a broken section again once the dead are gone. Pulling down a section (CLEAR) moves the wall's remembered end to the end of what is left; a wall with nothing left is forgotten - nothing joins it, nor is its inside lined (since 2026-11-23). See [walls-plan.md](walls-plan.md) |
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
 | Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, even while it goes up (its passage open ground till it rises; since 2026-11-23); the dead stop at what has risen of it - a skeleton tears down one going up, and batters a finished one: it is stone, and does not burn (since 2026-11-26, the owner; it burned like a cottage till then, and the walled towns fell through their gates). Knocked down, it is a gap, open, which the builders raise again like a broken section |
@@ -45,7 +49,7 @@ building, lives there, and goes out and fights as one body. The idea of the feel
 other castle-building games; the rules are our own.
 
 - **Hiring a company:** in a garrison's own panel (click a bowmen's or swordsmen's
-  garrison or a war stable) set the company's size with `-` and `+`, five at a click, up to 60,
+  garrison) set the company's size with `-` and `+`, five at a click, up to 60,
   and press `HIRE`. Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
   can be 60 however many soldiers the garrison has out already - before, no more than the room
   it had left of the 60 it housed, and `+` raised a figure hidden behind that. Any number of
@@ -58,8 +62,7 @@ other castle-building games; the rules are our own.
   ticks before):
   - those who can be spared go first: grown villagers without work, never a hall guard; then
     those in the trades last in the work order - whatever they were doing is dropped;
-  - each recruit fetches their own kit (sword and shield, a bow; a raider
-    the bow) - since 2026-11-22, the owner: "Soldiers can pick up their own weapons from any
+  - each recruit fetches their own kit (sword and shield, or a bow) - since 2026-11-22, the owner: "Soldiers can pick up their own weapons from any
     storage, and then run to the garrison". A garrison enlists one only while every piece lies
     somewhere in the town not already claimed by a recruit on the way: in any store but another
     garrison (the armory, its own store, the hall), or on the shelf of the weaponsmith or
@@ -89,11 +92,11 @@ other castle-building games; the rules are our own.
   the war panel lists every company):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
-    about, striking): under any order a swordsman, a cavalryman, or a raider with his sword drawn
+    about, striking): under any order a swordsman
     breaks from his place for the nearest of the dead within 40 px of him (`ENGAGE_RANGE`),
     fights it on his own, and walks back to his place once none is that near. A company with
     blades halts when the dead are 20 px from its middle and does not wheel about while they are
-    within 40. Bowmen and horse archers keep their places and shoot.
+    within 40. Bowmen keep their places and shoot.
   - `GUARD` (a new company's order) - keep the ground round where it stands: go out against the
     dead within 500 px of it, then back. Picked, a company on guard shows that reach as a gold
     ring round its post (since 2026-11-24; at a close zoom it lies beyond the screen). **A picked company's reach is shown in full** (since 2026-11-24, the owner: "the attack range and engage range of bowmen, just to have all the information"): a red ring round its bowmen for how far they shoot - 90 px from the ground, 112 up on a wall, 175 on a tower; round its formation when it stands formed up out of doors, else round its median bowman (since 2026-11-26, the owner; round their average before, which a straggler dragged off the company) - and the gold ring for the ground it goes out over against the dead: 500 px round its post on guard, 500 px round its garrison while it is in; none on hold (it fights only what comes within its own reach) or on attack (it goes after the dead anywhere). Its order menu says both in the rings' colours: `SHOOTS 90 PX`, and `ENGAGES 500 PX ROUND ITS POST`, `... ROUND ITS GARRISON`, `ENGAGES ONLY WHAT COMES IN REACH` or `ENGAGES ANYWHERE`. **Raiders on guard** (since 2026-11-19) ride out by
@@ -208,10 +211,6 @@ other castle-building games; the rules are our own.
         supply give to them all.
       - The **wood pile** keeps 10 wood (a hauler's load). Each fire burns one a night, lit when
         the soldiers turn in.
-      - A company with riders also gets a **horse pen** beside the kitchen tent for every 12 of
-        them: stakes round trodden ground and a hay rack. It keeps 40 hay, which haulers bring;
-        the horses eat from it (then from the kitchen tent), and stand in it while their riders
-        sleep.
     - **Growing:** a company that has grown past its camp's tents (recruits still coming in)
       strikes it the next evening and pitches a bigger one.
     - **Pitching:** the soldiers pitch it themselves, piece by piece, the kitchen tent and wood
@@ -230,7 +229,7 @@ other castle-building games; the rules are our own.
       tents and put out the fires (20 ticks a piece). One who cannot get to a tent's spot (built
       over, say) strikes it from as near as they get, within 16 px (since 2026-11-19: one such
       tent kept a raider company from moving off its post for days while the dead stood just out
-      of bow shot). The kitchen tent, wood pile and horse pen are left standing with what they
+      of bow shot). The kitchen tent and wood pile are left standing with what they
       hold (since 2026-11-23, the owner's; before, emptied at once and taken down): for 6 days,
       while the camp rots, any company posted within 90 px of it moves back in - its tents and
       fires pitched again where they stood, the kitchen tent's food and arrows, the fence and
@@ -244,20 +243,6 @@ other castle-building games; the rules are our own.
       watchtower of four posts and a platform at each watch post, where the watch stands at
       night; and two crates or barrels a day among the tents, up to 12. Left behind, these rot
       away over 6 days, each piece in its own time, and then the camp is gone.
-  - **Riders** (from a war stable) go twice a soldier's pace while their horse is fed: a bale of
-    hay at midnight from the stable's store - or the kitchen tent, when out. Unfed, the
-    horse goes at a walk. Horse and rider take two more blows to fell; a cavalryman's sword strikes
-    for 3, a horse archer shoots as a bowman.
-  - **Raiders and horse archers keep their distance:** they never ride into the dead. They halt
-    within bow shot and shoot; when the dead come within 45 px, the company falls back away from
-    them - straight back, aslant or to the side, whichever is open. Raiders draw the sword
-    (struck as a swordsman's) only when cornered: no way back in any of those directions
-    (water, buildings, the edge of the map); once there is open ground behind or the dead are
-    no longer close, they put it away and shoot again. A raider with an empty quiver rides back
-    alone for more (since 2026-11-19; before, they charged): to the company's kitchen tent or
-    their own stable if either has arrows, else the nearest store that does, then back to their
-    place; with no arrows anywhere they go home to the stable and wait there until it has some.
-    Horse archers with an empty quiver ride for arrows to the kitchen tent.
   - **Getting to their place:** soldiers coming out of their garrison walk to the company by the
     way the villagers would go. A soldier whose way to their place is blocked - a house, its
     garden, their own garrison, a wall, a river - finds a way round it, near or far (since
@@ -307,7 +292,7 @@ other castle-building games; the rules are our own.
   before). `T` (`M` until 2026-11-23), `MAP` on the war panel, or its button under the settings'
   gear at the top right - the crossed swords, darkened while it is off - turns it on and off.
   Over the picture as it is (until 2026-11-23 it was greyed toward a narrow middle band; the
-  owner wanted only the colours over the map) our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
+  owner wanted only the colours over the map) our garrisons and towers are blue squares, our soldiers out of doors blue
   dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For
   following a fight zoomed out. Since 2026-11-19 it also marks what wants the commander's hand,
   each with a small sign ringed dark: a wall section or gatehouse a giant knocked down and not
@@ -323,8 +308,7 @@ other castle-building games; the rules are our own.
   the quiver (by the sheaf of 20). It goes into the garrison's store; what that has no room for
   into the nearest armory (arrows an arrow supply) with room; and what none has room for into the
   garrison all the same, over its room - an accepted overflow rather than gear lost.
-- **How many:** a garrison raises no more than it houses, 60 (`GARRISON_SIZE`; a raiders'
-  stable too since 2026-11-21), in as many companies as the player likes; a company more is refused
+- **How many:** a garrison raises no more than it houses, 60 (`GARRISON_SIZE`), in as many companies as the player likes; a company more is refused
   with THE GARRISON IS FULL once those hired and on their way make 60.
 - **Upkeep:** soldiers eat like villagers, use up arrows and kit, and keep the haulers busy; since
   2026-11-19 they cost no gold (the owner's choice). Gold buys from the trader and pays
@@ -337,20 +321,20 @@ other castle-building games; the rules are our own.
     climbed up onto the wall beside them, or come up to them on the ground - a bowman with a
     sword holds his place and strikes it (two blows to put a skeleton down, as a swordsman's),
     shooting none; further off he shoots as before. He does not break from his place to chase.
-  - A swordsman or a cavalryman: a sword and a shield.
-  - Armour if any is in store: bowmen prefer leather, swordsmen and cavalry iron. Iron
+  - A swordsman: a sword and a shield.
+  - Armour if any is in store: bowmen prefer leather, swordsmen iron. Iron
     protects more than leather.
   - **Bettering it** (since 2026-11-22): every 1,800 ticks each soldier - at home, out with a
     company, or a tower's or ballista's crew - looks for better kit within 240 px of where they
     stand: in their garrison, an armory, an arrow supply or their camp's kitchen tent (never
     another garrison's store). Better is armour for one with none, iron for the leather of a
-    swordsman or cavalryman, a raider's or a bowman's missing sword, and iron-headed arrows for the
+    swordsman, a bowman's missing sword, and iron-headed arrows for the
     wooden ones in a quiver. They walk over, change, hand in what they changed (the leather, the
     wooden arrows) at that store, and go back to their place. Those inside their garrison take
     from its store at once. Nobody goes while any of the dead are within 500 px, and one already
     on the way turns back when they come. Hired swords keep their own kit; soldiers up on a wall,
     at camp work, or at drill (till it is over) wait.
-- **In formation:** a company's front line - swordsmen, cavalry - stands in ranks of
+- **In formation:** a company's front line - swordsmen - stands in ranks of
   10, 5 px apart; the bowmen in rows of 8 behind it.
   - Called out, it musters before it sets out after the dead: till all are in their places, or
     30 seconds.
@@ -480,7 +464,6 @@ other castle-building games; the rules are our own.
   necromancer's too; before, it stood up where the body lay - 13 to 18 a game in three games
   measured, up to 300 px into the map and in the town itself). It steps
   away from any soldier within 70 px, fights no one and burns nothing, and takes 10 blows.
-  Raiders on guard ride for a necromancer near the town before any other of the dead.
 - **The armoured dead** (since 2026-11-19): from the tenth raid a share of each raid's skeletons
   wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
   them; an iron arrow bites one time in three; swords and bolts harm them as any
@@ -561,7 +544,7 @@ other castle-building games; the rules are our own.
      three more starved waiting for the evening).
    - **Drawn to the garrisons** (since 2026-11-26, the owner's: "a magnetic pull", so the
      soldiers meet them however slow they are): each of the dead goes for the building that pulls
-     hardest, its weight over its distance - a war stable or a bowmen's or swordsmen's garrison 50
+     hardest, its weight over its distance - a bowmen's or swordsmen's garrison 50
      (`GARRISON_PULL`), a home 1 for each living in it (`HOME_PULL`) - looking again every 40 ticks.
      A garrison it makes for along the garrison's own way from wherever that reaches, on its way in
      as in the town; walls and gatehouses stop it as ever. Out of sight far off it still hurries
