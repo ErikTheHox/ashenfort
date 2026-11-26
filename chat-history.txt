@@ -4529,3 +4529,4 @@ Set default town plan to "growth"
 2026-11-26 17:40 UTC  PR #566: Food buildings' build menu tips show what they bring in
 2026-11-26 17:25 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
 2026-11-26 17:38 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
+2026-11-26 17:56 UTC  PR #568: The war stable and its riders (raiders, cavalry, horse archers, horse pens) dropped - phase 2
