@@ -4314,3 +4314,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-25 23:07 UTC  PR #508: The dead hurry out of sight only far from every building, not the hall alone
 2026-11-25 23:25 UTC  PR #509: Bricks - the smithy, smelter and weaponsmith take 10 to build, the tile kiln is the brick kiln; shields take an iron ingot; sounds axe_3, bow_2, spade_1 removed
 2026-11-25 23:41 UTC  PR #510: A tavern or alehouse within a 20 s walk - the houses' grown-ups work 5% faster, the garrisons' soldiers hit 10% harder
+2026-11-26 08:23 UTC  PR #511: Wool a unit a sheep every 7 days, spread over the days; plain leather clothes at the leatherworker
