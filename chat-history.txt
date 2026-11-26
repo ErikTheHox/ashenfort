@@ -3692,6 +3692,11 @@ Answers: count - "Yes, top up to 1 + 2 (Recommended)"; stone - "Place anyway, wa
 
 Answers (soldiers sticking together, the war map): slow-down - "10% (Recommended)"; behind - "Over 16 px from their place (Recommended)"; war map - "Icon, click toggles (Recommended)".
 
+2026-11-26
+When a rader company have aim in on a enemy, and i click them to move, i expect them to follow my command and nut just hunt the enemy dow. in my case it was flyers over a lake, this was iritating
+
+Answers: on the way - "Keep marching, shoot in passing (Recommended)"; arrived - "Resume their order"; who - "All companies (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
