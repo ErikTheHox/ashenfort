@@ -3730,6 +3730,22 @@ if a building burns down, auto rebuild it, as an auto placement
 
 Answers: which - "All of them (Recommended)"; when - "Once the dead have gone (Recommended)"; priority - "First, like walls (Recommended)".
 
+2026-11-26
+make the townhall placer be active when you enter the game.
+
+Answers: welcome - "Keep it, reworded (Recommended)".
+
+2026-11-26
+Always make a step where the player camera starts, make it large enough for a small town
+
+Answers: clearing - "200 px radius (Recommended)".
+
+2026-11-26
+Make the population icon top lef a single person. also on hover try to replace all the text with icon based information soldiers can be a sword icon. bed icon can be remade, make it a sideview icon.
+
+2026-11-26
+Mercenaris should have information on how long they will stan in there card, use time icon for it, write in days
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
