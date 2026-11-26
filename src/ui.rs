@@ -807,9 +807,18 @@ enum TopPic {
 }
 
 /// What pointing at a top bar figure shows: lines, or a table of goods.
+#[derive(Clone)]
 enum Tip {
     Lines(Vec<String>),
     Goods(Vec<Cargo>),
+}
+
+/// The top bar's tips, drawn after the cards and panels so that they lie
+/// over a pinned card (the owner, 2026-11-26): the one under the mouse (its
+/// plaque's x) and the wave timer's (or the war map button's).
+struct TopTips {
+    tip: Option<(i32, Tip)>,
+    wave: Option<String>,
 }
 
 const HELP: [&str; 19] = [
@@ -2866,7 +2875,7 @@ impl Session {
         }
 
         self.message_time = (self.message_time - dt).max(0.0);
-        self.draw_hud(ui, &rows, layouts, hover, speed_hover);
+        let top_tips = self.draw_hud(ui, &rows, layouts, hover, speed_hover);
         // The cards: each its band, the frame and bar of one too tall, its X
         // and pin (the held one's pressed in); the one under the mouse lit.
         for (k, (i, (x, y, card))) in slots.iter().enumerate() {
@@ -2897,6 +2906,8 @@ impl Session {
             self.detail_rows.borrow_mut().clear();
         }
         self.draw_detail(ui);
+        // The top bar's tips over all of it, pinned cards too.
+        self.draw_top_tips(ui, top_tips);
         // The debug view: how long the world takes to draw, at what pixels.
         if self.debug {
             let line = format!(
@@ -4505,7 +4516,7 @@ impl Session {
         *self.detail_rows.borrow_mut() = hits;
     }
 
-    fn draw_hud(&self, frame: &mut Frame, rows: &[Vec<(&str, Button)>; 2], layouts: [&Layout; 2], hover: Option<(usize, usize)>, speed_hover: Option<i32>) {
+    fn draw_hud(&self, frame: &mut Frame, rows: &[Vec<(&str, Button)>; 2], layouts: [&Layout; 2], hover: Option<(usize, usize)>, speed_hover: Option<i32>) -> TopTips {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
         // The top bar: plaques sized to what they hold, the world between
@@ -4751,26 +4762,8 @@ impl Session {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,
         };
-        match tip {
-            Some((_, Tip::Goods(goods))) => self.draw_goods_table(frame, goods),
-            Some((ix, Tip::Lines(lines))) => {
-                let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
-                let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
-                let tx = (ix - 4).clamp(1, (fw - w - 1).max(1));
-                art::note_box(frame, tx, TOP_BAR + 1, w, h);
-                for (k, line) in lines.iter().enumerate() {
-                    text(frame, tx + NOTE_PAD, TOP_BAR + 1 + NOTE_PAD + LINE * k as i32, line, INK);
-                }
-            }
-            None => {}
-        }
-        if let Some(line) = wave_tip {
-            let (wx, wy, ww, wh) = wave_plaque(fw);
-            let w = text_width(&line) + 2 * NOTE_PAD;
-            let tx = (wx + ww - w).clamp(1, (fw - w - 1).max(1));
-            art::note_box(frame, tx, wy + wh + 1, w, LINE + 2 * NOTE_PAD - 3);
-            text(frame, tx + NOTE_PAD, wy + wh + 1 + NOTE_PAD, &line, INK);
-        }
+        // (Drawn last of all, over the cards: `draw_top_tips`.)
+        let tips = TopTips { tip: tip.map(|(ix, t)| (ix, t.clone())), wave: wave_tip };
 
         // The notices, in the middle under the top bar.
         for (note, r) in self.notes.iter().zip(note_rects(fw, &self.notes)) {
@@ -5059,6 +5052,33 @@ impl Session {
                 text(frame, hx + PANEL_PAD + 2, hy + PANEL_PAD + 2 + i as i32 * LINE, line, INK);
             }
             self.close_x(frame, hx, hy, w, Close::Help);
+        }
+        tips
+    }
+
+    /// The top bar's tips (`TopTips`), over everything else: the goods table
+    /// of a good pointed at, a plaque's lines, the wave timer's.
+    fn draw_top_tips(&self, frame: &mut Frame, tips: TopTips) {
+        let fw = frame.w as i32;
+        match tips.tip {
+            Some((_, Tip::Goods(goods))) => self.draw_goods_table(frame, &goods),
+            Some((ix, Tip::Lines(lines))) => {
+                let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+                let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
+                let tx = (ix - 4).clamp(1, (fw - w - 1).max(1));
+                art::note_box(frame, tx, TOP_BAR + 1, w, h);
+                for (k, line) in lines.iter().enumerate() {
+                    text(frame, tx + NOTE_PAD, TOP_BAR + 1 + NOTE_PAD + LINE * k as i32, line, INK);
+                }
+            }
+            None => {}
+        }
+        if let Some(line) = tips.wave {
+            let (wx, wy, ww, wh) = wave_plaque(fw);
+            let w = text_width(&line) + 2 * NOTE_PAD;
+            let tx = (wx + ww - w).clamp(1, (fw - w - 1).max(1));
+            art::note_box(frame, tx, wy + wh + 1, w, LINE + 2 * NOTE_PAD - 3);
+            text(frame, tx + NOTE_PAD, wy + wh + 1 + NOTE_PAD, &line, INK);
         }
     }
 }
@@ -5387,6 +5407,38 @@ mod tests {
             seen.push((s.cam.x.round(), s.cam.y.round()));
         }
         assert_eq!(seen, vec![(805.0, 201.0), (200.0, 805.0), (850.0, 850.0), (805.0, 201.0)], "the five, the three, the one, the five again");
+    }
+
+    /// The top bar's tips lie over a pinned card (the owner, 2026-11-26): a
+    /// good pointed at in the top bar shows its table the same with the
+    /// town hall's card pinned beneath it as with none.
+    #[test]
+    fn the_top_bars_tips_lie_over_a_pinned_card() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let at = |mx: i32| Input { mx, my: 8, ..Default::default() };
+        // (A good in the top bar, found by pointing along it.)
+        let good = (0..w as i32).find(|&mx| {
+            s.frame(&at(mx), 0.0, &mut world, &mut ui);
+            s.top_goods.borrow().is_some()
+        });
+        let good = good.expect("a good in the top bar");
+        let mut shot = |s: &mut Session, mx: i32, pinned: bool| {
+            s.pinned = if pinned { s.game.hall } else { None };
+            s.frame(&at(mx), 0.0, &mut world, &mut ui);
+            ui.px.clone()
+        };
+        let (bare, table) = (shot(&mut s, 0, false), shot(&mut s, good, false));
+        let (card, both) = (shot(&mut s, 0, true), shot(&mut s, good, true));
+        // The table's pixels: where pointing at the good changes the screen.
+        let mine: Vec<usize> = (0..table.len()).filter(|&i| table[i] != bare[i]).collect();
+        assert!(mine.iter().any(|&i| card[i] != bare[i]), "the card lies where the table does (else this shows nothing)");
+        assert!(mine.iter().all(|&i| both[i] == table[i]), "the table over the card, as without it");
     }
 
     /// The war map's button under the gear (the owner, 2026-11-26): clicked,
