@@ -6925,6 +6925,50 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
     assert_eq!(game.moved_away as usize, family.len(), "none of them left");
 }
 
+/// Bricks come early (the owner, 2026-11-26). In the first spring, with no
+/// iron mine, no house of tier 2 and no kiln, nobody marks a clay pit; an
+/// iron mine placed, the villagers mark a clay pit by the water - some 600
+/// px off, beyond the 320 they looked before - and a brick kiln, with no
+/// stone in store; from the first day of summer a second kiln.
+#[test]
+fn bricks_are_started_by_an_iron_mine_and_by_summer() {
+    let mut world = World::blank(2048);
+    for y in 0..2048 {
+        for x in 1620..1700 {
+            world.ground[y * 2048 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 71);
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 880.0, 880.0, 0.0, 1.0)).unwrap();
+    for x in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, x, 960.0, 0.0, 1.0)).unwrap();
+    }
+    game.add_settlers(16);
+    game.settlers_due = -1000.0;
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 3_000);
+    game.set_stock(Cargo::Stone, 0);
+    game.autonomy = true;
+    // (Past the first days, which are the player's: GRACE_DAYS.)
+    game.clock.tick = (GRACE_DAYS + 1) as u64 * DAY_TICKS as u64;
+    let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
+    run(&mut game, FAR_INSTALL_DELAY as u32 + DAY_TICKS / 2);
+    assert_eq!((of(&game, Kind::ClayPit), of(&game, Kind::TileKiln)), (0, 0), "no bricks wanted yet in spring");
+    game.world.nodes = vec![(1024.0, 1420.0, G_IRON)];
+    game.place_built(pose(Kind::IronMine, 1024.5, 1420.5, 0.0, -1.0)).unwrap();
+    run(&mut game, DAY_TICKS);
+    let pit = game.buildings.iter().flatten().find(|b| b.kind() == Kind::ClayPit).map(|b| (b.pose.x, b.pose.y));
+    assert!(pit.is_some_and(|p| p.0 - 1024.0 > 320.0), "a clay pit by the water, beyond 320 px: {pit:?}");
+    assert_eq!(of(&game, Kind::TileKiln), 1, "a brick kiln for the iron mine, no stone in store");
+    assert!(game.clock.day() < SEASON_DAYS, "still spring");
+    let summer = SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+    let left = (summer - game.clock.tick) as u32;
+    run(&mut game, left);
+    assert_eq!(of(&game, Kind::TileKiln), BRICK_KILNS, "two kilns from summer on");
+}
+
 /// Tiles: a clay pit stands only by water; it digs clay, and the tile kiln
 /// fires it with wood into the roof tiles a shingled house earning its tiles
 /// waits for - carried there and laid, the house a tier up under tiles.

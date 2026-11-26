@@ -3685,6 +3685,11 @@ remve the sound axe_3 and bow_2, spade_1
 2026-11-25
 they are just bad
 
+2026-11-26
+We are gonna handle bricks now. if the player does not start them of by end of spring then the auto builder needs to place the clay and 2 brick factories. check how this is done now and make sure to have bricks ready for the smelter, if an iron mine is placed then the brick kiln needs to be started of as well
+
+Answers: count - "Yes, top up to 1 + 2 (Recommended)"; stone - "Place anyway, wait for stone"; no water - "Search up to 640 px (Recommended)"; spare - "30: smelter, smithy, weaponsmith (Recommended)".
+
 Answers (soldiers sticking together, the war map): slow-down - "10% (Recommended)"; behind - "Over 16 px from their place (Recommended)"; war map - "Icon, click toggles (Recommended)".
 
 == Session cceac610 (2026-11-24) ==
