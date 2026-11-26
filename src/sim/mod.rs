@@ -636,6 +636,11 @@ pub struct Game {
     /// Logs left lying where a group felled the trees to camp.
     pub logs_lying: Vec<remember::Logs>,
     pub ruins: Vec<(Pose, u32)>,
+    /// Buildings burnt down, to be marked out again as they stood - first of
+    /// all, once the dead have gone from the town (`settle`; the owner,
+    /// 2026-11-26).
+    #[serde(default)]
+    pub rebuilds: Vec<Pose>,
     /// Buildings finished this tick, for the cheer.
     pub(crate) cheers: Vec<u16>,
     /// Loads for the haulers to move (`Game::plan_hauls`).
@@ -951,6 +956,7 @@ impl Game {
             remains: Vec::new(),
             logs_lying: Vec::new(),
             ruins: Vec::new(),
+            rebuilds: Vec::new(),
             cheers: Vec::new(),
             hauls: Vec::new(),
             layout: (usize::MAX, 0),

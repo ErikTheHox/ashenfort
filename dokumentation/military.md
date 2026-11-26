@@ -548,7 +548,11 @@ other castle-building games; the rules are our own.
      villager; a soldier falls to 3.
    - **Fire:** every building they pass within reach is set alight, except stone (the town hall,
      the armory) and what lies on the ground - a fire pit, a well, a moat, a graveyard and, since 2026-11-24, a mass grave (one of the dead sent to burn that pit stood at it for good). A fire burns for a day, charring the roof, and the
-     building is gone.
+     building is gone - and once the dead have gone from the town (none within 900 px of the
+     town hall), the villagers mark it out again as it stood, first of all their sites, the
+     player's buildings too, past their locks, paid for as when new; its ruin is cleared away
+     (since 2026-11-26, the owner's; `Game::rebuilds`). A wall's section or a gatehouse is
+     raised again as before.
    - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
      in that is not burning, and hide there till the dead are gone (not among the graves: a graveyard or a mass grave is no shelter, since 2026-11-24). One who has gone a day
      without food slips out to eat, at any hour, unless the dead are within 24 px, and hides
