@@ -513,9 +513,28 @@ enum MenuTip {
 /// A clock face, the hours a building takes.
 const CLOCK: [&str; 7] = ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."];
 const TIP_GOLD: [u8; 3] = art::pal::TRIM_LIGHT;
-/// A good in a band: its icon and how many.
+/// A good in a band: its icon and how many (no figure for 0: as much as
+/// the year gives, a farm's crops).
 fn tip_good_w(n: u32) -> i32 {
-    art::ICON + 2 + text_width(&n.to_string())
+    if n == 0 { art::ICON } else { art::ICON + 2 + text_width(&n.to_string()) }
+}
+
+/// What a building that gathers, hunts, fishes, mows or keeps animals
+/// brings in, as a band of what it makes with nothing going in: each good
+/// and how much a trip or a head, a farm's crops as it chooses (the owner,
+/// 2026-11-26: the food buildings' tips like the mines').
+fn gathered(kind: Kind) -> Vec<Batch> {
+    let out = |c: Cargo, n: u32| (Vec::new(), (c, n));
+    match kind {
+        Kind::Forager => vec![out(Cargo::Food, FORAGE_FOOD as u32)],
+        Kind::Hunter => vec![out(Cargo::Meat, GAME_MEAT as u32), out(Cargo::Hides, 1)],
+        Kind::Dock => vec![out(Cargo::Fish, FISH_CATCH as u32)],
+        Kind::HayCutter => vec![out(Cargo::Hay, HAY_CARRY as u32)],
+        Kind::SheepFarm => vec![out(Cargo::Wool, 1), out(Cargo::Meat, MEAT_PER_SHEEP as u32), out(Cargo::Hides, 1)],
+        Kind::PigFarm => vec![out(Cargo::Meat, MEAT_PER_PIG as u32), out(Cargo::Hides, 1)],
+        Kind::Farm => [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp, Cargo::Hops].map(|c| out(c, 0)).to_vec(),
+        _ => Vec::new(),
+    }
 }
 
 /// A batch's width in a band: its goods in, ">", what comes out.
@@ -572,7 +591,9 @@ impl MenuTip {
                 let mid = y + (h - 2) / 2;
                 let good = |frame: &mut Frame, c: Cargo, n: u32, x: i32, y: i32| {
                     art::goods_icon(frame, c as usize, x, y);
-                    text(frame, x + art::ICON + 2, y + (art::ICON - CHAR_H) / 2, &n.to_string(), TIP_GOLD);
+                    if n > 0 {
+                        text(frame, x + art::ICON + 2, y + (art::ICON - CHAR_H) / 2, &n.to_string(), TIP_GOLD);
+                    }
                 };
                 let mut x = x + 3;
                 for (k, batch @ (ins, (to, n))) in batches.iter().enumerate() {
@@ -1213,7 +1234,7 @@ pub struct Session {
     trader_seen: u8,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     message: String,
-    message_time: f32,
+    pub(crate) message_time: f32,
     ticks_owed: f32,
     /// Mouse position while a pan drag is in progress, and whether it has moved.
     drag: Option<(i32, i32)>,
@@ -5147,6 +5168,7 @@ impl Session {
                         (ins, (to, to.shown(gives as u32)))
                     })
                     .collect();
+                let batches = if batches.is_empty() { gathered(kind) } else { batches };
                 if !batches.is_empty() {
                     lines.push(MenuTip::Band(batches));
                 }
