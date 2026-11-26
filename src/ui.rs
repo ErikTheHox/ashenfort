@@ -623,7 +623,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
-        Kind::Tower => &["MANNED BY ITS OWN CREW (STAFF TOWER), BOWMEN POSTED BY IT, OR THE GUARDS", "4 BOWS ON TOP, HALF AS FAR AGAIN - SET BY A WALL, IT GOES ONTO IT"],
+        Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT"],
         Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, TWICE A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON A TOWER'S PLATFORM - SET BY A WALL, IT GOES ONTO IT"],
         _ => &[],
     };
@@ -1922,7 +1922,7 @@ impl Session {
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
-        if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..)))) = (input.left_down, input.left_pressed, army_hit) {
+        if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
         }
         if input.left_pressed {
@@ -2286,11 +2286,9 @@ impl Session {
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower | Kind::Ballista => self.game.fit_tower(free),
-                    // A fishery turns its pier to the water - in its first
-                    // layout, as every blueprint (the owner, 2026-11-21: a
-                    // brewery's changed size as it was moved about, its
-                    // layout fitted to the ground under it).
-                    Kind::Dock => Pose { span: 0, ..self.game.fit_dock(free) },
+                    // (A fishery is turned by hand like any other building:
+                    // the owner, 2026-11-26. It turned its pier to the water
+                    // by itself till then.)
                     // A farm in hand is its barn alone: its silo and shed are
                     // set where there is room once it is placed.
                     _ => free,
@@ -2618,7 +2616,7 @@ impl Session {
                 // The demolish tool: the building marked red, what a click does
                 // in red in place of its card, and the tool's picture at the
                 // cursor - the town hall only marked and named as staying.
-                self.draw_ghost(&b.pose, false, target);
+                self.draw_placed(&b.pose, false, target);
                 let hall = hovered.is_some() && hovered == self.game.hall;
                 pulling_down = !hall;
                 note = Some((if hall { "THE TOWN HALL STAYS".to_string() } else { format!("CLICK TO PULL DOWN {}", b.kind().name()) }, WARN));
@@ -2645,11 +2643,17 @@ impl Session {
             // The buildings whose cards are open are marked.
             for i in [self.pinned, self.held].into_iter().flatten() {
                 let Some(b) = self.game.buildings[i as usize].as_ref() else { continue };
-                self.draw_ghost(&b.pose, true, target);
+                self.draw_placed(&b.pose, true, target);
                 // (A tower's or ballista's card open: every one's reach, so
                 // the ground no bow covers shows - the owner, 2026-11-24.)
                 if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
+                }
+                // (A farm's: its land, the owner, 2026-11-26.)
+                if b.kind() == Kind::Farm
+                    && let Some(r) = self.reach(Kind::Farm, (b.pose.x, b.pose.y), Some(i))
+                {
+                    self.draw_ring(target, (b.pose.x, b.pose.y), r, art::pal::TRIM_LIGHT);
                 }
             }
             // A building pointed at in the build menu, or one being placed:
@@ -2667,7 +2671,7 @@ impl Session {
             let kin = pointed.or(placing);
             if let Some(kind) = kin {
                 for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.line.is_none()) {
-                    self.draw_ghost(&b.pose, true, target);
+                    self.draw_placed(&b.pose, true, target);
                 }
                 self.draw_kin(kind, None, target);
             }
@@ -2681,10 +2685,10 @@ impl Session {
             if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
                 let building = |i: u16| self.game.buildings.get(i as usize).and_then(|b| b.as_ref());
                 if let Some(b) = building(n.from) {
-                    self.draw_ghost(&b.pose, false, target);
+                    self.draw_placed(&b.pose, false, target);
                 }
                 if let Some(b) = building(n.dest) {
-                    self.draw_ghost(&b.pose, true, target);
+                    self.draw_placed(&b.pose, true, target);
                     let (dx, dy) = b.door_px();
                     let steps = ((dx - n.x).hypot(dy - n.y) / 3.0) as i32;
                     for k in 0..steps {
@@ -4213,6 +4217,17 @@ impl Session {
     }
 
     fn draw_ghost(&self, pose: &Pose, ok: bool, frame: &mut Frame) {
+        self.draw_footprint(pose, ok, false, frame);
+    }
+
+    /// A building placed, a site or built, marked: all of it (a farm's
+    /// silo and shed too; the owner, 2026-11-26: a farm being built was
+    /// marked as its barn alone).
+    fn draw_placed(&self, pose: &Pose, ok: bool, frame: &mut Frame) {
+        self.draw_footprint(pose, ok, true, frame);
+    }
+
+    fn draw_footprint(&self, pose: &Pose, ok: bool, whole: bool, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
         let color = if ok { [120, 220, 120] } else { [230, 80, 70] };
@@ -4223,7 +4238,7 @@ impl Session {
             for fx in cx - r..=cx + r {
                 let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
                 // (A farm in hand shows its barn alone.)
-                let inside = if pose.kind == Kind::Farm {
+                let inside = if pose.kind == Kind::Farm && !whole {
                     let (u, v) = pose.local(wx, wy);
                     pose.parts()[0].holds(u, v, 0.0)
                 } else {

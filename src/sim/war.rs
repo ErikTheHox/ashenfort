@@ -1367,6 +1367,9 @@ impl Game {
                 self.dismiss(i);
             }
         }
+        if self.clock.tick.is_multiple_of(20) && (!self.skeletons.is_empty() || self.npcs.iter().any(|n| n.up.is_some())) {
+            self.call_up();
+        }
         self.man_towers();
         self.fly_arrows();
     }
@@ -1375,6 +1378,7 @@ impl Game {
     /// platform, each at their place (`TOWER_PLACES`), shooting at the dead in reach with the
     /// tower's bows and arrows. (Turned toward the dead, for the picture.)
     fn man_towers(&mut self) {
+        self.tower_up.clear();
         for t in 0..self.towers.len() {
             let tower = self.towers[t];
             let Some(b) = self.buildings[tower as usize].as_ref() else { continue };
@@ -1386,13 +1390,24 @@ impl Game {
                 self.loose_bolt(tower, crew.min(BALLISTA_CREW));
                 continue;
             }
-            if self.manned_by_soldiers(tower) {
+            // Its own crew takes the first places; the places it leaves
+            // open go to the grown villagers hiding in it, then the guards
+            // on duty (the owner, 2026-11-26). A company posted by it, with
+            // no crew of its own, takes them all.
+            let crew = self.companies.iter().find(|c| c.home == tower).map_or(0, |c| c.members.len().min(TOWER_ARCHERS));
+            if crew == 0 && self.manned_by_soldiers(tower) {
                 continue;
             }
-            let mut up: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.on_tower(&self.npcs[i]) == Some(tower)).collect();
-            up.sort_by_key(|&i| self.npcs[i].id);
-            for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
-                let corner = TOWER_PLACES[place];
+            let day = self.clock.day();
+            let mut hiding: Vec<usize> = (0..self.npcs.len()).filter(|&i| { let n = &self.npcs[i]; n.state == npc::State::Hide && n.at == tower && n.adult(day) && !n.guest }).collect();
+            let mut guards: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.guard_on_tower(&self.npcs[i]) == Some(tower)).collect();
+            hiding.sort_by_key(|&i| self.npcs[i].id);
+            guards.sort_by_key(|&i| self.npcs[i].id);
+            let up: Vec<usize> = hiding.into_iter().chain(guards).take(TOWER_ARCHERS - crew).collect();
+            let ids: Vec<u32> = up.iter().map(|&i| self.npcs[i].id).collect();
+            self.tower_up.extend(ids);
+            for (place, &i) in up.iter().enumerate() {
+                let corner = TOWER_PLACES[crew + place];
                 let at = pose.world(corner.0, corner.1);
                 // Over to the corner, a step at a time.
                 let n = &mut self.npcs[i];
@@ -1537,8 +1552,76 @@ impl Game {
     }
 
     /// The tower a guard on duty is standing at, if any.
+    /// (Or a villager called up it, flyers being near: `call_up`.)
     pub fn on_tower(&self, n: &npc::Npc) -> Option<u16> {
-        (self.hall == Some(n.job) && n.state == npc::State::Loiter && self.towers.contains(&n.at)).then_some(n.at)
+        self.guard_on_tower(n).or_else(|| (n.state == npc::State::Hide && self.tower_up.contains(&n.id)).then_some(n.at))
+    }
+
+    /// A town guard on duty at a tower, or a villager called up it
+    /// (`call_up`): `on_tower`, but not those hiding there.
+    fn guard_on_tower(&self, n: &npc::Npc) -> Option<u16> {
+        ((self.hall == Some(n.job) || n.up == Some(n.at)) && n.state == npc::State::Loiter && self.towers.contains(&n.at)).then_some(n.at)
+    }
+
+    /// Every 20 ticks: with a flyer within FLYER_CALL of a tower, its empty
+    /// places filled by the grown villagers nearest it within TOWER_CALL -
+    /// from indoors too, out of their door - and those called come down
+    /// once none is within FLYER_CALL * 1.5 (the owner, 2026-11-26).
+    pub(super) fn call_up(&mut self) {
+        let flyers: Vec<(f32, f32)> = self.skeletons.iter().filter(|s| s.kind.flies()).map(|s| (s.x, s.y)).collect();
+        let near = |x: f32, y: f32, r: f32| flyers.iter().any(|f| (f.0 - x).hypot(f.1 - y) < r);
+        let day = self.clock.day();
+        let mut npcs = std::mem::take(&mut self.npcs);
+        // Down again: no flyer near, or the tower gone.
+        for n in npcs.iter_mut().filter(|n| n.up.is_some()) {
+            let t = n.up.unwrap();
+            let stays = self.buildings.get(t as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && near(b.pose.x, b.pose.y, FLYER_CALL * 1.5));
+            if !stays {
+                n.up = None;
+                if n.state == npc::State::Loiter && n.at == t {
+                    (n.state, n.timer) = (npc::State::Wait, 0);
+                }
+            }
+        }
+        for t in self.towers.clone() {
+            let Some(b) = self.buildings[t as usize].as_ref().filter(|b| b.built && b.kind() == Kind::Tower) else { continue };
+            let (at, door) = ((b.pose.x, b.pose.y), b.door_px());
+            // (The places its own crew leaves open: `man_towers`.)
+            let crew = self.companies.iter().find(|c| c.home == t).map_or(0, |c| c.members.len().min(TOWER_ARCHERS));
+            if !near(at.0, at.1, FLYER_CALL) || (crew == 0 && self.manned_by_soldiers(t)) {
+                continue;
+            }
+            let up = npcs.iter().filter(|n| self.on_tower(n) == Some(t) || n.up == Some(t)).count();
+            let mut want = TOWER_ARCHERS.saturating_sub(crew + up);
+            if want == 0 {
+                continue;
+            }
+            let mut near_by: Vec<(f32, usize)> = npcs
+                .iter()
+                .enumerate()
+                .filter(|(_, n)| n.adult(day) && !n.guest && n.up.is_none() && self.hall != Some(n.job) && !n.on_the_way() && n.carry == 0 && n.cart == 0 && n.corpses == 0)
+                .filter(|(_, n)| !matches!(n.state, npc::State::Gone | npc::State::Fire | npc::State::Cart | npc::State::Arrive | npc::State::Leave))
+                .map(|(i, n)| ((n.x - door.0).hypot(n.y - door.1), i))
+                .filter(|&(d, _)| d < TOWER_CALL)
+                .collect();
+            near_by.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for (_, i) in near_by {
+                if want == 0 {
+                    break;
+                }
+                let n = &mut npcs[i];
+                n.doze = None;
+                n.path.clear();
+                n.up = Some(t);
+                if self.route_hub(n, t) {
+                    n.state = npc::State::ToLoiter;
+                    want -= 1;
+                } else {
+                    n.up = None;
+                }
+            }
+        }
+        self.npcs = npcs;
     }
 
     /// An arrow from the tower's store: the loose ones first, then a new
@@ -1742,6 +1825,30 @@ impl Game {
 
     /// Disbands a company: its soldiers go home and are let go there -
     /// villagers again, their kit back in the store.
+    /// A tower's own crew set to `size` bowmen (`Command::Crew`): none, let
+    /// go; raised if it has none; else its company to that size - more
+    /// recruited as they can be spared, or the last to join let go.
+    pub(super) fn set_crew(&mut self, t: u16, size: u8) -> Result<(), &'static str> {
+        if self.buildings.get(t as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.kind() != Kind::Tower) {
+            return Err("THAT IS NOT A TOWER");
+        }
+        let size = size.min(TOWER_ARCHERS as u8);
+        match self.companies.iter().position(|c| c.home == t) {
+            None if size == 0 => Ok(()),
+            None => self.hire(t, size).map(|_| ()),
+            Some(k) if size == 0 => self.disband_company(self.companies[k].id),
+            Some(k) => {
+                let c = &mut self.companies[k];
+                c.size = size;
+                let cut: Vec<u32> = c.members.drain((size as usize).min(c.members.len())..).collect();
+                for s in self.soldiers.iter_mut().filter(|s| cut.contains(&s.id)) {
+                    s.company = NO_COMPANY;
+                }
+                Ok(())
+            }
+        }
+    }
+
     pub(super) fn disband_company(&mut self, id: u32) -> Result<(), &'static str> {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         self.companies.remove(k);
@@ -2115,7 +2222,9 @@ impl Game {
             // Wide enough to reach the company, so it goes round what is in
             // the way rather than through it.
             let reach = (away as usize + 32).clamp(COMPANY_FIELD_CELLS, COMPANY_FIELD_MAX);
-            let field = build_field(&self.nav.cost, n, g, Some(reach));
+            // (Over the costs to those who wade: a company goes through a
+            // stream, not round it.)
+            let field = build_field(&self.nav.wade, n, g, Some(reach));
             let company = &mut self.companies[k];
             (company.field, company.goal) = (Some(field), goal);
         }
@@ -2131,7 +2240,10 @@ impl Game {
             }
         };
         let d = (to.0 - ax).hypot(to.1 - ay).max(0.01);
-        let step = pace.min(d);
+        // (Wading a stream, as slow as its soldiers.)
+        let wading = self.in_water(ax, ay);
+        let company = &mut self.companies[k];
+        let step = (pace * if wading { MOAT_WADE_PACE } else { 1.0 }).min(d);
         company.anchor = (ax + (to.0 - ax) / d * step, ay + (to.1 - ay) / d * step);
     }
 
@@ -2321,6 +2433,31 @@ impl Game {
             c if c >= C_BUILDING => false,
             c => is_bridge(c) || passable(self.world.ground[i]),
         }
+    }
+
+    /// Is this pixel a stream's water, which soldiers and the dead wade
+    /// (`Nav::wade`): shallow water in a stream's cell or beside one - its
+    /// edge in a cell left open.
+    pub(super) fn wades(&self, x: f32, y: f32) -> bool {
+        if !self.world.inside(x as i32, y as i32) || self.world.ground[self.world.idx(x as usize, y as usize)] != G_WATER {
+            return false;
+        }
+        let (cx, cy) = (x as i32 / CELL as i32, y as i32 / CELL as i32);
+        (-1..=1).any(|dy| (-1..=1).any(|dx| self.nav.stream_at(cx + dx, cy + dy)))
+    }
+
+    /// In water, not on a bridge: soldiers and the dead wade it, at
+    /// MOAT_WADE_PACE of their pace.
+    pub(super) fn in_water(&self, x: f32, y: f32) -> bool {
+        self.world.inside(x as i32, y as i32) && {
+            let i = self.world.idx(x as usize, y as usize);
+            is_water(self.world.ground[i]) && !is_bridge(self.world.cover[i])
+        }
+    }
+
+    /// How far a soldier steps here: their pace, wading a stream slower.
+    fn pace_here(&self, s: &Soldier) -> f32 {
+        s.pace() * if self.in_water(s.x, s.y) { MOAT_WADE_PACE } else { 1.0 }
     }
 
     /// `at` if a soldier can stand there, else the middle of the nearest open
@@ -2524,13 +2661,14 @@ impl Game {
             if (end.0 - at.0).hypot(end.1 - at.1) > SOLDIER_REPLAN && (self.clock.tick + s.id as u64).is_multiple_of(20) {
                 self.find_way(s, at);
             }
-            walk(s, s.pace());
+            walk(s, self.pace_here(s));
             return;
         }
         (s.next, s.path) = (0, Vec::new());
+        let pace = self.pace_here(s);
         self.step_to(s, at);
         // (Sliding along what is in the way gets them no nearer.)
-        let stuck = d - (at.0 - s.x).hypot(at.1 - s.y) < s.pace() * 0.3;
+        let stuck = d - (at.0 - s.x).hypot(at.1 - s.y) < pace * 0.3;
         if d > 1.5 && stuck && (self.clock.tick + s.id as u64).is_multiple_of(5) {
             self.find_way(s, at);
         }
@@ -2568,13 +2706,15 @@ impl Game {
         s.path.clear();
         s.next = 0;
         let cell = |p: (f32, f32)| (((p.0 / c).floor() as i32).clamp(0, n - 1), ((p.1 / c).floor() as i32).clamp(0, n - 1));
+        // (Over the costs to those who wade, as the search goes: a stream is
+        // no wall to soldiers.)
         let open_near = |(x, y): (i32, i32)| {
-            if self.nav.cost_at(x, y) > 0 {
+            if self.nav.wade_at(x, y) > 0 {
                 return Some((x, y));
             }
             (1..=4).find_map(|r: i32| {
                 let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
-                ring.filter(|&(dx, dy)| self.nav.cost_at(x + dx, y + dy) > 0).min_by_key(|&(dx, dy)| dx * dx + dy * dy).map(|(dx, dy)| (x + dx, y + dy))
+                ring.filter(|&(dx, dy)| self.nav.wade_at(x + dx, y + dy) > 0).min_by_key(|&(dx, dy)| dx * dx + dy * dy).map(|(dx, dy)| (x + dx, y + dy))
             })
         };
         let (Some(here), Some(goal)) = (open_near(cell((s.x, s.y))), open_near(cell(to))) else { return false };
@@ -2584,7 +2724,7 @@ impl Game {
         let (hx, hy) = here;
         let mut starts = vec![here];
         for r in 1..=3i32 {
-            let mut ring: Vec<(i32, i32)> = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]).filter(|&(dx, dy)| self.nav.cost_at(hx + dx, hy + dy) > 0).collect();
+            let mut ring: Vec<(i32, i32)> = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]).filter(|&(dx, dy)| self.nav.wade_at(hx + dx, hy + dy) > 0).collect();
             ring.sort_by_key(|&(dx, dy)| (dx * dx + dy * dy, dy, dx));
             ring.dedup();
             starts.extend(ring.into_iter().map(|(dx, dy)| (hx + dx, hy + dy)));
@@ -2635,12 +2775,14 @@ impl Game {
 
     /// Is the straight way from `a` to `b` open to soldiers, pixel by
     /// pixel (`a` itself not asked: one may stand where they should not)?
+    /// (Through a stream, which they wade.)
     fn open_line(&self, a: (f32, f32), b: (f32, f32)) -> bool {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let steps = dx.abs().max(dy.abs()).ceil().max(1.0) as u32;
         (1..=steps).all(|k| {
             let t = k as f32 / steps as f32;
-            self.open_to_soldiers(a.0 + dx * t, a.1 + dy * t)
+            let (x, y) = (a.0 + dx * t, a.1 + dy * t);
+            self.open_to_soldiers(x, y) || self.wades(x, y)
         })
     }
 
@@ -2690,21 +2832,23 @@ impl Game {
         if d < 0.3 {
             return;
         }
-        let step = s.pace().min(d);
+        let step = self.pace_here(s).min(d);
         let (mx, my) = (dx / d * step, dy / d * step);
         // Only onto ground they can stand on: a wall is shut to soldiers on
         // foot too - they go out and in by the gatehouses - and so are
-        // houses, their gardens, fences and water. (One standing where they
-        // should not, a building put up over them, steps off it.)
-        let stranded = !self.open_to_soldiers(s.x, s.y);
+        // houses, their gardens, fences and water but for a stream, which
+        // they wade. (One standing where they should not, a building put
+        // up over them, steps off it.)
+        let walkable = |x: f32, y: f32| self.open_to_soldiers(x, y) || self.wades(x, y);
+        let stranded = !walkable(s.x, s.y);
         // (Nor into a cell the walking grid has shut - a few open pixels
         // beside a house or a fence, at a river's edge - unless standing in
         // one: in through such a gap, a soldier stood for good in a pocket
         // no way on the grid leads out of, 2026-11-22.)
         let c = CELL as f32;
-        let shut = |x: f32, y: f32| self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0;
+        let shut = |x: f32, y: f32| self.nav.wade_at((x / c).floor() as i32, (y / c).floor() as i32) == 0;
         let in_shut = shut(s.x, s.y);
-        let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || self.open_to_soldiers(x, y) && (in_shut || !shut(x, y));
+        let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || walkable(x, y) && (in_shut || !shut(x, y));
         // (Sliding along one way only, no further than `to` lies that way:
         // a full step each time took a soldier past it and back again, tick
         // after tick, before a spot they could not step onto.)
@@ -2947,5 +3091,70 @@ mod tests {
         }
         assert!(off.windows(2).all(|w| w[1] <= w[0] + 1e-4), "never further off again: {off:?}");
         assert!((s.x, s.y) == (103.0, 101.5), "standing beside it: {:?}", (s.x, s.y));
+    }
+
+    /// Soldiers and the dead wade a stream, slowly; villagers keep to its
+    /// bridges, and a river stops everyone. Across a stream from the town
+    /// the dead are not taken for shut out by a wall (the owner,
+    /// 2026-11-26: a giant stood for good on a stream's far bank).
+    #[test]
+    fn soldiers_and_the_dead_wade_a_stream_but_not_a_river() {
+        use super::super::building::Pose;
+        use super::super::dead::{DeadKind, Prey, Skeleton};
+        let mut world = World::blank(512);
+        // A stream 4 px across at x 300, rising at y 40 - a way round it
+        // there; a river 12 px across at x 100.
+        for y in 0..512 {
+            for x in 94..106 {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+            for x in (298..302).filter(|_| y >= 40) {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 2);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.0, y: 256.0, dx: 1.0, dy: 0.0 }).unwrap();
+        let (n, goal) = (game.nav.n, (50, 100));
+        let (walk, wade) = (build_field(&game.nav.cost, n, goal, None), build_field(&game.nav.wade, n, goal, None));
+        let cells = |f: &Field| {
+            let (mut x, mut y, mut k) = (100, 100, 0);
+            while f.dir_at(x, y) < DIR_GOAL && k < 1_000 {
+                (x, y, k) = (x + DIRS[f.dir_at(x, y) as usize].0, y + DIRS[f.dir_at(x, y) as usize].1, k + 1);
+            }
+            k
+        };
+        assert!(cells(&walk) > 2 * cells(&wade), "a villager goes round the stream, they who wade through it: {} cells, {}", cells(&walk), cells(&wade));
+        assert!(!wade.reaches(50.0, 256.0), "the river in everyone's");
+        // A soldier wades it, slower than they walk.
+        let mut s = Soldier::new(1, 330.0, 400.0, NONE, Arm::Bow, NO_COMPANY);
+        let (mut wading, mut ticks) = (0, 0);
+        while s.x > 270.0 && ticks < 1_000 {
+            game.go_to(&mut s, (260.0, 400.0));
+            wading += game.in_water(s.x, s.y) as u32;
+            (game.clock.tick, ticks) = (game.clock.tick + 1, ticks + 1);
+        }
+        assert!(s.x <= 270.0, "the soldier crossed: at x {:.0} after {ticks} ticks", s.x);
+        assert!(wading as f32 > 4.0 / SOLDIER_SPEED, "wading, slowly: {wading} ticks in the water");
+        // A giant comes on through it to the town, and a skeleton beyond
+        // it is not shut out: neither goes round.
+        while game.dead_far.is_none() || game.wade_far.is_none() {
+            game.tick();
+        }
+        assert!(game.wade_far.as_ref().unwrap().reaches(400.0, 400.0), "not shut out");
+        let dead = |id: u32, x: f32, kind: DeadKind| Skeleton { id, x, y: 400.0, hp: 99, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 400.0), striking: false, kind, step: (0.0, 0.0) };
+        game.skeletons = vec![dead(1, 380.0, DeadKind::Giant), dead(2, 400.0, DeadKind::Skeleton)];
+        let mut highest = 400.0f32;
+        for _ in 0..2_000 {
+            game.tick();
+            highest = game.skeletons.iter().map(|s| s.y).fold(highest, f32::min);
+            if game.skeletons.iter().all(|s| s.x < 290.0) {
+                break;
+            }
+        }
+        for s in &game.skeletons {
+            assert!(s.x < 290.0, "{:?} across the stream: at ({:.0},{:.0})", s.kind, s.x, s.y);
+        }
+        assert!(highest > 200.0, "through it, not round it: up to y {highest:.0}");
     }
 }

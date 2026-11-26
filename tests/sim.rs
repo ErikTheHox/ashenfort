@@ -3452,6 +3452,49 @@ fn guards_man_the_towers() {
     assert!(game.arrows < 20, "with the tower's arrows");
 }
 
+/// A tower's crew is set by its slider (`Command::Crew`): raised, cut,
+/// let go. The places it leaves open go to the grown villagers hiding in
+/// the tower, who shoot from them with its arrows (the owner, 2026-11-26).
+#[test]
+fn a_towers_crew_is_set_and_its_refugees_take_the_open_places() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let t = game.place_built(pose(Kind::Tower, 300.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 1_000);
+    let crew = |game: &Game| game.companies.iter().find(|c| c.home == t).map(|c| c.size);
+    game.apply(Command::Crew(t, 4)).unwrap();
+    assert_eq!(crew(&game), Some(4), "a crew of four raised");
+    game.apply(Command::Crew(t, 2)).unwrap();
+    assert_eq!(crew(&game), Some(2), "cut to two");
+    game.apply(Command::Crew(t, 0)).unwrap();
+    assert_eq!(crew(&game), None, "let go");
+    // Twelve grown villagers hiding in it, one of the dead in its reach:
+    // ten of them up at its places, shooting.
+    game.buildings[t as usize].as_mut().unwrap().goods[Cargo::Arrows as usize] = 20;
+    let door = game.buildings[t as usize].as_ref().unwrap().door_px();
+    let day = game.clock.day();
+    let hiding: Vec<u32> = game.npcs.iter().filter(|n| n.adult(day)).take(12).map(|n| n.id).collect();
+    assert_eq!(hiding.len(), 12);
+    for n in game.npcs.iter_mut().filter(|n| hiding.contains(&n.id)) {
+        (n.state, n.at, n.x, n.y) = (State::Hide, t, door.0, door.1);
+    }
+    // (Near enough to keep them hiding: within FEAR_RADIUS; held still.)
+    let mut dead = Skeleton::new(0, 300.0, 370.0, DeadKind::Skeleton);
+    dead.hp = 200;
+    game.skeletons.push(dead);
+    for _ in 0..200 {
+        (game.skeletons[0].x, game.skeletons[0].y, game.skeletons[0].step) = (300.0, 370.0, (0.0, 0.0));
+        game.tick();
+    }
+    // (A guard on duty may stand by as well, with no place left for it.)
+    assert_eq!(game.tower_up.len(), TOWER_ARCHERS, "ten of the twelve up");
+    assert!(game.tower_up.iter().all(|id| hiding.contains(id)), "all of them those hiding there");
+    assert!(game.npcs.iter().filter(|n| game.tower_up.contains(&n.id)).all(|n| game.on_tower(n) == Some(t)), "and counted as up on it");
+    assert!(game.skeletons.first().is_some_and(|d| d.hp < 200), "and shooting");
+}
+
 /// With a crow after them, a villager runs past the nearest shelter to one
 /// under a manned tower's bows; from the dead on foot, to the nearest as
 /// ever (the owner, 2026-11-24).
@@ -12511,4 +12554,107 @@ fn a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended() {
     }
     let g = game.buildings[gate as usize].as_ref().unwrap();
     assert!(g.progress > before, "the breach is mended with the dead 40 px off: {} of {work}, {before} before", g.progress);
+}
+
+/// Attacked, every guard mans the towers at any hour - those off shift out
+/// of bed too (the owner, 2026-11-26).
+#[test]
+fn attacked_every_guard_mans_the_towers() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    for x in [150.0, 256.0, 360.0] {
+        game.place_built(pose(Kind::Tower, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 1_000);
+    // On till a guard is abed, off shift.
+    let abed = (0..2 * DAY_TICKS).any(|_| {
+        game.tick();
+        let day = game.clock.day();
+        game.npcs.iter().any(|n| n.job == hall && n.adult(day) && matches!(n.state, State::Home | State::Tent))
+    });
+    assert!(abed, "a guard off shift goes to bed");
+    let day = game.clock.day();
+    let guards = game.npcs.iter().filter(|n| n.job == hall && n.adult(day)).count();
+    let up = |g: &Game| g.npcs.iter().filter(|n| g.on_tower(n).is_some()).count();
+    let before = up(&game);
+    assert!(before < guards, "not all guards up off an attack: {before} of {guards}");
+    let mut most = 0;
+    for _ in 0..DAY_TICKS / 6 {
+        let mut dead = Skeleton::new(0, 256.0, 470.0, DeadKind::Skeleton);
+        dead.hp = 200;
+        dead.wait = u16::MAX;
+        game.skeletons = vec![dead];
+        game.tick();
+        most = most.max(up(&game));
+    }
+    assert!(game.alarm, "the town is attacked");
+    assert!(most > before, "the guards off shift go up the towers too: {most} up, {before} before, of {guards}");
+}
+
+/// A crow near a tower: the villagers nearest it fill its places, out of
+/// their houses too, and come down once it is gone (the owner, 2026-11-26).
+#[test]
+fn villagers_near_a_tower_go_up_it_against_flyers() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 90.0, 0.0, 1.0)).unwrap();
+    for x in [200.0, 240.0, 280.0, 320.0] {
+        game.place_built(pose(Kind::House, x, 270.0, 0.0, -1.0)).unwrap();
+    }
+    let t = game.place_built(pose(Kind::Tower, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    // (No guards: only the villagers called up.)
+    for n in game.npcs.iter_mut().filter(|n| n.job == hall) {
+        n.job = NONE;
+    }
+    let mut called = 0;
+    for _ in 0..DAY_TICKS / 4 {
+        let mut crow = Skeleton::new(0, 256.0, 430.0, DeadKind::Crow);
+        crow.hp = 200;
+        crow.wait = u16::MAX;
+        game.skeletons = vec![crow];
+        game.tick();
+        called = called.max(game.npcs.iter().filter(|n| n.job != hall && game.on_tower(n) == Some(t)).count());
+    }
+    assert!(called >= 2, "villagers near by go up the tower: {called}");
+    game.skeletons.clear();
+    run(&mut game, 100);
+    assert!(game.npcs.iter().all(|n| n.up.is_none()), "and come down once the crow is gone");
+}
+
+/// From the first winter the villagers found an arrow tower where the
+/// houses stand thickest, not before (the owner, 2026-11-26).
+#[test]
+fn from_the_first_winter_villagers_found_a_tower_among_the_houses() {
+    let towers = |g: &Game| g.buildings.iter().flatten().filter(|b| b.kind() == Kind::Tower).count();
+    for (at, want) in [(0.5, false), (0.8, true)] {
+        let mut game = bare_game(43);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        let mut houses = 0;
+        'all: for y in (120..400).step_by(28) {
+            for x in (100..420).step_by(28) {
+                if game.place_built(pose(Kind::House, x as f32, y as f32, 0.0, 1.0)).is_ok() {
+                    houses += 1;
+                    if houses == TOWER_HOUSES {
+                        break 'all;
+                    }
+                }
+            }
+        }
+        assert_eq!(houses, TOWER_HOUSES);
+        // (In the morning: sites are founded in working hours.)
+        game.clock.tick = (YEAR_DAYS as f32 * at) as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+        game.set_stock(Cargo::Wood, 2_000);
+        game.set_stock(Cargo::Food, 5_000);
+        game.add_settlers(20);
+        game.autonomy = true;
+        run(&mut game, DAY_TICKS / 2);
+        assert_eq!(towers(&game) > 0, want, "a tower at {at} of the year");
+    }
 }
