@@ -60,7 +60,8 @@ of three, the one picked rimmed in gold, with a few lines on what is picked -
 
 - and START and BACK (`Esc` is BACK). START makes the world behind a loading screen (under 1 s,
 about 4 s and about 13 s by size; the bar moves with the work and names the stage in hand), on
-a new map every time. The page keeps its picks while the window is open; the game over page's
+a new map every time, the town hall in hand to mark out (since 2026-11-26, the owner's: before,
+`1` took it up), the start message over it until it stands or OK is clicked. The page keeps its picks while the window is open; the game over page's
 NEW GAME opens it too. CONTINUE loads the
 newer of the save and the autosave, LOAD lists both with their day and people, QUIT closes it.
 Loading a save takes about as long as a new game: the map is made again from its seed. SETTINGS
@@ -701,6 +702,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 391. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its stone mine, coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
 392. A carpenter's (locked, no forester) burnt down with one of the dead near the town is not marked out again; the dead gone, it is - the same kind, place and way round - and its ruin cleared (`a_building_burnt_down_is_marked_out_again`).
 393. A volume slider is linear in the sound's level: every step from 1 to 10 is that many tenths of full (`a_slider_is_linear_in_level`).
+394. A new game starts with the town hall in hand and the start message up, saying to mark where it shall stand; a game loaded with nothing in hand (`src/ui.rs`, unit test `a_new_game_starts_with_the_town_hall_in_hand`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

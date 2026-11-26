@@ -1306,8 +1306,9 @@ impl Session {
     /// A new game as set up.
     pub fn start(setup: &Setup) -> Session {
         let (x, y) = setup.layout.start(setup.size);
-        // (The start message on a new game only, not on a loaded one.)
-        Session { welcome: true, ..Session::with_game(Game::start(setup), Camera { x, y, zoom: 1 }) }
+        // (The start message on a new game only, not on a loaded one; and
+        // the town hall in hand from the start - the owner, 2026-11-26.)
+        Session { welcome: true, tool: HALL_BUTTON, ..Session::with_game(Game::start(setup), Camera { x, y, zoom: 1 }) }
     }
 
     /// A session on a game made or loaded, the camera where given.
@@ -1415,7 +1416,7 @@ impl Session {
         let story: &[&str] = if g.world.layout == crate::world::Layout::Valley { &VALLEY_STORY } else { &["THE LAST PEOPLE NEED A HOME"] };
         let mut lines: Vec<(String, bool)> = story.iter().map(|l| (l.to_string(), false)).collect();
         lines.extend([
-            ("PRESS 1 AND MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
+            ("MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
             (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
@@ -1424,9 +1425,10 @@ impl Session {
     }
 
     /// Where the start message stands, in the middle, while it is showing:
-    /// a new game with no town hall yet, nothing in hand, help shut.
+    /// a new game with no town hall yet, nothing in hand but the hall, help
+    /// shut.
     fn welcome_rect(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
-        if !self.welcome || self.game.hall.is_some() || self.tool != Tool::None || self.help {
+        if !self.welcome || self.game.hall.is_some() || !matches!(self.tool, Tool::None | HALL_BUTTON) || self.help {
             return None;
         }
         let lines = self.welcome_lines();
@@ -1679,6 +1681,10 @@ impl Session {
         let open = self.open_panels();
         if self.game.hall.is_some() {
             self.welcome = false;
+            // (The town hall in hand from the start is put down once one stands.)
+            if self.tool == HALL_BUTTON {
+                self.tool = Tool::None;
+            }
         }
         if self.game.hall.is_none() || (self.pinned != self.game.hall && self.held != self.game.hall) {
             self.plan_shut = false;
@@ -5514,6 +5520,22 @@ mod tests {
             seen.push((s.cam.x.round(), s.cam.y.round()));
         }
         assert_eq!(seen, vec![(805.0, 201.0), (200.0, 805.0), (850.0, 850.0), (805.0, 201.0)], "the five, the three, the one, the five again");
+    }
+
+    /// A new game starts with the town hall in hand (the owner, 2026-11-26),
+    /// the start message still up, saying to mark where it shall stand; a
+    /// game loaded starts with nothing in hand.
+    #[test]
+    fn a_new_game_starts_with_the_town_hall_in_hand() {
+        let mut s = Session::start(&Setup::plain(1024, 3));
+        assert!(s.tool == HALL_BUTTON, "the town hall in hand");
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert!(s.welcome_rect(w as i32, h as i32).is_some(), "the start message up");
+        assert!(s.welcome_lines().iter().any(|(l, _)| l == "MARK WHERE THE TOWN HALL SHALL STAND"));
+        let game = Game::with_world(crate::world::World::blank(512), 3);
+        assert!(Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 }).tool == Tool::None, "nothing in hand otherwise");
     }
 
     /// The top bar's tips lie over a pinned card (the owner, 2026-11-26): a
