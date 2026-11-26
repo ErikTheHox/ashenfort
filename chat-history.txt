@@ -4329,3 +4329,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-26 08:23 UTC  PR #511: Wool a unit a sheep every 7 days, spread over the days; plain leather clothes at the leatherworker
 2026-11-26 08:46 UTC  PR #512: Raids by the game's years: no difficulty, giants and necromancers by Y2 and Y3, the necromancers counted
 2026-11-26 08:57 UTC  PR #513: A company keeps together - 10% slower while anyone is over 16 px from their place, the laggard 20% faster
+2026-11-26 09:07 UTC  PR #514: The war map on from the start, its button (crossed swords) under the settings' gear
