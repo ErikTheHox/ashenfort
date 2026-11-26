@@ -3915,6 +3915,10 @@ And add staffing level for tower, add a dragable, so i can staff a few persons i
   Tower staffing: today STAFF TOWER hires a full crew of 10 bowmen (soldiers) and DISBAND lets them go. What should the new slider on the tower's panel set? -> Soldier crew 0-10 (Recommended)
   Who fills the places the crew leaves open (10 minus the slider) while the dead are near? -> Refugees, then guards (Recommended)
   Should villagers fleeing the dead prefer a tower with open places over a nearer shelter? -> No, nearest as now (Recommended)
+Make it so a stonemine must be built before coal and iton mines
+Clay pit should be built automaticaly by spring 6 the first one at lest
+  When does a stone mine unlock coal and iron mines? -> Once placed (Recommended)
+  The villagers open coal and iron mines at 40 people but a stone mine only at 60, so with this rule their coal and iron would wait until 60. What should they do? -> Stone mine at 40 (Recommended)
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
@@ -4392,4 +4396,5 @@ Set default town plan to "growth"
 2026-11-26 13:26 UTC  PR #530: Fishery turned by hand; a farm picked is marked whole, with its land
 2026-11-26 13:36 UTC  PR #532: Clay in batches of 5, at the same pace
 2026-11-26 13:46 UTC  PR #533: The top bar's tips (a good's table, the plaques', the wave timer's) drawn over pinned cards
+2026-11-26 13:52 UTC  PR #534: A stone mine before coal and iron; the first clay pit by spring 6
 2026-11-26 13:54 UTC  PR #536: A new game starts on the Growth plan; a planned industry stops once its good fills the stores

@@ -278,7 +278,8 @@ pub const HOUSE_ADULTS: u8 = 2;
 /// sleeps TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups (6
 /// since 2026-11-25, the owner's; 10 before, and 4 before 2026-11-21). Villagers
 /// open a stone mine at STONE_MINE_PEOPLE (80 until 2026-11-24: the first
-/// stone roads came only late in summer, or not at all). From TOWN_HOUSE_PEOPLE too, two
+/// stone roads came only late in summer, or not at all; 60 until 2026-11-26,
+/// when the owner had it come before any coal or iron mine, which open at 40). From TOWN_HOUSE_PEOPLE too, two
 /// cottages side by side in a row are joined into one (`Game::plan_joins`),
 /// JOINS_AT_ONCE pairs at a time, for JOIN_WOOD wood (no stone: the town
 /// seldom keeps any).
@@ -287,7 +288,7 @@ pub const TOWN_HOUSE_ADULTS: u8 = 6;
 pub const JOINS_AT_ONCE: usize = 2;
 pub const JOIN_WOOD: u32 = 30;
 pub const TOWN_HOUSE_PEOPLE: usize = 100;
-pub const STONE_MINE_PEOPLE: usize = 60;
+pub const STONE_MINE_PEOPLE: usize = 40;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
 /// Immigrants come in one wave a day. While there is food in store to see
@@ -740,8 +741,9 @@ pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 /// at a time (since 2026-11-26, the owner's; one at a time before, at the
 /// same pace), while the stores hold under CLAY_KEEP. Villagers found one within CLAY_SEARCH px of
 /// the town hall (320 until 2026-11-26, the owner's: a town with no water
-/// so near had no bricks, and so no smelter or smiths) when bricks are
-/// wanted: from the end of the first spring, or once there is an iron mine,
+/// so near had no bricks, and so no smelter or smiths) - the first as soon
+/// as the first days are over, to stand by the sixth day of spring (the
+/// owner, 2026-11-26) - and the kilns when bricks are wanted: from the end of the first spring, or once there is an iron mine,
 /// a house of tier 2, a kiln or a potter - and then BRICK_KILNS kilns (one
 /// before summer), ahead of the town's other sites (`Game::settle`).
 pub const CLAY_WATER: f32 = 8.0;
