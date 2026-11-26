@@ -188,84 +188,6 @@ pub fn run(args: &Args) {
             }
             println!("under trees: {:.1}% of the map; dense forest: {:.1}% of the map", trees as f32 / total, dense as f32 * 100.0 / (blocks * blocks) as f32);
         }
-        // The player's first war stable, raising a raiding party of
-        // ten (PARTY) as soon as the opening grace days are over, in a
-        // town the villagers build themselves: how many riders by the end
-        // of summer, and what held them back, day by day.
-        "warstable" => {
-            const PARTY: u8 = 10;
-            let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
-            let (mut stable, mut hired) = (None::<u16>, false);
-            // (To the end of summer, or `--ticks` on.)
-            let end = if args.ticks == 0 { 2 * SEASON_DAYS } else { (args.ticks / DAY_TICKS as u64) as u32 };
-            let (mut first, mut fallen) = (None, false);
-            while game.clock.day() < end {
-                game.tick();
-                let day = game.clock.day();
-                if stable.is_none() && game.grace_left() == 0 && game.hall.and_then(|h| game.buildings[h as usize].as_ref()).is_some_and(|b| b.built) {
-                    let centre = game.centre();
-                    if game.found_in_town(Kind::WarStable, centre, (48.0, 120.0)) {
-                        stable = game.sites.last().copied();
-                        println!("day {day:>2}: war stable marked out");
-                    }
-                }
-                if let Some(g) = stable.filter(|_| !hired)
-                    && game.buildings[g as usize].as_ref().is_some_and(|b| b.built)
-                {
-                    hired = game.apply(crate::sim::Command::Hire(g, PARTY)).is_ok();
-                    println!("day {day:>2}: war stable built, a party of {PARTY} raiders hired: {hired}");
-                }
-                let riders = game.soldiers.iter().filter(|s| s.arm == crate::sim::war::Arm::Raider).count();
-                if game.over.is_some() && !fallen {
-                    fallen = true;
-                    println!("day {day:>2}: the town has fallen, {}", game.score().held());
-                }
-                if riders >= 5 && first.is_none() {
-                    first = Some(day);
-                }
-                if game.clock.tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 2 {
-                    let count = |k: Kind| {
-                        let all = game.buildings.iter().flatten().filter(|b| b.kind() == k);
-                        let built = all.clone().filter(|b| b.built).count();
-                        format!("{}/{}", built, all.count())
-                    };
-                    let at = |c: Cargo| stable.and_then(|g| game.buildings[g as usize].as_ref()).map_or(0, |b| b.goods[c as usize]);
-                    let horses_at = stable.and_then(|g| game.buildings[g as usize].as_ref()).map_or(0, |b| b.horses);
-                    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable) {
-                        println!("   horse farm: workers {} wanted {} horses {} horsed {} yard clear {} stored {} hay {} | horses wanted {}", b.workers, b.wanted, b.horses, b.horsed, b.yard_clear, b.stored, b.goods[Cargo::Hay as usize], game.horses_wanted());
-                    }
-                    println!(
-                        "day {day:>2} pop {:>3} riders {riders:>2} | horses {} at stable {horses_at} farms {} | swords {} ({}) bows {} ({}) arrows {} ({}) | iron {} ore {} coal {} | iron mine {} smelter {} coal mine {} charcoal {} weaponsmith {} arrowsmith {} | wood {} coin {} | dead walking {} slain {} killed {} | food {} starved {} riders' hunger {:?}",
-                        game.pop, game.horses, count(Kind::Stable), game.stock(Cargo::Swords), at(Cargo::Swords), game.stock(Cargo::Bows), at(Cargo::Bows), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), at(Cargo::Arrows) + at(Cargo::WoodArrows),
-                        game.iron, game.iron_ore, game.coal, count(Kind::IronMine), count(Kind::Smelter), count(Kind::CoalMine), count(Kind::CharcoalBurner), count(Kind::Weaponsmith), count(Kind::Arrowsmith), game.wood, game.coin, game.skeletons.len(), game.slain, game.killed, game.edible(), game.starved, game.soldiers.iter().map(|s| s.hunger).max()
-                    );
-                }
-            }
-            let riders = game.soldiers.iter().filter(|s| s.arm == crate::sim::war::Arm::Raider).count();
-            for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Weaponsmith) {
-                println!("weaponsmith: workers {} wanted {} making {:?} input {} iron {} coal {} made {:?}", b.workers, b.wanted, b.making, b.input, b.goods[Cargo::Iron as usize], b.goods[Cargo::Coal as usize], b.made);
-            }
-            for b in game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Smelter | Kind::CharcoalBurner)) {
-                println!("{}: workers {} wanted {} input {} kiln {} stored {} ore {} coal {} made {:?}", b.kind().name(), b.workers, b.wanted, b.input, b.kiln, b.stored, b.goods[Cargo::IronOre as usize], b.goods[Cargo::Coal as usize], b.made);
-            }
-            let day = game.clock.day();
-            let adults = game.npcs.iter().filter(|n| !n.guest && n.adult(day)).count();
-            // Every workplace with places wanted and none filled: does its
-            // field reach the jobless with a home?
-            let doors: Vec<(f32, f32)> = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE && n.home != NONE).filter_map(|n| game.buildings[n.home as usize].as_ref().map(|h| h.door_px())).collect();
-            for (i, b) in game.buildings.iter().enumerate() {
-                let Some(b) = b.as_ref().filter(|b| b.built && b.kind().jobs() > 0 && b.workers == 0 && b.wanted > 0 && !matches!(b.kind(), Kind::TownHall | Kind::Market)) else { continue };
-                let field = game.fields.get(i).and_then(|f| f.as_ref());
-                println!("empty {}: field {} reaches {} of {} jobless doors", b.kind().name(), field.is_some(), field.map_or(0, |f| doors.iter().filter(|d| f.reaches(d.0, d.1)).count()), doors.len());
-            }
-            println!("adults {adults} homeless {} jobless {} | horses wanted {}", game.homeless(), game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE).count(), game.horses_wanted());
-            println!("wood {} armament {:?} wants {:?}", game.wood, game.armament(Kind::Weaponsmith), game.arm_wants(Kind::Weaponsmith));
-            println!("end of summer: {riders} raiders (five by day {first:?})");
-        }
-        // A town the villagers build themselves, through its first winter:
-        // each day at noon, who was born, came, and died of what, against
-        // the food and fuel. (`--ticks`, default 40 days; PLAN=0|1|2 picks
-        // a town plan preset.)
         "trader" => {
             // A village a few days old, then the trader: on its road, camped
             // in its ring, and driving off.
@@ -345,8 +267,8 @@ pub fn run(args: &Args) {
                     if std::env::var("DBGSOLD").is_ok() {
                         use crate::sim::npc::MEALS;
                         let meals = |b: &crate::sim::building::Building| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>();
-                        let stores: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_store() && !matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp)).map(meals).sum();
-                        let garrisons: Vec<(String, u32)> = game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp)).map(|b| (b.kind().name().to_string(), meals(b))).collect();
+                        let stores: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_store() && !matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::FieldCamp)).map(meals).sum();
+                        let garrisons: Vec<(String, u32)> = game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::FieldCamp)).map(|b| (b.kind().name().to_string(), meals(b))).collect();
                         let houses: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home()).map(meals).sum();
                         let hunger: Vec<u8> = game.soldiers.iter().map(|s| s.hunger).collect();
                         let duties: Vec<String> = game.soldiers.iter().take(6).map(|s| format!("{:?}", s.duty)).collect();
@@ -363,7 +285,7 @@ pub fn run(args: &Args) {
                         let bows: Vec<&crate::sim::war::Soldier> = game.soldiers.iter().filter(|s| s.arm.bow()).collect();
                         let empty = bows.iter().filter(|s| s.arrows == 0).count();
                         let held: u32 = bows.iter().map(|s| s.arrows as u32).sum();
-                        let garrison = |b: &&crate::sim::building::Building| b.built && matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp);
+                        let garrison = |b: &&crate::sim::building::Building| b.built && matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::FieldCamp);
                         let meals: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum();
                         let arrows_at: u32 = game.buildings.iter().flatten().filter(garrison).map(|b| (b.goods[Cargo::Arrows as usize] + b.goods[Cargo::WoodArrows as usize]) as u32).sum();
                         let smiths: Vec<(u8, u8)> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Arrowsmith).map(|b| (b.built as u8, b.workers)).collect();
@@ -1024,15 +946,6 @@ pub fn run(args: &Args) {
             }
             let garrison = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Swordsmen, x: 480.5, y: 512.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
             let archery = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x: 480.5, y: 600.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
-            // A war stable with raiders, their horses walked over from the hall.
-            let stable = game.place_built(Pose { mirror: false, span: 0, kind: Kind::WarStable, x: 480.5, y: 420.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
-            if let Some(h) = game.hall.and_then(|h| game.buildings[h as usize].as_mut()) {
-                h.horses = 10;
-            }
-            for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
-                game.put(stable, c, n);
-            }
-            let _ = game.apply(crate::sim::Command::Hire(stable, 10));
             game.add_settlers(40);
             game.set_stock(Cargo::Food, 3000);
             game.set_stock(Cargo::Water, 300);
@@ -1060,8 +973,6 @@ pub fn run(args: &Args) {
             }
             renderer.render(&game, &cam, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("war_rally.png"), 6);
-            renderer.render(&game, &Camera { x: 470.0, y: 420.0, zoom: 1 }, &mut frame, 0.0);
-            save_png(&frame, &Path::new(&args.out).join("war_stable.png"), 6);
             while game.clock.day_frac() < 0.85 {
                 game.tick();
             }
@@ -1251,12 +1162,12 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("sheep_farm.png"), 6);
         }
         "flip" => {
-            // Pairs placed plain and flipped (F): a horse farm, a brewery,
-            // a war stable - each pair mirror images.
+            // Pairs placed plain and flipped (F): a horse farm and a
+            // brewery - each pair mirror images.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 440.5, dx: 0.0, dy: -1.0 });
-            for (k, kind) in [Kind::Stable, Kind::Brewery, Kind::WarStable].into_iter().enumerate() {
+            for (k, kind) in [Kind::Stable, Kind::Brewery].into_iter().enumerate() {
                 for (j, mirror) in [false, true].into_iter().enumerate() {
                     let (x, y) = (190.5 + j as f32 * 130.0, 150.5 + k as f32 * 75.0);
                     let _ = game.place_built(Pose { mirror, span: 0, kind, x, y, dx: 0.0, dy: 1.0 });
@@ -1601,32 +1512,14 @@ pub fn run(args: &Args) {
                 game.put(g, c, 30);
             }
             game.coin = 3000;
-            // Six raiders from a war stable, posted to the south (raised
-            // first), and the swordsmen.
-            let stable = game.place_built(Pose { mirror: false, span: 0, kind: Kind::WarStable, x: 680.5, y: 1300.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
-            if let Some(h) = game.hall.and_then(|h| game.buildings[h as usize].as_mut()) {
-                h.horses = 8;
-            }
-            game.set_stock(Cargo::Hay, 200);
             game.set_stock(Cargo::Wood, 300);
-            for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20)] {
-                game.put(stable, c, n);
-            }
-            let _ = game.apply(crate::sim::Command::Rally(stable, Some((950.0, 1300.0))));
-            let _ = game.apply(crate::sim::Command::Hire(stable, 6));
-            for _ in 0..3 * DAY_TICKS {
-                if game.soldiers.len() >= 6 {
-                    break;
-                }
-                game.tick();
-            }
             while game.clock.day_frac() < 0.3 || game.clock.day_frac() > 0.35 {
                 game.tick();
             }
             let _ = game.apply(crate::sim::Command::Rally(g, Some((900.0, 1024.0))));
             let _ = game.apply(crate::sim::Command::Hire(g, 24));
             let mut frame = Frame::new(240, 135);
-            // The swordsmen's company and its camp (the raiders' is elsewhere).
+            // The swordsmen's company and its camp.
             let swords = game.companies.iter().find(|c| c.home == g).map_or(0, |c| c.id);
             let site = |game: &Game| game.camp_of(swords).map(|k| game.war_camps[k].centre);
             let cam = |c: (f32, f32)| Camera { x: (c.0 + 900.0) / 2.0, y: c.1, zoom: 1 };
@@ -1648,10 +1541,6 @@ pub fn run(args: &Args) {
             }
             let at = site(&game).unwrap_or((860.0, 1024.0));
             shot(&game, cam(at), "warcamp_night", &mut frame);
-            // The raiders' camp the same night, their horses in its pen.
-            if let Some(c) = game.war_camps.iter().find(|c| game.company(c.company).is_some_and(|k| k.home == stable)) {
-                shot(&game, Camera { x: c.centre.0, y: c.centre.1, zoom: 1 }, "warcamp_riders", &mut frame);
-            }
             while game.clock.day_frac() < 0.4 {
                 game.tick();
             }

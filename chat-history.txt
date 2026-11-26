@@ -3784,6 +3784,8 @@ We are droppign the war stable. only keeping the garrison building, also drop th
 
 Answers: riders - "Drop mounted soldiers (Recommended)"; garrisons - "Merge into one garrison".
 
+Answers (the merged garrison): hiring - "Two hire buttons (Recommended)"; room - "60 in all (Recommended)"; look - "The swordsmen's (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray

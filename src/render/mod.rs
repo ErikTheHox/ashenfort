@@ -1223,7 +1223,7 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
             continue;
         }
         match b.kind() {
-            Kind::Archery | Kind::Swordsmen | Kind::WarStable => {
+            Kind::Archery | Kind::Swordsmen => {
                 if game.to_raise(i as u16) > 0 && war::kit(war::arm_of(b)).iter().any(|&(c, n)| b.goods[c as usize] < n) {
                     alerts.push((at.0, at.1, WarAlert::NoKit));
                 }
@@ -1629,12 +1629,6 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let (mut head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
             Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
             Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
-            // Riders: raiders in a brown jerkin and bare-headed, cavalry in
-            // iron and deep blue, horse archers hooded in green.
-            // (A raider not yet issued a sword carries the bow.)
-            Arm::Raider => ([104, 70, 42], [124 + tint, 92 + tint, 56], if s.sword { Kit::Sword } else { Kit::Bow }),
-            Arm::Cavalry => ([150, 152, 160], [52 + tint, 62 + tint, 116], Kit::Sword),
-            Arm::HorseArcher => ([70, 96, 58], [140 + tint, 118 + tint, 80], Kit::Bow),
         };
         // Armour over it: mail grey, leather brown. A hired sword keeps the
         // traveller's hood.
@@ -2276,33 +2270,6 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| horse(frame, cam, x, y, a, 7.0);
     // Directions in a building's own frame, turned into the world's.
     let heading = |b: &crate::sim::building::Building, du: f32, dv: f32| (du * b.pose.dx + dv * b.pose.dy).atan2(-du * b.pose.dy + dv * b.pose.dx);
-    // Riders' horses, under them, heading the way they go or face.
-    for s in game.soldiers.iter().filter(|s| s.arm.mounted() && s.visible()) {
-        if !game.world.inside(s.x as i32, s.y as i32) || game.world.canopy[game.world.idx(s.x as usize, s.y as usize)] != 0 {
-            continue;
-        }
-        let to = s.path.get(s.next).filter(|_| !s.drilling).copied().unwrap_or(s.look);
-        horse(frame, s.x, s.y, (to.1 - s.y).atan2(to.0 - s.x));
-    }
-    // The horses of riders asleep in camp, standing in its pens.
-    for camp in game.war_camps.iter().filter(|c| c.company != crate::sim::war::NO_COMPANY) {
-        let asleep = game.soldiers.iter().filter(|s| s.company == camp.company && s.arm.mounted() && s.duty == crate::sim::war::Duty::Asleep).count();
-        for (p, pen) in camp.built(Kind::HorsePen).filter_map(|i| game.buildings[i as usize].as_ref()).enumerate() {
-            for k in 0..asleep.saturating_sub(p * crate::config::PEN_HORSES).min(crate::config::PEN_HORSES) {
-                let (x, y) = pen.pose.world(-6.0 + (k % 4) as f32 * 4.0, -2.0 + (k / 4) as f32 * 3.0);
-                horse(frame, x, y, heading(pen, 1.0, 0.0));
-            }
-        }
-    }
-    // Horses waiting at a war stable for their riders: at the hay rack, on
-    // either side of it.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::WarStable) {
-        for k in 0..(b.horses as usize).min(8) {
-            let u = (6.5 + (k / 2) as f32 * 3.5) * if k % 2 == 0 { -1.0 } else { 1.0 };
-            let (x, y) = b.pose.world(u, -27.0);
-            horse(frame, x, y, heading(b, 0.0, -1.0));
-        }
-    }
     let mut working = vec![false; game.buildings.len()];
     for n in game.npcs.iter().filter(|n| n.state == State::Work) {
         if let Some(w) = working.get_mut(n.job as usize) {

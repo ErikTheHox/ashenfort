@@ -551,7 +551,6 @@ building_pictures!(
     "weaponsmith",
     "arrowsmith",
     "leatherworker",
-    "war_stable",
     "bowmen",
     "swordsmen",
     "stone_wall",
