@@ -2703,7 +2703,8 @@ impl Game {
     }
 
     /// Arrows fly on; where one comes down within ARROW_HIT of one of the
-    /// dead, it strikes (a bolt within BOLT_REACH, for BOLT_HIT).
+    /// dead (HOUND_ARROW_HIT of a hound), it strikes (a bolt within
+    /// BOLT_REACH, for BOLT_HIT).
     fn fly_arrows(&mut self) {
         let mut arrows = std::mem::take(&mut self.arrows_flying);
         arrows.retain_mut(|a| {
@@ -2715,7 +2716,9 @@ impl Game {
             // A wooden point as often glances off the bone as bites; off
             // iron it always glances, and an iron one bites one time in
             // ARMOURED_BITE_IN (a bolt goes through).
-            if let Some(k) = self.nearest_dead(a.x, a.y, if a.bolt { BOLT_REACH } else { ARROW_HIT }, true)
+            // (A hound is struck a little farther off: HOUND_ARROW_HIT.)
+            let hound = || (0..self.skeletons.len()).filter(|&k| self.skeletons[k].kind == super::dead::DeadKind::Hound).find(|&k| (self.skeletons[k].x - a.x).hypot(self.skeletons[k].y - a.y) < HOUND_ARROW_HIT);
+            if let Some(k) = self.nearest_dead(a.x, a.y, if a.bolt { BOLT_REACH } else { ARROW_HIT }, true).or_else(|| if a.bolt { None } else { hound() })
                 && (if self.skeletons[k].kind == super::dead::DeadKind::Armoured && !a.bolt {
                     a.iron && self.rng.below(ARMOURED_BITE_IN) == 0
                 } else {

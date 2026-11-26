@@ -3889,6 +3889,11 @@ Make sure if there is workers that they work, untill some minimal level of produ
   Which minimum should the stores be kept at? -> 40, +0.3 a head (Recommended)
 think of how to set this min target for most productions
 Add a master volume to the game menu above the other sound volumes
+one shell is stuck
+all merged?
+Arrows need to be slightly better at hitting dogs. Walls needs higher priority for construction
+they can stay longer to work on walls like 2h more than other jobs
+  How much higher should wall sites (wall, gate, moat) rank when builders pick their next site? -> Counted 8x nearer
 
 == What came of it: pull requests merged into main ==
 
