@@ -3779,6 +3779,11 @@ dont state that the eny is comming now, if they are not on the scren, dont make 
 2026-11-26
 Make arrow towers, only take in arrows, never ever empty, once in only way to remove is shooting.
 
+2026-11-26
+We are droppign the war stable. only keeping the garrison building, also drop the building "chamber of war".
+
+Answers: riders - "Drop mounted soldiers (Recommended)"; garrisons - "Merge into one garrison".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
