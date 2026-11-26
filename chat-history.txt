@@ -3904,6 +3904,8 @@ the issue was i have 42 days of food, and no one is joinging
 
 Answer: the newcomers' food check - "Use the shown days (Recommended)".
 
+The tooltip for the bottom menu, make food menu like the resource menu.
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4521,3 +4523,6 @@ Set default town plan to "growth"
 2026-11-26 16:52 UTC  PR #555: newcomers stream in every day, winter the same, groups spread through the day
 2026-11-26 17:09 UTC  PR #559: Forage food shows as a mushroom
 2026-11-26 17:20 UTC  PR #561: Menu pictures by name (the bridge a bridge again); houses show grown-ups only; a horse farm after a built hay cutter; a site nobody builds counts four times as near
+2026-11-26 17:13 UTC  PR #560: the dead off their way go back onto it (raids stuck in valleys); red ring on the formation
+2026-11-26 17:28 UTC  PR #563: Newcomers come while the food shown lasts to the harvest
+2026-11-26 17:31 UTC  PR #565: The chamber of war dropped (phase 1 of dropping the war stable and merging the garrisons)

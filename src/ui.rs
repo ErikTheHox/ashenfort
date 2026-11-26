@@ -314,7 +314,6 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Gate),
             Tool::Build(Kind::Tower),
             Tool::Build(Kind::Ballista),
-            Tool::Build(Kind::ChamberOfWar),
         ],
     ),
 ];
@@ -652,7 +651,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SWORDSMEN'S GARRISONS AND THE WAR STABLES ARE SHORT OF"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
-        Kind::ChamberOfWar => &["EVERY COMPANY LISTED: FIND IT, REHIRE IT, DISBAND IT", "CLICK IT TO OPEN THE WAR PANEL - NOT NEEDED TO HIRE"],
         Kind::WarStable => &["TRAINS UP TO 60 RIDERS AT A TIME: RAIDERS, CAVALRY OR HORSE ARCHERS", "CLICK IT TO HIRE A COMPANY - EACH NEEDS A HORSE BROUGHT HERE, AND HAY", "RAIDERS RIDE OUT WITH A BOW, SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS - THE SWORD COMES WHEN ONE IS MADE"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
@@ -785,7 +783,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Gate => "gatehouse",
         Kind::Tower => "tower",
         Kind::Ballista => "ballista",
-        Kind::ChamberOfWar => "chamber_of_war",
         Kind::TownHall => "town_hall",
         _ => "",
     }
@@ -2489,9 +2486,6 @@ impl Session {
                 let _ = self.game.apply(Command::SpawnPoint(Some((wx, wy))));
                 self.tool = Tool::None;
             }
-            Tool::None if input.left_pressed && !over_ui && self.game.building_at(wx, wy).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::ChamberOfWar)) => {
-                (self.war, self.pinned) = (!self.war, None);
-            }
             // A company: where it is to go, or the one that is to join it.
             Tool::Move(c) if input.left_pressed && !over_ui => {
                 if let Err(why) = self.game.apply(Command::Move(c, (wx, wy))) {
@@ -3415,7 +3409,6 @@ impl Session {
                 format!("BALLISTA - {by}, {at} OF {BALLISTA_CREW} AT IT{held}")
             }
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
-            Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
             Kind::HorsePen => format!("HORSE PEN{held} - HAY FOR THE COMPANY'S HORSES"),

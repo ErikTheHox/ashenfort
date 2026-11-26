@@ -4319,12 +4319,16 @@ impl Game {
 
     /// Each morning more people make up their minds to come, while there is
     /// food to see everyone through to the next harvest. Few do in winter.
-    /// Do the stores hold enough for more people: `lean_days` of food a
-    /// head? The bar for newcomers making up their minds to come
+    /// Is there food enough for more people: the days it lasts as the top
+    /// bar shows them (`food_outlook`: all held, pantries too, with what is
+    /// made at winter's rate) at least `lean_days`, or more made than eaten?
+    /// The bar for newcomers making up their minds to come
     /// (`gather_settlers`) and, since 2026-11-24, for those waiting to set
-    /// out (`immigrate`).
-    fn stores_for_more(&self) -> bool {
-        self.hall_built() && self.edible() > self.npcs.len() as u32 * self.lean_days()
+    /// out (`immigrate`). (Until 2026-11-26 the stores alone against a head
+    /// count with nothing made counted: the owner saw 42 days of food and
+    /// no one coming.)
+    pub fn food_for_newcomers(&self) -> bool {
+        self.hall_built() && self.food_outlook().days.is_none_or(|d| d >= self.lean_days())
     }
 
     fn gather_settlers(&mut self) {
@@ -4341,7 +4345,7 @@ impl Game {
             return;
         }
         self.settlers_due = 0.0;
-        if self.stores_for_more() {
+        if self.food_for_newcomers() {
             // (Word gets round: more come to a content town, fewer to an unhappy one.)
             let daily = (IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE) * self.draw();
             self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()];
@@ -4399,7 +4403,7 @@ impl Game {
         // it) or the town locked full: it does not come - nor wait.
         let unhoused = self.homeless() + self.arriving();
         let room = self.room_to_come();
-        if unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE || !self.stores_for_more() || room == Some(0) {
+        if unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE || !self.food_for_newcomers() || room == Some(0) {
             self.groups_today += 1;
             self.settlers_due -= size as f32;
             return;

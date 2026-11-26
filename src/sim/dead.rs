@@ -818,9 +818,18 @@ impl Game {
         // stepped onto such ground 140 px on and stood there, 380 px from
         // the nearest building, for good - the audit, 2026-11-25.)
         // (With a way to the town at all: with none there is no town to stray from.)
+        // (Back onto its way first, a step or two off it - by water, pushed
+        // there keeping its rank - before straight for the town: straight on,
+        // water barred it, it stood for good, and its whole raid with it,
+        // keeping rank - 2026-11-26.)
         if dir == DIR_NONE && !s.reached && self.dead_far.is_some() && !self.buildings.iter().flatten().any(|b| (b.pose.x - s.x).hypot(b.pose.y - s.y) < DEAD_STRAYED) {
-            let town = self.centre();
-            self.shamble(s, town);
+            let to = self.way_back(s).unwrap_or_else(|| self.centre());
+            if !self.shamble(s, to) {
+                // (Barred even so: straight there, as onto a wade.)
+                let d = (to.0 - s.x).hypot(to.1 - s.y).max(0.01);
+                let step = self.pace(s).min(d);
+                (s.x, s.y) = (s.x + (to.0 - s.x) / d * step, s.y + (to.1 - s.y) / d * step);
+            }
             return;
         }
         // Arrayed, on the march in sight: to its place across the front,
@@ -1599,6 +1608,21 @@ impl Game {
 
     /// A step straight toward `to` - or, with a wall in the way, along it.
     /// False if it cannot move at all.
+    /// The middle of the nearest cell, within DEAD_WAY_BACK cells, that the
+    /// dead's way to the town leads on from, if any: where one off it a
+    /// step or two goes back to.
+    fn way_back(&self, s: &Skeleton) -> Option<(f32, f32)> {
+        let far = self.dead_far.as_ref()?;
+        let c = CELL as f32;
+        let (cx, cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
+        let r = DEAD_WAY_BACK;
+        (-r..=r)
+            .flat_map(|dy| (-r..=r).map(move |dx| (dx, dy)))
+            .filter(|&(dx, dy)| far.dir_at(cx + dx, cy + dy) != DIR_NONE)
+            .min_by_key(|&(dx, dy)| dx * dx + dy * dy)
+            .map(|(dx, dy)| ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0))
+    }
+
     fn shamble(&self, s: &mut Skeleton, to: (f32, f32)) -> bool {
         let (dx, dy) = (to.0 - s.x, to.1 - s.y);
         let d = dx.hypot(dy).max(0.01);

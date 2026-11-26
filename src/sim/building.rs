@@ -51,8 +51,6 @@ pub enum Kind {
     /// A standing stone by a gate, and the fenced ground behind it where the
     /// dead are buried.
     Graveyard,
-    // Where the player commands the garrisons.
-    ChamberOfWar,
     // Tents pitched by soldiers stationed out at a rally point.
     FieldCamp,
     // Raiders, cavalry and horse archers, and their horses.
@@ -160,7 +158,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 64;
+pub const KINDS: usize = 63;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -664,7 +662,6 @@ const WOOD_PILE: [Part; 1] = [rect(0.0, 0.0, 3.5, 3.5)];
 // A camp's horse pen: stakes round trodden ground, the hay rack at the back.
 const HORSE_PEN: [Part; 1] = [rect(0.0, 0.0, 8.5, 6.5)];
 // A hall of stone with a tower of its own, where the war is planned.
-const CHAMBER_OF_WAR: [Part; 2] = [rect(0.0, 0.0, 12.5, 9.5), disc(-15.0, -4.0, 6.0)];
 // An arrow supply: a covered box of arrows, as big as a market stall.
 const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A garrison: the soldiers' long hall, and behind it the bowmen's range or
@@ -878,7 +875,6 @@ impl Kind {
             Kind::PigFarm => "PIG FARM",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
-            Kind::ChamberOfWar => "CHAMBER OF WAR",
             Kind::WarStable => "WAR STABLE",
             Kind::Moat => "MOAT",
             Kind::FieldCamp => "KITCHEN TENT",
@@ -949,7 +945,6 @@ impl Kind {
             Kind::SheepFarm | Kind::PigFarm => &SHEEP_FARM,
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
-            Kind::ChamberOfWar => &CHAMBER_OF_WAR,
             Kind::FieldCamp => &FIELD_CAMP,
             Kind::WarStable => &WAR_STABLE,
             Kind::Moat => &MOAT,
@@ -1055,7 +1050,7 @@ impl Kind {
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar | Kind::Weaver | Kind::TileKiln | Kind::Potter => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::TileKiln | Kind::Potter => 9600,
             Kind::Archery | Kind::Swordsmen | Kind::WarStable => 12800,
             Kind::Dock => 8000,
             Kind::Market | Kind::ClayPit => 6400,
@@ -1078,7 +1073,7 @@ impl Kind {
             Kind::Smelter => 25,
             Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
-            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar | Kind::MilitiaHall => 30,
+            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::MilitiaHall => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Swordsmen | Kind::WarStable => 50,
             Kind::Bridge | Kind::Logistics => 50,
@@ -1090,7 +1085,7 @@ impl Kind {
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
         match self {
-            Kind::TownHouse | Kind::Armory | Kind::ChamberOfWar | Kind::StoneWall => 20,
+            Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
             Kind::Smelter | Kind::TileKiln => 15,
             _ => 0,
         }
@@ -2378,20 +2373,6 @@ impl Pose {
             // The armory: tiles within thick walls of coursed stone.
             (Kind::Armory, _) => {
                 if pu.abs() > 11.5 || pv.abs() > 7.5 { masonry } else { gable_u(2) }
-            }
-            // The chamber of war: a tiled hall within stone walls, a banner
-            // over the door; its tower of coursed stone, a banner on top.
-            (Kind::ChamberOfWar, 0) => {
-                if pu.abs() < 1.5 && pv > 6.5 {
-                    M_BANNER
-                } else if pu.abs() > 10.5 || pv.abs() > 7.5 {
-                    masonry
-                } else {
-                    gable_u(2)
-                }
-            }
-            (Kind::ChamberOfWar, _) => {
-                if pu * pu + pv * pv < 2.5 { M_BANNER } else { masonry }
             }
             // The kitchen tent: a long tent of canvas on its ridge pole, lit
             // on one side; at its open end the pot over a fire in stones.

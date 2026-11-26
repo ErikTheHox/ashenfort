@@ -2941,8 +2941,14 @@ impl Game {
         let c = self.company(id)?;
         let bowmen: Vec<&Soldier> = self.soldiers.iter().filter(|s| s.company == id && s.arm.bow() && s.visible()).collect();
         let shoots = (!bowmen.is_empty()).then(|| {
-            let n = bowmen.len() as f32;
-            let centre = (bowmen.iter().map(|s| s.x).sum::<f32>() / n, bowmen.iter().map(|s| s.y).sum::<f32>() / n);
+            // (Round its formation, formed up out of doors; else round its
+            // median bowman - not the average, which a straggler or two
+            // dragged off the company: the owner, 2026-11-26.)
+            let median = |mut v: Vec<f32>| {
+                v.sort_by(f32::total_cmp);
+                v[v.len() / 2]
+            };
+            let centre = if c.formed && c.out { c.anchor } else { (median(bowmen.iter().map(|s| s.x).collect()), median(bowmen.iter().map(|s| s.y).collect())) };
             let far = |s: &&Soldier| BOW_RANGE * if self.up_tower(s.x, s.y) { TOWER_REACH } else if s.up.is_some() { WALL_REACH } else { 1.0 };
             (centre, bowmen.iter().map(far).fold(0.0, f32::max))
         });
