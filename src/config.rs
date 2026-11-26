@@ -250,8 +250,12 @@ pub const START_SETTLERS: u32 = 50;
 pub const START_CHILDREN: u32 = 8;
 /// (As much as the town hall holds: about 17 days for all of them.)
 pub const START_FOOD: u32 = 1000;
-/// Wood for fifteen houses (200 until 2026-11-21, the owner's).
+/// Wood for fifteen houses (200 until 2026-11-21, the owner's) - and on a
+/// generated map STEPPE_WOOD more since 2026-11-26: its start is a steppe
+/// (`world::START_STEPPE`), no trees on the first sites to fell for their
+/// wood.
 pub const START_WOOD: u32 = 300;
+pub const STEPPE_WOOD: u32 = 600;
 /// The goods table's production and consumption are averages over the last
 /// FLOW_DAYS days; its arrows the latest half of them against the half
 /// before (owner, 2026-11-21: four days, trend over two).
@@ -1276,6 +1280,16 @@ pub const LOSS_MARK_TICKS: u64 = DAY_TICKS as u64;
 /// with a building within this of it (px): further out it has strayed, and
 /// makes straight for the town.
 pub const DEAD_STRAYED: f32 = 200.0;
+/// The dead are drawn to the town's garrisons first, so the soldiers meet
+/// them however slow they are (the owner, 2026-11-26: "a magnetic pull"):
+/// each goes for the building that pulls hardest - its weight over its
+/// distance - a war stable or a bowmen's or swordsmen's garrison
+/// GARRISON_PULL, a home HOME_PULL for each living in it. A garrison it
+/// makes for along the garrison's own way from wherever that reaches; it
+/// looks again every DEAD_PULL_TICKS.
+pub const GARRISON_PULL: f32 = 50.0;
+pub const HOME_PULL: f32 = 1.0;
+pub const DEAD_PULL_TICKS: u64 = 40;
 pub const DEAD_FAR_CELLS: u32 = 8;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
 /// are coming; 12 until 2026-11-24, when the owner had them come a little

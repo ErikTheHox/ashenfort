@@ -3732,17 +3732,40 @@ fn from_crows_villagers_run_to_shelter_under_a_tower() {
 /// The war stable is the only army building at the start: archery and
 /// swordsmen wait for one, built or marked (the owner, 2026-11-24).
 #[test]
-fn archery_and_swordsmen_wait_for_a_war_stable() {
+fn every_garrison_is_open_from_the_start() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    for kind in [Kind::Archery, Kind::Swordsmen] {
-        assert!(game.locked(kind).is_some(), "{kind:?} locked with no war stable");
+    // (A war stable first 2026-11-24 to 26; every garrison open since, the owner's.)
+    for kind in [Kind::WarStable, Kind::Archery, Kind::Swordsmen, Kind::Tower] {
+        assert!(game.locked(kind).is_none(), "{kind:?} open with nothing else built");
     }
-    assert!(game.locked(Kind::Tower).is_none(), "a tower is not");
-    game.place(pose(Kind::WarStable, 256.0, 360.0, 0.0, -1.0)).unwrap();
-    for kind in [Kind::Archery, Kind::Swordsmen] {
-        assert!(game.locked(kind).is_none(), "{kind:?} open once a war stable is marked");
+}
+
+/// The dead are drawn to a garrison before the town hall and the houses
+/// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
+/// the north, the hall to the south, a garrison off to the east, goes to
+/// the garrison.
+#[test]
+fn the_dead_make_for_a_garrison_first() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 150.0, 400.0, 0.0, 1.0)).unwrap();
+    for x in [110.0, 190.0] {
+        game.place_built(pose(Kind::House, x, 340.0, 0.0, 1.0)).unwrap();
     }
+    let g = game.place_built(pose(Kind::Archery, 400.0, 250.0, -1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    let mut dead = Skeleton::new(0, 250.0, 120.0, DeadKind::Skeleton);
+    dead.hp = 200;
+    game.skeletons.push(dead);
+    let at = game.buildings[g as usize].as_ref().unwrap().pose;
+    let near = (0..3_000).any(|_| {
+        game.tick();
+        game.skeletons.first().is_some_and(|s| (s.x - at.x).hypot(s.y - at.y) < 30.0)
+    });
+    let s = game.skeletons.first().map(|s| (s.x, s.y));
+    assert!(near, "the skeleton went to the garrison: at {s:?}");
 }
 
 /// Coal and iron mines wait for a stone mine (the owner, 2026-11-26),
