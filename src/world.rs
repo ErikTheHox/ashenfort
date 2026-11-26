@@ -415,6 +415,13 @@ pub struct World {
 /// RIVER_HW_GROW to the kind's `river_widest`, and it wanders up to the
 /// kind's `river_wiggle` either side of the course the water takes.
 const START_DRY: f32 = 450.0;
+/// Around the start a steppe, room for a small town (the owner,
+/// 2026-11-26): no forest within START_STEPPE px of it, the trees coming
+/// in over STEPPE_EDGE beyond, the edge ragged (`World::forest_chance`) -
+/// nor do seedlings take root there. (With no trees on the first sites to
+/// fell, the town starts with STEPPE_WOOD the more.)
+const START_STEPPE: f32 = 200.0;
+const STEPPE_EDGE: f32 = 80.0;
 const RIVER_HW_LEAST: f32 = 3.0;
 const RIVER_HW_GROW: f32 = 0.063;
 /// Above a river, its stream: from TRICKLE_SHARE of a river's flow on, half
@@ -2074,12 +2081,17 @@ impl World {
     }
 
     /// Chance of a tree at a point: the forest's natural density there, less on
-    /// rock, none on sand or water or above the treeline.
+    /// rock, none on sand or water or above the treeline, nor on the steppe
+    /// round the start (START_STEPPE).
     pub fn forest_chance(&self, x: f32, y: f32) -> f32 {
         let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
         // Above the treeline, high on the mountainsides, nothing grows.
         let treeline = 1.0 - smoothstep(MOUNT_T - 0.3, MOUNT_T - 0.13, self.height(x, y));
-        forest_density(x, y, self.seed) * TREE_FACTOR[g as usize] * treeline
+        // (The steppe round the start, its edge ragged.)
+        let (sx, sy) = self.start();
+        let ragged = (fbm(x / 70.0, y / 70.0, 2, self.seed ^ 0xE5) - 0.5) * STEPPE_EDGE;
+        let steppe = smoothstep(START_STEPPE, START_STEPPE + STEPPE_EDGE, (x - sx).hypot(y - sy) + ragged);
+        forest_density(x, y, self.seed) * TREE_FACTOR[g as usize] * treeline * steppe
     }
 
     /// Grows a tree of the given crown radius; its species follows the region.
