@@ -4485,7 +4485,9 @@ fn open_places(b: &Building) -> u8 {
     if b.kind() == Kind::CharcoalBurner && (b.kiln > 0 || b.stored > 0 || b.input as u32 >= KILN_WOOD) {
         return 0;
     }
-    let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest));
+    // (Clearing too: the owner, 2026-11-26, "4 extra hands can be used to
+    // chop down the trees".)
+    let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest | Task::Clear));
     b.jobs() + if busy { FARM_HELPERS } else { 0 }
 }
 
