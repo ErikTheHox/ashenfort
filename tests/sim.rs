@@ -2905,6 +2905,31 @@ fn the_armoured_dead_shrug_off_arrows() {
     assert!((8..=32).contains(&iron_iron), "iron arrows bite about a third: {iron_iron} of 60");
 }
 
+/// An arrow coming down 4 px from a hound strikes it - HOUND_ARROW_HIT,
+/// the owner's "a little better at hitting dogs", 2026-11-26 - where 4 px
+/// from a skeleton it misses (ARROW_HIT).
+#[test]
+fn arrows_strike_a_hound_a_little_farther_off() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Arrow;
+    let mut game = bare_game(79);
+    let mut hits = |kind: DeadKind| {
+        game.skeletons.clear();
+        let mut d = Skeleton::new(0, 256.0, 256.0, kind);
+        d.hp = 200;
+        game.skeletons.push(d);
+        for _ in 0..20 {
+            game.skeletons[0].step = (0.0, 0.0);
+            (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, rallied: false });
+            game.tick();
+        }
+        200 - game.skeletons[0].hp as u32
+    };
+    assert_eq!(hits(DeadKind::Skeleton), 0, "4 px off a skeleton: a miss");
+    assert!(hits(DeadKind::Hound) >= 20, "4 px off a hound: every iron arrow strikes");
+}
+
 /// The bloated dead come from the twelfth raid. One makes its way to a
 /// wall and bursts there, knocking a quarter off the section; one cut down
 /// near a house bursts where it falls and sets the house alight.
@@ -7238,6 +7263,40 @@ fn a_potter_keeps_the_stores_stocked_with_nothing_wanted() {
     run(&mut game, 6 * DAY_TICKS);
     let pots = game.stock(Cargo::Pottery);
     assert!((MIN_STOCK.0..MIN_STOCK.0 + 6).contains(&pots), "pottery made up to the least kept, and no more: {pots}");
+}
+
+/// A wall's builders work on past the evening, two hours (WALL_OVERTIME),
+/// while a house's stop (the owner, 2026-11-26).
+#[test]
+fn walls_are_built_into_the_evening() {
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 300.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    for (c, n) in [(Cargo::Food, 3_000), (Cargo::Wood, 500), (Cargo::Stone, 500)] {
+        game.set_stock(c, n);
+    }
+    let house = game.place(pose(Kind::House, 200.0, 330.0, 0.0, 1.0)).unwrap();
+    let plan = game.plan_line(Kind::StoneWall, (150.0, 140.0), None, (360.0, 140.0), false);
+    let line = game.place_line(plan, false).unwrap();
+    let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
+    let wall = |game: &Game| sections.iter().map(|&s| game.buildings[s as usize].as_ref().map_or(0, |b| b.progress)).sum::<u32>();
+    // Past the evening, later than anyone's working day runs on its own
+    // (T_STAGGER): the wall's builders still at it.
+    run(&mut game, 60);
+    let evening = game.clock.schedule().1;
+    let late = (1.0 - T_EARLY) * T_STAGGER + 0.002;
+    while game.clock.day_frac() < evening + late {
+        game.tick();
+    }
+    let (house_then, wall_then) = (game.buildings[house as usize].as_ref().unwrap().progress, wall(&game));
+    assert!(wall_then > 0, "the wall was begun first");
+    while game.clock.day_frac() < evening + late + 0.03 {
+        game.tick();
+    }
+    let at_wall = game.npcs.iter().filter(|n| sections.contains(&n.site)).count();
+    assert!(at_wall > 0 && wall(&game) > wall_then, "late in the evening the wall still goes up: {at_wall} at it, {wall_then} -> {}", wall(&game));
+    assert_eq!(game.buildings[house as usize].as_ref().unwrap().progress, house_then, "the house's work stopped at the evening");
 }
 
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.

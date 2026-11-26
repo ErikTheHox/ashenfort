@@ -1242,11 +1242,13 @@ impl Game {
             let end = bed + INN_LATE;
             ((now.t >= bed && now.t < end) || (end > 1.0 && now.t < end - 1.0)) && self.inn_goer(n, now.day)
         };
+        // (A builder on a wall's site works on WALL_OVERTIME past the evening.)
+        let overtime = if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.built && b.kind().laid()) { WALL_OVERTIME } else { 0.0 };
         let phase = if late {
             Phase::Evening
         } else if now.t < now.wake + o || now.t >= bed {
             Phase::Night
-        } else if now.t < now.evening + o {
+        } else if now.t < now.evening + o + overtime {
             Phase::Day
         } else {
             Phase::Evening
@@ -2673,11 +2675,14 @@ impl Game {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
             // A forester's hut is built before any other site (the owner,
             // 2026-11-20) - the nearest first, but after a starred one (-1);
-            // then a wall a giant broke counts as eight times as near, a well
+            // then a wall a giant broke counts as 32 times as near, any other
+            // wall, gate or moat eight times (the owner, 2026-11-26), a well
             // four times; the rest by how near they are.
             let d = if b.kind() == Kind::Woodcutter {
                 dist2(b) / 1e9 - 0.5
             } else if b.broken {
+                dist2(b) / 1024.0
+            } else if b.kind().laid() {
                 dist2(b) / 64.0
             } else if b.kind() == Kind::Well {
                 dist2(b) / 16.0
