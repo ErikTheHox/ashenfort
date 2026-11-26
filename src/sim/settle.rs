@@ -134,6 +134,17 @@ impl Game {
         let unlocked = |kind: Kind| locks_off || kind.requires().iter().all(|any| any.iter().any(|k| count[*k as usize] > 0));
         let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind) && unlocked(kind);
 
+        // Burnt down: marked out again as it stood, first of all, once the
+        // dead have gone from the town (the owner, 2026-11-26) - whoever
+        // built it, past its lock, paid for as when new. Its ruin is cleared
+        // away; one whose ground has been taken since is let be.
+        if !self.rebuilds.is_empty() && !self.dead_near(centre.0, centre.1, THREAT_RADIUS) {
+            let pose = self.rebuilds.remove(0);
+            self.ruins.retain(|(p, _)| (p.x, p.y, p.kind) != (pose.x, pose.y, pose.kind));
+            if self.place_with(pose, None, None).is_ok() {
+                return;
+            }
+        }
         // Timber first, because everything else is built of it: a woodcutter's
         // hut costs nothing and is always allowed. One to begin with, and more
         // while wood is short and there are hands for it.

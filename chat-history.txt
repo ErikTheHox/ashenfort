@@ -3722,6 +3722,14 @@ Make it so that before summer day 5, that the first arrowsmith is placed. by day
 
 Answers: timing - "The day before (Recommended)"; lock - "Place what it needs first".
 
+2026-11-26
+horse farms do they actually create horses?
+
+2026-11-26
+if a building burns down, auto rebuild it, as an auto placement
+
+Answers: which - "All of them (Recommended)"; when - "Once the dead have gone (Recommended)"; priority - "First, like walls (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray

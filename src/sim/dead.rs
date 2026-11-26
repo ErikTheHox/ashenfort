@@ -1754,6 +1754,8 @@ impl Game {
                 self.burnt += 1;
                 if !laid {
                     self.leave_ruin(pose);
+                    // (Marked out again once the dead have gone: `settle`.)
+                    self.rebuilds.push(pose);
                 }
             }
         }

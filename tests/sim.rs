@@ -7300,6 +7300,48 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
     assert_eq!(game.moved_away as usize, family.len(), "none of them left");
 }
 
+/// A building burnt down is marked out again as it stood - the same kind,
+/// place and way round, past its lock - once the dead have gone from the
+/// town, not while they are near (the owner, 2026-11-26).
+#[test]
+fn a_building_burnt_down_is_marked_out_again() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(83);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 300.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 190.0, 0.0, 1.0)).unwrap();
+    }
+    // (A carpenter's, locked till a forester stands: none does.)
+    let shop = game.place_built(pose(Kind::Carpenter, 360.0, 340.0, 0.0, -1.0)).unwrap();
+    let was = game.buildings[shop as usize].as_ref().unwrap().pose;
+    assert!(game.locked(Kind::Carpenter).is_some());
+    game.add_settlers(10);
+    game.settlers_due = -1000.0;
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 500);
+    game.autonomy = true;
+    game.clock.tick = (GRACE_DAYS + 1) as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    let mut dead = Skeleton::new(0, 20.0, 20.0, DeadKind::Skeleton);
+    (dead.hp, dead.wait) = (99, u16::MAX);
+    game.skeletons.push(dead);
+    game.buildings[shop as usize].as_mut().unwrap().burning = 1;
+    let carpenters = |g: &Game| g.buildings.iter().flatten().filter(|b| b.kind() == Kind::Carpenter).map(|b| ((b.pose.x, b.pose.y, b.pose.dx, b.pose.dy), b.built)).collect::<Vec<_>>();
+    for _ in 0..(BURN_TICKS + 1200) / 100 {
+        run(&mut game, 100);
+        if let Some(d) = game.skeletons.first_mut() {
+            d.hp = 99;
+        }
+    }
+    assert!(carpenters(&game).is_empty() && game.rebuilds.len() == 1, "burnt down, to be put back - not while the dead are near: {:?}", carpenters(&game));
+    game.skeletons.clear();
+    run(&mut game, 600);
+    let now = carpenters(&game);
+    assert_eq!(now.len(), 1, "marked out again once the dead are gone");
+    let (p, built) = now[0];
+    assert!(!built && p == (was.x, was.y, was.dx, was.dy), "as it stood: {p:?} for {:?}", (was.x, was.y, was.dx, was.dy));
+    assert!(game.rebuilds.is_empty() && game.ruins.is_empty(), "its ruin cleared away");
+}
+
 /// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
 /// garrison to arm, the first arrowsmith is marked before summer's 5th day,
 /// and by its 7th a weaponsmith - its stone mine, coal mine, iron mine and
