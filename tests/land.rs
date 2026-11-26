@@ -187,3 +187,28 @@ fn walled_maps_keep_their_ways_in() {
         }
     }
 }
+
+/// Round the start a steppe, room for a small town (the owner, 2026-11-26):
+/// on open land and in a valley, no tree's crown within 160 px of the start
+/// (200 px, its edge ragged by up to 40), and forest again further out.
+#[test]
+fn the_start_is_a_steppe() {
+    for layout in [Layout::Open, Layout::Valley] {
+        let w = World::generate_laid(2048, 1, &MAP_KINDS[0], layout);
+        let (sx, sy) = w.start();
+        let crowns = |from: f32, to: f32| {
+            let mut n = 0;
+            for y in (sy - to) as i32..(sy + to) as i32 {
+                for x in (sx - to) as i32..(sx + to) as i32 {
+                    let d = (x as f32 + 0.5 - sx).hypot(y as f32 + 0.5 - sy);
+                    if d >= from && d < to && w.inside(x, y) && w.canopy[w.idx(x as usize, y as usize)] > 0 {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        assert_eq!(crowns(0.0, 160.0), 0, "{layout:?}: no tree within 160 px of the start");
+        assert!(crowns(300.0, 600.0) > 0, "{layout:?}: forest further out");
+    }
+}

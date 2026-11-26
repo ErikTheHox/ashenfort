@@ -3395,13 +3395,18 @@ fn raids_and_newcomers_grow_with_the_town() {
     let (y2, later) = (at(&big, 1.0), at(&big, 1.5));
     assert_eq!(big.kinds_wave(y2 - 1), y2 - 1, "Y1's raids as they are");
     assert!(big.kinds_wave(later) - big.kinds_wave(y2) <= (later - y2) / RAID_DAYS_LATER + 1, "a raid every {RAID_DAYS_LATER} days for them from Y2: {} to {}", big.kinds_wave(y2), big.kinds_wave(later));
-    // A day's newcomers making up their minds (none set out: neither town
-    // has a roof for anyone, so all wait).
+    // A day's newcomers making up their minds (the most waiting in a day:
+    // none set out - neither town has a roof for anyone - and a group whose
+    // hour comes so does not come at all).
     let due = |mut game: Game| {
         game.settlers_due = 0.0;
-        run(&mut game, DAY_TICKS);
+        let mut most = 0.0f32;
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            most = most.max(game.settlers_due);
+        }
         let people = (game.npcs.len() + game.soldiers.len()) as f32;
-        (game.settlers_due, IMMIGRANTS_PER_DAY + people * IMMIGRANT_SHARE)
+        (most, IMMIGRANTS_PER_DAY + people * IMMIGRANT_SHARE)
     };
     for (got, want) in [due(town(20)), due(town(200))] {
         assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (15.6 and 13% of the town)");
@@ -3727,17 +3732,40 @@ fn from_crows_villagers_run_to_shelter_under_a_tower() {
 /// The war stable is the only army building at the start: archery and
 /// swordsmen wait for one, built or marked (the owner, 2026-11-24).
 #[test]
-fn archery_and_swordsmen_wait_for_a_war_stable() {
+fn every_garrison_is_open_from_the_start() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    for kind in [Kind::Archery, Kind::Swordsmen] {
-        assert!(game.locked(kind).is_some(), "{kind:?} locked with no war stable");
+    // (A war stable first 2026-11-24 to 26; every garrison open since, the owner's.)
+    for kind in [Kind::WarStable, Kind::Archery, Kind::Swordsmen, Kind::Tower] {
+        assert!(game.locked(kind).is_none(), "{kind:?} open with nothing else built");
     }
-    assert!(game.locked(Kind::Tower).is_none(), "a tower is not");
-    game.place(pose(Kind::WarStable, 256.0, 360.0, 0.0, -1.0)).unwrap();
-    for kind in [Kind::Archery, Kind::Swordsmen] {
-        assert!(game.locked(kind).is_none(), "{kind:?} open once a war stable is marked");
+}
+
+/// The dead are drawn to a garrison before the town hall and the houses
+/// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
+/// the north, the hall to the south, a garrison off to the east, goes to
+/// the garrison.
+#[test]
+fn the_dead_make_for_a_garrison_first() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 150.0, 400.0, 0.0, 1.0)).unwrap();
+    for x in [110.0, 190.0] {
+        game.place_built(pose(Kind::House, x, 340.0, 0.0, 1.0)).unwrap();
     }
+    let g = game.place_built(pose(Kind::Archery, 400.0, 250.0, -1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    let mut dead = Skeleton::new(0, 250.0, 120.0, DeadKind::Skeleton);
+    dead.hp = 200;
+    game.skeletons.push(dead);
+    let at = game.buildings[g as usize].as_ref().unwrap().pose;
+    let near = (0..3_000).any(|_| {
+        game.tick();
+        game.skeletons.first().is_some_and(|s| (s.x - at.x).hypot(s.y - at.y) < 30.0)
+    });
+    let s = game.skeletons.first().map(|s| (s.x, s.y));
+    assert!(near, "the skeleton went to the garrison: at {s:?}");
 }
 
 /// Coal and iron mines wait for a stone mine (the owner, 2026-11-26),
@@ -3853,6 +3881,46 @@ fn a_locked_population_takes_only_grown_newcomers_into_free_beds() {
     // Unlocked, they come as before, children and all.
     game.apply(Command::LockPopulation(false)).unwrap();
     assert_eq!(game.room_to_come(), None);
+}
+
+/// Newcomers stream in every day, winter the same (the owner, 2026-11-26):
+/// each day the day's newcomers come and no more - a crowd left waiting
+/// from before does not all come at once.
+#[test]
+fn newcomers_stream_in_every_day_even_in_winter() {
+    let mut game = bare_game(27);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    for y in [120.0, 160.0, 360.0, 400.0] {
+        for x in [120.0, 160.0, 200.0, 300.0, 340.0, 380.0] {
+            game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
+        }
+    }
+    game.set_stock(Cargo::Food, 50_000);
+    // Into winter, a crowd of a hundred said to be waiting as the day turns
+    // at midnight.
+    while game.clock.season() != final_defense::time::WINTER {
+        game.clock.tick += DAY_TICKS as u64;
+    }
+    game.clock.tick = (game.clock.tick / DAY_TICKS as u64 + 1) * DAY_TICKS as u64 - 1;
+    game.settlers_due = 100.0;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut by_day: Vec<usize> = Vec::new();
+    for _ in 0..4 {
+        let mut came = 0;
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            for n in game.npcs.iter().filter(|n| n.party > 0 && !n.guest) {
+                if seen.insert(n.id) {
+                    came += 1;
+                }
+            }
+        }
+        by_day.push(came);
+    }
+    let daily = (IMMIGRANTS_PER_DAY * 2.0) as usize;
+    assert!(by_day.iter().all(|&n| n > 0), "newcomers every winter day: {by_day:?}");
+    assert!(by_day.iter().all(|&n| n <= daily), "a day's worth, not the crowd of a hundred: {by_day:?}");
 }
 
 /// A group still far from the village at bedtime makes camp, and walks on
