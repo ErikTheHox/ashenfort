@@ -1356,7 +1356,7 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 | Fields | Sowing | Growing, first reaping | Reaping; clearing forest if short of land | Clearing forest if short of land; standing crops die |
 | Woods | Forage and game | Forage and game | Forage and game | Game only: foragers rest, hunters hunt |
 | Births | Most | Some | Few | Rare |
-| Newcomers | Normal | Normal | Normal | Few |
+| Newcomers | Normal | Normal | Normal | Normal (few before 2026-11-26) |
 | Fuel per lived-in house | — | — | A log and a quarter's worth a day (5 every 4 days) | Two and a half a day (5 every 2 days) |
 | Fishing | Yes | Yes | Yes | The water is frozen |
 | Farmers | Sow | Sow, reap | Reap | Spin yarn from hemp |
@@ -1366,13 +1366,18 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 Snow comes to the open land first and creeps in toward roads and buildings, which it reaches
 last. In the thaw the roads clear first, and the drifts against the walls are the last to go.
 
-Newcomers grow with the town (since 2026-11-19): each morning while the food will last, 12 and a
-tenth of the town's people more make up their minds to come (fewer in winter; times the town's
-draw from its contentment, half to half again, since 2026-11-19), up to four days' worth
-waiting. They come in one group a day and one more for every 50 people, the day's wave
-split between them, each by its own road; a group sets out while fewer than 8 and one for every
-20 people are without a roof, and (since 2026-11-24, the owner) only while the food will last:
-those waiting wait while the stores are under the bar, and come once it is met again. Before,
+Newcomers grow with the town (since 2026-11-19), and **stream in every day** (since 2026-11-26,
+the owner: "don't make them all pop in at once"): each morning while the food will last, 15.6 and
+13% of the town's people make up their minds to come - winter the same as the rest of the year
+(a third of that in winter before) - times the town's draw from its contentment, half to half
+again. That is the day's newcomers, and no more: nothing waits for another day (before, up to
+four days' worth waited, and came together after a winter or a lean spell - 60 and more at
+once). They come in one group a day and one more for every 50 people, the day's newcomers split
+between them, each by its own road, **the groups set out one by one through the day**, from
+morning to late afternoon (all in the morning before). A group whose hour comes while 8 and one
+for every 20 people are without a roof, the stores are under the bar (since 2026-11-24, the
+owner) or the town is locked full does not come that day at all. In four winter days a small
+town with room took in 15, 19, 22 and 26. Before 2026-11-24,
 up to four days of them still came after the bar was missed - 139 people into a town of 239
 with two and a half days of food a head, which a raid then starved. What it costs: a town thin
 on food grows slower. In three games of 40 days after the change nobody starved; one ended

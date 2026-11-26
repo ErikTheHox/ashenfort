@@ -295,13 +295,17 @@ pub const TOWN_HOUSE_PEOPLE: usize = 100;
 pub const STONE_MINE_PEOPLE: usize = 40;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants come in one wave a day. While there is food in store to see
-/// everyone through to the next harvest, IMMIGRANTS_PER_DAY more people
-/// (fewer in winter, `IMMIGRATION_BY_SEASON`) make up their minds to come,
-/// up to IMMIGRANTS_WAITING; once there are at least GROUP_MIN of them and
-/// fewer than MAX_HOMELESS are without a roof, all who are waiting set out
-/// together of a morning, at most GROUPS_PER_DAY groups a day - about a
-/// third of them children if that leaves more than two grown. A group of
+/// Immigrants stream in every day (the owner, 2026-11-26: "don't make them
+/// all pop in at once"). Each morning, while there is food in store to see
+/// everyone through to the next harvest, the day's newcomers make up their
+/// minds - IMMIGRANTS_PER_DAY and more by the town's size, winter the same
+/// (`IMMIGRATION_BY_SEASON`) - and the day's groups set out one by one,
+/// spread from morning to late afternoon; a group whose hour comes while
+/// MAX_HOMELESS are without a roof, the stores are short or the population
+/// is locked full does not come, nor wait: nothing is kept for another day
+/// (till then up to IMMIGRANTS_WAITING waited, and came all together). At
+/// least GROUP_MIN to a group - about a third of them children if that
+/// leaves more than two grown. A group of
 /// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
 /// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
 pub const IMMIGRATION_TICKS: u64 = 600;
@@ -1995,7 +1999,9 @@ pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
 pub const SNOW_PACE: f32 = 0.7;
 /// How eagerly newcomers arrive, by season.
-pub const IMMIGRATION_BY_SEASON: [f32; 4] = [1.0, 1.0, 1.0, 0.3];
+/// (Winter the same since 2026-11-26, the owner: "even winter the same
+/// stream every day"; a third before.)
+pub const IMMIGRATION_BY_SEASON: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
 // --- Farms -----------------------------------------------------------------
 /// Every chunk with crops gets a growth turn once per this many ticks.
