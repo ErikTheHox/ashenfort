@@ -1868,7 +1868,10 @@ impl Game {
                 let places = room(Kind::Swordsmen) + ride(war::Arm::Cavalry);
                 let swords = kit(places + ride(war::Arm::Raider)) + unarmed;
                 let front = bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + swords;
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords), (Cargo::Mail, front)]
+                // (And a sword for every bowman without one, no shield: since
+                // 2026-11-26.)
+                let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (kit(room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
