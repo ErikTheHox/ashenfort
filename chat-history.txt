@@ -3511,6 +3511,12 @@ Like in the smithy wht after it it 100% does it sometimes start 80% then 20% log
 
 The current wave spawned directly in my settalment, in my current game why?
 
+pull the latest chnages and build it
+
+pull the latest and build it
+
+Now make the tooltip for building menu use icons instead of 20 wood 10 bricks. make it with real icon. laber time is not required, but a clock and a number in hours can be fine. for the production shoing the same row as in the production building is a nice verion for it. keep the description
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4349,3 +4355,4 @@ Add a master volume to the game menu above the other sound volumes
 2026-11-26 10:48 UTC  PR #519: Gatehouses of stone, breaches mended with the dead near, towers in the walled test town
 2026-11-26 10:53 UTC  PR #520: stone map: stones mined whole, 20 kept, some under trees, sites cleared of stones
 2026-11-26 12:13 UTC  PR #521: bowmen carry swords and strike the dead beside them; 66% more wall stairs
+2026-11-26 12:16 UTC  PR #522: The build menu's tip by icons: costs, a clock, and what it makes as a band
