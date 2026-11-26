@@ -52,8 +52,13 @@ fn follow_raid(seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
             if tick.is_multiple_of(150) {
                 trail.entry(d.id).or_default().push((tick, d.x as i32, d.y as i32, at(d.x, d.y), reaches(d.x, d.y)));
             }
+            // (One holding its rank before the town till the horn, or after it
+            // till its turn - up to RAID_MUSTER_TICKS, longer than the 1200
+            // looked for - is waiting, not stuck: on 2026-11-26 a raid on
+            // seed 3 halted 550 px out by a work with no building near.)
+            let mustered = game.musters.iter().any(|m| m.slots.iter().any(|&(id, _, _, go)| id == d.id && (m.storm.is_none() || tick < go)));
             let e = still.entry(d.id).or_insert(((d.x, d.y), tick));
-            if (d.x - e.0 .0).hypot(d.y - e.0 .1) > 2.0 || d.striking {
+            if (d.x - e.0 .0).hypot(d.y - e.0 .1) > 2.0 || d.striking || mustered {
                 *e = ((d.x, d.y), tick);
                 continue;
             }
