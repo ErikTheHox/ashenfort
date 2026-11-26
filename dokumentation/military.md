@@ -160,8 +160,10 @@ other castle-building games; the rules are our own.
     from, their own garrison.
   - A company at home given `HOLD`, `GUARD` or `ATTACK` is called out to its garrison's rally
     point first; an attack sets out once they have met there.
-- **The rally point** of a garrison is a flag the player puts on the map from its panel: where
-  its new companies meet, and where one at home is called out to.
+- **The rally point** of a garrison is a flag the player puts on the map from its panel - or, with
+  its card open, by a right click on the map (since 2026-11-26, the owner's; a right drag still moves
+  the view, and with a building in hand a right click only puts it away): where its new companies
+  meet, and where one at home is called out to.
   - **Camp** (`sim::camp`, [camps-plan.md](camps-plan.md)): soldiers never leave their company
     on their own; out at its post, the company makes camp at night.
     - **When:** from the evening (and through the night, for a company that gets there late), at
