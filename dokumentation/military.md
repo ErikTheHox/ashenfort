@@ -270,7 +270,12 @@ other castle-building games; the rules are our own.
     could wade water.) A stream (water no more than 6 px across) they wade, at 30% of their
     pace, and a company marches through it rather than round by a bridge (since 2026-11-26);
     no place in a formation is taken up in it. A company marches by a way that reaches as far as it has to go (up to
-    2,400 px; beyond that it goes straight on till it is in reach). A company goes at the pace of
+    2,400 px; beyond that it goes straight on till it is in reach). Where the way round is longer
+    than that way reaches - a river crossed only by a bridge far off - it goes by the way a
+    soldier's search finds, in order; with no way over at all it halts on its own bank, its march
+    over there and its order (guard, hold, attack) taken up again (since
+    2026-11-26: before, its middle went on over the water, its soldiers strung out round by the
+    bridge or left on the bank out of their places). A company goes at the pace of
     its slowest - and keeps together (since 2026-11-26, the owner's): while any soldier in sight
     is more than 16 px from their place it eases to 90% of that pace, and that soldier goes 20%
     faster than they otherwise would until they are back in it (`march_pace`, `Soldier::hurry`).

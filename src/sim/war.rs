@@ -123,6 +123,15 @@ pub struct Company {
     /// The way to where it is going, and the cell it leads to.
     field: Option<Field>,
     goal: (i32, i32),
+    /// Where its field does not reach it - the way round longer than the
+    /// field goes, a river by a bridge far off - the cells of its way to
+    /// `goal` (`Game::way_on`), and the goal and tick of that search, and
+    /// whether it found there was no way at all. (Sought again after a
+    /// load.)
+    #[serde(skip)]
+    way: Vec<(i32, i32)>,
+    #[serde(skip)]
+    way_sought: Option<((i32, i32), u64, bool)>,
     /// On the march where the player sent it (`move_company`), till it is
     /// there: it turns aside for none of the dead, its blades keep their
     /// places, its bows shoot in passing; there, its order again (the
@@ -171,6 +180,8 @@ impl Company {
             mustering: None,
             field: None,
             goal: (-1, -1),
+            way: Vec::new(),
+            way_sought: None,
             marching: false,
             wall: None,
         }
@@ -1999,7 +2010,9 @@ impl Game {
         let (ax, ay) = company.anchor;
         let (cx, cy) = ((ax / c).floor() as i32, (ay / c).floor() as i32);
         let dir = company.field.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
+        let unreached = company.field.is_some() && dir == DIR_NONE;
         let to = match dir {
+            DIR_NONE if unreached => self.way_on(k, goal, target),
             DIR_NONE | DIR_GOAL => target,
             d => {
                 let (dx, dy) = DIRS[d as usize];
@@ -2012,6 +2025,50 @@ impl Game {
         let company = &mut self.companies[k];
         let step = (pace * if wading { MOAT_WADE_PACE } else { 1.0 }).min(d);
         company.anchor = (ax + (to.0 - ax) / d * step, ay + (to.1 - ay) / d * step);
+    }
+
+    /// Where company `k`'s middle steps next when its field does not reach
+    /// it (since 2026-11-26: the way round longer than the field goes, it
+    /// went straight on over a river while its soldiers walked round by
+    /// the bridge, strung out 1,800 px from it): along the way a search
+    /// finds to `goal` (`Nav::search`, as a soldier's); with none at all,
+    /// to the last open ground toward `target` - its own bank - looking
+    /// again now and then (a bridge may be built), and halted there on a
+    /// march the player sent it on, the march is over: it stands there
+    /// under its order again (or it would let the dead come on unmet);
+    /// further than the search looks, straight on till the field reaches
+    /// it, as before.
+    fn way_on(&mut self, k: usize, goal: (i32, i32), target: (f32, f32)) -> (f32, f32) {
+        let c = CELL as f32;
+        let (anchor, tick) = (self.companies[k].anchor, self.clock.tick);
+        let at = ((anchor.0 / c).floor() as i32, (anchor.1 / c).floor() as i32);
+        let company = &self.companies[k];
+        let stale = company.way_sought.is_none_or(|(g, when, _)| g != goal || (company.way.is_empty() && tick >= when + SOLDIER_LOST));
+        if stale {
+            let mut cells = Vec::new();
+            let found = self.nav.search(at, goal, SOLDIER_SEARCH_CELLS, &mut cells);
+            let company = &mut self.companies[k];
+            company.way = if found == Search::Found { cells } else { Vec::new() };
+            company.way_sought = Some((goal, tick, found == Search::Nowhere));
+        }
+        let company = &mut self.companies[k];
+        let nowhere = company.way.is_empty() && company.way_sought.is_some_and(|(_, _, none)| none);
+        // (The cells it stands by, passed.)
+        if let Some(i) = company.way.iter().take(8).rposition(|&(x, y)| (x - at.0).abs() <= 1 && (y - at.1).abs() <= 1) {
+            company.way.drain(..=i);
+        }
+        match company.way.first() {
+            Some(&(x, y)) => (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0),
+            None if nowhere => {
+                let to = self.near_side(anchor, target);
+                let company = &mut self.companies[k];
+                if company.marching && (to.0 - anchor.0).hypot(to.1 - anchor.1) < 0.5 {
+                    (company.post, company.marching) = (anchor, false);
+                }
+                to
+            }
+            None => target,
+        }
     }
 
     /// Where the soldier in `place` stands in company `k`: the front line in
