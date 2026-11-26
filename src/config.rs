@@ -1276,6 +1276,9 @@ pub const LOSS_MARK_TICKS: u64 = DAY_TICKS as u64;
 /// with a building within this of it (px): further out it has strayed, and
 /// makes straight for the town.
 pub const DEAD_STRAYED: f32 = 200.0;
+/// One of the dead off its way looks this many cells round for it again
+/// before it makes straight for the town (`Game::way_back`).
+pub const DEAD_WAY_BACK: i32 = 4;
 /// The dead are drawn to the town's garrisons first, so the soldiers meet
 /// them however slow they are (the owner, 2026-11-26: "a magnetic pull"):
 /// each goes for the building that pulls hardest - its weight over its

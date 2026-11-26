@@ -12888,6 +12888,13 @@ fn a_bow_companys_reach_is_told() {
     let (at, far) = reach.shoots.expect("bowmen out: they shoot");
     assert_eq!(far, BOW_RANGE, "from the ground, BOW_RANGE");
     assert!((at.0 - 900.0).hypot(at.1 - 1024.0) < 30.0, "from where the bowmen stand: {at:?}");
+    // (Round its formation, formed up out of doors - a straggler far off
+    // does not drag it away: the owner, 2026-11-26.)
+    assert_eq!(at, game.companies[0].anchor, "round its formation");
+    if let Some(s) = game.soldiers.iter_mut().find(|s| s.company == c) {
+        (s.x, s.y) = (1300.0, 1024.0);
+    }
+    assert_eq!(game.company_reach(c).unwrap().shoots.unwrap().0, game.companies[0].anchor, "a straggler does not move it");
     assert_eq!(reach.engages, Some((game.companies[0].post, GUARD_REACH)), "on guard: GUARD_REACH round its post");
     assert!(!reach.anywhere);
     // On hold: it goes out over nothing; it still shoots.
