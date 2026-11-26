@@ -17,6 +17,43 @@ pub struct Body {
     pub day: u32,
 }
 
+/// Why someone was lost to the town (`Game::losses`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Loss {
+    Starved,
+    Froze,
+    OldAge,
+    Killed,
+    Fell,
+    MovedAway,
+}
+
+impl Loss {
+    pub const ALL: [Loss; 6] = [Loss::Starved, Loss::Froze, Loss::OldAge, Loss::Killed, Loss::Fell, Loss::MovedAway];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Loss::Starved => "STARVED",
+            Loss::Froze => "FROZE TO DEATH",
+            Loss::OldAge => "DIED OF OLD AGE",
+            Loss::Killed => "KILLED BY THE DEAD",
+            Loss::Fell => "A SOLDIER FELL",
+            Loss::MovedAway => "MOVED AWAY, UNHAPPY",
+        }
+    }
+}
+
+/// Someone lost to the town, when and where: what the people's tip lists
+/// and a click on the people takes the view to (the owner, 2026-11-26:
+/// "right now it is a black box").
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Lost {
+    pub cause: Loss,
+    pub tick: u64,
+    pub x: f32,
+    pub y: f32,
+}
+
 /// How far gone a grave is: fresh earth and its cross; grown over; in its
 /// last season its cross fallen and the mound sunk to a strip; gone.
 #[derive(Clone, Copy, PartialEq)]
@@ -47,6 +84,14 @@ pub struct Logs {
 }
 
 impl Game {
+    /// Someone lost to the town, and why: kept, the last LOSSES_KEPT.
+    pub(super) fn lose(&mut self, cause: Loss, x: f32, y: f32) {
+        self.losses.push(Lost { cause, tick: self.clock.tick, x, y });
+        if self.losses.len() > LOSSES_KEPT {
+            self.losses.remove(0);
+        }
+    }
+
     /// Someone has died here.
     pub(super) fn lay_out(&mut self, x: f32, y: f32) {
         self.bodies.push(Body { x, y, day: self.clock.day() });

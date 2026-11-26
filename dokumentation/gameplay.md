@@ -547,7 +547,7 @@ faster houses). In order of urgency:
 | A good's stores nine tenths full, or a load of it waiting at its maker with no room for it (since 2026-11-20) | The store that holds the most of it - a storage yard (whatever it keeps) or a barn (food and its makings) - beside its makers, else in town; one of a kind at a time |
 | 100 people, then 400 (and every 200 more) | The first tavern as near the town hall as it fits (since 2026-11-24, the owner's), before any alehouse; the others where the village is busiest |
 | 100 people, a tavern (since 2026-11-24), and 6 lived-in houses with no tavern or alehouse within a 20 s walk (since 2026-11-21) | An alehouse where those houses stand thickest (since 2026-11-22, the owner's): of spots 30-90 px from one of them, the one with the most within 100 px, at least 6 within 150 px (so never by a lone few), the most worn ground breaking ties; never within 200 px of another tavern or alehouse, built or a site; one site at a time |
-| 40 people (and every 40 more) | A market stall, 16-40 px from a home in a neighbourhood with no stall within 250 px (one stall since 2026-11-25; a pair side by side before) |
+| 6 houses or more within 200 px of one another with no market within 250 px (since 2026-11-26, the owner's: "an autobuild if market is not covering a house area"; one for every 40 people before, which left houses without) | A market stall, 16-40 px from the house with the most of them about it (one stall since 2026-11-25; a pair side by side before) |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
 | Summer's 4th day, no arrowsmith yet (since 2026-11-26, the owner's) | The first arrowsmith, ahead of the other sites - by a garrison or tower it would serve, else with the industry - so it stands marked out before summer's 5th |
 | From the first day of summer, no weaponsmith yet (since 2026-11-26) | What the first weaponsmith needs, ahead of the other sites: a stone mine (the coal and iron mines' lock), a coal mine (or from summer's 3rd a charcoal burner, if none could be marked), an iron mine, a smelter once that stands (the brick kilns come then too); and on summer's 6th the weaponsmith itself, so it stands marked out by the 7th. The player's own counted; stone waited for on site |
@@ -1796,8 +1796,14 @@ where the dead come (their next raid's side) - the other side of the map: three
 ## Knowing how things stand
 
 The top bar is three plaques with the world between them, each figure a picture and a number.
-The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
-work, the travellers and who is on the way), those without work (and what they do instead;
+The first holds the people: everyone, the soldiers among them (since 2026-11-26, the owner's: one
+who joins the army is "a 0 sum change", not a fall in the people; pointing at it gives grown-ups,
+children and soldiers, who is at work, the travellers and who is on the way, and **what the town
+has lost**: so far by cause - starved, froze, old age, killed by the dead, soldiers fallen, moved
+away unhappy - and the latest five, each with its date and hour. Clicked, it takes the view to
+where the latest was lost, again to the one before, and so on. Where someone was lost a skull on a
+red-rimmed plate marks the spot for a day, saying what it was when pointed at; and a notice says
+each loss as it happens. The owner, 2026-11-26: "right now it is a black box"), those without work (and what they do instead;
 clicked, since 2026-11-21, they open the work order - its own panel since 2026-11-23),
 free beds, and - only when there are any - the homeless, soldiers and the
 dead on the map (clicked, since 2026-11-25, the skull takes the view to each group of the dead in
