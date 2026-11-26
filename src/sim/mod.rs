@@ -415,6 +415,13 @@ pub struct Game {
     /// stores hold fewer.
     #[serde(skip)]
     pub tiles_wanted: u32,
+    /// A site with what it is built of there and nobody building it,
+    /// recounted every 20 ticks: those felling for the stores (not a
+    /// forester's, burner's or farmer's own work) leave off for it - builders
+    /// first (the owner, 2026-11-26: on the steppe the trees are far, and
+    /// such sites waited days while every free hand was off felling).
+    #[serde(skip)]
+    pub builders_wanted: bool,
     /// Houses of tier 2 or more whose pottery is gone or will be within a
     /// season, recounted every 20 ticks: the potter works while the stores
     /// hold fewer.
@@ -852,6 +859,7 @@ impl Game {
             builders_short: false,
             undressed: 0,
             tiles_wanted: 0,
+            builders_wanted: false,
             pots_wanted: 0,
             food: 0,
             wood: 0,
@@ -1048,6 +1056,7 @@ impl Game {
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
             let soon = (self.clock.day() + SEASON_DAYS) as i32;
             self.pots_wanted = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.tier >= 2 && b.pots_until <= soon).count() as u32;
+            self.builders_wanted = self.sites.iter().any(|&s| self.buildings[s as usize].as_ref().is_some_and(|b| !b.built && b.builders == 0) && self.can_build(s) && self.safe_to_build(s));
             self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum::<u32>()
                 // (And the bricks the sites built of them have yet to use.)
                 + self.buildings.iter().flatten().filter(|b| !b.built && b.kind().brick_cost() > 0).map(|b| {
@@ -2609,7 +2618,7 @@ impl Game {
             // corners of the hall: it keeps only food, water and barrels.
             self.found_hall_yards(idx as u16);
             self.put(idx as u16, Cargo::Food, START_FOOD);
-            self.put_near(idx as u16, Cargo::Wood, START_WOOD);
+            self.put_near(idx as u16, Cargo::Wood, START_WOOD + if self.world.natural_forest { STEPPE_WOOD } else { 0 });
             self.put_near(idx as u16, Cargo::Hay, START_HAY);
             self.put(idx as u16, Cargo::Barrels, START_BARRELS);
             self.next_far = self.clock.tick;

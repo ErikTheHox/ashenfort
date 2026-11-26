@@ -91,7 +91,14 @@ Forest is the land's default state: dense, closed forest covers more than half o
 map, with open land where it happens to fall - nothing special about the middle, where the
 old roads cross (since 2026-11-18 there is no glade there, nor a band of thicker forest round
 it): you pick where to settle, and the first houses are built of the trees standing where the
-town will be. Each kind of ground behaves differently.
+town will be. But where the camera starts there is always a steppe (since 2026-11-26, the
+owner's): no forest within 200 px of the start, the trees coming in over 80 px beyond, the edge
+ragged - room for a small town - and no seedling takes root there either. With no trees on the
+first sites to fell for their wood, the town starts with 900 wood (300 before; 300 on a blank
+test map, which has no steppe), and villagers
+felling for the stores leave off whenever a site with its materials has nobody building it
+(builders first: on the steppe the trees are far, and such sites waited days). Each kind of
+ground behaves differently.
 
 | Ground | Farming | Walking | Notes |
 |---|---|---|---|

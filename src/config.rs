@@ -250,8 +250,12 @@ pub const START_SETTLERS: u32 = 50;
 pub const START_CHILDREN: u32 = 8;
 /// (As much as the town hall holds: about 17 days for all of them.)
 pub const START_FOOD: u32 = 1000;
-/// Wood for fifteen houses (200 until 2026-11-21, the owner's).
+/// Wood for fifteen houses (200 until 2026-11-21, the owner's) - and on a
+/// generated map STEPPE_WOOD more since 2026-11-26: its start is a steppe
+/// (`world::START_STEPPE`), no trees on the first sites to fell for their
+/// wood.
 pub const START_WOOD: u32 = 300;
+pub const STEPPE_WOOD: u32 = 600;
 /// The goods table's production and consumption are averages over the last
 /// FLOW_DAYS days; its arrows the latest half of them against the half
 /// before (owner, 2026-11-21: four days, trend over two).

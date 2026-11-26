@@ -3739,12 +3739,42 @@ Answers: welcome - "Keep it, reworded (Recommended)".
 Always make a step where the player camera starts, make it large enough for a small town
 
 Answers: clearing - "200 px radius (Recommended)".
+Answers (early wood): "Lone trees on the steppe (Recommended)"; then, the lone trees looking like parkland and the town still stalling: "Bare steppe + builders first (Recommended)".
 
 2026-11-26
 Make the population icon top lef a single person. also on hover try to replace all the text with icon based information soldiers can be a sword icon. bed icon can be remade, make it a sideview icon.
 
 2026-11-26
 Mercenaris should have information on how long they will stan in there card, use time icon for it, write in days
+
+2026-11-26
+Bridge and townplaner fix the icons in this case bridge have grave yard, check the other icons in the menu
+
+2026-11-26
+The priority star in like msith is to small, make it bigger, let it be an icon more then generated, we need the pixels for it. an outliner backgroud somehitng to make it pop, testeers are missing that it existis
+
+2026-11-26
+For houses skip counting kids on mouse over
+
+2026-11-26
+Make horse farm require a hay farm be built before
+
+2026-11-26
+And make close combat soldiers with armor more strength make iron armor stronger, and leterhe also, we want them to be stronger like 25%
+
+Answers: who - "Close combat only (Recommended)"; how - "Exactly +25% by chance (Recommended)".
+
+2026-11-26
+Make the dogs or fast runners attack garrisons first
+
+2026-11-26
+keep the attack dog to follow the army as well, same for birds, make them follow the army hoard
+
+2026-11-26
+Make horse archers 40% slower in trees
+
+2026-11-26
+dont state that the eny is comming now, if they are not on the scren, dont make now unless now is currently in the map
 
 == Session cceac610 (2026-11-24) ==
 2026-11-24

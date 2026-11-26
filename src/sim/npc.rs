@@ -1050,7 +1050,8 @@ impl Game {
         let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && self.has_work(n.job);
         let farmer = self.kind_of(n.job) == Some(Kind::Farm) && self.has_work(n.job);
-        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
+        // (Felling for the stores, left off for a site waiting for builders.)
+        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() && !self.builders_wanted };
         let Some(cell) = self.world.trunk_at(n.tx, n.ty) else { return self.rethink(n, phase, day) };
         if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
@@ -4522,7 +4523,8 @@ impl Game {
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && n.state == State::Chop && self.has_work(n.job);
         // (A farmer fells the trees on the farm's land: `work`.)
         let farmer = self.kind_of(n.job) == Some(Kind::Farm) && self.has_work(n.job);
-        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
+        // (Felling for the stores, left off for a site waiting for builders.)
+        let wanted = if farmer { true } else if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() && !self.builders_wanted };
         if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
         }
