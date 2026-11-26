@@ -730,8 +730,9 @@ pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 
 // --- Clay and roof tiles (`dokumentation/happiness-plan.md`, phase 5) -------
 /// A clay pit stands by water - some of the water within CLAY_WATER px of
-/// it - and its diggers bring up a unit of clay every CLAY_TICKS while the
-/// stores hold under CLAY_KEEP. Villagers found one within CLAY_SEARCH px of
+/// it - and its diggers bring up a unit of clay every CLAY_TICKS, CLAY_BATCH
+/// at a time (since 2026-11-26, the owner's; one at a time before, at the
+/// same pace), while the stores hold under CLAY_KEEP. Villagers found one within CLAY_SEARCH px of
 /// the town hall (320 until 2026-11-26, the owner's: a town with no water
 /// so near had no bricks, and so no smelter or smiths) when bricks are
 /// wanted: from the end of the first spring, or once there is an iron mine,
@@ -739,6 +740,7 @@ pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 /// before summer), ahead of the town's other sites (`Game::settle`).
 pub const CLAY_WATER: f32 = 8.0;
 pub const CLAY_TICKS: u32 = 240;
+pub const CLAY_BATCH: u8 = 5;
 pub const CLAY_KEEP: u32 = 40;
 pub const CLAY_SEARCH: f32 = 640.0;
 pub const BRICK_KILNS: usize = 2;

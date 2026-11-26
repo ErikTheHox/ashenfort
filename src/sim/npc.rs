@@ -662,7 +662,7 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Weaver => Some((Cargo::Yarn, Cargo::Clothes, 2, 1, WEAVE_TICKS)),
         // A clay pit needs nothing brought to it; a tile kiln a unit of wood
         // a batch besides (`extras`).
-        Kind::ClayPit => Some((Cargo::Clay, Cargo::Clay, 0, 1, CLAY_TICKS)),
+        Kind::ClayPit => Some((Cargo::Clay, Cargo::Clay, 0, CLAY_BATCH, CLAY_TICKS * CLAY_BATCH as u32)),
         Kind::TileKiln => Some((Cargo::Clay, Cargo::RoofTiles, 2, 2, TILE_TICKS)),
         Kind::Potter => Some((Cargo::Clay, Cargo::Pottery, 2, 2, POT_TICKS)),
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),

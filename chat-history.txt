@@ -3703,6 +3703,11 @@ When a rader company have aim in on a enemy, and i click them to move, i expect 
 
 Answers: on the way - "Keep marching, shoot in passing (Recommended)"; arrived - "Resume their order"; who - "All companies (Recommended)".
 
+2026-11-26
+Make clay in batches of 5
+
+Answers: pace - "Same pace, 5 at a time (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
