@@ -1790,8 +1790,9 @@ tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the 
 `Game::pop`, times `RAID_GROWTH` to the power of the raids before, and from Y2 (the game's
 years, `Game::years_in`: 0 at the start of the founding year) at least
 `pop * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR^(y - WAVE_PEOPLE_YEAR)` (since 2026-11-25; the
-difficulty that scaled it from 2026-11-23 is gone, old saves' field passed over) - is how many skeletons
-`raise_dead` brings, spread on a spiral round the raid's start. `gather_settlers` adds
+difficulty that scaled it from 2026-11-23 is gone, old saves' field passed over; from Y2 the
+year's curve replaces the rule, `RAID_LATER` gone) - is how many skeletons
+`raise_dead` brings, spread on a spiral round the raid's start. From Y2, `giants_in` and `necros_in` bring what the field is short of `giants_wanted` / the year's necromancers; armoured, hounds, crows and bloated go by `kinds_wave` (the raid at the old pace). `gather_settlers` adds
 `IMMIGRANTS_PER_DAY` plus `IMMIGRANT_SHARE` of `pop` a morning, capped at `IMMIGRANT_DAYS` days'
 worth; `immigrate` allows `GROUPS_PER_DAY` and one per `GROUP_PEOPLE` groups a day, each taking
 its share of those waiting, while fewer than `MAX_HOMELESS` and one per `HOMELESS_PEOPLE` are

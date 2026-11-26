@@ -235,7 +235,10 @@ impl Game {
             game.skeletons.push(s);
         };
         let (size, first) = (self.raid_size(self.raids_sent), self.next_skeleton);
-        let iron = self.armoured_in(self.raids_sent, size);
+        // (The kinds that come raid by raid - armoured, hounds, crows, the
+        // bloated - by the raids at the old pace, `kinds_wave`.)
+        let kw = self.kinds_wave(self.raids_sent);
+        let iron = self.armoured_in(kw, size);
         for k in 0..size {
             raise(self, k, 6.0, if k < iron { DeadKind::Armoured } else { DeadKind::Skeleton });
         }
@@ -243,13 +246,13 @@ impl Game {
         for k in 0..self.giants_in(self.raids_sent) {
             raise(self, k, 14.0, DeadKind::Giant);
         }
-        for k in 0..self.hounds_in(self.raids_sent) {
+        for k in 0..self.hounds_in(kw) {
             raise(self, k, 10.0, DeadKind::Hound);
         }
-        for k in 0..self.crows_in(self.raids_sent) {
+        for k in 0..self.crows_in(kw) {
             raise(self, k, 8.0, DeadKind::Crow);
         }
-        for k in 0..self.bloated_in(self.raids_sent) {
+        for k in 0..self.bloated_in(kw) {
             raise(self, k, 12.0, DeadKind::Bloated);
         }
         // The necromancers at the very back.
@@ -329,6 +332,23 @@ impl Game {
             return wanted.saturating_sub(on_field);
         }
         if wave < NECROS_FROM { 0 } else { (1 + (wave - NECROS_FROM) / NECROS_EVERY).min(NECROS_MOST) }
+    }
+
+    /// The raid `wave` would be at the raids' old pace - a raid every
+    /// RAID_DAYS_LATER days - for the kinds that come raid by raid (the
+    /// armoured, hounds, crows, the bloated). In Y1 the raid itself; from
+    /// Y2, where a raid comes every day, those before Y2 and one for every
+    /// RAID_DAYS_LATER days since. (By the raid, a week of daily raids in
+    /// Y2 brought the armoured and the bloated on together, and the towns
+    /// fell in its first weeks, 2026-11-25.)
+    pub fn kinds_wave(&self, wave: u32) -> u32 {
+        let year2 = self.raids_year2();
+        let day = self.raid_day(wave.saturating_sub(1));
+        if day < year2 {
+            return wave;
+        }
+        let before = (1..=wave).take_while(|&w| self.raid_day(w - 1) < year2).count() as u32;
+        before + 1 + (day - year2) / RAID_DAYS_LATER
     }
 
     /// Years since the start of the year the town was founded in, at `day`:

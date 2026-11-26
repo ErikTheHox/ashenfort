@@ -1139,12 +1139,12 @@ pub const RAID_GROWTH: f32 = 1.05;
 /// year 3 no one should be alive... scale fast and hard"). The years are
 /// the game's own, Y1 the year the town is founded; `Game::years_in`. From
 /// Y2 on a raid is WAVE_PEOPLE times the town's people, that
-/// growing WAVE_PEOPLE_A_YEAR times over a year - a sixth of the people by
-/// mid Y2, as many as the people by mid Y3 (WAVE_PEOPLE_YEAR), two and a
-/// half times by its end.
+/// growing WAVE_PEOPLE_A_YEAR times over a year - a tenth of the people by
+/// mid Y2, as many as the people by mid Y3 (WAVE_PEOPLE_YEAR), three
+/// times by its end.
 pub const WAVE_PEOPLE: f32 = 1.0;
 pub const WAVE_PEOPLE_YEAR: f32 = 2.5;
-pub const WAVE_PEOPLE_A_YEAR: f32 = 6.0;
+pub const WAVE_PEOPLE_A_YEAR: f32 = 10.0;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by

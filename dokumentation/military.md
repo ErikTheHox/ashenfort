@@ -371,10 +371,10 @@ other castle-building games; the rules are our own.
   with every raid since the first - about twice as many a year on (`Game::raid_size`) - and the
   first raid half as big again (since 2026-11-21, the owner: `FIRST_RAID` 1.5). A town of
   100 meets 9 on the first raid (6 before), whatever it has grown to
-  besides. **From the second year a raid is three times that** (`RAID_LATER`, since 2026-11-25,
+  besides. (From the second year a raid was three times that from 2026-11-25, `RAID_LATER`,
   the owner: with 750 people in the second summer a wave was 40 skeletons, "should be 100-150
-  at least with like 2 giants"), coming on over the year's first season (`RAID_LATER_RAMP`): the
-  first year's raids as they were, so a new town does not fall in its first autumn. The owner's
+  at least with like 2 giants". Later the same day the year's own scaling below took its
+  place.) The first year's raids are as they were, so a new town does not fall in its first autumn. The owner's
   town of 755 and 153 soldiers, on easy, on the 13th raid: 119 skeletons, 2 giants, 7 hounds,
   10 crows, a bloated one and a necromancer; a week of raids on, 167 and 4 giants. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
@@ -384,15 +384,22 @@ other castle-building games; the rules are our own.
   be the size of the town people, and the giant count can be in the 30-50 range ... by the end
   of year 3 no one should be alive, drop the difficulty"). The years are the game's own: Y1 the
   year the town is founded. Y1 is as above - the first raid in mid-autumn, small. From Y2 on
-  each raid is at least what the year asks, whatever the rule above gives:
+  a raid comes every day, and the year sets it in place of the rule above - the giants and
+  necromancers by how many stand on the field (each raid brings what is short), the
+  skeletons by the town's people:
 
   | | Start of Y2 | Mid Y2 | Mid Y3 | End of Y3 |
   |---|---|---|---|---|
-  | Skeletons, against the town's people (`WAVE_PEOPLE`) | a sixteenth | a sixth | as many | two and a half times |
-  | Giants (`GIANTS_MID_Y2`, `GIANTS_A_YEAR`) | 1 | 4 | 40 | 126 |
-  | Necromancers (`NECROS_YEAR`, `NECROS_A_YEAR`) | none | 2 | 6 | 8 |
+  | Skeletons a raid, against the town's people (`WAVE_PEOPLE_A_YEAR` 10) | a thirtieth | a tenth | as many | three times |
+  | Giants on the field (`GIANTS_MID_Y2`, `GIANTS_A_YEAR`) | 1 | 4 | 40 | 126 |
+  | Necromancers on the field (`NECROS_YEAR`, `NECROS_A_YEAR`) | none | 2 | 6 | 8 |
 
-  A raid comes every day in Y2 and after. The difficulty (easy, normal, hard, from 2026-11-23)
+  The kinds that come raid by raid - the armoured, hounds, crows, the bloated - keep the old
+  pace of a raid every two days (`Game::kinds_wave`): by the daily raids' count they all came on
+  in Y2's first week. Measured over 100 days, two unattended towns with the stand-in commander
+  (garrisons, no walls) fell around day 50 to 58, mid Y2 - on the same day as on the game before
+  this change, a town of 539 losing nearly all in five days to 60 to 80 of the dead on the
+  field: why is being looked into. The difficulty (easy, normal, hard, from 2026-11-23)
   is gone: one scaling for every game; the new game page asks only for the map and its size.
 
   Easy is the game as it was. In a headless `winter` run on a 2048 map the first raid brought

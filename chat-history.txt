@@ -3722,6 +3722,12 @@ Upgraded houses does not produce more gold
 
 Answer: "No i mean houses will always pay 1 gold, gold consumption does not realy go up anyway. give instead a small 5% and 10% production boost, decrease base production with the 10% over all."
 
+2026-11-26
+youu  have one shell stuck
+
+2026-11-26
+yes merge it, then try to run  and see why a town with wall,towers collapses
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
