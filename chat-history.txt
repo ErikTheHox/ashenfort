@@ -3856,6 +3856,12 @@ Make so flying enemies does not appear until year 2 start of summer
 
 when i click smith and window open, right now i need double click esc to close. should be only once. Also make it so if the user right clicks in the game close it like esc key
 
+Make the upgrade button thicker add an up button to it
+
+Make the upgrade button thicker add an up icon to it
+
+change forage food icon to a mushroom
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4459,4 +4465,5 @@ Set default town plan to "growth"
 2026-11-26 16:21 UTC  PR #550: One Esc closes a building clicked; a right click closes as Esc does
 2026-11-26 16:32 UTC  PR #551: The dead's notice runs down over 10 s and closes
 2026-11-26 16:33 UTC  PR #553: tent cities by the way walked; into the forest when no clearing is near, reusable
+2026-11-26 16:45 UTC  PR #554: The upgrade button thicker, with an up arrow
 2026-11-26 16:52 UTC  PR #555: newcomers stream in every day, winter the same, groups spread through the day
