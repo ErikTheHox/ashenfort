@@ -365,10 +365,11 @@ tier 2; `supplies`, `claim_errand`, `roofed` and the house card all go by it. `p
 roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (recounted
 every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay` -> 2
 `RoofTiles`, `TILE_TICKS`, a unit of wood in `extras`, wood hauled by `supplies`) works while
-`roof_tiles < tiles_wanted + TILES_KEEP`. A `ClayPit` (recipe 0 -> 1 `Clay`, `CLAY_TICKS`, like a
-well's) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
-`CLAY_WATER` of its footprint. `settle` founds a kiln once a home is tier 2, and a pit (first,
-since the kiln and potter are locked till one stands) with
+`roof_tiles < tiles_wanted + TILES_KEEP`. A `ClayPit` (recipe 0 -> `CLAY_BATCH` `Clay` in `CLAY_BATCH` x
+`CLAY_TICKS`, five at a time since 2026-11-26) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
+`CLAY_WATER` of its footprint. `settle` founds a pit (first, since the kiln and potter are locked
+till one stands) and then kilns - `BRICK_KILNS` from the first day of summer, one before once
+there is an iron mine, a home of tier 2 or a potter - ahead of the open-sites limit, with
 `found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
 inland of one, turned to the water. Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
 `POT_TICKS`, wood in `extras`) works while `pottery < pots_wanted + POTTERY_KEEP`; `pots_wanted`
@@ -872,7 +873,9 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   group's `PLAN_PER_HEAD` (food: `lean_days` + 6) times `Game::focus` times the people, at least
   `PLAN_FLOOR`, and for a good at most the stores' room (`Game::rooms`, worked out once a tick). `plan::want` is
   `1 - smoothstep(1 - TARGET_SPREAD, 1 + TARGET_SPREAD, held / target)`; the industry's places
-  times that, rounded, at least one while `short_of` (under `TARGET_KEEP` times the target), are
+  times that, rounded, at least one while `short_of` (under `TARGET_KEEP` times the target, and
+  not `full`: a good's `count` under the stores' room, `rooms`, as `has_work` asks - none wanted
+  while it is), are
   shared among its buildings in proportion to their places, the rest to the first. `has_work` for
   these kinds is `short_of` (plus a mine's yard, a dock's frozen river, the stores' room).
 - **Any other workplace** wants all its places while `has_work`, and none once `idle_from` is a
@@ -943,7 +946,9 @@ within 3 px of its parts beyond the main one, ties broken by a hash of the posit
 (the villagers' foundings) and `place_built` (set-ups) call it for everything placed with `span` 0
 (a span already set is kept), and `found_farm` before its free-ground test. The player's
 blueprint is static (the owner, 2026-11-21: a brewery's changed size as it was moved about): the
-build tool shows every kind in its first layout - a farm as its barn alone - and
+build tool shows every kind in its first layout - a farm as its barn alone (in hand only: a
+farm placed, site or built, is marked whole, `draw_placed`, its land ringed when its card is
+open; 2026-11-26), a fishery turned only by hand (2026-11-26; `fit_dock` is the villagers') - and
 `Command::Place` builds it so (`place_as_shown`), never fitted; only a farm is fitted on
 placing, its silo and shed set where there is room. A layout may move the floor (`Pose::floor_part`; `Pose::walked_part`
 makes it open ground at its rim), its own spots (`work_spots`) and route

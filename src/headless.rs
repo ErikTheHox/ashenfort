@@ -2825,12 +2825,12 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 480 - 4 - 14 - 20, my: 25, ..Default::default() }, "wave_timer");
         session.game.clock.tick = tick;
     }
-    // The town plan under the hall's pinned card, even and at war.
+    // The town plan under the hall's pinned card, as a game starts (growth) and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");
     let _ = session.game.apply(crate::sim::Command::Plan(crate::sim::plan::PRESETS[2].1));
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan_war");
-    let _ = session.game.apply(crate::sim::Command::Plan(crate::sim::plan::EVEN));
+    let _ = session.game.apply(crate::sim::Command::Plan(crate::sim::plan::GROWTH));
     session.pinned = None;
     // Where the wood is made, and the food.
     session.detail = Some(vec![Cargo::Wood]);
@@ -2877,6 +2877,20 @@ fn ui_shots(game: Game, args: &Args) {
         let _ = session.game.apply(crate::sim::Command::Staff(mill, Some(1)));
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop_staff");
         let _ = session.game.apply(crate::sim::Command::Staff(mill, None));
+    }
+    // A farm marked out, picked: all of it marked - barn, silo and shed -
+    // and its land (the owner, 2026-11-26).
+    let farm = [(-200.0, 160.0), (200.0, 160.0), (-200.0, -160.0), (200.0, -160.0)].iter().find_map(|&(dx, dy)| {
+        let _ = session.game.apply(crate::sim::Command::Place(Pose { mirror: false, span: 0, kind: Kind::Farm, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }));
+        (0..session.game.buildings.len() as u16).rev().find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::Farm && !b.built))
+    });
+    if let Some(farm) = farm {
+        let cam = (session.cam.x, session.cam.y);
+        (session.cam.x, session.cam.y) = session.game.buildings[farm as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
+        session.pinned = Some(farm);
+        snap(&mut session, Input { mx: 10, my: 10, ..Default::default() }, "farm_site_picked");
+        session.pinned = None;
+        (session.cam.x, session.cam.y) = cam;
     }
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);

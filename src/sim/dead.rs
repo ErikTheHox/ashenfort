@@ -249,7 +249,9 @@ impl Game {
         for k in 0..self.hounds_in(kw) {
             raise(self, k, 10.0, DeadKind::Hound);
         }
-        for k in 0..self.crows_in(kw) {
+        // (Nothing flies before Y2's summer: CROWS_YEAR.)
+        let crows = if self.years_in(self.clock.day()) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
+        for k in 0..crows {
             raise(self, k, 8.0, DeadKind::Crow);
         }
         for k in 0..self.bloated_in(kw) {
