@@ -4501,3 +4501,4 @@ Set default town plan to "growth"
 2026-11-26 16:45 UTC  PR #554: The upgrade button thicker, with an up arrow
 2026-11-26 16:55 UTC  PR #556: Every garrison open from the start; the dead drawn to garrisons first
 2026-11-26 16:56 UTC  PR #558: A steppe round the start (no forest within 200 px), 600 more starting wood on a generated map, builders first
+2026-11-26 17:13 UTC  PR #560: the dead off their way go back onto it (raids stuck in valleys); red ring on the formation
