@@ -2942,15 +2942,26 @@ fn ui_shots(game: Game, args: &Args) {
         let p = session.game.buildings[i as usize].as_ref().unwrap().pose;
         (session.cam.x, session.cam.y) = (p.x, p.y);
         session.pinned = Some(i);
-        session.game.coin = session.game.coin.max(crate::config::MINE_UPGRADE_GOLD);
         // A miner part way through a unit: the ring.
         let ticks = session.game.batch(i).map_or(100, |(r, _)| r.4);
         if let Some(n) = session.game.npcs.iter_mut().find(|n| n.adult(0)) {
             (n.job, n.state, n.work) = (i, State::Work, ticks * 3 / 5);
         }
         snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine");
+        // Its upgrade ordered, half its materials brought and a third
+        // worked in (`pinned_mine_upgrading`); then done.
         match session.game.apply(crate::sim::Command::Upgrade(i)) {
-            Ok(()) => snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgraded"),
+            Ok(()) => {
+                if let Some(b) = session.game.buildings[i as usize].as_mut() {
+                    for (k, &(_, n)) in b.kind().upgrade_cost().iter().enumerate() {
+                        b.up_goods[k] = (n / 2) as u16;
+                    }
+                    b.up_work = crate::config::UPGRADE_WORK / 3;
+                }
+                snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgrading");
+                let _ = session.game.upgraded(i);
+                snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgraded");
+            }
             Err(e) => println!("  could not upgrade the mine: {e}"),
         }
         // Put first: its priority lit.

@@ -95,6 +95,8 @@ pub enum Errand {
     Build,
     /// Putting a new roof on a house.
     Roof,
+    /// Working in a building's upgrade.
+    Upgrade,
     /// Fetching goods waiting at a mine, kiln or yard for a store.
     Pickup,
     /// One of the haulers' urgent loads.
@@ -324,6 +326,7 @@ impl Game {
             Errand::UrgentInto => format!("{to} HAS RUN OUT OF {cargo}: AN URGENT LOAD, TAKEN BEFORE ANY OTHER WORK"),
             Errand::Build => "A SITE NEEDING HANDS - THE FORESTER'S HUT FIRST, ELSE THE NEAREST".to_string(),
             Errand::Roof => "A HOUSE HAS EARNED A NEW ROOF AND ITS MATERIAL IS THERE".to_string(),
+            Errand::Upgrade => "AN UPGRADE IS ORDERED AND ITS MATERIALS ARE THERE".to_string(),
             Errand::Pickup => format!("GOODS WAIT AT {} FOR A STORE", place(n.site)),
             Errand::UrgentHaul => format!("{to} IS OUT OF {cargo}: AN URGENT LOAD ON THE HAULERS' LIST"),
             Errand::Haul => format!("{to} WANTS {cargo}: A LOAD ON THE HAULERS' LIST"),

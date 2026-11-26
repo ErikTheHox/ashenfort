@@ -682,9 +682,10 @@ pub const LOGISTICS_SPACING: f32 = 250.0;
 /// industry jobs more within LOGISTICS_GATHER than one without.
 pub const ROADSIDE_GAP: i32 = 10;
 pub const LOGISTICS_ROADSIDE: f32 = 10.0;
-/// A logistics center upgraded (on its card, for LOGISTICS_UPGRADE_GOLD)
-/// takes twice LOGISTICS_STAFF haulers of its own (owner, 2026-11-21).
-pub const LOGISTICS_UPGRADE_GOLD: u32 = 100;
+/// A logistics center upgraded (on its card) takes twice LOGISTICS_STAFF
+/// haulers of its own (owner, 2026-11-21) - for LOGISTICS_UPGRADE, brought
+/// and built in (`UPGRADE_WORK`; 100 gold till 2026-11-26).
+pub const LOGISTICS_UPGRADE: [(crate::sim::npc::Cargo, u32); 2] = [(crate::sim::npc::Cargo::Wood, 40), (crate::sim::npc::Cargo::Stone, 20)];
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
 pub const ALE_RESERVE: u32 = 20;
@@ -919,10 +920,16 @@ pub const WATER_REACH: f32 = 200.0;
 pub const WATER_DRY: i32 = 10;
 /// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
 pub const MILL_WATER: f32 = 30.0;
-/// A mine upgraded (on its card, for MINE_UPGRADE_GOLD) takes twice the
-/// miners, and gets two more sheds behind it where there is room (the owner,
-/// 2026-11-21).
-pub const MINE_UPGRADE_GOLD: u32 = 100;
+/// A mine upgraded (on its card) takes twice the miners, and gets two more
+/// sheds behind it where there is room (the owner, 2026-11-21) - for
+/// MINE_UPGRADE, brought and built in (100 gold till 2026-11-26, the owner:
+/// "materials, built like a site"). An upgrade ordered, the haulers bring
+/// its materials to the building, and once all are there up to
+/// UPGRADE_BUILDERS builders work it in, UPGRADE_WORK ticks of work in all;
+/// the building goes on working meanwhile.
+pub const MINE_UPGRADE: [(crate::sim::npc::Cargo, u32); 2] = [(crate::sim::npc::Cargo::Wood, 30), (crate::sim::npc::Cargo::Stone, 40)];
+pub const UPGRADE_WORK: u32 = 2400;
+pub const UPGRADE_BUILDERS: u8 = 3;
 
 /// Villagers build a wooden bridge over the river once they are this many,
 /// and another for every PEOPLE_PER_BRIDGE more, at least BRIDGE_SPACING

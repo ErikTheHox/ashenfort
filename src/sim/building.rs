@@ -1271,8 +1271,9 @@ impl Kind {
     }
 
     /// What its upgrade costs, in gold.
-    pub fn upgrade_gold(self) -> u32 {
-        if self == Kind::Logistics { LOGISTICS_UPGRADE_GOLD } else { MINE_UPGRADE_GOLD }
+    /// What an upgrade of one takes, brought to it (`Game::upgrade`).
+    pub fn upgrade_cost(self) -> &'static [(super::npc::Cargo, u32)] {
+        if self == Kind::Logistics { &LOGISTICS_UPGRADE } else { &MINE_UPGRADE }
     }
 
     /// The ground a mine digs out, if this is a mine.
@@ -3785,6 +3786,15 @@ pub struct Building {
     /// A mine upgraded on its card: twice the places (`Building::jobs`).
     #[serde(default)]
     pub upgraded: bool,
+    /// Its upgrade ordered and not yet done (`Game::upgrade`): its materials
+    /// brought to it, and the builders' ticks of work on it so far.
+    #[serde(default)]
+    pub upgrading: bool,
+    #[serde(default)]
+    pub up_work: u32,
+    /// Its upgrade's materials brought so far, by `Kind::upgrade_cost`.
+    #[serde(default)]
+    pub up_goods: [u16; 2],
     /// A cottage being joined with the one beside it (its index) into a
     /// town house (`Game::plan_joins`): the work done as a new roof's.
     #[serde(default)]
