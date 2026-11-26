@@ -148,12 +148,14 @@ impl Game {
         // and brick kilns, BRICK_KILNS from summer on and one before; the
         // player's own counted. A kiln's site waits for its stone if there is
         // none yet; both kilns may be sites at once.
+        // The first clay pit, though, from the first days: standing by the
+        // sixth day of spring (the owner, 2026-11-26).
+        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
+            return;
+        }
         let shingled = self.buildings.iter().flatten().any(|b| b.built && b.kind().is_home() && b.tier >= 2);
         let summer = day >= SEASON_DAYS;
         if summer || shingled || of(Kind::IronMine) + of(Kind::TileKiln) + of(Kind::Potter) > 0 {
-            if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && self.seek(Kind::ClayPit, |g| g.found_clay_pit(centre)) {
-                return;
-            }
             let kilns = if summer { BRICK_KILNS } else { 1 };
             if spare >= Kind::TileKiln.wood_cost() && unlocked(Kind::TileKiln) && of(Kind::TileKiln) < kilns && self.seek(Kind::TileKiln, |g| g.found_in_town(Kind::TileKiln, centre, (48.0, 120.0))) {
                 return;
@@ -345,7 +347,8 @@ impl Game {
         }
         // A village of some size opens a coal mine and an iron mine, where
         // there is a seam within reach; and with iron in store, a smithy.
-        for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE), (Kind::Mine, STONE_MINE_PEOPLE)] {
+        // (The stone mine first: coal and iron wait for it, `Kind::requires`.)
+        for (kind, people) in [(Kind::Mine, STONE_MINE_PEOPLE), (Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {
             // (No iron mine before a coal mine is marked: the owner, 2026-11-20.)
             let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) > 0;
             if afford(kind) && of(kind) == 0 && pop >= people && coal_first && self.seek(kind, |g| g.found_mine(kind, centre)) {
