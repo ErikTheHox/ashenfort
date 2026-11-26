@@ -459,6 +459,42 @@ const TOP_BAR: i32 = PLAQUE_H + 4;
 const RIGHT_TOP: i32 = TOP_BAR + PLAQUE_H + 2;
 /// What a building is for, in a line or two for its card on the build menu:
 /// what it makes, from what, and what else it does.
+/// A moment as the top bar's clock gives it: "Y1 AUT 5 18:05".
+fn when(tick: u64) -> String {
+    let c = crate::time::Clock { tick };
+    let hours = c.day_frac() * 24.0;
+    format!("Y{} {} {} {:02}:{:02}", c.year() + 1, &SEASON_NAMES[c.season()][..3], c.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32)
+}
+
+/// The people's tip on what the town has lost (the owner, 2026-11-26:
+/// "a way to troubleshoot this as a player"): so far, by cause; the latest
+/// few, when; and that a click shows where.
+fn losses_lines(g: &Game) -> Vec<String> {
+    use crate::sim::remember::Loss;
+    let so_far = |c: Loss| match c {
+        Loss::Starved => g.starved,
+        Loss::Froze => g.frozen,
+        Loss::OldAge => g.died_old,
+        Loss::Killed => g.killed,
+        Loss::Fell => g.fallen,
+        Loss::MovedAway => g.moved_away,
+    };
+    let total: u32 = Loss::ALL.iter().map(|&c| so_far(c)).sum();
+    if total == 0 {
+        return vec!["NOBODY LOST SO FAR".to_string()];
+    }
+    let causes: Vec<String> = Loss::ALL.iter().filter(|&&c| so_far(c) > 0).map(|&c| format!("{} {}", c.name(), so_far(c))).collect();
+    let mut lines = vec![format!("LOST SO FAR {total}: {}", causes.join(", "))];
+    lines.extend(g.losses.iter().rev().take(LOSSES_SHOWN).map(|l| format!("  {} - {}", when(l.tick), l.cause.name())));
+    if !g.losses.is_empty() {
+        lines.push("CLICK: WHERE THE LATEST WAS LOST - AGAIN, THE ONE BEFORE".to_string());
+    }
+    lines
+}
+
+/// The latest losses the people's tip lists.
+const LOSSES_SHOWN: usize = 5;
+
 /// A batch as the build menu's tip shows it: what goes in, each good with
 /// how many, and what comes out.
 type Batch = (Vec<(Cargo, u32)>, (Cargo, u32));
@@ -1091,6 +1127,10 @@ pub struct Session {
     top_dead: std::cell::Cell<bool>,
     /// The necromancers' count pointed at: a click goes to each in turn.
     top_necro: std::cell::Cell<bool>,
+    /// The people figure pointed at: a click takes the view to where the
+    /// latest loss was, again to the one before (`loss_turn`).
+    top_people: std::cell::Cell<bool>,
+    loss_turn: usize,
     dead_turn: usize,
     /// Where the top bar's arrows were last drawn (their left edge): for
     /// the headless shots to point at them.
@@ -1163,7 +1203,9 @@ pub struct Session {
     /// The start message, until OK (or its X) or the town hall stands.
     pub welcome: bool,
     /// Deaths already reported: starved, frozen.
-    seen: (u32, u32),
+    /// The tick of the latest loss told of (none yet: what a loaded game
+    /// had lost is not told again).
+    seen_loss: Option<u64>,
 }
 
 /// Where a row of buttons goes: wrapped onto as many rows as it takes, the
@@ -1320,6 +1362,8 @@ impl Session {
             top_workers: Default::default(),
             top_dead: Default::default(),
             top_necro: Default::default(),
+            top_people: Default::default(),
+            loss_turn: 0,
             dead_turn: 0,
             top_arrows_x: Default::default(),
             trading: false,
@@ -1358,7 +1402,7 @@ impl Session {
             kept: 0,
             welcome: false,
             moving: None,
-            seen: (0, 0),
+            seen_loss: None,
         }
     }
 
@@ -1529,6 +1573,27 @@ impl Session {
 
     /// The build menu as it stands: the buildings of the open category (or
     /// the town hall, before there is one), then the categories.
+    /// A skull over each place someone was lost in the last LOSS_MARK_TICKS
+    /// (`fw` x `fh` the world's frame, the skulls in the UI's pixels); the
+    /// line of the one the mouse is on, if any.
+    fn draw_losses(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {
+        let (now, half) = (self.game.clock.tick, art::TOP_ICON / 2);
+        let mut pointed = None;
+        for l in self.game.losses.iter().filter(|l| l.tick + LOSS_MARK_TICKS > now) {
+            let (fx, fy) = self.cam.to_frame(fw, fh, l.x, l.y);
+            let (x, y) = (fx * ui.w as i32 / fw.max(1) as i32 - half, fy * ui.h as i32 / fh.max(1) as i32 - half);
+            if x < -art::TOP_ICON || y < TOP_BAR || x > ui.w as i32 || y > ui.h as i32 {
+                continue;
+            }
+            art::sign_plate(ui, x - 2, y - 2, art::TOP_ICON + 4, art::pal::DANGER);
+            art::pic(ui, art::Pic::Skull, x, y);
+            if (x - 2..x + art::TOP_ICON + 2).contains(&mouse.0) && (y - 2..y + art::TOP_ICON + 2).contains(&mouse.1) {
+                pointed = Some(format!("{} - {}", when(l.tick), l.cause.name()));
+            }
+        }
+        pointed
+    }
+
     /// The build menu opened at the tab with building `kind`, and a point
     /// on its button - for the headless pictures of its tip.
     pub fn menu_button(&mut self, kind: Kind, fw: i32, fh: i32) -> Option<(i32, i32)> {
@@ -1945,6 +2010,14 @@ impl Session {
             } else if self.top_workers.get() {
                 // (The work order: the owner, 2026-11-21.)
                 self.orders = !self.orders;
+            } else if self.top_people.get() {
+                // Where the latest loss was, then the one before, by turns.
+                let losses = &self.game.losses;
+                if !losses.is_empty() {
+                    let l = losses[losses.len() - 1 - self.loss_turn % losses.len()];
+                    (self.cam.x, self.cam.y) = (l.x, l.y);
+                    self.loss_turn += 1;
+                }
             } else if self.top_necro.get() {
                 // A necromancer: the next, by turns.
                 let necros: Vec<(f32, f32)> = self.game.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer).map(|s| (s.x, s.y)).collect();
@@ -2464,13 +2537,15 @@ impl Session {
             // If the machine cannot keep up, slow the game rather than fall behind.
             self.ticks_owed = (self.ticks_owed - n as f32).min(1.0);
         }
-        let (starved, frozen) = (self.game.starved, self.game.frozen);
-        if starved > self.seen.0 {
-            self.say("A VILLAGER HAS STARVED");
-        } else if frozen > self.seen.1 {
-            self.say("A VILLAGER HAS FROZEN TO DEATH");
+        // A loss: what it was, and where to look (the owner, 2026-11-26).
+        let latest = self.game.losses.last().copied();
+        if let (Some(seen), Some(l)) = (self.seen_loss, latest)
+            && l.tick > seen
+        {
+            self.say(&format!("{} - CLICK THE PEOPLE IN THE TOP BAR TO SEE WHERE", l.cause.name()));
+            self.loss_turn = 0;
         }
-        self.seen = (starved, frozen);
+        self.seen_loss = Some(latest.map_or(self.seen_loss.unwrap_or(0), |l| l.tick));
         // The trader: a notice when it has come, and when it leaves.
         // The dead: a notice when a raid sets out, saying which way it comes.
         if self.game.raids_sent > self.raids_seen {
@@ -2794,6 +2869,10 @@ impl Session {
         // The trader's badge (how long it stays), and the site pointed at's
         // (how far it is built).
         self.draw_badges(ui, wfw, wfh, hovered);
+        // A skull where someone was lost, for a day; pointed at, what it was.
+        if let Some(line) = self.draw_losses(ui, wfw, wfh, (input.mx, input.my)) {
+            note = Some((line, WARN));
+        }
         // The status overlay: a sign over each building in trouble; the one
         // pointed at says what it is.
         let trouble = status::LAYERS[self.status_layer as usize % status::LAYERS.len()] == "TROUBLE";
@@ -3570,7 +3649,7 @@ impl Session {
         let (people, people_c) = change(came, died);
         let rows = vec![
             Row::Marks(vec![
-                mark(Mark::Pic(art::Pic::People), g.villagers().to_string(), INK, format!("PEOPLE {}", g.villagers())),
+                mark(Mark::Pic(art::Pic::People), g.people().to_string(), INK, format!("PEOPLE {}, SOLDIERS {} AMONG THEM", g.people(), g.soldiers.len())),
                 mark(Mark::Child, c.children.to_string(), INK, format!("CHILDREN {}", c.children)),
                 mark(Mark::Good(Cargo::HorseCarts), g.guests().to_string(), DIM, format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed)),
             ]),
@@ -4543,22 +4622,18 @@ impl Session {
         let adults = g.villagers() - census.children;
         // (Each figure green if it rose yesterday, red if it fell.)
         let d = &g.daily;
-        let mut people = vec![(
-            TopPic::Pic(art::Pic::People),
-            g.villagers().to_string(),
-            by_change(d.people_change as i64),
-            Tip::Lines(
-                [
-                    format!("PEOPLE {} - GROWN-UPS {adults}, CHILDREN {}", g.villagers(), census.children),
-                    format!("YESTERDAY {:+}", d.people_change),
-                    format!("AT WORK {}", adults - census.no_job),
-                    format!("FREE BEDS {free_beds}"),
-                    format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
-                    format!("ON THEIR WAY HERE {}", g.arriving()),
-                ]
-                .to_vec(),
-            ),
-        )];
+        // (The people with the soldiers: one who joins the army is not
+        // lost - the owner, 2026-11-26.)
+        let mut people_lines = vec![
+            format!("PEOPLE {} - GROWN-UPS {adults}, CHILDREN {}, SOLDIERS {}", g.people(), census.children, g.soldiers.len()),
+            format!("YESTERDAY {:+}", d.people_change),
+            format!("AT WORK {}", adults - census.no_job),
+            format!("FREE BEDS {free_beds}"),
+            format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
+            format!("ON THEIR WAY HERE {}", g.arriving()),
+        ];
+        people_lines.extend(losses_lines(g));
+        let mut people = vec![(TopPic::Pic(art::Pic::People), g.people().to_string(), by_change(d.people_change as i64), Tip::Lines(people_lines))];
         // Contentment: the lived-in houses' average, green rising and red
         // falling since the reckoning before; pointing at it, why.
         let moods = g.moods();
@@ -4722,6 +4797,7 @@ impl Session {
         let mut workers_hover = false;
         let mut dead_hover = false;
         let mut necro_hover = false;
+        let mut people_hover = false;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
@@ -4764,6 +4840,7 @@ impl Session {
                     workers_hover = matches!(*pic, TopPic::Pic(art::Pic::NoWork));
                     dead_hover = matches!(*pic, TopPic::Pic(art::Pic::Skull));
                     necro_hover = matches!(*pic, TopPic::Pic(art::Pic::Necromancer));
+                    people_hover = matches!(*pic, TopPic::Pic(art::Pic::People));
                 }
                 ix += item_w(label);
             }
@@ -4774,6 +4851,7 @@ impl Session {
         self.top_workers.set(workers_hover);
         self.top_dead.set(dead_hover);
         self.top_necro.set(necro_hover);
+        self.top_people.set(people_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,

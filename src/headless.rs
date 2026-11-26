@@ -3171,6 +3171,14 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pinned_house");
         session.pinned = None;
     }
+    // A loss: its skull on the map, and the people's tip listing it.
+    let (cx, cy) = (session.cam.x, session.cam.y);
+    let lost = crate::sim::remember::Lost { cause: crate::sim::remember::Loss::Starved, tick: session.game.clock.tick, x: cx + 30.0, y: cy + 20.0 };
+    session.game.losses.push(lost);
+    session.game.starved += 1;
+    snap(&mut session, Input { mx: 14, my: 6, ..Default::default() }, "losses");
+    session.game.losses.pop();
+    session.game.starved -= 1;
     // The build menu's tip: costs by icon, what it makes as its card's band.
     for (kind, name) in [(Kind::Bakery, "menu_bakery"), (Kind::Weaponsmith, "menu_weaponsmith"), (Kind::Mine, "menu_mine"), (Kind::House, "menu_house")] {
         if let Some((mx, my)) = session.menu_button(kind, 480, 270) {
