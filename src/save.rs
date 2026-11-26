@@ -413,7 +413,7 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
     let mut session = Session::with_game(game, Camera { x, y, zoom });
     if left_out > 0 || map_changed {
         let line = if map_changed { format!("THE MAP MADE ANEW - {left_out} BUILDINGS LEFT OUT") } else { format!("{left_out} BUILDINGS OF KINDS GONE LEFT OUT") };
-        session.notes.push(crate::ui::Note { title: "A SAVE FROM ANOTHER VERSION".to_string(), line, warn: true, at: None });
+        session.notes.push(crate::ui::Note { title: "A SAVE FROM ANOTHER VERSION".to_string(), line, warn: true, at: None, left: None });
     }
     Ok(session)
 }
