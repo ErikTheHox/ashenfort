@@ -4194,10 +4194,19 @@ impl Building {
 }
 
 impl Kind {
-    /// What must stand (finished or only marked) before this can be marked,
-    /// by the player or the villagers (owner, 2026-11-20): each group one of
-    /// its kinds. What the player is told while one is missing is made from
-    /// the names (`missing`).
+    /// Of what `requires` asks, what must be built, not only marked out: a
+    /// horse farm's hay cutter (the owner, 2026-11-26).
+    pub fn built_first(self) -> &'static [Kind] {
+        match self {
+            Kind::Stable => &[Kind::HayCutter],
+            _ => &[],
+        }
+    }
+
+    /// What must stand (finished, where `built_first` says, else only
+    /// marked) before this can be marked, by the player or the villagers
+    /// (owner, 2026-11-20): each group one of its kinds. What the player is
+    /// told while one is missing is made from the names (`missing`).
     pub fn requires(self) -> &'static [&'static [Kind]] {
         use Kind::*;
         match self {

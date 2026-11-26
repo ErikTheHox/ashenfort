@@ -385,7 +385,7 @@ leatherworker). Pulling down the last of what a building needs locks it again.
 | Building | Needs one of |
 |---|---|
 | Stone, coal and iron mines, charcoal burner, clay pit | forester (the industry starts with one, 2026-11-21) |
-| Horse farm | forester, and a hay cutter |
+| Horse farm | forester, and a hay cutter built (since 2026-11-26; before, its site was enough) |
 | Mill | farm |
 | Bakery | mill |
 | Brewery | farm |
