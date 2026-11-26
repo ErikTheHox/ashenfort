@@ -1054,6 +1054,16 @@ about 10,000 people, by default); `FD_LOD=0` steps everyone every tick.
 | 10,400 | 1.8 ms (1.4) | 3.2 ms (2.8) | 6.8 ms (5.7) |
 | 30,900 | 4.1 ms (3.6) | 8.4 ms (8.1) | 21.0 ms (19.0) |
 
+**Stutters** (2026-11-26, this VM: 4 threads; `bench` now prints the ticks over 16.6 and 33 ms):
+one day of the 10,000 town (`FD_WORK=1 --ticks 7200`) had 59 ticks over a 60 fps frame and 15
+over 33 ms (worst 150 ms) - the farms' morning calendars (50-80 ms a round for four rounds), the
+worn-chunk cost refresh every 120 ticks (10-17 ms, its search blocks redone some five times over,
+one by one) and the dead's map-wide costs every 1,800 ticks (about 10 ms). Fixed: farm calendars
+spread over 16 rounds (`FARM_CALENDAR_SPREAD`), at most `REFRESH_CHUNKS` (512) chunks a refresh
+from a rotating start, each search block redone once and on every core, the dead's costs on every
+core. After: 24 over 16.6 ms, 2 over 33 ms, worst 80 ms; mean 1.5 ms (1.6 before). The 80-day
+`winter` town (to about 450 people) ran 0.4-0.75 ms a tick throughout.
+
 | | |
 |---|---|
 | Needed at ×8 and 60 fps | 2.7 ticks per frame, after drawing it (9-12 ms at 480×270) |
