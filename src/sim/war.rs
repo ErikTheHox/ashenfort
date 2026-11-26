@@ -1378,6 +1378,7 @@ impl Game {
     /// platform, each at their place (`TOWER_PLACES`), shooting at the dead in reach with the
     /// tower's bows and arrows. (Turned toward the dead, for the picture.)
     fn man_towers(&mut self) {
+        self.tower_up.clear();
         for t in 0..self.towers.len() {
             let tower = self.towers[t];
             let Some(b) = self.buildings[tower as usize].as_ref() else { continue };
@@ -1389,13 +1390,24 @@ impl Game {
                 self.loose_bolt(tower, crew.min(BALLISTA_CREW));
                 continue;
             }
-            if self.manned_by_soldiers(tower) {
+            // Its own crew takes the first places; the places it leaves
+            // open go to the grown villagers hiding in it, then the guards
+            // on duty (the owner, 2026-11-26). A company posted by it, with
+            // no crew of its own, takes them all.
+            let crew = self.companies.iter().find(|c| c.home == tower).map_or(0, |c| c.members.len().min(TOWER_ARCHERS));
+            if crew == 0 && self.manned_by_soldiers(tower) {
                 continue;
             }
-            let mut up: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.on_tower(&self.npcs[i]) == Some(tower)).collect();
-            up.sort_by_key(|&i| self.npcs[i].id);
-            for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
-                let corner = TOWER_PLACES[place];
+            let day = self.clock.day();
+            let mut hiding: Vec<usize> = (0..self.npcs.len()).filter(|&i| { let n = &self.npcs[i]; n.state == npc::State::Hide && n.at == tower && n.adult(day) && !n.guest }).collect();
+            let mut guards: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.guard_on_tower(&self.npcs[i]) == Some(tower)).collect();
+            hiding.sort_by_key(|&i| self.npcs[i].id);
+            guards.sort_by_key(|&i| self.npcs[i].id);
+            let up: Vec<usize> = hiding.into_iter().chain(guards).take(TOWER_ARCHERS - crew).collect();
+            let ids: Vec<u32> = up.iter().map(|&i| self.npcs[i].id).collect();
+            self.tower_up.extend(ids);
+            for (place, &i) in up.iter().enumerate() {
+                let corner = TOWER_PLACES[crew + place];
                 let at = pose.world(corner.0, corner.1);
                 // Over to the corner, a step at a time.
                 let n = &mut self.npcs[i];
@@ -1542,6 +1554,12 @@ impl Game {
     /// The tower a guard on duty is standing at, if any.
     /// (Or a villager called up it, flyers being near: `call_up`.)
     pub fn on_tower(&self, n: &npc::Npc) -> Option<u16> {
+        self.guard_on_tower(n).or_else(|| (n.state == npc::State::Hide && self.tower_up.contains(&n.id)).then_some(n.at))
+    }
+
+    /// A town guard on duty at a tower, or a villager called up it
+    /// (`call_up`): `on_tower`, but not those hiding there.
+    fn guard_on_tower(&self, n: &npc::Npc) -> Option<u16> {
         ((self.hall == Some(n.job) || n.up == Some(n.at)) && n.state == npc::State::Loiter && self.towers.contains(&n.at)).then_some(n.at)
     }
 
@@ -1568,11 +1586,13 @@ impl Game {
         for t in self.towers.clone() {
             let Some(b) = self.buildings[t as usize].as_ref().filter(|b| b.built && b.kind() == Kind::Tower) else { continue };
             let (at, door) = ((b.pose.x, b.pose.y), b.door_px());
-            if !near(at.0, at.1, FLYER_CALL) || self.manned_by_soldiers(t) {
+            // (The places its own crew leaves open: `man_towers`.)
+            let crew = self.companies.iter().find(|c| c.home == t).map_or(0, |c| c.members.len().min(TOWER_ARCHERS));
+            if !near(at.0, at.1, FLYER_CALL) || (crew == 0 && self.manned_by_soldiers(t)) {
                 continue;
             }
             let up = npcs.iter().filter(|n| self.on_tower(n) == Some(t) || n.up == Some(t)).count();
-            let mut want = TOWER_ARCHERS.saturating_sub(up);
+            let mut want = TOWER_ARCHERS.saturating_sub(crew + up);
             if want == 0 {
                 continue;
             }
@@ -1805,6 +1825,30 @@ impl Game {
 
     /// Disbands a company: its soldiers go home and are let go there -
     /// villagers again, their kit back in the store.
+    /// A tower's own crew set to `size` bowmen (`Command::Crew`): none, let
+    /// go; raised if it has none; else its company to that size - more
+    /// recruited as they can be spared, or the last to join let go.
+    pub(super) fn set_crew(&mut self, t: u16, size: u8) -> Result<(), &'static str> {
+        if self.buildings.get(t as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.kind() != Kind::Tower) {
+            return Err("THAT IS NOT A TOWER");
+        }
+        let size = size.min(TOWER_ARCHERS as u8);
+        match self.companies.iter().position(|c| c.home == t) {
+            None if size == 0 => Ok(()),
+            None => self.hire(t, size).map(|_| ()),
+            Some(k) if size == 0 => self.disband_company(self.companies[k].id),
+            Some(k) => {
+                let c = &mut self.companies[k];
+                c.size = size;
+                let cut: Vec<u32> = c.members.drain((size as usize).min(c.members.len())..).collect();
+                for s in self.soldiers.iter_mut().filter(|s| cut.contains(&s.id)) {
+                    s.company = NO_COMPANY;
+                }
+                Ok(())
+            }
+        }
+    }
+
     pub(super) fn disband_company(&mut self, id: u32) -> Result<(), &'static str> {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         self.companies.remove(k);
