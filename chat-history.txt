@@ -4500,3 +4500,4 @@ Set default town plan to "growth"
 2026-11-26 16:33 UTC  PR #553: tent cities by the way walked; into the forest when no clearing is near, reusable
 2026-11-26 16:45 UTC  PR #554: The upgrade button thicker, with an up arrow
 2026-11-26 16:55 UTC  PR #556: Every garrison open from the start; the dead drawn to garrisons first
+2026-11-26 16:56 UTC  PR #558: A steppe round the start (no forest within 200 px), 600 more starting wood on a generated map, builders first
