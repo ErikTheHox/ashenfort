@@ -1330,7 +1330,9 @@ A starred site first; then a forester's hut, the nearest first, before any other
 near (since 2026-11-20, the owner's: wood first; before, it only counted as four times as near,
 as a well still does); any wall, gate or moat counts as eight times as near, and one a giant
 broke as 32 times (since 2026-11-26, the owner's: walls first; before, only a broken wall, at eight);
-the rest by how near they are. A builder on a wall's site works on two hours past the evening
+so does a site nobody has begun a day after it was marked (`SITE_WAIT_DAYS`, since 2026-11-26:
+with newcomers coming whatever the stores hold, a far house waited all day while 34 cleared the
+near sites); the rest by how near they are. A builder on a wall's site works on two hours past the evening
 (`WALL_OVERTIME`, since 2026-11-26), while every other site's builders stop.
 
 ## Workers help build
@@ -1364,7 +1366,7 @@ Snow comes to the open land first and creeps in toward roads and buildings, whic
 last. In the thaw the roads clear first, and the drifts against the walls are the last to go.
 
 Newcomers grow with the town (since 2026-11-19), and **stream in every day** (since 2026-11-26,
-the owner: "don't make them all pop in at once"): each morning while the food will last, 15.6 and
+the owner: "don't make them all pop in at once"): each morning, whatever the stores hold, 15.6 and
 13% of the town's people make up their minds to come - winter the same as the rest of the year
 (a third of that in winter before) - times the town's draw from its contentment, half to half
 again. That is the day's newcomers, and no more: nothing waits for another day (before, up to
@@ -1372,13 +1374,15 @@ four days' worth waited, and came together after a winter or a lean spell - 60 a
 once). They come in one group a day and one more for every 50 people, the day's newcomers split
 between them, each by its own road, **the groups set out one by one through the day**, from
 morning to late afternoon (all in the morning before). A group whose hour comes while 8 and one
-for every 20 people are without a roof, the stores are under the bar (since 2026-11-24, the
-owner) or the town is locked full does not come that day at all. In four winter days a small
-town with room took in 15, 19, 22 and 26. Before 2026-11-24,
-up to four days of them still came after the bar was missed - 139 people into a town of 239
-with two and a half days of food a head, which a raid then starved. What it costs: a town thin
-on food grows slower. In three games of 40 days after the change nobody starved; one ended
-with 272 people where it had 430 to 520 before, another with 510 where it had 530. No one makes up their mind to come to a town the dead have
+for every 20 people are without a roof or the town is locked full does not come that day at
+all. In four winter days a small town with room took in 15, 19, 22 and 26. **No food bar**
+(since 2026-11-26, the owner: "why is no immigrants joining during the winter?"): from
+2026-11-24 they came only while the stores held food for everyone to the next harvest
+(`lean_days` a head) - in his first winter 19 days a head against the 14 to 15 his stores held,
+and 205 waited out the winter; without it his town went from 211 to 356 in the last days of
+winter, its food steady and nobody starving. (For an hour that day the bar counted the food the
+top bar shows, pantries and what is made too, to the harvest - `food_for_newcomers`; dropped with
+the rest of the bar.) No one makes up their mind to come to a town the dead have
 overrun - more of them about than the living in it - nor to one that has fallen. The player can
 lock the population on the town screen: then only grown newcomers come, into free beds, under a
 cap (see *The population lock*).
@@ -1789,10 +1793,7 @@ where the dead come (their next raid's side) - the other side of the map: three
   (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
   screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
-  - While there is food to see everyone through to the next harvest (the days the top bar shows
-    at least the days to the next harvest and four more, or more food made than eaten; since
-    2026-11-26, the owner, who saw 42 days of food and nobody coming: until then the stores alone,
-    nothing made counted), about 15.6 more people a
+  - Whatever the stores hold (since 2026-11-26), about 15.6 more people a
     day, plus 13% of the town's people, make up their minds to come (three in ten of that in
     winter; more to a content town, fewer to an unhappy one), up to 62 waiting or four days'
     worth, whichever is more (since 2026-11-21, the owner: 30% more than the 12 and 10% before,

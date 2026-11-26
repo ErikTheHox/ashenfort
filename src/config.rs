@@ -1779,6 +1779,9 @@ pub const SITES_PEOPLE: usize = 20;
 pub const HOMELESS_PER_HOUSE_SITE: usize = 2;
 pub const HOUSE_SITES_LEAST: usize = 4;
 pub const HOUSE_BEDS_AHEAD: usize = 10;
+/// A site nobody has begun this many days after it was marked counts as
+/// eight times as near to those looking for one (`Game::claim_errand`).
+pub const SITE_WAIT_DAYS: u32 = 1;
 /// For this many days after the town hall is marked the villagers build only
 /// what the player marks, so there is time to lay the village out.
 pub const GRACE_DAYS: u32 = 2;

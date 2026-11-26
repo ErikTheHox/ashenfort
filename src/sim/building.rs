@@ -3788,7 +3788,8 @@ pub struct Building {
     /// How far it is to open water, up to WATER_SEARCH: what a farm's fields
     /// and a mill's wheel depend on.
     pub water: f32,
-    /// The day it was finished: a mine digs less as it ages.
+    /// The day it was finished: a mine digs less as it ages. A site: the
+    /// day it was marked out (since 2026-11-26).
     pub since: u32,
     /// What it has made: so far this year, and all of last year.
     pub made: [u32; 2],

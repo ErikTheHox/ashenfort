@@ -2726,13 +2726,16 @@ impl Game {
             // A forester's hut is built before any other site (the owner,
             // 2026-11-20) - the nearest first, but after a starred one (-1);
             // then a wall a giant broke counts as 32 times as near, any other
-            // wall, gate or moat eight times (the owner, 2026-11-26), a well
-            // four times; the rest by how near they are.
+            // wall, gate or moat eight times (the owner, 2026-11-26) - and so
+            // does a site nobody has begun SITE_WAIT_DAYS after it was marked
+            // (else, with many near, a far house waited all day: the season
+            // test, 2026-11-26) - a well four times; the rest by how near
+            // they are.
             let d = if b.kind() == Kind::Woodcutter {
                 dist2(b) / 1e9 - 0.5
             } else if b.broken {
                 dist2(b) / 1024.0
-            } else if b.kind().laid() {
+            } else if b.kind().laid() || (b.progress == 0 && b.builders == 0 && self.clock.day() >= b.since + SITE_WAIT_DAYS) {
                 dist2(b) / 64.0
             } else if b.kind() == Kind::Well {
                 dist2(b) / 16.0
