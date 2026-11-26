@@ -3523,6 +3523,12 @@ Answers: troubleshooting - "People tooltip + jump (Recommended)"; markets - "Aut
 
 ALso we dont want to show -3 population for they joined the army, that is a 0 sum change in reality
 
+pull and build the latest
+
+why is no imigrants joining during the winter?
+
+Answer: "Drop the food bar".
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -4526,12 +4532,13 @@ Set default town plan to "growth"
 2026-11-26 16:56 UTC  PR #558: A steppe round the start (no forest within 200 px), 600 more starting wood on a generated map, builders first
 2026-11-26 16:52 UTC  PR #555: newcomers stream in every day, winter the same, groups spread through the day
 2026-11-26 17:09 UTC  PR #559: Forage food shows as a mushroom
-2026-11-26 17:20 UTC  PR #561: Menu pictures by name (the bridge a bridge again); houses show grown-ups only; a horse farm after a built hay cutter; a site nobody builds counts four times as near
 2026-11-26 17:13 UTC  PR #560: the dead off their way go back onto it (raids stuck in valleys); red ring on the formation
+2026-11-26 17:20 UTC  PR #561: Menu pictures by name (the bridge a bridge again); houses show grown-ups only; a horse farm after a built hay cutter; a site nobody builds counts four times as near
 2026-11-26 17:28 UTC  PR #563: Newcomers come while the food shown lasts to the harvest
-2026-11-26 17:31 UTC  PR #565: The chamber of war dropped (phase 1 of dropping the war stable and merging the garrisons)
 2026-11-26 17:30 UTC  PR #564: dead_stuck test allows a raid's muster wait
+2026-11-26 17:31 UTC  PR #565: The chamber of war dropped (phase 1 of dropping the war stable and merging the garrisons)
 2026-11-26 17:40 UTC  PR #566: Food buildings' build menu tips show what they bring in
 2026-11-26 17:25 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
 2026-11-26 17:38 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
+2026-11-26 17:44 UTC  PR #567: Newcomers come whatever the stores hold; a long-waiting site is pulled forward
 2026-11-26 17:56 UTC  PR #568: The war stable and its riders (raiders, cavalry, horse archers, horse pens) dropped - phase 2

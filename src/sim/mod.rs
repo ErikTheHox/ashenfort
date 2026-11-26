@@ -2596,6 +2596,10 @@ impl Game {
         }
 
         self.sites.push(idx as u16);
+        let day = self.clock.day();
+        if let Some(Some(b)) = self.buildings.get_mut(idx) {
+            b.since = day;
+        }
         if pose.kind == Kind::TownHall {
             // The first settlers arrive with what they carry, and start building.
             self.hall = Some(idx as u16);
@@ -4287,20 +4291,11 @@ impl Game {
         }
     }
 
-    /// Each morning more people make up their minds to come, while there is
-    /// food to see everyone through to the next harvest. Few do in winter.
-    /// Is there food enough for more people: the days it lasts as the top
-    /// bar shows them (`food_outlook`: all held, pantries too, with what is
-    /// made at winter's rate) at least `lean_days`, or more made than eaten?
-    /// The bar for newcomers making up their minds to come
-    /// (`gather_settlers`) and, since 2026-11-24, for those waiting to set
-    /// out (`immigrate`). (Until 2026-11-26 the stores alone against a head
-    /// count with nothing made counted: the owner saw 42 days of food and
-    /// no one coming.)
-    pub fn food_for_newcomers(&self) -> bool {
-        self.hall_built() && self.food_outlook().days.is_none_or(|d| d >= self.lean_days())
-    }
-
+    /// Each morning more people make up their minds to come, winter or not,
+    /// whatever the stores hold (the owner, 2026-11-26: "why is no
+    /// immigrants joining during the winter?" - till then none came while
+    /// the stores held less than food for everyone to the next harvest,
+    /// and 205 waited out the winter).
     fn gather_settlers(&mut self) {
         self.groups_today = 0;
         // (No one comes to a town that has fallen, nor to one overrun: more
@@ -4315,7 +4310,7 @@ impl Game {
             return;
         }
         self.settlers_due = 0.0;
-        if self.food_for_newcomers() {
+        if self.hall_built() {
             // (Word gets round: more come to a content town, fewer to an unhappy one.)
             let daily = (IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE) * self.draw();
             self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()];
@@ -4367,13 +4362,13 @@ impl Game {
             self.groups_today += 1;
             return;
         }
-        // Its hour come with too many without a roof, the stores under the
-        // bar (the owner, 2026-11-24: 139 people came into a town of 239
-        // with two and a half days of food each, and a raid then starved
-        // it) or the town locked full: it does not come - nor wait.
+        // Its hour come with too many without a roof or the town locked
+        // full: it does not come - nor wait. (Whatever the stores hold:
+        // the owner, 2026-11-26, "why is no immigrants joining during the
+        // winter?" - from 2026-11-24 none came under the food bar.)
         let unhoused = self.homeless() + self.arriving();
         let room = self.room_to_come();
-        if unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE || !self.food_for_newcomers() || room == Some(0) {
+        if unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE || room == Some(0) {
             self.groups_today += 1;
             self.settlers_due -= size as f32;
             return;
