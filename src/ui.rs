@@ -968,7 +968,14 @@ pub struct Note {
     pub line: String,
     pub warn: bool,
     pub at: Option<(f32, f32)>,
+    /// Seconds left before it closes by itself, a bar along its foot
+    /// running down meanwhile (None: it stays till closed).
+    pub left: Option<f32>,
 }
+
+/// How long the notice that the dead have come stays up: a bar along its
+/// foot, 2 px high, runs down over it (the owner, 2026-11-26).
+pub const DEAD_NOTE_SECS: f32 = 10.0;
 
 /// Where the notices stand: each as wide as a top-bar plaque and three
 /// times as tall, one under another (x, y, w, h).
@@ -1306,8 +1313,9 @@ impl Session {
     /// A new game as set up.
     pub fn start(setup: &Setup) -> Session {
         let (x, y) = setup.layout.start(setup.size);
-        // (The start message on a new game only, not on a loaded one.)
-        Session { welcome: true, ..Session::with_game(Game::start(setup), Camera { x, y, zoom: 1 }) }
+        // (The start message on a new game only, not on a loaded one; and
+        // the town hall in hand from the start - the owner, 2026-11-26.)
+        Session { welcome: true, tool: HALL_BUTTON, ..Session::with_game(Game::start(setup), Camera { x, y, zoom: 1 }) }
     }
 
     /// A session on a game made or loaded, the camera where given.
@@ -1415,7 +1423,7 @@ impl Session {
         let story: &[&str] = if g.world.layout == crate::world::Layout::Valley { &VALLEY_STORY } else { &["THE LAST PEOPLE NEED A HOME"] };
         let mut lines: Vec<(String, bool)> = story.iter().map(|l| (l.to_string(), false)).collect();
         lines.extend([
-            ("PRESS 1 AND MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
+            ("MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
             (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
@@ -1424,9 +1432,10 @@ impl Session {
     }
 
     /// Where the start message stands, in the middle, while it is showing:
-    /// a new game with no town hall yet, nothing in hand, help shut.
+    /// a new game with no town hall yet, nothing in hand but the hall, help
+    /// shut.
     fn welcome_rect(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
-        if !self.welcome || self.game.hall.is_some() || self.tool != Tool::None || self.help {
+        if !self.welcome || self.game.hall.is_some() || !matches!(self.tool, Tool::None | HALL_BUTTON) || self.help {
             return None;
         }
         let lines = self.welcome_lines();
@@ -1679,6 +1688,10 @@ impl Session {
         let open = self.open_panels();
         if self.game.hall.is_some() {
             self.welcome = false;
+            // (The town hall in hand from the start is put down once one stands.)
+            if self.tool == HALL_BUTTON {
+                self.tool = Tool::None;
+            }
         }
         if self.game.hall.is_none() || (self.pinned != self.game.hall && self.held != self.game.hall) {
             self.plan_shut = false;
@@ -1751,19 +1764,11 @@ impl Session {
                 Key::Tool(t) => self.pick(t),
                 // Esc closes one thing at a time; with nothing left to
                 // close it asks for the game menu.
-                Key::Cancel if self.help => self.help = false,
-                Key::Cancel if self.tool == Tool::None && (self.watched.is_some() || self.linked.is_some()) => (self.watched, self.linked) = (None, None),
-                Key::Cancel if self.tool == Tool::None && !self.picked.is_empty() => self.picked.clear(),
-                Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
-                Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
-                Key::Cancel if self.tool == Tool::None && self.trading => self.trading = false,
-                Key::Cancel if self.tool == Tool::None && self.orders && self.game.hall.is_some() => self.orders = false,
-                Key::Cancel if self.tool == Tool::None && self.people && self.game.hall.is_some() => self.people = false,
-                Key::Cancel if self.tool == Tool::None && self.menu.is_some() => self.menu = None,
-                Key::Cancel if self.draft.is_some() => self.draft = None,
-                Key::Cancel if self.detail.is_some() => self.detail = None,
-                Key::Cancel if self.tool != Tool::None => self.tool = Tool::None,
-                Key::Cancel => self.game_menu = true,
+                Key::Cancel => {
+                    if !self.cancel() {
+                        self.game_menu = true;
+                    }
+                }
                 // (Taken up by the wall tool, below.)
                 Key::Confirm => {}
                 Key::Help => self.help = !self.help,
@@ -2160,8 +2165,15 @@ impl Session {
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
         // A right click on the map with nothing in hand and a garrison's
         // panel open: its rally point there (the owner, 2026-11-26).
-        if right_click && !in_hand && !over_ui && self.picked.is_empty()
-            && let Some(g) = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista)))
+        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
+        // Any other right click (not a drag) with nothing in hand closes as
+        // Esc does - but never asks for the game menu (the owner,
+        // 2026-11-26). (With a building in hand it puts it away; a wall
+        // drawn out is kept: as before.)
+        if right_click && !in_hand && rally.is_none() && self.picked.is_empty() {
+            self.cancel();
+        }
+        if let Some(g) = rally
         {
             match self.game.apply(Command::Rally(g, Some((wx, wy)))) {
                 Ok(()) => self.say("RALLY POINT SET"),
@@ -2558,7 +2570,7 @@ impl Session {
                     let ew = if dx < -dy.abs() * 0.4 { "WEST" } else if dx > dy.abs() * 0.4 { "EAST" } else { "" };
                     format!("FROM THE {ns}{}{ew} - CLICK TO SEE", if !ns.is_empty() && !ew.is_empty() { "-" } else { "" })
                 });
-                self.note(Note { title: "THE DEAD HAVE COME".to_string(), line: way, warn: true, at });
+                self.note(Note { title: "THE DEAD HAVE COME".to_string(), line: way, warn: true, at, left: Some(DEAD_NOTE_SECS) });
             }
             self.raids_seen = self.game.raids_sent;
         }
@@ -2568,7 +2580,7 @@ impl Session {
                 2 => {
                     self.say(&format!("A TRADER HAS COME WITH {} CARTS", trader.1));
                     let at = self.game.caravan.as_ref().map(|c| c.centre);
-                    self.note(Note { title: "A TRADER HAS COME".to_string(), line: format!("{} CARTS - CLICK ITS CAMP TO TRADE", trader.1), warn: false, at });
+                    self.note(Note { title: "A TRADER HAS COME".to_string(), line: format!("{} CARTS - CLICK ITS CAMP TO TRADE", trader.1), warn: false, at, left: None });
                 }
                 3 => self.say("THE TRADER IS LEAVING"),
                 _ => {}
@@ -2965,6 +2977,13 @@ impl Session {
         }
 
         self.message_time = (self.message_time - dt).max(0.0);
+        // A notice on a timer runs down, and closes at the end of it.
+        for n in self.notes.iter_mut() {
+            if let Some(left) = n.left.as_mut() {
+                *left -= dt;
+            }
+        }
+        self.notes.retain(|n| n.left.is_none_or(|l| l > 0.0));
         let top_tips = self.draw_hud(ui, &rows, layouts, hover, speed_hover);
         // The cards: each its band, the frame and bar of one too tall, its X
         // and pin (the held one's pressed in); the one under the mouse lit.
@@ -3128,6 +3147,48 @@ impl Session {
     pub(crate) fn mark(&self, frame: &mut Frame, (fx, fy): (i32, i32), (dx, dy): (i32, i32), c: [u8; 3], a: u32) {
         let k = self.fine();
         frame.rect_blend(fx + dx * k - k / 2, fy + dy * k - k / 2, k, k, c, a);
+    }
+
+    /// What Esc closes, one thing at a time (a right click on the map too:
+    /// the owner, 2026-11-26). A building's card and its marks, opened by
+    /// one click, close together (they took two presses till 2026-11-26).
+    /// False with nothing left to close.
+    fn cancel(&mut self) -> bool {
+        let free = self.tool == Tool::None;
+        if self.help {
+            self.help = false;
+        } else if free && (self.watched.is_some() || self.linked.is_some()) {
+            // (The card the same click pinned goes with them.)
+            if let Some(Link::Building(i)) = self.linked
+                && self.pinned == Some(i)
+            {
+                self.pinned = None;
+            }
+            (self.watched, self.linked) = (None, None);
+        } else if free && !self.picked.is_empty() {
+            self.picked.clear();
+        } else if free && self.pinned.is_some() {
+            self.pinned = None;
+        } else if free && self.war {
+            self.war = false;
+        } else if free && self.trading {
+            self.trading = false;
+        } else if free && self.orders && self.game.hall.is_some() {
+            self.orders = false;
+        } else if free && self.people && self.game.hall.is_some() {
+            self.people = false;
+        } else if free && self.menu.is_some() {
+            self.menu = None;
+        } else if self.draft.is_some() {
+            self.draft = None;
+        } else if self.detail.is_some() {
+            self.detail = None;
+        } else if !free {
+            self.tool = Tool::None;
+        } else {
+            return false;
+        }
+        true
     }
 
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
@@ -4878,6 +4939,12 @@ impl Session {
             let lit = (cx..cx + cw).contains(&self.mouse.0) && (cy..cy + ch).contains(&self.mouse.1);
             art::button_box(frame, cx, cy, cw, ch, if lit { art::Tone::Lit } else { art::Tone::Plain });
             art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, art::pal::TEXT);
+            // Its time left: a bar 2 px high along its foot, inside the frame.
+            if let Some(left) = note.left {
+                let full = w - 20;
+                let bw = (full as f32 * (left / DEAD_NOTE_SECS).clamp(0.0, 1.0)).round() as i32;
+                frame.rect(x + 10, y + h - 9, bw, 2, if note.warn { WARN } else { art::pal::ACCENT });
+            }
         }
         if self.people && g.hall.is_some() {
             self.draw_people(frame);
@@ -5096,14 +5163,17 @@ impl Session {
         if let Some((len, stone, wood, why)) = self.wall_sum {
             let sum = if wood > 0 { format!("{} PX - {stone} STONE, {wood} WOOD", len.round() as u32) } else { format!("{} PX - {stone} STONE", len.round() as u32) };
             let (bw, bh) = WELCOME_OK;
-            let w = text_width(&sum).max(why.map_or(0, text_width)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
-            let h = 2 * NOTE_PAD + LINE * (1 + why.is_some() as i32) + bh + 2;
+            // (What the markers are for: the owner, 2026-11-26.)
+            let drag = "DRAG A SQUARE TO MOVE A POINT, A DIAMOND TO BEND";
+            let w = text_width(&sum).max(why.map_or(0, text_width)).max(text_width(drag)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
+            let h = 2 * NOTE_PAD + LINE * (2 + why.is_some() as i32) + bh + 2;
             let (x, y) = ((fw - w) / 2, layout.y - 22 - h);
             art::panel_box(frame, x, y, w, h);
             text(frame, x + (w - text_width(&sum)) / 2, y + NOTE_PAD, &sum, INK);
             if let Some(why) = why {
                 text(frame, x + (w - text_width(why)) / 2, y + NOTE_PAD + LINE, why, LOSS);
             }
+            text(frame, x + (w - text_width(drag)) / 2, y + NOTE_PAD + LINE * (1 + why.is_some() as i32), drag, DIM);
             let by = y + h - NOTE_PAD - bh + 2;
             for (label, r @ (rx, ry, rw, rh), c) in [("BUILD", (x + w / 2 - bw - 4, by, bw, bh), Close::WallBuild), ("DROP", (x + w / 2 + 4, by, bw, bh), Close::WallDrop)] {
                 let lit = (rx..rx + rw).contains(&self.mouse.0) && (ry..ry + rh).contains(&self.mouse.1);
@@ -5471,6 +5541,21 @@ mod tests {
         assert_eq!(s.game.planner_at(1500.0, 1500.0), Some(site), "built: its ring holds");
     }
 
+    /// The notice that the dead have come closes by itself after
+    /// DEAD_NOTE_SECS; one without a timer stays (the owner, 2026-11-26).
+    #[test]
+    fn the_dead_notice_closes_after_ten_seconds() {
+        let mut s = Session::with_game(Game::with_world(crate::world::World::blank(512), 3), Camera { x: 256.0, y: 256.0, zoom: 2 });
+        s.notes.push(Note { title: "THE DEAD HAVE COME".to_string(), line: String::new(), warn: true, at: None, left: Some(DEAD_NOTE_SECS) });
+        s.notes.push(Note { title: "A TRADER HAS COME".to_string(), line: String::new(), warn: false, at: None, left: None });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        s.frame(&Input::default(), 6.0, &mut world, &mut ui);
+        assert_eq!(s.notes.len(), 2, "both up after six seconds");
+        s.frame(&Input::default(), 5.0, &mut world, &mut ui);
+        assert_eq!(s.notes.iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), ["A TRADER HAS COME"], "the dead's gone after eleven, the trader's stays");
+    }
+
     /// A hauler has no ring; a store and a garrison still do (the owner,
     /// 2026-11-26).
     #[test]
@@ -5511,6 +5596,22 @@ mod tests {
             seen.push((s.cam.x.round(), s.cam.y.round()));
         }
         assert_eq!(seen, vec![(805.0, 201.0), (200.0, 805.0), (850.0, 850.0), (805.0, 201.0)], "the five, the three, the one, the five again");
+    }
+
+    /// A new game starts with the town hall in hand (the owner, 2026-11-26),
+    /// the start message still up, saying to mark where it shall stand; a
+    /// game loaded starts with nothing in hand.
+    #[test]
+    fn a_new_game_starts_with_the_town_hall_in_hand() {
+        let mut s = Session::start(&Setup::plain(1024, 3));
+        assert!(s.tool == HALL_BUTTON, "the town hall in hand");
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert!(s.welcome_rect(w as i32, h as i32).is_some(), "the start message up");
+        assert!(s.welcome_lines().iter().any(|(l, _)| l == "MARK WHERE THE TOWN HALL SHALL STAND"));
+        let game = Game::with_world(crate::world::World::blank(512), 3);
+        assert!(Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 }).tool == Tool::None, "nothing in hand otherwise");
     }
 
     /// The top bar's tips lie over a pinned card (the owner, 2026-11-26): a
