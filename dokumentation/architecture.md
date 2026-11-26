@@ -85,7 +85,7 @@ till the owner's ElevenLabs key is on the VM (`tools/sounds.txt`). `Audio::life`
 play whatever goes on (the title scene's `tavern`), else the town's own. A company's tramp (`march`, three takes) every `MARCH_GAP`
 while `MARCH_FEW` soldiers are seen walking a path, view 2 at most. The animal heard every
 `ANIMAL_GAP` is one of those kept on screen, in turn (`animal_at`): a farm's fenced cattle or
-sheep, a sheep farm's flock, a pig farm's (`pig`), a horse farm's or war stable's horses (`horse`).
+sheep, a sheep farm's flock, a pig farm's (`pig`), a horse farm's horses (`horse`).
 The tunes when calm: `tavern` of an evening with `CROWD_FEW` by an inn in sight (view 2 at most),
 else `winter_day` by day with snow at half or more, else `town_day` or `town_night`. On the title
 menu `Audio::title` plays `title` (the beds out); other screens out of a game are quiet (`hush`).
@@ -602,7 +602,6 @@ hold the tents with the hollows, `hive_gaps`), a ring of tents round each facing
 `WAR_RING_R` (`HEX`, six fixed directions thirty degrees off the ways to the neighbours - no sin
 or cos), a tent in each hollow amid three rings first, looking out between two, and the rest
 shared evenly over the rings, and
-lays a horse pen (`Kind::HorsePen`) beside the kitchen tent for every `PEN_HORSES` riders, and
 checks each footprint (`can_place`, no old road, no overlap, none on kept ground - an animal
 farm's pen is) and refuses one whose ring comes within an animal farm's ground (`Pose::pen_gap`:
 a horse, sheep or pig farm, its pen and lane, built or a site); the fewest tree pixels round it,
@@ -867,7 +866,7 @@ the hall's door while the hall's map-wide field reaches theirs, the way the walk
 (`nearest` with `via`). Before, a workshop out past its field's reach from the newer houses stood
 empty with dozens jobless: a horse farm reached 1 of 20 such doors, a weaponsmith none of 30. Coal and
 stone mines get a field as wide as `MINE_SEARCH` (as the iron mine's is `IRON_SEARCH`), and a
-charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are founded beside it.
+charcoal burner a lodge's, so theirs reaches the hall.
 - **Planned industries** (`plan::aim`): woodcutters for wood, foragers, hunters and docks for food (the
   town's edible total), stone, coal and iron mines, and smelters for ingots. `Game::target` is the
   group's `PLAN_PER_HEAD` (food: `lean_days` + 6) times `Game::focus` times the people, at least
@@ -914,7 +913,7 @@ charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are
   go - a charcoal burner is founded if no mine can be), and the smiths whose arms are under half
   their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
   villagers with a home for its places and wood (and stone) for it, with the usual founders
-  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest). A smelter is listed only while every smelter has work (`has_work`: ore to smelt) and the stores hold a day's ore for another, and a smith only while every one of its kind has work and the arms are short counting only those the stores hold the metal for (`npc::extras`, the iron by `iron_spare`): with the metal short those that stand are waiting for it (2026-11-23) - and never more weaponsmiths than one for every `PEOPLE_PER_WEAPONSMITH` of `Game::pop`, nor arrowsmiths than one for every `PEOPLE_PER_ARROWSMITH`. `arm_wants` caps the kit for free places (garrisons' and war stables') at `ARMS_SHARE` of `Game::pop`, `ARMS_FLOOR` at least, a weapon at a time.
+  (`found_lodge`, `found_mine`, `found_smelter`, `found_in_town` the rest). A smelter is listed only while every smelter has work (`has_work`: ore to smelt) and the stores hold a day's ore for another, and a smith only while every one of its kind has work and the arms are short counting only those the stores hold the metal for (`npc::extras`, the iron by `iron_spare`): with the metal short those that stand are waiting for it (2026-11-23) - and never more weaponsmiths than one for every `PEOPLE_PER_WEAPONSMITH` of `Game::pop`, nor arrowsmiths than one for every `PEOPLE_PER_ARROWSMITH`. `arm_wants` caps the kit for free places (garrisons') at `ARMS_SHARE` of `Game::pop`, `ARMS_FLOOR` at least, a weapon at a time.
 - **Nearer hands:** `Game::nearer_hands`, right after `new_day` at midnight: per trade (not the
   hall's watch, not a market's stall), every pair of workers at different workplaces is checked
   and swapped when both walks shrink by `SWAP_GAIN` and each workplace's field reaches the other's
@@ -1276,17 +1275,10 @@ it is built of and is not counted; `finish` counts what is left of that once it 
 2026-11-19 the leftovers were never counted and taking them out ran the wood counter below nought
 (`tests/sim.rs`: `a_finished_store_counts_its_leftover_wood`). Arms and armour made go first to
 the nearest garrison gathering them with room (`nearest_store`), and a garrison draws its kit
-from any store holding a load (`plan_hauls`). `horses_wanted` counts a war stable's riders still to
-raise; `feed_horses` serves war stables first. The sending is `Game::lead_horses`: every
-morning for all who want horses, and for war stables alone at every levy (`LEVY_TICKS`, just
-before `recruit`), each horse led then taken off `spare_horses` till the morning's count - so
-a stable called to arms has horses as soon as they can walk there (2026-11-24). A raider is recruited with the bow alone if the
-stable has no sword (`Soldier::sword`); `issue_swords` (daily, in `keep_soldiers`) hands each
-swordless raider one from their stable; without one they never charge, and `dismiss` gives back
-only what they hold. A raider out with an empty quiver looks for arrows on their turn every
-`QUIVER_LOOK` ticks (`fight`): to a store that has some; with none anywhere, one with a sword
-keeps their place and one without rides home, where `call_out` lets them be till the stable
-has arrows (before 2026-11-24 `call_out` turned them back the same tick, every tick). `take_stock` also lists the
+from any store holding a load (`plan_hauls`). `horses_wanted` counts the horses the mines and
+horse carts still want; `Game::lead_horses` sends them every morning. (The war stable's riders -
+their horses, swords and empty quivers - were dropped with it on 2026-11-26.) `issue_swords`
+(daily, in `keep_soldiers`) hands each swordless bowman one from their garrison. `take_stock` also lists the
 pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for
 (at an arms smith, any of its output: `npc::fetch_least`).
 A load with nowhere to go stays off the list - a full town's every house with logs from its
@@ -1821,7 +1813,7 @@ necromancer's `conjure` comes first in `step_skeleton`: away from a soldier, els
 the raid's way, never striking or burning. `raid_quarry` picks a necromancer first. A crow
 (`DeadKind::flies`) is stepped by `fly` instead: straight at its prey (`nearest_prey` with
 `aloft`: soldiers on walls too, not the trader's carts) or round the town hall on a circle, no
-way-finding, no walls; `fight` sends a blade (`Arm::Sword`, `Cavalry`, a raider charging with his sword) after `nearest_dead` within
+way-finding, no walls; `fight` sends a blade (`Arm::Sword`) after `nearest_dead` within
 `ENGAGE_RANGE` by `go_to` instead of `to_place`; the company's front halts at `ENGAGE_RANGE / 2` and keeps
 its `facing` while the target is within `ENGAGE_RANGE` (2026-11-24). `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a
 bowman's aim), `quarry`/`raid_quarry` leave them out for a company with no bowmen, and a
@@ -1867,7 +1859,7 @@ hauler can carry of it over its walk to the store and on, plus `HAUL_WALK` - not
 
 **Soldiers' loads first** (2026-11-21): before any of those tiers, `claim_errand` takes a load
 into a soldiers' building or store (`Kind::is_military`: armory, arrow supply, tower, ballista,
-garrisons, field camp, war stable, wood pile, horse pen) - one out of the good first, then by
+garrisons, field camp, wood pile) - one out of the good first, then by
 `haul_worth`. In peace a starred site still comes before it; in war (`Game::at_war`: dead about,
 or the next raid within `WAR_WARNING_DAYS`) the soldiers' load goes before the star too. An
 errand already taken is finished, not dropped. The villager note says it (`Errand::Military`).
@@ -1881,17 +1873,11 @@ them, else the nearest armory or arrow supply - no longer to the hall, to be car
 (`Kind::store_room`); `plan_hauls` fills them by their food altogether, from the store holding
 most of any one kind, as it does a store among houses.
 
-**Raiders** (2026-11-19): a raider company on `Guard` picks its target with `raid_quarry`, at
-home and out: the nearest of the dead lying in `Game::town_reach`, the `TOWN_SQUARE` (64 px)
-squares within `RAIDER_REACH` of any building or site. `keep_town_reach` works it out again only
-when the buildings change (a mark folded from every building's index and position, checked each
-tick while a raider company exists), so it is the same after a save is loaded. Closer than
-`KEEP_OFF`, mounted bowmen fall back straight, aslant or sideways, the first way open; raiders
-with none open are `charging` (the sword, `fight`) until a way opens or the dead are no longer
-close. A raider whose quiver is empty and who is not charging leaves the line
-(`ride_for_arrows`: `Duty::Refill` to the kitchen tent, the stable or the nearest store with
-arrows, routed by that building's field; with none, home), and `call_out` keeps an empty
-raider at home until the stable fills the quiver.
+(Raiders, 2026-11-19 to 26: dropped with the war stable - their `raid_quarry`, keep-off and
+charge. `keep_town_reach` still works out, when the buildings change, where the dead muster
+and what lies near the town.) A bowman whose quiver is empty leaves the line
+(`ride_for_arrows`: `Duty::Refill` to the kitchen tent, the garrison or the nearest store with
+arrows, routed by that building's field; with none, home).
 
 The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Disband` and
 `Rally` (a garrison's rally point, `Building::rally`; `Game::rally_of` falls back to the spawn

@@ -259,19 +259,17 @@ impl Game {
         // (A mercenaries' camp keeps what it has and asks for nothing.)
         let mercs = self.merc_camp_pieces();
         for (i, b) in self.buildings.iter_mut().enumerate() {
-            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)) else { continue };
+            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)) else { continue };
             if mercs.contains(&(i as u16)) {
                 b.flow = [Flow::Keep; GOODS];
                 continue;
             }
             for g in 0..GOODS {
-                // A war stable gathers only the kit of the troop it trains.
-                let other_kit = b.kind() == Kind::WarStable && !super::war::stable_wants(b.troop, Cargo::ALL[g]);
                 b.flow[g] = match b.policy[g] {
                     // (What it has no room for and holds all the same - the
                     // wood left over from building it - is sent away.)
-                    _ if b.kind().store_room(g) == 0 && !other_kit && b.goods[g] > 0 => Flow::Empty,
-                    _ if b.kind().store_room(g) == 0 || other_kit => Flow::Keep,
+                    _ if b.kind().store_room(g) == 0 && b.goods[g] > 0 => Flow::Empty,
+                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
                     Flow::Auto => Flow::Pull,
                     set => set,
                 };
@@ -349,7 +347,7 @@ impl Game {
                 let empty = due[t] < load && !READY_FOOD.contains(&c);
                 // Soldiers live on their store alone: theirs is filled from
                 // any store with plenty, not only once it is empty.
-                let military = matches!(tb.kind(), Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::WarStable | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::WoodPile | Kind::HorsePen);
+                let military = matches!(tb.kind(), Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::WoodPile);
                 if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
                     continue;
                 }
@@ -382,7 +380,7 @@ impl Game {
                 let (si, sb) = stores[s];
                 // (A camp left behind is emptied to the last, to be taken down.)
                 // (So is what a store holds with no room for it.)
-                let least = if matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen) || sb.room(g) == 0 { 1 } else { SLOT_UNITS as u32 };
+                let least = if matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile) || sb.room(g) == 0 { 1 } else { SLOT_UNITS as u32 };
                 if sb.flow[g] != Flow::Empty || left[s] < least {
                     continue;
                 }
@@ -393,7 +391,7 @@ impl Game {
                 // (A camp left behind sends what it held to another camp's
                 // kitchen tent, wood pile or pens first, if one wants it: the
                 // owner, 2026-11-23.)
-                let camp = |k: Kind| matches!(k, Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen);
+                let camp = |k: Kind| matches!(k, Kind::FieldCamp | Kind::WoodPile);
                 let to_camp = || {
                     let takes = |&t: &usize| t != s && camp(stores[t].1.kind()) && stores[t].1.flow[g] == Flow::Pull && due[t] + load <= stores[t].1.room(g);
                     (0..stores.len()).filter(takes).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb)))
@@ -410,7 +408,7 @@ impl Game {
                 let (si, sb) = stores[s];
                 // (A camp left behind keeps what it holds, full or not, for a
                 // company to move into.)
-                let camp = matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen);
+                let camp = matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile);
                 if sb.flow[g] != Flow::Keep || camp || left[s] < load || sb.goods[g] * 10 < sb.room(g) * 9 {
                     continue;
                 }
@@ -444,7 +442,7 @@ impl Game {
         // of one before it gave any, and companies starved beside full
         // stores.)
         let mercs = self.merc_camp_pieces();
-        for &(t, tb) in stores.iter().filter(|(t, b)| matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::WarStable | Kind::FieldCamp) && !mercs.contains(t)) {
+        for &(t, tb) in stores.iter().filter(|(t, b)| matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::FieldCamp) && !mercs.contains(t)) {
             let room = tb.room(Cargo::Food as usize);
             let due: u32 = super::npc::MEALS.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
             if room == 0 || due * 2 >= room {
@@ -452,7 +450,7 @@ impl Game {
             }
             let most = stores
                 .iter()
-                .filter(|&&(s, b)| s != t && !matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::WarStable | Kind::FieldCamp))
+                .filter(|&&(s, b)| s != t && !matches!(b.kind(), Kind::Archery | Kind::Swordsmen | Kind::MilitiaHall | Kind::FieldCamp))
                 .flat_map(|&(s, b)| super::npc::MEALS.iter().map(move |&c| (free(s, b, c), s, c)))
                 .filter(|&(amount, ..)| amount > 0)
                 .max_by(|a, b| a.0.cmp(&b.0).then_with(|| apart(stores.iter().find(|x| x.0 == b.1).unwrap().1, tb).total_cmp(&apart(stores.iter().find(|x| x.0 == a.1).unwrap().1, tb))));

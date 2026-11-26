@@ -553,7 +553,6 @@ building_pictures!(
     "weaponsmith",
     "arrowsmith",
     "leatherworker",
-    "war_stable",
     "bowmen",
     "swordsmen",
     "militia_hall",

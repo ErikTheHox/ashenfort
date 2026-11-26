@@ -1783,42 +1783,6 @@ fn a_fishery_turns_to_the_water_and_decks_the_shore() {
     assert!(deck.iter().all(|&(x, y, _)| w.cover[w.idx(x as usize, y as usize)] == C_NONE), "lifted with it");
 }
 
-/// Raiders ride out with a bow, arrows and a horse though there is no sword
-/// yet, and are issued one each once their stable has it; let go, a raider
-/// gives back only what they were given.
-#[test]
-fn raiders_ride_out_with_a_bow_and_get_a_sword_later() {
-    use final_defense::sim::war::Arm;
-    let mut game = Game::with_world(World::blank(2048), 52);
-    game.autonomy = false;
-    game.plan = final_defense::sim::plan::EVEN;
-    game.camping = false;
-    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
-    for y in [960.0, 990.0, 1060.0, 1090.0] {
-        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
-    }
-    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(16);
-    game.set_stock(Cargo::Food, 2_000);
-    for (c, n) in [(Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
-        game.put(g, c, n);
-    }
-    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
-    game.coin = 2_000;
-    game.apply(Command::Hire(g, 4)).unwrap();
-    run(&mut game, 2 * DAY_TICKS);
-    let raiders = |game: &Game| game.soldiers.iter().filter(|s| s.arm == Arm::Raider).map(|s| s.sword).collect::<Vec<_>>();
-    assert_eq!(raiders(&game), vec![false; 4], "four raiders, with bows and no swords");
-    assert!(game.arm_wants(Kind::Weaponsmith).contains(&(Cargo::Swords, 4)), "their swords are wanted");
-    game.put(g, Cargo::Swords, 3);
-    run(&mut game, DAY_TICKS);
-    assert_eq!(raiders(&game).iter().filter(|&&s| s).count(), 3, "three swords issued, one still to come");
-    let swords = game.stock(Cargo::Swords);
-    let c = game.companies[0].id;
-    game.apply(Command::Disband(c)).unwrap();
-    run(&mut game, DAY_TICKS);
-    assert_eq!(game.stock(Cargo::Swords), swords + 3, "let go, they give back the three swords they had");
-}
 
 /// With the town holding all the wood it aims for, a forester's hut keeps
 /// its foresters to plant the ground it felled; once it is all planted they
@@ -1876,48 +1840,7 @@ fn a_felled_tree_leaves_its_neighbours_whole() {
     assert!(open > 0, "a gap where it stood");
 }
 
-/// A town with a war stable raising a party of raiders, its stores holding
-/// wood, iron and coal, left to the villagers.
-fn war_stable_town() -> (Game, u16) {
-    let mut game = bare_game(71);
-    game.autonomy = true;
-    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    game.settlers_due = -1000.0;
-    let stable = game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    game.apply(Command::Hire(stable, 10)).unwrap();
-    // A forester, a smelter, a brick kiln and a hay cutter, as a played town
-    // has: what the smiths' and the horse farm's locks ask for
-    // (`Kind::requires`) - and bricks made, for the weaponsmith's walls. (On
-    // this small map a hay cutter's open ground is not always found.)
-    game.place_built(pose(Kind::Woodcutter, 470.0, 120.0, -1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::TileKiln, 60.0, 420.0, 1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::HayCutter, 470.0, 460.0, -1.0, 0.0)).unwrap();
-    for (c, n) in [(Cargo::Food, 3000), (Cargo::Wood, 3000), (Cargo::Iron, 80), (Cargo::Coal, 40), (Cargo::RoofTiles, 2 * SMITH_BRICKS)] {
-        game.set_stock(c, n);
-    }
-    (game, stable)
-}
 
-/// The war stable is the first garrison a town wants: with nothing else
-/// asked of them, the villagers found its weaponsmith and arrowsmith and a
-/// horse farm that breeds for it, its swords, bows and arrows are carried
-/// straight to it, and five raiders ride within the week. (Before
-/// 2026-11-19 none: no smith was founded for a war stable, horse farms bred
-/// only for mines and carts, and a smith whose iron had been carried to it
-/// counted none.)
-#[test]
-fn a_war_stable_raises_its_raiders_within_a_week() {
-    let (mut game, _) = war_stable_town();
-    run(&mut game, 7 * DAY_TICKS);
-    let built = |k: Kind| game.buildings.iter().flatten().any(|b| b.built && b.kind() == k);
-    let mut kinds: Vec<String> = game.buildings.iter().flatten().map(|b| format!("{}{}", b.kind().name(), if b.built { "" } else { "*" })).collect();
-    kinds.sort();
-    kinds.dedup();
-    assert!(built(Kind::Weaponsmith) && built(Kind::Arrowsmith) && built(Kind::Stable), "its smiths and a horse farm: {kinds:?}");
-    let raiders: Vec<_> = game.soldiers.iter().filter(|s| s.arm == final_defense::sim::war::Arm::Raider).collect();
-    assert!(raiders.len() >= 5, "{} raiders in a week", raiders.len());
-}
 
 /// A store's site that is finished with wood left over from building it
 /// counts that wood in the town's stock, and pulled down again takes no
@@ -3167,9 +3090,10 @@ fn the_bloated_dead_burst() {
     assert!(game.buildings[house as usize].as_ref().unwrap().burning > 0, "the house set alight");
 }
 
-/// A war stable's food is brought from the town's stores even when the
-/// town has only a little of each kind, and only kinds a stable cannot keep
-/// for long (potatoes): soldiers at home eat from it.
+/// A garrison's food is brought from the town's stores even when the town
+/// has only a little of each kind, and only kinds a garrison cannot keep for
+/// long (potatoes): soldiers at home eat from it. (A war stable's until
+/// 2026-11-26, when it was dropped.)
 #[test]
 fn a_garrison_is_fed_from_small_stores() {
     let mut game = bare_game(82);
@@ -3177,7 +3101,7 @@ fn a_garrison_is_fed_from_small_stores() {
     for x in [180.0, 330.0] {
         game.place_built(pose(Kind::House, x, 300.0, 0.0, -1.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::WarStable, 256.0, 380.0, 0.0, -1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Swordsmen, 256.0, 380.0, 0.0, -1.0)).unwrap();
     game.add_settlers(8);
     game.settlers_due = -1_000.0;
     game.set_stock(Cargo::Food, 0);
@@ -3190,7 +3114,7 @@ fn a_garrison_is_fed_from_small_stores() {
         game.tick();
         most = most.max(meals(&game));
     }
-    assert!(most > 0, "food carried to the war stable");
+    assert!(most > 0, "food carried to the garrison");
 }
 
 /// A hauler weighs a load by the most wanted for the walk (owner,
@@ -3732,14 +3656,13 @@ fn from_crows_villagers_run_to_shelter_under_a_tower() {
     }
 }
 
-/// The war stable is the only army building at the start: archery and
-/// swordsmen wait for one, built or marked (the owner, 2026-11-24).
+/// Every garrison is open from the start (the owner, 2026-11-26; a war
+/// stable first 2026-11-24 to 26, dropped since).
 #[test]
 fn every_garrison_is_open_from_the_start() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    // (A war stable first 2026-11-24 to 26; every garrison open since, the owner's.)
-    for kind in [Kind::WarStable, Kind::Archery, Kind::Swordsmen, Kind::Tower] {
+    for kind in [Kind::Archery, Kind::Swordsmen, Kind::Tower] {
         assert!(game.locked(kind).is_none(), "{kind:?} open with nothing else built");
     }
 }
@@ -6258,272 +6181,10 @@ fn farms_keep_two_spare_horses() {
     assert_eq!(held(hall), 4 - FARM_HORSES, "the rest at the hall");
 }
 
-/// Raiders out with empty quivers in a town that has no arrows keep their
-/// places if they have swords, and ride home to wait if they have none -
-/// and stay there. (Until 2026-11-24 each turned for home every tick and
-/// was called back into the line the same tick: a way worked out for every
-/// raider at every tick, most of a tick's cost in the owner's town of 650
-/// with thirty of them.)
-#[test]
-fn raiders_out_of_arrows_stand_or_wait_at_home() {
-    use final_defense::sim::war::{Arm, Duty};
-    let mut game = Game::with_world(World::blank(2048), 52);
-    game.autonomy = false;
-    game.camping = false;
-    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
-    for y in [960.0, 990.0, 1060.0, 1090.0] {
-        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
-    }
-    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(16);
-    game.set_stock(Cargo::Food, 2_000);
-    // Swords for two of the four; bows and arrows for all, to be raised with.
-    for (c, n) in [(Cargo::Swords, 2), (Cargo::Bows, 4), (Cargo::Arrows, 12), (Cargo::Hay, 20)] {
-        game.put(g, c, n);
-    }
-    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
-    game.apply(Command::Hire(g, 4)).unwrap();
-    run(&mut game, 2 * DAY_TICKS);
-    assert_eq!(game.soldiers.iter().filter(|s| s.arm == Arm::Raider && s.duty == Duty::Line).count(), 4, "four raiders out in their line");
-    assert_eq!(game.soldiers.iter().filter(|s| s.sword).count(), 2, "two with swords");
-    // Their quivers shot empty, and not an arrow left in the town.
-    for s in &mut game.soldiers {
-        (s.arrows, s.iron_arrows) = (0, 0);
-    }
-    for c in Cargo::QUIVER {
-        game.set_stock(c, 0);
-    }
-    run(&mut game, 600);
-    for _ in 0..40 {
-        game.tick();
-        let (line, home): (Vec<_>, Vec<_>) = game.soldiers.iter().partition(|s| s.sword);
-        assert!(line.iter().all(|s| s.duty == Duty::Line), "those with swords keep their places: {:?}", line.iter().map(|s| s.duty).collect::<Vec<_>>());
-        assert!(home.iter().all(|s| s.duty == Duty::Garrison), "those without wait at home: {:?}", home.iter().map(|s| s.duty).collect::<Vec<_>>());
-    }
-    // Arrows made again: all four out in the line, with full quivers.
-    game.put(g, Cargo::Arrows, 12);
-    run(&mut game, 1_200);
-    assert!(game.soldiers.iter().all(|s| s.duty == Duty::Line && s.arrows > 0), "out again once there are arrows: {:?}", game.soldiers.iter().map(|s| (s.duty, s.arrows)).collect::<Vec<_>>());
-}
 
-/// A war stable called to arms in the middle of a day is sent its horses
-/// then, not the next morning: with horses kept at the hall and its kit in
-/// its own store, the first raiders have enlisted within four hours, the
-/// same day. (Until 2026-11-24 horses were led only as a day began: the
-/// owner's stable stood without a rider from ten in the morning to
-/// midnight, 19 horses at the horse farm.)
-#[test]
-fn a_war_stable_called_to_arms_has_its_horses_the_same_day() {
-    use final_defense::sim::war::Arm;
-    let mut game = Game::with_world(World::blank(2048), 52);
-    game.autonomy = false;
-    game.camping = false;
-    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
-    for y in [960.0, 990.0, 1060.0, 1090.0] {
-        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
-    }
-    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(16);
-    game.set_stock(Cargo::Food, 2_000);
-    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
-        game.put(g, c, n);
-    }
-    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
-    // Ten in the morning, the day's horses long since sent where they were wanted.
-    while game.clock.day_frac() < 10.0 / 24.0 {
-        game.tick();
-    }
-    let day = game.clock.day();
-    assert_eq!(game.buildings[g as usize].as_ref().unwrap().horses, 0, "no horse at the stable while nobody is to be raised");
-    game.apply(Command::Hire(g, 4)).unwrap();
-    run(&mut game, DAY_TICKS / 6);
-    assert_eq!(game.clock.day(), day, "the same day");
-    let raiders = game.soldiers.iter().filter(|s| s.arm == Arm::Raider).count();
-    assert!(raiders >= 2, "{raiders} raiders four hours after the call");
-}
 
-/// A war stable raises raiders, each on a horse walked over to it from
-/// where horses are kept. Ordered to attack, they ride out against the dead
-/// anywhere, at a rider's pace; the troop cannot change while the stable
-/// has a company; disbanded, a rider's horse goes back into the stable.
-#[test]
-fn a_war_stable_raises_mounted_raiders() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    use final_defense::sim::war::{Arm, Duty, Order};
-    let mut game = Game::with_world(World::blank(2048), 52);
-    game.autonomy = false;
-    game.camping = false;
-    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
-    for y in [960.0, 990.0, 1060.0, 1090.0] {
-        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
-    }
-    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(16);
-    game.set_stock(Cargo::Food, 2_000);
-    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
-        game.put(g, c, n);
-    }
-    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
-    game.coin = 2_000;
-    let stable = |game: &Game| game.buildings[g as usize].as_ref().map(|b| (b.troop, b.horses, b.residents)).unwrap();
-    assert_eq!(stable(&game).0, Arm::Raider, "raiders first");
-    game.apply(Command::Hire(g, GARRISON_SIZE as u8 + 5)).unwrap();
-    assert_eq!(game.companies[0].size as u32, GARRISON_SIZE, "a war stable holds up to GARRISON_SIZE raiders, as any garrison");
-    game.apply(Command::Disband(game.companies[0].id)).unwrap();
-    game.apply(Command::Hire(g, 4)).unwrap();
-    let c = game.companies[0].id;
-    run(&mut game, 2 * DAY_TICKS);
-    assert_eq!(game.soldiers.len(), 4, "four raiders raised");
-    assert!(game.soldiers.iter().all(|s| s.arm == Arm::Raider));
-    // (A newcomer may have led one more in to the hall since.)
-    assert!(game.buildings[hall as usize].as_ref().unwrap().horses <= 3, "four horses walked over from the hall");
-    assert_eq!(stable(&game).1, 0, "each mounted");
-    assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_err(), "no change of troop while it has a company");
-    // The dead 1000 px off: out against them, at a rider's pace.
-    game.apply(Command::Order(c, Order::Attack)).unwrap();
-    game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (1700.0, 1024.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
-    // (Once formed up: they meet out before the stable first.)
-    for _ in 0..MUSTER_TICKS + 20 {
-        game.tick();
-        if game.companies[0].mustering.is_none() {
-            break;
-        }
-    }
-    run(&mut game, 20);
-    let from = game.companies[0].anchor.0;
-    run(&mut game, 100);
-    let ridden = game.companies[0].anchor.0 - from;
-    assert!(ridden > SOLDIER_SPEED * COMPANY_PACE * 100.0 * 1.5, "faster than a company on foot: {ridden:.0} px in 100 ticks");
-    // The dead gone, home; disbanded, their horses stay.
-    game.skeletons.clear();
-    game.apply(Command::Home(c)).unwrap();
-    for _ in 0..2_000 {
-        game.tick();
-        if game.soldiers.iter().all(|s| s.duty == Duty::Garrison) {
-            break;
-        }
-    }
-    assert!(game.soldiers.iter().all(|s| s.duty == Duty::Garrison), "back from the ride");
-    game.apply(Command::Disband(c)).unwrap();
-    // (Those out at drill lead theirs in first.)
-    run(&mut game, 200);
-    assert!(game.soldiers.is_empty(), "all four let go");
-    assert_eq!(stable(&game).1, 4, "the horses back in the stable");
-    assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_ok());
-}
 
-/// Raiders shoot and keep their distance: they do not ride into the dead,
-/// and fall back from those who come close. With their arrows gone each
-/// rides back to the stable for more; on open ground none draws the sword
-/// (that is only for when they are cornered).
-#[test]
-fn raiders_keep_their_distance_and_ride_back_for_arrows() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    let setup = |seed: u64| {
-        let mut game = Game::with_world(World::blank(2048), seed);
-        game.autonomy = false;
-        let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
-        for y in [960.0, 990.0, 1060.0, 1090.0] {
-            game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
-        }
-        let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
-        game.add_settlers(16);
-        game.set_stock(Cargo::Food, 2_000);
-        for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
-            game.put(g, c, n);
-        }
-        game.buildings[hall as usize].as_mut().unwrap().horses = 4;
-        game.coin = 2_000;
-        game.apply(Command::Hire(g, 4)).unwrap();
-        run(&mut game, 2 * DAY_TICKS);
-        assert_eq!(game.soldiers.len(), 4);
-        assert!(game.soldiers.iter().all(|s| s.arrows > 0), "raiders carry a quiver");
-        game.apply(Command::Order(game.companies[0].id, final_defense::sim::war::Order::Attack)).unwrap();
-        game
-    };
-    let dead_at = |game: &mut Game, x: f32, y: f32| {
-        game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x, y, hp: 250, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
-    };
-    let nearest = |game: &Game| game.soldiers.iter().map(|s| (s.x - game.skeletons[0].x).hypot(s.y - game.skeletons[0].y)).fold(f32::MAX, f32::min);
-    // Out against one far off: they stop short and shoot.
-    let mut game = setup(53);
-    dead_at(&mut game, 1300.0, 1024.0);
-    let before: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
-    run(&mut game, 600);
-    dead_at(&mut game, 1300.0, 1024.0);
-    let near = nearest(&game);
-    assert!(near > KEEP_OFF * 0.6, "they keep their distance: {near:.0} px");
-    assert!(game.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>() < before, "and shoot");
-    // One comes up close: they fall back from it.
-    let anchor = game.companies[0].anchor;
-    let (fx, fy) = game.companies[0].facing;
-    dead_at(&mut game, anchor.0 + fx * 20.0, anchor.1 + fy * 20.0);
-    run(&mut game, 40);
-    let moved = game.companies[0].anchor;
-    assert!((moved.0 - game.skeletons[0].x).hypot(moved.1 - game.skeletons[0].y) > 30.0, "they fall back: {anchor:?} -> {moved:?}");
-    assert!(!game.companies[0].charging);
-    // Their arrows gone: back to the stable for more, never the sword.
-    let g = game.soldiers[0].garrison;
-    game.put(g, Cargo::Arrows, 12);
-    for s in game.soldiers.iter_mut() {
-        (s.arrows, s.iron_arrows) = (0, 0);
-    }
-    let (mut refilled, mut charged) = (0, false);
-    for _ in 0..1_500 {
-        game.tick();
-        refilled = refilled.max(game.soldiers.iter().filter(|s| s.arrows > 0).count());
-        charged |= game.companies.first().is_some_and(|l| l.charging);
-    }
-    assert!(refilled == 4, "each rode back and filled their quiver: {refilled} of 4");
-    assert!(!charged, "no sword drawn on open ground");
-}
 
-/// Raiders on guard ride out by themselves against the dead anywhere near
-/// the town - a house far off from their stable - but not after those far
-/// from every building.
-#[test]
-fn raiders_ride_out_against_the_dead_near_the_town() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    use final_defense::sim::war::Order;
-    let mut game = Game::with_world(World::blank(2048), 54);
-    game.autonomy = false;
-    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
-    for y in [960.0, 990.0, 1060.0, 1090.0] {
-        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
-    }
-    game.place_built(pose(Kind::House, 1500.0, 1024.0, 1.0, 0.0)).unwrap();
-    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(16);
-    game.set_stock(Cargo::Food, 2_000);
-    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
-        game.put(g, c, n);
-    }
-    game.buildings[hall as usize].as_mut().unwrap().horses = 4;
-    game.coin = 2_000;
-    game.apply(Command::Hire(g, 4)).unwrap();
-    run(&mut game, 2 * DAY_TICKS);
-    assert_eq!(game.soldiers.len(), 4);
-    assert_eq!(game.companies[0].order, Order::Guard, "raiders are on guard");
-    let dead_at = |game: &mut Game, x: f32, y: f32| {
-        game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x, y, hp: 250, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
-    };
-    // Far from every building: left alone.
-    let post = game.companies[0].anchor;
-    dead_at(&mut game, 1300.0, 300.0);
-    run(&mut game, 400);
-    let a = game.companies[0].anchor;
-    assert!((a.0 - post.0).hypot(a.1 - post.1) < 60.0, "they stay at their post: {post:?} -> {a:?}");
-    // 300 px past the far house, over 1000 px from the stable: out after it.
-    dead_at(&mut game, 1800.0, 1024.0);
-    let before: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
-    run(&mut game, 600);
-    dead_at(&mut game, 1800.0, 1024.0);
-    let a = game.companies[0].anchor;
-    assert!(a.0 > post.0 + 600.0, "they rode out: {post:?} -> {a:?}");
-    assert!(game.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>() < before, "and shot at it");
-}
 
 /// A building placed mirrored stands mirrored side to side - its barn,
 /// its door's surroundings, all on the other side.
@@ -7827,7 +7488,7 @@ fn a_right_click_sets_the_open_garrisons_rally_point() {
     let mut session = Session::new(64, 64);
     session.game = bare_game(64);
     session.game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    let g = session.game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let g = session.game.place_built(pose(Kind::Swordsmen, 256.0, 400.0, 0.0, -1.0)).unwrap();
     session.pinned = Some(g);
     (session.cam.x, session.cam.y, session.cam.zoom) = (260.0, 310.0, 1);
     let (w, h) = (480usize, 270usize);
@@ -9777,46 +9438,6 @@ fn a_camp_that_stays_grows_and_rots_when_left() {
     assert_eq!(old(&game), None, "rotted away and gone");
 }
 
-/// Riders make camp with a horse pen beside the kitchen tent; haulers bring
-/// it hay, and their horses are fed from it.
-#[test]
-fn riders_camp_with_a_horse_pen() {
-    use final_defense::sim::war::Arm;
-    let mut game = Game::with_world(World::blank(2048), 98);
-    game.autonomy = false;
-    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
-    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
-    for y in [960.0, 990.0, 1060.0, 1090.0] {
-        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
-    }
-    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(16);
-    game.set_stock(Cargo::Food, 2_000);
-    game.set_stock(Cargo::Hay, 200);
-    game.set_stock(Cargo::Wood, 200);
-    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20)] {
-        game.put(g, c, n);
-    }
-    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
-    game.coin = 2_000;
-    game.apply(Command::Rally(g, Some((950.0, 1024.0)))).unwrap();
-    game.apply(Command::Hire(g, 4)).unwrap();
-    run(&mut game, 2 * DAY_TICKS);
-    assert!(game.soldiers.len() == 4 && game.soldiers.iter().all(|s| s.arm == Arm::Raider), "four raiders out");
-    to_midnight(&mut game);
-    run(&mut game, DAY_TICKS / 4);
-    let camp = game.war_camps.first().expect("a camp");
-    let pens: Vec<u16> = camp.built(Kind::HorsePen).collect();
-    assert_eq!(pens.len(), 1, "a horse pen");
-    to_midnight(&mut game);
-    run(&mut game, 10);
-    let hay = game.buildings[pens[0] as usize].as_ref().unwrap().goods[Cargo::Hay as usize];
-    assert!(hay > 0, "hay hauled out to the pen");
-    // (No trees here: the firewood came by hauler.)
-    let camp = game.war_camps.first().unwrap();
-    assert!(camp.built(Kind::CampFire).all(|f| game.buildings[f as usize].as_ref().unwrap().heat > 0), "the fire lit with wood hauled out");
-    assert!(game.soldiers.iter().all(|s| s.horse_fed), "the horses fed");
-}
 
 /// A tower staffed from its panel raises a crew of TOWER_ARCHERS bowmen of
 /// its own (ten since 2026-11-25, four before), who stand up on it and shoot

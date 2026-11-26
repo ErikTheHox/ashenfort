@@ -29,8 +29,7 @@ impl Game {
         }
         let stores: Vec<(f32, f32)> = self.store_list().iter().filter_map(|&s| self.buildings[s as usize].as_ref().map(|b| (b.pose.x, b.pose.y))).collect();
         let stores = if stores.is_empty() { vec![centre] } else { stores };
-        // (The war stable first: the other garrisons need one, `Kind::requires`.)
-        for (kind, people) in [(Kind::WarStable, GARRISON_PEOPLE), (Kind::Swordsmen, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE)] {
+        for (kind, people) in [(Kind::Swordsmen, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE)] {
             if have[kind as usize] == 0 && pop >= people && self.wood >= kind.wood_cost() && self.stone >= kind.stone_cost() && self.found_at(kind, &stores, (60.0, 180.0)) {
                 return;
             }
@@ -385,11 +384,10 @@ impl Game {
         if afford(Kind::Bakery) && bakeries < mills && self.seek(Kind::Bakery, |g| g.found_in_town(Kind::Bakery, centre, (48.0, 120.0))) {
             return;
         }
-        // A horse farm, once there is a mine for its horses to work - or at
-        // once for a war stable's riders.
+        // A horse farm, once there is a mine for its horses to work.
         // (A horse farm is locked till a hay cutter stands, `Kind::requires`:
         // when one is wanted, the hay cutter first.)
-        let horse_farm_wanted = of(Kind::Stable) == 0 && ((pop >= HORSE_PEOPLE && self.mines().count() > 0) || of(Kind::WarStable) > 0);
+        let horse_farm_wanted = of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0;
         if horse_farm_wanted && of(Kind::HayCutter) == 0 && afford(Kind::HayCutter) && self.seek(Kind::HayCutter, |g| g.found_lodge(Kind::HayCutter, centre, town)) {
             return;
         }
@@ -440,18 +438,6 @@ impl Game {
         for (kind, garrisons) in [(Kind::Weaponsmith, &[Kind::Swordsmen, Kind::MilitiaHall][..]), (Kind::Arrowsmith, &[Kind::Archery][..]), (Kind::Leatherworker, &[Kind::Archery, Kind::MilitiaHall][..])] {
             let wanted = garrisons.iter().any(|&g| of(g) > 0) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
-                return;
-            }
-        }
-        // A war stable raising riders gets its smiths at once - a raider
-        // needs a bow and a sword, cavalry a sword and a shield - so that
-        // they stand ready when the iron comes: beside it, where its kit
-        // goes and within reach of the town's hands (not out by a far
-        // smelter).
-        let stables: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::WarStable).map(at).collect();
-        for kind in [Kind::Weaponsmith, Kind::Arrowsmith] {
-            let riders_want = !stables.is_empty() && of(kind) == 0 && self.arm_wants(kind).iter().any(|&(_, want)| want > 0);
-            if afford(kind) && stone(kind) && riders_want && self.seek(kind, |g| g.found_at(kind, &stables, (40.0, 110.0))) {
                 return;
             }
         }
