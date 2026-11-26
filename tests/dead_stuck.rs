@@ -1,0 +1,101 @@
+//! The dead stuck on their way in (the owner, 2026-11-26: "why enemies get
+//! stuck in the mountains"): a raid on a valley map, each of the dead on
+//! foot followed; one that stands still far from any building is stuck.
+//!
+//! What it found: in a valley the raid's way crosses water, which the dead
+//! wade. One pushed a step off its way at the water's edge (keeping its
+//! rank) stood where the way does not lead; made straight for the town, the
+//! water barred it, and it stood for good - and the rest of its raid, keeping
+//! rank with it, stood with it, 870 to 1,420 px out, on seeds 1 to 3. Now
+//! one off its way goes back onto it first (`Game::way_back`).
+//!
+//! `SEED=1 DAYS=3 cargo test --release --test dead_stuck -- --ignored
+//! --nocapture` prints each one found stuck: where, what it stands on, what
+//! lies straight on to the town, and its last steps.
+use final_defense::config::*;
+use final_defense::sim::building::{Kind, Pose};
+use final_defense::sim::nav::{DIR_GOAL, DIR_NONE};
+use final_defense::sim::Setup;
+use final_defense::ui::Session;
+use final_defense::world::*;
+use std::collections::HashMap;
+
+fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
+    std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
+}
+
+/// A valley's first raid followed for `days`: what was found of the dead
+/// standing still 1200 ticks with no building within 120 px, and how far
+/// from the hall each of them is at the end.
+fn follow_raid(seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
+    let mut sess = Session::start(&Setup { layout: Layout::Valley, size, seed });
+    let game = &mut sess.game;
+    game.raids = true;
+    game.stand_in = true;
+    let (sx, sy) = game.world.start();
+    game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx.floor() + 0.5, y: sy.floor() + 0.5, dx: 0.0, dy: 1.0 }).expect("hall");
+    for _ in 0..DAY_TICKS {
+        game.tick();
+    }
+    game.clock.tick = (game.first_raid() as u64) * DAY_TICKS as u64 - 10;
+    let mut still: HashMap<u32, ((f32, f32), u64)> = HashMap::new();
+    let mut trail: HashMap<u32, Vec<(u64, i32, i32, u8, bool)>> = HashMap::new();
+    let mut found = Vec::new();
+    let mut told = std::collections::HashSet::new();
+    for _ in 0..days as u64 * DAY_TICKS as u64 {
+        game.tick();
+        let tick = game.clock.tick;
+        let w = &game.world;
+        let at = |x: f32, y: f32| w.ground[w.idx(x as usize, y as usize)];
+        let reaches = |x: f32, y: f32| game.dead_far.as_ref().is_some_and(|f| f.reaches(x, y));
+        for d in game.skeletons.iter().filter(|d| !d.kind.flies()) {
+            if tick.is_multiple_of(150) {
+                trail.entry(d.id).or_default().push((tick, d.x as i32, d.y as i32, at(d.x, d.y), reaches(d.x, d.y)));
+            }
+            let e = still.entry(d.id).or_insert(((d.x, d.y), tick));
+            if (d.x - e.0 .0).hypot(d.y - e.0 .1) > 2.0 || d.striking {
+                *e = ((d.x, d.y), tick);
+                continue;
+            }
+            let near = game.buildings.iter().flatten().any(|b| (b.pose.x - d.x).hypot(b.pose.y - d.y) < 120.0);
+            if tick - e.1 >= 1200 && !near && told.insert(d.id) {
+                let dir = game.dead_far.as_ref().map_or(DIR_NONE, |f| f.dir_at((d.x / CELL as f32).floor() as i32, (d.y / CELL as f32).floor() as i32));
+                let len = (sx - d.x).hypot(sy - d.y);
+                let ahead = (1..len as i32).find_map(|k| {
+                    let t = k as f32 / len;
+                    let g = at(d.x + (sx - d.x) * t, d.y + (sy - d.y) * t);
+                    matches!(g, G_MOUNTAIN | G_WATER | G_DEEP).then_some((k, g))
+                });
+                let steps: Vec<_> = trail.get(&d.id).map(|t| t.iter().rev().take(8).rev().copied().collect()).unwrap_or_default();
+                found.push(format!(
+                    "{:?} {} at ({:.0},{:.0}), {:.0} px from the hall: stands on {}, its way's direction {dir} (goal {}, none {}), reached {}, prey {:?}; straight on to the town the first water or mountain {ahead:?}; last steps (tick, x, y, ground, on its way) {steps:?}",
+                    d.kind, d.id, d.x, d.y, len, at(d.x, d.y), dir == DIR_GOAL, dir == DIR_NONE, d.reached, d.prey
+                ));
+            }
+        }
+    }
+    let away = game.skeletons.iter().map(|d| (d.x - sx).hypot(d.y - sy) as i32).collect();
+    (found, away)
+}
+
+/// A valley's first raid comes on to the town: none of the dead stands
+/// still far out on its way in (on seeds 1 to 3 every one stood for good,
+/// 870 to 1,420 px out, before 2026-11-26).
+#[test]
+fn a_valleys_first_raid_reaches_the_town() {
+    for seed in [1, 3] {
+        let (stuck, away) = follow_raid(seed, 4096, 3);
+        assert!(stuck.is_empty(), "seed {seed}: the dead stood still on their way in:\n{}", stuck.join("\n"));
+        assert!(away.iter().all(|&d| d < 400), "seed {seed}: at the town by the third day: {away:?}");
+    }
+}
+
+#[test]
+#[ignore = "a look for the stuck, printed: see the file's head"]
+fn look_for_the_stuck() {
+    let (stuck, away) = follow_raid(env("SEED", 1), env("SIZE", 4096), env("DAYS", 3));
+    for s in &stuck {
+        eprintln!("STUCK {s}");
+    }
+    eprintln!("{} stuck; the dead at the end, px from the hall: {away:?}", stuck.len());
+}
