@@ -3899,6 +3899,10 @@ all merged?
 Arrows need to be slightly better at hitting dogs. Walls needs higher priority for construction
 they can stay longer to work on walls like 2h more than other jobs
   How much higher should wall sites (wall, gate, moat) rank when builders pick their next site? -> Counted 8x nearer
+And add staffing level for tower, add a dragable, so i can staff a few persons in a tower, still refuge, and if open slot they will be part of the "staff" while they are refuge in the towers
+  Tower staffing: today STAFF TOWER hires a full crew of 10 bowmen (soldiers) and DISBAND lets them go. What should the new slider on the tower's panel set? -> Soldier crew 0-10 (Recommended)
+  Who fills the places the crew leaves open (10 minus the slider) while the dead are near? -> Refugees, then guards (Recommended)
+  Should villagers fleeing the dead prefer a tower with open places over a nearer shelter? -> No, nearest as now (Recommended)
 
 == What came of it: pull requests merged into main ==
 
