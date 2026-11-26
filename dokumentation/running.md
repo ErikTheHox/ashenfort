@@ -697,6 +697,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 388. A hauler has no ring; a warehouse and a garrison still do (`a_hauler_has_no_ring`).
 389. A raid on the last day of Y2's spring brings no crows, one on its first summer day does (`no_crows_before_the_second_summer`).
 390. Six houses out of every market's reach in a town of eight people get a market among them; five do not (`a_neighbourhood_of_six_houses_without_a_market_gets_one`).
+391. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its stone mine, coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 

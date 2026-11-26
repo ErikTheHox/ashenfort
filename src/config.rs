@@ -756,6 +756,17 @@ pub const CLAY_BATCH: u8 = 5;
 pub const CLAY_KEEP: u32 = 40;
 pub const CLAY_SEARCH: f32 = 640.0;
 pub const BRICK_KILNS: usize = 2;
+/// Arms by summer (the owner, 2026-11-26): the villagers mark the first
+/// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first weaponsmith
+/// from WEAPONSMITH_DAY (summer's 6th) - each the day before the one named,
+/// so it stands marked out by then - and from the first day of summer what
+/// the weaponsmith needs: a stone mine (the coal and iron mines' lock), a
+/// coal mine (a charcoal burner from CHARCOAL_DAY if none could be marked),
+/// an iron mine, a smelter once the iron mine stands. The player's own
+/// counted.
+pub const ARROWSMITH_DAY: u32 = SEASON_DAYS + 3;
+pub const WEAPONSMITH_DAY: u32 = SEASON_DAYS + 5;
+pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
 /// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
 /// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles

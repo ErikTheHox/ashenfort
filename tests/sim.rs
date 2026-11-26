@@ -7300,6 +7300,48 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
     assert_eq!(game.moved_away as usize, family.len(), "none of them left");
 }
 
+/// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
+/// garrison to arm, the first arrowsmith is marked before summer's 5th day,
+/// and by its 7th a weaponsmith - its stone mine, coal mine, iron mine and
+/// smelter marked first, so that it is unlocked by then.
+#[test]
+fn an_arrowsmith_and_a_weaponsmith_by_summer() {
+    let mut world = World::blank(1024);
+    for y in 0..1024 {
+        for x in 900..1024 {
+            world.ground[y * 1024 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 73);
+    game.trader_day = u32::MAX;
+    game.world.nodes = vec![(700.0, 200.0, G_ROCK), (300.0, 200.0, G_COAL), (300.0, 820.0, G_IRON)];
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 380.0, 380.0, 0.0, 1.0)).unwrap();
+    for x in [450.0, 480.0, 545.0, 575.0] {
+        for y in [440.0, 590.0] {
+            game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
+        }
+    }
+    game.add_settlers(30);
+    game.settlers_due = -1000.0;
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 5_000);
+    game.autonomy = true;
+    game.clock.tick = SEASON_DAYS as u64 * DAY_TICKS as u64;
+    let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
+    let mut arrows = None;
+    while game.clock.day() < SEASON_DAYS + 6 {
+        run(&mut game, 100);
+        if arrows.is_none() && of(&game, Kind::Arrowsmith) > 0 {
+            arrows = Some(game.clock.day());
+        }
+    }
+    let kinds: Vec<(&str, usize)> = [Kind::Mine, Kind::CoalMine, Kind::CharcoalBurner, Kind::IronMine, Kind::Smelter, Kind::TileKiln, Kind::Arrowsmith, Kind::Weaponsmith].iter().map(|&k| (k.name(), of(&game, k))).collect();
+    assert!(arrows.is_some_and(|d| d < SEASON_DAYS + 4), "an arrowsmith before summer's 5th day: on day {arrows:?}");
+    assert!(of(&game, Kind::Weaponsmith) > 0, "a weaponsmith by summer's 7th day: {kinds:?}");
+    assert!(of(&game, Kind::IronMine) > 0 && of(&game, Kind::Smelter) > 0, "its iron mine and smelter: {kinds:?}");
+}
+
 /// The villagers' first clay pit stands by the sixth day of spring, in a
 /// town started as a new game starts (the owner, 2026-11-26).
 #[test]

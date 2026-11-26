@@ -3717,6 +3717,11 @@ Answers: pace - "Same pace, 5 at a time (Recommended)".
 2026-11-26
 Hover menu over for resources in top should have higher z-index than the modal pinned
 
+2026-11-26
+Make it so that before summer day 5, that the first arrowsmith is placed. by day 7 one weponsmith needs to be placed. this is for the auto builder
+
+Answers: timing - "The day before (Recommended)"; lock - "Place what it needs first".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4414,3 +4419,4 @@ Set default town plan to "growth"
 2026-11-26 14:11 UTC  PR #538: Faster houses; right click sets a garrison's rally point; no hauler ring
 2026-11-26 13:47 UTC  PR #531: one villager always mines stone while under 20
 2026-11-26 14:36 UTC  PR #541: What the town has lost, where and why; people count soldiers; markets wherever six houses lack one
+2026-11-26 14:41 UTC  PR #543: Arms by summer - the first arrowsmith by summer's 4th day, a weaponsmith by its 6th with its stone, coal and iron mines and smelter first
