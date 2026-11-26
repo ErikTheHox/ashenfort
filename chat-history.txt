@@ -3708,6 +3708,9 @@ Make clay in batches of 5
 
 Answers: pace - "Same pace, 5 at a time (Recommended)".
 
+2026-11-26
+Hover menu over for resources in top should have higher z-index than the modal pinned
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4390,3 +4393,4 @@ Now i have a giant stuck on a stream in my current save, check out why, giants, 
 2026-11-26 12:42 UTC  PR #529: Soldiers and the dead wade streams (up to 6 px, slowly); a raid's lane push no longer fights a walker's way
 2026-11-26 13:26 UTC  PR #530: Fishery turned by hand; a farm picked is marked whole, with its land
 2026-11-26 13:36 UTC  PR #532: Clay in batches of 5, at the same pace
+2026-11-26 13:46 UTC  PR #533: The top bar's tips (a good's table, the plaques', the wave timer's) drawn over pinned cards
