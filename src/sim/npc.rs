@@ -92,6 +92,9 @@ pub enum State {
     /// In the bucket line at a burning building (`Npc::dest`), at place
     /// `Npc::work` along it.
     Fire,
+    /// Felling the trees on the ground of their tent in a tent city in the
+    /// forest, quickly, before pitching it (`Game::clear_tent`).
+    ClearTent,
 }
 
 /// What a gang of children is up to: a game, or a chore that brings in a
@@ -1412,6 +1415,7 @@ impl Game {
                     self.rethink(n, phase, now.day);
                 }
             }
+            State::ClearTent => self.clear_tent(n),
             State::Forage => self.forage(n, phase, now.day),
             State::Stones => self.pick_stones(n, phase, now.day),
             State::Pave => self.pave(n, phase, now.day),
@@ -3314,7 +3318,10 @@ impl Game {
             }
             State::ToTent => {
                 n.at = NONE;
-                if self.turn_in_tent(n) {
+                // (Trees on its ground: felled first, `clear_tent`.)
+                if self.tent_tree(n).is_some() {
+                    (n.state, n.timer) = (State::ClearTent, TENT_CHOP_TICKS);
+                } else if self.turn_in_tent(n) {
                     n.state = State::Tent;
                 } else {
                     (n.state, n.timer) = (State::Wait, 0);

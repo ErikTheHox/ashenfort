@@ -465,7 +465,7 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 | Coal mine | `3 4` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 | Digs coal at a coal node, three times as fast as a stone or iron mine digs. Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. Needs a stone mine first, marked or built (since 2026-11-26, the owner's) |
 | Iron mine | `3 5` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 | Digs iron ore at an iron node, for the smelter Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. Needs a stone mine first, marked or built (since 2026-11-26, the owner's) |
 
-Any mine can be upgraded on its card for 100 gold (`MINE_UPGRADE_GOLD`, since 2026-11-21): it then takes twice the miners (eight; six until 2026-11-24), and two more sheds go up behind it, either side, where the ground is free (else it is upgraded without them). Once only.
+Any mine can be upgraded on its card for 100 gold (`MINE_UPGRADE_GOLD`, since 2026-11-21; its upgrade button is a thick one with an up arrow, since 2026-11-26): it then takes twice the miners (eight; six until 2026-11-24), and two more sheds go up behind it, either side, where the ground is free (else it is upgraded without them). Once only.
 | Graveyard | - | A standing stone beside a gate, and behind it a square fenced ground (40 px across, a post at each corner; round until 2026-11-22) where the graves lie in straight rows | 1 | 8 | Its gravedigger first clears the trees from the fenced ground, then fetches the dead from where they lie and buries them, the far rows first. 21 graves, three rows of seven; then another graveyard is wanted. On the build menu under *Town*, with no key |
 | Mass grave | - | A barn-sized pit (16 x 22 px) in a rim of thrown-up earth | 2 | 8 | The fallen dead (the enemy) lie where they were cut down, as bones, until buried here; while they lie out a necromancer can raise them. Its two gravediggers dig the pit out (half a day of digging between them, the far end opening first), fetch the fallen in reach one at a time and throw them in; at 20 the pit is covered with earth, and dug out again in the same place for the next 20. None thrown in rises again. The villagers found one, well out of the town like a graveyard, when 5 of the fallen lie out and there is none, another for every 60 more. On the build menu under *Town*, after the graveyard (owner, 2026-11-22) |
 
@@ -1698,8 +1698,17 @@ where the dead come (their next raid's side) - the other side of the map: three
   six tents round a fire, on the open ground nearest the town hall, every way round looked at (since
   2026-11-20; before, the first way round with room, which could be far out across a forest), beyond the town's last house that way (at least
   120 px from the town hall, nothing built, sown or fenced within 40 px, off any farm's land and
-  off busy paths). At bedtime each walks to their place; the first there pitches the tent (and lays
-  the fire, lit with what they find lying about - no wood from the stores). A tent is free and
+  off busy paths) - nearest **counting the way walked** (since
+  2026-11-26, the owner; as the crow flies before: a clearing behind water was taken over one a
+  short walk off): as the crow flies, plus whatever a way round adds beyond a quarter more. With no
+  open ground within 700 px of the hall so counted, the city goes **into the forest** instead, the
+  nearest forest so counted: the first of its sleepers to reach a tent's place fells the trees on
+  its ground (and the fire's) quickly, a tree every 6 seconds, down whole, then pitches it; a city
+  at the forest's edge gives out its open places first. (Since 2026-11-26 a villager who has taken
+  up a bow is never put on the hall's watch, as the watch never takes up bows.) The ground stays cleared: a later city there
+  - the same homeless or others - pitches on it with nothing to fell. At bedtime each walks to their
+  place; the first there pitches the tent (and lays the fire, lit with what they find lying about -
+  no wood from the stores). A tent is free and
   keeps out the cold like the hall. A tent nobody slept in last night is taken down at noon, and
   with a city's last tent its fire. Those in tents still count as homeless, so houses are still
   built for them; whoever gets a house gives up their place.
