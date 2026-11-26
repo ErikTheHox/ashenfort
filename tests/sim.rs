@@ -2361,6 +2361,54 @@ fn wooden_arrows_without_iron() {
     assert!(!bowmen.is_empty() && bowmen.iter().all(|s| s.iron_arrows == 0), "bowmen should enlist with wooden arrows");
 }
 
+/// Bowmen take a sword each, no shield, from their garrison (the owner,
+/// 2026-11-26): with one of the dead within a sword's reach a bowman holds
+/// his place and strikes it, shooting none; further off he shoots as before.
+/// The weaponsmith counts a sword for every bowman without one.
+#[test]
+fn bowmen_take_swords_and_strike_the_dead_beside_them() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Arm;
+    let mut game = bare_game(46);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let archery = game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    for (c, n) in [(Cargo::Bows, 10), (Cargo::Arrows, 20)] {
+        game.put(archery, c, n);
+    }
+    game.apply(Command::Hire(archery, 5)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.soldiers.iter().all(|s| s.arm == Arm::Bow && !s.sword), "no swords yet: none in store");
+    // (No swordsmen nor riders: the swords wanted are the bowmen's.)
+    assert!(game.arm_wants(Kind::Weaponsmith).iter().any(|&(c, n)| c == Cargo::Swords && n > 0), "swords wanted for the bowmen: {:?}", game.arm_wants(Kind::Weaponsmith));
+    assert_eq!(game.put(archery, Cargo::Swords, 10), 10, "the bowmen's garrison keeps swords");
+    run(&mut game, DAY_TICKS + 10);
+    assert!(game.soldiers.iter().all(|s| s.sword), "each has a sword now");
+    // One of the dead beside the first of them, slow to fall.
+    let (id, at) = game.soldiers.iter().find(|s| s.visible()).map(|s| (s.id, (s.x, s.y))).unwrap();
+    let mut d = Skeleton::new(900, at.0 + 2.0, at.1, DeadKind::Skeleton);
+    d.hp = 200;
+    game.skeletons.push(d);
+    let arrows = |g: &Game| g.soldiers.iter().find(|s| s.id == id).map(|s| s.arrows).unwrap();
+    let before = arrows(&game);
+    for _ in 0..120 {
+        game.tick();
+        if let Some(d) = game.skeletons.iter_mut().find(|d| d.id == 900) {
+            // (Held where it stands, the bowman beside it.)
+            let s = game.soldiers.iter().find(|s| s.id == id).map(|s| (s.x, s.y)).unwrap();
+            (d.x, d.y) = (s.0 + 2.0, s.1);
+        }
+    }
+    let hp = game.skeletons.iter().find(|d| d.id == 900).map_or(0, |d| d.hp);
+    assert!(hp < 200, "struck with the sword: {hp} left");
+    assert_eq!(arrows(&game), before, "no arrow shot at one so near");
+}
+
 /// A company is hired in a garrison: nobody enlists before; then - with no
 /// gold at all, soldiers cost none - it fills from the villagers - those who can be spared
 /// first - each taking their kit from the garrison's store, and its soldiers

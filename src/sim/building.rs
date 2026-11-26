@@ -1395,7 +1395,8 @@ impl Kind {
                 let c = Cargo::ALL[cargo];
                 let kit = match self {
                     Kind::WarStable => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Mail | Cargo::LeatherArmour | Cargo::Hay),
-                    Kind::Archery => matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour),
+                    // (Swords for the bowmen too, no shields: since 2026-11-26.)
+                    Kind::Archery => matches!(c, Cargo::Bows | Cargo::Swords | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour),
                     _ => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail),
                 };
                 if kit {
