@@ -691,6 +691,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 382. A crow near a tower: villagers near by, no guards, go up it, and come down once it is gone (`villagers_near_a_tower_go_up_it_against_flyers`).
 383. With 25 houses the villagers found a tower among them in the first winter, not at mid-year (`from_the_first_winter_villagers_found_a_tower_among_the_houses`).
 384. The top bar's tips lie over a pinned card: a good pointed at shows its table pixel for pixel the same with the town hall's card pinned beneath it as with none (`src/ui.rs`, unit test `the_top_bars_tips_lie_over_a_pinned_card`; before 2026-11-26 the card covered it).
+385. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed.
 
