@@ -4507,3 +4507,4 @@ Set default town plan to "growth"
 2026-11-26 16:56 UTC  PR #558: A steppe round the start (no forest within 200 px), 600 more starting wood on a generated map, builders first
 2026-11-26 16:52 UTC  PR #555: newcomers stream in every day, winter the same, groups spread through the day
 2026-11-26 17:09 UTC  PR #559: Forage food shows as a mushroom
+2026-11-26 17:25 UTC  PR #562: arrow supply: one box of 600 arrows, shown by the arrow
