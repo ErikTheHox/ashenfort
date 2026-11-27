@@ -23,6 +23,29 @@ pub enum Prey {
     Cart(u8),
 }
 
+/// What a raid brings, by kind (`Game::raid_mix`).
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct RaidMix {
+    pub skeletons: u32,
+    pub armoured: u32,
+    pub giants: u32,
+    pub hounds: u32,
+    pub crows: u32,
+    pub bloated: u32,
+    pub necros: u32,
+}
+
+impl RaidMix {
+    pub fn total(&self) -> u32 {
+        self.skeletons + self.armoured + self.giants + self.hounds + self.crows + self.bloated + self.necros
+    }
+
+    /// Each kind there is any of: how many, and its name.
+    pub fn kinds(&self) -> Vec<(u32, &'static str)> {
+        [(self.skeletons, "SKELETONS"), (self.armoured, "ARMOURED"), (self.giants, "GIANTS"), (self.hounds, "HOUNDS"), (self.crows, "CROWS"), (self.bloated, "BLOATED"), (self.necros, "NECROMANCERS")].into_iter().filter(|&(n, _)| n > 0).collect()
+    }
+}
+
 /// What one of the dead is (`dokumentation/enemies-plan.md`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum DeadKind {
@@ -235,21 +258,11 @@ impl Game {
             s.look = (x, y);
             game.skeletons.push(s);
         };
-        let (size, first) = (self.raid_size(self.raids_sent), self.next_skeleton);
-        // (The kinds that come raid by raid - armoured, hounds, crows, the
-        // bloated - by the raids at the old pace, `kinds_wave`.)
-        let kw = self.kinds_wave(self.raids_sent);
-        // The others first counted: a wave is never smaller than the last
-        // (the owner, 2026-11-26) - what is short of it comes as skeletons.
-        let (giants, hounds, necros) = (self.giants_in(self.raids_sent), self.hounds_in(kw), self.necros_in(self.raids_sent));
-        let crows = if self.years_in(self.clock.day()) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
-        let bloated = self.bloated_in(kw);
-        let others = giants + hounds + crows + bloated + necros;
-        let size = size.max(self.last_wave.saturating_sub(others));
-        self.last_wave = size + others;
-        let iron = self.armoured_in(kw, size);
-        for k in 0..size {
-            raise(self, k, 6.0, if k < iron { DeadKind::Armoured } else { DeadKind::Skeleton });
+        let first = self.next_skeleton;
+        let RaidMix { skeletons, armoured, giants, hounds, crows, bloated, necros } = self.raid_mix(self.raids_sent, day);
+        self.last_wave = RaidMix { skeletons, armoured, giants, hounds, crows, bloated, necros }.total();
+        for k in 0..skeletons + armoured {
+            raise(self, k, 6.0, if k < armoured { DeadKind::Armoured } else { DeadKind::Skeleton });
         }
         // The giants walk at the back; the hounds run on ahead.
         for k in 0..giants {
@@ -305,6 +318,25 @@ impl Game {
         let (lo, hi) = (RAID_EDGE, self.world.size as f32 - RAID_EDGE);
         let (cx, cy) = (x.clamp(lo, hi), y.clamp(lo, hi));
         [(cx - lo, (lo, cy)), (hi - cx, (hi, cy)), (cy - lo, (cx, lo)), (hi - cy, (cx, hi))].into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map_or((lo, cy), |e| e.1)
+    }
+
+    /// What raid `wave` (the first is 1) brings, coming on `day`: the
+    /// skeletons, so many of them armoured, and the other kinds - the ones
+    /// that come raid by raid (armoured, hounds, crows, the bloated) by the
+    /// raids at the old pace (`kinds_wave`). A wave is never smaller than
+    /// the last (the owner, 2026-11-26): what is short of it comes as
+    /// skeletons. (`raise_dead` sends it; the wave timer's tip tells it
+    /// ahead, by the town as it is now - the skeletons grow with the
+    /// people.)
+    pub fn raid_mix(&self, wave: u32, day: u32) -> RaidMix {
+        let kw = self.kinds_wave(wave);
+        let (giants, hounds, necros) = (self.giants_in(wave), self.hounds_in(kw), self.necros_in(wave));
+        let crows = if self.years_in(day) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
+        let bloated = self.bloated_in(kw);
+        let others = giants + hounds + crows + bloated + necros;
+        let size = self.raid_size(wave).max(self.last_wave.saturating_sub(others));
+        let armoured = self.armoured_in(kw, size);
+        RaidMix { skeletons: size - armoured, armoured, giants, hounds, crows, bloated, necros }
     }
 
     /// How many of raid `wave`'s `size` skeletons wear iron: none before
@@ -534,6 +566,17 @@ impl Game {
         // (No sooner than the next dawn: one behind its day comes then.)
         let dawn = self.clock.day() + (self.clock.day_frac() > 0.25) as u32;
         Some((self.raid_day(self.raids_sent).max(dawn), side))
+    }
+
+    /// Where the next wave will rise, while raids are on and the hall
+    /// stands: a spot on the map's edge for each place it rises at - today
+    /// one (`find_raid_from`), its crowd spread along the edge round it
+    /// (`edge_place`). The war map marks each with a skull.
+    pub fn next_wave_spots(&self) -> Vec<(f32, f32)> {
+        if !self.raids || self.hall.is_none() {
+            return Vec::new();
+        }
+        self.find_raid_from().into_iter().collect()
     }
 
     /// Where the dead come from: those about now, while there are any; else

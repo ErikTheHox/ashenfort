@@ -198,6 +198,10 @@ impl Game {
             } else if of(Kind::CoalMine) + of(Kind::CharcoalBurner) == 0 {
                 (afford(Kind::CoalMine) && self.seek(Kind::CoalMine, |g| g.found_mine(Kind::CoalMine, centre)))
                     || (day >= CHARCOAL_DAY && afford(Kind::CharcoalBurner) && self.seek(Kind::CharcoalBurner, |g| g.found_lodge(Kind::CharcoalBurner, centre, town)))
+            } else if of(Kind::CoalMine) == 0 && of(Kind::IronMine) == 0 {
+                // (A coal mine before the iron mine even with a charcoal
+                // burner for coal: the iron mine's lock, 2026-11-27.)
+                afford(Kind::CoalMine) && self.seek(Kind::CoalMine, |g| g.found_mine(Kind::CoalMine, centre))
             } else if of(Kind::IronMine) == 0 {
                 afford(Kind::IronMine) && self.seek(Kind::IronMine, |g| g.found_mine(Kind::IronMine, centre))
             } else if of(Kind::Smelter) == 0 {
@@ -412,9 +416,9 @@ impl Game {
         // (The stone mine first: coal and iron wait for it, `Kind::requires`.)
         for (kind, people) in [(Kind::Mine, STONE_MINE_PEOPLE), (Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {
             // (No iron mine before a coal mine is marked: the owner, 2026-11-20.)
-            // (A charcoal burner's coal counts too since 2026-11-26, the
-            // owner: a town burning its coal never opened an iron mine.)
-            let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) + of(Kind::CharcoalBurner) > 0;
+            // (A coal mine first: the iron mine's lock since 2026-11-27, the
+            // owner - a charcoal burner counted from 2026-11-26.)
+            let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) > 0;
             if afford(kind) && of(kind) == 0 && pop >= people && coal_first && self.seek(kind, |g| g.found_mine(kind, centre)) {
                 return;
             }
@@ -1521,7 +1525,7 @@ impl Game {
             // Centred on the channel, a few pixels onto each bank, its door
             // on the bank the village can reach.
             let (mx, my) = (x + ux * (ahead - behind) / 2.0, y + uy * (ahead - behind) / 2.0);
-            let half = ((span / 2.0).ceil() as u8 + 3).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
+            let half = ((span / 2.0).ceil() as u8 + BRIDGE_ONTO_LAND).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
             let end = half as f32 + 1.0;
             let (dx, dy) = match (far.reaches(mx + ux * end, my + uy * end), far.reaches(mx - ux * end, my - uy * end)) {
                 (true, false) => (ux, uy),
@@ -1554,8 +1558,8 @@ impl Game {
         })
     }
 
-    /// A bridge fitted to the water under it: just long enough to reach a
-    /// few pixels onto each bank along its axis.
+    /// A bridge fitted to the water under it: just long enough to reach
+    /// BRIDGE_ONTO_LAND pixels onto each bank along its axis.
     pub fn fit_bridge(&self, mut pose: Pose) -> Pose {
         let w = &self.world;
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
@@ -1564,7 +1568,7 @@ impl Game {
         // Only over water: on dry land (or chained from another bridge) it keeps its full length.
         if wet(pose.x, pose.y) {
             let (ahead, behind) = (run(1.0), run(-1.0));
-            let half = (ahead.max(behind) as u8 + 3).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
+            let half = (ahead.max(behind) as u8 + BRIDGE_ONTO_LAND).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
             pose.span = half;
         }
         pose

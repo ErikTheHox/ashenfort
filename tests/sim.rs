@@ -754,6 +754,22 @@ fn farmers_spin_yarn_in_winter() {
     assert!(game.hemp < 40, "the yarn should have been spun from the hemp in store");
 }
 
+/// A bridge fitted over a river reaches BRIDGE_ONTO_LAND (6) px onto
+/// each bank (3 until 2026-11-27, the owner's).
+#[test]
+fn a_bridge_reaches_six_pixels_onto_each_bank() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 246..266 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let game = Game::with_world(world, 2);
+    let p = game.fit_bridge(pose(Kind::Bridge, 256.5, 256.5, 1.0, 0.0));
+    // (From the middle, 10 px of water each way, then the land.)
+    assert_eq!(p.span, 10 + BRIDGE_ONTO_LAND, "half its length: the water and {BRIDGE_ONTO_LAND} px of land");
+}
+
 /// A river can only be crossed where there is a bridge - and once one is
 /// built, the way is open.
 #[test]
@@ -3687,6 +3703,33 @@ fn militia_are_raised_with_wooden_arms_and_fight() {
     assert!(game.skeletons.is_empty() && game.slain >= 1, "the militia put it down: {} left", game.skeletons.len());
 }
 
+/// What the wave timer's tip tells of the next raid (`Game::raid_mix`)
+/// is what comes (the owner, 2026-11-27: the enemies listed on hover).
+#[test]
+fn the_raid_told_ahead_is_the_raid_that_comes() {
+    use final_defense::sim::dead::{DeadKind, RaidMix};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 3_000);
+    game.raids = true;
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    for _ in 0..2 {
+        let (day, _) = game.next_raid().expect("a raid ahead");
+        // (Sent at dawn, a quarter into its day. The clock put on days at
+        // once, the town is let settle first - those who missed their meals
+        // die - for the raid grows with the people, told as it is now.)
+        game.clock.tick = day as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 5;
+        run(&mut game, 3);
+        let told = game.raid_mix(game.raids_sent + 1, day);
+        game.skeletons.clear();
+        run(&mut game, 7);
+        let n = |k: DeadKind| game.skeletons.iter().filter(|s| s.kind == k).count() as u32;
+        let came = RaidMix { skeletons: n(DeadKind::Skeleton), armoured: n(DeadKind::Armoured), giants: n(DeadKind::Giant), hounds: n(DeadKind::Hound), crows: n(DeadKind::Crow), bloated: n(DeadKind::Bloated), necros: n(DeadKind::Necromancer) };
+        assert!(told.total() > 0 && told == came, "told {told:?}, came {came:?}");
+    }
+}
+
 /// The dead are drawn to a garrison before the town hall and the houses
 /// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
 /// the north, the hall to the south, a garrison off to the east, goes to
@@ -3728,9 +3771,12 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     assert!(game.locked(Kind::Mine).is_none(), "a stone mine is not");
     game.world.nodes.push((380.0, 380.0, Kind::Mine.quarries().unwrap()));
     game.place(pose(Kind::Mine, 380.0, 380.0, 0.0, -1.0)).unwrap();
-    for kind in [Kind::CoalMine, Kind::IronMine] {
-        assert!(game.locked(kind).is_none(), "{kind:?} open once a stone mine is marked");
-    }
+    assert!(game.locked(Kind::CoalMine).is_none(), "a coal mine open once a stone mine is marked");
+    // And the iron mine once a coal mine is marked too (the owner, 2026-11-27).
+    assert_eq!(game.locked(Kind::IronMine), Some("BUILD A COAL MINE BEFORE AN IRON MINE"));
+    game.world.nodes.push((120.0, 380.0, Kind::CoalMine.quarries().unwrap()));
+    game.place(pose(Kind::CoalMine, 120.0, 380.0, 0.0, -1.0)).unwrap();
+    assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is marked");
 }
 
 /// The villagers' first tavern goes as near the hall as it fits: houses
@@ -12413,4 +12459,18 @@ fn travellers_pass_through_and_lodge() {
     assert!(game.visitors > 0, "travellers should have come by");
     assert!(game.visitors as usize > game.guests() + game.stayed as usize, "most should have walked on");
     assert_eq!(game.starved, 0);
+}
+
+/// An iron mine waits for a coal mine placed - its site is enough; a
+/// weaver for a sheep farm, not a farm (the owner, 2026-11-27).
+#[test]
+fn an_iron_mine_after_a_coal_mine_and_a_weaver_after_sheep() {
+    assert!(Kind::IronMine.requires().iter().any(|any| any == &[Kind::CoalMine]), "a coal mine, no other, before an iron mine");
+    assert!(!Kind::IronMine.built_first().contains(&Kind::CoalMine), "its site is enough");
+    assert_eq!(Kind::Weaver.requires(), &[&[Kind::Woodcutter][..], &[Kind::SheepFarm][..]], "a sheep farm, not a farm");
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Farm, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Weaver), Some("BUILD A SHEEP FARM BEFORE A WEAVER"), "a farm is not enough");
 }

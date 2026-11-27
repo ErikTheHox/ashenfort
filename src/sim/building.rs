@@ -4135,7 +4135,10 @@ impl Kind {
             // The industry starts with a forester (owner, 2026-11-21).
             Mine | CharcoalBurner | ClayPit => &[&[Woodcutter]],
             // A stone mine before coal and iron (the owner, 2026-11-26).
-            CoalMine | IronMine => &[&[Woodcutter], &[Mine]],
+            CoalMine => &[&[Woodcutter], &[Mine]],
+            // (A coal mine placed before it - a site will do: the owner,
+            // 2026-11-27.)
+            IronMine => &[&[Woodcutter], &[Mine], &[CoalMine]],
             Stable => &[&[Woodcutter], &[HayCutter]],
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],
@@ -4158,7 +4161,8 @@ impl Kind {
             ArrowSupply => &[&[Arrowsmith]],
             Tannery => &[&[Woodcutter], &[Hunter, SheepFarm, PigFarm]],
             Leatherworker => &[&[Tannery]],
-            Weaver => &[&[Woodcutter], &[Farm, SheepFarm]],
+            // (A sheep farm, not a farm's hemp too: the owner, 2026-11-27.)
+            Weaver => &[&[Woodcutter], &[SheepFarm]],
             TileKiln => &[&[Woodcutter], &[ClayPit]],
             Potter => &[&[Woodcutter], &[ClayPit]],
             Carpenter => &[&[Woodcutter]],

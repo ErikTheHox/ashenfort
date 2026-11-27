@@ -1024,7 +1024,10 @@ there, as docks share their water, and settlers found one no nearer another of i
 finds nothing; `GAME_REGROWTH` (1.25) and `FORAGE_REGROWTH` (2.5) were raised so a lone hut by the
 woods makes what it did when it roamed 1,500 px. (Cut to 1.0 and 2.0 on 2026-11-25, with every other source a fifth less, the owner finding too
 much of everything late on; the constants in `config.rs` carry the old values.) `Session::draw_reaches` rings the area of the
-building being placed or pointed at, and `draw_kin` paler those of the others of its kind, sites
+building being placed or pointed at (a mine's nodes instead: `draw_nodes`, since 2026-11-27 each
+a rock outline of 13 corners, each placed by `hash01` of the node's place - straight edges between,
+some corners notched in - green free, amber a site, red worked, and the worked one's
+`Game::mine_age_pace` written over it on the `ui` layer), and `draw_kin` paler those of the others of its kind, sites
 too, whenever that kind is in hand or pointed at in the build menu, wherever the cursor is
 (2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock, brigade,
 tower, ballista, market, farm, garrisons, stores; a planner's is `draw_zones`, its sites included

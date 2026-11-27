@@ -316,7 +316,12 @@ other castle-building games; the rules are our own.
   for the next one (a yellow shield); a garrison with soldiers and no food in store (a yellow
   bowl); a tower under half its arrows, or a ballista under half its bolts (a yellow arrow).
   Several at one building stand side by side above it. The war panel counts them, each by the
-  sign the war map draws (`render::war_alerts`): breaches, no kit, no food, low arrows.
+  sign the war map draws (`render::war_alerts`): breaches, no kit, no food, low arrows. And
+  since 2026-11-27 (the owner's) it marks where the next wave will rise with a skull on an amber
+  plate (a loss's is red): on the spot on the map's edge when that is in view, else pinned to the
+  view's edge on the line from the middle of the screen toward it; and on the minimap. Pointed
+  at, it tells the wave's day and side. One skull for each place the wave rises at - today a
+  wave rises at one spot (`Game::next_wave_spots`), its crowd spread along the edge round it.
 - **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
   soldiers walk home and are let go there: villagers again, at the age they were, coming out of
   the door. All their gear is handed in (since 2026-11-21, the owner's; before, only the weapons,

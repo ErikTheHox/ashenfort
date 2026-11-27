@@ -364,6 +364,9 @@ const SETTING_NAMES: [&str; SETTING_ROWS] = ["PIXEL SIZE", "FULLSCREEN", "AUTOSA
 pub enum SetHit {
     Row(usize, u8),
     Size(usize),
+    /// Everything on the page as the game comes - not the keys (the owner,
+    /// 2026-11-27).
+    Defaults,
     Back,
 }
 
@@ -390,9 +393,9 @@ fn sizes_in_order() -> Vec<usize> {
 
 impl SettingsPage<'_> {
     /// The panel, each row's widget box (x, y, w, h), the dropdown's list
-    /// (one box per size) and the BACK button.
+    /// (one box per size), and the DEFAULTS and BACK buttons side by side.
     #[allow(clippy::type_complexity)]
-    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), Vec<(i32, i32, i32, i32)>, Vec<(i32, i32, i32, i32)>, (i32, i32, i32, i32)) {
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), Vec<(i32, i32, i32, i32)>, Vec<(i32, i32, i32, i32)>, [(i32, i32, i32, i32); 2]) {
         let label_w = SETTING_NAMES.iter().map(|n| text_width(n)).max().unwrap_or(0) + 12;
         let pw = 2 * PAD + label_w + SET_WIDGET_W;
         let ph = 2 * PAD + 2 * LINE + GAP + SETTING_ROWS as i32 * SET_ROW + GAP + PLANK_H;
@@ -412,18 +415,22 @@ impl SettingsPage<'_> {
             .collect::<Vec<_>>();
         let (dx, dy, dw, dh) = widgets[PIXEL];
         let sizes = (0..PIXEL_SCALES.len() as i32).map(|k| (dx, dy + dh + k * 11, dw, 11)).collect();
-        let back = ((w - WIDE) / 2, top + SETTING_ROWS as i32 * SET_ROW + GAP, WIDE, PLANK_H);
-        ((px, py, pw, ph), widgets, sizes, back)
+        let (by, half) = (top + SETTING_ROWS as i32 * SET_ROW + GAP, (WIDE - GAP) / 2);
+        let buttons = [((w - WIDE) / 2, by, half, PLANK_H), ((w - WIDE) / 2 + half + GAP, by, half, PLANK_H)];
+        ((px, py, pw, ph), widgets, sizes, buttons)
     }
 
     pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<SetHit> {
-        let (_, widgets, sizes, back) = self.layout(frame.w as i32, frame.h as i32);
+        let (_, widgets, sizes, [defaults, back]) = self.layout(frame.w as i32, frame.h as i32);
         let inside = |(x, y, w, h): (i32, i32, i32, i32), pad: i32| mx >= x - pad && my >= y - pad && mx < x + w + pad && my < y + h + pad;
         if self.open {
             return sizes.iter().position(|&b| inside(b, 0)).map(|k| SetHit::Size(sizes_in_order()[k]));
         }
         if inside(back, 0) {
             return Some(SetHit::Back);
+        }
+        if inside(defaults, 0) {
+            return Some(SetHit::Defaults);
         }
         widgets.iter().enumerate().find(|&(_, &b)| inside(b, 3)).map(|(k, &(x, _, w, _))| {
             let level = (((mx - x) as f32 / (w - 1).max(1) as f32).clamp(0.0, 1.0) * 10.0).round() as u8;
@@ -432,7 +439,7 @@ impl SettingsPage<'_> {
     }
 
     pub fn draw(&self, frame: &mut Frame, over: Option<SetHit>) {
-        let ((px, py, pw, _), widgets, sizes, back) = self.layout(frame.w as i32, frame.h as i32);
+        let ((px, py, pw, _), widgets, sizes, [defaults, back]) = self.layout(frame.w as i32, frame.h as i32);
         art::panel_box(frame, px, py, pw, (back.1 + back.3 + PAD) - py);
         let title = "SETTINGS";
         text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
@@ -458,9 +465,10 @@ impl SettingsPage<'_> {
                 }
             }
         }
-        let (bx, by, bw, bh) = back;
-        art::button_box(frame, bx, by, bw, bh, if over == Some(SetHit::Back) { art::Tone::Lit } else { art::Tone::Plain });
-        text(frame, bx + (bw - text_width("BACK")) / 2, by + (bh - CHAR_H) / 2, "BACK", INK);
+        for ((bx, by, bw, bh), (label, hit)) in [defaults, back].into_iter().zip([("DEFAULTS", SetHit::Defaults), ("BACK", SetHit::Back)]) {
+            art::button_box(frame, bx, by, bw, bh, if over == Some(hit) { art::Tone::Lit } else { art::Tone::Plain });
+            text(frame, bx + (bw - text_width(label)) / 2, by + (bh - CHAR_H) / 2, label, INK);
+        }
         // The dropdown's list, over the rows under it.
         // (One recess, the row pointed at in gold, the size set marked.)
         if self.open && let (Some(&(x, y, w, _)), Some(&(_, ly, _, lh))) = (sizes.first(), sizes.last()) {
