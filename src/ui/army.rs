@@ -30,8 +30,9 @@ pub(super) enum ArmyAct {
     /// The town plan: a group's share set (group, percent), or a ready-made plan.
     Share(u8, u8),
     Preset(u8),
-    /// The town plan's stone a day for stone roads set.
-    Roads(u8),
+    /// A paving yard's stone a day for stone roads set (`Command::Roads`):
+    /// the yard, the stone.
+    Roads(u16, u8),
     /// A planner's slider set (`Command::Zone`): the building, which
     /// slider, the percent.
     Zone(u16, u8, u8),
@@ -184,7 +185,7 @@ impl ArmyPanel {
             (Some(ArmyAct::Share(g, _)), Look::Slider(_)) => Some(ArmyAct::Share(g, ((u - p.x) * 100 / (p.w - 1).max(1)).clamp(0, 100) as u8)),
             (Some(ArmyAct::Zone(b, k, _)), Look::Slider(_)) => Some(ArmyAct::Zone(b, k, ((u - p.x) * 100 / (p.w - 1).max(1)).clamp(0, 100) as u8)),
             (Some(ArmyAct::Crew(t, _)), Look::Slider(_)) => Some(ArmyAct::Crew(t, (((u - p.x) as f32 / (p.w - 1).max(1) as f32 * TOWER_ARCHERS as f32).round() as i32).clamp(0, TOWER_ARCHERS as i32) as u8)),
-            (Some(ArmyAct::Roads(_)), Look::Slider(_)) => Some(ArmyAct::Roads(((u - p.x) * ROAD_BUDGET_MAX as i32 / (p.w - 1).max(1)).clamp(0, ROAD_BUDGET_MAX as i32) as u8)),
+            (Some(ArmyAct::Roads(y, _)), Look::Slider(_)) => Some(ArmyAct::Roads(y, ((u - p.x) * ROAD_BUDGET_MAX as i32 / (p.w - 1).max(1)).clamp(0, ROAD_BUDGET_MAX as i32) as u8)),
             (act, _) => act,
         })
     }
@@ -534,7 +535,7 @@ impl Session {
     /// screen (the menu's foot just above the build menu's tabs).
     pub(super) fn army_panels(&self, fw: i32, fh: i32) -> Vec<ArmyPanel> {
         let tabs = Layout::tabs(&self.menu_rows()[1], fw, fh);
-        [self.garrison_panel(), self.order_menu(tabs.y - 5), self.plan_panel(fw, fh), self.planner_panel()].into_iter().flatten().collect()
+        [self.garrison_panel(), self.order_menu(tabs.y - 5), self.plan_panel(fw, fh), self.planner_panel(), self.paving_panel()].into_iter().flatten().collect()
     }
 
     /// Where the button or row labelled `label` is on a `fw` x `fh` screen,
@@ -608,19 +609,8 @@ impl Session {
             p.figure(x, y, work, colour, Look::Pic(art::Pic::People), tip);
             y += LINE;
         }
-        // Stone a day for stone roads, and how much of it went today - a
-        // rule above it, apart from the work's bars (the owner, 2026-11-25).
-        p.rule(&mut y);
-        let roads = game.road_budget;
-        p.figure(PANEL_PAD, y, roads.to_string(), INK, Look::Small(Cargo::Stone), format!("ROADS: {roads} STONE A DAY FOR STONE ROADS"));
-        p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Roads(roads)), Look::Slider((roads as u32 * 100 / ROAD_BUDGET_MAX as u32) as u8));
-        y += LINE + 1;
-        let today = game.paved_today.min(roads as u32);
-        p.figure(PANEL_PAD + art::TOP_ICON + 2, y, format!("{today}/{roads}"), DIM, Look::Text, format!("ROAD STONE TODAY: {today} OF {roads}"));
-        // (The free hands on the same line, at its right.)
-        let free = game.free_hands().to_string();
-        p.figure(PANEL_PAD + inner - art::TOP_ICON - 2 - text_width(&free), y, free.clone(), DIM, Look::Pic(art::Pic::NoWork), format!("FREE HANDS: {free}"));
-        y += LINE;
+        // (The stone roads' slider is the paving yards' since 2026-11-27:
+        // `paving_panel`.)
         // (Its first row is named BUILD AREA: no heading of its own, the
         // plan as short as it can be over the build menu.)
         if let Some(hall) = game.hall {
@@ -683,6 +673,42 @@ impl Session {
     /// its build area and zones (`zone_rows`). Its site's too, to be set in
     /// one go before it is built (the owner, 2026-11-25), though they take
     /// hold only once it is (`Game::planner_at`).
+    /// A paving yard's panel, held or pinned (the owner, 2026-11-27: the
+    /// town plan's ROADS slider till then): its stone a day for the stone
+    /// roads, 0 to ROAD_BUDGET_MAX; then the town's, all its yards
+    /// together, how much of it went today, and the free hands who pave.
+    pub(super) fn paving_panel(&self) -> Option<ArmyPanel> {
+        let game = &self.game;
+        let yard = |i: &u16| game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::PavingYard);
+        let i = [self.pinned, self.held].into_iter().flatten().find(yard)?;
+        let b = game.buildings.get(i as usize)?.as_ref()?;
+        let mut p = ArmyPanel::new(PLAN_W);
+        let inner = p.inner();
+        // (As the town plan had it.)
+        let label_w = 7 * CHAR_W;
+        let mut y = PANEL_PAD;
+        p.line(&mut y, b.kind().name().to_string(), INK);
+        if !b.built {
+            p.line(&mut y, "TAKES HOLD ONCE BUILT".to_string(), DIM);
+        }
+        p.rule(&mut y);
+        let stone = b.road_stone;
+        p.figure(PANEL_PAD, y, stone.to_string(), INK, Look::Small(Cargo::Stone), format!("ROADS: {stone} STONE A DAY FOR STONE ROADS"));
+        p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Roads(i, stone)), Look::Slider((stone as u32 * 100 / ROAD_BUDGET_MAX as u32) as u8));
+        y += LINE + 1;
+        let roads = game.road_budget();
+        let today = game.paved_today.min(roads);
+        p.figure(PANEL_PAD + art::TOP_ICON + 2, y, format!("{today}/{roads}"), DIM, Look::Text, format!("ROAD STONE TODAY, ALL THE PAVING YARDS: {today} OF {roads}"));
+        // (The free hands on the same line, at its right.)
+        let free = game.free_hands().to_string();
+        p.figure(PANEL_PAD + inner - art::TOP_ICON - 2 - text_width(&free), y, free.clone(), DIM, Look::Pic(art::Pic::NoWork), format!("FREE HANDS: {free}"));
+        y += LINE;
+        p.h = y + PANEL_PAD - GAP;
+        (p.x, p.y) = (super::beside_side_buttons(), TOP_BAR + 2);
+        p.close = Some(if Some(i) == self.held { Close::Held } else { Close::Pinned });
+        Some(p)
+    }
+
     pub(super) fn planner_panel(&self) -> Option<ArmyPanel> {
         let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::TownPlanner);
         let i = [self.pinned, self.held].into_iter().flatten().find(planner)?;
@@ -730,7 +756,7 @@ impl Session {
             }),
             ArmyAct::Share(g, to) => self.game.apply(Command::Plan(reshare(self.game.plan, g as usize, to))),
             ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
-            ArmyAct::Roads(stone) => self.game.apply(Command::Roads(stone)),
+            ArmyAct::Roads(yard, stone) => self.game.apply(Command::Roads(yard, stone)),
             ArmyAct::Zone(planner, slider, percent) => self.game.apply(Command::Zone(planner, slider, percent)),
             ArmyAct::AutoBuild(planner, on) => self.game.apply(Command::AutoBuild(planner, on)),
             ArmyAct::Crew(tower, size) => self.game.apply(Command::Crew(tower, size)),
