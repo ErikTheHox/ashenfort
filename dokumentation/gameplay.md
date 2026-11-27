@@ -272,7 +272,7 @@ Workshops (bakery, smithy, smelter, weaponsmith, brewery) smoke only while someo
 The wind changes through the day: its strength and its direction drift, and smoke drifts with
 it.
 
-A wooden bridge is as long as the water it crosses, plus a few pixels onto each bank: from 16
+A wooden bridge is as long as the water it crosses, plus 6 px onto each bank (`BRIDGE_ONTO_LAND`; 3 until 2026-11-27, the owner's): from 16
 up to 60 pixels. Placed over water it is fitted to the water along its axis; on land, or chained
 from another bridge, it is the longest. Each end must rest on land - or on another bridge, so
 wider water is crossed by a chain of them. Paths and newcomers use bridges as soon as

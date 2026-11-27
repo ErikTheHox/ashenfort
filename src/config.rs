@@ -833,6 +833,9 @@ pub const BRIDGE_PEOPLE: usize = 40;
 pub const PEOPLE_PER_BRIDGE: usize = 150;
 pub const BRIDGE_SPACING: f32 = 300.0;
 pub const BRIDGE_SEARCH: f32 = 800.0;
+/// How far a bridge reaches onto each bank past the water, along its axis
+/// (3 until 2026-11-27, the owner: "2-3 px more into the land").
+pub const BRIDGE_ONTO_LAND: u8 = 6;
 
 // --- Tools --------------------------------------------------------------------
 /// A smithy forges two tools from a unit of iron in TOOL_TICKS, for the
