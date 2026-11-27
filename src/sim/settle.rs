@@ -521,7 +521,8 @@ impl Game {
             return;
         }
         // (Not through `seek`: with fires enough it looks nowhere, and that is no reason to wait.)
-        if afford(Kind::FirePit) {
+        // (Its stone in store first: it takes no wood since 2026-11-27.)
+        if afford(Kind::FirePit) && stone(Kind::FirePit) {
             self.found_fire();
         }
     }
