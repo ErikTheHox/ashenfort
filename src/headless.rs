@@ -132,6 +132,40 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, (ax + bx) / 2.0, (ay + by) / 2.0, 2, &format!("map_old_bridge_{k}"), &args.out);
             }
             println!("old roads: {} bridges", bridges.len());
+            // How much of the mountains is high enough for snow, in winter
+            // (over 0.8) and all year (0.95) - the owner wants most of a
+            // range bare rock (2026-11-25).
+            {
+                let w = &game.world;
+                let hs: Vec<f32> = (0..w.size).step_by(16).flat_map(|y| (0..w.size).step_by(16).map(move |x| (x, y))).filter(|&(x, y)| w.ground[w.idx(x, y)] == crate::world::G_MOUNTAIN).map(|(x, y)| w.height(x as f32, y as f32)).collect();
+                let share = |line: f32| hs.iter().filter(|&&h| h > line).count() as f32 * 100.0 / hs.len().max(1) as f32;
+                println!("mountain snow: winter {:.0}%, all year {:.0}%", share(0.8), share(0.95));
+            }
+            // A range by the north edge, deep in it: its ridges, at
+            // midsummer and midwinter (the owner, 2026-11-27).
+            {
+                let w = &game.world;
+                // (By the map's north edge: a walled map's range, not one
+                // standing in the land.)
+                let (sx, sy) = (w.size as f32 / 2.0, 900.0);
+                let near = (0..w.size).step_by(8).flat_map(|y| (0..w.size).step_by(8).map(move |x| (x, y))).filter(|&(x, y)| {
+                    // (Deep in a range: mountain 500 px round, not a spur.)
+                    (0..8).all(|k| {
+                        let a = k as f32 * std::f32::consts::TAU / 8.0;
+                        let (px, py) = (x as f32 + a.cos() * 500.0, y as f32 + a.sin() * 500.0);
+                        w.inside(px as i32, py as i32) && w.ground[w.idx(px as usize, py as usize)] == crate::world::G_MOUNTAIN
+                    }) && w.ground[w.idx(x, y)] == crate::world::G_MOUNTAIN
+                }).min_by_key(|&(x, y)| (x as i64 - sx as i64).pow(2) + (y as i64 - sy as i64).pow(2));
+                if let Some((mx, my)) = near {
+                    let (x, y) = (mx as f32, my as f32);
+                    for (name, season) in [("summer", 1), ("winter", 3)] {
+                        game.clock.tick = (season * SEASON_DAYS as u64 + SEASON_DAYS as u64 / 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+                        shot(&game, &mut renderer, x, y, 1, &format!("map_range_{name}"), &args.out);
+                        shot(&game, &mut renderer, x, y, 4, &format!("map_range_{name}_z4"), &args.out);
+                        shot(&game, &mut renderer, x, y, 16, &format!("map_range_{name}_z16"), &args.out);
+                    }
+                }
+            }
             // The highest mountain, close up and from a little further out, at midsummer.
             game.clock.tick = (SEASON_DAYS as u64 * 3 / 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
             let w = &game.world;
@@ -2984,6 +3018,22 @@ fn ui_shots(game: Game, args: &Args) {
         (session.cam.x, session.cam.y) = (cx, cy);
     }
     session.renderer.war_map = false;
+    // A wall going up by the town, its card - the whole line's - pinned,
+    // starred.
+    let wall = [-180.0, 170.0, -230.0, 220.0].iter().find_map(|&dy| {
+        let plan = session.game.plan_line(Kind::StoneWall, (c - 120.0, c + dy), None, (c + 80.0, c + dy), false);
+        session.game.place_line(plan, false).ok()
+    });
+    if let Some(sections) = wall.and_then(|l| session.game.lines[l as usize].as_ref()).map(|l| l.sections.clone()) {
+        let _ = session.game.apply(crate::sim::Command::Star(sections[0]));
+        let at = session.game.buildings[sections[0] as usize].as_ref().map(|b| (b.pose.x, b.pose.y));
+        if let Some((x, y)) = at {
+            let (cx, cy) = (session.cam.x, session.cam.y);
+            (session.cam.x, session.cam.y, session.pinned) = (x, y, Some(sections[0]));
+            snap(&mut session, Input::default(), "wall_card");
+            (session.cam.x, session.cam.y, session.pinned) = (cx, cy, None);
+        }
+    }
     // Hovering a house, wherever one ended up.
     // (A young village may have no house yet: one is built by the hall, and
     // the clock run on till people have moved in.)

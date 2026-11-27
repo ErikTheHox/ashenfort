@@ -643,15 +643,20 @@ fn draw_mark(frame: &mut Frame, x: i32, y: i32, flow: Flow, pinned: bool) {
 }
 
 impl Session {
-    /// The card of building `i`, if it has one: every building but the laid
-    /// ones (walls, gates, moats) and bridges.
+    /// The card of building `i`, if it has one: every building but a
+    /// finished bridge - a wall's, a gatehouse's or a moat's piece the card
+    /// of its whole line (`line_card`).
     pub(super) fn card(&self, i: u16, pinned: bool) -> Option<Card> {
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let kind = b.kind();
         // (A bridge being built has its site's card - to star it, the owner's
         // ask, 2026-11-20; a finished one, none.)
-        if kind.laid() || (kind == Kind::Bridge && b.built) {
+        if kind == Kind::Bridge && b.built {
             return None;
+        }
+        if kind.laid() {
+            let card = self.line_card(self.game.line_with(i)?, pinned);
+            return Some(if pinned { card } else { card.glance() });
         }
         let card = if !b.built {
             self.site_card(b, i)
@@ -913,6 +918,63 @@ impl Session {
             rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
         }
         Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, groups: Vec::new() }
+    }
+
+    /// A wall's (or a moat's) card, for its whole line (the owner,
+    /// 2026-11-27: walls clickable, their priority while they go up): how
+    /// many of its pieces stand, its builders, how far it is built, what is
+    /// left of all it takes; pinned, while any of it goes up, the star - for
+    /// the whole line (`Command::Star`).
+    fn line_card(&self, l: usize, pinned: bool) -> Card {
+        let g = &self.game;
+        let Some(line) = g.lines[l].as_ref() else { return Card { title: String::new(), rows: Vec::new(), cells: Vec::new(), per_row: 1, pinned, star: None, groups: Vec::new() } };
+        let parts: Vec<(u16, &Building)> = line.sections.iter().chain(&line.gates).filter_map(|&j| g.buildings.get(j as usize)?.as_ref().map(|b| (j, b))).collect();
+        let up = |b: &Building| b.built;
+        let standing = parts.iter().filter(|(_, b)| up(b)).count();
+        let (work, done) = parts.iter().fold((0u32, 0u32), |(w, d), (_, b)| {
+            let k = b.kind().build_work().max(1);
+            (w + k, d + if up(b) { k } else { b.progress.min(k) })
+        });
+        let builders = g.npcs.iter().filter(|n| matches!(n.state, crate::sim::npc::State::Build | crate::sim::npc::State::ToBuild) && parts.iter().any(|(j, _)| *j == n.site)).count();
+        let mut rows = vec![
+            Row::Pair("BUILT".to_string(), format!("{standing} OF {}", parts.len()), INK),
+            Row::Pair("BUILDERS".to_string(), builders.to_string(), INK),
+            Row::Built(done * 100 / work.max(1)),
+        ];
+        let rank = parts.iter().filter_map(|(j, _)| g.starred.iter().position(|s| s == j)).min();
+        if let Some(k) = rank {
+            rows.push(Row::Marks(vec![(Mark::Rank, (k + 1).to_string(), GOOD, format!("BUILT FIRST - NUMBER {} OF THE SITES STARRED", k + 1))]));
+        }
+        // What is left of all it takes, the pieces still going up (each
+        // good any of them takes: a gatehouse's wood with a wall's stone).
+        let mut goods: Vec<Cargo> = Vec::new();
+        for (_, b) in &parts {
+            for (c, _) in b.kind().build_costs() {
+                if !goods.contains(&c) {
+                    goods.push(c);
+                }
+            }
+        }
+        let mut cells = Vec::new();
+        for c in goods {
+            let (mut left, mut total) = (0u32, 0u32);
+            for (_, b) in &parts {
+                let (work, cost) = (b.kind().build_work().max(1), b.kind().build_costs().iter().find(|&&(k, _)| k == c).map_or(0, |&(_, n)| n));
+                total += cost;
+                if !up(b) {
+                    left += cost - b.progress.min(work) * cost / work;
+                }
+            }
+            if total > 0 {
+                cells.push(Cell { cargo: c, have: left, room: total, flow: None, off: None, of: true, per_day: None });
+            }
+        }
+        rows.push(Row::Rule);
+        if !cells.is_empty() {
+            rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
+        }
+        let star = (pinned && standing < parts.len()).then(|| parts.iter().filter(|(_, b)| !up(b)).all(|(j, _)| g.starred.contains(j)));
+        Card { title: line.kind.name().to_string(), rows, cells, per_row: 1, pinned, star, groups: Vec::new() }
     }
 
     /// Any other building at work: its workers, what it made this year, a

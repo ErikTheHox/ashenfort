@@ -643,6 +643,10 @@ fn cobble(x: usize, y: usize) -> Option<(u32, i32)> {
     Some((near.1, if toward > 1.2 { 1 } else if toward < -1.2 { -1 } else { 0 }))
 }
 
+/// How far either way along the light a mountain pixel looks for the lie of
+/// its mountainside (`mountain_pixel`).
+const MOUNTAIN_BROAD: f32 = 40.0;
+
 /// A pixel of a mountain range: bare rock, lit strongly on the faces turned
 /// toward the light and dark on the others, a dark line of cliff where it
 /// meets the land, snow on the crests all year and lower down in winter.
@@ -652,8 +656,12 @@ fn mountain_pixel(scene: &Scene, x: usize, y: usize, height: f32, f: &mut u32, s
     let (w, pal) = (scene.w, scene.pal);
     let (fx, fy) = (x as f32, y as f32);
     let slope = w.height(fx - 6.0, fy - 6.0) - w.height(fx + 6.0, fy + 6.0);
+    // (And the lie of the whole mountainside, some 110 px across: the big
+    // ridges and valleys of a range catch the light too - the owner,
+    // 2026-11-27: "we don't want the flatness".)
+    let broad = w.height(fx - MOUNTAIN_BROAD, fy - MOUNTAIN_BROAD) - w.height(fx + MOUNTAIN_BROAD, fy + MOUNTAIN_BROAD);
     // The light on the faces in a few steps, dithered between them.
-    let light = ((slope * 7.0).clamp(-0.45, 0.45) * 5.0 + BAYER[(y & 3) * 4 + (x & 3)] / 16.0).floor() / 5.0;
+    let light = ((slope * 7.0 + broad * 4.0).clamp(-0.45, 0.45) * 5.0 + BAYER[(y & 3) * 4 + (x & 3)] / 16.0).floor() / 5.0;
     *f = (*f as f32 * (1.0 + light)) as u32;
     // (Not beside a trickle running down it: mountain again just beyond the water.)
     let at = |px: i32, py: i32| if w.inside(px, py) { w.ground[py as usize * w.size + px as usize] } else { G_MOUNTAIN };

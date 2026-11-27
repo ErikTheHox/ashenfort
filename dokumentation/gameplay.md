@@ -185,7 +185,14 @@ on the map.
 - **A walled map's ranges** (valley, passes; since 2026-11-25, the owner: "the high tops everywhere
   looks quite bad") stand mostly as bare grey rock a little over mountain height, rolling gently;
   high snowy peaks rise only in scattered massifs, about a sixth of the range (before, the whole
-  range stood just under the snow line: 80-90% under snow in winter, now about 30%).
+  range stood just under the snow line: 80-90% under snow in winter, now about 30%). Since
+  2026-11-27 (the owner: "we don't want the flatness") the rock is not flat: ridges about 1,100 px
+  apart, with smaller ones a third of that between them, and the valleys between, all mountain still
+  (never down to where the range would open). They are lit as mountains are, and a mountain's face
+  also takes the light by the lie of its whole side, some 110 px across, not only by its own few
+  pixels - so a range reads as ridges and valleys from far out. In winter the snow lies on the
+  ridges' crests, about 38% of the mountains (14% all year); the `map` scenario prints the shares
+  and shoots a range by the north edge (`map_range_*`).
 
 ### The fjord coast
 
@@ -832,6 +839,13 @@ their line of text.
   the site is starred and its card shows a small green star with its place, 1, 2, ... in the
   order starred; clicked again, the star goes. Free hands build the starred sites before any other, the first starred
   first, and bring them what they lack before any other load (see below).
+- **A wall** (or a moat, or a gatehouse in one; since 2026-11-27, the owner's: none had a card
+  before): a click on any piece of it opens the card of its whole line - how many of its pieces
+  stand of all ("Built 3 of 7"), its builders, a hammer and a bar for how far it is built, and
+  **Left of total**, the stone and wood all of it still takes. Pinned while any of it goes up,
+  the star stars every piece of it still going up at once (and clicked again, none): the
+  whole wall built and supplied first. The town's haulers carry to its pieces as to any site,
+  though they never build.
 - **Any other building**: workers against its places; "Not needed now" (dim) or its problems -
   pinned as signs since 2026-11-23 (see the workplace card below), pointed at in red words:
   "Nobody works here", "Short of wheat", "Full - waiting for carriers", "Out of wood", "Horses

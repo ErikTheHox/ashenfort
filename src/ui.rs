@@ -2156,7 +2156,8 @@ impl Session {
             // A site's star clicked: starred - built first - or not; a
             // workplace's: its priority, first and always full, or not.
             if let (true, Some(i)) = (star_hit, card_i) {
-                match self.game.buildings[i as usize].as_ref().filter(|b| b.built).map(|b| b.first) {
+                // (A wall's star is its whole line's, built piece or not.)
+                match self.game.buildings[i as usize].as_ref().filter(|b| b.built && !b.kind().laid()).map(|b| b.first) {
                     Some(first) => drop(self.game.apply(Command::Prioritise(i, !first))),
                     None => drop(self.game.apply(Command::Star(i))),
                 }
@@ -5440,6 +5441,41 @@ mod tests {
         assert!(first(&s), "clicked: first, always full");
         click(&mut s, &mut world, &mut ui);
         assert!(!first(&s), "clicked again: back in the work order");
+    }
+
+    /// A wall going up is clicked as any building (the owner, 2026-11-27):
+    /// its card is its whole line's, with a star; clicked, the star puts
+    /// every piece of it still going up first, clicked again, none.
+    #[test]
+    fn a_wall_is_clicked_and_starred_whole() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 300.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let plan = game.plan_line(Kind::StoneWall, (150.0, 140.0), None, (360.0, 140.0), false);
+        let line = game.place_line(plan, false).unwrap();
+        let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
+        // (A point on the wall's pixels: a section there.)
+        let (wx, wy, hit) = (150..360).find_map(|x| game.building_at(x as f32, 140.0).filter(|i| sections.contains(i)).map(|i| (x as f32, 140.0, i))).expect("a section on the wall's line");
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 180.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let click = |s: &mut Session, (mx, my): (i32, i32), world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx, my, ..Default::default() }, 0.0, world, ui);
+        };
+        let on_wall = s.cam.to_frame(w, h, wx, wy);
+        click(&mut s, on_wall, &mut world, &mut ui);
+        assert_eq!(s.pinned, Some(hit), "the wall clicked: its card pinned");
+        let (x, y, card) = s.pinned_card(w as i32, h as i32).expect("the wall's card");
+        assert_eq!(card.title, "STONE WALL", "the whole line's");
+        assert_eq!(card.star, Some(false), "a star, not yet lit");
+        let (cw, ch) = card.size();
+        let star = (x..x + cw).flat_map(|mx| (y..y + ch).map(move |my| (mx, my))).find(|&(mx, my)| card.star_at(x, y, mx, my)).expect("a star on the card");
+        click(&mut s, star, &mut world, &mut ui);
+        assert!(sections.iter().all(|i| s.game.starred.contains(i)), "starred: every section of it");
+        click(&mut s, star, &mut world, &mut ui);
+        assert!(sections.iter().all(|i| !s.game.starred.contains(i)), "clicked again: none");
     }
 
     /// A workshop's card shows what it makes as a block: every good that
