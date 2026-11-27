@@ -51,6 +51,15 @@ fn the_title_scene_is_a_quiet_town_at_dusk() {
         let w = &s.game.world;
         let sown = (0..w.size * w.size).filter(|&i| final_defense::world::is_crop(w.cover[i]) && ring((i % w.size) as f32, (i / w.size) as f32)).count();
         assert!(sown >= 30_000, "fields sown in the ring: {sown} px");
+        // The wall on the east (the owner, 2026-11-27: "wall, gate,
+        // soldiers"): a stone wall with a gatehouse on the road, its
+        // garrison, and a company of swordsmen up on it from the first frame.
+        for kind in [Kind::StoneWall, Kind::Gate, Kind::Garrison] {
+            assert!(built.iter().any(|b| b.kind() == kind), "{kind:?} in the scene");
+        }
+        assert!(s.game.soldiers.len() >= 10 && s.game.soldiers.iter().all(|x| x.up.is_some()), "the watch up on the wall: {} soldiers", s.game.soldiers.len());
+        let along = |s: &Scene| s.game.soldiers.iter().filter_map(|x| x.up).map(|u| u.s).sum::<f32>() / s.game.soldiers.len().max(1) as f32;
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
         let people = s.game.villagers();
         let mut carts = 0;
         for _ in 0..180 * 30 {
@@ -61,7 +70,10 @@ fn the_title_scene_is_a_quiet_town_at_dusk() {
             assert!((0.84..0.94).contains(&s.game.clock.day_frac()), "dusk: {:.3}", s.game.clock.day_frac());
             assert!(s.game.buildings.iter().flatten().all(|b| b.burning == 0), "nothing burns");
             carts = carts.max(s.renderer.passing.len());
+            assert!(s.game.soldiers.iter().all(|x| x.up.is_some()), "the watch never comes down");
+            (lo, hi) = (lo.min(along(&s)), hi.max(along(&s)));
         }
+        assert!(hi - lo >= 100.0, "the watch walks the wall: {lo:.0} to {hi:.0} along it");
         assert_eq!(s.game.villagers(), people, "nobody comes or goes");
         assert!(carts > 0, "horse carts pass");
     }

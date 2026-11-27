@@ -51,15 +51,15 @@ pub fn road_y(x: f32) -> f32 {
 /// bigger town": the lanes run on past where a 1920 x 1080 window sees them,
 /// out into a ring of houses and fields that fills a 3840 x 2160 one.)
 const LANES: [&[(f32, f32)]; 8] = [
-    &[(432.0, 331.0), (470.0, 292.0), (522.0, 252.0), (588.0, 208.0), (680.0, 178.0), (740.0, 158.0)],
+    &[(432.0, 331.0), (470.0, 292.0), (522.0, 252.0), (588.0, 208.0), (680.0, 178.0), (718.0, 166.0)],
     &[(470.0, 292.0), (452.0, 244.0), (428.0, 198.0), (418.0, 140.0), (414.0, 90.0), (424.0, 30.0)],
-    &[(458.0, 338.0), (482.0, 382.0), (528.0, 424.0), (600.0, 452.0), (668.0, 490.0), (740.0, 516.0)],
+    &[(458.0, 338.0), (482.0, 382.0), (528.0, 424.0), (600.0, 452.0), (668.0, 490.0), (712.0, 506.0)],
     &[(216.0, 274.0), (182.0, 236.0), (128.0, 206.0), (40.0, 186.0), (-46.0, 170.0), (-104.0, 136.0), (-176.0, 128.0)],
     &[(122.0, 259.0), (104.0, 300.0), (118.0, 338.0)],
     &[(300.0, 296.0), (318.0, 244.0), (346.0, 204.0), (396.0, 160.0)],
     // South along the lake's east shore, and a short one east of the hall.
     &[(352.0, 309.0), (342.0, 362.0), (318.0, 410.0), (296.0, 480.0), (286.0, 540.0), (292.0, 620.0)],
-    &[(600.0, 333.0), (640.0, 372.0), (700.0, 392.0), (744.0, 416.0)],
+    &[(600.0, 333.0), (640.0, 372.0), (700.0, 392.0), (716.0, 401.0)],
 ];
 
 /// The rows of houses along the lanes: the lane, the side they stand on
@@ -160,6 +160,22 @@ const FIELDS: [((f32, f32), (f32, f32), f32, [u8; 5]); 4] = [
     ((300.0, 76.0), (190.0, 64.0), -6.0, [WHEAT, WHEAT, POTATO, WHEAT, POTATO]),
 ];
 
+/// The wall on the town's east side, facing the dead (the owner,
+/// 2026-11-27: "wall, gate, soldiers"): from its north end, bent through the
+/// middle, to its south end, in the town's terms; the road through it gets
+/// a gatehouse. Its garrison, a fire inside the gate, and the company that
+/// keeps watch on it: so many swordsmen, walking its walkway from one
+/// stretch to another every WATCH_SECONDS.
+const WALL: [(f32, f32); 3] = [(742.0, 30.0), (760.0, 290.0), (738.0, 620.0)];
+const GARRISON: (f32, f32, f32) = (716.0, 230.0, 100.0);
+const GATE_FIRE: (f32, f32) = (724.0, 262.0);
+const WATCH: u8 = 12;
+const WATCH_SECONDS: f32 = 40.0;
+/// How far along the wall (as a share of it) the watch stands, by turns:
+/// both south of the gate, so they walk the walkway between (the gatehouse
+/// splits it - across it they would come down and go round by the town).
+const WATCH_AT: [f32; 2] = [0.5, 0.78];
+
 /// How many live in it.
 const PEOPLE: u32 = 180;
 
@@ -200,6 +216,12 @@ pub struct Scene {
     half_w: f32,
     /// Smoke let build up before the first frame drawn.
     smoked: bool,
+    /// The wall (its line), its garrison, which of WATCH_AT the company on
+    /// watch was last sent to and the seconds till it moves on.
+    wall: Option<u16>,
+    garrison: Option<u16>,
+    post: usize,
+    next_post: f32,
 }
 
 /// A building at (x, y) of the town as laid out.
@@ -313,6 +335,12 @@ impl Scene {
             let (dx, dy) = face(deg);
             stocked.extend(game.place_built(pose(kind, x, y, dx, dy)).ok());
         }
+        // The wall, before the ring's houses (which then stand clear of
+        // it), its garrison inside and a fire by the gate.
+        let at = |(x, y): (f32, f32)| (x + IN, y + IN);
+        let wall = game.place_line(game.plan_line(Kind::StoneWall, at(WALL[0]), Some(at(WALL[1])), at(WALL[2]), false), true).ok();
+        let garrison = game.place_built(pose(Kind::Garrison, GARRISON.0, GARRISON.1, face(GARRISON.2).0, face(GARRISON.2).1)).ok();
+        stocked.extend(game.place_built(pose(Kind::FirePit, GATE_FIRE.0, GATE_FIRE.1, 1.0, 0.0)).ok());
         // (Its hut on the shore, the pier out over the lake.)
         let dock = game.fit_dock(pose(Kind::Dock, 132.0, 338.0, 0.0, -1.0));
         let _ = game.place_built(dock);
@@ -341,10 +369,19 @@ impl Scene {
         // Its people: not the hall's start.
         game.npcs.clear();
         game.add_settlers(PEOPLE);
+        // The watch: raised in the garrison from the kit in its store.
+        game.camping = false;
+        if let Some(g) = garrison {
+            for c in [Cargo::Swords, Cargo::Shields, Cargo::Mail] {
+                let _ = game.put(g, c, WATCH as u32);
+            }
+            let _ = game.apply(crate::sim::Command::Rally(g, Some((GARRISON.0 + IN, GARRISON.1 + 34.0 + IN))));
+            let _ = game.apply(crate::sim::Command::Hire(g, WATCH, crate::sim::war::Arm::Sword));
+        }
         let day = Scene::evening(rain);
         game.clock = Clock { tick: day as u64 * DAY_TICKS as u64 + (DUSK.0 * DAY_TICKS as f32) as u64 };
         // (One already on its way, in sight at the left.)
-        let mut scene = Scene { game, renderer: Renderer::new(), cam: Camera { x: CENTRE.0, y: CENTRE.1, zoom: 1 }, owed: 0.0, day, stocked, carts: vec![(120.0 + IN, 1.0, Some(Cargo::Wood))], next_cart: CART_GAP.0, carts_sent: 1, half_w: 240.0, smoked: false };
+        let mut scene = Scene { game, renderer: Renderer::new(), cam: Camera { x: CENTRE.0, y: CENTRE.1, zoom: 1 }, owed: 0.0, day, stocked, carts: vec![(120.0 + IN, 1.0, Some(Cargo::Wood))], next_cart: CART_GAP.0, carts_sent: 1, half_w: 240.0, smoked: false, wall, garrison, post: 0, next_post: WATCH_SECONDS };
         scene.stock();
         for _ in 0..WARM_SECONDS * 30 {
             scene.step(1.0 / 30.0);
@@ -395,6 +432,7 @@ impl Scene {
             self.game.clock.tick = self.day as u64 * DAY_TICKS as u64 + (DUSK.0 * DAY_TICKS as f32) as u64;
             self.stock();
         }
+        self.keep_watch(dt.min(0.1));
         // The carts along the road, off it once well out of sight; the next
         // set out from one end or the other, by turns.
         let dt = dt.min(0.1);
@@ -417,6 +455,35 @@ impl Scene {
             let heading = (road_y(ahead) - road_y(x)).atan2(ahead - x);
             (x, road_y(x) + 1.0, heading, load)
         }).collect();
+    }
+
+    /// The watch: once the garrison's company is raised and formed up, up
+    /// onto the wall; then every WATCH_SECONDS its post moved along the
+    /// walkway to the other stretch of WATCH_AT, and they walk it there. (A
+    /// `Command::Move` would send them down the stair and round by the town.)
+    fn keep_watch(&mut self, dt: f32) {
+        let (Some(line), Some(home)) = (self.wall, self.garrison) else { return };
+        let Some(l) = self.game.lines.get(line as usize).and_then(|l| l.as_ref()) else { return };
+        let at = |k: usize| l.len * WATCH_AT[k];
+        let first = l.point(at(0), 0.0);
+        let Some(k) = self.game.companies.iter().position(|c| c.home == home) else { return };
+        let c = &self.game.companies[k];
+        if c.members.len() < WATCH as usize {
+            return;
+        }
+        let Some(post) = c.wall else {
+            if c.formed && !c.marching {
+                let _ = self.game.apply(crate::sim::Command::Move(c.id, first));
+            }
+            return;
+        };
+        self.next_post -= dt;
+        if self.next_post <= 0.0 {
+            self.next_post = WATCH_SECONDS;
+            self.post = (self.post + 1) % WATCH_AT.len();
+            let s = at(self.post).clamp(post.lo, post.hi);
+            self.game.companies[k].wall = Some(crate::sim::walkway::WallPost { s, ..post });
+        }
     }
 
     /// Draws the scene into `frame`, centred.
