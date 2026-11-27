@@ -754,6 +754,22 @@ fn farmers_spin_yarn_in_winter() {
     assert!(game.hemp < 40, "the yarn should have been spun from the hemp in store");
 }
 
+/// A bridge fitted over a river reaches BRIDGE_ONTO_LAND (6) px onto
+/// each bank (3 until 2026-11-27, the owner's).
+#[test]
+fn a_bridge_reaches_six_pixels_onto_each_bank() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 246..266 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let game = Game::with_world(world, 2);
+    let p = game.fit_bridge(pose(Kind::Bridge, 256.5, 256.5, 1.0, 0.0));
+    // (From the middle, 10 px of water each way, then the land.)
+    assert_eq!(p.span, 10 + BRIDGE_ONTO_LAND, "half its length: the water and {BRIDGE_ONTO_LAND} px of land");
+}
+
 /// A river can only be crossed where there is a bridge - and once one is
 /// built, the way is open.
 #[test]
@@ -1169,7 +1185,8 @@ fn loose_stones_are_gathered_once() {
 }
 
 /// Under STONE_KEEP in store, idle hands mine stone before they fell trees
-/// for wood, however short of wood; over it, the trees come first (the
+/// for wood, however short of wood - STONE_HANDS of them, the rest felling
+/// (the owner, 2026-11-27: not everyone); over it, the trees come first (the
 /// owner, 2026-11-26: "always try to keep 20").
 #[test]
 fn twenty_stone_are_kept_before_anything_else() {
@@ -1199,7 +1216,7 @@ fn twenty_stone_are_kept_before_anything_else() {
         (miners, fellers)
     };
     let (miners, fellers) = busy(10);
-    assert!(miners > 0 && fellers == 0, "ten in store: stone first ({miners} mining, {fellers} felling)");
+    assert!(miners > 0 && miners <= STONE_HANDS as usize + 1 && fellers > 0, "ten in store: stone first, for a few ({miners} mining, {fellers} felling)");
     let (miners, fellers) = busy(30);
     assert!(fellers > 0 && miners == 0, "thirty in store: wood first ({miners} mining, {fellers} felling)");
 }
@@ -3687,6 +3704,33 @@ fn militia_are_raised_with_wooden_arms_and_fight() {
     assert!(game.skeletons.is_empty() && game.slain >= 1, "the militia put it down: {} left", game.skeletons.len());
 }
 
+/// What the wave timer's tip tells of the next raid (`Game::raid_mix`)
+/// is what comes (the owner, 2026-11-27: the enemies listed on hover).
+#[test]
+fn the_raid_told_ahead_is_the_raid_that_comes() {
+    use final_defense::sim::dead::{DeadKind, RaidMix};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 3_000);
+    game.raids = true;
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    for _ in 0..2 {
+        let (day, _) = game.next_raid().expect("a raid ahead");
+        // (Sent at dawn, a quarter into its day. The clock put on days at
+        // once, the town is let settle first - those who missed their meals
+        // die - for the raid grows with the people, told as it is now.)
+        game.clock.tick = day as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 5;
+        run(&mut game, 3);
+        let told = game.raid_mix(game.raids_sent + 1, day);
+        game.skeletons.clear();
+        run(&mut game, 7);
+        let n = |k: DeadKind| game.skeletons.iter().filter(|s| s.kind == k).count() as u32;
+        let came = RaidMix { skeletons: n(DeadKind::Skeleton), armoured: n(DeadKind::Armoured), giants: n(DeadKind::Giant), hounds: n(DeadKind::Hound), crows: n(DeadKind::Crow), bloated: n(DeadKind::Bloated), necros: n(DeadKind::Necromancer) };
+        assert!(told.total() > 0 && told == came, "told {told:?}, came {came:?}");
+    }
+}
+
 /// The dead are drawn to a garrison before the town hall and the houses
 /// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
 /// the north, the hall to the south, a garrison off to the east, goes to
@@ -5759,6 +5803,54 @@ fn the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall() {
     let s = &game.skeletons[0];
     let off = (s.x - at.x).hypot(s.y - at.y);
     assert!(off > 150.0, "walked, not hurried, toward the house: {off:.0} px from it after 300 ticks");
+}
+
+/// A fire pit, a ring of stones, costs 5 stone and no wood (the owner,
+/// 2026-11-27); a site of one is built with the stone brought, and stone
+/// left on it carried back to a store - nothing leaves the count.
+#[test]
+fn a_fire_pit_is_built_of_stone() {
+    assert_eq!((Kind::FirePit.stone_cost(), Kind::FirePit.wood_cost()), (5, 0));
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Stone, 30);
+    // (No road stone: what is left is what the pit took.)
+    game.apply(Command::Roads(0)).unwrap();
+    let pit = game.place(pose(Kind::FirePit, 300.0, 256.0, 0.0, 1.0)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert!(game.buildings[pit as usize].as_ref().is_some_and(|b| b.built), "built with stone and no wood");
+    assert_eq!(game.count(Cargo::Stone), 25, "its five stone used, any brought over carried back");
+}
+
+/// A new town has no stone, and while the stores hold under STONE_KEEP a
+/// stone comes before any other odd job - but for a few at a time, not
+/// everyone (the owner, 2026-11-27: "make sure that not everyone runs for
+/// the stones in the beginning of the game"). Over the first two days on
+/// a generated map: never more than STONE_HANDS out for stones (and
+/// the one the town sends, `cut_stone`), some always, and stone comes in.
+#[test]
+fn not_everyone_runs_for_the_stones_at_the_start() {
+    let mut game = Game::new(2048, 1);
+    game.stand_in = true;
+    game.place(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).expect("the town hall");
+    let (mut most, mut ever, mut idle_most) = (0usize, false, 0usize);
+    for t in 0..2 * DAY_TICKS {
+        game.tick();
+        if t % 10 != 0 {
+            continue;
+        }
+        let out = game.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE).count();
+        most = most.max(out);
+        ever |= out > 0;
+        idle_most = idle_most.max(game.npcs.len());
+    }
+    assert!(ever, "someone went for stones");
+    assert!(most <= STONE_HANDS as usize + 1, "at most {} out for stones at once: {most} of up to {idle_most}", STONE_HANDS + 1);
+    assert!(game.count(Cargo::Stone) > 0, "stone came in: {}", game.count(Cargo::Stone));
 }
 
 /// A raid whose stragglers are stuck - two on an island in a pond, where
@@ -12491,4 +12583,118 @@ fn an_iron_mine_after_a_coal_mine_and_a_weaver_after_sheep() {
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Farm, 400.0, 400.0, 0.0, -1.0)).unwrap();
     assert_eq!(game.locked(Kind::Weaver), Some("BUILD A SHEEP FARM BEFORE A WEAVER"), "a farm is not enough");
+}
+
+/// The town's haulers carry stone to a wall going up, though they never
+/// build it (the owner, 2026-11-27: "haulers can drag resources to the
+/// walls, even if they are not the builders"): the stone in a yard far
+/// out, the wall across the way, a logistics center's crew - who only
+/// carry - bringing it while others build, and the wall rising.
+#[test]
+fn haulers_bring_stone_to_a_wall_they_do_not_build() {
+    let mut game = Game::with_world(World::blank(1024), 41);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.5, 512.5, 1.0, 0.0)).unwrap();
+    for y in [380.5, 410.5, 440.5, 590.5, 620.5, 650.5] {
+        game.place_built(pose(Kind::House, 140.5, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 330.5, 600.5, 0.0, -1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 800.5, 300.5, -1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Stone, 0);
+    game.put(yard, Cargo::Stone, 300);
+    let plan = game.plan_line(Kind::StoneWall, (300.0, 820.0), None, (600.0, 820.0), false);
+    let line = game.place_line(plan, false).unwrap();
+    let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
+    let stone_at = |game: &Game| sections.iter().map(|&s| game.buildings[s as usize].as_ref().map_or(0, |b| b.goods[Cargo::Stone as usize] + b.progress)).sum::<u32>();
+    // Each delivery to a section: who brought it, and whether they ever
+    // built at the wall.
+    let (mut by_haulers, mut by_others, mut haulers_built) = (0u32, 0u32, false);
+    let mut was: std::collections::HashMap<u32, (u8, u16)> = Default::default();
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        for n in &game.npcs {
+            let hauler = n.job == center;
+            haulers_built |= hauler && sections.contains(&n.site) && n.carry == 0;
+            let before = was.insert(n.id, (if n.cargo == Cargo::Stone { n.carry } else { 0 }, n.drop));
+            if let Some((carried, drop)) = before {
+                let now = if n.cargo == Cargo::Stone { n.carry } else { 0 };
+                if carried > now && sections.contains(&drop) {
+                    *(if hauler { &mut by_haulers } else { &mut by_others }) += (carried - now) as u32;
+                }
+            }
+        }
+    }
+    let crew = game.npcs.iter().filter(|n| n.job == center).count();
+    assert!(crew > 0, "the center has its haulers");
+    assert!(by_haulers > 0, "the center's haulers brought stone to the wall: {by_haulers} (others {by_others}), crew {crew}");
+    assert!(!haulers_built, "the haulers only carried");
+    assert!(stone_at(&game) > 0 && sections.iter().any(|&s| game.buildings[s as usize].as_ref().is_some_and(|b| b.progress > 0 || b.built)), "the wall going up");
+}
+
+/// A wall's star is its whole line's (the owner, 2026-11-27: priority on
+/// walls while they go up): starring one section stars every piece of that
+/// wall still going up - the far one of two walls - and its builders go to
+/// it, none to the near one; starring again takes the star off all of it.
+#[test]
+fn a_walls_star_is_its_whole_lines() {
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 300.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    for (c, n) in [(Cargo::Food, 3_000), (Cargo::Wood, 500), (Cargo::Stone, 500)] {
+        game.set_stock(c, n);
+    }
+    let mut wall = |game: &mut Game, y: f32| {
+        let plan = game.plan_line(Kind::StoneWall, (150.0, y), None, (360.0, y), false);
+        let line = game.place_line(plan, false).unwrap();
+        game.lines[line as usize].as_ref().unwrap().sections.clone()
+    };
+    let (near, far) = (wall(&mut game, 200.0), wall(&mut game, 90.0));
+    assert!(far.len() > 1, "a wall of several sections: {far:?}");
+    game.apply(Command::Star(far[1])).unwrap();
+    assert!(far.iter().all(|s| game.starred.contains(s)) && near.iter().all(|s| !game.starred.contains(s)), "the far wall starred, all of it, the near one not");
+    let at = |game: &Game, line: &[u16]| game.npcs.iter().filter(|n| line.contains(&n.site) && matches!(n.state, State::Build | State::ToBuild)).count();
+    run(&mut game, 900);
+    assert!(at(&game, &far) > 0 && at(&game, &near) == 0, "the starred wall's builders: {} at it, {} at the other", at(&game, &far), at(&game, &near));
+    game.apply(Command::Star(far[0])).unwrap();
+    assert!(far.iter().all(|s| !game.starred.contains(s)), "starred again: the star off all of it");
+}
+
+/// A carpenter's first cart, with none of its own, is its own hand cart:
+/// it stays at the carpenter's; the next goes to the town (the owner,
+/// 2026-11-27).
+#[test]
+fn a_carpenter_keeps_its_first_cart() {
+    let mut game = bare_game(67);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let carpenter = game.place_built(pose(Kind::Carpenter, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Carts, 0);
+    game.apply(Command::MakeOrder(carpenter, Cargo::Carts, 2)).unwrap();
+    let own = |g: &Game| g.buildings[carpenter as usize].as_ref().unwrap().goods[Cargo::Carts as usize];
+    let made = |g: &Game| g.buildings[carpenter as usize].as_ref().unwrap().made_week.iter().find(|(c, _)| *c == Cargo::Carts).map_or(0, |(_, d)| d.iter().sum::<u32>());
+    // The first: its own, at once, nothing on the shelf.
+    let first = (0..4 * DAY_TICKS).find(|_| {
+        game.tick();
+        made(&game) >= 1
+    });
+    assert!(first.is_some(), "a cart made");
+    let b = game.buildings[carpenter as usize].as_ref().unwrap();
+    assert!(own(&game) == 1 || b.cart_away, "the first its own: {} at it, away {}", own(&game), b.cart_away);
+    assert_eq!(b.stored, 0, "none of it on the shelf for the stores");
+    // The second goes to the town.
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        if made(&game) >= 2 {
+            break;
+        }
+    }
+    assert!(made(&game) >= 2, "a second cart");
+    let b = game.buildings[carpenter as usize].as_ref().unwrap();
+    assert!(own(&game) + b.cart_away as u32 <= 1, "one of its own, no more");
 }

@@ -581,7 +581,10 @@ pub const LOGISTICS_ROADSIDE: f32 = 10.0;
 /// A logistics center upgraded (on its card) takes twice LOGISTICS_STAFF
 /// haulers of its own (owner, 2026-11-21) - for LOGISTICS_UPGRADE, brought
 /// and built in (`UPGRADE_WORK`; 100 gold till 2026-11-26).
-pub const LOGISTICS_UPGRADE: [(crate::sim::npc::Cargo, u32); 3] = [(crate::sim::npc::Cargo::Wood, 40), (crate::sim::npc::Cargo::Stone, 20), (crate::sim::npc::Cargo::RoofTiles, UPGRADE_BRICKS)];
+/// (Twice what it was since 2026-11-27, the owner: "make upgrades 2x
+/// expensive, that will promote new buildings instead of just upgrading";
+/// 40 wood and 20 stone before; and UPGRADE_BRICKS bricks.)
+pub const LOGISTICS_UPGRADE: [(crate::sim::npc::Cargo, u32); 3] = [(crate::sim::npc::Cargo::Wood, 80), (crate::sim::npc::Cargo::Stone, 40), (crate::sim::npc::Cargo::RoofTiles, UPGRADE_BRICKS)];
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
 pub const ALE_RESERVE: u32 = 20;
@@ -824,7 +827,8 @@ pub const MILL_WATER: f32 = 30.0;
 /// the building goes on working meanwhile. Every upgrade takes at least
 /// UPGRADE_BRICKS bricks (the owner, 2026-11-27: "all upgrades require at
 /// least 40 bricks").
-pub const MINE_UPGRADE: [(crate::sim::npc::Cargo, u32); 3] = [(crate::sim::npc::Cargo::Wood, 30), (crate::sim::npc::Cargo::Stone, 40), (crate::sim::npc::Cargo::RoofTiles, UPGRADE_BRICKS)];
+/// (Twice since 2026-11-27, the owner's: 30 wood and 40 stone before.)
+pub const MINE_UPGRADE: [(crate::sim::npc::Cargo, u32); 3] = [(crate::sim::npc::Cargo::Wood, 60), (crate::sim::npc::Cargo::Stone, 80), (crate::sim::npc::Cargo::RoofTiles, UPGRADE_BRICKS)];
 pub const UPGRADE_BRICKS: u32 = 40;
 pub const UPGRADE_WORK: u32 = 2400;
 pub const UPGRADE_BUILDERS: u8 = 3;
@@ -836,6 +840,9 @@ pub const BRIDGE_PEOPLE: usize = 40;
 pub const PEOPLE_PER_BRIDGE: usize = 150;
 pub const BRIDGE_SPACING: f32 = 300.0;
 pub const BRIDGE_SEARCH: f32 = 800.0;
+/// How far a bridge reaches onto each bank past the water, along its axis
+/// (3 until 2026-11-27, the owner: "2-3 px more into the land").
+pub const BRIDGE_ONTO_LAND: u8 = 6;
 
 // --- Tools --------------------------------------------------------------------
 /// A smithy forges two tools from a unit of iron in TOOL_TICKS, for the
@@ -1684,6 +1691,11 @@ pub const STONE_MOST: u8 = 5;
 pub const STONE_CARRY: u8 = STONE_MOST;
 pub const STONE_UNIT_TICKS: u32 = 150;
 pub const STONE_KEEP: u32 = 20;
+/// A fire pit's cost: stone, no wood (the owner, 2026-11-27).
+pub const FIRE_PIT_STONE: u32 = 5;
+/// No more than this many out for loose stones at once as an odd job, under
+/// STONE_KEEP or not (the owner, 2026-11-27: not everyone at the start).
+pub const STONE_HANDS: u32 = 3;
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;

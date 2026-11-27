@@ -1026,7 +1026,10 @@ there, as docks share their water, and settlers found one no nearer another of i
 finds nothing; `GAME_REGROWTH` (1.25) and `FORAGE_REGROWTH` (2.5) were raised so a lone hut by the
 woods makes what it did when it roamed 1,500 px. (Cut to 1.0 and 2.0 on 2026-11-25, with every other source a fifth less, the owner finding too
 much of everything late on; the constants in `config.rs` carry the old values.) `Session::draw_reaches` rings the area of the
-building being placed or pointed at, and `draw_kin` paler those of the others of its kind, sites
+building being placed or pointed at (a mine's nodes instead: `draw_nodes`, since 2026-11-27 each
+a rock outline of 13 corners, each placed by `hash01` of the node's place - straight edges between,
+some corners notched in - green free, amber a site, red worked, and the worked one's
+`Game::mine_age_pace` written over it on the `ui` layer), and `draw_kin` paler those of the others of its kind, sites
 too, whenever that kind is in hand or pointed at in the build menu, wherever the cursor is
 (2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock, brigade,
 tower, ballista, market, farm, garrisons, stores; a planner's is `draw_zones`, its sites included
@@ -1308,7 +1311,9 @@ the main input, `Game::input_target`, and of the supplies; haulers top them up a
 `FILL_HAUL_WEIGHT` in `haul_worth` unless urgent; the crew at half - `running_low` at the end of
 a batch, the `input_short`/`supply_short` checks in `decide` - taking the workshop's own hand
 cart, `take_own_cart`, parked again by `park_mine_cart` as a forester's is, `cart_away` while out;
-a pick-up never takes more than `room_at`; finished goods leave only while `room_somewhere`; the
+a pick-up never takes more than `room_at` - for a building site too, what it still takes less
+what lies on it (since 2026-11-27: a carrier took a full ten stone to a fire pit wanting five, and
+the five over lay on it, out of the count); finished goods leave only while `room_somewhere`; the
 carpenter's counts a cart for each such workshop, `carpentry_but`); it is used
 with `Game::take_here` (a store's own stock, or that supply). Goods outside the stores - a
 supply, a market's stalls, a house's pantry, a load in hand - are not in the village's
@@ -1602,7 +1607,9 @@ the founding of workplaces count temps as free hands. One of the jobless hired w
 clearing a site leaves it (`builders` less one), and `claim_errand` never keeps a hauler on a
 site to build. `assign` lets the homeless take any place (logistics only before 2026-11-19),
 looking from where they stand. Starred sites come first (`Game::starred`, set by
-`Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`
+`Command::Star`, kept in the order starred, dropped in `finish` and on removal; a wall's or a
+moat's piece - `Game::line_with`, a section or a gatehouse - stars or unstars every piece of its
+line still going up together, since 2026-11-27): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
 gives up an unstarred site while one calls. `plan_hauls` tops a starred site's supply up to full,
@@ -2242,7 +2249,10 @@ dawn pass turns the week on a day. `Row::Workers` is the workers' stepper, click
 hiring stops at it and those over it are let go as when the plan wants fewer (`card::staffed`
 says which kinds have one). The card's star (`Card::star`, left of the title, `star_at`) sends
 `Command::Prioritise(i, on)` for a built workplace - `Building::first` - and `Command::Star` for
-a site (a switch across the card, `Row::Toggle`, until 2026-11-23). `assign` lists such a workplace's free places
+a site (a switch across the card, `Row::Toggle`, until 2026-11-23), and for any piece of a wall
+or a moat, built or not. A laid piece's card is its whole line's (`card::line_card`, since
+2026-11-27; none before): pieces standing of all, builders at any of them, the work done of all,
+each good any piece takes left of the total, and the star while any piece goes up. `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
 `Card::groups` splits a card's goods into named groups

@@ -1069,8 +1069,8 @@ impl Kind {
     fn base_wood(self) -> u32 {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
-            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile => 0,
-            Kind::FirePit => 5,
+            // (A fire pit is a ring of stones: the owner, 2026-11-27.)
+            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit => 0,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard | Kind::MassGrave => 8,
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
@@ -1087,8 +1087,13 @@ impl Kind {
         }
     }
 
-    /// Stone it takes to build one, besides the wood.
+    /// Stone it takes to build one, besides the wood: a fire pit
+    /// FIRE_PIT_STONE and no wood (the owner, 2026-11-27: "make firepit
+    /// cost stone 5 instead of wood"), as it is.
     pub fn stone_cost(self) -> u32 {
+        if self == Kind::FirePit {
+            return FIRE_PIT_STONE;
+        }
         self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
             Kind::TrainingGround => TRAIN_STONE,

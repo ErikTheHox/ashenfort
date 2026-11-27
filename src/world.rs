@@ -562,13 +562,23 @@ const VALLEY_CORE: f32 = 0.035;
 const VALLEY_FOOT: f32 = 0.045;
 const VALLEY_RIM: f32 = 0.10;
 /// How high a walled map's ranges stand (the owner, 2026-11-25: high tops
-/// everywhere looked bad - more grey rock): bare rock at WALL_ROCK, a little
-/// over mountain height, rolling WALL_ROLL either way over WALL_ROLL_SCALE;
-/// the snowy peaks only in massifs, where a noise WALL_MASSIF_SCALE across
-/// runs above the first of WALL_MASSIF, up to WALL_PEAK at the second.
+/// everywhere looked bad - more grey rock): bare rock round WALL_ROCK, a
+/// little over mountain height, rolling WALL_ROLL either way over
+/// WALL_ROLL_SCALE; the snowy peaks only in massifs, where a noise
+/// WALL_MASSIF_SCALE across runs above the first of WALL_MASSIF, up to
+/// WALL_PEAK at the second. And over it all (the owner, 2026-11-27: "make
+/// it mountains with a height map, we don't want the flatness"), ridges and
+/// the valleys between them: a ridged noise WALL_RIDGE_SCALE across, a
+/// finer one WALL_RIDGE_SCALE / 3 across, together WALL_RELIEF high - from
+/// WALL_RELIEF_LOW under the rock's height (never down to mountain height,
+/// `MOUNT_T`: the range stays whole) to the rest over it, so the ridges
+/// catch the light and only their crests take the winter's snow.
 const WALL_ROCK: f32 = 0.74;
 const WALL_ROLL: f32 = 0.03;
 const WALL_ROLL_SCALE: f32 = 500.0;
+const WALL_RIDGE_SCALE: f32 = 1100.0;
+const WALL_RELIEF: f32 = 0.20;
+const WALL_RELIEF_LOW: f32 = 0.10;
 const WALL_MASSIF: (f32, f32) = (0.56, 0.72);
 const WALL_MASSIF_SCALE: f32 = 1400.0;
 const WALL_PEAK: f32 = 1.05;
@@ -756,7 +766,10 @@ fn wall_lift(x: f32, y: f32, size: f32, start: (f32, f32), s: u32, layout: Layou
 /// mostly bare rock just over mountain height, rolling a little; peaks only
 /// in its massifs, crested.
 fn wall_top(x: f32, y: f32, s: u32) -> f32 {
-    let roll = (fbm(x / WALL_ROLL_SCALE, y / WALL_ROLL_SCALE, 2, s ^ 0xD8) - 0.5) * 2.0 * WALL_ROLL;
+    // (A ridged noise: 1 along its crests, falling away either side.)
+    let ridged = |scale: f32, salt: u32| (1.0 - (fbm(x / scale, y / scale, 3, s ^ salt) * 2.0 - 1.0).abs()).powi(3);
+    let relief = WALL_RELIEF * (0.7 * ridged(WALL_RIDGE_SCALE, 0xD9) + 0.3 * ridged(WALL_RIDGE_SCALE / 3.0, 0xDA)) - WALL_RELIEF_LOW;
+    let roll = (fbm(x / WALL_ROLL_SCALE, y / WALL_ROLL_SCALE, 2, s ^ 0xD8) - 0.5) * 2.0 * WALL_ROLL + relief;
     let massif = smoothstep(WALL_MASSIF.0, WALL_MASSIF.1, fbm(x / WALL_MASSIF_SCALE, y / WALL_MASSIF_SCALE, 3, s ^ 0xD7));
     if massif <= 0.0 {
         return WALL_ROCK + roll;

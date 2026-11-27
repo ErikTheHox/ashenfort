@@ -3531,6 +3531,14 @@ Answer: "Drop the food bar".
 
 Check my save and try to figure out why the enemy is stuck
 
+pull latest and build it
+
+pull again and build latest
+
+Make sure that not everyone runs for the stones in the beginning of the game, test it
+
+Make firepit cost stone 5 instead of wood
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.
@@ -3796,6 +3804,14 @@ Answers (the merged garrison): hiring - "Two hire buttons (Recommended)"; room -
 
 /goal Simulate the pathing for soldiers and eemies over mountians, water, small rivers. and check that it beaves as expected, does not get stuck, or the army split or anything that is not expected. make surea nay pathing test that logicaly works actualy works
 
+is it merged
+show a skull where the enemy will spawn in the next wave, multiple heads if multiple places
+Answers: when - "With the war overlay (Recommended)"; off screen - "Edge skull + minimap (Recommended)"; many spots - "One skull per spot (Recommended)".
+Make a test so that haulers can drag resources to the walls, even if they are not the builders
+ALso make walls clickable and allow "priority" on them
+ALso make walls clickable and allow "priority" on them during there constructions
+Answers: star scope - "The whole wall line (Recommended)"; wall card - "The whole line (Recommended)"; haulers - "Test and fix (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -3962,6 +3978,10 @@ and weaver must have a sheep farm before it
 
 make woold every 6 days for sheep farms
 
+Make upgrades 2x expensive, that will promote new buildings instead of just upgrading
+
+Carpetener will also always the the first cart he procudes
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4081,6 +4101,9 @@ Make the wepon smith have wooden spear and wooden shield. and in the new garriso
   The weaponsmith needs a smelter and a brick kiln before it can be built, so wooden arms made there would come late. What should happen? -> Open it from the start (Recommended)
   How should militia fight? -> Weaker front line (Recommended)
 where is the save files located
+a button to restore default settings in the game menu
+Also make brides go a 2-3px more into land then right now
+Wave in 8 days, list the amount of enemies arriving, with the hover tooltip
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
@@ -4095,6 +4118,9 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
   The bowmen's and swordsmen's garrisons already standing in your save? -> Keep working, not buildable (Recommended)
   (Another agent had meanwhile dropped the war stable and its riders, #568.) Riders? -> No riders: redo on main (Recommended)
   (That agent then merged the one garrison, #573; what was left is the panel's troops as smiths' recipes.)
+Make the areas where mines can be placed litle more unique, not a perfect circle but somthing to indicates its status
+  Shape -> Rocky outcrop (Recommended)
+  Status -> Free / site / working (Recommended), Old mine's pace (Recommended)
 
 == Session 101e170e (2026-11-27) ==
 lets make a training site, this is an open area when a garison are close they train, make it take a 16 days of training for them to reach max efficency. with it they are 50% more defense and damge, make it gradual if 10% training then 5% more bonus
@@ -4621,3 +4647,13 @@ And all upgrades requre at least 40 bricks
 2026-11-26 23:56 UTC  PR #584: Pathing over mountains, lakes, streams and rivers checked; a company goes round by a far bridge in order, halts on its bank with no way over
 2026-11-27 00:53 UTC  PR #585: The dead over hard ground - a raid split round a lake no longer stands, lake shores are no streams, the stranded dead step back onto their way
 2026-11-27 10:29 UTC  PR #586: A coal mine before the iron mine; a sheep farm before the weaver; wool every 6 days
+2026-11-27 10:29 UTC  PR #587: A mine's nodes as patches of rock - green free, amber a site, red worked, an old mine's pace over it
+2026-11-27 10:40 UTC  PR #588: DEFAULTS on the settings page; bridges 6 px onto each bank
+2026-11-27 10:42 UTC  PR #590: Upgrades twice as dear
+2026-11-27 10:44 UTC  PR #591: A skull where the next wave rises, on the war map - at the view's edge and on the minimap when out of view
+2026-11-27 10:55 UTC  PR #592: The wave timer's tip lists what the next raid brings
+2026-11-27 10:58 UTC  PR #595: Three out for stones at a time; a fire pit of 5 stone; a site gets no more than it takes
+2026-11-27 10:58 UTC  PR #594: mountains with relief (ridged walls, broad light); dead no lane push into a cell leading elsewhere
+2026-11-27 11:01 UTC  PR #597: A carpenter keeps its first cart
+2026-11-27 11:09 UTC  PR #596: Walls clickable - the whole line's card - and starred whole while they go up; haulers carrying to walls tested
+2026-11-27 11:19 UTC  PR #598: Fix tests/sim.rs: conflict markers left by PR #597

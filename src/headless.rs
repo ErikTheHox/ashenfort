@@ -132,6 +132,40 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, (ax + bx) / 2.0, (ay + by) / 2.0, 2, &format!("map_old_bridge_{k}"), &args.out);
             }
             println!("old roads: {} bridges", bridges.len());
+            // How much of the mountains is high enough for snow, in winter
+            // (over 0.8) and all year (0.95) - the owner wants most of a
+            // range bare rock (2026-11-25).
+            {
+                let w = &game.world;
+                let hs: Vec<f32> = (0..w.size).step_by(16).flat_map(|y| (0..w.size).step_by(16).map(move |x| (x, y))).filter(|&(x, y)| w.ground[w.idx(x, y)] == crate::world::G_MOUNTAIN).map(|(x, y)| w.height(x as f32, y as f32)).collect();
+                let share = |line: f32| hs.iter().filter(|&&h| h > line).count() as f32 * 100.0 / hs.len().max(1) as f32;
+                println!("mountain snow: winter {:.0}%, all year {:.0}%", share(0.8), share(0.95));
+            }
+            // A range by the north edge, deep in it: its ridges, at
+            // midsummer and midwinter (the owner, 2026-11-27).
+            {
+                let w = &game.world;
+                // (By the map's north edge: a walled map's range, not one
+                // standing in the land.)
+                let (sx, sy) = (w.size as f32 / 2.0, 900.0);
+                let near = (0..w.size).step_by(8).flat_map(|y| (0..w.size).step_by(8).map(move |x| (x, y))).filter(|&(x, y)| {
+                    // (Deep in a range: mountain 500 px round, not a spur.)
+                    (0..8).all(|k| {
+                        let a = k as f32 * std::f32::consts::TAU / 8.0;
+                        let (px, py) = (x as f32 + a.cos() * 500.0, y as f32 + a.sin() * 500.0);
+                        w.inside(px as i32, py as i32) && w.ground[w.idx(px as usize, py as usize)] == crate::world::G_MOUNTAIN
+                    }) && w.ground[w.idx(x, y)] == crate::world::G_MOUNTAIN
+                }).min_by_key(|&(x, y)| (x as i64 - sx as i64).pow(2) + (y as i64 - sy as i64).pow(2));
+                if let Some((mx, my)) = near {
+                    let (x, y) = (mx as f32, my as f32);
+                    for (name, season) in [("summer", 1), ("winter", 3)] {
+                        game.clock.tick = (season * SEASON_DAYS as u64 + SEASON_DAYS as u64 / 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+                        shot(&game, &mut renderer, x, y, 1, &format!("map_range_{name}"), &args.out);
+                        shot(&game, &mut renderer, x, y, 4, &format!("map_range_{name}_z4"), &args.out);
+                        shot(&game, &mut renderer, x, y, 16, &format!("map_range_{name}_z16"), &args.out);
+                    }
+                }
+            }
             // The highest mountain, close up and from a little further out, at midsummer.
             game.clock.tick = (SEASON_DAYS as u64 * 3 / 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
             let w = &game.world;
@@ -3019,6 +3053,33 @@ fn ui_shots(game: Game, args: &Args) {
     session.war = true;
     snap(&mut session, Input { mx: 250, my: 52, ..Default::default() }, "war_panel");
     session.war = false;
+    // The war map on: a skull where the next wave rises - pinned to the
+    // view's edge from the town, on the minimap; then over the spot itself.
+    session.renderer.war_map = true;
+    snap(&mut session, Input::default(), "wave_skull_edge");
+    if let Some(&(sx, sy)) = session.game.next_wave_spots().first() {
+        let (cx, cy) = (session.cam.x, session.cam.y);
+        (session.cam.x, session.cam.y) = (sx - (sx - cx).signum() * 120.0, sy);
+        snap(&mut session, Input::default(), "wave_skull_spot");
+        (session.cam.x, session.cam.y) = (cx, cy);
+    }
+    session.renderer.war_map = false;
+    // A wall going up by the town, its card - the whole line's - pinned,
+    // starred.
+    let wall = [-180.0, 170.0, -230.0, 220.0].iter().find_map(|&dy| {
+        let plan = session.game.plan_line(Kind::StoneWall, (c - 120.0, c + dy), None, (c + 80.0, c + dy), false);
+        session.game.place_line(plan, false).ok()
+    });
+    if let Some(sections) = wall.and_then(|l| session.game.lines[l as usize].as_ref()).map(|l| l.sections.clone()) {
+        let _ = session.game.apply(crate::sim::Command::Star(sections[0]));
+        let at = session.game.buildings[sections[0] as usize].as_ref().map(|b| (b.pose.x, b.pose.y));
+        if let Some((x, y)) = at {
+            let (cx, cy) = (session.cam.x, session.cam.y);
+            (session.cam.x, session.cam.y, session.pinned) = (x, y, Some(sections[0]));
+            snap(&mut session, Input::default(), "wall_card");
+            (session.cam.x, session.cam.y, session.pinned) = (cx, cy, None);
+        }
+    }
     // Hovering a house, wherever one ended up.
     // (A young village may have no house yet: one is built by the hall, and
     // the clock run on till people have moved in.)
@@ -3153,6 +3214,46 @@ fn ui_shots(game: Game, args: &Args) {
     ] {
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
+    }
+    // A mine in hand over the stone nodes nearest the hall (the owner,
+    // 2026-11-27): one free, one with a mine site going up, one worked by a
+    // mine half its decline old - each a rocky patch in its own colour, the
+    // old mine's pace above it.
+    {
+        let hall = session.game.centre();
+        // (Those no mine works yet.)
+        let mut nodes: Vec<(f32, f32)> = session.game.world.nodes.iter().filter(|n| Some(n.2) == Kind::Mine.quarries() && !session.game.node_at(Kind::Mine, n.0, n.1).is_some_and(|(_, taken)| taken)).map(|n| (n.0, n.1)).collect();
+        nodes.sort_by(|a, b| (a.0 - hall.0).hypot(a.1 - hall.1).total_cmp(&(b.0 - hall.0).hypot(b.1 - hall.1)));
+        let was = (session.cam.x, session.cam.y, session.cam.zoom);
+        for (k, (state, name)) in [(0, "mine_node_free"), (1, "mine_node_site"), (2, "mine_node_old")].into_iter().enumerate() {
+            let Some(&(x, y)) = nodes.get(k) else {
+                println!("  no stone node for {name}");
+                continue;
+            };
+            if state > 0 {
+                let spots = [(0.0, 0.0), (8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0), (12.0, 12.0), (-12.0, -12.0)];
+                let mine = spots.iter().find_map(|&(ox, oy)| {
+                    let pose = Pose { mirror: false, span: 0, kind: Kind::Mine, x: x + ox, y: y + oy, dx: 0.0, dy: 1.0 };
+                    if state == 1 { session.game.place(pose).ok() } else { session.game.place_built(pose).ok() }
+                });
+                if mine.is_none() {
+                    println!("  no room for a mine at the node for {name}");
+                }
+            }
+            (session.cam.x, session.cam.y, session.cam.zoom) = (x, y + 20.0, 1);
+            (session.tool, session.menu) = (Tool::Build(Kind::Mine), None);
+            session.notes.clear();
+            // (The old one seen half its decline on - the clock put on for the
+            // picture alone: it is the first spring still.)
+            let tick = session.game.clock.tick;
+            if state == 2 {
+                session.game.clock.tick += (MINE_DECLINE_YEARS * YEAR_DAYS / 2) as u64 * DAY_TICKS as u64;
+            }
+            snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, name);
+            session.game.clock.tick = tick;
+        }
+        (session.cam.x, session.cam.y, session.cam.zoom) = was;
+        session.tool = Tool::None;
     }
     // The card for the first building on the open menu (Industry), pointed at.
     let (tx, ty) = (135, 148);

@@ -214,8 +214,15 @@ impl Game {
     /// How much of what it first dug a mine digs now: all of it when new, half
     /// after MINE_DECLINE_YEARS, and never less.
     pub fn mine_yield(&self, b: &Building) -> f32 {
+        self.mine_age_pace(b) * if self.horsed(b) { HORSE_BOOST } else { 1.0 }
+    }
+
+    /// What a mine still digs for its age: all of it new, down to half after
+    /// MINE_DECLINE_YEARS, and no less (the figure by a worked node while a
+    /// mine is in hand).
+    pub fn mine_age_pace(&self, b: &Building) -> f32 {
         let age = self.clock.day().saturating_sub(b.since) as f32 / (MINE_DECLINE_YEARS * YEAR_DAYS) as f32;
-        (1.0 - 0.5 * age.min(1.0)) * if self.horsed(b) { HORSE_BOOST } else { 1.0 }
+        1.0 - 0.5 * age.min(1.0)
     }
 
     /// How fast a mine digs: its yield, and a coal mine twice over.

@@ -331,7 +331,12 @@ other castle-building games; the rules are our own.
   for the next one (a yellow shield); a garrison with soldiers and no food in store (a yellow
   bowl); a tower under half its arrows, or a ballista under half its bolts (a yellow arrow).
   Several at one building stand side by side above it. The war panel counts them, each by the
-  sign the war map draws (`render::war_alerts`): breaches, no kit, no food, low arrows.
+  sign the war map draws (`render::war_alerts`): breaches, no kit, no food, low arrows. And
+  since 2026-11-27 (the owner's) it marks where the next wave will rise with a skull on an amber
+  plate (a loss's is red): on the spot on the map's edge when that is in view, else pinned to the
+  view's edge on the line from the middle of the screen toward it; and on the minimap. Pointed
+  at, it tells the wave's day and side. One skull for each place the wave rises at - today a
+  wave rises at one spot (`Game::next_wave_spots`), its crowd spread along the edge round it.
 - **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
   soldiers walk home and are let go there: villagers again, at the age they were, coming out of
   the door. All their gear is handed in (since 2026-11-21, the owner's; before, only the weapons,
@@ -570,7 +575,10 @@ other castle-building games; the rules are our own.
      owner's town). A raid split round a lake or a mountain - half by each end - keeps no front
      while the middle of it lies where none of it can go: each walker goes its own way till the
      halves come together again (since 2026-11-26: kept to a front out on the lake, both halves
-     stood at its ends more than a day). It **halts
+     stood at its ends more than a day). A walker is never pushed across into its lane over a cell
+     whose way leads elsewhere (since 2026-11-27: at a water's edge where the way turned, one was
+     pushed into the cell below, whose way led it straight back, every tick, and its rank waited
+     on it for good). It **halts
      256 px short of the town's works** - its walls, gatehouses, towers and ballistas, or of any
      building in a town with none: out of a tower's bowshot (175 px), not a ballista's (270) -
      and waits there till four in five of it and every giant are up, or 1,500 ticks (five hours)
