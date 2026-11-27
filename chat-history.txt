@@ -4151,6 +4151,15 @@ crows should prefer to aim for grouped up enemy solders, or gravitas toward them
   How should the pull toward grouped soldiers work? -> Seek + prefer (Recommended)
   What counts as a group, and does a crowd on a wall count? -> Any soldiers, walls too (Recommended)
 
+== Session 7a0d4c01 (2026-11-27) ==
+now itsinstalled, try to build it
+can you build it for windows from inside wsl?
+Now plan how to make a html website for this game, think on promotion pictures videos(can you auto genrate one of this, just as part of the plan to start with one of the last step)? THen can we build this game for the website? can this game be built to run in a browser. But the promotion site will need html, pictures, links to the github this is gonna be a total opensorce fre to do what every you want with kind of game
+  Which licence should Final Defense carry when it goes open source? -> MIT (Recommended)
+  How should the repository go public (all commits, the addresses, every prompt)? -> As it is, after a key scan (Recommended)
+  How far should the browser version go? -> A demo (Recommended)
+  Should the website tell how the game was made (Claude Code, chat-history.txt, token-usage.md)? -> Yes, a section of its own (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
