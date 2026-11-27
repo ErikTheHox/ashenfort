@@ -4150,6 +4150,10 @@ we also dont want any crows until year 3
 crows should prefer to aim for grouped up enemy solders, or gravitas toward them, to make them feal fair.
   How should the pull toward grouped soldiers work? -> Seek + prefer (Recommended)
   What counts as a group, and does a crowd on a wall count? -> Any soldiers, walls too (Recommended)
+make so massgraves can pick up bodies with a horse cart, so it can be done even faster.
+  Where should the mass grave's horse cart come from? -> Its own cart (Recommended)
+  How many enemy dead should one horse-cart trip take? -> 6 (Recommended)
+make it so town hall does not support auto build. only the "town planner" building allows automatic building.
 
 == Session 7a0d4c01 (2026-11-27) ==
 now itsinstalled, try to build it

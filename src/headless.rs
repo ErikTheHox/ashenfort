@@ -1852,13 +1852,17 @@ fn life(renderer: &mut Renderer, args: &Args) {
     yard.add_settlers(8);
     yard.set_stock(Cargo::Food, 1_000);
     yard.put(center, Cargo::Carts, 3);
+    // (The mass grave's cart horse home: its diggers fetch by cart.)
+    if let Some(b) = yard.buildings.get_mut(pit as usize).and_then(|b| b.as_mut()) {
+        (b.horses, b.horsed) = (1, true);
+    }
     for k in 0..9 {
         yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, day: 0 });
     }
     for k in 0..30 {
         yard.foes.push(crate::sim::remember::Body { x: 390.0 + (k % 6) as f32 * 8.0, y: 320.0 + (k / 6) as f32 * 9.0, day: 0 });
     }
-    let mut seen = [false; 2];
+    let mut seen = [false; 3];
     let mut pit_shots = [false; 3];
     for _ in 0..DAY_TICKS * 2 / 20 {
         for _ in 0..20 {
@@ -1867,6 +1871,8 @@ fn life(renderer: &mut Renderer, args: &Args) {
         let day = (0.3..0.7).contains(&yard.clock.day_frac());
         let carting = yard.npcs.iter().find(|n| n.state == State::Cart && n.corpses > 1 && n.next < n.path.len()).map(|n| (n.x, n.y));
         let digging = yard.npcs.iter().find(|n| n.job == gy && n.state == State::Work && n.corpses > 0 && n.work > 300).map(|n| (n.x, n.y));
+        // A mass grave's digger with its horse cart loaded (since 2026-11-27).
+        let pit_cart = yard.npcs.iter().find(|n| n.job == pit && n.cart == 2 && n.corpses > 2).map(|n| (n.x, n.y));
         // The pit half dug, half full, and being covered.
         if let Some(b) = yard.buildings.get(pit as usize).and_then(|b| b.as_ref()) {
             let (x, y) = b.pose.world(0.0, -11.0);
@@ -1878,7 +1884,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
                 }
             }
         }
-        for (k, (name, at)) in [("life_carting", carting), ("life_digging", digging)].into_iter().enumerate() {
+        for (k, (name, at)) in [("life_carting", carting), ("life_digging", digging), ("life_pit_cart", pit_cart)].into_iter().enumerate() {
             if let Some((x, y)) = at.filter(|_| day && !seen[k]) {
                 close(&yard, renderer, x, y, name, &args.out);
                 seen[k] = true;
