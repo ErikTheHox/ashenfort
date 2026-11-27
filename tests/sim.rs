@@ -12447,3 +12447,39 @@ fn an_iron_mine_after_a_coal_mine_and_a_weaver_after_sheep() {
     game.place_built(pose(Kind::Farm, 400.0, 400.0, 0.0, -1.0)).unwrap();
     assert_eq!(game.locked(Kind::Weaver), Some("BUILD A SHEEP FARM BEFORE A WEAVER"), "a farm is not enough");
 }
+
+/// A carpenter's first cart, with none of its own, is its own hand cart:
+/// it stays at the carpenter's; the next goes to the town (the owner,
+/// 2026-11-27).
+#[test]
+fn a_carpenter_keeps_its_first_cart() {
+    let mut game = bare_game(67);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let carpenter = game.place_built(pose(Kind::Carpenter, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Carts, 0);
+    game.apply(Command::MakeOrder(carpenter, Cargo::Carts, 2)).unwrap();
+    let own = |g: &Game| g.buildings[carpenter as usize].as_ref().unwrap().goods[Cargo::Carts as usize];
+    let made = |g: &Game| g.buildings[carpenter as usize].as_ref().unwrap().made_week.iter().find(|(c, _)| *c == Cargo::Carts).map_or(0, |(_, d)| d.iter().sum::<u32>());
+    // The first: its own, at once, nothing on the shelf.
+    let first = (0..4 * DAY_TICKS).find(|_| {
+        game.tick();
+        made(&game) >= 1
+    });
+    assert!(first.is_some(), "a cart made");
+    let b = game.buildings[carpenter as usize].as_ref().unwrap();
+    assert!(own(&game) == 1 || b.cart_away, "the first its own: {} at it, away {}", own(&game), b.cart_away);
+    assert_eq!(b.stored, 0, "none of it on the shelf for the stores");
+    // The second goes to the town.
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        if made(&game) >= 2 {
+            break;
+        }
+    }
+    assert!(made(&game) >= 2, "a second cart");
+    let b = game.buildings[carpenter as usize].as_ref().unwrap();
+    assert!(own(&game) + b.cart_away as u32 <= 1, "one of its own, no more");
+}

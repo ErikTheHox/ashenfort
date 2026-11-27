@@ -3964,6 +3964,8 @@ make woold every 6 days for sheep farms
 
 Make upgrades 2x expensive, that will promote new buildings instead of just upgrading
 
+Carpetener will also always the the first cart he procudes
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
