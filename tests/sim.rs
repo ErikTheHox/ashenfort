@@ -3728,9 +3728,12 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     assert!(game.locked(Kind::Mine).is_none(), "a stone mine is not");
     game.world.nodes.push((380.0, 380.0, Kind::Mine.quarries().unwrap()));
     game.place(pose(Kind::Mine, 380.0, 380.0, 0.0, -1.0)).unwrap();
-    for kind in [Kind::CoalMine, Kind::IronMine] {
-        assert!(game.locked(kind).is_none(), "{kind:?} open once a stone mine is marked");
-    }
+    assert!(game.locked(Kind::CoalMine).is_none(), "a coal mine open once a stone mine is marked");
+    // And the iron mine once a coal mine is marked too (the owner, 2026-11-27).
+    assert_eq!(game.locked(Kind::IronMine), Some("BUILD A COAL MINE BEFORE AN IRON MINE"));
+    game.world.nodes.push((120.0, 380.0, Kind::CoalMine.quarries().unwrap()));
+    game.place(pose(Kind::CoalMine, 120.0, 380.0, 0.0, -1.0)).unwrap();
+    assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is marked");
 }
 
 /// The villagers' first tavern goes as near the hall as it fits: houses
@@ -12413,4 +12416,18 @@ fn travellers_pass_through_and_lodge() {
     assert!(game.visitors > 0, "travellers should have come by");
     assert!(game.visitors as usize > game.guests() + game.stayed as usize, "most should have walked on");
     assert_eq!(game.starved, 0);
+}
+
+/// An iron mine waits for a coal mine placed - its site is enough; a
+/// weaver for a sheep farm, not a farm (the owner, 2026-11-27).
+#[test]
+fn an_iron_mine_after_a_coal_mine_and_a_weaver_after_sheep() {
+    assert!(Kind::IronMine.requires().iter().any(|any| any == &[Kind::CoalMine]), "a coal mine, no other, before an iron mine");
+    assert!(!Kind::IronMine.built_first().contains(&Kind::CoalMine), "its site is enough");
+    assert_eq!(Kind::Weaver.requires(), &[&[Kind::Woodcutter][..], &[Kind::SheepFarm][..]], "a sheep farm, not a farm");
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Farm, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Weaver), Some("BUILD A SHEEP FARM BEFORE A WEAVER"), "a farm is not enough");
 }
