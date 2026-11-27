@@ -4657,3 +4657,4 @@ And all upgrades requre at least 40 bricks
 2026-11-27 11:01 UTC  PR #597: A carpenter keeps its first cart
 2026-11-27 11:09 UTC  PR #596: Walls clickable - the whole line's card - and starred whole while they go up; haulers carrying to walls tested
 2026-11-27 11:19 UTC  PR #598: Fix tests/sim.rs: conflict markers left by PR #597
+2026-11-27 11:52 UTC  PR #600: The training ground - soldiers near it drill by day, 16 days for 50% more damage and defence; every upgrade takes 40 bricks
