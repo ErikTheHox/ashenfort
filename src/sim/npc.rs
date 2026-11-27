@@ -1097,7 +1097,7 @@ impl Game {
             return;
         }
         // On to another lying close by, or the next tree to fell.
-        let ticks = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+        let ticks = self.fell_ticks(n);
         if n.carry >= WOOD_CARRY || farmer {
             return self.rethink(n, phase, day);
         }
@@ -3488,7 +3488,7 @@ impl Game {
             }
             State::ToSpot => {
                 n.state = State::Chop;
-                n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+                n.timer = self.fell_ticks(n);
             }
             // At the boat: out on the water.
             State::ToPier => {
@@ -4508,7 +4508,7 @@ impl Game {
                     Some(t) if !self.npcs.iter().any(|o| matches!(o.state, State::Chop | State::Buck) && (o.tx - t.cx()).abs() < 0.1 && (o.ty - t.cy()).abs() < 0.1) => {
                         // (Counted toward the land cleared now: `short_of_land`.)
                         sweep.cleared += (std::f32::consts::PI * t.r() * t.r()) as u32;
-                        (n.tx, n.ty, n.state, n.timer) = (t.cx(), t.cy(), State::Chop, (CHOP_TICKS as f32 / pace) as u32);
+                        (n.tx, n.ty, n.state, n.timer) = (t.cx(), t.cy(), State::Chop, self.fell_ticks(n));
                     }
                     Some(_) => {}
                     None => {
@@ -4622,7 +4622,7 @@ impl Game {
         // A tree of the tree map falls to the ground, away from the feller,
         // and is chopped up where it lies before there is any wood.
         if let Some(stump) = self.fell_to_ground(n.tx, n.ty, (n.x, n.y)) {
-            (n.tx, n.ty, n.state, n.timer) = (stump.0, stump.1, State::Buck, (CHOP_TICKS as f32 / self.pace_of(n)) as u32);
+            (n.tx, n.ty, n.state, n.timer) = (stump.0, stump.1, State::Buck, self.fell_ticks(n));
             return;
         }
         // (A forester's felling days leave the ground bare; its hut notes
@@ -4644,7 +4644,7 @@ impl Game {
         match self.tree_near(n.x, n.y, !cutter) {
             Some(spot) if n.carry < WOOD_CARRY => {
                 (n.tx, n.ty) = spot;
-                n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+                n.timer = self.fell_ticks(n);
             }
             // A full load goes to a store; with no tree close by, back to the hut to look again.
             _ => self.rethink(n, phase, day),
@@ -4950,7 +4950,7 @@ impl Game {
             match self.site_tree(n.site, (n.x, n.y)) {
                 Some(_) if phase != Phase::Day => return self.decide(n, phase, day),
                 Some(spot) => {
-                    (n.tx, n.ty, n.state, n.timer) = (spot.0, spot.1, State::Chop, CHOP_TICKS);
+                    (n.tx, n.ty, n.state, n.timer) = (spot.0, spot.1, State::Chop, self.fell_ticks(n));
                     return;
                 }
                 None => {
@@ -5070,7 +5070,7 @@ impl Game {
             let wood = self.world.tree(cell).map_or(0, |t| t.wood() as u32);
             self.world.set_tree(cell, None);
             self.site_wood(site, wood);
-            n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+            n.timer = self.fell_ticks(n);
             return;
         }
         let Some(tree) = self.site_tree(site, (n.x, n.y)) else {
@@ -5112,7 +5112,7 @@ impl Game {
         // feller, and is cut up where it lies (above) - a forester's way,
         // since 2026-11-26 (till then it went at a stroke).
         if let Some(stump) = self.fell_to_ground(tree.0, tree.1, (n.x, n.y)) {
-            (n.tx, n.ty, n.timer) = (stump.0, stump.1, (CHOP_TICKS as f32 / self.pace_of(n)) as u32);
+            (n.tx, n.ty, n.timer) = (stump.0, stump.1, self.fell_ticks(n));
             return;
         }
         let wood = self.fell(tree.0, tree.1) as u32;
@@ -5120,7 +5120,7 @@ impl Game {
         let i = self.world.idx(tree.0 as usize, tree.1 as usize);
         self.world.canopy[i] = 0;
         self.site_wood(site, wood);
-        n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
+        n.timer = self.fell_ticks(n);
     }
 
     /// Wood from a site's trees: into it if it keeps stock, else counted

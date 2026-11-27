@@ -348,7 +348,7 @@ the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` 
 for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
 times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the taxes, and
 `fish`, `mow` and `forage` go by it too) times the
-work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
+work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling (`fell_ticks`: at `FORESTER_PACE` for everyone else with an axe too since 2026-11-27 - site clearers, charcoal burners, free hands; not a farmer on the farm's land) - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
 multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
