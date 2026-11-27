@@ -417,10 +417,12 @@ other castle-building games; the rules are our own.
   wood: every open cell costs them alike, so they come the straight way, over fields and
   through forest. Their steps wear the ground twice as hard as a villager's: the way the raids
   come by widens, turns to dirt and, worn far enough, loses its trees; it fades as any path.
-- The first raid comes in mid-autumn of the first year, then **one every 6 days in the first
-  year, one every 4 in the first half of the second, and every other day from the middle of
-  the second** (`RAID_DAYS_MID2`, the owner, 2026-11-26: "from mid year 2 I want a wave every
-  other day"). **A wave is never smaller than the last**, all kinds counted: what is short comes
+- The first raid comes in mid-autumn of the first year, then **the first five 6 days apart
+  (Y1 Fall5, Y1 Winter3, Y2 Spring1, Spring7, Summer5), two more 4 days apart (Fall1, Fall5),
+  and every other day after them** (since 2026-11-27, the owner: "the first 5 waves have 6 day
+  between them", the rest 4 days later than before; `RAIDS_SLOW`, `RAIDS_FOUR`,
+  `RAID_DAYS_MID2`. From 2026-11-26 the first three came 6 days apart, then every 4 days from
+  Y2 and every other day from mid Y2: "from mid year 2 I want a wave every other day"). **A wave is never smaller than the last**, all kinds counted: what is short comes
   as skeletons (`Game::last_wave`, the owner, 2026-11-26). **From Y3, a hundred at its first
   raid and ten times as many a year on** - about a third more each raid, a thousand by the end
   of Y3, outgrowing any town (`WAR_FIRST`, `WAR_A_YEAR`, the owner, 2026-11-26: "from year 3
@@ -450,8 +452,8 @@ other castle-building games; the rules are our own.
   (`WAVE_PEOPLE_YEAR` 3.5, `GIANTS_YEAR` 2.5, `NECROS_YEAR` 2.25) - the first giant at the start of
   Y3, four by its middle, forty by mid Y4; a wave as big as the town by mid Y4. From Y2 a raid is
   never smaller than the first year's rule would make it (with a raid every 6 days the third
-  falls in Y2, and by the year alone it came smaller than the first). Crows still from Y2's
-  summer. The rest of this entry is the 2026-11-25 scaling as it stood, a year sooner:
+  falls in Y2, and by the year alone it came smaller than the first). Crows from Y3 since
+  2026-11-27 (Y2's summer before). The rest of this entry is the 2026-11-25 scaling as it stood, a year sooner:
 - **Fast and hard: no town outlasts its third year** (2026-11-25 to 26, the owner: "by mid year
   2 there should be like 4 [giants], necron summoner should appear ... by mid year 3 the wave can
   be the size of the town people, and the giant count can be in the 30-50 range ... by the end
@@ -492,9 +494,9 @@ other castle-building games; the rules are our own.
   2026-11-24; before, it went to the nearest building that would burn, burnt nothing and stood
   there - nine days on a fire brigade in one game, the eight hiding inside starving).
 - **Carrion crows** (since 2026-11-19) come with every raid from the fifth on: a flock of 6, one
-  more every second raid, up to 20 - but none before the summer of the second year (since
-  2026-11-26, the owner: nothing flies till then; the first flock is as big as the raids so far
-  make it). They fly straight over anything - walls, ditches, water,
+  more every second raid, up to 20 - but none before the third year (since 2026-11-27, the
+  owner: "we also dont want any crows until year 3"; the summer of the second year from
+  2026-11-26; the first flock is as big as the raids so far make it). They fly straight over anything - walls, ditches, water,
   buildings - at 1.2 px a tick, a few pixels up (their shadows on the ground), and peck at the
   living out of doors they see within 100 px, soldiers up on the walls too: a peck every 90
   ticks kills a villager or wounds a soldier once. With no one to peck they wheel round the town

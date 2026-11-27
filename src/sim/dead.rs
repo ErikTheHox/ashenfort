@@ -271,7 +271,7 @@ impl Game {
         for k in 0..hounds {
             raise(self, k, 10.0, DeadKind::Hound);
         }
-        // (Nothing flies before Y2's summer: CROWS_YEAR.)
+        // (Nothing flies before Y3: CROWS_YEAR.)
         for k in 0..crows {
             raise(self, k, 8.0, DeadKind::Crow);
         }
@@ -495,29 +495,14 @@ impl Game {
     }
 
     /// The day raid `n` comes (the first is raid 0): the first RAIDS_SLOW
-    /// RAID_DAYS apart, those after RAID_DAYS_LATER - and from the first
-    /// that falls in the raids' second year on, every RAID_DAYS_YEAR2. (A
-    /// raid rises at dawn, one a day at the most: a game behind these days
-    /// - saved before 2026-11-25 - catches up a raid a day.)
+    /// gaps RAID_DAYS, the next RAIDS_FOUR RAID_DAYS_YEAR2, then every
+    /// RAID_DAYS_MID2 (the first raid always falls in mid-autumn, so these
+    /// land on the same days of the year in every game). (A raid rises at
+    /// dawn, one a day at the most: a game behind these days - saved
+    /// before 2026-11-25 - catches up a raid a day.)
     pub fn raid_day(&self, n: u32) -> u32 {
-        // Raid by raid: the first year's gaps, then RAID_DAYS_YEAR2 in the
-        // raids' second year, and from its middle RAID_DAYS_MID2 (the
-        // owner, 2026-11-26: "from mid year 2 I want a wave every other day").
-        let year2 = self.raids_year2();
-        let mid2 = year2 + YEAR_DAYS / 2;
-        let mut day = self.first_raid();
-        for k in 0..n.min(2000) {
-            day += if day >= mid2 {
-                RAID_DAYS_MID2
-            } else if day >= year2 {
-                RAID_DAYS_YEAR2
-            } else if k < RAIDS_SLOW {
-                RAID_DAYS
-            } else {
-                RAID_DAYS_LATER
-            };
-        }
-        day
+        let gap = |k: u32| if k < RAIDS_SLOW { RAID_DAYS } else if k < RAIDS_SLOW + RAIDS_FOUR { RAID_DAYS_YEAR2 } else { RAID_DAYS_MID2 };
+        self.first_raid() + (0..n.min(2000)).map(gap).sum::<u32>()
     }
 
     /// The day the dead first come: mid-autumn, the first that falls once the

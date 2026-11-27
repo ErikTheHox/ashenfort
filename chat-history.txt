@@ -4140,6 +4140,14 @@ And all upgrades requre at least 40 bricks
   All upgrades require at least 40 bricks: the mine's and the logistics center's - what changes? -> Add 40 bricks to both (Recommended)
   What should the training site cost to build? -> 40 wood, 20 stone (Recommended)
 
+== Session fca543a4 (2026-11-27) ==
+what dates in the yead does the first 10 enemy waves spawn and what size and what is npc poulation. write like Y1 Fall4...
+you can assume no human dies
+do the same for waves 11 to 30
+Make it so that the first 5 wwaves have 6 day between them.
+  Waves 1-5 would land on Y1 Fall5, Y1 Winter3, Y2 Spring1, Y2 Spring7, Y2 Summer5 (6 days apart). What should happen after wave 5? -> Shift all later
+we also dont want any crows until year 3
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
