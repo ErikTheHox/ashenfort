@@ -4083,6 +4083,8 @@ Make the wepon smith have wooden spear and wooden shield. and in the new garriso
   The weaponsmith needs a smelter and a brick kiln before it can be built, so wooden arms made there would come late. What should happen? -> Open it from the start (Recommended)
   How should militia fight? -> Weaker front line (Recommended)
 where is the save files located
+a button to restore default settings in the game menu
+Also make brides go a 2-3px more into land then right now
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
@@ -4616,3 +4618,4 @@ Make the areas where mines can be placed litle more unique, not a perfect circle
 2026-11-27 00:53 UTC  PR #585: The dead over hard ground - a raid split round a lake no longer stands, lake shores are no streams, the stranded dead step back onto their way
 2026-11-27 10:29 UTC  PR #586: A coal mine before the iron mine; a sheep farm before the weaver; wool every 6 days
 2026-11-27 10:29 UTC  PR #587: A mine's nodes as patches of rock - green free, amber a site, red worked, an old mine's pace over it
+2026-11-27 10:40 UTC  PR #588: DEFAULTS on the settings page; bridges 6 px onto each bank

@@ -219,6 +219,14 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
             }
             match over {
                 Some(SetHit::Back) if click => return Ask::Back,
+                // Everything on the page as the game comes; the keys kept.
+                Some(SetHit::Defaults) if click => {
+                    let keys = std::mem::take(&mut settings.keys);
+                    *settings = Settings { keys, ..Settings::default() };
+                    set_fullscreen(settings.fullscreen);
+                    audio.set_volumes(settings);
+                    *open = false;
+                }
                 Some(SetHit::Size(k)) if click => {
                     settings.pixel = k;
                     *open = false;
