@@ -264,6 +264,12 @@ fn plank_w(label: &str) -> i32 {
 }
 
 /// Where a company is, in a few words.
+/// How far trained, and what it is worth: "TRAINED 40% - +20% DAMAGE AND
+/// DEFENCE" (`Game::training`).
+fn training_line(trained: Option<(f32, f32)>) -> Option<String> {
+    trained.map(|(share, more)| format!("TRAINED {:.0}% - +{:.0}% DAMAGE AND DEFENCE", share * 100.0, more * 100.0))
+}
+
 pub(super) fn company_state(c: &Company) -> String {
     let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
     match (c.formed, c.out) {
@@ -329,6 +335,13 @@ impl Session {
         // (No limit to how many it raises since 2026-11-24, the owner's: a
         // company up to GARRISON_SIZE, however many are out already.)
         p.line(&mut y, format!("{} SOLDIERS BELONG TO IT", b.residents), DIM);
+        // Its training ground, and how far its soldiers are trained (the
+        // owner, 2026-11-27).
+        let ground = game.ground_of.get(g as usize).is_some_and(|&t| t != crate::sim::building::NONE);
+        p.line(&mut y, if ground { "DRILLS AT A TRAINING GROUND BY DAY".to_string() } else { format!("NO TRAINING GROUND WITHIN A {TRAIN_WALK_SECS:.0} SECOND WALK") }, if ground { DIM } else { WARN });
+        if let Some(line) = training_line(game.training(|s| s.garrison == g)) {
+            p.line(&mut y, line, DIM);
+        }
         p.rule(&mut y);
         // Hire: - [10] +, then a row for each arm it raises, as a smith's
         // recipe with its HIRE - swordsmen and bowmen at a garrison (one
@@ -413,6 +426,9 @@ impl Session {
         p.line(&mut y, c.name(), INK);
         p.line(&mut y, format!("{} OF {}{}", c.members.len(), c.size, if c.short() { " - HIRING" } else { "" }), DIM);
         p.line(&mut y, company_state(c), DIM);
+        if let Some(line) = training_line(self.game.training(|s| s.company == c.id)) {
+            p.line(&mut y, line, DIM);
+        }
         // Its reach, in the colours of its rings on the map (the owner,
         // 2026-11-24: "all the information"): how far its bowmen shoot,
         // and the ground it goes out over against the dead.

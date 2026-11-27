@@ -4122,6 +4122,17 @@ Make the areas where mines can be placed litle more unique, not a perfect circle
   Shape -> Rocky outcrop (Recommended)
   Status -> Free / site / working (Recommended), Old mine's pace (Recommended)
 
+== Session 101e170e (2026-11-27) ==
+lets make a training site, this is an open area when a garison are close they train, make it take a 16 days of training for them to reach max efficency. with it they are 50% more defense and damge, make it gradual if 10% training then 5% more bonus
+  How do soldiers use the training site? -> Walk there, drill there (Recommended)
+  How close must a garrison be to a training site? -> Short walk, ~20 s (Recommended)
+  Does training fade when soldiers stop training? -> No, kept for life (Recommended)
+  Who trains at the site? -> Swords, bows and militia (Recommended)
+It should be a permenant structure, that the player build
+And all upgrades requre at least 40 bricks
+  All upgrades require at least 40 bricks: the mine's and the logistics center's - what changes? -> Add 40 bricks to both (Recommended)
+  What should the training site cost to build? -> 40 wood, 20 stone (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -4646,3 +4657,4 @@ Make the areas where mines can be placed litle more unique, not a perfect circle
 2026-11-27 11:01 UTC  PR #597: A carpenter keeps its first cart
 2026-11-27 11:09 UTC  PR #596: Walls clickable - the whole line's card - and starred whole while they go up; haulers carrying to walls tested
 2026-11-27 11:19 UTC  PR #598: Fix tests/sim.rs: conflict markers left by PR #597
+2026-11-27 11:52 UTC  PR #600: The training ground - soldiers near it drill by day, 16 days for 50% more damage and defence; every upgrade takes 40 bricks

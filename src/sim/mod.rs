@@ -481,6 +481,11 @@ pub struct Game {
     /// are dead lying out (`cart_the_dead`).
     #[serde(skip)]
     pub(crate) carting: u32,
+    /// By building index, the training ground a garrison's soldiers drill
+    /// at - the nearest within TRAIN_WALK_SECS' walk of its door - or NONE
+    /// (`Game::find_grounds`, every TRAIN_LOOK_TICKS).
+    #[serde(skip)]
+    pub(crate) ground_of: Vec<u16>,
     /// Those out for loose stones as an odd job (`State::ToStones` or
     /// `Stones`, at no site), counted the same way: no more than STONE_HANDS
     /// go at once.
@@ -886,6 +891,7 @@ impl Game {
             wood_shields: 0,
             carts_out: [0, 0],
             carting: 0,
+            ground_of: Vec::new(),
             stone_hands: 0,
             spare_horses: 0,
             horses: 0,
@@ -2337,7 +2343,7 @@ impl Game {
     pub fn upgraded(&mut self, i: u16) -> Result<(), &'static str> {
         self.upgrades.retain(|&u| u != i);
         if let Some(Some(b)) = self.buildings.get_mut(i as usize) {
-            (b.upgrading, b.up_work, b.up_goods) = (false, 0, [0; 2]);
+            (b.upgrading, b.up_work, b.up_goods) = (false, 0, [0; 3]);
         }
         self.apply_upgrade(i)
     }
@@ -2457,7 +2463,7 @@ impl Game {
             upgraded: false,
             upgrading: false,
             up_work: 0,
-            up_goods: [0; 2],
+            up_goods: [0; 3],
             joining: None,
             style,
             built: false,

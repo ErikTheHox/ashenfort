@@ -339,8 +339,10 @@ drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the shar
 `tier` met, plus `TAVERN_CHEER`; `mood_pace` then times `TAVERN_PACE` for such a house. The same
 pass marks each garrison with an inn within that walk (`Building::needs` = `TAVERN_BIT`, a
 garrison keeping nothing else there): `Game::rallied` reads it, and `Game::hit` adds a point to a
-sword, charge, arrow (`Arrow::rallied`) or bolt hit of n points with a chance of n x
-`TAVERN_FIGHT` (2026-11-25). `HouseNeed::tier` says which tier needs what; `Mood::of` reads
+sword, charge, arrow (`Arrow::more`; `Arrow::rallied` until 2026-11-27) or bolt hit of n points
+with a chance of n x `TAVERN_FIGHT` (2026-11-25). Since 2026-11-27 `Game::hit(points, more)`
+takes the whole of n x more and one point more with the chance of the fraction left, `more`
+being `Game::fights_harder`: the tavern's share and the soldier's training (`Soldier::drill`). `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
 for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
@@ -1788,6 +1790,22 @@ way). `KITE_GANGS` in a hundred gangs take kites up. Snowballs leave a snowman (
 at the thaw). The renderer asks `playing` too, for the balls, kites and splashes.
 
 ## The military: companies (`sim/war.rs`)
+
+**Training** (`war.rs`, 2026-11-27). `Game::ground_of` (not saved) holds, by building index,
+each garrison's and militia hall's training ground - the nearest built one within
+`TRAIN_WALK_SECS` of its door by `Game::walk_secs` on the ground's own field, else NONE - made
+again by `find_grounds` every `TRAIN_LOOK_TICKS` and whenever the building list's length changes.
+In `step_soldiers` a soldier in `Duty::Garrison`, not in the yard, by day, their company not
+formed, not `trained_up`, whose ground has fewer than `TRAIN_PLACES` on it or on the way
+(counted at the start of the tick, by `Soldier::store`), steps out of the garrison's door onto
+a way to the ground's door (`to_ground`; no way, they stay in) in `Duty::Train`. There they walk
+the way, then `stride` to `train_slot(k)` - `k` their place among those at that ground by id, as
+the yard's drill places - drawn drilling (`drilling`), and add `1 / (drill day's ticks)` to
+`trained` each tick at it. Evening, the dead near, the company gone, the ground gone or no longer
+`ground_of` their garrison: `route_soldier` home. A company formed (`call_out`, or the next tick)
+takes them from where they are (`Duty::Line`). `Soldier::drill` is `TRAIN_MOST` x
+`trained / TRAIN_DAYS` (to 1): `fights_harder` adds it to what they hit for, and `dead.rs`
+`strike` turns a blow aside with a chance of drill / (1 + drill).
 
 Soldiers (`war::Soldier`, in `Game::soldiers`) are no longer villagers. Each belongs to a
 `war::Company` (`Soldier::company`, the company's id; `NO_COMPANY` for one going home to be let

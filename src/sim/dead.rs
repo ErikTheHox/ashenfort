@@ -1870,6 +1870,13 @@ impl Game {
             }
             Prey::Soldier(id) => {
                 let Some(k) = self.soldiers.iter().position(|m| m.id == id) else { return };
+                // A trained soldier turns a blow aside one time in
+                // 1 + 1 / drill: it takes 1 + drill as many to fell them
+                // (the owner, 2026-11-27: up to 50% more defence).
+                let drill = self.soldiers[k].drill();
+                if drill > 0.0 && self.rng.f32() < drill / (1.0 + drill) {
+                    return;
+                }
                 self.soldiers[k].wounds = self.soldiers[k].wounds.saturating_add(if giant { GIANT_WOUNDS } else { 1 });
                 if self.soldiers[k].wounds >= self.soldiers[k].toughness() {
                     let m = self.soldiers.swap_remove(k);
