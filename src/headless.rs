@@ -463,7 +463,7 @@ pub fn run(args: &Args) {
             ];
             draw_backdrop(&mut frame);
             ui.clear();
-            title_menu(&saves, "").draw(&mut ui, Some(CONTINUE));
+            title_menu(&saves, "", Some("2 YEARS 5 DAYS")).draw(&mut ui, Some(CONTINUE));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("title.png"), 1);
             ui.clear();
             load_menu(&saves).draw(&mut ui, Some(0));
@@ -2487,7 +2487,7 @@ fn title_scene(args: &Args) {
                 let (mut frame, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
                 scene.draw(&mut frame, 1.0 / 30.0);
                 ui.clear();
-                title_menu(&[None, None], "").draw(&mut ui, Some(CONTINUE));
+                title_menu(&[None, None], "", None).draw(&mut ui, Some(CONTINUE));
                 let file = format!("title_{}_{name}_{w}.png", if rain { "rain" } else { "dry" });
                 save_png(&under(&frame, &ui), &Path::new(&args.out).join(file), 1);
             }

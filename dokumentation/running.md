@@ -73,7 +73,9 @@ about 4 s and about 13 s by size; the bar moves with the work and names the stag
 a new map every time, the town hall in hand to mark out (since 2026-11-26, the owner's: before,
 `1` took it up), the start message over it until it stands or OK is clicked. The page keeps its picks while the window is open; the game over page's
 NEW GAME opens it too. CONTINUE loads the
-newer of the save and the autosave, LOAD lists both with their day and people, QUIT closes it.
+newer of the save and the autosave - its day and people under the button (since 2026-11-27) -
+LOAD lists both with their day and people, QUIT closes it. Under QUIT the title menu shows the
+longest a town has held on this machine (LONGEST HELD, from `scores.txt`), once one has fallen.
 Loading a save takes about as long as a new game: the map is made again from its seed. SETTINGS
 and KEY BINDINGS open the same pages as in the game menu (below, under Controls).
 
@@ -1069,6 +1071,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 747. A wall going up is clicked as any building: its card is its whole line's (STONE WALL), with a star; clicked, the star stars every section, clicked again, none (`src/ui.rs`, unit test `a_wall_is_clicked_and_starred_whole`).
 748. A carpenter's first cart stays at it as its own hand cart, none on its shelf; the second goes to the town (`a_carpenter_keeps_its_first_cart`).
 749. The training ground: by day all ten of a garrison's company sent home walk to the ground near it and drill there, none is left on it at night, two days give 1.5 to 2 days of training each; and what training is worth goes in step - 1.6 days 5% more, 8 days 25%, 16 days and more 50% (`soldiers_drill_at_a_training_ground_by_day`).
+750. The title menu: under CONTINUE the day and people of the save it loads, at the foot the longest-held town; with neither, no lines; every button is pressed where it is drawn, those below CONTINUE pushed down by its line (`src/ui/menu.rs`, unit test `the_title_menu_shows_the_save_and_the_record`).
 
 Not in the suite (ignored): `tests/food_balance.rs` (`SAMPLES=3 cargo test --release --test food_balance -- --ignored --nocapture`, about 30 minutes): each food building alone in a town on generated maps, fully staffed, the workers housed round the hall, two years with the second measured - food a year, per worker a day, a pig farm's feed, how far from the hall it stood (2026-11-27); Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside; `SMITH=8` marks a weaponsmith that morning and prints when it stands and makes its first wooden arms, then plays on as the player would - the nearest coal and iron mines with a town planner by each, a planner more for every 150 people (PLAYER lines); every run prints each raid's makeup (WAVE) and every 10 days the iron's way to arms (IRON) - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed. Also `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
