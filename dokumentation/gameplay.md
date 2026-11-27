@@ -839,6 +839,13 @@ their line of text.
   the site is starred and its card shows a small green star with its place, 1, 2, ... in the
   order starred; clicked again, the star goes. Free hands build the starred sites before any other, the first starred
   first, and bring them what they lack before any other load (see below).
+- **A wall** (or a moat, or a gatehouse in one; since 2026-11-27, the owner's: none had a card
+  before): a click on any piece of it opens the card of its whole line - how many of its pieces
+  stand of all ("Built 3 of 7"), its builders, a hammer and a bar for how far it is built, and
+  **Left of total**, the stone and wood all of it still takes. Pinned while any of it goes up,
+  the star stars every piece of it still going up at once (and clicked again, none): the
+  whole wall built and supplied first. The town's haulers carry to its pieces as to any site,
+  though they never build.
 - **Any other building**: workers against its places; "Not needed now" (dim) or its problems -
   pinned as signs since 2026-11-23 (see the workplace card below), pointed at in red words:
   "Nobody works here", "Short of wheat", "Full - waiting for carriers", "Out of wood", "Horses

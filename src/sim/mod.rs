@@ -2175,7 +2175,25 @@ impl Game {
                 Ok(())
             }
             Command::Star(site) => {
-                if let Some(k) = self.starred.iter().position(|&s| s == site) {
+                // (A wall's or a moat's piece: its whole line, every part of
+                // it still going up - all starred, or all not - the owner,
+                // 2026-11-27.)
+                if let Some(l) = self.line_with(site) {
+                    let line = self.lines[l].as_ref().ok_or("NO SUCH WALL")?;
+                    let parts: Vec<u16> = line.sections.iter().chain(&line.gates).copied().filter(|j| self.sites.contains(j)).collect();
+                    if parts.is_empty() {
+                        return Err("THE WALL IS BUILT");
+                    }
+                    if parts.iter().all(|j| self.starred.contains(j)) {
+                        self.starred.retain(|j| !parts.contains(j));
+                    } else {
+                        for j in parts {
+                            if !self.starred.contains(&j) {
+                                self.starred.push(j);
+                            }
+                        }
+                    }
+                } else if let Some(k) = self.starred.iter().position(|&s| s == site) {
                     self.starred.remove(k);
                 } else if self.sites.contains(&site) {
                     self.starred.push(site);
@@ -3067,6 +3085,12 @@ impl Game {
         self.sought.resize(building::KINDS, (0, 0));
         self.kinds_ready = false;
         gone
+    }
+
+    /// The wall's or moat's line building `i` is a section or a gatehouse
+    /// of, if any (`line_of` knows a section only).
+    pub fn line_with(&self, i: u16) -> Option<usize> {
+        self.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.sections.iter().chain(&l.gates).any(|&j| j == i)))
     }
 
     pub fn building_at(&self, x: f32, y: f32) -> Option<u16> {

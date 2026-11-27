@@ -1605,7 +1605,9 @@ the founding of workplaces count temps as free hands. One of the jobless hired w
 clearing a site leaves it (`builders` less one), and `claim_errand` never keeps a hauler on a
 site to build. `assign` lets the homeless take any place (logistics only before 2026-11-19),
 looking from where they stand. Starred sites come first (`Game::starred`, set by
-`Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`
+`Command::Star`, kept in the order starred, dropped in `finish` and on removal; a wall's or a
+moat's piece - `Game::line_with`, a section or a gatehouse - stars or unstars every piece of its
+line still going up together, since 2026-11-27): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
 gives up an unstarred site while one calls. `plan_hauls` tops a starred site's supply up to full,
@@ -2229,7 +2231,10 @@ dawn pass turns the week on a day. `Row::Workers` is the workers' stepper, click
 hiring stops at it and those over it are let go as when the plan wants fewer (`card::staffed`
 says which kinds have one). The card's star (`Card::star`, left of the title, `star_at`) sends
 `Command::Prioritise(i, on)` for a built workplace - `Building::first` - and `Command::Star` for
-a site (a switch across the card, `Row::Toggle`, until 2026-11-23). `assign` lists such a workplace's free places
+a site (a switch across the card, `Row::Toggle`, until 2026-11-23), and for any piece of a wall
+or a moat, built or not. A laid piece's card is its whole line's (`card::line_card`, since
+2026-11-27; none before): pieces standing of all, builders at any of them, the work done of all,
+each good any piece takes left of the total, and the star while any piece goes up. `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
 `Card::groups` splits a card's goods into named groups

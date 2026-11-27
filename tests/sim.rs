@@ -12523,3 +12523,81 @@ fn an_iron_mine_after_a_coal_mine_and_a_weaver_after_sheep() {
     game.place_built(pose(Kind::Farm, 400.0, 400.0, 0.0, -1.0)).unwrap();
     assert_eq!(game.locked(Kind::Weaver), Some("BUILD A SHEEP FARM BEFORE A WEAVER"), "a farm is not enough");
 }
+
+/// The town's haulers carry stone to a wall going up, though they never
+/// build it (the owner, 2026-11-27: "haulers can drag resources to the
+/// walls, even if they are not the builders"): the stone in a yard far
+/// out, the wall across the way, a logistics center's crew - who only
+/// carry - bringing it while others build, and the wall rising.
+#[test]
+fn haulers_bring_stone_to_a_wall_they_do_not_build() {
+    let mut game = Game::with_world(World::blank(1024), 41);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.5, 512.5, 1.0, 0.0)).unwrap();
+    for y in [380.5, 410.5, 440.5, 590.5, 620.5, 650.5] {
+        game.place_built(pose(Kind::House, 140.5, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 330.5, 600.5, 0.0, -1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 800.5, 300.5, -1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Stone, 0);
+    game.put(yard, Cargo::Stone, 300);
+    let plan = game.plan_line(Kind::StoneWall, (300.0, 820.0), None, (600.0, 820.0), false);
+    let line = game.place_line(plan, false).unwrap();
+    let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
+    let stone_at = |game: &Game| sections.iter().map(|&s| game.buildings[s as usize].as_ref().map_or(0, |b| b.goods[Cargo::Stone as usize] + b.progress)).sum::<u32>();
+    // Each delivery to a section: who brought it, and whether they ever
+    // built at the wall.
+    let (mut by_haulers, mut by_others, mut haulers_built) = (0u32, 0u32, false);
+    let mut was: std::collections::HashMap<u32, (u8, u16)> = Default::default();
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        for n in &game.npcs {
+            let hauler = n.job == center;
+            haulers_built |= hauler && sections.contains(&n.site) && n.carry == 0;
+            let before = was.insert(n.id, (if n.cargo == Cargo::Stone { n.carry } else { 0 }, n.drop));
+            if let Some((carried, drop)) = before {
+                let now = if n.cargo == Cargo::Stone { n.carry } else { 0 };
+                if carried > now && sections.contains(&drop) {
+                    *(if hauler { &mut by_haulers } else { &mut by_others }) += (carried - now) as u32;
+                }
+            }
+        }
+    }
+    let crew = game.npcs.iter().filter(|n| n.job == center).count();
+    assert!(crew > 0, "the center has its haulers");
+    assert!(by_haulers > 0, "the center's haulers brought stone to the wall: {by_haulers} (others {by_others}), crew {crew}");
+    assert!(!haulers_built, "the haulers only carried");
+    assert!(stone_at(&game) > 0 && sections.iter().any(|&s| game.buildings[s as usize].as_ref().is_some_and(|b| b.progress > 0 || b.built)), "the wall going up");
+}
+
+/// A wall's star is its whole line's (the owner, 2026-11-27: priority on
+/// walls while they go up): starring one section stars every piece of that
+/// wall still going up - the far one of two walls - and its builders go to
+/// it, none to the near one; starring again takes the star off all of it.
+#[test]
+fn a_walls_star_is_its_whole_lines() {
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 300.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    for (c, n) in [(Cargo::Food, 3_000), (Cargo::Wood, 500), (Cargo::Stone, 500)] {
+        game.set_stock(c, n);
+    }
+    let mut wall = |game: &mut Game, y: f32| {
+        let plan = game.plan_line(Kind::StoneWall, (150.0, y), None, (360.0, y), false);
+        let line = game.place_line(plan, false).unwrap();
+        game.lines[line as usize].as_ref().unwrap().sections.clone()
+    };
+    let (near, far) = (wall(&mut game, 200.0), wall(&mut game, 90.0));
+    assert!(far.len() > 1, "a wall of several sections: {far:?}");
+    game.apply(Command::Star(far[1])).unwrap();
+    assert!(far.iter().all(|s| game.starred.contains(s)) && near.iter().all(|s| !game.starred.contains(s)), "the far wall starred, all of it, the near one not");
+    let at = |game: &Game, line: &[u16]| game.npcs.iter().filter(|n| line.contains(&n.site) && matches!(n.state, State::Build | State::ToBuild)).count();
+    run(&mut game, 900);
+    assert!(at(&game, &far) > 0 && at(&game, &near) == 0, "the starred wall's builders: {} at it, {} at the other", at(&game, &far), at(&game, &near));
+    game.apply(Command::Star(far[0])).unwrap();
+    assert!(far.iter().all(|s| !game.starred.contains(s)), "starred again: the star off all of it");
+}
