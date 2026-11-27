@@ -1824,7 +1824,10 @@ wave will spawn in the top right, in how many days") is a small plaque of its ow
 third, its right end with it: a skull and `WAVE IN 15 DAYS`, the days left rounded up. On the
 raid's last day it counts hours in amber (`WAVE IN 14 H`), and `WAVE NOW` once the day has
 come. Pointing at it gives the day the raid comes and the side it comes from, as the war panel
-does. It shows from the town hall's marking, as long as raids are on, and goes on counting to
+does, and what it brings (since 2026-11-27, the owner's): `ABOUT 34 OF THE DEAD:`, then a line
+for each kind there is any of - skeletons, armoured, giants, hounds, crows, bloated,
+necromancers - worked out as the raid itself is (`Game::raid_mix`) for the town as it is now:
+the skeletons grow with the people, so it is about. It shows from the town hall's marking, as long as raids are on, and goes on counting to
 the next raid while the dead are on the map. Cards and panels at the right open under it
 (`RIGHT_TOP`). Placing a building shows
 no note: the ghost is green or red, and a refused site says why when clicked. The ghost keeps

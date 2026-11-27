@@ -4101,6 +4101,7 @@ Make the wepon smith have wooden spear and wooden shield. and in the new garriso
 where is the save files located
 a button to restore default settings in the game menu
 Also make brides go a 2-3px more into land then right now
+Wave in 8 days, list the amount of enemies arriving, with the hover tooltip
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
@@ -4637,4 +4638,5 @@ Make the areas where mines can be placed litle more unique, not a perfect circle
 2026-11-27 10:40 UTC  PR #588: DEFAULTS on the settings page; bridges 6 px onto each bank
 2026-11-27 10:42 UTC  PR #590: Upgrades twice as dear
 2026-11-27 10:44 UTC  PR #591: A skull where the next wave rises, on the war map - at the view's edge and on the minimap when out of view
+2026-11-27 10:55 UTC  PR #592: The wave timer's tip lists what the next raid brings
 2026-11-27 10:58 UTC  PR #595: Three out for stones at a time; a fire pit of 5 stone; a site gets no more than it takes

@@ -3704,6 +3704,33 @@ fn militia_are_raised_with_wooden_arms_and_fight() {
     assert!(game.skeletons.is_empty() && game.slain >= 1, "the militia put it down: {} left", game.skeletons.len());
 }
 
+/// What the wave timer's tip tells of the next raid (`Game::raid_mix`)
+/// is what comes (the owner, 2026-11-27: the enemies listed on hover).
+#[test]
+fn the_raid_told_ahead_is_the_raid_that_comes() {
+    use final_defense::sim::dead::{DeadKind, RaidMix};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 3_000);
+    game.raids = true;
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    for _ in 0..2 {
+        let (day, _) = game.next_raid().expect("a raid ahead");
+        // (Sent at dawn, a quarter into its day. The clock put on days at
+        // once, the town is let settle first - those who missed their meals
+        // die - for the raid grows with the people, told as it is now.)
+        game.clock.tick = day as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 5;
+        run(&mut game, 3);
+        let told = game.raid_mix(game.raids_sent + 1, day);
+        game.skeletons.clear();
+        run(&mut game, 7);
+        let n = |k: DeadKind| game.skeletons.iter().filter(|s| s.kind == k).count() as u32;
+        let came = RaidMix { skeletons: n(DeadKind::Skeleton), armoured: n(DeadKind::Armoured), giants: n(DeadKind::Giant), hounds: n(DeadKind::Hound), crows: n(DeadKind::Crow), bloated: n(DeadKind::Bloated), necros: n(DeadKind::Necromancer) };
+        assert!(told.total() > 0 && told == came, "told {told:?}, came {came:?}");
+    }
+}
+
 /// The dead are drawn to a garrison before the town hall and the houses
 /// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
 /// the north, the hall to the south, a garrison off to the east, goes to
