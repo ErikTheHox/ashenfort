@@ -1704,11 +1704,17 @@ impl Game {
     /// `input_target`. No limit at a store, a site or a market.
     pub(super) fn room_at(&self, i: u16, c: Cargo) -> u32 {
         let Some(Some(b)) = self.buildings.get(i as usize) else { return u32::MAX };
-        if !b.built || b.kind().is_store() {
+        if b.built && b.kind().is_store() {
             return u32::MAX;
         }
+        // (A site too: no more than its building still takes - a carrier
+        // brought a full ten stone to a fire pit wanting five, and the five
+        // over lay on it, out of the count: 2026-11-27.)
         if let Some(&(_, keep)) = super::haul::supplies(b).iter().find(|&&(s, _)| s == c) {
             return keep.saturating_sub(b.goods[c as usize]);
+        }
+        if !b.built {
+            return u32::MAX;
         }
         match self.recipe_of(i) {
             Some((from, _, need, ..)) if need > 0 && from == c => self.input_target(i).saturating_sub(b.input as u32),
@@ -3638,11 +3644,7 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(Kind::Weaver) => self.clothes >= self.stock_aim(Cargo::Clothes),
-            Some(Kind::Tannery) => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
-            Some(Kind::ClayPit) => self.clay >= CLAY_KEEP,
-            Some(Kind::TileKiln) => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
-            Some(Kind::Potter) => self.pottery >= self.stock_aim(Cargo::Pottery),
+            Some(kind @ (Kind::Weaver | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter)) => self.stocked_up(kind),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
@@ -3720,6 +3722,20 @@ impl Game {
             }
         }
         self.walk_spots(n, ticks);
+    }
+
+    /// A workshop that stops while the town holds enough of what it makes:
+    /// a weaver's, a tannery, a clay pit, a tile kiln, a potter's (`process`;
+    /// `why` says it is not wanted).
+    pub(super) fn stocked_up(&self, kind: Kind) -> bool {
+        match kind {
+            Kind::Weaver => self.clothes >= self.stock_aim(Cargo::Clothes),
+            Kind::Tannery => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
+            Kind::ClayPit => self.clay >= CLAY_KEEP,
+            Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
+            Kind::Potter => self.pottery >= self.stock_aim(Cargo::Pottery),
+            _ => false,
+        }
     }
 
     /// Whether a workshop is down to half a day's worth of what it works on

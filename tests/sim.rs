@@ -5757,6 +5757,27 @@ fn the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall() {
     assert!(off > 150.0, "walked, not hurried, toward the house: {off:.0} px from it after 300 ticks");
 }
 
+/// A fire pit, a ring of stones, costs 5 stone and no wood (the owner,
+/// 2026-11-27); a site of one is built with the stone brought, and stone
+/// left on it carried back to a store - nothing leaves the count.
+#[test]
+fn a_fire_pit_is_built_of_stone() {
+    assert_eq!((Kind::FirePit.stone_cost(), Kind::FirePit.wood_cost()), (5, 0));
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Stone, 30);
+    // (No road stone: what is left is what the pit took.)
+    game.apply(Command::Roads(0)).unwrap();
+    let pit = game.place(pose(Kind::FirePit, 300.0, 256.0, 0.0, 1.0)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert!(game.buildings[pit as usize].as_ref().is_some_and(|b| b.built), "built with stone and no wood");
+    assert_eq!(game.count(Cargo::Stone), 25, "its five stone used, any brought over carried back");
+}
+
 /// A new town has no stone, and while the stores hold under STONE_KEEP a
 /// stone comes before any other odd job - but for a few at a time, not
 /// everyone (the owner, 2026-11-27: "make sure that not everyone runs for

@@ -109,8 +109,11 @@ impl Game {
         if kind == Kind::Farm {
             return Some(Why::Growing);
         }
-        // A smithy with a tool in store for every one wanted.
-        if kind == Kind::Smithy && self.tools >= self.stock_aim(Cargo::Tools) {
+        // A smithy with a tool in store for every one wanted; a workshop
+        // that stops with enough in store (`stocked_up`: a clay pit's
+        // workers stood a day by one with its clay kept, the season test,
+        // 2026-11-27, once no more than three might go for stones).
+        if (kind == Kind::Smithy && self.tools >= self.stock_aim(Cargo::Tools)) || self.stocked_up(kind) {
             return Some(Why::NotWanted);
         }
         // A hay cutter with as much hay in store as the horses want (none

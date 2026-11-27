@@ -3531,6 +3531,14 @@ Answer: "Drop the food bar".
 
 Check my save and try to figure out why the enemy is stuck
 
+pull latest and build it
+
+pull again and build latest
+
+Make sure that not everyone runs for the stones in the beginning of the game, test it
+
+Make firepit cost stone 5 instead of wood
+
 == Session dcdce3b5 (2026-11-23) ==
 2026-11-23 18:05 UTC
 All hammer sounds are bad, axe 1 is also bad. for construction sounds a more "worksite" with multiple sounds might be better. Blade_1 and 2 sounds more like anvil. anvil sounds are good.

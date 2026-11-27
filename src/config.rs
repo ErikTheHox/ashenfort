@@ -1663,6 +1663,8 @@ pub const STONE_MOST: u8 = 5;
 pub const STONE_CARRY: u8 = STONE_MOST;
 pub const STONE_UNIT_TICKS: u32 = 150;
 pub const STONE_KEEP: u32 = 20;
+/// A fire pit's cost: stone, no wood (the owner, 2026-11-27).
+pub const FIRE_PIT_STONE: u32 = 5;
 /// No more than this many out for loose stones at once as an odd job, under
 /// STONE_KEEP or not (the owner, 2026-11-27: not everyone at the start).
 pub const STONE_HANDS: u32 = 3;
