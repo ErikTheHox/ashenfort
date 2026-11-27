@@ -2060,7 +2060,7 @@ fn buildings_are_locked_until_what_they_need_stands() {
     // A hay cutter only marked out does not unlock it; built, it does (the
     // owner, 2026-11-26: before, its site did).
     let cutter = game.place(pose(Kind::HayCutter, 400.0, 400.0, 0.0, -1.0)).unwrap();
-    assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"), "its site is not enough");
+    assert_eq!(game.locked(Kind::Stable), Some("FINISH THE HAY CUTTER BEFORE A HORSE FARM"), "its site is not enough");
     game.finish(cutter);
     assert_eq!(game.locked(Kind::Stable), None);
     assert!(game.place(stable).is_ok(), "unlocked by the hay cutter built");
@@ -2077,6 +2077,87 @@ fn buildings_are_locked_until_what_they_need_stands() {
     for k in [Kind::House, Kind::Farm, Kind::Forager, Kind::Woodcutter, Kind::HayCutter] {
         assert_eq!(game.locked(k), None, "{} is open", k.name());
     }
+}
+
+/// Iron arms come with the waves (the owner, 2026-11-27: the weaponsmith
+/// "roughly same time or a few days after the first wave", no end tech
+/// "before first day of the next year"): an iron mine may be marked from
+/// the first day of the autumn the first wave comes in, a weaponsmith from
+/// the day it comes, a ballista from the third wave's - the first day of
+/// the second year - and no mail is wanted or made to order before that
+/// day; the player is told when and in how many days. With the raids off
+/// nothing waits.
+#[test]
+fn iron_arms_open_with_the_waves() {
+    let mut game = bare_game(7);
+    game.raids = true;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    assert_eq!((game.raid_day(0), game.raid_day(2)), (20, YEAR_DAYS), "the first wave in mid-autumn, the third on the first day of the second year");
+    let on = |game: &mut Game, day: u32| game.clock.tick = day as u64 * DAY_TICKS as u64 + 10;
+    let mine = pose(Kind::IronMine, 380.0, 380.0, 0.0, -1.0);
+    assert_eq!(game.locked(Kind::IronMine), Some("IRON MINE OPENS IN AUTUMN - IN 16 DAYS"));
+    assert_eq!(game.place(mine), Err("IRON MINE OPENS IN AUTUMN - IN 16 DAYS"), "refused when placed");
+    on(&mut game, 15);
+    assert_eq!(game.locked(Kind::IronMine), Some("IRON MINE OPENS IN AUTUMN - IN 1 DAY"));
+    assert_eq!(game.locked(Kind::Weaponsmith), Some("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5 DAYS"));
+    on(&mut game, 16);
+    assert_eq!(game.locked(Kind::IronMine), Some("BUILD A FORESTER BEFORE AN IRON MINE"), "its day come, what it needs is asked for");
+    on(&mut game, 19);
+    assert_eq!(game.locked(Kind::Weaponsmith), Some("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 1 DAY"));
+    on(&mut game, 20);
+    assert_eq!(game.locked(Kind::Weaponsmith), Some("BUILD A FORESTER BEFORE A WEAPONSMITH"));
+    // Mail and the ballista: the third wave's day.
+    game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 120.0, 400.0, 0.0, -1.0)).unwrap();
+    let mail = |game: &Game| game.arm_wants(Kind::Weaponsmith).iter().find(|w| w.0 == Cargo::Mail).map_or(0, |w| w.1);
+    on(&mut game, 31);
+    assert_eq!(game.locked(Kind::Ballista), Some("BALLISTA OPENS WITH THE THIRD WAVE - IN 1 DAY"));
+    assert_eq!((game.mail_in(), mail(&game)), (Some(1), 0), "no mail wanted yet");
+    // (Ordered all the same, with the iron and coal for it: not made.)
+    game.apply(Command::MakeOrder(smith, Cargo::Mail, 3)).unwrap();
+    game.set_stock(Cargo::Iron, 20);
+    game.set_stock(Cargo::Coal, 20);
+    let b = game.buildings[smith as usize].as_ref().unwrap();
+    assert_ne!(game.smithing_at(b), Some(Cargo::Mail), "nor made to order");
+    on(&mut game, 32);
+    assert_eq!(game.locked(Kind::Ballista), None);
+    assert!(game.mail_in().is_none() && mail(&game) > 0, "mail wanted from the third wave's day: {}", mail(&game));
+    let b = game.buildings[smith as usize].as_ref().unwrap();
+    assert_eq!(game.smithing_at(b), Some(Cargo::Mail), "and made to order");
+    // No raids, no waves to wait for.
+    on(&mut game, 0);
+    game.raids = false;
+    for kind in [Kind::IronMine, Kind::Weaponsmith, Kind::Ballista] {
+        assert!(game.opens_in(kind).is_none(), "{} waits for no wave with the raids off", kind.name());
+    }
+    assert!(game.mail_in().is_none());
+}
+
+/// Iron step by step (the owner, 2026-11-27): a smelter waits for an iron
+/// mine built, not only marked out, and a smithy for a smelter built - the
+/// player told to finish the one that stands marked.
+#[test]
+fn a_smelter_waits_for_a_finished_iron_mine_and_a_smithy_for_a_finished_smelter() {
+    let mut game = bare_game(7);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Smelter), Some("BUILD AN IRON MINE BEFORE A SMELTER"));
+    // (Marked with the locks off: what an iron mine itself waits for is another test's.)
+    game.world.nodes.push((380.0, 380.0, Kind::IronMine.quarries().unwrap()));
+    game.locks_off = true;
+    let mine = game.place(pose(Kind::IronMine, 380.0, 380.0, 0.0, -1.0)).unwrap();
+    game.locks_off = false;
+    assert_eq!(game.locked(Kind::Smelter), Some("FINISH THE IRON MINE BEFORE A SMELTER"), "its site is not enough");
+    game.finish(mine);
+    let why = game.locked(Kind::Smelter);
+    assert!(why.is_some_and(|w| !w.contains("IRON MINE")), "the iron mine built, the next thing is asked for: {why:?}");
+    game.locks_off = true;
+    let smelter = game.place(pose(Kind::Smelter, 120.0, 400.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::TileKiln, 400.0, 120.0, 0.0, 1.0)).unwrap();
+    game.locks_off = false;
+    assert_eq!(game.locked(Kind::Smithy), Some("FINISH THE SMELTER BEFORE A SMITHY"), "its site is not enough");
+    game.finish(smelter);
+    assert_eq!(game.locked(Kind::Smithy), None);
 }
 
 /// With no garrison wanting armour and no wool for coats, a leatherworker
@@ -3664,6 +3745,31 @@ fn one_garrison_raises_swordsmen_and_bowmen() {
     }
     assert!(game.soldiers.iter().filter(|s| s.arm == Arm::Bow).all(|s| s.arrows > 0), "the bowmen with arrows");
     assert_eq!((game.stock(Cargo::Shields), game.stock(Cargo::Bows)), (5, 5), "a shield to each swordsman, a bow to each bowman");
+}
+
+/// A company waiting for its kit holds no other back (2026-11-27: iron arms
+/// come with the first wave, the bows before it): with no sword in the
+/// town, the swordsmen hired first in a garrison wait, and the bowmen
+/// hired after them in the same garrison are raised all the same. (Only
+/// the garrison's first short company was looked at till then.)
+#[test]
+fn bowmen_are_raised_while_the_swordsmen_wait_for_swords() {
+    let mut game = bare_game(46);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    for (c, n) in [(Cargo::Bows, 10), (Cargo::Arrows, 20)] {
+        game.put(g, c, n);
+    }
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.apply(Command::Hire(g, 5, Arm::Sword)).unwrap();
+    game.apply(Command::Hire(g, 5, Arm::Bow)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    let of = |arm: Arm| game.soldiers.iter().filter(|s| s.garrison == g && s.arm == arm).count();
+    assert_eq!((of(Arm::Sword), of(Arm::Bow)), (0, 5), "no swordsman without a sword, the five bowmen all the same");
 }
 
 /// The militia (the owner, 2026-11-26): the weaponsmith is open with a
@@ -6912,12 +7018,9 @@ fn a_building_burnt_down_is_marked_out_again() {
     assert!(game.rebuilds.is_empty() && game.ruins.is_empty(), "its ruin cleared away");
 }
 
-/// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
-/// garrison to arm, the first arrowsmith is marked before summer's 5th day,
-/// and by its 7th a weaponsmith - its stone mine, coal mine, iron mine and
-/// smelter marked first, so that it is unlocked by then.
-#[test]
-fn an_arrowsmith_and_a_weaponsmith_by_summer() {
+/// The town of `an_arrowsmith_and_a_weaponsmith_by_summer`, on the first
+/// day of its first summer.
+fn arms_town() -> Game {
     let mut world = World::blank(1024);
     for y in 0..1024 {
         for x in 900..1024 {
@@ -6939,6 +7042,17 @@ fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     game.set_stock(Cargo::Wood, 5_000);
     game.autonomy = true;
     game.clock.tick = SEASON_DAYS as u64 * DAY_TICKS as u64;
+    game
+}
+
+/// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
+/// garrison to arm, the first arrowsmith is marked before summer's 5th day,
+/// and by its 7th a weaponsmith - its stone mine, coal mine, iron mine and
+/// smelter marked first, so that it is unlocked by then. (With the raids
+/// off: with them on the iron waits for the waves, the next test.)
+#[test]
+fn an_arrowsmith_and_a_weaponsmith_by_summer() {
+    let mut game = arms_town();
     let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
     let mut arrows = None;
     while game.clock.day() < SEASON_DAYS + 6 {
@@ -6951,6 +7065,36 @@ fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     assert!(arrows.is_some_and(|d| d < SEASON_DAYS + 4), "an arrowsmith before summer's 5th day: on day {arrows:?}");
     assert!(of(&game, Kind::Weaponsmith) > 0, "a weaponsmith by summer's 7th day: {kinds:?}");
     assert!(of(&game, Kind::IronMine) > 0 && of(&game, Kind::Smelter) > 0, "its iron mine and smelter: {kinds:?}");
+}
+
+/// With the raids on, the villagers' iron waits for the waves as the
+/// player's does (the owner, 2026-11-27): by summer's 7th day the fletcher
+/// and the woodwright are marked - the bows and the militia's wooden arms
+/// for the first wave - and no iron mine or weaponsmith; the iron mine is
+/// marked on the first day of autumn, the weaponsmith not before the day
+/// the first wave comes.
+#[test]
+fn the_villagers_iron_waits_for_the_waves() {
+    let mut game = arms_town();
+    game.raids = true;
+    let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
+    let wave = game.raid_day(0);
+    let (mut mine, mut smith) = (None, None);
+    while game.clock.day() < wave + 3 {
+        run(&mut game, 100);
+        let day = game.clock.day();
+        if day == SEASON_DAYS + 6 && mine.is_none() {
+            assert!(of(&game, Kind::Arrowsmith) > 0 && of(&game, Kind::Woodwright) > 0, "a fletcher and a woodwright by summer's 7th day");
+        }
+        if mine.is_none() && of(&game, Kind::IronMine) > 0 {
+            mine = Some(day);
+        }
+        if smith.is_none() && of(&game, Kind::Weaponsmith) > 0 {
+            smith = Some(day);
+        }
+    }
+    assert_eq!(mine, Some(wave - IRON_BEFORE_WAVE), "the iron mine marked the day it opens, the first of autumn");
+    assert!(smith.is_some_and(|d| d >= wave), "no weaponsmith before the first wave's day ({wave}): marked on day {smith:?}");
 }
 
 /// The villagers' first clay pit stands by the sixth day of spring, in a

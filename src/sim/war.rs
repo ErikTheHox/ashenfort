@@ -612,16 +612,20 @@ impl Game {
             if crew_post(b.kind()) && b.residents as u32 >= holds(b) {
                 return false;
             }
-            // The first of its companies short of soldiers, of its arm.
-            let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.short()) else { return false };
-            let arm = self.companies[k].arm;
+            // The first of its companies short of soldiers whose kit is
+            // there, of its arm. (One waiting for its kit holds no other
+            // back - 2026-11-27: only the first short one was looked at,
+            // and swordsmen with no sword kept the bowmen from being raised.)
             // (A ballista's crew works the machine: no kit, no quiver.)
             let ballista = b.kind() == Kind::Ballista;
+            let kitted = |arm: Arm| {
+                let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
+                let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
+                quiver && !gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c))
+            };
+            let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.short() && kitted(c.arm)) else { return false };
+            let arm = self.companies[k].arm;
             let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
-            let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
-            if !quiver || gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c)) {
-                return false;
-            }
             let Some(i) = self.recruit_from(day) else { return false };
             let n = self.npcs.swap_remove(i);
             self.release(&n);

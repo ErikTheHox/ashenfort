@@ -4181,6 +4181,12 @@ check what would be a good name on the internet, rank the top 3 in you list to s
 give me more optiobn like the part "ash"
 i realy like ashenfort
 
+== Session df7cd6f3 (2026-11-27) ==
+How can we slow down the building of wearpong smith to roughly same time or a few days after the first wave. fletcher can be build before ofcourse,we want some use of the militia or waht we call them so the player needs to build them first for protecting the first wave. we need a plan to slow down the progress of building in the begining of the game, in the best of world, the player will not hav time to reach end tech before first day of the next year
+slowing wood production, from building houses or buildings, in the forest. make it the same slow process as the foreseter is one start.Can we add anohter building to slow the path to iron tools?, think how to slow  how it can be done? what tools what leveres can we use?
+do 1 and 2
+  (1: the forester's pace for all felling, then a three-seed run. 2: the wave locks - iron mine day 16, weaponsmith with wave 1, mail and ballista with wave 3 - plus "built first" on the smelter and smithy.)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

@@ -4175,6 +4175,10 @@ impl Kind {
     pub fn built_first(self) -> &'static [Kind] {
         match self {
             Kind::Stable => &[Kind::HayCutter],
+            // (Iron step by step: the owner, 2026-11-27 - all three could
+            // be marked at once till then.)
+            Kind::Smelter => &[Kind::IronMine],
+            Kind::Smithy => &[Kind::Smelter],
             _ => &[],
         }
     }
@@ -4227,10 +4231,12 @@ impl Kind {
     /// What the player is told while the `group`th of `requires` stands
     /// nowhere: "BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER", from the
     /// buildings' names (made once, then kept).
-    pub fn missing(self, group: usize) -> &'static str {
-        static MADE: std::sync::Mutex<Vec<((Kind, usize), &'static str)>> = std::sync::Mutex::new(Vec::new());
+    /// (`marked`: one stands marked out, where it must be built first -
+    /// "FINISH THE IRON MINE BEFORE A SMELTER".)
+    pub fn missing(self, group: usize, marked: bool) -> &'static str {
+        static MADE: std::sync::Mutex<Vec<((Kind, usize, bool), &'static str)>> = std::sync::Mutex::new(Vec::new());
         let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (self, group)) {
+        if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (self, group, marked)) {
             return why;
         }
         let a = |k: Kind| format!("{} {}", if k.name().starts_with(['A', 'E', 'I', 'O', 'U']) { "AN" } else { "A" }, k.name());
@@ -4240,8 +4246,8 @@ impl Kind {
             Some((last, rest)) => format!("{} OR {last}", rest.join(", ")),
             None => String::new(),
         };
-        let why: &'static str = Box::leak(format!("BUILD {any} BEFORE {}", a(self)).into_boxed_str());
-        made.push(((self, group), why));
+        let why: &'static str = Box::leak(if marked { format!("FINISH THE {} BEFORE {}", self.requires()[group].iter().map(|k| k.name()).collect::<Vec<_>>().join(" OR "), a(self)) } else { format!("BUILD {any} BEFORE {}", a(self)) }.into_boxed_str());
+        made.push(((self, group, marked), why));
         why
     }
 }
