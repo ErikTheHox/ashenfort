@@ -2165,6 +2165,11 @@ pub const TRAIL_LENGTH: usize = 40;
 pub const DRAW_SLOW_MS: f32 = 20.0;
 /// Screen pixels per world framebuffer pixel (F2 cycles).
 pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
+/// The most of the title's town a window shows, in its pixels (the owner,
+/// 2026-11-27: "support 4k screens"): the town is laid out to fill this,
+/// and a finer pixel size than fits it is made coarser on the title - a
+/// 3840 x 2160 screen at size 2 shows it at 4, as at 4 already.
+pub const TITLE_FRAME: (f32, f32) = (960.0, 540.0);
 /// Screen pixels per UI pixel, whatever F2 is set to; each UI pixel holds
 /// UI_DETAIL x UI_DETAIL finer ones - one to a screen pixel - so the goods
 /// icons show at the 64x64 they were painted at.

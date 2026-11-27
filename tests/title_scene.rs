@@ -1,5 +1,6 @@
 //! The title screen's scene (the owner, 2026-11-24): a town at dusk behind
-//! the menu, built out, its lanes and houses at every angle - not a game. Dry or in a thunderstorm as asked; for three
+//! the menu, built out, its lanes and houses at every angle - not a game;
+//! since 2026-11-27 big enough to fill a 3840 x 2160 screen. Dry or in a thunderstorm as asked; for three
 //! minutes it stays at dusk, nothing in it burns, nobody comes or goes, and
 //! horse carts pass along its road.
 
@@ -32,7 +33,24 @@ fn the_title_scene_is_a_quiet_town_at_dusk() {
         let (west, east) = (final_defense::scene::road_y(s.cam.x - 220.0), final_defense::scene::road_y(s.cam.x + 220.0));
         assert!((east - west).abs() >= 40.0, "the road swings across the town: at {west} in the west, {east} in the east");
         assert_eq!(s.game.world.ground[west as usize * s.game.world.size + (s.cam.x - 220.0) as usize], final_defense::world::G_ROAD, "and is laid where it is said to run");
-        assert!(s.game.villagers() >= 100, "and people enough to live in it: {}", s.game.villagers());
+        assert!(s.game.villagers() >= 150, "and people enough to live in it: {}", s.game.villagers());
+        // Big enough for a 3840 x 2160 screen (the owner, 2026-11-27): a ring
+        // of houses, farms and their fields beyond what 1920 x 1080 shows,
+        // out to the edges of TITLE_FRAME.
+        let (fw, fh) = final_defense::config::TITLE_FRAME;
+        let ring = |x: f32, y: f32| {
+            let (dx, dy) = ((x - s.cam.x).abs(), (y - s.cam.y).abs());
+            (dx > 240.0 || dy > 135.0) && dx < fw / 2.0 && dy < fh / 2.0
+        };
+        let out = built.iter().filter(|b| ring(b.pose.x, b.pose.y)).count();
+        assert!(out >= 60, "a ring of buildings round the middle: {out}");
+        assert!(built.iter().filter(|b| b.kind() == Kind::Farm).count() >= 3, "farms in the ring");
+        for (side, edge) in [("west", (s.cam.x - fw / 2.0 + 60.0, s.cam.y)), ("east", (s.cam.x + fw / 2.0 - 60.0, s.cam.y)), ("north", (s.cam.x, s.cam.y - fh / 2.0 + 60.0)), ("south", (s.cam.x, s.cam.y + fh / 2.0 - 60.0))] {
+            assert!(built.iter().any(|b| (b.pose.x - edge.0).abs() < 240.0 && (b.pose.y - edge.1).abs() < 70.0), "the town reaches the {side} edge");
+        }
+        let w = &s.game.world;
+        let sown = (0..w.size * w.size).filter(|&i| final_defense::world::is_crop(w.cover[i]) && ring((i % w.size) as f32, (i / w.size) as f32)).count();
+        assert!(sown >= 30_000, "fields sown in the ring: {sown} px");
         let people = s.game.villagers();
         let mut carts = 0;
         for _ in 0..180 * 30 {

@@ -392,6 +392,11 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                 session.set_view(PIXEL_SCALES[settings.pixel], finest);
                 session.scale
             }
+            // (The title no finer than shows more than its town: TITLE_FRAME.)
+            Screen::Title { .. } => {
+                let (w, h) = (screen_width() * dpi / TITLE_FRAME.0, screen_height() * dpi / TITLE_FRAME.1);
+                PIXEL_SCALES[settings.pixel].max(w.max(h).ceil() as u32)
+            }
             _ => PIXEL_SCALES[settings.pixel],
         } as f32;
         let fw = ((screen_width() * dpi / scale).ceil() as usize).clamp(160, 2048);
