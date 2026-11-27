@@ -4666,3 +4666,4 @@ And all upgrades requre at least 40 bricks
 2026-11-27 11:19 UTC  PR #598: Fix tests/sim.rs: conflict markers left by PR #597
 2026-11-27 11:52 UTC  PR #600: The training ground - soldiers near it drill by day, 16 days for 50% more damage and defence; every upgrade takes 40 bricks
 2026-11-27 16:43 UTC  PR #601: The next wave's skull only while its spot is in view, not pinned to the screen's edge
+2026-11-27 16:57 UTC  PR #602: Food buildings rebalanced; a food balance harness
