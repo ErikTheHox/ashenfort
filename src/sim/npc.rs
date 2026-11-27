@@ -759,6 +759,7 @@ impl Game {
             }
         }
         self.carting = self.npcs.iter().filter(|n| n.state == State::Cart).count() as u32;
+        self.stone_hands = self.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE).count() as u32;
         let mut npcs = std::mem::take(&mut self.npcs);
         // Who is on the road far from the town (`Now::road`) - looked for in
         // the same pass over everyone that moves the walkers ahead.
@@ -2256,11 +2257,17 @@ impl Game {
             }
             let wood_wanted = self.wood < self.odd_job_aim(Cargo::Wood);
             // Under STONE_KEEP in store, a stone before anything else (the
-            // owner, 2026-11-26: "always try to keep 20").
+            // owner, 2026-11-26: "always try to keep 20") - for a few: no
+            // more than STONE_HANDS out for stones at once go before
+            // the trees and the food; nor, as any other odd job, more than
+            // that (the owner, 2026-11-27: "make sure that not everyone runs
+            // for the stones in the beginning of the game" - a new town has
+            // none, and with the settlers' wood no trees wanted, a dozen went).
             let stone_low = self.stone < STONE_KEEP;
             let stone_wanted = stone_low || self.stone < self.odd_job_aim(Cargo::Stone);
             let mut pick = None;
-            if stone_low {
+            let stone_hands = self.stone_hands < STONE_HANDS;
+            if stone_low && stone_hands {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if pick.is_none() && wood_wanted {
@@ -2272,13 +2279,14 @@ impl Game {
             if pick.is_none() && self.hay_short() {
                 pick = self.find_grass(from).map(|spot| (spot, State::ToMow));
             }
-            if pick.is_none() && stone_wanted && !stone_low {
+            if pick.is_none() && stone_wanted && stone_hands {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if let Some((spot, state)) = pick
                 && self.route_spot(n, n.at, spot)
             {
                 n.state = state;
+                self.stone_hands += (state == State::ToStones) as u32;
                 n.reason = match state {
                     State::ToSpot => super::explain::Reason::Fell,
                     State::ToForage => super::explain::Reason::Forage,
@@ -4714,6 +4722,7 @@ impl Game {
             && self.route_spot(n, n.at, spot)
         {
             (n.state, n.reason) = (State::ToStones, super::explain::Reason::Stones);
+            self.stone_hands += 1;
             return true;
         }
         let hub = match pos(self, hall).and_then(|from| self.find_stones(from, hall)) {

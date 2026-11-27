@@ -1169,7 +1169,8 @@ fn loose_stones_are_gathered_once() {
 }
 
 /// Under STONE_KEEP in store, idle hands mine stone before they fell trees
-/// for wood, however short of wood; over it, the trees come first (the
+/// for wood, however short of wood - STONE_HANDS of them, the rest felling
+/// (the owner, 2026-11-27: not everyone); over it, the trees come first (the
 /// owner, 2026-11-26: "always try to keep 20").
 #[test]
 fn twenty_stone_are_kept_before_anything_else() {
@@ -1199,7 +1200,7 @@ fn twenty_stone_are_kept_before_anything_else() {
         (miners, fellers)
     };
     let (miners, fellers) = busy(10);
-    assert!(miners > 0 && fellers == 0, "ten in store: stone first ({miners} mining, {fellers} felling)");
+    assert!(miners > 0 && miners <= STONE_HANDS as usize + 1 && fellers > 0, "ten in store: stone first, for a few ({miners} mining, {fellers} felling)");
     let (miners, fellers) = busy(30);
     assert!(fellers > 0 && miners == 0, "thirty in store: wood first ({miners} mining, {fellers} felling)");
 }
@@ -5751,6 +5752,33 @@ fn the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall() {
     let s = &game.skeletons[0];
     let off = (s.x - at.x).hypot(s.y - at.y);
     assert!(off > 150.0, "walked, not hurried, toward the house: {off:.0} px from it after 300 ticks");
+}
+
+/// A new town has no stone, and while the stores hold under STONE_KEEP a
+/// stone comes before any other odd job - but for a few at a time, not
+/// everyone (the owner, 2026-11-27: "make sure that not everyone runs for
+/// the stones in the beginning of the game"). Over the first two days on
+/// a generated map: never more than STONE_HANDS out for stones (and
+/// the one the town sends, `cut_stone`), some always, and stone comes in.
+#[test]
+fn not_everyone_runs_for_the_stones_at_the_start() {
+    let mut game = Game::new(2048, 1);
+    game.stand_in = true;
+    game.place(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).expect("the town hall");
+    let (mut most, mut ever, mut idle_most) = (0usize, false, 0usize);
+    for t in 0..2 * DAY_TICKS {
+        game.tick();
+        if t % 10 != 0 {
+            continue;
+        }
+        let out = game.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE).count();
+        most = most.max(out);
+        ever |= out > 0;
+        idle_most = idle_most.max(game.npcs.len());
+    }
+    assert!(ever, "someone went for stones");
+    assert!(most <= STONE_HANDS as usize + 1, "at most {} out for stones at once: {most} of up to {idle_most}", STONE_HANDS + 1);
+    assert!(game.count(Cargo::Stone) > 0, "stone came in: {}", game.count(Cargo::Stone));
 }
 
 /// A raid whose stragglers are stuck - two on an island in a pond, where
