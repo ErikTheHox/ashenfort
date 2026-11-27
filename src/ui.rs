@@ -1617,11 +1617,12 @@ impl Session {
     /// The build menu as it stands: the buildings of the open category (or
     /// the town hall, before there is one), then the categories.
     /// Where the next wave's skulls stand on the screen, while the war map is
-    /// on (the owner, 2026-11-27): one for each spot it rises at
-    /// (`Game::next_wave_spots`), the top left of its plate in the UI's
-    /// pixels - on the spot when that is in view, else pinned to the view's
-    /// edge (under the top bar, over the build menu's tabs) on the line from
-    /// the middle of the screen - where the view looks from - toward it.
+    /// on (the owner, 2026-11-27): one on each spot it rises at
+    /// (`Game::next_wave_spots`) that is in view - under the top bar, over
+    /// the build menu's tabs - the top left of its plate in the UI's pixels.
+    /// One out of view is not shown: it is no longer pinned to the view's
+    /// edge (the owner, 2026-11-27: "dont have it connected to the side of
+    /// the screen if it is not visible"); the minimap still shows it.
     /// `fw` x `fh` the world's frame.
     fn wave_skulls(&self, (uw, uh): (i32, i32), fw: usize, fh: usize) -> Vec<(i32, i32)> {
         if !self.renderer.war_map {
@@ -1629,20 +1630,14 @@ impl Session {
         }
         let size = art::TOP_ICON + 4;
         let bottom = Layout::tabs(&self.menu_rows()[1], uw, uh).y - 4;
-        let (x0, y0, x1, y1) = (2.0, (TOP_BAR + 2) as f32, (uw - size - 2) as f32, (bottom - size) as f32);
-        let (mx, my) = (((uw - size) / 2) as f32, ((uh - size) / 2) as f32);
         self.game
             .next_wave_spots()
             .into_iter()
             .map(|(wx, wy)| {
                 let (fx, fy) = self.cam.to_frame(fw, fh, wx, wy);
-                let (x, y) = ((fx * uw / fw.max(1) as i32 - size / 2) as f32, (fy * uh / fh.max(1) as i32 - size / 2) as f32);
-                let (dx, dy) = (x - mx, y - my);
-                // (How far along the line from the middle the view's edge is.)
-                let reach = |d: f32, lo: f32, hi: f32, m: f32| if d > 0.0 { (hi - m) / d } else if d < 0.0 { (lo - m) / d } else { f32::MAX };
-                let t = reach(dx, x0, x1, mx).min(reach(dy, y0, y1, my)).min(1.0);
-                ((mx + dx * t).round() as i32, (my + dy * t).round() as i32)
+                (fx * uw / fw.max(1) as i32 - size / 2, fy * uh / fh.max(1) as i32 - size / 2)
             })
+            .filter(|&(x, y)| x >= -size && x <= uw && y >= TOP_BAR && y <= bottom - size)
             .collect()
     }
 
@@ -2924,8 +2919,8 @@ impl Session {
         if let Some(line) = self.draw_losses(ui, wfw, wfh, (input.mx, input.my)) {
             note = Some((line, WARN));
         }
-        // On the war map, a skull where the next wave rises - at the view's
-        // edge while that is out of it; pointed at, when and whence.
+        // On the war map, a skull where the next wave rises, while that is in
+        // view; pointed at, when and whence.
         if let Some(line) = self.draw_wave_skulls(ui, wfw, wfh, (input.mx, input.my)) {
             note = Some((line, WARN));
         }
@@ -5825,9 +5820,9 @@ mod tests {
 
     /// On the war map a skull marks where the next wave rises (the owner,
     /// 2026-11-27): the first raids come from the east, so with the view on
-    /// the town it is pinned to the view's right-hand edge, level with the
-    /// spot; with the view on the spot, it stands on it, and pointed at
-    /// tells the day and the side; with the war map off, none.
+    /// the town it is not shown (pinned to the view's edge till 2026-11-27);
+    /// with the view on the spot, it stands on it, and pointed at tells the
+    /// day and the side; with the war map off, none.
     #[test]
     fn a_skull_marks_where_the_next_wave_rises() {
         use crate::sim::building::Pose;
@@ -5848,13 +5843,8 @@ mod tests {
         let (w, h) = (480usize, 270usize);
         let ui = (w as i32, h as i32);
         let size = art::TOP_ICON + 4;
-        // Off in the east: pinned to the right-hand edge, level with it.
-        let pinned = s.wave_skulls(ui, w, h);
-        assert_eq!(pinned.len(), 1);
-        let (px, py) = pinned[0];
-        assert_eq!(px, ui.0 - size - 2, "at the right-hand edge: {pinned:?}");
-        let (_, fy) = s.cam.to_frame(w, h, sx, sy);
-        assert!((py + size / 2 - fy).abs() <= 3, "level with the spot ({fy}): {pinned:?}");
+        // Off in the east, out of view: no skull at the view's edge.
+        assert!(s.wave_skulls(ui, w, h).is_empty(), "none while the spot is out of view");
         // In view: on the spot itself; pointed at, the day and the side.
         s.cam = Camera { x: sx - 100.0, y: sy, zoom: 1 };
         let on = s.wave_skulls(ui, w, h);

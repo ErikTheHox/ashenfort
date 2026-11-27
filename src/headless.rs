@@ -3053,8 +3053,9 @@ fn ui_shots(game: Game, args: &Args) {
     session.war = true;
     snap(&mut session, Input { mx: 250, my: 52, ..Default::default() }, "war_panel");
     session.war = false;
-    // The war map on: a skull where the next wave rises - pinned to the
-    // view's edge from the town, on the minimap; then over the spot itself.
+    // The war map on: a skull where the next wave rises - from the town, on
+    // the minimap alone (none at the view's edge since 2026-11-27); then
+    // over the spot itself.
     session.renderer.war_map = true;
     snap(&mut session, Input::default(), "wave_skull_edge");
     if let Some(&(sx, sy)) = session.game.next_wave_spots().first() {
