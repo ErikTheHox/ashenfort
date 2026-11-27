@@ -3796,6 +3796,14 @@ Answers (the merged garrison): hiring - "Two hire buttons (Recommended)"; room -
 
 /goal Simulate the pathing for soldiers and eemies over mountians, water, small rivers. and check that it beaves as expected, does not get stuck, or the army split or anything that is not expected. make surea nay pathing test that logicaly works actualy works
 
+is it merged
+show a skull where the enemy will spawn in the next wave, multiple heads if multiple places
+Answers: when - "With the war overlay (Recommended)"; off screen - "Edge skull + minimap (Recommended)"; many spots - "One skull per spot (Recommended)".
+Make a test so that haulers can drag resources to the walls, even if they are not the builders
+ALso make walls clickable and allow "priority" on them
+ALso make walls clickable and allow "priority" on them during there constructions
+Answers: star scope - "The whole wall line (Recommended)"; wall card - "The whole line (Recommended)"; haulers - "Test and fix (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
@@ -4621,3 +4629,4 @@ Make the areas where mines can be placed litle more unique, not a perfect circle
 2026-11-27 10:29 UTC  PR #587: A mine's nodes as patches of rock - green free, amber a site, red worked, an old mine's pace over it
 2026-11-27 10:40 UTC  PR #588: DEFAULTS on the settings page; bridges 6 px onto each bank
 2026-11-27 10:42 UTC  PR #590: Upgrades twice as dear
+2026-11-27 10:44 UTC  PR #591: A skull where the next wave rises, on the war map - at the view's edge and on the minimap when out of view

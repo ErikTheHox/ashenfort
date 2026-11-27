@@ -2973,6 +2973,17 @@ fn ui_shots(game: Game, args: &Args) {
     session.war = true;
     snap(&mut session, Input { mx: 250, my: 52, ..Default::default() }, "war_panel");
     session.war = false;
+    // The war map on: a skull where the next wave rises - pinned to the
+    // view's edge from the town, on the minimap; then over the spot itself.
+    session.renderer.war_map = true;
+    snap(&mut session, Input::default(), "wave_skull_edge");
+    if let Some(&(sx, sy)) = session.game.next_wave_spots().first() {
+        let (cx, cy) = (session.cam.x, session.cam.y);
+        (session.cam.x, session.cam.y) = (sx - (sx - cx).signum() * 120.0, sy);
+        snap(&mut session, Input::default(), "wave_skull_spot");
+        (session.cam.x, session.cam.y) = (cx, cy);
+    }
+    session.renderer.war_map = false;
     // Hovering a house, wherever one ended up.
     // (A young village may have no house yet: one is built by the hall, and
     // the clock run on till people have moved in.)
