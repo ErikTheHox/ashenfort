@@ -1309,7 +1309,9 @@ the main input, `Game::input_target`, and of the supplies; haulers top them up a
 `FILL_HAUL_WEIGHT` in `haul_worth` unless urgent; the crew at half - `running_low` at the end of
 a batch, the `input_short`/`supply_short` checks in `decide` - taking the workshop's own hand
 cart, `take_own_cart`, parked again by `park_mine_cart` as a forester's is, `cart_away` while out;
-a pick-up never takes more than `room_at`; finished goods leave only while `room_somewhere`; the
+a pick-up never takes more than `room_at` - for a building site too, what it still takes less
+what lies on it (since 2026-11-27: a carrier took a full ten stone to a fire pit wanting five, and
+the five over lay on it, out of the count); finished goods leave only while `room_somewhere`; the
 carpenter's counts a cart for each such workshop, `carpentry_but`); it is used
 with `Game::take_here` (a store's own stock, or that supply). Goods outside the stores - a
 supply, a market's stalls, a house's pantry, a load in hand - are not in the village's
