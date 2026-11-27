@@ -1521,7 +1521,7 @@ impl Game {
             // Centred on the channel, a few pixels onto each bank, its door
             // on the bank the village can reach.
             let (mx, my) = (x + ux * (ahead - behind) / 2.0, y + uy * (ahead - behind) / 2.0);
-            let half = ((span / 2.0).ceil() as u8 + 3).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
+            let half = ((span / 2.0).ceil() as u8 + BRIDGE_ONTO_LAND).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
             let end = half as f32 + 1.0;
             let (dx, dy) = match (far.reaches(mx + ux * end, my + uy * end), far.reaches(mx - ux * end, my - uy * end)) {
                 (true, false) => (ux, uy),
@@ -1554,8 +1554,8 @@ impl Game {
         })
     }
 
-    /// A bridge fitted to the water under it: just long enough to reach a
-    /// few pixels onto each bank along its axis.
+    /// A bridge fitted to the water under it: just long enough to reach
+    /// BRIDGE_ONTO_LAND pixels onto each bank along its axis.
     pub fn fit_bridge(&self, mut pose: Pose) -> Pose {
         let w = &self.world;
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
@@ -1564,7 +1564,7 @@ impl Game {
         // Only over water: on dry land (or chained from another bridge) it keeps its full length.
         if wet(pose.x, pose.y) {
             let (ahead, behind) = (run(1.0), run(-1.0));
-            let half = (ahead.max(behind) as u8 + 3).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
+            let half = (ahead.max(behind) as u8 + BRIDGE_ONTO_LAND).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
             pose.span = half;
         }
         pose

@@ -4075,6 +4075,8 @@ Make the wepon smith have wooden spear and wooden shield. and in the new garriso
   The weaponsmith needs a smelter and a brick kiln before it can be built, so wooden arms made there would come late. What should happen? -> Open it from the start (Recommended)
   How should militia fight? -> Weaker front line (Recommended)
 where is the save files located
+a button to restore default settings in the game menu
+Also make brides go a 2-3px more into land then right now
 
 == Session 70b7b2c9 (2026-11-26) ==
 Now i have a giant stuck on a stream in my current save, check out why, giants, and soldiers should not have issues with these small streams, the skeleton might just wait for him
