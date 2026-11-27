@@ -4171,6 +4171,8 @@ think on how to improve the start screen of final, defense what more things can 
   Which of these should go into the title's town? -> Wall, gate, soldiers; Farm fields ring
   At 4K the menu covers a quarter of the screen it covers at 1080p. What should change? -> Leave it for now (Recommended)
   What should the title menu itself show beyond its buttons? -> Save line + record (Recommended)
+Mkae up 10 namesfor this game
+i mean a game name instead of "final defense"
 
 == What came of it: pull requests merged into main ==
 
