@@ -3980,6 +3980,8 @@ make woold every 6 days for sheep farms
 
 Make upgrades 2x expensive, that will promote new buildings instead of just upgrading
 
+Carpetener will also always the the first cart he procudes
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4641,4 +4643,5 @@ Make the areas where mines can be placed litle more unique, not a perfect circle
 2026-11-27 10:55 UTC  PR #592: The wave timer's tip lists what the next raid brings
 2026-11-27 10:58 UTC  PR #595: Three out for stones at a time; a fire pit of 5 stone; a site gets no more than it takes
 2026-11-27 10:58 UTC  PR #594: mountains with relief (ridged walls, broad light); dead no lane push into a cell leading elsewhere
+2026-11-27 11:01 UTC  PR #597: A carpenter keeps its first cart
 2026-11-27 11:09 UTC  PR #596: Walls clickable - the whole line's card - and starred whole while they go up; haulers carrying to walls tested

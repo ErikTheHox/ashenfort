@@ -3706,7 +3706,12 @@ impl Game {
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
             b.dig = 0.0;
             b.input -= need;
-            *b.made_mut() += gives;
+            // A carpenter's first cart, while it has none of its own, is
+            // its own hand cart: it stays there, not carried to a store and
+            // brought back (the owner, 2026-11-27).
+            let keep = (kind == Kind::Carpenter && to == Cargo::Carts && !b.cart_away && b.goods[Cargo::Carts as usize] == 0) as u8;
+            b.goods[Cargo::Carts as usize] += keep as u32;
+            *b.made_mut() += gives - keep;
             b.count_made(to, gives as u32);
             b.making = to;
             // (Made on order: that much less still ordered.)
