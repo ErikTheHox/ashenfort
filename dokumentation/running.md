@@ -191,7 +191,9 @@ autosave (a toggle), and sliders for the master volume (everything, over the thr
 beds, work and animals) and the music's - press and drag, 0 (off) to 10 (the three start at 8;
 each slider linear in the sound's level - 5 half as loud as 10, 1 a tenth - and the master's
 multiplied in; since 2026-11-26, the owner's: until then 3 dB off a step, logarithmic). Both are kept in `settings.txt` beside the
-saves, read at start and written on every change.
+saves, read at start and written on every change. `DEFAULTS` beside `BACK` (since 2026-11-27, the
+owner's) puts everything on the page back as the game comes - the key bindings are kept (they have
+`RESET ALL` on their own page).
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
 smashed or catching fire, a building finished - heard where they happen on screen, quieter
@@ -1045,7 +1047,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 736. On a generated map of each layout (valleys, passes, open land; seed 1) the town's company sent 700 px eight ways gets in order wherever it may stand, nobody stuck or on shut ground (`a_company_marches_out_in_order_on_every_layout`; `SEEDS=1,2,3 ... -- --ignored marches_on_more_maps` for more - on 2026-11-26 seeds 1 to 6 of each, 144 marches, all in order). "Shut ground" in these checks is a mountain, deep water, the sea or water no stream's cell is by, more than its outermost pixel: the walking grid is in cells of 4 px, so one going by may tread the edge pixel of a mountain or a shore, and wade a stream's water a cell from its ford (`Game::wades`).
 737. The first raid on a map of passes and one of open land (seed 1) comes on to the town, none standing still on the way (`tests/dead_stuck.rs`, `a_first_raid_reaches_the_town_over_passes_and_open_land`; before 2026-11-26 two stood for good 450 px out on the few open pixels of a cell shut by water, and three in the town).
 738. An iron mine waits for a coal mine (its site enough), a weaver for a sheep farm, a farm not enough (`an_iron_mine_after_a_coal_mine_and_a_weaver_after_sheep`; `coal_and_iron_mines_wait_for_a_stone_mine` goes on to the coal mine).
-739. On the war map a skull marks where the next wave rises: the first raids from the east, with the view on the town it is pinned to the view's right-hand edge, level with the spot; with the view on the spot, on it, its tip the day and the side; with the war map off, none (`src/ui.rs`, unit test `a_skull_marks_where_the_next_wave_rises`).
+739. The settings page has DEFAULTS beside BACK (`the_settings_page_has_defaults_beside_back`).
+740. A bridge fitted over a 20 px river is half 16 long: 10 of water and 6 onto each bank (`a_bridge_reaches_six_pixels_onto_each_bank`).
+741. On the war map a skull marks where the next wave rises: the first raids from the east, with the view on the town it is pinned to the view's right-hand edge, level with the spot; with the view on the spot, on it, its tip the day and the side; with the war map off, none (`src/ui.rs`, unit test `a_skull_marks_where_the_next_wave_rises`).
 
 Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside; `SMITH=8` marks a weaponsmith that morning and prints when it stands and makes its first wooden arms, then plays on as the player would - the nearest coal and iron mines with a town planner by each, a planner more for every 150 people (PLAYER lines); every run prints each raid's makeup (WAVE) and every 10 days the iron's way to arms (IRON) - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed. Also `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 

@@ -754,6 +754,22 @@ fn farmers_spin_yarn_in_winter() {
     assert!(game.hemp < 40, "the yarn should have been spun from the hemp in store");
 }
 
+/// A bridge fitted over a river reaches BRIDGE_ONTO_LAND (6) px onto
+/// each bank (3 until 2026-11-27, the owner's).
+#[test]
+fn a_bridge_reaches_six_pixels_onto_each_bank() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 246..266 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let game = Game::with_world(world, 2);
+    let p = game.fit_bridge(pose(Kind::Bridge, 256.5, 256.5, 1.0, 0.0));
+    // (From the middle, 10 px of water each way, then the land.)
+    assert_eq!(p.span, 10 + BRIDGE_ONTO_LAND, "half its length: the water and {BRIDGE_ONTO_LAND} px of land");
+}
+
 /// A river can only be crossed where there is a bridge - and once one is
 /// built, the way is open.
 #[test]
