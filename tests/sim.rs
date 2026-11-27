@@ -12729,3 +12729,60 @@ fn crows_go_for_grouped_soldiers() {
     game.soldiers.clear();
     assert_eq!(game.crow_prey(from.0, from.1), Prey::Villager(lone));
 }
+
+/// A mass grave keeps a horse cart of its own (the owner, 2026-11-27: "so
+/// it can be done even faster"): with its horse home and fed a digger
+/// drives out, loads the dead lying close together - up to a horse cart's
+/// HORSE_CART_LOADS - and throws them all in at the pit; the 18 fallen
+/// 150 px off are all fetched sooner than on foot, one at a time.
+#[test]
+fn a_mass_grave_fetches_the_fallen_by_horse_cart() {
+    let fetch = |horse: bool| {
+        let mut game = bare_game(34);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [200.0, 312.0] {
+            game.place_built(pose(Kind::House, x, 260.0, 0.0, -1.0)).unwrap();
+        }
+        let pit = game.place_built(pose(Kind::MassGrave, 400.0, 330.0, 0.0, -1.0)).unwrap();
+        game.add_settlers(6);
+        game.set_stock(Cargo::Food, 1_000);
+        game.set_stock(Cargo::Hay, 100);
+        if horse {
+            let b = game.buildings[pit as usize].as_mut().unwrap();
+            (b.horses, b.horsed) = (1, true);
+        }
+        let day = game.clock.day();
+        for k in 0..18 {
+            let (x, y) = (240.0 + (k % 6) as f32 * 9.0, 440.0 + (k / 6) as f32 * 9.0);
+            game.foes.push(final_defense::sim::remember::Body { x, y, day });
+        }
+        // (The pit dug first: from when it is open, how long the fetching takes.)
+        let ticks = 4 * DAY_TICKS as u64;
+        let (mut open, mut done, mut load) = (None, None, 0u8);
+        for t in 0..ticks {
+            game.tick();
+            let b = game.buildings[pit as usize].as_ref().unwrap();
+            if open.is_none() && b.pit_dug >= MASS_GRAVE_DIG {
+                open = Some(t);
+            }
+            load = load.max(game.npcs.iter().filter(|n| n.cart == 2).map(|n| n.corpses).max().unwrap_or(0));
+            if game.foes.is_empty() && game.npcs.iter().all(|n| n.corpses == 0) {
+                done = Some(t);
+                break;
+            }
+        }
+        // (The last load thrown in: the cart then unhitched.)
+        run(&mut game, 50);
+        let b = game.buildings[pit as usize].as_ref().unwrap();
+        assert_eq!(b.made[0], 18, "all 18 thrown in (horse {horse})");
+        if horse {
+            assert!(!b.cart_away && b.horses == 1, "the cart back at the pit, its horse home");
+        }
+        (done.unwrap() - open.unwrap(), load)
+    };
+    let (by_cart, load) = fetch(true);
+    let (on_foot, on_foot_load) = fetch(false);
+    assert_eq!(on_foot_load, 0, "no cart without a horse");
+    assert!(load as u32 == HORSE_CART_LOADS, "a full cartload of {HORSE_CART_LOADS}: {load}");
+    assert!(by_cart * 3 < on_foot * 2, "faster by cart: {by_cart} ticks against {on_foot} on foot");
+}
