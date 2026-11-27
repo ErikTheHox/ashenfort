@@ -476,7 +476,7 @@ pub fn run(args: &Args) {
             ];
             draw_backdrop(&mut frame);
             ui.clear();
-            title_menu(&saves, "").draw(&mut ui, Some(CONTINUE));
+            title_menu(&saves, "", Some("2 YEARS 5 DAYS")).draw(&mut ui, Some(CONTINUE));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("title.png"), 1);
             ui.clear();
             load_menu(&saves).draw(&mut ui, Some(0));
@@ -2490,8 +2490,8 @@ fn aim(session: &mut Session, x: f32, y: f32) -> (Input, (f32, f32)) {
 /// What the player sees: the HUD, a farm's aura, a note on a house. Drives the
 /// same `Session` the window does, with a made-up mouse.
 /// The title screen's scene (`scene::Scene`, 2026-11-24): dry and rainy,
-/// in the window's frame at 1920 x 1080 and 1280 x 720, a few seconds in and
-/// a minute in, the title menu over it.
+/// in the window's frame at 3840 x 2160 (since 2026-11-27), 1920 x 1080 and
+/// 1280 x 720, a few seconds in and a minute in, the title menu over it.
 fn title_scene(args: &Args) {
     use crate::ui::menu::{title_menu, CONTINUE};
     for rain in [false, true] {
@@ -2502,18 +2502,18 @@ fn title_scene(args: &Args) {
                 scene.step(1.0 / 30.0);
                 shown += 1.0 / 30.0;
             }
-            for (w, h) in [(480, 270), (320, 180)] {
+            for (w, h) in [(960, 540), (480, 270), (320, 180)] {
                 let (mut frame, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
                 scene.draw(&mut frame, 1.0 / 30.0);
                 ui.clear();
-                title_menu(&[None, None], "").draw(&mut ui, Some(CONTINUE));
+                title_menu(&[None, None], "", None).draw(&mut ui, Some(CONTINUE));
                 let file = format!("title_{}_{name}_{w}.png", if rain { "rain" } else { "dry" });
                 save_png(&under(&frame, &ui), &Path::new(&args.out).join(file), 1);
             }
             // (And the town by itself, wider than any window shows it: to
             // look the layout over.)
             if name == "minute" {
-                let mut frame = Frame::new(720, 405);
+                let mut frame = Frame::new(1200, 700);
                 scene.draw(&mut frame, 1.0 / 30.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("title_{}_town.png", if rain { "rain" } else { "dry" })), 1);
                 let mut kinds: std::collections::BTreeMap<String, u32> = Default::default();

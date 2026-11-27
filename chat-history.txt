@@ -4169,6 +4169,15 @@ Plan on how to make the wast gray mountain ranges look more apealing, by using h
   Answers: scope - "Drawing only (Recommended)" (a second height map only the renderer reads; maps and saves as they were); what is drawn in the ranges - "Alpine zones (Recommended)" (scree and heath low, rock, pale rock, snow and glaciers high, tarns; no trees); approval - "Show me PNGs first (Recommended)" (the height map and the look first, shown before and after at several zooms, the rest once approved).
 yes this looks awsome, yes go for the flip in the same PR
 
+== Session 51be9c10 (2026-11-27) ==
+think on how to improve the start screen of final, defense what more things can we add. make the screen support 4k screens, so a slightly bigger town.
+  How should the title handle 4K? -> Bigger town + cap (Recommended)
+  Which of these should go into the title's town? -> Wall, gate, soldiers; Farm fields ring
+  At 4K the menu covers a quarter of the screen it covers at 1080p. What should change? -> Leave it for now (Recommended)
+  What should the title menu itself show beyond its buttons? -> Save line + record (Recommended)
+Mkae up 10 namesfor this game
+i mean a game name instead of "final defense"
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
