@@ -186,6 +186,8 @@ struct March {
     off: Vec<(u32, i32, i32, (i32, i32))>,
     /// Crossing x = 512 (the middle), the y each soldier crossed at.
     crossed: Vec<f32>,
+    /// Soldiers on hard ground longer than LINGER at a time.
+    lingered: Vec<(u32, i32, i32)>,
 }
 
 /// The soldiers of company `id` in its line but out of their places (at
@@ -219,6 +221,37 @@ fn shut_ground(game: &Game, x: f32, y: f32) -> Option<u8> {
     ((matches!(g, G_MOUNTAIN | G_DEEP | G_SEA) || wide_water) && !edge).then_some(g)
 }
 
+/// Ground no one stands on for long: not open to walking (a mountain, any
+/// water) and no bridge over it - its edge trodden, or a stream waded, only
+/// in passing.
+fn hard_ground(game: &Game, x: f32, y: f32) -> bool {
+    let w = &game.world;
+    let i = w.idx(x as usize, y as usize);
+    !passable(w.ground[i]) && !is_bridge(w.cover[i])
+}
+
+/// How long one may be on hard ground at a time: a stream of 6 px waded
+/// on the slant by the slowest of the dead, with time to spare. Longer is
+/// standing there - on a mountain's edge, in a river - which is a fault.
+const LINGER: u32 = 400;
+
+/// Who has been on hard ground how long, and who stayed past LINGER.
+#[derive(Default)]
+struct Lingering {
+    on: std::collections::HashMap<u32, u32>,
+    over: Vec<(u32, i32, i32)>,
+}
+
+impl Lingering {
+    fn see(&mut self, game: &Game, id: u32, x: f32, y: f32) {
+        let n = self.on.entry(id).or_insert(0);
+        *n = if hard_ground(game, x, y) { *n + 1 } else { 0 };
+        if *n == LINGER {
+            self.over.push((id, x as i32, y as i32));
+        }
+    }
+}
+
 /// Company `id` ordered to `to`, followed for `ticks`.
 fn march(game: &mut Game, id: u32, to: (f32, f32), ticks: u32) -> March {
     morning(game);
@@ -227,6 +260,7 @@ fn march(game: &mut Game, id: u32, to: (f32, f32), ticks: u32) -> March {
     let mut last: std::collections::HashMap<u32, ((f32, f32), u32)> = Default::default();
     let mut side: std::collections::HashMap<u32, f32> = Default::default();
     let mut seen_shut = std::collections::HashSet::new();
+    let mut linger = Lingering::default();
     for t in 0..ticks {
         let before: Vec<(u32, f32, f32)> = game.soldiers.iter().filter(|s| s.company == id).map(|s| (s.id, s.x, s.y)).collect();
         game.tick();
@@ -237,6 +271,7 @@ fn march(game: &mut Game, id: u32, to: (f32, f32), ticks: u32) -> March {
             m.arrived = Some(t);
         }
         for s in game.soldiers.iter().filter(|s| s.company == id) {
+            linger.see(game, s.id, s.x, s.y);
             m.spread = m.spread.max((s.x - anchor.0).hypot(s.y - anchor.1));
             if let Some(g) = shut_ground(game, s.x, s.y) {
                 if seen_shut.insert(s.id) {
@@ -258,6 +293,7 @@ fn march(game: &mut Game, id: u32, to: (f32, f32), ticks: u32) -> March {
         }
     }
     m.crossed = side.into_values().collect();
+    m.lingered = linger.over;
     m.off = out_of_place(game, id).into_iter().map(|(i, x, y, at)| (i, x as i32, y as i32, (at.0 as i32, at.1 as i32))).collect();
     m
 }
@@ -268,12 +304,14 @@ struct Raid {
     /// The dead who stood still for STILL ticks out of the town (over 200
     /// px from the hall): (id, x, y).
     stuck: Vec<(u32, i32, i32)>,
-    /// The dead seen on ground nobody crosses.
+    /// The dead seen on ground nobody crosses (crows fly over it).
     on_shut: Vec<(u32, i32, i32, u8)>,
     /// How far from the hall each one was at the end.
     away: Vec<i32>,
     /// Ticks till the first came within 150 px of the hall.
     first_in: Option<u32>,
+    /// The dead (but those that fly) on hard ground longer than LINGER at a time.
+    lingered: Vec<(u32, i32, i32)>,
 }
 
 /// Standing still this long is stuck (as `tests/dead_stuck.rs`).
@@ -286,6 +324,12 @@ fn raid(game: &mut Game, from: (f32, f32), kinds: &[(DeadKind, u32)], ticks: u32
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 40 {
         game.tick();
     }
+    raise(game, from, kinds);
+    follow(game, ticks)
+}
+
+/// So many of each kind of the dead put down at `from`, looking that way.
+fn raise(game: &mut Game, from: (f32, f32), kinds: &[(DeadKind, u32)]) {
     let mut id = 1000;
     for &(kind, n) in kinds {
         for k in 0..n {
@@ -295,13 +339,28 @@ fn raid(game: &mut Game, from: (f32, f32), kinds: &[(DeadKind, u32)], ticks: u32
             id += 1;
         }
     }
+}
+
+/// The dead on the map followed for `ticks` as they come to the town; at
+/// the end, how far from the hall those on the map at the start are (with
+/// none at the start, every one: a raid the game raises). (Not those a
+/// necromancer raises from the fallen meanwhile: they rise on the map's
+/// edge and may still be walking in.)
+fn follow(game: &mut Game, ticks: u32) -> Raid {
     let hall = (150.5f32, 512.5f32);
+    let at_start: std::collections::HashSet<u32> = game.skeletons.iter().map(|d| d.id).collect();
     let mut r = Raid::default();
     let mut last: std::collections::HashMap<u32, ((f32, f32), u32)> = Default::default();
     let mut seen_shut = std::collections::HashSet::new();
+    let mut linger = Lingering::default();
     for t in 0..ticks {
         game.tick();
         for d in &game.skeletons {
+            // (Crows fly over anything.)
+            if d.kind.flies() {
+                continue;
+            }
+            linger.see(game, d.id, d.x, d.y);
             if r.first_in.is_none() && (d.x - hall.0).hypot(d.y - hall.1) < 150.0 {
                 r.first_in = Some(t);
             }
@@ -310,15 +369,34 @@ fn raid(game: &mut Game, from: (f32, f32), kinds: &[(DeadKind, u32)], ticks: u32
                     r.on_shut.push((d.id, d.x as i32, d.y as i32, g));
                 }
             }
+            // (A necromancer stands by the fallen as long as it has them to
+            // raise, one each NECRO_RAISE ticks: no fault.)
             let e = last.entry(d.id).or_insert(((d.x, d.y), t));
-            if (d.x - e.0 .0).hypot(d.y - e.0 .1) > 2.0 || d.striking {
+            if (d.x - e.0 .0).hypot(d.y - e.0 .1) > 2.0 || d.striking || d.kind == DeadKind::Necromancer {
                 *e = ((d.x, d.y), t);
             } else if t - e.1 == STILL && (d.x - hall.0).hypot(d.y - hall.1) > 200.0 {
                 r.stuck.push((d.id, d.x as i32, d.y as i32));
             }
         }
     }
-    r.away = game.skeletons.iter().map(|d| (d.x - hall.0).hypot(d.y - hall.1) as i32).collect();
+    r.away = game.skeletons.iter().filter(|d| at_start.is_empty() || at_start.contains(&d.id)).map(|d| (d.x - hall.0).hypot(d.y - hall.1) as i32).collect();
+    r.lingered = linger.over;
+    r
+}
+
+/// A raid of every kind of the dead.
+const EVERY_KIND: [(DeadKind, u32); 7] = [(DeadKind::Skeleton, 10), (DeadKind::Armoured, 4), (DeadKind::Giant, 1), (DeadKind::Hound, 3), (DeadKind::Bloated, 2), (DeadKind::Necromancer, 1), (DeadKind::Crow, 3)];
+
+/// The game's own first raid on a scene, followed for three days.
+fn games_raid(scene: Scene) -> Raid {
+    let mut game = scene_game(scene, 7);
+    game.raids = true;
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 40 {
+        game.tick();
+    }
+    game.clock.tick = (game.first_raid() as u64) * DAY_TICKS as u64 - 10;
+    let r = follow(&mut game, 3 * DAY_TICKS);
+    assert!(game.raids_sent >= 1, "{scene:?}: the raid came");
     r
 }
 
@@ -337,10 +415,16 @@ fn scene_checks(scene: Scene) -> Vec<String> {
             bad.push(format!("{scene:?} {what}: crossed the middle at {:?}", m.crossed));
         }
     }
-    // A raid comes over it to the town.
+    // A raid of every kind comes over it to the town: the ground's dead
+    // each by their own rules (hounds run on, giants and the armoured
+    // plod, the bloated burst at the first building, the necromancer
+    // walks behind), crows over it all.
     let mut game = scene_game(scene, 6);
-    let r = raid(&mut game, (960.0, 512.0), &[(DeadKind::Skeleton, 12)], 2 * DAY_TICKS);
+    let r = raid(&mut game, (960.0, 512.0), &EVERY_KIND, 2 * DAY_TICKS);
     bad.extend(check_raid(&format!("{scene:?} raid"), &r));
+    // And the game's own first raid, raised in the east as on any blank
+    // map, mustered before the town and sent in.
+    bad.extend(check_raid(&format!("{scene:?} the game's raid"), &games_raid(scene)));
     // A company of each on attack goes over it after the dead held to the east.
     bad.extend(attack(scene).err());
     bad
@@ -356,8 +440,8 @@ fn check_march(what: &str, m: &March, spread: f32) -> Vec<String> {
     if m.spread > spread {
         bad.push(format!("{what}: strung out {:.0} px from its middle", m.spread));
     }
-    if !m.stuck.is_empty() || !m.on_shut.is_empty() {
-        bad.push(format!("{what}: stuck {:?}, on shut ground {:?}", m.stuck, m.on_shut));
+    if !m.stuck.is_empty() || !m.on_shut.is_empty() || !m.lingered.is_empty() {
+        bad.push(format!("{what}: stuck {:?}, on shut ground {:?}, standing on hard ground {:?}", m.stuck, m.on_shut, m.lingered));
     }
     bad
 }
@@ -366,8 +450,8 @@ fn check_march(what: &str, m: &March, spread: f32) -> Vec<String> {
 /// ground, or not in the town (within 200 px of the hall) at the end.
 fn check_raid(what: &str, r: &Raid) -> Vec<String> {
     let mut bad = Vec::new();
-    if !r.stuck.is_empty() || !r.on_shut.is_empty() {
-        bad.push(format!("{what}: stuck {:?}, on shut ground {:?}", r.stuck, r.on_shut));
+    if !r.stuck.is_empty() || !r.on_shut.is_empty() || !r.lingered.is_empty() {
+        bad.push(format!("{what}: stuck {:?}, on shut ground {:?}, standing on hard ground {:?}", r.stuck, r.on_shut, r.lingered));
     }
     if r.away.iter().any(|&d| d > 200) {
         bad.push(format!("{what}: not all in the town, px from the hall: {:?}", r.away));
@@ -393,6 +477,7 @@ fn attack(scene: Scene) -> Result<(), String> {
     }
     let mut last: std::collections::HashMap<u32, ((f32, f32), u32)> = Default::default();
     let (mut stuck, mut on_shut, mut done) = (Vec::new(), Vec::new(), None);
+    let mut linger = Lingering::default();
     for t in 0..1_500u32 {
         game.tick();
         for d in game.skeletons.iter_mut() {
@@ -404,6 +489,7 @@ fn attack(scene: Scene) -> Result<(), String> {
             done = Some(t);
         }
         for s in game.soldiers.iter().filter(|s| ids.contains(&s.company)) {
+            linger.see(&game, s.id, s.x, s.y);
             if let Some(g) = shut_ground(&game, s.x, s.y) {
                 on_shut.push((s.id, s.x as i32, s.y as i32, g));
             }
@@ -415,8 +501,8 @@ fn attack(scene: Scene) -> Result<(), String> {
             }
         }
     }
-    if !on_shut.is_empty() {
-        return Err(format!("{scene:?} attack: on shut ground {on_shut:?}"));
+    if !on_shut.is_empty() || !linger.over.is_empty() {
+        return Err(format!("{scene:?} attack: on shut ground {on_shut:?}, standing on hard ground {:?}", linger.over));
     }
     if matches!(scene, Scene::Wide) {
         let over = game.soldiers.iter().filter(|s| ids.contains(&s.company) && s.x >= 500.0).count();
@@ -569,6 +655,3 @@ fn marches_on_more_maps() {
     let bad = marches_on_maps(&seeds);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
-
-
-
