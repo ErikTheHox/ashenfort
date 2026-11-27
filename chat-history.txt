@@ -4695,3 +4695,4 @@ yes this looks awsome, yes go for the flip in the same PR
 2026-11-27 21:47 UTC  PR #603: First five waves 6 days apart, the rest 4 days later; no crows before Y3
 2026-11-27 22:07 UTC  PR #605: Crows gravitate to grouped soldiers
 2026-11-27 22:33 UTC  PR #607: Website plan: the site, the trailer, the game in a browser, going open source (docs)
+2026-11-27 22:51 UTC  PR #608: Mountains drawn from a height map of their own (ridges, valleys, scree, snow, tarns, glaciers - the ground untouched, still impassable); the lowland's slopes lit from the north-west
