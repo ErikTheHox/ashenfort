@@ -1347,6 +1347,9 @@ pub const CROW_PECK: u16 = 90;
 pub const CROW_CIRCLE: f32 = 90.0;
 pub const CROW_HP: u8 = 1;
 pub const CROWS_FROM: u32 = 5;
+/// Crows go for grouped soldiers (`Game::crow_prey`): the soldiers about
+/// one are those in the CROW_GROUP px cells round its own.
+pub const CROW_GROUP: f32 = 32.0;
 /// And none before the third year (`Game::years_in`; the owner,
 /// 2026-11-27: "we also dont want any crows until year 3"; Y2's summer
 /// since 2026-11-26).

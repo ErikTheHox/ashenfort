@@ -499,8 +499,13 @@ other castle-building games; the rules are our own.
   2026-11-26; the first flock is as big as the raids so far make it). They fly straight over anything - walls, ditches, water,
   buildings - at 1.2 px a tick, a few pixels up (their shadows on the ground), and peck at the
   living out of doors they see within 100 px, soldiers up on the walls too: a peck every 90
-  ticks kills a villager or wounds a soldier once. With no one to peck they wheel round the town
-  90 px out. Swords cannot reach them: only arrows and bolts bring them down
+  ticks kills a villager or wounds a soldier once. **They gravitate to grouped soldiers**
+  (since 2026-11-27, the owner: "to make them feel fair" - they fly into the bows): in sight, a
+  soldier counts as near as its distance over 1 + the soldiers about it (in the 32 px cells
+  round its own, `CROW_GROUP`), so a company 60 px off goes before a lone villager 20 px off;
+  with no one in sight they fly to the biggest group of soldiers out anywhere on the map, walls
+  too (`Game::crow_prey`). Only with no soldier out at all do they wheel round the town 90 px
+  out (before, always when no one was in sight). Swords cannot reach them: only arrows and bolts bring them down
   (one does), and only a company with bowmen in it goes after them. While crows are about, a
   villager running to hide passes by a nearer shelter for one under a manned tower's bows (within
   175 px of it), if its door is no more than 100 px off (`COVER_RUN`, 2026-11-24): the crows after them
