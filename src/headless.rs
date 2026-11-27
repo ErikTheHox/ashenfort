@@ -3119,6 +3119,46 @@ fn ui_shots(game: Game, args: &Args) {
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
     }
+    // A mine in hand over the stone nodes nearest the hall (the owner,
+    // 2026-11-27): one free, one with a mine site going up, one worked by a
+    // mine half its decline old - each a rocky patch in its own colour, the
+    // old mine's pace above it.
+    {
+        let hall = session.game.centre();
+        // (Those no mine works yet.)
+        let mut nodes: Vec<(f32, f32)> = session.game.world.nodes.iter().filter(|n| Some(n.2) == Kind::Mine.quarries() && !session.game.node_at(Kind::Mine, n.0, n.1).is_some_and(|(_, taken)| taken)).map(|n| (n.0, n.1)).collect();
+        nodes.sort_by(|a, b| (a.0 - hall.0).hypot(a.1 - hall.1).total_cmp(&(b.0 - hall.0).hypot(b.1 - hall.1)));
+        let was = (session.cam.x, session.cam.y, session.cam.zoom);
+        for (k, (state, name)) in [(0, "mine_node_free"), (1, "mine_node_site"), (2, "mine_node_old")].into_iter().enumerate() {
+            let Some(&(x, y)) = nodes.get(k) else {
+                println!("  no stone node for {name}");
+                continue;
+            };
+            if state > 0 {
+                let spots = [(0.0, 0.0), (8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0), (12.0, 12.0), (-12.0, -12.0)];
+                let mine = spots.iter().find_map(|&(ox, oy)| {
+                    let pose = Pose { mirror: false, span: 0, kind: Kind::Mine, x: x + ox, y: y + oy, dx: 0.0, dy: 1.0 };
+                    if state == 1 { session.game.place(pose).ok() } else { session.game.place_built(pose).ok() }
+                });
+                if mine.is_none() {
+                    println!("  no room for a mine at the node for {name}");
+                }
+            }
+            (session.cam.x, session.cam.y, session.cam.zoom) = (x, y + 20.0, 1);
+            (session.tool, session.menu) = (Tool::Build(Kind::Mine), None);
+            session.notes.clear();
+            // (The old one seen half its decline on - the clock put on for the
+            // picture alone: it is the first spring still.)
+            let tick = session.game.clock.tick;
+            if state == 2 {
+                session.game.clock.tick += (MINE_DECLINE_YEARS * YEAR_DAYS / 2) as u64 * DAY_TICKS as u64;
+            }
+            snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, name);
+            session.game.clock.tick = tick;
+        }
+        (session.cam.x, session.cam.y, session.cam.zoom) = was;
+        session.tool = Tool::None;
+    }
     // The card for the first building on the open menu (Industry), pointed at.
     let (tx, ty) = (135, 148);
     snap(&mut session, Input { mx: tx, my: ty, ..Default::default() }, "card");
