@@ -4135,10 +4135,6 @@ impl Game {
             self.walk(n, self.clock.snow() > 0.5);
             return;
         }
-        if n.corpses == 0 && (phase != Phase::Day || !self.has_work(n.job)) {
-            n.work = 0;
-            return self.rethink(n, phase, day);
-        }
         // (Each at their own place along the pit: two sides, three places a side.)
         let side = if n.id % 2 == 0 { 1.0 } else { -1.0 };
         let along = -MASS_GRAVE_HALF.1 + ((n.id / 2) % 3) as f32 * 6.0 - 6.0;
@@ -4146,6 +4142,39 @@ impl Game {
         let middle = pose.world(0.0, along);
         let at_edge = (edge.0 - n.x).hypot(edge.1 - n.y) < 2.0;
         let open = dug >= MASS_GRAVE_DIG && dead < MASS_GRAVE_HOLDS;
+        // The horse cart back at the pit, emptied: unhitched.
+        if at_edge && n.corpses == 0 {
+            self.pit_cart(n, false);
+        }
+        if n.corpses == 0 && (phase != Phase::Day || !self.has_work(n.job)) {
+            // (The horse cart taken back to the pit first.)
+            if n.cart == 2 && n.mine_cart == n.job {
+                (n.tx, n.ty, n.look) = (edge.0, edge.1, middle);
+                if self.plan_via_door(n, edge) {
+                    return;
+                }
+            }
+            n.work = 0;
+            return self.rethink(n, phase, day);
+        }
+        // With the horse cart (the owner, 2026-11-27: "so it can be done
+        // even faster"): the one lying here lifted on, and on to the next
+        // close by while it has room, as the haulers cart the town's dead.
+        if n.cart == 2 && n.mine_cart == n.job && n.corpses > 0 && open && phase == Phase::Day {
+            if let Some(k) = self.foes.iter().position(|d| (d.x - n.x).hypot(d.y - n.y) < 4.0) {
+                self.foes.swap_remove(k);
+                n.corpses += 1;
+            }
+            let here = (n.x, n.y);
+            let reaches = |x: f32, y: f32| self.fields.get(n.job as usize).and_then(|f| f.as_ref()).is_some_and(|f| f.reaches(x, y));
+            let next = self.foes.iter().filter(|d| reaches(d.x, d.y) && (d.x - here.0).hypot(d.y - here.1) < CART_GATHER).min_by(|a, b| (a.x - here.0).hypot(a.y - here.1).total_cmp(&(b.x - here.0).hypot(b.y - here.1))).map(|d| (d.x, d.y));
+            if n.corpses < HORSE_CART_LOADS as u8
+                && let Some(next) = next.filter(|&to| self.line_open(here, to))
+            {
+                (n.path, n.next) = (vec![next], 0);
+                return;
+            }
+        }
         // To their place at the pit: with one of the dead, or to dig or cover.
         if !at_edge && (n.corpses > 0 || !open) {
             (n.tx, n.ty, n.look) = (edge.0, edge.1, middle);
@@ -4158,18 +4187,19 @@ impl Game {
             }
             return;
         }
-        // At the pit with one of the dead: thrown in - or, if it is full
-        // meanwhile, laid down beside it for the next pit.
+        // At the pit with the dead: thrown in - and what it has no room
+        // for (full meanwhile, or a cartload more than it holds) laid down
+        // beside it for the next pit.
         if n.corpses > 0 {
             n.look = middle;
-            if !open {
-                for _ in 0..std::mem::take(&mut n.corpses) {
-                    self.fall(n.x, n.y);
-                }
-            } else if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.pit_dead = b.pit_dead.saturating_add(n.corpses).min(MASS_GRAVE_HOLDS);
-                b.made[0] += n.corpses as u32;
-                n.corpses = 0;
+            if open && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                let put = n.corpses.min(MASS_GRAVE_HOLDS - b.pit_dead);
+                b.pit_dead += put;
+                b.made[0] += put as u32;
+                n.corpses -= put;
+            }
+            for _ in 0..std::mem::take(&mut n.corpses) {
+                self.fall(n.x, n.y);
             }
             return;
         }
@@ -4198,9 +4228,37 @@ impl Game {
         }
         let Some(Some(field)) = self.fields.get(n.job as usize) else { return self.rethink(n, phase, day) };
         let nearest = self.foes.iter().filter(|d| field.reaches(d.x, d.y)).min_by(|a, b| (a.x - n.x).hypot(a.y - n.y).total_cmp(&(b.x - n.x).hypot(b.y - n.y))).map(|d| (d.x, d.y));
-        if !nearest.is_some_and(|to| self.plan_via_door(n, to)) {
+        let Some(to) = nearest else { return self.rethink(n, phase, day) };
+        // From the pit, with its horse cart if it stands there.
+        if at_edge {
+            self.pit_cart(n, true);
+        }
+        if !self.plan_via_door(n, to) {
+            self.pit_cart(n, false);
             self.rethink(n, phase, day);
         }
+    }
+
+    /// A mass grave's own horse cart hitched at its pit (`on`) - if it is
+    /// there with its horse fed - or unhitched, its horse home.
+    fn pit_cart(&mut self, n: &mut Npc, on: bool) {
+        let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
+        if on {
+            if n.cart != 0 || n.carry > 0 || b.cart_away || b.horses == 0 || !b.horsed {
+                return;
+            }
+            b.horses -= 1;
+            self.carts_out[1] += 1;
+            (n.cart, n.mine_cart) = (2, n.job);
+        } else {
+            if n.cart != 2 || n.mine_cart != n.job {
+                return;
+            }
+            b.horses += 1;
+            self.carts_out[1] -= 1;
+            (n.cart, n.mine_cart) = (0, NONE);
+        }
+        b.cart_away = on;
     }
 
     /// The nearest graveyard with room, and its gate.

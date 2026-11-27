@@ -380,6 +380,10 @@ pub struct World {
     /// The lie of the land: a height 0..=255 for every RELIEF_CELL square,
     /// for shading slopes and for where snow settles first.
     pub relief: Vec<u8>,
+    /// The mountains' own height map, for drawing only (`peaks.rs`): made
+    /// with the map, and again on loading.
+    #[serde(skip)]
+    pub peaks: crate::peaks::Peaks,
     /// Seed of the generated map; 0 and `natural_forest` false for a blank world.
     pub seed: u32,
     /// Whether forest is this land's natural state, so trees return when it is left alone.
@@ -489,7 +493,7 @@ const PASSES_UPLIFT: (f32, f32) = (0.26, 0.38);
 const PASSES_BAND: f32 = 0.33;
 const PASS_CLEAR: f32 = 120.0;
 const PASS_FADE: f32 = 420.0;
-const MOUNT_T: f32 = 0.62;
+pub const MOUNT_T: f32 = 0.62;
 /// The fjord coast, on a map whose half is at least COAST_MIN: the sea along
 /// the south or the west edge, its shore COAST_OUT in from the edge and
 /// swinging COAST_SWING, a beach COAST_BEACH wide before it; as many fjords
@@ -1130,6 +1134,7 @@ impl World {
             tree_record: false,
             trunks: Vec::new(),
             relief: vec![0; (size / RELIEF_CELL) * (size / RELIEF_CELL)],
+            peaks: Default::default(),
             seed: 0,
             natural_forest: false,
             nodes: Vec::new(),
@@ -1366,6 +1371,8 @@ impl World {
         w.scatter_stones(s);
         // (The forest as grown is the map's own: only later changes are saved.)
         w.tree_record = true;
+        // How the mountains look (never how they are: `peaks.rs`).
+        w.peaks = crate::peaks::build(&w);
         w
     }
 

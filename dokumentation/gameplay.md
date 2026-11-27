@@ -188,11 +188,16 @@ on the map.
   range stood just under the snow line: 80-90% under snow in winter, now about 30%). Since
   2026-11-27 (the owner: "we don't want the flatness") the rock is not flat: ridges about 1,100 px
   apart, with smaller ones a third of that between them, and the valleys between, all mountain still
-  (never down to where the range would open). They are lit as mountains are, and a mountain's face
-  also takes the light by the lie of its whole side, some 110 px across, not only by its own few
-  pixels - so a range reads as ridges and valleys from far out. In winter the snow lies on the
-  ridges' crests, about 38% of the mountains (14% all year); the `map` scenario prints the shares
-  and shoots a range by the north edge (`map_range_*`).
+  (never down to where the range would open). Since 2026-11-27 (the owner: the vast grey ranges more appealing, by a height map, the area
+  still unusable) a range is **drawn** from a height map of its own, which the game never reads
+  - where a mountain is, and that nobody walks or builds there, is as before: valleys run out to
+  the foot with ridges between them, lit from the north-west; scree and heath low down, bare
+  rock, pale rock on the heights, snow on the highest crests all year (about 5% of a valley's
+  mountains) and lower in winter; ice down the high valleys, a tarn here and there (frozen in
+  winter); ledges in the rock from close by. (A narrow range on open land stays bare rock: it
+  does not rise high enough for summer snow.) The `map` scenario prints
+  how high the mountains stand and shoots a range by the north edge (`map_range_*`); before and
+  after in [mountains/](mountains/README.md).
 
 ### The fjord coast
 
@@ -512,7 +517,7 @@ what it takes while anything is still missing. Done, it is upgraded as before. E
 least 40 bricks (`UPGRADE_BRICKS`; the owner, 2026-11-27: "all upgrades require at least 40 bricks"), so
 none comes before a brick kiln.
 | Graveyard | - | A standing stone beside a gate, and behind it a square fenced ground (40 px across, a post at each corner; round until 2026-11-22) where the graves lie in straight rows | 1 | 8 | Its gravedigger first clears the trees from the fenced ground, then fetches the dead from where they lie and buries them, the far rows first. 21 graves, three rows of seven; then another graveyard is wanted. On the build menu under *Town*, with no key |
-| Mass grave | - | A barn-sized pit (16 x 22 px) in a rim of thrown-up earth | 2 | 8 | The fallen dead (the enemy) lie where they were cut down, as bones, until buried here; while they lie out a necromancer can raise them. Its two gravediggers dig the pit out (half a day of digging between them, the far end opening first), fetch the fallen in reach one at a time and throw them in; at 20 the pit is covered with earth, and dug out again in the same place for the next 20. None thrown in rises again. The villagers found one, well out of the town like a graveyard, when 5 of the fallen lie out and there is none, another for every 60 more. On the build menu under *Town*, after the graveyard (owner, 2026-11-22) |
+| Mass grave | - | A barn-sized pit (16 x 22 px) in a rim of thrown-up earth | 2 | 8 | The fallen dead (the enemy) lie where they were cut down, as bones, until buried here; while they lie out a necromancer can raise them. Its two gravediggers dig the pit out (half a day of digging between them, the far end opening first), fetch the fallen in reach one at a time and throw them in - or, since 2026-11-27 (the owner: "so it can be done even faster"), by its own horse cart: a horse farm sends it a horse (fed on hay brought to it), and a digger setting out from the pit hitches the cart, loads the fallen lying close together (up to 6, each within 60 px of the last) and throws them all in at the pit, what the pit has no room for laid beside it for the next; the horse is unhitched at the pit after each load (about six times as fast as on foot, 150 px out); at 20 the pit is covered with earth, and dug out again in the same place for the next 20. None thrown in rises again. The villagers found one, well out of the town like a graveyard, when 5 of the fallen lie out and there is none, another for every 60 more. On the build menu under *Town*, after the graveyard (owner, 2026-11-22) |
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one

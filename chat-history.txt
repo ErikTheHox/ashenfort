@@ -4150,6 +4150,10 @@ we also dont want any crows until year 3
 crows should prefer to aim for grouped up enemy solders, or gravitas toward them, to make them feal fair.
   How should the pull toward grouped soldiers work? -> Seek + prefer (Recommended)
   What counts as a group, and does a crowd on a wall count? -> Any soldiers, walls too (Recommended)
+make so massgraves can pick up bodies with a horse cart, so it can be done even faster.
+  Where should the mass grave's horse cart come from? -> Its own cart (Recommended)
+  How many enemy dead should one horse-cart trip take? -> 6 (Recommended)
+make it so town hall does not support auto build. only the "town planner" building allows automatic building.
 
 == Session 7a0d4c01 (2026-11-27) ==
 now itsinstalled, try to build it
@@ -4159,6 +4163,23 @@ Now plan how to make a html website for this game, think on promotion pictures v
   How should the repository go public (all commits, the addresses, every prompt)? -> As it is, after a key scan (Recommended)
   How far should the browser version go? -> A demo (Recommended)
   Should the website tell how the game was made (Claude Code, chat-history.txt, token-usage.md)? -> Yes, a section of its own (Recommended)
+
+== Session 77664e06 (2026-11-27) ==
+Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
+  Answers: scope - "Drawing only (Recommended)" (a second height map only the renderer reads; maps and saves as they were); what is drawn in the ranges - "Alpine zones (Recommended)" (scree and heath low, rock, pale rock, snow and glaciers high, tarns; no trees); approval - "Show me PNGs first (Recommended)" (the height map and the look first, shown before and after at several zooms, the rest once approved).
+yes this looks awsome, yes go for the flip in the same PR
+
+== Session 51be9c10 (2026-11-27) ==
+think on how to improve the start screen of final, defense what more things can we add. make the screen support 4k screens, so a slightly bigger town.
+  How should the title handle 4K? -> Bigger town + cap (Recommended)
+  Which of these should go into the title's town? -> Wall, gate, soldiers; Farm fields ring
+  At 4K the menu covers a quarter of the screen it covers at 1080p. What should change? -> Leave it for now (Recommended)
+  What should the title menu itself show beyond its buttons? -> Save line + record (Recommended)
+Mkae up 10 namesfor this game
+i mean a game name instead of "final defense"
+check what would be a good name on the internet, rank the top 3 in you list to start with. we want a name that we can by a domain for there is no game already existing, and preferably a low google searcg it
+give me more optiobn like the part "ash"
+i realy like ashenfort
 
 == Session df7cd6f3 (2026-11-27) ==
 How can we slow down the building of wearpong smith to roughly same time or a few days after the first wave. fletcher can be build before ofcourse,we want some use of the militia or waht we call them so the player needs to build them first for protecting the first wave. we need a plan to slow down the progress of building in the begining of the game, in the best of world, the player will not hav time to reach end tech before first day of the next year
@@ -4696,3 +4717,5 @@ do 1 and 2
 2026-11-27 21:47 UTC  PR #603: First five waves 6 days apart, the rest 4 days later; no crows before Y3
 2026-11-27 22:07 UTC  PR #605: Crows gravitate to grouped soldiers
 2026-11-27 22:33 UTC  PR #607: Website plan: the site, the trailer, the game in a browser, going open source (docs)
+2026-11-27 22:51 UTC  PR #608: Mountains drawn from a height map of their own (ridges, valleys, scree, snow, tarns, glaciers - the ground untouched, still impassable); the lowland's slopes lit from the north-west
+2026-11-27 23:14 UTC  PR #611: Title screen for 4K: a bigger town, an east wall with its watch, the save and record on the menu
