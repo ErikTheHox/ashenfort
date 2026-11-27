@@ -4186,6 +4186,10 @@ How can we slow down the building of wearpong smith to roughly same time or a fe
 slowing wood production, from building houses or buildings, in the forest. make it the same slow process as the foreseter is one start.Can we add anohter building to slow the path to iron tools?, think how to slow  how it can be done? what tools what leveres can we use?
 do 1 and 2
   (1: the forester's pace for all felling, then a three-seed run. 2: the wave locks - iron mine day 16, weaponsmith with wave 1, mail and ballista with wave 3 - plus "built first" on the smelter and smithy.)
+Lets move the "stone road" building from town hall to its own building, can be placed under town tab for buildings. give me a name for this stone road building building. the building should have the slider like townhall default 10 bar to 100
+  What should the new stone road building be called? -> Paving Yard (Recommended)
+  How should the stone roads work once they belong to the new building? -> Player builds it; no yard, no roads (Recommended)
+Make sure the testing stil builds it, but not in real games, player are the only builder of this building
 
 == What came of it: pull requests merged into main ==
 
@@ -4719,3 +4723,4 @@ do 1 and 2
 2026-11-27 22:33 UTC  PR #607: Website plan: the site, the trailer, the game in a browser, going open source (docs)
 2026-11-27 22:51 UTC  PR #608: Mountains drawn from a height map of their own (ridges, valleys, scree, snow, tarns, glaciers - the ground untouched, still impassable); the lowland's slopes lit from the north-west
 2026-11-27 23:14 UTC  PR #611: Title screen for 4K: a bigger town, an east wall with its watch, the save and record on the menu
+2026-11-27 23:23 UTC  PR #613: A slower first year - felling at the forester's pace, iron arms open with the waves (iron mine day 16, weaponsmith wave 1, mail and ballista wave 3), iron step by step, bowmen no longer held back by waiting swordsmen

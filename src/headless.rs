@@ -2012,6 +2012,12 @@ fn life(renderer: &mut Renderer, args: &Args) {
     let center = put_up(Kind::Logistics, 150.5, 10.5, 0.0, -1.0);
     let yard = put_up(Kind::StorageYard, 330.5, 240.5, -1.0, 0.0);
     put_up(Kind::Woodcutter, 370.5, 272.5, -1.0, 0.0);
+    // A paving yard, for the stone roads (since 2026-11-27 none are paved
+    // without one): the first spot of these it fits.
+    let paving = [(-150.5, 10.5), (10.5, 150.5), (-10.5, -150.5), (150.5, -150.5), (-150.5, 150.5)].iter().find_map(|&(x, y)| {
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::PavingYard, x: c + x, y: c + y, dx: 0.0, dy: 1.0 }).ok()
+    });
+    println!("paving yard: {}", if paving.is_some() { "put up" } else { "no room" });
     game.put(center, Cargo::HorseCarts, 2);
     game.put(center, Cargo::Carts, 2);
     game.put(game.hall.unwrap_or(NONE), Cargo::Carts, 2);
@@ -2041,7 +2047,9 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     until(game, 3, 0.45);
     shot(game, renderer, c, c, 1, "life_village", &args.out);
-    game.road_budget = ROAD_BUDGET_MAX;
+    if let Some(paving) = paving {
+        let _ = game.apply(crate::sim::Command::Roads(paving, ROAD_BUDGET_MAX));
+    }
     game.set_stock(Cargo::Stone, 300);
     // Carts on the way, wherever they are.
     let mut k = 0;
@@ -3389,7 +3397,7 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place TOWN HALL: {e}");
     }
-    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm];
+    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm, Kind::PavingYard];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();

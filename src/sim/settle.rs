@@ -14,7 +14,8 @@ use crate::world::*;
 impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
     /// A stand-in for the player's defence, for the headless scenarios that
-    /// leave everything to the villagers: as the villagers once did, raise
+    /// leave everything to the villagers (and a paving yard for their stone
+    /// roads, since 2026-11-27): as the villagers once did, raise
     /// two garrisons by the stores from GARRISON_PEOPLE (a swordsmen's and a
     /// bowmen's before 2026-11-26), and hire in them companies of a third of
     /// the villagers in all, half swordsmen and half bowmen, on guard where
@@ -30,6 +31,13 @@ impl Game {
         }
         let stores: Vec<(f32, f32)> = self.store_list().iter().filter_map(|&s| self.buildings[s as usize].as_ref().map(|b| (b.pose.x, b.pose.y))).collect();
         let stores = if stores.is_empty() { vec![centre] } else { stores };
+        // A paving yard, the player's too (the owner, 2026-11-27: the stone
+        // roads its own building, "the testing still builds it, but not in
+        // real games"): one by the stores, as soon as it can be paid for.
+        let yard = Kind::PavingYard;
+        if have[yard as usize] == 0 && self.wood >= yard.wood_cost() && self.stone >= yard.stone_cost() && self.found_at(yard, &stores, (40.0, 160.0)) {
+            return;
+        }
         let kind = Kind::Garrison;
         if have[kind as usize] < 2 && pop >= GARRISON_PEOPLE && self.wood >= kind.wood_cost() && self.stone >= kind.stone_cost() && self.found_at(kind, &stores, (60.0, 180.0)) {
             return;

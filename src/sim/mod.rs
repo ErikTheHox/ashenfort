@@ -194,8 +194,8 @@ pub enum Command {
     Staff(u16, Option<u8>),
     /// The town plan's shares, one per group, adding up to 100.
     Plan([u8; plan::GROUPS]),
-    /// Stone a day for stone roads.
-    Roads(u8),
+    /// A paving yard's stone a day for stone roads (`Building::road_stone`).
+    Roads(u16, u8),
     /// A planner's slider set (the town hall's or a town planner's): the
     /// building, which slider (0 the size of its build area, then its
     /// zones, `building::Zone`), and the percent.
@@ -519,10 +519,9 @@ pub struct Game {
     /// The town plan: each group of goods' share, in percent, adding up to
     /// 100 (`plan::Group`); its focus (`Game::focus`) follows from it.
     pub plan: [u8; plan::GROUPS],
-    /// Stone a day for stone roads (the town plan's ROADS slider, 0 to
-    /// ROAD_BUDGET_MAX), how much of it was taken today, and the tick a
-    /// look for a path to pave last found none (`roads.rs`).
-    pub road_budget: u8,
+    /// How much of the day's road stone (`Game::road_budget`) was taken
+    /// today, and the tick a look for a path to pave last found none
+    /// (`roads.rs`).
     pub paved_today: u32,
     pub pave_miss: u64,
     /// More to aim for of each planned good (`plan::AIMS`): what the arms
@@ -915,7 +914,6 @@ impl Game {
             cheer: 0.0,
             order: TRADES.to_vec(),
             plan: plan::GROWTH,
-            road_budget: ROAD_BUDGET,
             paved_today: 0,
             pave_miss: 0,
             plan_extra: [0; plan::AIMS.len()],
@@ -2185,8 +2183,9 @@ impl Game {
                 self.plan = shares;
                 Ok(())
             }
-            Command::Roads(stone) => {
-                self.road_budget = stone.min(ROAD_BUDGET_MAX);
+            Command::Roads(yard, stone) => {
+                let b = self.buildings.get_mut(yard as usize).and_then(|b| b.as_mut()).filter(|b| b.kind() == Kind::PavingYard).ok_or("NOT A PAVING YARD")?;
+                b.road_stone = stone.min(ROAD_BUDGET_MAX);
                 Ok(())
             }
             Command::Zone(planner, slider, percent) => {
@@ -2575,6 +2574,7 @@ impl Game {
             staff: None,
             first: false,
             zone: building::full_zone(),
+            road_stone: ROAD_BUDGET,
             kiln: 0,
             line: piece,
             deck: Vec::new(),

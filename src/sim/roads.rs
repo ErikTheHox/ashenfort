@@ -1,18 +1,26 @@
 //! Stone roads. Each day the town sets aside up to `Game::road_budget`
-//! stone (the town plan's ROADS slider); free hands with nothing to build
+//! stone (its paving yards' sliders; none without one); free hands with nothing to build
 //! take it from a store and pave the busiest worn paths with it, nearest
 //! first, PAVE_PX pixels a stone. A stone road (`G_PAVED`) is walked at
 //! PAVED_PACE and never wears away; a building may still go up on it.
 
+use super::building::Kind;
 use super::npc::{Cargo, Npc, Phase, State};
 use super::Game;
 use crate::config::*;
 use crate::world::*;
 
 impl Game {
+    /// Stone a day for stone roads: what the paving yards built set aside,
+    /// each its own (`Building::road_stone`) - none with no yard (the
+    /// owner, 2026-11-27: the town plan's ROADS slider till then).
+    pub fn road_budget(&self) -> u32 {
+        self.built_of(Kind::PavingYard).map(|(_, b)| b.road_stone as u32).sum()
+    }
+
     /// Stone still to be spent on roads today.
     pub(super) fn pave_left(&self) -> u32 {
-        (self.road_budget as u32).saturating_sub(self.paved_today)
+        self.road_budget().saturating_sub(self.paved_today)
     }
 
     /// Is there road stone left today and stone in store, and was a busy
