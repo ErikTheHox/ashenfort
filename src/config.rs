@@ -739,7 +739,8 @@ pub const COAT_WARMTH: u8 = 1;
 pub const FLOCK_START: u8 = 4;
 pub const FLOCK_SIZE: u8 = 16;
 pub const WOOL_PER_HEAD: u8 = 1;
-pub const WOOL_DAYS: u32 = 7;
+/// (6 since 2026-11-27, the owner: "wool every 6 days for sheep farms"; 7 before.)
+pub const WOOL_DAYS: u32 = 6;
 pub const FLOCK_KEEP: u8 = 12;
 pub const MEAT_PER_SHEEP: u8 = 3;
 /// A shepherd's round of the pen takes SHEEP_ROUND ticks.
