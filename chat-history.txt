@@ -3982,6 +3982,12 @@ Make upgrades 2x expensive, that will promote new buildings instead of just upgr
 
 Carpetener will also always the the first cart he procudes
 
+Run balancing tests, compare hunter vs full pigg farm. and test other food producers and see if some building is weaker than another, farm can be stronger, because of its seasons
+
+half the production of the hunters logdge, 5x the pig farms,2x the sheep farm. increase farm size of farm land with 20%
+
+then try again, even simulating test to get it running, like the fihery is relay denepden on disatance to ists house wher ethe worker live, same for farmer
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4660,3 +4666,4 @@ And all upgrades requre at least 40 bricks
 2026-11-27 11:19 UTC  PR #598: Fix tests/sim.rs: conflict markers left by PR #597
 2026-11-27 11:52 UTC  PR #600: The training ground - soldiers near it drill by day, 16 days for 50% more damage and defence; every upgrade takes 40 bricks
 2026-11-27 16:43 UTC  PR #601: The next wave's skull only while its spot is in view, not pinned to the screen's edge
+2026-11-27 16:57 UTC  PR #602: Food buildings rebalanced; a food balance harness

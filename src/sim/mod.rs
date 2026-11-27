@@ -3555,7 +3555,7 @@ impl Game {
                 crate::time::AUTUMN if first && b.flock > FLOCK_KEEP => {
                     let culled = b.flock - FLOCK_KEEP;
                     b.flock = FLOCK_KEEP;
-                    let (m, h) = ((culled * MEAT_PER_SHEEP).min(FULL - b.yard[0]), culled.min(FULL - b.yard[1]));
+                    let (m, h) = ((culled * MEAT_PER_SHEEP).min(HERD_YARD.saturating_sub(b.yard[0])), culled.min(FULL - b.yard[1]));
                     b.yard[0] += m;
                     b.yard[1] += h;
                     b.note_made(Cargo::Meat, m as u32);
@@ -3605,7 +3605,8 @@ impl Game {
             if b.flock < PIG_HERD {
                 b.flock = (b.flock + (b.flock / 3).max(1)).min(PIG_HERD);
             } else {
-                let (m, h) = ((PIGS_CULLED * MEAT_PER_PIG).min(FULL - b.yard[0]), PIGS_CULLED.min(FULL - b.yard[1]));
+                // (The meat to HERD_YARD: five times a pig's since 2026-11-27.)
+                let (m, h) = ((PIGS_CULLED * MEAT_PER_PIG).min(HERD_YARD.saturating_sub(b.yard[0])), PIGS_CULLED.min(FULL - b.yard[1]));
                 if m > 0 {
                     b.flock -= PIGS_CULLED;
                     b.yard[0] += m;
