@@ -915,7 +915,7 @@ enum Tip {
 /// plaque's x) and the wave timer's (or the war map button's).
 struct TopTips {
     tip: Option<(i32, Tip)>,
-    wave: Option<String>,
+    wave: Option<Vec<String>>,
 }
 
 const HELP: [&str; 19] = [
@@ -4925,13 +4925,18 @@ impl Session {
             art::pic(frame, art::Pic::Skull, ix, wy + (wh - art::TOP_ICON) / 2);
             text(frame, ix + art::TOP_ICON + 2, wy + (wh - CHAR_H) / 2, &label, if last { WARN } else { INK });
             if (wx..wx + ww).contains(&self.mouse.0) && (wy..wy + wh).contains(&self.mouse.1) {
-                wave_tip = Some(format!("THE NEXT RAID COMES ON DAY {raid}, FROM {side}"));
+                // (And what it brings, by the town as it is now: the
+                // skeletons grow with the people - the owner, 2026-11-27.)
+                let mix = g.raid_mix(g.raids_sent + 1, raid);
+                let mut lines = vec![format!("THE NEXT RAID COMES ON DAY {raid}, FROM {side}"), format!("ABOUT {} OF THE DEAD:", mix.total())];
+                lines.extend(mix.kinds().into_iter().map(|(n, name)| format!("  {n} {name}")));
+                wave_tip = Some(lines);
             }
         }
         // (Its tip is the war map button's too, in the same place.)
         let (mx, my, mw, mh) = war_map_button(fw);
         if (mx..mx + mw).contains(&self.mouse.0) && (my..my + mh).contains(&self.mouse.1) {
-            wave_tip = Some(if self.renderer.war_map { "WAR MAP ON - CLICK OR T TO TURN IT OFF" } else { "WAR MAP OFF - CLICK OR T TO TURN IT ON" }.to_string());
+            wave_tip = Some(vec![if self.renderer.war_map { "WAR MAP ON - CLICK OR T TO TURN IT OFF" } else { "WAR MAP OFF - CLICK OR T TO TURN IT ON" }.to_string()]);
         }
 
         // The plaques at the left, the second stopping short of the clock.
@@ -5315,12 +5320,14 @@ impl Session {
             }
             None => {}
         }
-        if let Some(line) = tips.wave {
+        if let Some(lines) = tips.wave {
             let (wx, wy, ww, wh) = wave_plaque(fw);
-            let w = text_width(&line) + 2 * NOTE_PAD;
+            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
             let tx = (wx + ww - w).clamp(1, (fw - w - 1).max(1));
-            art::note_box(frame, tx, wy + wh + 1, w, LINE + 2 * NOTE_PAD - 3);
-            text(frame, tx + NOTE_PAD, wy + wh + 1 + NOTE_PAD, &line, INK);
+            art::note_box(frame, tx, wy + wh + 1, w, LINE * lines.len() as i32 + 2 * NOTE_PAD - 3);
+            for (k, line) in lines.iter().enumerate() {
+                text(frame, tx + NOTE_PAD, wy + wh + 1 + NOTE_PAD + k as i32 * LINE, line, if k == 0 { INK } else { DIM });
+            }
         }
     }
 }

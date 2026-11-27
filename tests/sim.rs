@@ -1185,7 +1185,8 @@ fn loose_stones_are_gathered_once() {
 }
 
 /// Under STONE_KEEP in store, idle hands mine stone before they fell trees
-/// for wood, however short of wood; over it, the trees come first (the
+/// for wood, however short of wood - STONE_HANDS of them, the rest felling
+/// (the owner, 2026-11-27: not everyone); over it, the trees come first (the
 /// owner, 2026-11-26: "always try to keep 20").
 #[test]
 fn twenty_stone_are_kept_before_anything_else() {
@@ -1215,7 +1216,7 @@ fn twenty_stone_are_kept_before_anything_else() {
         (miners, fellers)
     };
     let (miners, fellers) = busy(10);
-    assert!(miners > 0 && fellers == 0, "ten in store: stone first ({miners} mining, {fellers} felling)");
+    assert!(miners > 0 && miners <= STONE_HANDS as usize + 1 && fellers > 0, "ten in store: stone first, for a few ({miners} mining, {fellers} felling)");
     let (miners, fellers) = busy(30);
     assert!(fellers > 0 && miners == 0, "thirty in store: wood first ({miners} mining, {fellers} felling)");
 }
@@ -3703,6 +3704,33 @@ fn militia_are_raised_with_wooden_arms_and_fight() {
     assert!(game.skeletons.is_empty() && game.slain >= 1, "the militia put it down: {} left", game.skeletons.len());
 }
 
+/// What the wave timer's tip tells of the next raid (`Game::raid_mix`)
+/// is what comes (the owner, 2026-11-27: the enemies listed on hover).
+#[test]
+fn the_raid_told_ahead_is_the_raid_that_comes() {
+    use final_defense::sim::dead::{DeadKind, RaidMix};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 3_000);
+    game.raids = true;
+    run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
+    for _ in 0..2 {
+        let (day, _) = game.next_raid().expect("a raid ahead");
+        // (Sent at dawn, a quarter into its day. The clock put on days at
+        // once, the town is let settle first - those who missed their meals
+        // die - for the raid grows with the people, told as it is now.)
+        game.clock.tick = day as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 5;
+        run(&mut game, 3);
+        let told = game.raid_mix(game.raids_sent + 1, day);
+        game.skeletons.clear();
+        run(&mut game, 7);
+        let n = |k: DeadKind| game.skeletons.iter().filter(|s| s.kind == k).count() as u32;
+        let came = RaidMix { skeletons: n(DeadKind::Skeleton), armoured: n(DeadKind::Armoured), giants: n(DeadKind::Giant), hounds: n(DeadKind::Hound), crows: n(DeadKind::Crow), bloated: n(DeadKind::Bloated), necros: n(DeadKind::Necromancer) };
+        assert!(told.total() > 0 && told == came, "told {told:?}, came {came:?}");
+    }
+}
+
 /// The dead are drawn to a garrison before the town hall and the houses
 /// by it (the owner, 2026-11-26: "a magnetic pull"): one coming in from
 /// the north, the hall to the south, a garrison off to the east, goes to
@@ -5770,6 +5798,54 @@ fn the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall() {
     let s = &game.skeletons[0];
     let off = (s.x - at.x).hypot(s.y - at.y);
     assert!(off > 150.0, "walked, not hurried, toward the house: {off:.0} px from it after 300 ticks");
+}
+
+/// A fire pit, a ring of stones, costs 5 stone and no wood (the owner,
+/// 2026-11-27); a site of one is built with the stone brought, and stone
+/// left on it carried back to a store - nothing leaves the count.
+#[test]
+fn a_fire_pit_is_built_of_stone() {
+    assert_eq!((Kind::FirePit.stone_cost(), Kind::FirePit.wood_cost()), (5, 0));
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Stone, 30);
+    // (No road stone: what is left is what the pit took.)
+    game.apply(Command::Roads(0)).unwrap();
+    let pit = game.place(pose(Kind::FirePit, 300.0, 256.0, 0.0, 1.0)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert!(game.buildings[pit as usize].as_ref().is_some_and(|b| b.built), "built with stone and no wood");
+    assert_eq!(game.count(Cargo::Stone), 25, "its five stone used, any brought over carried back");
+}
+
+/// A new town has no stone, and while the stores hold under STONE_KEEP a
+/// stone comes before any other odd job - but for a few at a time, not
+/// everyone (the owner, 2026-11-27: "make sure that not everyone runs for
+/// the stones in the beginning of the game"). Over the first two days on
+/// a generated map: never more than STONE_HANDS out for stones (and
+/// the one the town sends, `cut_stone`), some always, and stone comes in.
+#[test]
+fn not_everyone_runs_for_the_stones_at_the_start() {
+    let mut game = Game::new(2048, 1);
+    game.stand_in = true;
+    game.place(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).expect("the town hall");
+    let (mut most, mut ever, mut idle_most) = (0usize, false, 0usize);
+    for t in 0..2 * DAY_TICKS {
+        game.tick();
+        if t % 10 != 0 {
+            continue;
+        }
+        let out = game.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE).count();
+        most = most.max(out);
+        ever |= out > 0;
+        idle_most = idle_most.max(game.npcs.len());
+    }
+    assert!(ever, "someone went for stones");
+    assert!(most <= STONE_HANDS as usize + 1, "at most {} out for stones at once: {most} of up to {idle_most}", STONE_HANDS + 1);
+    assert!(game.count(Cargo::Stone) > 0, "stone came in: {}", game.count(Cargo::Stone));
 }
 
 /// A raid whose stragglers are stuck - two on an island in a pond, where
