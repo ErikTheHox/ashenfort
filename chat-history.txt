@@ -4675,3 +4675,4 @@ we also dont want any crows until year 3
 2026-11-27 11:52 UTC  PR #600: The training ground - soldiers near it drill by day, 16 days for 50% more damage and defence; every upgrade takes 40 bricks
 2026-11-27 16:43 UTC  PR #601: The next wave's skull only while its spot is in view, not pinned to the screen's edge
 2026-11-27 16:57 UTC  PR #602: Food buildings rebalanced; a food balance harness
+2026-11-27 21:47 UTC  PR #603: First five waves 6 days apart, the rest 4 days later; no crows before Y3
