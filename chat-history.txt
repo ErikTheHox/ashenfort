@@ -3956,6 +3956,12 @@ increase the brick usage of the wepon smith and smelter. change the arrowsmiths 
 
 Answers: history - "Leave history (Recommended)"; bricks - "20 each (Recommended)"; weaponsmith - "Iron arms; woodwright first (Recommended)".
 
+Make it so that coal mine must be placed before the iron mine
+
+and weaver must have a sheep farm before it
+
+make woold every 6 days for sheep farms
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.
@@ -4603,3 +4609,4 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
 2026-11-26 23:43 UTC  PR #583: fewer stutters in a big town: capped nav refresh, farm calendars spread, dead costs parallel
 2026-11-26 23:56 UTC  PR #584: Pathing over mountains, lakes, streams and rivers checked; a company goes round by a far bridge in order, halts on its bank with no way over
 2026-11-27 00:53 UTC  PR #585: The dead over hard ground - a raid split round a lake no longer stands, lake shores are no streams, the stranded dead step back onto their way
+2026-11-27 10:29 UTC  PR #586: A coal mine before the iron mine; a sheep farm before the weaver; wool every 6 days
