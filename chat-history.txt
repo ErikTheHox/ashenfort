@@ -4619,3 +4619,4 @@ Make the areas where mines can be placed litle more unique, not a perfect circle
 2026-11-27 10:29 UTC  PR #586: A coal mine before the iron mine; a sheep farm before the weaver; wool every 6 days
 2026-11-27 10:29 UTC  PR #587: A mine's nodes as patches of rock - green free, amber a site, red worked, an old mine's pace over it
 2026-11-27 10:40 UTC  PR #588: DEFAULTS on the settings page; bridges 6 px onto each bank
+2026-11-27 10:42 UTC  PR #590: Upgrades twice as dear
