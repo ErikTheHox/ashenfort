@@ -124,6 +124,23 @@ pub fn order_goods(kind: Kind) -> &'static [Cargo] {
     }
 }
 
+/// The kinds that wait for a day (`Game::opens`).
+pub const WAVE_LOCKED: [Kind; 3] = [Kind::IronMine, Kind::Weaponsmith, Kind::Ballista];
+
+/// "WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5 DAYS": what the player is
+/// told of something that waits for its day (`Game::opens`), made once for
+/// each count of days and kept.
+pub fn waits(what: &'static str, when: &'static str, days: u32) -> &'static str {
+    static MADE: std::sync::Mutex<Vec<((&'static str, &'static str, u32), &'static str)>> = std::sync::Mutex::new(Vec::new());
+    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (what, when, days)) {
+        return why;
+    }
+    let why: &'static str = Box::leak(format!("{what} {when} - IN {days} DAY{}", if days == 1 { "" } else { "S" }).into_boxed_str());
+    made.push(((what, when, days), why));
+    why
+}
+
 pub enum Command {
     Place(Pose),
     Bulldoze(f32, f32),
@@ -1491,6 +1508,7 @@ impl Game {
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
                     Kind::FireBrigade => BRIGADE_HORSES,
+                    Kind::MassGrave => MINE_CART_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     _ => return None,
                 };
@@ -1726,7 +1744,7 @@ impl Game {
         let after = goods.iter().position(|&c| c == b.making).map_or(0, |k| k + 1);
         (0..goods.len())
             .map(|k| (after + k) % goods.len())
-            .find(|&k| b.orders[k] > 0 && self.stock(goods[k]) < self.capacity(goods[k]) && self.metal_for(b, goods[k]))
+            .find(|&k| b.orders[k] > 0 && self.made_yet(goods[k]) && self.stock(goods[k]) < self.capacity(goods[k]) && self.metal_for(b, goods[k]))
             .map(|k| goods[k])
     }
 
@@ -1885,7 +1903,8 @@ impl Game {
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
                 let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
+                // (No mail before its day: `mail_in`.)
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, if self.made_yet(Cargo::Mail) { front } else { 0 })]
             }
             // The militia's wooden arms, the woodwright's since 2026-11-26:
             // a wooden spear for each place free, and a wooden shield for
@@ -2309,9 +2328,47 @@ impl Game {
         if self.locks_off {
             return None;
         }
+        // (Its day first - `opens` - which nothing built brings nearer.)
+        if let Some((days, when)) = self.opens_in(kind) {
+            return Some(waits(kind.name(), when, days));
+        }
         // (Built, where it must be: `Kind::built_first`.)
         let stands = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k && (b.built || !kind.built_first().contains(k)));
-        kind.requires().iter().position(|any| !any.iter().any(stands)).map(|g| kind.missing(g))
+        let marked = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k);
+        kind.requires().iter().position(|any| !any.iter().any(stands)).map(|g| kind.missing(g, kind.requires()[g].iter().any(marked)))
+    }
+
+    /// The day a kind may first be marked, by the player or the villagers,
+    /// where it waits for one (`WAVE_LOCKED`; `config::IRON_BEFORE_WAVE`:
+    /// iron arms come with the waves) - and the words for when. None while the raids are
+    /// off: there are no waves to wait for.
+    pub fn opens(&self, kind: Kind) -> Option<(u32, &'static str)> {
+        if !self.raids || self.locks_off {
+            return None;
+        }
+        match kind {
+            Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS IN AUTUMN")),
+            Kind::Weaponsmith => Some((self.raid_day(WEAPONSMITH_WAVE - 1), "OPENS WITH THE FIRST WAVE")),
+            Kind::Ballista => Some((self.raid_day(LATE_WAVE - 1), "OPENS WITH THE THIRD WAVE")),
+            _ => None,
+        }
+    }
+
+    /// The days till a kind opens, and when that is, while it still waits.
+    pub fn opens_in(&self, kind: Kind) -> Option<(u32, &'static str)> {
+        let today = self.clock.day();
+        self.opens(kind).filter(|&(day, _)| today < day).map(|(day, when)| (day - today, when))
+    }
+
+    /// The days till mail is made (`config::LATE_WAVE`), while none is yet.
+    pub fn mail_in(&self) -> Option<u32> {
+        let (today, day) = (self.clock.day(), self.raid_day(LATE_WAVE - 1));
+        (self.raids && !self.locks_off && today < day).then(|| day - today)
+    }
+
+    /// Whether a smith makes this good yet: mail only from `mail_in`'s day.
+    pub fn made_yet(&self, c: Cargo) -> bool {
+        c != Cargo::Mail || self.mail_in().is_none()
     }
 
     /// Why this building cannot go here, if it cannot.

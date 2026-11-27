@@ -188,11 +188,16 @@ on the map.
   range stood just under the snow line: 80-90% under snow in winter, now about 30%). Since
   2026-11-27 (the owner: "we don't want the flatness") the rock is not flat: ridges about 1,100 px
   apart, with smaller ones a third of that between them, and the valleys between, all mountain still
-  (never down to where the range would open). They are lit as mountains are, and a mountain's face
-  also takes the light by the lie of its whole side, some 110 px across, not only by its own few
-  pixels - so a range reads as ridges and valleys from far out. In winter the snow lies on the
-  ridges' crests, about 38% of the mountains (14% all year); the `map` scenario prints the shares
-  and shoots a range by the north edge (`map_range_*`).
+  (never down to where the range would open). Since 2026-11-27 (the owner: the vast grey ranges more appealing, by a height map, the area
+  still unusable) a range is **drawn** from a height map of its own, which the game never reads
+  - where a mountain is, and that nobody walks or builds there, is as before: valleys run out to
+  the foot with ridges between them, lit from the north-west; scree and heath low down, bare
+  rock, pale rock on the heights, snow on the highest crests all year (about 5% of a valley's
+  mountains) and lower in winter; ice down the high valleys, a tarn here and there (frozen in
+  winter); ledges in the rock from close by. (A narrow range on open land stays bare rock: it
+  does not rise high enough for summer snow.) The `map` scenario prints
+  how high the mountains stand and shoots a range by the north edge (`map_range_*`); before and
+  after in [mountains/](mountains/README.md).
 
 ### The fjord coast
 
@@ -391,6 +396,27 @@ held to the same: they found none of a locked kind, and found what it needs firs
 one (a hay cutter for a horse farm, a clay pit for a brick kiln or a potter, a tannery for a
 leatherworker). Pulling down the last of what a building needs locks it again.
 
+Where the needed building must be built, not only marked (a horse farm's hay cutter, a smelter's
+iron mine, a smithy's smelter), the player with its site standing is told to finish it ("FINISH
+THE IRON MINE BEFORE A SMELTER", since 2026-11-27).
+
+**Iron arms come with the waves** (since 2026-11-27, the owner's: the weaponsmith "roughly same
+time or a few days after the first wave", so the first wave is met by the militia and the bowmen,
+and no end tech "before first day of the next year"). While the raids are on, three buildings and
+one good wait for a day, for the player and the villagers alike; the button is dimmed as any
+locked one and says when and in how many days ("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5
+DAYS"). The day comes before whatever else the building needs.
+
+| What | Opens | Day of a game begun in spring |
+|---|---|---|
+| Iron mine | The first day of the autumn the first wave comes in, 4 days before it (`IRON_BEFORE_WAVE`) | 16 |
+| Weaponsmith | The day the first wave comes (`WEAPONSMITH_WAVE`) | 20 |
+| Ballista | The day the third wave comes (`LATE_WAVE`) | 32, the first day of the second year |
+| Mail | The same day: none is wanted, and none made to order, before it; the weaponsmith's card says "MAIL IS MADE FROM THE THIRD WAVE - IN 12 DAYS" | 32 |
+
+The fletcher, the woodwright, the militia hall and the garrison are open from the start. With
+the raids off (the headless scenes, most tests) nothing waits.
+
 | Building | Needs one of |
 |---|---|
 | Stone, coal and iron mines, charcoal burner, clay pit | forester (the industry starts with one, 2026-11-21); coal and iron mines a stone mine too (2026-11-26) |
@@ -401,9 +427,9 @@ leatherworker). Pulling down the last of what a building needs locks it again.
 | Brewery | farm |
 | Tavern, alehouse | brewery |
 | Pig farm | farm |
-| Smelter | forester, iron mine, a coal mine or charcoal burner, and a brick kiln (since 2026-11-25); 26 bricks (20 before the 30% rise, since 2026-11-26; 10 till then) |
-| Smithy | forester, a smelter, and a brick kiln (since 2026-11-25) |
-| Weaponsmith | forester, woodwright and brick kiln (since 2026-11-26, the owner's: the woodwright makes the militia's wooden arms; a forester alone earlier that day, a smelter and a brick kiln 2026-11-25 to 26) |
+| Smelter | forester, an iron mine built (since 2026-11-27; its site was enough before), a coal mine or charcoal burner, and a brick kiln (since 2026-11-25); 26 bricks (20 before the 30% rise, since 2026-11-26; 10 till then) |
+| Smithy | forester, a smelter built (since 2026-11-27; its site was enough before), and a brick kiln (since 2026-11-25) |
+| Weaponsmith | from the first wave's day (since 2026-11-27, above), forester, woodwright and brick kiln (since 2026-11-26, the owner's: the woodwright makes the militia's wooden arms; a forester alone earlier that day, a smelter and a brick kiln 2026-11-25 to 26) |
 | Woodwright, fletcher (the arrowsmith), carpenter | forester |
 | Armory | weaponsmith |
 | Arrow supply | arrowsmith |
@@ -492,7 +518,7 @@ what it takes while anything is still missing. Done, it is upgraded as before. E
 least 40 bricks (`UPGRADE_BRICKS`; the owner, 2026-11-27: "all upgrades require at least 40 bricks"), so
 none comes before a brick kiln.
 | Graveyard | - | A standing stone beside a gate, and behind it a square fenced ground (40 px across, a post at each corner; round until 2026-11-22) where the graves lie in straight rows | 1 | 8 | Its gravedigger first clears the trees from the fenced ground, then fetches the dead from where they lie and buries them, the far rows first. 21 graves, three rows of seven; then another graveyard is wanted. On the build menu under *Town*, with no key |
-| Mass grave | - | A barn-sized pit (16 x 22 px) in a rim of thrown-up earth | 2 | 8 | The fallen dead (the enemy) lie where they were cut down, as bones, until buried here; while they lie out a necromancer can raise them. Its two gravediggers dig the pit out (half a day of digging between them, the far end opening first), fetch the fallen in reach one at a time and throw them in; at 20 the pit is covered with earth, and dug out again in the same place for the next 20. None thrown in rises again. The villagers found one, well out of the town like a graveyard, when 5 of the fallen lie out and there is none, another for every 60 more. On the build menu under *Town*, after the graveyard (owner, 2026-11-22) |
+| Mass grave | - | A barn-sized pit (16 x 22 px) in a rim of thrown-up earth | 2 | 8 | The fallen dead (the enemy) lie where they were cut down, as bones, until buried here; while they lie out a necromancer can raise them. Its two gravediggers dig the pit out (half a day of digging between them, the far end opening first), fetch the fallen in reach one at a time and throw them in - or, since 2026-11-27 (the owner: "so it can be done even faster"), by its own horse cart: a horse farm sends it a horse (fed on hay brought to it), and a digger setting out from the pit hitches the cart, loads the fallen lying close together (up to 6, each within 60 px of the last) and throws them all in at the pit, what the pit has no room for laid beside it for the next; the horse is unhitched at the pit after each load (about six times as fast as on foot, 150 px out); at 20 the pit is covered with earth, and dug out again in the same place for the next 20. None thrown in rises again. The villagers found one, well out of the town like a graveyard, when 5 of the fallen lie out and there is none, another for every 60 more. On the build menu under *Town*, after the graveyard (owner, 2026-11-22) |
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one
@@ -584,7 +610,8 @@ faster houses). In order of urgency:
 | 6 houses or more within 200 px of one another with no market within 250 px (since 2026-11-26, the owner's: "an autobuild if market is not covering a house area"; one for every 40 people before, which left houses without) | A market stall, 16-40 px from the house with the most of them about it (one stall since 2026-11-25; a pair side by side before) |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
 | Summer's 4th day, no arrowsmith yet (since 2026-11-26, the owner's) | The first arrowsmith, ahead of the other sites - by a garrison or tower it would serve, else with the industry - so it stands marked out before summer's 5th |
-| From the first day of summer, no weaponsmith yet (since 2026-11-26) | What the first weaponsmith needs, ahead of the other sites: a stone mine (the coal and iron mines' lock), a coal mine (or from summer's 3rd a charcoal burner, if none could be marked), an iron mine, a smelter once that stands (the brick kilns come then too); and on summer's 6th the weaponsmith itself, so it stands marked out by the 7th. The player's own counted; stone waited for on site |
+| Summer's 6th day, no woodwright yet (since 2026-11-26) | The first woodwright, ahead of the other sites, so it stands marked out by the 7th: the militia's wooden arms for the first wave |
+| From the first day of summer, no weaponsmith yet (since 2026-11-26) | What the first weaponsmith needs, ahead of the other sites, each as it opens: a stone mine (the coal and iron mines' lock), a coal mine (or from summer's 3rd a charcoal burner, if none could be marked); with the raids on, the iron mine from the first day of autumn, a smelter once that stands (the brick kilns come then too), and the weaponsmith from the day the first wave comes (since 2026-11-27, *Iron arms come with the waves*; with the raids off, as till then, all of it in summer). The player's own counted; stone waited for on site |
 | 40 people | A stone mine on a stone node first (60 people until 2026-11-26, 80 until 2026-11-24), then a coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No coal or iron mine until a stone mine is marked, for the villagers or the player (since 2026-11-26, the owner's), and no iron mine until a coal mine is marked (since 2026-11-20) - for the plan's iron too |
 | Iron ore in store and an iron mine | A smelter by the iron mine, and a storage yard beside it at the same time. With a coal mine on the same bank within 300 px of the iron mine, midway between the two; else 40-100 px from the iron mine, as near it as there is room (since 2026-11-22, the owner's; before, anywhere 40-100 px from it) |
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |
@@ -715,6 +742,16 @@ A tree on a site is felled as a forester fells one (since 2026-11-26, the owner:
 working on a site will fell the tree the same way as a forester, and then chop up the wood"):
 it comes down and lies where it fell, and is cut up there before its wood is the site's. (Till
 then it went at a stroke.)
+
+Whoever holds the axe works at the forester's pace (since 2026-11-27, the owner's: "make it the
+same slow process as the forester"): the builders clearing a site, a charcoal burner felling
+for the kiln and the free hands all take a forester's time to fell a tree and to cut it up (375
+ticks at `FORESTER_PACE` 0.7, about 536; they worked at the full pace till then). A farmer
+clearing the farm's own land keeps the farm's pace: a farm in the forest is to sow its first
+spring, and the farms gave little of the wood. Measured before the change on the full-size map, seeds 1-3, the villagers
+building, days 1-24: the sites gave 60-81% of all the wood made, the foresters 14-35%, each site
+clearer 22-25 wood a day at the axe against a forester's 14-16. The settlers' camps on the road
+and the tent cities' clearing are as they were (their wood is not the town's).
 
 A new village does not all crowd round the hall. Once the settlers know the lie of the land
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a

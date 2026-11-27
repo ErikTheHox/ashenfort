@@ -147,7 +147,8 @@ enum Page {
 /// is made or a save loaded, or the game.
 enum Screen {
     /// The saves there are, a line under the title (why a load failed), and the page open.
-    Title { saves: [Option<Header>; 2], note: String, page: Page },
+    /// (`best`: the longest a town has held on this machine, for the title menu.)
+    Title { saves: [Option<Header>; 2], note: String, page: Page, best: Option<String> },
     Loading(std::sync::mpsc::Receiver<Result<Session, String>>),
     /// The game; the day it was last autosaved on; the game menu's page and
     /// its note, if it is open; and whether the game was paused before.
@@ -158,8 +159,13 @@ fn saves() -> [Option<Header>; 2] {
     [save::peek(Slot::Save), save::peek(Slot::Autosave)]
 }
 
+/// How long the longest-held town on this machine held, in words.
+fn best() -> Option<String> {
+    save::scores().into_iter().max_by_key(|s| s.days).map(|s| s.held())
+}
+
 fn title(note: &str) -> Screen {
-    Screen::Title { saves: saves(), note: note.to_string(), page: Page::Main }
+    Screen::Title { saves: saves(), note: note.to_string(), page: Page::Main, best: best() }
 }
 
 /// A session made on a thread of its own (a new world, or a save loaded)
@@ -392,6 +398,11 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                 session.set_view(PIXEL_SCALES[settings.pixel], finest);
                 session.scale
             }
+            // (The title no finer than shows more than its town: TITLE_FRAME.)
+            Screen::Title { .. } => {
+                let (w, h) = (screen_width() * dpi / TITLE_FRAME.0, screen_height() * dpi / TITLE_FRAME.1);
+                PIXEL_SCALES[settings.pixel].max(w.max(h).ceil() as u32)
+            }
             _ => PIXEL_SCALES[settings.pixel],
         } as f32;
         let fw = ((screen_width() * dpi / scale).ceil() as usize).clamp(160, 2048);
@@ -422,7 +433,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
             }
         }
         match &mut screen {
-            Screen::Title { saves, note, page } => {
+            Screen::Title { saves, note, page, best } => {
                 // The scene behind the menu (the owner, 2026-11-24): a little
                 // town at dusk, rain and thunder half the time; heard as a
                 // town is, with the tavern's tunes.
@@ -435,7 +446,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                 ui.clear();
                 let load = |slot: Slot| loading(move || save::read(slot));
                 if let Page::Main = page {
-                    let menu = title_menu(saves, note);
+                    let menu = title_menu(saves, note, best.as_deref());
                     let over = menu.hit(&ui, input.mx, input.my);
                     menu.draw(&mut ui, over);
                     match input.left_pressed.then_some(over).flatten() {
@@ -573,7 +584,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                         next = Some(None);
                     }
                     match pressed {
-                        Some(OVER_NEW) => next = Some(Some(Screen::Title { saves: saves(), note: String::new(), page: Page::NewGame })),
+                        Some(OVER_NEW) => next = Some(Some(Screen::Title { saves: saves(), note: String::new(), page: Page::NewGame, best: best() })),
                         Some(OVER_TITLE) => next = Some(Some(title(""))),
                         _ => {}
                     }

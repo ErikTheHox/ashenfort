@@ -142,7 +142,9 @@ impl Game {
         let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { house_sites } else { 1 };
         // (Nor one still locked, `Game::locked`: what it needs stands nowhere.)
         let locks_off = self.locks_off;
-        let unlocked = |kind: Kind| locks_off || kind.requires().iter().all(|any| any.iter().any(|k| count[*k as usize] > if kind.built_first().contains(k) { pending[*k as usize] } else { 0 }));
+        // (Nor one whose day has not come, `Game::opens`.)
+        let closed: Vec<Kind> = super::WAVE_LOCKED.into_iter().filter(|&k| self.opens_in(k).is_some()).collect();
+        let unlocked = |kind: Kind| locks_off || (!closed.contains(&kind) && kind.requires().iter().all(|any| any.iter().any(|k| count[*k as usize] > if kind.built_first().contains(k) { pending[*k as usize] } else { 0 })));
         let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind) && unlocked(kind);
 
         // Burnt down: marked out again as it stood, first of all, once the
@@ -185,8 +187,10 @@ impl Game {
         }
         // Arms by summer, ahead of the other sites too (the owner,
         // 2026-11-26): the first arrowsmith from ARROWSMITH_DAY, the first
-        // weaponsmith from WEAPONSMITH_DAY - and from the first day of summer
-        // what that one needs to be unlocked by then: a stone mine (the coal
+        // woodwright from WOODWRIGHT_DAY - and from the first day of summer
+        // what the weaponsmith needs, each as it opens (`Game::opens`: the
+        // iron mine in autumn, the weaponsmith with the first wave, since
+        // 2026-11-27): a stone mine (the coal
         // and iron mines' lock), coal (a coal mine, or from CHARCOAL_DAY a
         // charcoal burner where none could be marked), an iron mine, and a
         // smelter by it once it stands (the brick kilns: above). The
@@ -196,7 +200,7 @@ impl Game {
         }
         // The woodwright first (the owner, 2026-11-26): the wooden arms by
         // midsummer, wanting no iron; the weaponsmith waits for it.
-        if day >= WEAPONSMITH_DAY && of(Kind::Woodwright) == 0 && afford(Kind::Woodwright) && self.seek(Kind::Woodwright, |g| g.found_smith(Kind::Woodwright, centre)) {
+        if day >= WOODWRIGHT_DAY && of(Kind::Woodwright) == 0 && afford(Kind::Woodwright) && self.seek(Kind::Woodwright, |g| g.found_smith(Kind::Woodwright, centre)) {
             return;
         }
         if summer && of(Kind::Weaponsmith) == 0 {
@@ -215,7 +219,7 @@ impl Game {
             } else if of(Kind::Smelter) == 0 {
                 iron_built && afford(Kind::Smelter) && self.seek(Kind::Smelter, |g| g.found_smelter())
             } else {
-                day >= WEAPONSMITH_DAY && afford(Kind::Weaponsmith) && self.seek(Kind::Weaponsmith, |g| g.found_smith(Kind::Weaponsmith, centre))
+                afford(Kind::Weaponsmith) && self.seek(Kind::Weaponsmith, |g| g.found_smith(Kind::Weaponsmith, centre))
             };
             if founded {
                 return;

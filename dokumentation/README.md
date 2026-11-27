@@ -25,6 +25,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
+| [mountains/](mountains/README.md) | The mountains' own height map, for drawing only (2026-11-27): why the ranges looked bad, how they are made now, before and after; the lowland's light turned to the north-west |
 | [world-types/](world-types/README.md) | Screenshots of the generated maps: the four kinds of map, fjords, peaks, trickles and fords |
 | [roads/](roads/README.md) | Stone roads: the cobbles, by day and under snow, and the rows they were before |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
@@ -56,6 +57,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [save-load-plan.md](save-load-plan.md) | Plan (2026-11-18): save and load (one save, one autosave), the Esc menu with settings and key bindings, the title menu and the loading screen |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |
 | [buildings-life-plan.md](buildings-life-plan.md) | Research and plan (2026-11-17): workshops in several parts, outdoor work spots their people walk between, stock that shows |
+| [early-pace-plan.md](early-pace-plan.md) | Measurements and plan (2026-11-27): a slower first year - felling at the forester's pace everywhere, iron arms opening with the waves, iron step by step; the levers not built |
 
 ## Source layout
 
