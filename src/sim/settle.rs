@@ -1002,7 +1002,7 @@ impl Game {
 
     /// A fishing dock on the nearest bank that can be found: the hut on dry
     /// land, the pier out over the water.
-    fn found_dock(&mut self, centre: (f32, f32)) -> bool {
+    pub fn found_dock(&mut self, centre: (f32, f32)) -> bool {
         let docks: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Dock).map(|b| (b.pose.x, b.pose.y)).collect();
         for _ in 0..60 {
             let (ux, uy) = self.unit();
@@ -1295,7 +1295,7 @@ impl Game {
     /// A farm where the land promises the most: outside the town (`town` is
     /// how far its houses reach), but not too far out. Open ground is
     /// preferred to forest, which must be cleared before it can be sown.
-    fn found_farm(&mut self, centre: (f32, f32), town: f32, at_least: f32) -> bool {
+    pub fn found_farm(&mut self, centre: (f32, f32), town: f32, at_least: f32) -> bool {
         let (centre, town) = self.plan_centre(Kind::Farm, centre, town);
         let farms = self.other_farms(None);
         let reach = (130.0 + 14.0 * farms.len() as f32).min(500.0);
@@ -1408,7 +1408,7 @@ impl Game {
     /// and as near it as there are trees around. Its people will walk as far
     /// as they must, but every step out is time not spent working. A sheep
     /// farm the same, but on open ground: the fewer trees round it the better.
-    fn found_lodge(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
+    pub fn found_lodge(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
         let (centre, town) = self.plan_centre(kind, centre, town);
         let mut fallback: Option<Pose> = None;
         // (Never nearer than the first ring: about a town planner, `town` is

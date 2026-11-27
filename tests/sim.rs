@@ -381,7 +381,9 @@ fn hunters_and_foragers_share_their_woods() {
         let three = made(kind, 3, 160);
         let open = made(kind, 1, 400);
         println!("{kind:?}: one {one}, three side by side {three}, one in the open {open}");
-        assert!(one >= 100, "{kind:?}: one hut by the woods should bring in plenty ({one})");
+        // (A hunter's half since 2026-11-27, the owner: half the meat a kill.)
+        let plenty = if kind == Kind::Hunter { 50 } else { 100 };
+        assert!(one >= plenty, "{kind:?}: one hut by the woods should bring in plenty ({one})");
         // (2.5 times since 2026-11-21: doubled yards shifted foraging, three
         // huts then 2.25 times one; they still share.)
         assert!(three * 10 <= one * 25, "{kind:?}: three side by side should share the woods ({three} against {one})");

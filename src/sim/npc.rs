@@ -4898,7 +4898,8 @@ impl Game {
         let found = if hunting {
             if self.take_game(n.x, n.y) {
                 n.reaped += hash2(n.id, self.clock.tick as u32, 31).is_multiple_of(HIDE_ODDS) as u32;
-                GAME_MEAT
+                // (1 or 2 by turns, 1.5 a kill: half the 3 of before 2026-11-27.)
+                GAME_MEAT - hash2(n.id, self.clock.tick as u32, 33) as u8 % 2
             } else {
                 0
             }

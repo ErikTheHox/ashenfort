@@ -3982,6 +3982,12 @@ Make upgrades 2x expensive, that will promote new buildings instead of just upgr
 
 Carpetener will also always the the first cart he procudes
 
+Run balancing tests, compare hunter vs full pigg farm. and test other food producers and see if some building is weaker than another, farm can be stronger, because of its seasons
+
+half the production of the hunters logdge, 5x the pig farms,2x the sheep farm. increase farm size of farm land with 20%
+
+then try again, even simulating test to get it running, like the fihery is relay denepden on disatance to ists house wher ethe worker live, same for farmer
+
 == Session f561b452 (2026-11-24) ==
 2026-11-24 06:40 UTC
 In findal defense make the Auto planner only 1000px in size instead of the current 1600. when TownHall is marked, then we also want to see the circle for its "Auto planing" area.

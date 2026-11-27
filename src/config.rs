@@ -741,11 +741,12 @@ pub const COAT_WARMTH: u8 = 1;
 /// and a hide.
 pub const FLOCK_START: u8 = 4;
 pub const FLOCK_SIZE: u8 = 16;
-pub const WOOL_PER_HEAD: u8 = 1;
+/// (Wool and meat twice since 2026-11-27, the owner: "2x the sheep farm".)
+pub const WOOL_PER_HEAD: u8 = 2;
 /// (6 since 2026-11-27, the owner: "wool every 6 days for sheep farms"; 7 before.)
 pub const WOOL_DAYS: u32 = 6;
 pub const FLOCK_KEEP: u8 = 12;
-pub const MEAT_PER_SHEEP: u8 = 3;
+pub const MEAT_PER_SHEEP: u8 = 6;
 /// A shepherd's round of the pen takes SHEEP_ROUND ticks.
 pub const SHEEP_ROUND: u32 = 600;
 /// Villagers found a sheep farm from SHEEP_PEOPLE people, one more for every
@@ -760,7 +761,11 @@ pub const WOOL_WANTED: u32 = 30;
 pub const PIGS_START: u8 = 2;
 pub const PIG_HERD: u8 = 12;
 pub const PIGS_CULLED: u8 = 2;
-pub const MEAT_PER_PIG: u8 = 4;
+/// (Five times since 2026-11-27, the owner: "5x the pig farm" - a full pen
+/// ate more than it gave, 4 a pig.) A pig or sheep farm's yard holds
+/// HERD_YARD meat (the mines' 15 before: a cull's meat would not fit).
+pub const MEAT_PER_PIG: u8 = 20;
+pub const HERD_YARD: u8 = 60;
 pub const PIG_PEOPLE: usize = 80;
 /// In winter the farmers spin wool when there is no hemp, leaving WOOL_KEEP
 /// in store for the leatherworker's coats.
@@ -1971,9 +1976,12 @@ pub const FIELD_CLEAR_NEAR: f32 = 24.0;
 /// A farm's land is what lies nearer its barn than any other; with
 /// neighbours within FIELD_RADIUS it reaches further, up to FIELD_RADIUS_MAX,
 /// so that farms side by side each still sow a full field.
-pub const FIELD_CAP: u32 = 6000;
-pub const FIELD_RADIUS: i32 = 72;
-pub const FIELD_RADIUS_MAX: i32 = 144;
+/// (A fifth more land since 2026-11-27, the owner: "increase farm size of
+/// farm land with 20%" - 6000, 72 and 144 before; the reach a tenth more,
+/// a fifth more ground.)
+pub const FIELD_CAP: u32 = 7200;
+pub const FIELD_RADIUS: i32 = 79;
+pub const FIELD_RADIUS_MAX: i32 = 158;
 /// Hay for the horses: a farm mows the grass on its land in summer while the
 /// stores hold less than HAY_DAYS of it per horse, at most MOW_DAY_PX pixels
 /// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
@@ -2064,9 +2072,11 @@ pub const GAME_REGROWTH: f32 = 1.0;
 /// Villagers found one no nearer another of its kind than WOODS_APART.
 pub const WOODS_REACH: f32 = 250.0;
 pub const WOODS_APART: f32 = 375.0;
-/// A hunter's kill is small game - hares, birds, foxes: GAME_MEAT meat each,
-/// and one kill in HIDE_ODDS gives a hide worth keeping.
-pub const GAME_MEAT: u8 = 3;
+/// A hunter's kill is small game - hares, birds, foxes: GAME_MEAT meat each
+/// (1 and 2 by turns since 2026-11-27, the owner: "half the production of
+/// the hunter's lodge" - 3 before; `npc::forage`), and one kill in HIDE_ODDS
+/// gives a hide worth keeping.
+pub const GAME_MEAT: u8 = 2;
 pub const HIDE_ODDS: u32 = 2;
 /// A lodge's hunters stop while this much meat waits there to be fetched.
 pub const LODGE_YARD: u8 = 36;
