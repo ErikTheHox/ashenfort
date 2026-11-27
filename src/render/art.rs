@@ -561,6 +561,7 @@ building_pictures!(
     "gatehouse",
     "tower",
     "ballista",
+    "training_ground",
     "town_hall",
 );
 pub const BUILDING_ICON: i32 = 14;

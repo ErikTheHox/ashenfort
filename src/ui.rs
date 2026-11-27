@@ -310,6 +310,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Gate),
             Tool::Build(Kind::Tower),
             Tool::Build(Kind::Ballista),
+            // (Last, the keys before it as they were: 2026-11-27.)
+            Tool::Build(Kind::TrainingGround),
         ],
     ),
 ];
@@ -669,6 +671,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN AND OF BOWMEN, HOUSES UP TO 60 - CLICK IT TO HIRE", "A SWORDSMAN NEEDS A SWORD AND A SHIELD, A BOWMAN A BOW AND ARROWS, FROM THE STORES"],
         Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A WOODEN SPEAR - A WOODEN SHIELD AND LEATHER ARMOUR IF THERE ARE ANY"],
+        Kind::TrainingGround => &["BY DAY THE SOLDIERS OF GARRISONS WITHIN A 20 SECOND WALK DRILL HERE, 64 AT ONCE", "16 DAYS OF DRILL: UP TO 50% MORE DAMAGE AND DEFENCE - 5% MORE FOR EACH TENTH OF IT"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
@@ -789,6 +792,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Leatherworker => "leatherworker",
         Kind::Garrison => "garrison",
         Kind::MilitiaHall => "militia_hall",
+        Kind::TrainingGround => "training_ground",
         Kind::StoneWall => "stone_wall",
         Kind::Moat => "moat",
         Kind::Gate => "gatehouse",
@@ -3353,6 +3357,15 @@ impl Session {
             Kind::Garrison | Kind::MilitiaHall => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
+            // Those drilling there, and the garrisons that send them.
+            Kind::TrainingGround => {
+                let here = |i: u16| g.soldiers.iter().filter(|s| s.duty == crate::sim::war::Duty::Train && s.store == i).count();
+                let sends = |i: u16| g.ground_of.iter().filter(|&&t| t == i).count();
+                match index {
+                    Some(i) if sends(i) > 0 => format!("TRAINING GROUND - {} OF {TRAIN_PLACES} DRILLING - FOR {} GARRISON{}", here(i), sends(i), if sends(i) == 1 { "" } else { "S" }),
+                    _ => format!("TRAINING GROUND - NO GARRISON WITHIN A {TRAIN_WALK_SECS:.0} SECOND WALK"),
+                }
+            }
         }
     }
 

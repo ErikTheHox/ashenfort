@@ -2961,7 +2961,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, rallied: false });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0 });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -2988,7 +2988,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, rallied: false });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0 });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -12373,6 +12373,62 @@ fn a_tavern_keeps_its_ground() {
     game.place_built(tavern).unwrap();
     let yard = tavern.world(10.0, tavern.front() + 8.0);
     assert!(game.check_place(&pose(Kind::House, yard.0, yard.1, 0.0, 1.0)).is_err(), "not on the tavern's tables");
+}
+
+/// The training ground (the owner, 2026-11-27): by day the soldiers of a
+/// garrison within a walk of one go out to it and drill there, a day's
+/// drill a day of training, and come home at evening - nobody left on it
+/// at night. What it is worth goes in step: a tenth of TRAIN_DAYS a
+/// twentieth more damage and defence, all of it TRAIN_MOST, and no more.
+#[test]
+fn soldiers_drill_at_a_training_ground_by_day() {
+    use final_defense::sim::war::Duty;
+    let mut game = bare_game(33);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let ground = game.place_built(pose(Kind::TrainingGround, 400.0, 320.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    for c in [Cargo::Swords, Cargo::Shields, Cargo::Mail] {
+        game.put(g, c, 20);
+    }
+    game.apply(Command::Hire(g, 10, Arm::Sword)).unwrap();
+    // A day for the company to fill, sent home (only those at home drill);
+    // then to the next dawn.
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.soldiers.len(), 10, "the company raised");
+    game.apply(Command::Home(game.companies[0].id)).unwrap();
+    let day = game.clock.day();
+    while game.clock.day() == day {
+        game.tick();
+    }
+    let before: f32 = game.soldiers.iter().map(|s| s.trained).sum();
+    let (mut most, mut left_out) = (0, 0);
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        let on = game.soldiers.iter().filter(|s| s.duty == Duty::Train && s.store == ground).count();
+        most = most.max(on);
+        let (wake, evening, _) = game.clock.schedule();
+        let t = game.clock.day_frac();
+        // (Past the evening by an hour's walk home, or before waking.)
+        if t > evening + 1.0 / 24.0 || t < wake {
+            left_out = left_out.max(on);
+        }
+    }
+    let days = (game.soldiers.iter().map(|s| s.trained).sum::<f32>() - before) / game.soldiers.len() as f32;
+    assert_eq!(most, 10, "all ten out drilling on the ground by day");
+    assert_eq!(left_out, 0, "none of them left on it at night");
+    assert!((1.5..=2.0).contains(&days), "two days' drill, less the walks there and back: {days:.2} days of training each");
+    // What it is worth: in step, up to TRAIN_MOST.
+    let s = &mut game.soldiers[0];
+    for (trained, more) in [(0.0, 0.0), (TRAIN_DAYS / 10.0, 0.05), (TRAIN_DAYS / 2.0, 0.25), (TRAIN_DAYS, TRAIN_MOST), (2.0 * TRAIN_DAYS, TRAIN_MOST)] {
+        s.trained = trained;
+        assert!((s.drill() - more).abs() < 1e-4, "{trained} days trained: {more} more, not {}", s.drill());
+    }
 }
 
 /// A tavern or alehouse within TAVERN_WALK_SECS of a garrison's door marks

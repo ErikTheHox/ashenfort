@@ -123,6 +123,11 @@ pub enum Kind {
     /// making the militia's wooden spears and shields from wood, open with
     /// a forester; the weaponsmith, the iron arms only since, waits for one.
     Woodwright,
+    /// The training ground (the owner, 2026-11-27): fenced, trodden earth
+    /// with a row of pells, where by day the soldiers of the garrisons
+    /// within a walk drill (`Game::train`) - up to TRAIN_DAYS of it, for
+    /// up to TRAIN_MOST more damage and defence. Only the player builds one.
+    TrainingGround,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -152,7 +157,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 59;
+pub const KINDS: usize = 60;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -798,6 +803,18 @@ const TOWER: [Part; 8] = [
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
 // A smaller hall of logs, and a yard behind with a rack of spears.
 const MILITIA_HALL: [Part; 2] = [rect(0.0, 0.0, 14.5, 8.5), rect(0.0, -17.0, 12.5, 8.0)];
+// The training ground: one fenced square of trodden earth (`TRAIN_SLOTS`).
+const TRAINING_GROUND: [Part; 1] = [rect(0.0, 0.0, 22.5, 22.5)];
+/// Where the `k`th soldier on a training ground drills, in its local
+/// coordinates: in rows of eight, 5 px apart across and 4 deep, the first
+/// row nearest the pells at its back, the last by the gate - TRAIN_PLACES
+/// of them.
+pub fn train_slot(k: usize) -> (f32, f32) {
+    (-17.5 + (k % 8) as f32 * 5.0, -10.0 + (k / 8) as f32 * 4.0)
+}
+/// The row of pells - straw-bound posts to cut at - across its back, one
+/// before each file, faced from the rows.
+pub const PELLS_V: f32 = -15.0;
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -19.0);
 
@@ -842,6 +859,7 @@ impl Kind {
             Kind::Weaponsmith => "WEAPONSMITH",
             Kind::Arrowsmith => "FLETCHER",
             Kind::Woodwright => "WOODWRIGHT",
+            Kind::TrainingGround => "TRAINING GROUND",
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Leatherworker => "LEATHERWORKER",
@@ -926,6 +944,7 @@ impl Kind {
             Kind::Moat => &MOAT,
             Kind::Graveyard => &GRAVEYARD,
             Kind::MassGrave => &MASS_GRAVE,
+            Kind::TrainingGround => &TRAINING_GROUND,
         }
     }
 
@@ -1021,7 +1040,7 @@ impl Kind {
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
-            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall => 6400,
+            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
@@ -1043,7 +1062,8 @@ impl Kind {
     /// section's as they were (the owner, 2026-11-26: "increase the
     /// material cost of buildings by 20-40%, houses should be 0% change").
     fn raised(self, cost: u32) -> u32 {
-        if self.is_home() || self == Kind::StoneWall { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
+        // (Nor the training ground's: the owner's own figures, 2026-11-27.)
+        if self.is_home() || matches!(self, Kind::StoneWall | Kind::TrainingGround) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
     }
 
     fn base_wood(self) -> u32 {
@@ -1063,6 +1083,7 @@ impl Kind {
             Kind::Bridge | Kind::Logistics => 50,
             Kind::Tower => 60,
             Kind::Ballista => 30,
+            Kind::TrainingGround => TRAIN_WOOD,
         }
     }
 
@@ -1070,6 +1091,7 @@ impl Kind {
     pub fn stone_cost(self) -> u32 {
         self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
+            Kind::TrainingGround => TRAIN_STONE,
             Kind::Smelter | Kind::TileKiln => 15,
             _ => 0,
         })
@@ -1802,6 +1824,15 @@ impl Pose {
             } else if self.kind.is_yard() {
                 // A low rail all round, open at the gate in front.
                 if v > 0.0 && u.abs() < 3.0 { M_YARD } else { M_RAIL }
+            } else if self.kind == Kind::TrainingGround {
+                // A low rail on posts all round, open at the gate in front.
+                if v > 0.0 && u.abs() < 3.0 {
+                    M_YARD
+                } else if (u.round() as i32).rem_euclid(6) == 0 || (v.round() as i32).rem_euclid(6) == 0 {
+                    M_FRAME
+                } else {
+                    M_RAIL
+                }
             } else if let Some(f) = (0..parts.len()).find(|&k| self.walked_part(k) && parts[k].holds(u, v, 0.0) && !parts.iter().enumerate().any(|(j, p)| j != k && !self.walked_part(j) && p.holds(u, v, 0.0))) {
                 // The work yard: a low rail on its outer sides, open toward
                 // the door and toward the part it is before; a post at each
@@ -2290,6 +2321,23 @@ impl Pose {
             }
             // Trodden earth; what is stored there is drawn over it.
             (Kind::StorageYard, _) => M_YARD,
+            // The training ground: trodden earth; a row of pells across its
+            // back, bound in straw, a rack of spears behind them and a butt
+            // of straw in each back corner; a banner by the gate.
+            (Kind::TrainingGround, _) => {
+                let file = ((pu + 17.5) / 5.0).round() * 5.0 - 17.5;
+                if (pv - PELLS_V).abs() < 1.0 && (pu - file).abs() < 1.0 && pu.abs() < 19.0 {
+                    if (pu - file).abs() < 0.5 && pv < PELLS_V { M_FRAME } else { M_HAY }
+                } else if pv < -19.0 && pu.abs() < 15.0 && (pu.round() as i32).rem_euclid(2) == 0 {
+                    M_FRAME
+                } else if (pu.abs() - 18.5).powi(2) + (pv + 19.0).powi(2) < 3.0 {
+                    M_HAY
+                } else if (pu + 19.5).abs() < 1.0 && (pv - 19.0).abs() < 1.5 {
+                    M_BANNER
+                } else {
+                    M_YARD
+                }
+            }
             // (Drawn above, before the outline.)
             (Kind::StoneWall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,

@@ -971,6 +971,52 @@ pub fn run(args: &Args) {
             renderer.war_map = false;
             println!("{} soldiers, {} companies, camp: {}", game.soldiers.len(), game.companies.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
         }
+        "training" => {
+            // The training ground (2026-11-27): built and empty, then by day
+            // the swordsmen and bowmen of the garrison by it drilling there
+            // in rows before its pells.
+            let mut game = Game::with_world(World::blank(1024), args.seed);
+            game.autonomy = false;
+            game.camping = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 400.5, y: 512.5, dx: 0.0, dy: 1.0 });
+            for y in [450.5, 480.5, 550.5, 580.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 340.5, y, dx: 1.0, dy: 0.0 });
+            }
+            let garrison = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 480.5, y: 512.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TrainingGround, x: 560.5, y: 512.5, dx: -1.0, dy: 0.0 }) {
+                println!("  could not place the training ground: {e}");
+            }
+            game.add_settlers(40);
+            game.set_stock(Cargo::Food, 3000);
+            for c in [Cargo::Swords, Cargo::Shields, Cargo::Mail, Cargo::Bows, Cargo::Arrows] {
+                game.put(garrison, c, 30);
+            }
+            let mut frame = Frame::new(240, 135);
+            let cam = Camera { x: 540.0, y: 512.0, zoom: 1 };
+            renderer.render(&game, &cam, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("training_empty.png"), 6);
+            for arm in [crate::sim::war::Arm::Sword, crate::sim::war::Arm::Bow] {
+                let _ = game.apply(crate::sim::Command::Hire(garrison, 12, arm));
+            }
+            for _ in 0..DAY_TICKS / 2 {
+                game.tick();
+            }
+            let ids: Vec<u32> = game.companies.iter().map(|c| c.id).collect();
+            for id in ids {
+                let _ = game.apply(crate::sim::Command::Home(id));
+            }
+            let day = game.clock.day() + 1;
+            while game.clock.day() < day || game.clock.day_frac() < 0.45 {
+                game.tick();
+            }
+            for _ in 0..20 {
+                renderer.render(&game, &cam, &mut frame, 0.1);
+            }
+            save_png(&frame, &Path::new(&args.out).join("training_drill.png"), 6);
+            let on = game.soldiers.iter().filter(|s| s.duty == crate::sim::war::Duty::Train).count();
+            let trained = game.training(|_| true).map_or(0.0, |t| t.0);
+            println!("{} soldiers, {on} at the training ground, trained {:.0}%", game.soldiers.len(), trained * 100.0);
+        }
         "carry" => {
             // A site marked out in a wood: its felled trees lie by it in a
             // pile; haulers carry wood to it and logs to a fire pit.

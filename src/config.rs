@@ -1052,6 +1052,24 @@ pub const CAMP_ROT_DAYS: u32 = 6;
 pub const CAMP_LEFT_DAYS: u32 = 2;
 pub const SOLDIER_SHARE: usize = 3;
 pub const DRILL_PLACES: usize = 16;
+/// The training ground (the owner, 2026-11-27: "make it take 16 days of
+/// training for them to reach max efficiency ... 50% more defense and
+/// damage, make it gradual"): by day the soldiers of a garrison or militia
+/// hall within TRAIN_WALK_SECS' walk of one walk there and drill, up to
+/// TRAIN_PLACES on it at once, the least trained first. Every day's drill
+/// there - wake to evening - is a day of training; after TRAIN_DAYS of them
+/// a soldier hits TRAIN_MOST harder and takes TRAIN_MOST more blows to fell,
+/// and in between in step (a tenth of the way, a twentieth more). Training
+/// is kept as long as they are soldiers. Built for TRAIN_WOOD and
+/// TRAIN_STONE (the owner's own figures: no COST_RAISE).
+pub const TRAIN_DAYS: f32 = 16.0;
+pub const TRAIN_MOST: f32 = 0.5;
+pub const TRAIN_WALK_SECS: f32 = 20.0;
+pub const TRAIN_PLACES: usize = 64;
+pub const TRAIN_WOOD: u32 = 40;
+pub const TRAIN_STONE: u32 = 20;
+/// How often each garrison's training ground is looked for (`Game::find_grounds`).
+pub const TRAIN_LOOK_TICKS: u64 = 100;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// While any of the dead are within THREAT_RADIUS of the town hall, nobody
 /// drills. A company stands with its front line

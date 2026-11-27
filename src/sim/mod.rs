@@ -481,6 +481,11 @@ pub struct Game {
     /// are dead lying out (`cart_the_dead`).
     #[serde(skip)]
     pub(crate) carting: u32,
+    /// By building index, the training ground a garrison's soldiers drill
+    /// at - the nearest within TRAIN_WALK_SECS' walk of its door - or NONE
+    /// (`Game::find_grounds`, every TRAIN_LOOK_TICKS).
+    #[serde(skip)]
+    pub(crate) ground_of: Vec<u16>,
     pub spare_horses: u32,
     /// Horses raised: each one powers a mine.
     pub horses: u32,
@@ -881,6 +886,7 @@ impl Game {
             wood_shields: 0,
             carts_out: [0, 0],
             carting: 0,
+            ground_of: Vec::new(),
             spare_horses: 0,
             horses: 0,
             cheer: 0.0,

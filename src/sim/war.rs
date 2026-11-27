@@ -61,6 +61,9 @@ pub enum Duty {
     ToKit,
     /// In camp for the night, asleep in a tent (`sim::camp`).
     Asleep,
+    /// By day, at the training ground `Soldier::store` or on the way there
+    /// from their garrison (`Game::train`): drilling there is training.
+    Train,
 }
 
 /// A company's order, the player's: how it meets the dead.
@@ -231,9 +234,11 @@ pub struct Arrow {
     pub iron: bool,
     /// A ballista's bolt: BOLT_HIT where it comes down within BOLT_REACH.
     pub bolt: bool,
-    /// Loosed by soldiers of a garrison with an inn near (`Game::rallied`).
+    /// How much harder it strikes than a plain arrow: loosed by soldiers
+    /// of a garrison with an inn near (`Game::rallied`), or trained
+    /// (`Soldier::drill`) - `Game::hit`.
     #[serde(default)]
-    pub rallied: bool,
+    pub more: f32,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -261,7 +266,8 @@ pub struct Soldier {
     pub company: u32,
     pub cool: u16,
     pub fought: u16,
-    /// The store they are fetching arrows or better kit from.
+    /// The store they are fetching arrows or better kit from; or the
+    /// training ground they drill at (`Duty::Train`).
     pub store: u16,
     /// Armour worn: 0 none, 1 leather, 2 iron.
     pub armour: u8,
@@ -305,6 +311,9 @@ pub struct Soldier {
     /// they are dismissed and live as villagers again.
     pub born: i32,
     pub dies: i32,
+    /// Days of drill at a training ground (`Game::train`), up to TRAIN_DAYS.
+    #[serde(default)]
+    pub trained: f32,
 }
 
 impl Soldier {
@@ -344,6 +353,7 @@ impl Soldier {
             lost: 0,
             born: 0,
             dies: i32::MAX,
+            trained: 0.0,
         }
     }
 
@@ -356,6 +366,18 @@ impl Soldier {
                 2 => IRON_WOUNDS,
                 _ => 0,
             }
+    }
+
+    /// What their training adds to the harm they do and to the blows it
+    /// takes to fell them: TRAIN_MOST after TRAIN_DAYS of drill, and in
+    /// step before (the owner, 2026-11-27: "if 10% training then 5% more").
+    pub fn drill(&self) -> f32 {
+        TRAIN_MOST * (self.trained / TRAIN_DAYS).min(1.0)
+    }
+
+    /// Trained all there is to train.
+    pub fn trained_up(&self) -> bool {
+        self.trained >= TRAIN_DAYS
     }
 
     /// How far they go in a tick.
@@ -808,6 +830,36 @@ impl Game {
         (s.path, s.next, s.duty) = (path, 0, Duty::ToGarrison);
     }
 
+    /// Out of their garrison's front door and on the way to training ground
+    /// `t` (`Duty::Train`) - false, staying in, with no way there.
+    fn to_ground(&mut self, s: &mut Soldier, t: u16) -> bool {
+        let door = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).map(|b| b.door_px());
+        let (Some(from), Some(to)) = (door(s.garrison), door(t)) else { return false };
+        let mut path = Vec::new();
+        if !self.fields.get(t as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, to, false, s.id, STRAY, &mut path)) {
+            return false;
+        }
+        (s.x, s.y, s.path, s.next, s.duty, s.store, s.drilling) = (from.0, from.1, path, 0, Duty::Train, t, false);
+        true
+    }
+
+    /// Each garrison's and militia hall's training ground: the nearest built
+    /// one within TRAIN_WALK_SECS' walk of its door, along the way there
+    /// (`Game::walk_secs`, as an inn's walk), else NONE - by building index.
+    /// (Towers' and ballistas' crews stay at their posts.)
+    pub(super) fn find_grounds(&mut self) {
+        let grounds: Vec<(u16, f32, f32)> = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.kind() == Kind::TrainingGround).map(|b| (i as u16, b.pose.x, b.pose.y))).collect();
+        let furthest = TRAIN_WALK_SECS * TICKS_PER_SEC as f32 * NPC_SPEED * ROAD_PACE;
+        let mut of = vec![NONE; self.buildings.len()];
+        for (g, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| !grounds.is_empty() && b.built && matches!(b.kind(), Kind::Garrison | Kind::MilitiaHall)) else { continue };
+            let door = b.door_px();
+            let near = grounds.iter().filter(|t| (t.1 - door.0).hypot(t.2 - door.1) <= furthest).filter_map(|t| self.walk_secs(door, t.0).filter(|&s| s <= TRAIN_WALK_SECS).map(|s| (s, t.0)));
+            of[g] = near.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(NONE, |(_, t)| t);
+        }
+        self.ground_of = of;
+    }
+
     /// Midnight: every soldier eats a meal from the stores nearest their
     /// garrison. Those with nothing to eat for STARVE_DAYS die.
     pub(super) fn keep_soldiers(&mut self) {
@@ -1081,6 +1133,28 @@ impl Game {
             }
             place[w.2] = k - first;
         }
+        // Each garrison's training ground, looked for every TRAIN_LOOK_TICKS;
+        // each soldier's place on theirs, by the same order, and how many
+        // are on each, or on the way there.
+        if self.ground_of.len() != self.buildings.len() || self.clock.tick.is_multiple_of(TRAIN_LOOK_TICKS) {
+            self.find_grounds();
+        }
+        let mut drill_order: Vec<(u16, u32, usize)> = self.soldiers.iter().enumerate().filter(|(_, s)| s.duty == Duty::Train).map(|(i, s)| (s.store, s.id, i)).collect();
+        drill_order.sort_unstable();
+        let mut drill_place = vec![0usize; self.soldiers.len()];
+        let mut on_ground = vec![0usize; self.buildings.len()];
+        let mut first = 0;
+        for (k, w) in drill_order.iter().enumerate() {
+            if drill_order[first].0 != w.0 {
+                first = k;
+            }
+            drill_place[w.2] = k - first;
+            if let Some(n) = on_ground.get_mut(w.0 as usize) {
+                *n += 1;
+            }
+        }
+        // A day's drill, from waking to the evening, is a day of training.
+        let drill_tick = 1.0 / ((evening - wake).max(0.01) * DAY_TICKS as f32);
         let mut leaving = Vec::new();
         let mut soldiers = std::mem::take(&mut self.soldiers);
         for (i, s) in soldiers.iter_mut().enumerate() {
@@ -1141,6 +1215,14 @@ impl Game {
                         continue;
                     }
                     let called = company.is_none_or(|c| c.formed);
+                    // By day, out of the front door to their training
+                    // ground, while it has room and there is more to learn
+                    // (those at drill in the yard stay there till evening).
+                    let ground = self.ground_of.get(s.garrison as usize).copied().unwrap_or(NONE);
+                    if daytime && !called && !s.drilling && !s.merc && !s.trained_up() && on_ground.get(ground as usize).is_some_and(|&n| n < TRAIN_PLACES) && self.to_ground(s, ground) {
+                        on_ground[ground as usize] += 1;
+                        continue;
+                    }
                     if daytime && k < DRILL_PLACES && !called {
                         if !s.drilling {
                             (s.x, s.y, s.drilling) = (back.0, back.1, true);
@@ -1154,6 +1236,41 @@ impl Game {
                         } else {
                             stride(s, back);
                         }
+                    }
+                }
+                Duty::Train => {
+                    let t = s.store;
+                    let company = self.company(s.company);
+                    // Called out: from here to the company.
+                    if company.is_some_and(|c| c.formed) {
+                        (s.duty, s.next, s.drilling) = (Duty::Line, 0, false);
+                        s.path.clear();
+                        continue;
+                    }
+                    // Evening, the dead near, trained up, the ground gone or
+                    // out of their garrison's reach, or no company: home.
+                    let k = drill_place[i];
+                    let pose = self.buildings.get(t as usize).and_then(|b| b.as_ref()).filter(|b| b.built && b.kind() == Kind::TrainingGround).map(|b| b.pose);
+                    let stays = daytime && company.is_some() && !s.trained_up() && k < TRAIN_PLACES && self.ground_of.get(s.garrison as usize) == Some(&t);
+                    let Some(pose) = pose.filter(|_| stays) else {
+                        s.drilling = false;
+                        let g = s.garrison;
+                        self.route_soldier(s, g);
+                        continue;
+                    };
+                    if s.next < s.path.len() {
+                        walk(s, s.speed());
+                        continue;
+                    }
+                    // In through the gate to their place in the rows, and
+                    // drill there, facing the pells: training.
+                    let (u, v) = super::building::train_slot(k);
+                    let at = pose.world(u, v);
+                    (s.drilling, s.look) = (true, pose.world(u, PELLS_V));
+                    if (at.0 - s.x).hypot(at.1 - s.y) < 0.5 {
+                        s.trained = (s.trained + drill_tick).min(TRAIN_DAYS);
+                    } else {
+                        stride(s, at);
                     }
                 }
                 Duty::Line => self.fight(s),
@@ -1278,7 +1395,7 @@ impl Game {
                 let d = (ax - at.0).hypot(ay - at.1).max(0.01);
                 let left = (d / ARROW_SPEED).ceil() as u16;
                 // (The town guards are no soldiers: never rallied.)
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, rallied: false });
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more: 0.0 });
                 self.hear(Noise::Bow, at.0, at.1);
             }
         }
@@ -1323,7 +1440,8 @@ impl Game {
         let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
         let rallied = self.buildings[b as usize].as_ref().is_some_and(|b| b.needs & super::content::TAVERN_BIT != 0);
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, rallied });
+        let more = if rallied { TAVERN_FIGHT } else { 0.0 };
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more });
         self.hear(Noise::Ballista, at.0, at.1);
     }
 
@@ -1969,9 +2087,10 @@ impl Game {
                     let s = &mut self.soldiers[i];
                     (s.x, s.y, s.duty, s.path, s.next) = (door.0, door.1, Duty::Line, path, 0);
                 }
-                Duty::ToGarrison if !recruit => {
+                // (At the training ground, or on the way: from there.)
+                Duty::ToGarrison | Duty::Train if !recruit => {
                     let s = &mut self.soldiers[i];
-                    (s.duty, s.next) = (Duty::Line, 0);
+                    (s.duty, s.next, s.drilling) = (Duty::Line, 0, false);
                     s.path.clear();
                 }
                 _ => {}
@@ -2415,24 +2534,24 @@ impl Game {
         if s.cool > 0 {
             return;
         }
-        let rallied = self.rallied(s);
+        let more = self.fights_harder(s);
         match s.arm {
             Arm::Sword => {
-                let hit = self.hit(SWORD_HIT, rallied);
+                let hit = self.hit(SWORD_HIT, more);
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Bow if sword => {
-                let hit = self.hit(SWORD_HIT, rallied);
+                let hit = self.hit(SWORD_HIT, more);
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Militia => {
-                let hit = self.hit(MILITIA_HIT, rallied);
+                let hit = self.hit(MILITIA_HIT, more);
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
@@ -2601,10 +2720,20 @@ impl Game {
         self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_some_and(|b| is_garrison(b.kind()) && b.needs & super::content::TAVERN_BIT != 0)
     }
 
-    /// A hit of `points`, rallied: one more with a chance of `points` x
-    /// TAVERN_FIGHT - TAVERN_FIGHT more on average.
-    fn hit(&mut self, points: u8, rallied: bool) -> u8 {
-        points + (rallied && self.rng.f32() < points as f32 * TAVERN_FIGHT) as u8
+    /// How much harder this soldier strikes: TAVERN_FIGHT rallied, and
+    /// their training (`Soldier::drill`) on top.
+    pub fn fights_harder(&self, s: &Soldier) -> f32 {
+        (if self.rallied(s) { TAVERN_FIGHT } else { 0.0 }) + s.drill()
+    }
+
+    /// A hit of `points`, `more` harder: `points` x `more` points more on
+    /// average - the whole of it, and one more with the chance of what is
+    /// left over (rallied alone, one more with a chance of `points` x
+    /// TAVERN_FIGHT, as before the training ground).
+    fn hit(&mut self, points: u8, more: f32) -> u8 {
+        let extra = points as f32 * more;
+        let whole = extra.floor();
+        points.saturating_add(whole as u8).saturating_add((extra > whole && self.rng.f32() < extra - whole) as u8)
     }
 
     /// A soldier looses an arrow from their quiver at the dead at `at`
@@ -2615,8 +2744,8 @@ impl Game {
         let d = (ax - s.x).hypot(ay - s.y).max(0.01);
         let left = (d / ARROW_SPEED).ceil() as u16;
         let iron = s.iron_arrows > 0;
-        let rallied = self.rallied(s);
-        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, rallied });
+        let more = self.fights_harder(s);
+        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more });
         self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
         s.iron_arrows -= iron as u8;
@@ -2692,7 +2821,7 @@ impl Game {
                     a.iron || self.rng.f32() < WOOD_ARROW_BITE
                 })
             {
-                let hit = self.hit(if a.bolt { BOLT_HIT } else { 1 }, a.rallied);
+                let hit = self.hit(if a.bolt { BOLT_HIT } else { 1 }, a.more);
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(hit);
                 self.hear(if a.bolt { Noise::BoltHit } else { Noise::ArrowHit }, a.x, a.y);
@@ -2700,6 +2829,17 @@ impl Game {
             false
         });
         self.arrows_flying = arrows;
+    }
+
+    /// How far trained the soldiers `of` are, on average: the share of
+    /// TRAIN_DAYS drilled, and what it adds to their damage and defence
+    /// (`Soldier::drill`) - None with none of them.
+    pub fn training(&self, of: impl Fn(&Soldier) -> bool) -> Option<(f32, f32)> {
+        let (mut n, mut days, mut more) = (0, 0.0, 0.0);
+        for s in self.soldiers.iter().filter(|s| of(s)) {
+            (n, days, more) = (n + 1, days + s.trained.min(TRAIN_DAYS), more + s.drill());
+        }
+        (n > 0).then(|| (days / (n as f32 * TRAIN_DAYS), more / n as f32))
     }
 
     /// Soldiers under arms, and how many of them are bowmen.

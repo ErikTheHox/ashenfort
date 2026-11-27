@@ -40,6 +40,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
 | Garrison | Raises companies of swordsmen (sword and shield) and of bowmen, up to 60 each; houses 60 in all |
+| Training ground | Since 2026-11-27 (the owner): where by day the soldiers at home in the garrisons and militia halls within a 20 s walk drill, 64 at once; 16 days of it for 50% more damage and defence, in step (10% trained, 5% more). 40 wood and 20 stone; see *Training* below and the building table in [gameplay](gameplay.md) |
 | Militia hall | Raises companies of militia (since 2026-11-26), up to 60 each, open from the start: a wooden spear each - a wooden shield (+1 wound) and leather armour (+1) if there are any; a weaker front line, one blow a swing (`MILITIA_HIT`) at 6.5 px (`MILITIA_REACH`) |
 | Stone wall | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple). 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, no wood - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; its window above the build bar shows its length, stone and, in red, why it cannot be built; BUILD (or Enter) builds all of it, DROP (or Esc) drops it (since 2026-11-23). It may cross a river up to 60 px wide, standing in it. With a wall, gatehouse, tower or ballista in hand, each wall's inside is lined white and each stair foot and gatehouse inner door has a white bar: the safe side and the ways in. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the wall rising along it; a skeleton beside what has risen strikes it, every blow knocking off a 32nd of the section's building (a quarter of a giant's), and the dead walk through what is still trench. Finished, it never burns (skeletons set it alight till 2026-11-23). The dead go by a gatehouse and strike that; with no way in for the living (none reaches them from the town hall), skeletons and the armoured go to the nearest giant once near the town and crowd the wall's face before it, the way it goes, till it clubs a section down to its trench - then on through the gap after it; with no giant on the field they climb over at a crawl (6% of their pace) and fight the soldiers up on it as they cross. The builders raise a broken section again once the dead are gone. Pulling down a section (CLEAR) moves the wall's remembered end to the end of what is left; a wall with nothing left is forgotten - nothing joins it, nor is its inside lined (since 2026-11-23). See [walls-plan.md](walls-plan.md) |
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
@@ -51,6 +52,20 @@ The smiths make whatever the garrisons are furthest short of, the way the carpen
 keep a stock in hand so a garrison can be refilled when it is needed.
 
 ## Soldiers
+
+**Training** (2026-11-27, the owner: "16 days of training for max efficiency, 50% more defence
+and damage, gradual: if 10% training then 5% more bonus"). A training ground within a 20 s walk
+of a garrison's or militia hall's door (`TRAIN_WALK_SECS`, `Game::find_grounds`) takes its
+soldiers at home by day: out of the front door, along the way to it, into their place in its
+rows (`train_slot`, by id, 64 places), drilling before the pells (`Duty::Train`). Every tick
+there adds a day's drill's share of a day (`Soldier::trained`, up to `TRAIN_DAYS` = 16); the
+bonus is `TRAIN_MOST` (0.5) x trained / 16 (`Soldier::drill`). They strike that much harder -
+`Game::hit` with the tavern's `TAVERN_FIGHT` added on (`Game::fights_harder`, `Arrow::more`) -
+and a blow on them is turned aside with a chance of bonus / (1 + bonus) (`dead.rs` `strike`), so
+it takes 1 + bonus times the blows to fell them. At evening, with the dead near the town, trained
+up, or the ground gone, they walk home; called out, they go from the ground to their company.
+Companies standing out at their post do not train, nor do tower and ballista crews. Kept for as
+long as they are soldiers (lost when they fall or are let go).
 
 Soldiers serve in **companies** (2026-11-18; the owner calls them garrisons or groups - in the
 game they are companies, the garrison being the building). A company is raised in one garrison
