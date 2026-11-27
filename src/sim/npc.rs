@@ -759,6 +759,7 @@ impl Game {
             }
         }
         self.carting = self.npcs.iter().filter(|n| n.state == State::Cart).count() as u32;
+        self.stone_hands = self.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE).count() as u32;
         let mut npcs = std::mem::take(&mut self.npcs);
         // Who is on the road far from the town (`Now::road`) - looked for in
         // the same pass over everyone that moves the walkers ahead.
@@ -1703,11 +1704,17 @@ impl Game {
     /// `input_target`. No limit at a store, a site or a market.
     pub(super) fn room_at(&self, i: u16, c: Cargo) -> u32 {
         let Some(Some(b)) = self.buildings.get(i as usize) else { return u32::MAX };
-        if !b.built || b.kind().is_store() {
+        if b.built && b.kind().is_store() {
             return u32::MAX;
         }
+        // (A site too: no more than its building still takes - a carrier
+        // brought a full ten stone to a fire pit wanting five, and the five
+        // over lay on it, out of the count: 2026-11-27.)
         if let Some(&(_, keep)) = super::haul::supplies(b).iter().find(|&&(s, _)| s == c) {
             return keep.saturating_sub(b.goods[c as usize]);
+        }
+        if !b.built {
+            return u32::MAX;
         }
         match self.recipe_of(i) {
             Some((from, _, need, ..)) if need > 0 && from == c => self.input_target(i).saturating_sub(b.input as u32),
@@ -2256,11 +2263,17 @@ impl Game {
             }
             let wood_wanted = self.wood < self.odd_job_aim(Cargo::Wood);
             // Under STONE_KEEP in store, a stone before anything else (the
-            // owner, 2026-11-26: "always try to keep 20").
+            // owner, 2026-11-26: "always try to keep 20") - for a few: no
+            // more than STONE_HANDS out for stones at once go before
+            // the trees and the food; nor, as any other odd job, more than
+            // that (the owner, 2026-11-27: "make sure that not everyone runs
+            // for the stones in the beginning of the game" - a new town has
+            // none, and with the settlers' wood no trees wanted, a dozen went).
             let stone_low = self.stone < STONE_KEEP;
             let stone_wanted = stone_low || self.stone < self.odd_job_aim(Cargo::Stone);
             let mut pick = None;
-            if stone_low {
+            let stone_hands = self.stone_hands < STONE_HANDS;
+            if stone_low && stone_hands {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if pick.is_none() && wood_wanted {
@@ -2272,13 +2285,14 @@ impl Game {
             if pick.is_none() && self.hay_short() {
                 pick = self.find_grass(from).map(|spot| (spot, State::ToMow));
             }
-            if pick.is_none() && stone_wanted && !stone_low {
+            if pick.is_none() && stone_wanted && stone_hands {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if let Some((spot, state)) = pick
                 && self.route_spot(n, n.at, spot)
             {
                 n.state = state;
+                self.stone_hands += (state == State::ToStones) as u32;
                 n.reason = match state {
                     State::ToSpot => super::explain::Reason::Fell,
                     State::ToForage => super::explain::Reason::Forage,
@@ -3630,11 +3644,7 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(Kind::Weaver) => self.clothes >= self.stock_aim(Cargo::Clothes),
-            Some(Kind::Tannery) => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
-            Some(Kind::ClayPit) => self.clay >= CLAY_KEEP,
-            Some(Kind::TileKiln) => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
-            Some(Kind::Potter) => self.pottery >= self.stock_aim(Cargo::Pottery),
+            Some(kind @ (Kind::Weaver | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter)) => self.stocked_up(kind),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
@@ -3717,6 +3727,20 @@ impl Game {
             }
         }
         self.walk_spots(n, ticks);
+    }
+
+    /// A workshop that stops while the town holds enough of what it makes:
+    /// a weaver's, a tannery, a clay pit, a tile kiln, a potter's (`process`;
+    /// `why` says it is not wanted).
+    pub(super) fn stocked_up(&self, kind: Kind) -> bool {
+        match kind {
+            Kind::Weaver => self.clothes >= self.stock_aim(Cargo::Clothes),
+            Kind::Tannery => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
+            Kind::ClayPit => self.clay >= CLAY_KEEP,
+            Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
+            Kind::Potter => self.pottery >= self.stock_aim(Cargo::Pottery),
+            _ => false,
+        }
     }
 
     /// Whether a workshop is down to half a day's worth of what it works on
@@ -4719,6 +4743,7 @@ impl Game {
             && self.route_spot(n, n.at, spot)
         {
             (n.state, n.reason) = (State::ToStones, super::explain::Reason::Stones);
+            self.stone_hands += 1;
             return true;
         }
         let hub = match pos(self, hall).and_then(|from| self.find_stones(from, hall)) {
