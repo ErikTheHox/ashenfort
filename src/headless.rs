@@ -166,6 +166,17 @@ pub fn run(args: &Args) {
                         shot(&game, &mut renderer, x, y, 4, &format!("map_range_{name}_z4"), &args.out);
                         shot(&game, &mut renderer, x, y, 16, &format!("map_range_{name}_z16"), &args.out);
                     }
+                    // What a frame of nothing but mountain costs to draw.
+                    for zoom in [1, 4, 16] {
+                        let mut frame = Frame::new(480, 270);
+                        let cam = Camera { x, y, zoom };
+                        renderer.warm_up(&game, &cam, &frame);
+                        let t = Instant::now();
+                        for _ in 0..30 {
+                            renderer.render(&game, &cam, &mut frame, 1.0 / 60.0);
+                        }
+                        println!("mountain render ms at 480x270, 1:{zoom}: {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
+                    }
                 }
             }
             // The highest mountain, close up and from a little further out, at midsummer.

@@ -736,9 +736,12 @@ none (`Peaks::at` then gives level rock).
    it at `SLOPE` a pixel (`sweep` again): valleys with ridges between them, the deeper the more
    water;
 6. **gullies:** `terrain::erode`, `GULLY_WAVE` apart;
+   **tarns:** one stream square in 1 / `TARN_CHANCE` of those with `TARN_FLOW` squares' rain
+   over `TARN_HIGH`: the squares `TARN_WIDE` round it cut level, their water kept as 1;
 7. **the figures kept** (`lit`), four `u16` a square: the height (times `STRETCH`), the light on
    its face (60% from the north-west, 20% each from the north and the west, half way up the
-   sky; `FLAT` on level ground), how steep, how much water. `Peaks::far` is the same from the
+   sky; `FLAT` on level ground), how steep, how much water (running water up to `STREAM`, a
+   tarn 1). `Peaks::far` is the same from the
    means of 4 x 4 squares, for zoom 16 and beyond.
 
 `render::mountain_pixel` reads the four figures smoothly between squares (`Peaks::at`). The
@@ -747,8 +750,14 @@ half of it is the rise of the rock over 6 px (sharp faces) and ledges are drawn 
 contours (`PEAK_LEDGES`); to zoom 4 the renderer's noise adds outcrops. Zones by height: scree
 and heath under `PEAK_LOW` where it is not steep, pale rock over `PEAK_PALE`, snow over
 `PEAK_SNOW` (all year, and lower while snow lies) on faces under `SNOW_STEEP`; the far faces
-are tinted blue, the near ones warm; valleys darker by their water. The land's own slope
-shading (`world_pixel`) is not laid on a mountain pixel. Pictures: [mountains/](mountains/README.md).
+are tinted blue, the near ones warm; valleys darker by their water, ice in them over
+`PEAK_ICE` (the glaciers), and where the water is over `peaks::TARN` a tarn, its shore ragged
+(the ground's water colour, so ice in winter). The land's own slope shading (`world_pixel`) is
+not laid on a mountain pixel - and since the same day it too is lit from the north-west (the
+rise from 12 px north-west to 12 px south-east; it was the fall, a light in the south-east,
+against its comment, the trees, the stones and the roofs). Cost: a frame of nothing but
+mountain takes as long as before from zoom 4 out, about 0.8 ms more at zoom 1 and 2 (three more
+heights a pixel, `Peaks::high`). Pictures: [mountains/](mountains/README.md).
 
 **The fjord coast** (`world::Coast`, on maps whose half is at least `COAST_MIN`) works in its
 own terms: how far in from the sea's map edge (`a`) and how far along it (`b`); the seed picks

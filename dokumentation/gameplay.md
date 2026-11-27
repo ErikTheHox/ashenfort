@@ -192,8 +192,10 @@ on the map.
   still unusable) a range is **drawn** from a height map of its own, which the game never reads
   - where a mountain is, and that nobody walks or builds there, is as before: valleys run out to
   the foot with ridges between them, lit from the north-west; scree and heath low down, bare
-  rock, pale rock on the heights, snow on the highest crests all year (about 4% of a valley's
-  mountains) and lower in winter; ledges in the rock from close by. The `map` scenario prints
+  rock, pale rock on the heights, snow on the highest crests all year (about 5% of a valley's
+  mountains) and lower in winter; ice down the high valleys, a tarn here and there (frozen in
+  winter); ledges in the rock from close by. (A narrow range on open land stays bare rock: it
+  does not rise high enough for summer snow.) The `map` scenario prints
   how high the mountains stand and shoots a range by the north edge (`map_range_*`); before and
   after in [mountains/](mountains/README.md).
 

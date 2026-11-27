@@ -24,6 +24,8 @@ const FAR: usize = 4;
 /// A range rises from its foot to its full height over about three times
 /// this far in.
 const RISE: f32 = 240.0;
+/// (A massif of the land's own height stands full from this far in.)
+const MASSIF_IN: f32 = 60.0;
 /// A stream is where this many squares' rain runs together; its bed is cut
 /// deepest - `CUT` of the land's height there - where `FLOW_FULL` do.
 const STREAM_LEAST: f32 = 8.0;
@@ -35,6 +37,19 @@ const SLOPE: f32 = 0.0042;
 /// Gullies down the mountainsides: the largest this far apart, this deep.
 const GULLY_WAVE: f32 = 56.0;
 const GULLY_DEPTH: f32 = 0.03;
+/// A tarn lies here and there in a high valley: at a stream of TARN_FLOW
+/// (least, most) squares' rain, over TARN_HIGH of the height (as made), one
+/// such square in 1 / TARN_CHANCE; TARN_WIDE (least, most) squares across,
+/// the rock about it cut level with its water.
+const TARN_FLOW: (f32, f32) = (14.0, 160.0);
+const TARN_HIGH: f32 = 0.3;
+const TARN_CHANCE: f32 = 0.004;
+const TARN_WIDE: (f32, f32) = (1.6, 3.4);
+/// How much water a square is kept as having: running water up to STREAM
+/// (the most a stream comes to), a tarn's standing water as 1 - told apart
+/// at `TARN`, half way.
+pub const STREAM: f32 = 0.5;
+pub const TARN: f32 = 0.75;
 /// How many pixels a rise of the whole height counts as, for the light.
 pub const STEEPNESS: f32 = 220.0;
 /// The heights as kept are this many times the heights as made, so the
@@ -78,6 +93,22 @@ impl Peaks {
             (top + (bottom - top) * ty) / 65535.0
         })
     }
+
+    /// The height alone at a pixel (the first of `at`'s figures, close up).
+    #[inline]
+    pub fn high(&self, x: usize, y: usize) -> f32 {
+        if self.n == 0 {
+            return 0.4;
+        }
+        let (n, cell) = (self.n, PEAK_CELL as f32);
+        let (gx, gy) = (((x as f32 + 0.5) / cell - 0.5).max(0.0), ((y as f32 + 0.5) / cell - 0.5).max(0.0));
+        let (x0, y0) = ((gx as usize).min(n - 1), (gy as usize).min(n - 1));
+        let (x1, y1) = ((x0 + 1).min(n - 1), (y0 + 1).min(n - 1));
+        let (tx, ty) = ((gx - x0 as f32).min(1.0), (gy - y0 as f32).min(1.0));
+        let at = |x: usize, y: usize| self.v[y * n + x][0] as f32;
+        let (top, bottom) = (at(x0, y0) + (at(x1, y0) - at(x0, y0)) * tx, at(x0, y1) + (at(x1, y1) - at(x0, y1)) * tx);
+        (top + (bottom - top) * ty) / 65535.0
+    }
 }
 
 /// The mountains of a finished map.
@@ -109,7 +140,8 @@ pub fn build(w: &World) -> Peaks {
         let massif = smoothstep(MOUNT_T + 0.1, 1.0, w.height(x, y));
         // (A little roughness, so the streams wander.)
         let rough = (fbm(x / 70.0, y / 70.0, 2, s ^ 0x74) - 0.5) * 0.05 + (hash01(x as u32, y as u32, s ^ 0x75) - 0.5) * 0.01;
-        (rise * (0.25 + 0.45 * swell + 0.35 * massif) + rough).max(0.004)
+        // (The massifs stand as high on a narrow range as deep in a broad one.)
+        (rise * (0.25 + 0.45 * swell) + 0.35 * massif * (inward[i] / MASSIF_IN).min(1.0) + rough).max(0.004)
     });
     // Rain on the rock runs down to the foot.
     let rain: Vec<f32> = rock.iter().map(|&r| r as u8 as f32).collect();
@@ -134,8 +166,24 @@ pub fn build(w: &World) -> Peaks {
     sweep(&mut height, n, |i| slope[i]);
     // Gullies down the mountainsides.
     let worn = erode(&Grid { n, cell: c as f32, v: height }, s ^ 0x77, GULLY_WAVE, GULLY_DEPTH, 2, (0.03, 0.12), SLOPE * 0.6);
-    let height: Vec<f32> = worn.v.iter().zip(&rock).map(|(&h, &r)| if r { h.clamp(0.0, 1.0) } else { 0.0 }).collect();
-    let stream: Vec<f32> = (0..n * n).map(|i| if rock[i] && water.flow[i] >= STREAM_LEAST { ((water.flow[i] / STREAM_LEAST).ln() / (FLOW_FULL / STREAM_LEAST).ln()).min(1.0) } else { 0.0 }).collect();
+    let mut height: Vec<f32> = worn.v.iter().zip(&rock).map(|(&h, &r)| if r { h.clamp(0.0, 1.0) } else { 0.0 }).collect();
+    let mut stream: Vec<f32> = (0..n * n).map(|i| if rock[i] && water.flow[i] >= STREAM_LEAST { STREAM * ((water.flow[i] / STREAM_LEAST).ln() / (FLOW_FULL / STREAM_LEAST).ln()).min(1.0) } else { 0.0 }).collect();
+    // The tarns, each level in its hollow.
+    for i in 0..n * n {
+        let (x, y) = ((i % n) as i32, (i / n) as i32);
+        if !rock[i] || stream[i] >= 1.0 || water.flow[i] < TARN_FLOW.0 || water.flow[i] > TARN_FLOW.1 || height[i] < TARN_HIGH || hash01(x as u32, y as u32, s ^ 0x78) >= TARN_CHANCE {
+            continue;
+        }
+        let r = TARN_WIDE.0 + (TARN_WIDE.1 - TARN_WIDE.0) * hash01(x as u32, y as u32, s ^ 0x79);
+        let reach = r.ceil() as i32;
+        let level = height[i];
+        for (dx, dy) in (-reach..=reach).flat_map(|dy| (-reach..=reach).map(move |dx| (dx, dy))) {
+            let (px, py) = (x + dx, y + dy);
+            if px >= 0 && py >= 0 && px < n as i32 && py < n as i32 && ((dx * dx + dy * dy) as f32) <= r * r && rock[py as usize * n + px as usize] {
+                (height[py as usize * n + px as usize], stream[py as usize * n + px as usize]) = (level, 1.0);
+            }
+        }
+    }
     // From far out: each square the mean of FAR x FAR.
     let m = n / FAR;
     let mean = |v: &[f32]| -> Vec<f32> {

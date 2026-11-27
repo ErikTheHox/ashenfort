@@ -365,8 +365,9 @@ impl Default for Renderer {
 
 /// Colour of one world pixel. `wear` is passed in because zoomed-out views use
 /// the maximum over the block they cover; `hill` is the land's height here
-/// and `slope` its fall from 12 pixels to the north-west to 12 to the
-/// south-east, worked out a row at a time (`world_pass`).
+/// and `slope` its rise from 12 pixels to the north-west to 12 to the
+/// south-east (a face that rises so is turned to the light), worked out a
+/// row at a time (`world_pass`).
 #[inline]
 fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f32) -> [u8; 4] {
     let Scene { w, pal, noise, flicker, shadow, .. } = *scene;
@@ -656,6 +657,8 @@ fn cobble(x: usize, y: usize) -> Option<(u32, i32)> {
 const PEAK_LOW: f32 = 0.2;
 const PEAK_PALE: f32 = 0.6;
 const PEAK_SNOW: (f32, f32) = (0.8, 0.52);
+/// Ice lies in the valleys over PEAK_ICE: the glaciers.
+const PEAK_ICE: f32 = 0.6;
 const SNOW_STEEP: f32 = 0.8;
 /// The light on a face comes in this many steps, dithered between them.
 const PEAK_STEPS: f32 = 6.0;
@@ -671,7 +674,14 @@ fn mountain_pixel(scene: &Scene, x: usize, y: usize, f: &mut u32, snow: Rgb) -> 
     const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
     let (w, pal) = (scene.w, scene.pal);
     let z = scene.zoom.max(1) as usize;
-    let [height, mut light, steep, stream] = w.peaks.at(x, y, z >= 16);
+    let [height, mut light, steep, wet] = w.peaks.at(x, y, z >= 16);
+    let patch = scene.noise[((y * 2) & (NOISE - 1)) * NOISE + ((x * 2) & (NOISE - 1))] as f32 / 255.0;
+    // A tarn: still water in a high hollow, its shore ragged; ice in winter.
+    if wet + (patch - 0.5) * 0.4 > peaks::TARN {
+        *f = (*f * if pal.snow_ground > 0 { 250 } else { 205 }) >> 8;
+        return pal.ground[G_WATER as usize][0];
+    }
+    let stream = (wet / peaks::STREAM).min(1.0);
     // The rock's own roughness, lit the same way: outcrops some 20 px
     // across, and from close by the stones on them.
     let rough = |by: usize, far: usize| {
@@ -681,14 +691,14 @@ fn mountain_pixel(scene: &Scene, x: usize, y: usize, f: &mut u32, snow: Rgb) -> 
     if z <= 2 {
         // From close by the faces are sharp: the light by the rise of the
         // rock over a few pixels, not a square's.
-        let (near, far) = (w.peaks.at(x.saturating_sub(3), y.saturating_sub(3), false)[0], w.peaks.at(x + 3, y + 3, false)[0]);
+        let (near, far) = (w.peaks.high(x.saturating_sub(3), y.saturating_sub(3)), w.peaks.high(x + 3, y + 3));
         let rise = (far - near) / peaks::STRETCH * peaks::STEEPNESS / 6.0;
         let sharp = (rise + std::f32::consts::SQRT_2) / (2.0 * (1.0 + 4.0 * steep * steep).sqrt());
         light = 0.45 * light + 0.55 * sharp.clamp(0.0, 1.0);
         // Ledges in the rock, along the lie of the mountainside: lit where
         // one steps up toward the far side, in shadow where it drops.
         let ledge = |h: f32, x: usize, y: usize| (h * PEAK_LEDGES + scene.noise[(y & (NOISE - 1)) * NOISE + (x & (NOISE - 1))] as f32 / 170.0).floor();
-        let (here, beyond) = (ledge(height, x, y), ledge(w.peaks.at(x + z, y + z, false)[0], x + z, y + z));
+        let (here, beyond) = (ledge(height, x, y), ledge(w.peaks.high(x + z, y + z), x + z, y + z));
         if beyond > here {
             light += 0.1;
         } else if beyond < here {
@@ -710,12 +720,14 @@ fn mountain_pixel(scene: &Scene, x: usize, y: usize, f: &mut u32, snow: Rgb) -> 
         g != G_MOUNTAIN && !(g == G_WATER && (at(px + dx, py + dy) == G_MOUNTAIN || at(px + 2 * dx, py + 2 * dy) == G_MOUNTAIN))
     });
     // How high up, the zones' edges ragged and dithered.
-    let patch = scene.noise[((y * 2) & (NOISE - 1)) * NOISE + ((x * 2) & (NOISE - 1))] as f32 / 255.0;
     let up = height + (patch - 0.5) * 0.12 + (dither - 0.5) * 0.05;
     let rock = pal.ground[G_MOUNTAIN as usize][0];
     let snowed = !cliff && steep < SNOW_STEEP && up > if pal.snow_ground > 0 { PEAK_SNOW.1 } else { PEAK_SNOW.0 };
     let c = if snowed {
         snow
+    } else if up > PEAK_ICE && stream > 0.3 {
+        // A glacier down a high valley, crevasses across it.
+        if (x + 2 * y) % 9 == 0 { [118, 150, 176] } else { [176, 200, 216] }
     } else if up < PEAK_LOW && steep < 0.55 {
         // Scree, and heath in patches on it.
         if patch > 0.55 { palette::mix(rock, pal.scrub, 0.4) } else { palette::mix(rock, pal.ground[G_GRAVEL as usize][0], 0.7) }
@@ -886,7 +898,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                 }
                 if road { m.max(crate::config::WEAR_PACKED) } else { m }
             };
-            *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], north[fx] - south[fx]);
+            *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx]);
         }
     });
 }
