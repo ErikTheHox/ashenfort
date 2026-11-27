@@ -185,7 +185,14 @@ on the map.
 - **A walled map's ranges** (valley, passes; since 2026-11-25, the owner: "the high tops everywhere
   looks quite bad") stand mostly as bare grey rock a little over mountain height, rolling gently;
   high snowy peaks rise only in scattered massifs, about a sixth of the range (before, the whole
-  range stood just under the snow line: 80-90% under snow in winter, now about 30%).
+  range stood just under the snow line: 80-90% under snow in winter, now about 30%). Since
+  2026-11-27 (the owner: "we don't want the flatness") the rock is not flat: ridges about 1,100 px
+  apart, with smaller ones a third of that between them, and the valleys between, all mountain still
+  (never down to where the range would open). They are lit as mountains are, and a mountain's face
+  also takes the light by the lie of its whole side, some 110 px across, not only by its own few
+  pixels - so a range reads as ridges and valleys from far out. In winter the snow lies on the
+  ridges' crests, about 38% of the mountains (14% all year); the `map` scenario prints the shares
+  and shoots a range by the north edge (`map_range_*`).
 
 ### The fjord coast
 

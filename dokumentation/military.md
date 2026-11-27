@@ -555,7 +555,10 @@ other castle-building games; the rules are our own.
      owner's town). A raid split round a lake or a mountain - half by each end - keeps no front
      while the middle of it lies where none of it can go: each walker goes its own way till the
      halves come together again (since 2026-11-26: kept to a front out on the lake, both halves
-     stood at its ends more than a day). It **halts
+     stood at its ends more than a day). A walker is never pushed across into its lane over a cell
+     whose way leads elsewhere (since 2026-11-27: at a water's edge where the way turned, one was
+     pushed into the cell below, whose way led it straight back, every tick, and its rank waited
+     on it for good). It **halts
      256 px short of the town's works** - its walls, gatehouses, towers and ballistas, or of any
      building in a town with none: out of a tower's bowshot (175 px), not a ballista's (270) -
      and waits there till four in five of it and every giant are up, or 1,500 ticks (five hours)

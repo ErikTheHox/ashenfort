@@ -1094,7 +1094,15 @@ impl Game {
             let (px, py) = (-f.h.1, f.h.0);
             let push = (across - ((s.x - f.c.0) * px + (s.y - f.c.1) * py)).clamp(-RAID_LANE_PUSH, RAID_LANE_PUSH);
             let (nx, ny) = (s.x + px * push, s.y + py * push);
-            if push.abs() > 0.01 && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
+            // (Not across into a cell whose way goes elsewhere: pushed over
+            // into one leading back, one at a water's edge was carried back
+            // each tick as far as it was pushed, and stood for good, its
+            // rank waiting on it - seed 3's valley, 2026-11-27,
+            // `tests/dead_stuck.rs`.)
+            let c = CELL as f32;
+            let way = |x: f32, y: f32| self.dead_far.as_ref().map_or(DIR_NONE, |f| f.dir_at((x / c).floor() as i32, (y / c).floor() as i32));
+            let other = way(nx, ny) != way(s.x, s.y);
+            if push.abs() > 0.01 && !other && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
                 (s.x, s.y) = (nx, ny);
             }
         }
