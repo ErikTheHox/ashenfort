@@ -2984,6 +2984,22 @@ fn ui_shots(game: Game, args: &Args) {
         (session.cam.x, session.cam.y) = (cx, cy);
     }
     session.renderer.war_map = false;
+    // A wall going up by the town, its card - the whole line's - pinned,
+    // starred.
+    let wall = [-180.0, 170.0, -230.0, 220.0].iter().find_map(|&dy| {
+        let plan = session.game.plan_line(Kind::StoneWall, (c - 120.0, c + dy), None, (c + 80.0, c + dy), false);
+        session.game.place_line(plan, false).ok()
+    });
+    if let Some(sections) = wall.and_then(|l| session.game.lines[l as usize].as_ref()).map(|l| l.sections.clone()) {
+        let _ = session.game.apply(crate::sim::Command::Star(sections[0]));
+        let at = session.game.buildings[sections[0] as usize].as_ref().map(|b| (b.pose.x, b.pose.y));
+        if let Some((x, y)) = at {
+            let (cx, cy) = (session.cam.x, session.cam.y);
+            (session.cam.x, session.cam.y, session.pinned) = (x, y, Some(sections[0]));
+            snap(&mut session, Input::default(), "wall_card");
+            (session.cam.x, session.cam.y, session.pinned) = (cx, cy, None);
+        }
+    }
     // Hovering a house, wherever one ended up.
     // (A young village may have no house yet: one is built by the hall, and
     // the clock run on till people have moved in.)
