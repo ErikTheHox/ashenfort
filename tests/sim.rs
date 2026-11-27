@@ -5969,18 +5969,12 @@ fn the_next_raid_is_foretold() {
     game.raids_sent = RAIDS_EAST;
     let (later, side) = game.next_raid().unwrap();
     assert_eq!(later, game.first_raid() + RAIDS_EAST * RAID_DAYS);
-    // After the second raid they come faster: every RAID_DAYS_LATER.
-    // (Every RAID_DAYS_YEAR2 from Y2: the third raid falls in it since the
-    // slower raids of 2026-11-26.)
-    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1)), (RAID_DAYS, RAID_DAYS));
-    // And from the raids' second year, one every RAID_DAYS_YEAR2: a wave a day.
-    let year2 = (game.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS;
-    let n = (0..40).find(|&n| game.raid_day(n) >= year2).unwrap();
-    assert!(game.raid_day(n - 1) < year2 && game.raid_day(n) - game.raid_day(n - 1) >= RAID_DAYS_YEAR2, "the first year at its own pace");
-    assert_eq!(game.raid_day(n + 1) - game.raid_day(n), RAID_DAYS_YEAR2, "then every RAID_DAYS_YEAR2");
-    // From the middle of that year, every other day (the owner, 2026-11-26).
-    let m = (0..80).find(|&m| game.raid_day(m) >= year2 + YEAR_DAYS / 2).unwrap();
-    assert_eq!((game.raid_day(m + 1) - game.raid_day(m), game.raid_day(m + 30) - game.raid_day(m)), (RAID_DAYS_MID2, 30 * RAID_DAYS_MID2), "from mid Y2 a wave every other day");
+    // The first five waves 6 days apart, two more 4 days apart, then every
+    // other day (the owner, 2026-11-27): Y1 Fall5, Y1 Winter3, Y2 Spring1,
+    // Spring7, Summer5, Fall1, Fall5, Fall7...
+    let year = game.first_raid() / YEAR_DAYS * YEAR_DAYS;
+    let days: Vec<u32> = (0..10).map(|n| game.raid_day(n) - year).collect();
+    assert_eq!(days, [20, 26, 32, 38, 44, 48, 52, 54, 56, 58]);
     assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
 }
 
@@ -12320,11 +12314,11 @@ fn from_the_first_winter_villagers_found_a_tower_among_the_houses() {
     }
 }
 
-/// Nothing flies before the summer of the second year: a raid at the end
-/// of Y2's spring brings no crows, one on its first summer day does (the
-/// owner, 2026-11-26).
+/// Nothing flies before the third year: no raid in Y2 brings crows, the
+/// first raids of Y3 do (the owner, 2026-11-27; Y2's summer since
+/// 2026-11-26).
 #[test]
-fn no_crows_before_the_second_summer() {
+fn no_crows_before_the_third_year() {
     use final_defense::sim::dead::DeadKind;
     let mut game = bare_game(35);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -12332,10 +12326,10 @@ fn no_crows_before_the_second_summer() {
     game.raids = true;
     run(&mut game, 100);
     // Raid by raid (each on its morning, the field cleared after) to late
-    // in Y2's summer: the days crows came.
-    let summer = YEAR_DAYS + SEASON_DAYS;
+    // in Y3's spring: the days crows came.
+    let y3 = 2 * YEAR_DAYS;
     let mut crows = Vec::new();
-    while game.raid_day(game.raids_sent) < summer + SEASON_DAYS {
+    while game.raid_day(game.raids_sent) < y3 + SEASON_DAYS {
         game.clock.tick = game.raid_day(game.raids_sent) as u64 * DAY_TICKS as u64;
         let sent = game.raids_sent;
         while game.raids_sent == sent {
@@ -12346,7 +12340,7 @@ fn no_crows_before_the_second_summer() {
         }
         game.skeletons.clear();
     }
-    assert!(crows.iter().all(|&d| d >= summer), "none before Y2's summer (day {summer}): {crows:?}");
+    assert!(crows.iter().all(|&d| d >= y3), "none before Y3 (day {y3}): {crows:?}");
     assert!(!crows.is_empty(), "a flock in it");
 }
 

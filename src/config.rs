@@ -1247,19 +1247,18 @@ pub const DEAD_WEAR: u8 = 2;
 /// its trunk left lying the way the giant went (for a forester to chop),
 /// and leaves under its feet are gone too.
 pub const GIANT_TRAMPLE: f32 = 4.0;
-/// (After the first, a raid every 6 days in the first year and every 4
-/// from the second: the owner, 2026-11-26, "the rest of the game slow" -
-/// till then 3, then 2, then a raid a day.)
+/// The first RAIDS_SLOW + 1 raids come RAID_DAYS apart (the owner,
+/// 2026-11-27: "the first 5 waves have 6 days between them"; the first
+/// three till then), the next RAIDS_FOUR every RAID_DAYS_YEAR2, and every
+/// RAID_DAYS_MID2 after them - all of it 4 days later than the 2026-11-26
+/// pace (every 4 days from Y2, every other day from mid Y2: "from mid year
+/// 2 I want a wave every other day"). RAID_DAYS_LATER is the old pace the
+/// kinds that come raid by raid still keep (`Game::kinds_wave`).
 pub const RAID_DAYS: u32 = 6;
-pub const RAIDS_SLOW: u32 = 2;
+pub const RAIDS_SLOW: u32 = 4;
+pub const RAIDS_FOUR: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 6;
-/// From the raids' second year - the year after the one the first raid
-/// came in - a raid comes every RAID_DAYS_YEAR2 (a wave every 4 days), its size
-/// by the year (`WAVE_PEOPLE`). The first year keeps its pace and its
-/// size: a new town is not to fall in its first autumn.
 pub const RAID_DAYS_YEAR2: u32 = 4;
-/// And from the middle of that year, one every RAID_DAYS_MID2 (the owner,
-/// 2026-11-26: "from mid year 2 I want a wave every other day").
 pub const RAID_DAYS_MID2: u32 = 2;
 /// A raid comes on arrayed, gathers, and storms together (the owner,
 /// 2026-11-25: "they should spread out, hold together, and try to engage
@@ -1348,9 +1347,10 @@ pub const CROW_PECK: u16 = 90;
 pub const CROW_CIRCLE: f32 = 90.0;
 pub const CROW_HP: u8 = 1;
 pub const CROWS_FROM: u32 = 5;
-/// And none before the summer of the second year (`Game::years_in`; the
-/// owner, 2026-11-26).
-pub const CROWS_YEAR: f32 = 1.25;
+/// And none before the third year (`Game::years_in`; the owner,
+/// 2026-11-27: "we also dont want any crows until year 3"; Y2's summer
+/// since 2026-11-26).
+pub const CROWS_YEAR: f32 = 2.0;
 pub const CROW_FLOCK: u32 = 6;
 pub const CROW_FLOCK_EVERY: u32 = 2;
 pub const CROW_FLOCK_MOST: u32 = 20;

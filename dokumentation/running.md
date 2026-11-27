@@ -627,7 +627,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 315. Coal and iron mines are locked, naming the stone mine, until a stone mine is marked, then open (`coal_and_iron_mines_wait_for_a_stone_mine`).
 316. A town started from its hall alone, by water 300 px off, has its first clay pit built by the sixth day of spring (`the_first_clay_pit_stands_by_the_sixth_day_of_spring`; on day 3 here; none by then before 2026-11-26).
 317. A hauler has no ring; a warehouse and a garrison still do (`a_hauler_has_no_ring`).
-318. A raid on the last day of Y2's spring brings no crows, one on its first summer day does (`no_crows_before_the_second_summer`).
+318. No raid in Y2 brings crows, the first raids of Y3 do (`no_crows_before_the_third_year`).
 319. Six houses out of every market's reach in a town of eight people get a market among them; five do not (`a_neighbourhood_of_six_houses_without_a_market_gets_one`).
 320. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its stone mine, coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
 321. A carpenter's (locked, no forester) burnt down with one of the dead near the town is not marked out again; the dead gone, it is - the same kind, place and way round - and its ruin cleared (`a_building_burnt_down_is_marked_out_again`).
@@ -968,7 +968,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 656. Coal and iron mines are locked, naming the stone mine, until a stone mine is marked, then open (`coal_and_iron_mines_wait_for_a_stone_mine`).
 657. A town started from its hall alone, by water 300 px off, has its first clay pit built by the sixth day of spring (`the_first_clay_pit_stands_by_the_sixth_day_of_spring`; on day 3 here; none by then before 2026-11-26).
 658. A hauler has no ring; a warehouse and a garrison still do (`a_hauler_has_no_ring`).
-659. A raid on the last day of Y2's spring brings no crows, one on its first summer day does (`no_crows_before_the_second_summer`).
+659. No raid in Y2 brings crows, the first raids of Y3 do (`no_crows_before_the_third_year`).
 660. Six houses out of every market's reach in a town of eight people get a market among them; five do not (`a_neighbourhood_of_six_houses_without_a_market_gets_one`).
 661. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its stone mine, coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
 662. A carpenter's (locked, no forester) burnt down with one of the dead near the town is not marked out again; the dead gone, it is - the same kind, place and way round - and its ruin cleared (`a_building_burnt_down_is_marked_out_again`).
@@ -1027,7 +1027,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 715. A town started from its hall alone, by water 300 px off, has its first clay pit built by the sixth day of spring (`the_first_clay_pit_stands_by_the_sixth_day_of_spring`; on day 3 here; none by then before 2026-11-26).
 716. With a garrison's card open, a right click on the map puts its rally point there; with a house in hand the same click only puts the house away (`a_right_click_sets_the_open_garrisons_rally_point`).
 717. A hauler has no ring; a warehouse and a garrison still do (`a_hauler_has_no_ring`).
-718. A raid on the last day of Y2's spring brings no crows, one on its first summer day does (`no_crows_before_the_second_summer`).
+718. No raid in Y2 brings crows, the first raids of Y3 do (`no_crows_before_the_third_year`).
 719. Six houses out of every market's reach in a town of eight people get a market among them; five do not (`a_neighbourhood_of_six_houses_without_a_market_gets_one`).
 720. Arms by summer: left to the villagers with no garrison, the first arrowsmith is marked before summer's 5th day and by its 7th a weaponsmith, its stone mine, coal mine, iron mine and smelter marked first (`an_arrowsmith_and_a_weaponsmith_by_summer`; none at all before 2026-11-26).
 721. A carpenter's (locked, no forester) burnt down with one of the dead near the town is not marked out again; the dead gone, it is - the same kind, place and way round - and its ruin cleared (`a_building_burnt_down_is_marked_out_again`).
