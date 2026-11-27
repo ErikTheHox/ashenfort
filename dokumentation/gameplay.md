@@ -486,7 +486,11 @@ what it takes while anything is still missing. Done, it is upgraded as before.
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one
 of iron near the start. A mine must stand on a node of its kind, one mine to a node; while one is
-being placed, the nodes in view are ringed - green if free, red if taken. A mine never runs out
+being placed, each node of its kind in view is drawn as a patch of rock - a jagged outline round
+it, faintly filled, the same for that node every time - green if free, amber with a mine site
+going up on it, red worked by a mine, and over a worked one how much its mine still digs for its
+age (100% new, down to 50%; since 2026-11-27, the owner: "not a perfect circle but something to
+indicate its status" - a thin ring, green or red, before). A mine never runs out
 and does not wear the land away, but it digs less as it ages: all it can when new, falling
 evenly to half after twenty years, and never less. Pointing at a mine says how much it digs now.
 
