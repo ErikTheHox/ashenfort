@@ -4147,6 +4147,9 @@ do the same for waves 11 to 30
 Make it so that the first 5 wwaves have 6 day between them.
   Waves 1-5 would land on Y1 Fall5, Y1 Winter3, Y2 Spring1, Y2 Spring7, Y2 Summer5 (6 days apart). What should happen after wave 5? -> Shift all later
 we also dont want any crows until year 3
+crows should prefer to aim for grouped up enemy solders, or gravitas toward them, to make them feal fair.
+  How should the pull toward grouped soldiers work? -> Seek + prefer (Recommended)
+  What counts as a group, and does a crowd on a wall count? -> Any soldiers, walls too (Recommended)
 
 == What came of it: pull requests merged into main ==
 
