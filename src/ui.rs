@@ -1612,6 +1612,51 @@ impl Session {
 
     /// The build menu as it stands: the buildings of the open category (or
     /// the town hall, before there is one), then the categories.
+    /// Where the next wave's skulls stand on the screen, while the war map is
+    /// on (the owner, 2026-11-27): one for each spot it rises at
+    /// (`Game::next_wave_spots`), the top left of its plate in the UI's
+    /// pixels - on the spot when that is in view, else pinned to the view's
+    /// edge (under the top bar, over the build menu's tabs) on the line from
+    /// the middle of the screen - where the view looks from - toward it.
+    /// `fw` x `fh` the world's frame.
+    fn wave_skulls(&self, (uw, uh): (i32, i32), fw: usize, fh: usize) -> Vec<(i32, i32)> {
+        if !self.renderer.war_map {
+            return Vec::new();
+        }
+        let size = art::TOP_ICON + 4;
+        let bottom = Layout::tabs(&self.menu_rows()[1], uw, uh).y - 4;
+        let (x0, y0, x1, y1) = (2.0, (TOP_BAR + 2) as f32, (uw - size - 2) as f32, (bottom - size) as f32);
+        let (mx, my) = (((uw - size) / 2) as f32, ((uh - size) / 2) as f32);
+        self.game
+            .next_wave_spots()
+            .into_iter()
+            .map(|(wx, wy)| {
+                let (fx, fy) = self.cam.to_frame(fw, fh, wx, wy);
+                let (x, y) = ((fx * uw / fw.max(1) as i32 - size / 2) as f32, (fy * uh / fh.max(1) as i32 - size / 2) as f32);
+                let (dx, dy) = (x - mx, y - my);
+                // (How far along the line from the middle the view's edge is.)
+                let reach = |d: f32, lo: f32, hi: f32, m: f32| if d > 0.0 { (hi - m) / d } else if d < 0.0 { (lo - m) / d } else { f32::MAX };
+                let t = reach(dx, x0, x1, mx).min(reach(dy, y0, y1, my)).min(1.0);
+                ((mx + dx * t).round() as i32, (my + dy * t).round() as i32)
+            })
+            .collect()
+    }
+
+    /// The next wave's skulls (`wave_skulls`), on an amber plate - a loss's
+    /// is red; the line of the one the mouse is on, if any.
+    fn draw_wave_skulls(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {
+        let size = art::TOP_ICON + 4;
+        let mut pointed = None;
+        for (x, y) in self.wave_skulls((ui.w as i32, ui.h as i32), fw, fh) {
+            art::sign_plate(ui, x, y, size, art::pal::WARNING);
+            art::pic(ui, art::Pic::Skull, x + 2, y + 2);
+            if (x..x + size).contains(&mouse.0) && (y..y + size).contains(&mouse.1) {
+                pointed = self.game.next_raid().map(|(day, side)| format!("THE NEXT WAVE RISES HERE - DAY {day}, FROM {side}"));
+            }
+        }
+        pointed
+    }
+
     /// A skull over each place someone was lost in the last LOSS_MARK_TICKS
     /// (`fw` x `fh` the world's frame, the skulls in the UI's pixels); the
     /// line of the one the mouse is on, if any.
@@ -2872,6 +2917,11 @@ impl Session {
         if let Some(line) = self.draw_losses(ui, wfw, wfh, (input.mx, input.my)) {
             note = Some((line, WARN));
         }
+        // On the war map, a skull where the next wave rises - at the view's
+        // edge while that is out of it; pointed at, when and whence.
+        if let Some(line) = self.draw_wave_skulls(ui, wfw, wfh, (input.mx, input.my)) {
+            note = Some((line, WARN));
+        }
         // The status overlay: a sign over each building in trouble; the one
         // pointed at says what it is.
         let trouble = status::LAYERS[self.status_layer as usize % status::LAYERS.len()] == "TROUBLE";
@@ -3858,6 +3908,14 @@ impl Session {
                     let colour = if off.abs() <= 1.0 { art::pal::TRIM_LIGHT } else if (1.0..=2.5).contains(&off) { art::pal::EDGE } else { continue };
                     frame.paint_fine(cx as i32 + u, cy as i32 + v, [colour[0], colour[1], colour[2], 255]);
                 }
+            }
+        }
+        // On the war map, a skull where the next wave rises, kept inside it.
+        if self.renderer.war_map {
+            let half = art::TOP_ICON / 2;
+            for (sx, sy) in self.game.next_wave_spots() {
+                let (px, py) = to(sx, sy);
+                art::pic(frame, art::Pic::Skull, (px - half).clamp(x, x + w - art::TOP_ICON), (py - half).clamp(y, y + h - art::TOP_ICON));
             }
         }
         // The library's frame round it, its brass corners over the map's edge.
@@ -5649,6 +5707,51 @@ mod tests {
         let mine: Vec<usize> = (0..table.len()).filter(|&i| table[i] != bare[i]).collect();
         assert!(mine.iter().any(|&i| card[i] != bare[i]), "the card lies where the table does (else this shows nothing)");
         assert!(mine.iter().all(|&i| both[i] == table[i]), "the table over the card, as without it");
+    }
+
+    /// On the war map a skull marks where the next wave rises (the owner,
+    /// 2026-11-27): the first raids come from the east, so with the view on
+    /// the town it is pinned to the view's right-hand edge, level with the
+    /// spot; with the view on the spot, it stands on it, and pointed at
+    /// tells the day and the side; with the war map off, none.
+    #[test]
+    fn a_skull_marks_where_the_next_wave_rises() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(1024), 3);
+        game.autonomy = false;
+        game.raids = true;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 300.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
+        // (The dead's way to the town worked out: the spot is on it.)
+        for _ in 0..crate::config::FAR_REFRESH_TICKS + crate::config::FAR_INSTALL_DELAY + 40 {
+            game.tick();
+        }
+        let spots = game.next_wave_spots();
+        assert_eq!(spots.len(), 1, "one spot: {spots:?}");
+        let (sx, sy) = spots[0];
+        assert!(sx > 900.0 && (sy - 512.0).abs() < 40.0, "on the east edge, level with the town: ({sx}, {sy})");
+        let mut s = Session::with_game(game, Camera { x: 300.0, y: 512.0, zoom: 1 });
+        s.renderer.war_map = true;
+        let (w, h) = (480usize, 270usize);
+        let ui = (w as i32, h as i32);
+        let size = art::TOP_ICON + 4;
+        // Off in the east: pinned to the right-hand edge, level with it.
+        let pinned = s.wave_skulls(ui, w, h);
+        assert_eq!(pinned.len(), 1);
+        let (px, py) = pinned[0];
+        assert_eq!(px, ui.0 - size - 2, "at the right-hand edge: {pinned:?}");
+        let (_, fy) = s.cam.to_frame(w, h, sx, sy);
+        assert!((py + size / 2 - fy).abs() <= 3, "level with the spot ({fy}): {pinned:?}");
+        // In view: on the spot itself; pointed at, the day and the side.
+        s.cam = Camera { x: sx - 100.0, y: sy, zoom: 1 };
+        let on = s.wave_skulls(ui, w, h);
+        let (fx, fy) = s.cam.to_frame(w, h, sx, sy);
+        assert_eq!(on, vec![(fx - size / 2, fy - size / 2)], "on the spot");
+        let mut frame = Frame::new(w, h);
+        let line = s.draw_wave_skulls(&mut frame, w, h, (on[0].0 + 2, on[0].1 + 2));
+        assert!(line.as_deref().is_some_and(|l| l.contains("NEXT WAVE") && l.contains("FROM THE EAST")), "its tip: {line:?}");
+        // The war map off: no skull.
+        s.renderer.war_map = false;
+        assert!(s.wave_skulls(ui, w, h).is_empty(), "none with the war map off");
     }
 
     /// The war map's button under the gear (the owner, 2026-11-26): clicked,

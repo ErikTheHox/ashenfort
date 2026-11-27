@@ -3796,6 +3796,10 @@ Answers (the merged garrison): hiring - "Two hire buttons (Recommended)"; room -
 
 /goal Simulate the pathing for soldiers and eemies over mountians, water, small rivers. and check that it beaves as expected, does not get stuck, or the army split or anything that is not expected. make surea nay pathing test that logicaly works actualy works
 
+is it merged
+show a skull where the enemy will spawn in the next wave, multiple heads if multiple places
+Answers: when - "With the war overlay (Recommended)"; off screen - "Edge skull + minimap (Recommended)"; many spots - "One skull per spot (Recommended)".
+
 == Session cceac610 (2026-11-24) ==
 2026-11-24
 Lets look into the stone pathing, simulate a few games and expect stones, to be placed my mid summer for the first roads. Make sure stone roads texture are mostly gray
