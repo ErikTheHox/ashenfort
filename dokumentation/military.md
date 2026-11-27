@@ -333,8 +333,9 @@ other castle-building games; the rules are our own.
   Several at one building stand side by side above it. The war panel counts them, each by the
   sign the war map draws (`render::war_alerts`): breaches, no kit, no food, low arrows. And
   since 2026-11-27 (the owner's) it marks where the next wave will rise with a skull on an amber
-  plate (a loss's is red): on the spot on the map's edge when that is in view, else pinned to the
-  view's edge on the line from the middle of the screen toward it; and on the minimap. Pointed
+  plate (a loss's is red): on the spot on the map's edge while that is in view - out of view it
+  is not shown (pinned to the view's edge, toward it, till later that day; the owner: "dont have
+  it connected to the side of the screen if it is not visible") - and on the minimap. Pointed
   at, it tells the wave's day and side. One skull for each place the wave rises at - today a
   wave rises at one spot (`Game::next_wave_spots`), its crowd spread along the edge round it.
 - **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its

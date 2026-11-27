@@ -4121,6 +4121,7 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
 Make the areas where mines can be placed litle more unique, not a perfect circle but somthing to indicates its status
   Shape -> Rocky outcrop (Recommended)
   Status -> Free / site / working (Recommended), Old mine's pace (Recommended)
+Make the death skull only visible when in view, dont have it connected to the side of the screen if it is not visible
 
 == Session 101e170e (2026-11-27) ==
 lets make a training site, this is an open area when a garison are close they train, make it take a 16 days of training for them to reach max efficency. with it they are 50% more defense and damge, make it gradual if 10% training then 5% more bonus
