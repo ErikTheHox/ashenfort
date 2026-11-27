@@ -4689,3 +4689,4 @@ Now plan how to make a html website for this game, think on promotion pictures v
 2026-11-27 16:57 UTC  PR #602: Food buildings rebalanced; a food balance harness
 2026-11-27 21:47 UTC  PR #603: First five waves 6 days apart, the rest 4 days later; no crows before Y3
 2026-11-27 22:07 UTC  PR #605: Crows gravitate to grouped soldiers
+2026-11-27 22:33 UTC  PR #607: Website plan: the site, the trailer, the game in a browser, going open source (docs)
