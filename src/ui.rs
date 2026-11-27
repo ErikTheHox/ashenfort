@@ -2589,6 +2589,8 @@ impl Session {
         // The demolish tool over a building it can pull down: its picture
         // drawn at the cursor (the owner, 2026-11-24: missed several times).
         let mut pulling_down = false;
+        // (A worked mine's figures while a mine is in hand: `draw_nodes`.)
+        let mut node_figures: Vec<((i32, i32), String, [u8; 3])> = Vec::new();
         {
             let target: &mut Frame = if m == 2 {
                 zoomed.resize(wfw, wfh);
@@ -2690,7 +2692,7 @@ impl Session {
                     self.draw_aura(pose.x, pose.y, target);
                 }
                 if pose.kind.quarries().is_some() {
-                    self.draw_nodes(pose.kind, target);
+                    node_figures = self.draw_nodes(pose.kind, target);
                 }
                 // (Its own reach in gold; the others' are drawn while it is in hand.)
                 if let Some(r) = self.reach(pose.kind, (pose.x, pose.y), None) {
@@ -2894,6 +2896,13 @@ impl Session {
             if let Some(line) = self.draw_trouble_counts(ui, input) {
                 note = Some((line, WARN));
                 details.clear();
+            }
+        }
+        // (In the world frame's pixels, twice as many magnified.)
+        for ((x, y), figure, colour) in node_figures {
+            let (x, y) = (x * m as i32 - text_width(&figure) / 2, y * m as i32);
+            if y > TOP_BAR && y < menu_top - LINE {
+                text(ui, x, y, &figure, colour);
             }
         }
         if let Some((line, color)) = note {
@@ -3637,28 +3646,77 @@ impl Session {
         }
     }
 
-    /// While a mine is being placed: a ring round every node in view that a
-    /// mine of this kind could stand on - green if free, red if taken.
-    fn draw_nodes(&self, kind: Kind, frame: &mut Frame) {
+    /// While a mine is being placed: every node in view that a mine of this
+    /// kind could stand on, as a patch of rock (the owner, 2026-11-27: "not
+    /// a perfect circle but something to indicate its status") - a jagged
+    /// outline round it, the same for the node every time (by its place),
+    /// faintly filled: green if free, amber with a mine site going up on
+    /// it, red worked by a mine. The spot a mine can go is as it was, within
+    /// NODE_REACH of the node; the outline wanders a little in and out of
+    /// it. For each worked node, where to write what its mine still digs for
+    /// its age (`Game::mine_age_pace`), in this frame's pixels, and in what
+    /// colour.
+    fn draw_nodes(&self, kind: Kind, frame: &mut Frame) -> Vec<((i32, i32), String, [u8; 3])> {
+        use std::f32::consts::TAU;
+        // (So many corners to an outline, each up to NODE_RUGGED in or out,
+        // and some drawn in by up to NODE_NOTCH more: crags, not a blob nor
+        // a star.)
+        const POINTS: usize = 13;
+        const NODE_RUGGED: f32 = 0.14;
+        const NODE_NOTCH: f32 = 0.3;
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
         let r = (NODE_REACH / z).max(3.0);
+        let mut figures = Vec::new();
         for &(x, y, ore) in &self.game.world.nodes {
             if Some(ore) != kind.quarries() {
                 continue;
             }
-            let taken = self.game.node_at(kind, x, y).is_some_and(|(_, taken)| taken);
-            let colour = if taken { [226, 70, 60] } else { [110, 214, 100] };
             let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
-            if cx < -(r as i32) || cy < -(r as i32) || cx > fw as i32 + r as i32 || cy > fh as i32 + r as i32 {
+            let reach = (r * (1.0 + NODE_RUGGED)).ceil() as i32 + 1;
+            if cx < -reach || cy < -reach || cx > fw as i32 + reach || cy > fh as i32 + reach {
                 continue;
             }
-            let steps = (r * 8.0) as i32;
-            for k in 0..steps {
-                let a = k as f32 / steps as f32 * std::f32::consts::TAU;
-                frame.blend(cx + (a.cos() * r) as i32, cy + (a.sin() * r) as i32, colour, 220);
+            let mine = self.game.buildings.iter().flatten().find(|b| b.kind() == kind && (b.pose.x - x).hypot(b.pose.y - y) < NODE_REACH);
+            let colour = match mine {
+                None => [110, 214, 100],
+                Some(b) if !b.built => [236, 176, 60],
+                Some(_) => [226, 70, 60],
+            };
+            // The outline's corners, each its own way out, and straight
+            // edges between them: how far out the edge lies the way of a
+            // pixel (where the ray that way meets it).
+            let corner = |k: usize| {
+                let a = k as f32 / POINTS as f32 * TAU;
+                let cut = crate::rng::hash01(x as u32, y as u32, 0x0C7 + k as u32);
+                let notch = if cut < 0.4 { 1.0 - NODE_NOTCH * cut / 0.4 } else { 1.0 };
+                let d = r * notch * (1.0 - NODE_RUGGED + 2.0 * NODE_RUGGED * crate::rng::hash01(x as u32, y as u32, 0x0DE + k as u32));
+                (a.cos() * d, a.sin() * d)
+            };
+            let corners: [(f32, f32); POINTS] = std::array::from_fn(corner);
+            let edge = |dx: f32, dy: f32| {
+                let k = (dy.atan2(dx).rem_euclid(TAU) / TAU * POINTS as f32) as usize % POINTS;
+                let (a, b) = (corners[k], corners[(k + 1) % POINTS]);
+                let (ex, ey) = (b.0 - a.0, b.1 - a.1);
+                let l = dx.hypot(dy).max(0.01);
+                (a.0 * ey - a.1 * ex) / ((dx / l) * ey - (dy / l) * ex)
+            };
+            for dy in -reach..=reach {
+                for dx in -reach..=reach {
+                    let (d, e) = (((dx * dx + dy * dy) as f32).sqrt(), edge(dx as f32, dy as f32));
+                    if (d - e).abs() < 0.6 {
+                        frame.blend(cx + dx, cy + dy, colour, 230);
+                    } else if d < e {
+                        frame.blend(cx + dx, cy + dy, colour, 45);
+                    }
+                }
+            }
+            if let Some(b) = mine.filter(|b| b.built) {
+                let pace = self.game.mine_age_pace(b);
+                figures.push(((cx, cy - reach - LINE), format!("{}%", (pace * 100.0).round()), if pace < 0.75 { WARN } else { INK }));
             }
         }
+        figures
     }
 
     /// The town screen, as a card (in pictures since 2026-11-23, each with
