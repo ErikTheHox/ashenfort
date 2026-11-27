@@ -1493,6 +1493,7 @@ impl Game {
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
                     Kind::FireBrigade => BRIGADE_HORSES,
+                    Kind::MassGrave => MINE_CART_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     _ => return None,
                 };
