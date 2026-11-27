@@ -226,22 +226,30 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
 
 /// Is the water through a cell a stream, not a river or a lake: the
 /// shortest way across it - along a row, a column or a diagonal, through
-/// the cell's water pixel nearest its middle - no more than WADE_WIDEST px?
+/// the cell's water pixel nearest its middle - no more than WADE_WIDEST px,
+/// and the water going on both ways square to it (a stream's course)?
+/// (Since 2026-11-26: a line through the outermost pixel of a lake's
+/// curved shore, along it, is as short; but square to it the land is on
+/// one side, and that shore was a stream to the walking grid - the dead
+/// waded into a lake there and stood in it, `tests/pathing.rs`.)
 fn narrow(world: &World, cx: usize, cy: usize) -> bool {
     let off = |v: usize, c: usize| (2 * v as i32 - (2 * c * CELL + CELL - 1) as i32).abs();
     let pixels = (cy * CELL..cy * CELL + CELL).flat_map(|y| (cx * CELL..cx * CELL + CELL).map(move |x| (x, y)));
     let Some((x, y)) = pixels.filter(|&(x, y)| is_water(world.ground[y * world.size + x])).min_by_key(|&(x, y)| off(x, cx) + off(y, cy)) else { return false };
     // (In tenths of a pixel: a step on the slant is 1.4 px.)
     let most = WADE_WIDEST as i32 * 10;
+    let water = |px: i32, py: i32| world.inside(px, py) && is_water(world.ground[world.idx(px as usize, py as usize)]);
+    // (Two pixels of water on along the course, either way.)
+    let on = |sx: i32, sy: i32| (1..=2).all(|k| water(x as i32 + sx * k, y as i32 + sy * k));
     [(1, 0, 10), (0, 1, 10), (1, 1, 14), (1, -1, 14)].into_iter().any(|(dx, dy, step)| {
         let mut across = step;
         for sign in [1, -1] {
             let (mut px, mut py) = (x as i32 + dx * sign, y as i32 + dy * sign);
-            while across <= most && world.inside(px, py) && is_water(world.ground[world.idx(px as usize, py as usize)]) {
+            while across <= most && water(px, py) {
                 (across, px, py) = (across + step, px + dx * sign, py + dy * sign);
             }
         }
-        across <= most
+        across <= most && on(-dy, dx) && on(dy, -dx)
     })
 }
 

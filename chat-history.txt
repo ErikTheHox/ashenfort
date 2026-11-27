@@ -4602,3 +4602,4 @@ Combine the garrison building into one. have paths for the soldiers like smiths,
 2026-11-26 23:04 UTC  PR #582: dropped the trader, gold, mercenaries, hops and barley; upgrades for materials (#581)
 2026-11-26 23:43 UTC  PR #583: fewer stutters in a big town: capped nav refresh, farm calendars spread, dead costs parallel
 2026-11-26 23:56 UTC  PR #584: Pathing over mountains, lakes, streams and rivers checked; a company goes round by a far bridge in order, halts on its bank with no way over
+2026-11-27 00:53 UTC  PR #585: The dead over hard ground - a raid split round a lake no longer stands, lake shores are no streams, the stranded dead step back onto their way

@@ -846,12 +846,7 @@ impl Game {
         // keeping rank - 2026-11-26.)
         if dir == DIR_NONE && !s.reached && self.dead_far.is_some() && !self.buildings.iter().flatten().any(|b| (b.pose.x - s.x).hypot(b.pose.y - s.y) < DEAD_STRAYED) {
             let to = self.way_back(s).unwrap_or_else(|| self.centre());
-            if !self.shamble(s, to) {
-                // (Barred even so: straight there, as onto a wade.)
-                let d = (to.0 - s.x).hypot(to.1 - s.y).max(0.01);
-                let step = self.pace(s).min(d);
-                (s.x, s.y) = (s.x + (to.0 - s.x) / d * step, s.y + (to.1 - s.y) / d * step);
-            }
+            self.step_back(s, to);
             return;
         }
         // Arrayed, on the march in sight: to its place across the front,
@@ -880,8 +875,15 @@ impl Game {
             // here: round water, a mountain's spur, what stands between
             // (the owner, 2026-11-24: straight at it, they stood for good
             // behind a pond or a house already burning). Else straight.
-            if !self.by_its_way(s, s.aim) && !self.by_a_way_round(s) {
-                self.shamble(s, to);
+            if !self.by_its_way(s, s.aim) && !self.by_a_way_round(s) && !self.shamble(s, to) {
+                // (None of those leads on from where it stands - a few open
+                // pixels of a cell the grid has shut, at water's edge, where
+                // no way starts: back onto the dead's way first, as one
+                // strayed - two stood there for good 450 px out, the town
+                // across the water, 2026-11-26: `tests/dead_stuck.rs`.)
+                if let Some(back) = self.way_back(s) {
+                    self.step_back(s, back);
+                }
             }
             return;
         }
@@ -1016,6 +1018,18 @@ impl Game {
                 let stuck = |w: &&(f32, f32, f32, f32)| (w.0 - f.c.0) * f.h.0 + (w.1 - f.c.1) * f.h.1 < f.rank - w.2 - w.3;
                 let going: Vec<&(f32, f32, f32, f32)> = all.iter().copied().filter(|w| !stuck(w)).collect();
                 if going.len() == all.len() { Some(f) } else { front_of(&going) }
+            });
+            // (A raid split round water or a mountain - half by each end
+            // of a lake - has its middle out where none of it can go: no
+            // front to keep rank by there. Each goes its own way till the
+            // middle is on their ground again: kept to a front out on the
+            // lake, those ahead of it held for those behind and the push
+            // across drew both halves to the shore, where a raid stood a
+            // day and more, 2026-11-26 - `tests/pathing.rs`.)
+            let front = front.filter(|f| {
+                let c = CELL as f32;
+                let way = self.dead_far.as_ref().is_some_and(|far| far.dir_at((f.c.0 / c) as i32, (f.c.1 / c) as i32) != DIR_NONE);
+                way && self.world.inside(f.c.0 as i32, f.c.1 as i32) && !self.barred(DeadKind::Skeleton, f.c.0, f.c.1)
             });
             arrays.fronts.push(front);
             let mu = &mut self.musters[m];
@@ -1668,8 +1682,16 @@ impl Game {
         true
     }
 
-    /// A step straight toward `to` - or, with a wall in the way, along it.
-    /// False if it cannot move at all.
+    /// A step toward `to`, back onto the way (`way_back`): barred even so,
+    /// straight there, as onto a wade.
+    fn step_back(&self, s: &mut Skeleton, to: (f32, f32)) {
+        if !self.shamble(s, to) {
+            let d = (to.0 - s.x).hypot(to.1 - s.y).max(0.01);
+            let step = self.pace(s).min(d);
+            (s.x, s.y) = (s.x + (to.0 - s.x) / d * step, s.y + (to.1 - s.y) / d * step);
+        }
+    }
+
     /// The middle of the nearest cell, within DEAD_WAY_BACK cells, that the
     /// dead's way to the town leads on from, if any: where one off it a
     /// step or two goes back to.
@@ -1685,6 +1707,8 @@ impl Game {
             .map(|(dx, dy)| ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0))
     }
 
+    /// A step straight toward `to` - or, with a wall in the way, along it.
+    /// False if it cannot move at all.
     fn shamble(&self, s: &mut Skeleton, to: (f32, f32)) -> bool {
         let (dx, dy) = (to.0 - s.x, to.1 - s.y);
         let d = dx.hypot(dy).max(0.01);

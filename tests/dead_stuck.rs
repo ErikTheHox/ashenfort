@@ -97,6 +97,20 @@ fn a_valleys_first_raid_reaches_the_town() {
     }
 }
 
+/// The first raid comes on to the town over passes and open land too:
+/// none of it stands still on the way (before 2026-11-26, with the slower
+/// game's smaller town, on these two maps two stood for good 450 px out on
+/// the few open pixels of a cell shut by water, and three in the town,
+/// none of their ways leading on from where they stood: `Game::step_back`).
+#[test]
+fn a_first_raid_reaches_the_town_over_passes_and_open_land() {
+    for layout in [Layout::Passes, Layout::Open] {
+        let (stuck, away) = follow_raid(layout, 1, 4096, 3);
+        assert!(stuck.is_empty(), "{layout:?}: the dead stood still on their way in:\n{}", stuck.join("\n"));
+        assert!(away.iter().all(|&d| d < 400), "{layout:?}: at the town by the third day: {away:?}");
+    }
+}
+
 #[test]
 #[ignore = "a look for the stuck, printed: see the file's head"]
 fn look_for_the_stuck() {
