@@ -715,6 +715,41 @@ the edges; less, and more water stands in hollows), and `river_flow`, `river_wid
   `PASS_FADE`), so every road has its pass. The road's course choice (`lay_old_roads`) counts a
   mountain pixel as far worse than any water.
 
+### The mountains' own height map
+
+Since 2026-11-27 a range is drawn from a height map of its own, `World::peaks` (`src/peaks.rs`),
+that the game never reads: the ground layer says where a mountain is, as before. It is made at
+the end of `generate_laid` from the finished ground (`peaks::build`, a read-only world), is not
+saved (`#[serde(skip)]`; a loaded save takes it from the map made again), and a blank world has
+none (`Peaks::at` then gives level rock).
+
+`peaks::build`, on `PEAK_CELL` (8 px) squares:
+1. **rock:** a square is mountain where most of its pixels are `G_MOUNTAIN`;
+2. **inward:** each square's distance from the foot (`sweep`, two passes over the grid; no foot
+   at the map's edge);
+3. **the land before the water:** rising from the foot over about three times `RISE`, in broad
+   swells of warped noise, highest where the land's own height has its massifs;
+4. **water:** `terrain::drain` over it, rain on the rock only, the foot its outlet; a square with
+   `STREAM_LEAST` squares' rain is a stream, its bed cut down by up to `CUT` of the land's
+   height where `FLOW_FULL` run together;
+5. **slopes:** every square is as high as the lowest of stream bed (or foot) plus the way from
+   it at `SLOPE` a pixel (`sweep` again): valleys with ridges between them, the deeper the more
+   water;
+6. **gullies:** `terrain::erode`, `GULLY_WAVE` apart;
+7. **the figures kept** (`lit`), four `u16` a square: the height (times `STRETCH`), the light on
+   its face (60% from the north-west, 20% each from the north and the west, half way up the
+   sky; `FLAT` on level ground), how steep, how much water. `Peaks::far` is the same from the
+   means of 4 x 4 squares, for zoom 16 and beyond.
+
+`render::mountain_pixel` reads the four figures smoothly between squares (`Peaks::at`). The
+light comes in `PEAK_STEPS` steps, a little dithered (by the frame's pixels); at zoom 1 and 2
+half of it is the rise of the rock over 6 px (sharp faces) and ledges are drawn along the
+contours (`PEAK_LEDGES`); to zoom 4 the renderer's noise adds outcrops. Zones by height: scree
+and heath under `PEAK_LOW` where it is not steep, pale rock over `PEAK_PALE`, snow over
+`PEAK_SNOW` (all year, and lower while snow lies) on faces under `SNOW_STEEP`; the far faces
+are tinted blue, the near ones warm; valleys darker by their water. The land's own slope
+shading (`world_pixel`) is not laid on a mountain pixel. Pictures: [mountains/](mountains/README.md).
+
 **The fjord coast** (`world::Coast`, on maps whose half is at least `COAST_MIN`) works in its
 own terms: how far in from the sea's map edge (`a`) and how far along it (`b`); the seed picks
 the south or west edge. `Coast::shore` is the shore's distance in, per pixel along. Each fjord

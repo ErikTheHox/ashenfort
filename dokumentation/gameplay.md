@@ -188,11 +188,14 @@ on the map.
   range stood just under the snow line: 80-90% under snow in winter, now about 30%). Since
   2026-11-27 (the owner: "we don't want the flatness") the rock is not flat: ridges about 1,100 px
   apart, with smaller ones a third of that between them, and the valleys between, all mountain still
-  (never down to where the range would open). They are lit as mountains are, and a mountain's face
-  also takes the light by the lie of its whole side, some 110 px across, not only by its own few
-  pixels - so a range reads as ridges and valleys from far out. In winter the snow lies on the
-  ridges' crests, about 38% of the mountains (14% all year); the `map` scenario prints the shares
-  and shoots a range by the north edge (`map_range_*`).
+  (never down to where the range would open). Since 2026-11-27 (the owner: the vast grey ranges more appealing, by a height map, the area
+  still unusable) a range is **drawn** from a height map of its own, which the game never reads
+  - where a mountain is, and that nobody walks or builds there, is as before: valleys run out to
+  the foot with ridges between them, lit from the north-west; scree and heath low down, bare
+  rock, pale rock on the heights, snow on the highest crests all year (about 4% of a valley's
+  mountains) and lower in winter; ledges in the rock from close by. The `map` scenario prints
+  how high the mountains stand and shoots a range by the north edge (`map_range_*`); before and
+  after in [mountains/](mountains/README.md).
 
 ### The fjord coast
 

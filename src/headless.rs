@@ -132,14 +132,15 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, (ax + bx) / 2.0, (ay + by) / 2.0, 2, &format!("map_old_bridge_{k}"), &args.out);
             }
             println!("old roads: {} bridges", bridges.len());
-            // How much of the mountains is high enough for snow, in winter
-            // (over 0.8) and all year (0.95) - the owner wants most of a
-            // range bare rock (2026-11-25).
+            // How high the mountains stand on their own height map (drawn
+            // by it, `peaks.rs`): the share of their squares over each height.
             {
-                let w = &game.world;
-                let hs: Vec<f32> = (0..w.size).step_by(16).flat_map(|y| (0..w.size).step_by(16).map(move |x| (x, y))).filter(|&(x, y)| w.ground[w.idx(x, y)] == crate::world::G_MOUNTAIN).map(|(x, y)| w.height(x as f32, y as f32)).collect();
-                let share = |line: f32| hs.iter().filter(|&&h| h > line).count() as f32 * 100.0 / hs.len().max(1) as f32;
-                println!("mountain snow: winter {:.0}%, all year {:.0}%", share(0.8), share(0.95));
+                let hs: Vec<u16> = game.world.peaks.v.iter().map(|p| p[0]).filter(|&h| h > 0).collect();
+                let share = |line: f32| hs.iter().filter(|&&h| h as f32 > line * 65535.0).count() as f32 * 100.0 / hs.len().max(1) as f32;
+                let t = Instant::now();
+                let again = crate::peaks::build(&game.world);
+                println!("mountains' height map: {} squares, made in {:.0} ms", again.v.len(), t.elapsed().as_secs_f64() * 1000.0);
+                println!("mountain heights: over 0.2 {:.0}%, 0.4 {:.0}%, 0.6 {:.0}%, 0.8 {:.0}%", share(0.2), share(0.4), share(0.6), share(0.8));
             }
             // A range by the north edge, deep in it: its ridges, at
             // midsummer and midwinter (the owner, 2026-11-27).
@@ -161,6 +162,7 @@ pub fn run(args: &Args) {
                     for (name, season) in [("summer", 1), ("winter", 3)] {
                         game.clock.tick = (season * SEASON_DAYS as u64 + SEASON_DAYS as u64 / 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
                         shot(&game, &mut renderer, x, y, 1, &format!("map_range_{name}"), &args.out);
+                        shot(&game, &mut renderer, x, y, 2, &format!("map_range_{name}_z2"), &args.out);
                         shot(&game, &mut renderer, x, y, 4, &format!("map_range_{name}_z4"), &args.out);
                         shot(&game, &mut renderer, x, y, 16, &format!("map_range_{name}_z16"), &args.out);
                     }

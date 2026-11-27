@@ -11,6 +11,7 @@ mod light;
 pub mod palette;
 mod particles;
 
+use crate::peaks;
 use crate::config::{ZOOMS, HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, Labour, NONE};
@@ -382,6 +383,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // Per-pixel grain on top of a slow drift in tone.
     let mut f = 222 + ((h >> 24) & 31) + (patch >> 3);
     let can = w.canopy[i];
+    // (A mountain's faces are lit by its own height map, not the land's.)
+    let mut peak = false;
     let c: Rgb = if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
@@ -489,7 +492,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                 }
             }
         } else if w.ground[i] == G_MOUNTAIN {
-            mountain_pixel(scene, x, y, hill, &mut f, snow, snow_roll)
+            peak = true;
+            mountain_pixel(scene, x, y, &mut f, snow)
         } else if w.ground[i] == G_PAVED {
             // A stone road: round cobbles, each a little out of its row,
             // between darker joints (`cobble`); each its own shade, lit on
@@ -570,9 +574,11 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     };
     // Shading of the slopes, lit from the north-west, to give the land shape:
     // faint on the lowland, strong high on the mountainsides.
-    let steep = smoothstep(0.3, 0.55, hill);
-    let most = 0.12 + 0.2 * steep;
-    f = (f as f32 * (1.0 + (slope * (2.5 + 7.5 * steep)).clamp(-most, most))) as u32;
+    if !peak {
+        let steep = smoothstep(0.3, 0.55, hill);
+        let most = 0.12 + 0.2 * steep;
+        f = (f as f32 * (1.0 + (slope * (2.5 + 7.5 * steep)).clamp(-most, most))) as u32;
+    }
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.
@@ -643,26 +649,59 @@ fn cobble(x: usize, y: usize) -> Option<(u32, i32)> {
     Some((near.1, if toward > 1.2 { 1 } else if toward < -1.2 { -1 } else { 0 }))
 }
 
-/// How far either way along the light a mountain pixel looks for the lie of
-/// its mountainside (`mountain_pixel`).
-const MOUNTAIN_BROAD: f32 = 40.0;
+/// How a range is laid out up its height (`peaks.rs`, 0 at the foot to 1):
+/// scree and heath below PEAK_LOW where it is not too steep, pale rock from
+/// PEAK_PALE, snow from the first of PEAK_SNOW all year and from the second
+/// while snow lies on the land - never on a face steeper than SNOW_STEEP.
+const PEAK_LOW: f32 = 0.2;
+const PEAK_PALE: f32 = 0.6;
+const PEAK_SNOW: (f32, f32) = (0.8, 0.52);
+const SNOW_STEEP: f32 = 0.8;
+/// The light on a face comes in this many steps, dithered between them.
+const PEAK_STEPS: f32 = 6.0;
+/// Ledges in the rock, seen from close by: this many up the whole height.
+const PEAK_LEDGES: f32 = 34.0;
 
-/// A pixel of a mountain range: bare rock, lit strongly on the faces turned
-/// toward the light and dark on the others, a dark line of cliff where it
-/// meets the land, snow on the crests all year and lower down in winter.
+/// A pixel of a mountain range, drawn from the mountains' own height map
+/// (`World::peaks`): the faces turned to the north-west light, the others
+/// dark and blue; scree and heath low down, bare rock, pale rock and snow on
+/// the heights; a dark line of cliff where it meets the land.
 #[inline]
-fn mountain_pixel(scene: &Scene, x: usize, y: usize, height: f32, f: &mut u32, snow: Rgb, roll: u32) -> Rgb {
+fn mountain_pixel(scene: &Scene, x: usize, y: usize, f: &mut u32, snow: Rgb) -> Rgb {
     const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
     let (w, pal) = (scene.w, scene.pal);
-    let (fx, fy) = (x as f32, y as f32);
-    let slope = w.height(fx - 6.0, fy - 6.0) - w.height(fx + 6.0, fy + 6.0);
-    // (And the lie of the whole mountainside, some 110 px across: the big
-    // ridges and valleys of a range catch the light too - the owner,
-    // 2026-11-27: "we don't want the flatness".)
-    let broad = w.height(fx - MOUNTAIN_BROAD, fy - MOUNTAIN_BROAD) - w.height(fx + MOUNTAIN_BROAD, fy + MOUNTAIN_BROAD);
-    // The light on the faces in a few steps, dithered between them.
-    let light = ((slope * 7.0 + broad * 4.0).clamp(-0.45, 0.45) * 5.0 + BAYER[(y & 3) * 4 + (x & 3)] / 16.0).floor() / 5.0;
-    *f = (*f as f32 * (1.0 + light)) as u32;
+    let z = scene.zoom.max(1) as usize;
+    let [height, mut light, steep, stream] = w.peaks.at(x, y, z >= 16);
+    // The rock's own roughness, lit the same way: outcrops some 20 px
+    // across, and from close by the stones on them.
+    let rough = |by: usize, far: usize| {
+        let at = |x: usize, y: usize| scene.noise[((y * by) & (NOISE - 1)) * NOISE + ((x * by) & (NOISE - 1))] as f32;
+        (at(x + far, y + far) - at(x, y)) / 255.0
+    };
+    if z <= 2 {
+        // From close by the faces are sharp: the light by the rise of the
+        // rock over a few pixels, not a square's.
+        let (near, far) = (w.peaks.at(x.saturating_sub(3), y.saturating_sub(3), false)[0], w.peaks.at(x + 3, y + 3, false)[0]);
+        let rise = (far - near) / peaks::STRETCH * peaks::STEEPNESS / 6.0;
+        let sharp = (rise + std::f32::consts::SQRT_2) / (2.0 * (1.0 + 4.0 * steep * steep).sqrt());
+        light = 0.45 * light + 0.55 * sharp.clamp(0.0, 1.0);
+        // Ledges in the rock, along the lie of the mountainside: lit where
+        // one steps up toward the far side, in shadow where it drops.
+        let ledge = |h: f32, x: usize, y: usize| (h * PEAK_LEDGES + scene.noise[(y & (NOISE - 1)) * NOISE + (x & (NOISE - 1))] as f32 / 170.0).floor();
+        let (here, beyond) = (ledge(height, x, y), ledge(w.peaks.at(x + z, y + z, false)[0], x + z, y + z));
+        if beyond > here {
+            light += 0.1;
+        } else if beyond < here {
+            light -= 0.14;
+        }
+    }
+    if z <= 4 {
+        light += rough(1, 3) * 0.7;
+    }
+    // (Dithered by the frame's pixels, so it holds from far out too - and
+    // only a little: flat faces with ragged edges, not a mesh.)
+    let dither = BAYER[((y / z) & 3) * 4 + ((x / z) & 3)] / 16.0;
+    let light = ((light * PEAK_STEPS + 0.35 + dither * 0.3).floor() / PEAK_STEPS).clamp(0.0, 1.0);
     // (Not beside a trickle running down it: mountain again just beyond the water.)
     let at = |px: i32, py: i32| if w.inside(px, py) { w.ground[py as usize * w.size + px as usize] } else { G_MOUNTAIN };
     let cliff = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
@@ -670,20 +709,34 @@ fn mountain_pixel(scene: &Scene, x: usize, y: usize, height: f32, f: &mut u32, s
         let g = at(px, py);
         g != G_MOUNTAIN && !(g == G_WATER && (at(px + dx, py + dy) == G_MOUNTAIN || at(px + 2 * dx, py + 2 * dy) == G_MOUNTAIN))
     });
-    // Crevices and the lines of the strata in the rock.
-    let h = hash2(x as u32, y as u32, 0x6B);
-    if cliff {
-        *f = (*f * 140) >> 8;
-    } else if h & 15 == 0 || (scene.noise[((y * 5) & (NOISE - 1)) * NOISE + ((x * 2) & (NOISE - 1))] as u32 * 4) % 256 < 30 {
-        *f = (*f * 200) >> 8;
-    }
-    // Snow on the crests, on the faces the sun reaches - lower down in winter.
-    let line = if pal.snow_ground > 0 { 0.8 } else { 0.95 };
-    if !cliff && slope > -0.02 && height + (roll as f32 / 256.0 - 0.5) * 0.08 > line {
+    // How high up, the zones' edges ragged and dithered.
+    let patch = scene.noise[((y * 2) & (NOISE - 1)) * NOISE + ((x * 2) & (NOISE - 1))] as f32 / 255.0;
+    let up = height + (patch - 0.5) * 0.12 + (dither - 0.5) * 0.05;
+    let rock = pal.ground[G_MOUNTAIN as usize][0];
+    let snowed = !cliff && steep < SNOW_STEEP && up > if pal.snow_ground > 0 { PEAK_SNOW.1 } else { PEAK_SNOW.0 };
+    let c = if snowed {
         snow
+    } else if up < PEAK_LOW && steep < 0.55 {
+        // Scree, and heath in patches on it.
+        if patch > 0.55 { palette::mix(rock, pal.scrub, 0.4) } else { palette::mix(rock, pal.ground[G_GRAVEL as usize][0], 0.7) }
+    } else if up > PEAK_PALE {
+        palette::mix(rock, [168, 170, 178], 0.45)
     } else {
-        pal.ground[G_MOUNTAIN as usize][0]
+        rock
+    };
+    // The light: snow is bright even on the far faces.
+    let (least, most) = if snowed { (0.7, 1.16) } else { (0.56, 1.3) };
+    let k = if light < peaks::FLAT { least + (1.0 - least) * light / peaks::FLAT } else { 1.0 + (most - 1.0) * (light - peaks::FLAT) / (1.0 - peaks::FLAT) };
+    // (Darker down in the valleys, where the water runs.)
+    *f = (*f as f32 * k * (1.0 - 0.3 * stream)) as u32;
+    if cliff {
+        *f = (*f * 150) >> 8;
+    } else if !snowed && hash2(x as u32, y as u32, 0x6B) & 31 == 0 {
+        // A crack in the rock.
+        *f = (*f * 205) >> 8;
     }
+    // The far faces are blue with the sky's light, the near ones warm.
+    if light < peaks::FLAT { palette::mix(c, [58, 66, 96], (peaks::FLAT - light) * 0.5) } else { palette::mix(c, [190, 178, 150], (light - peaks::FLAT) * 0.5) }
 }
 
 /// The colour a deep wheel rut darkens the ground toward: wet mud.
@@ -756,6 +809,8 @@ struct Scene<'a> {
     shadow: [(i32, i32); 8],
     /// Close enough to see wheel ruts.
     ruts: bool,
+    /// World pixels to a pixel of the frame.
+    zoom: i32,
 }
 
 /// The shadow offsets for this moment. Shadows fall the way the hour hand
@@ -782,7 +837,7 @@ fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
 
 #[allow(clippy::too_many_arguments)]
 fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], frame: &mut Frame) {
-    let scene = Scene { w, pal, noise, flicker, gust, shadow, ruts: cam.zoom <= 2 };
+    let scene = Scene { w, pal, noise, flicker, gust, shadow, ruts: cam.zoom <= 2, zoom: cam.zoom };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
     let size = w.size as i32;
