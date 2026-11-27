@@ -7,7 +7,7 @@ use final_defense::render::{Camera, Frame};
 use final_defense::settings::{Action, Settings};
 use final_defense::sim::building::Kind;
 use final_defense::sim::{Game, Setup};
-use final_defense::ui::menu::{KeyHit, KeyList, SetupHit, SetupPage, SETUP_FIRST};
+use final_defense::ui::menu::{KeyHit, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, SETUP_FIRST};
 use final_defense::ui::scroll::Hit;
 use final_defense::ui::{wave_in, Input, Key, Session, Tool};
 use final_defense::world::{Layout, World};
@@ -602,4 +602,16 @@ fn one_esc_or_a_right_click_closes_a_building_clicked() {
     go(&mut s, at(false, true, vec![]));
     go(&mut s, at(false, false, vec![]));
     assert!(!s.game_menu, "nor does a right click ask for the game menu");
+}
+
+/// The settings page has DEFAULTS beside BACK (the owner, 2026-11-27).
+#[test]
+fn the_settings_page_has_defaults_beside_back() {
+    let s = Settings::default();
+    let page = SettingsPage { s: &s, open: false };
+    let ui = Frame::layer(480, 270, UI_DETAIL);
+    let (w, h) = (ui.w as i32, ui.h as i32);
+    let at = |want: SetHit| (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).find(|&(x, y)| page.hit(&ui, x, y) == Some(want));
+    let (d, b) = (at(SetHit::Defaults).expect("a DEFAULTS button"), at(SetHit::Back).expect("a BACK button"));
+    assert!(d.0 < b.0 && (d.1 - b.1).abs() < 4, "side by side, DEFAULTS first: {d:?} {b:?}");
 }

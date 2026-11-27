@@ -536,6 +536,17 @@ impl Game {
         Some((self.raid_day(self.raids_sent).max(dawn), side))
     }
 
+    /// Where the next wave will rise, while raids are on and the hall
+    /// stands: a spot on the map's edge for each place it rises at - today
+    /// one (`find_raid_from`), its crowd spread along the edge round it
+    /// (`edge_place`). The war map marks each with a skull.
+    pub fn next_wave_spots(&self) -> Vec<(f32, f32)> {
+        if !self.raids || self.hall.is_none() {
+            return Vec::new();
+        }
+        self.find_raid_from().into_iter().collect()
+    }
+
     /// Where the dead come from: those about now, while there are any; else
     /// where the next raid will.
     pub fn raid_start(&self) -> Option<(f32, f32)> {
