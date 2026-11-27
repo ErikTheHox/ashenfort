@@ -2313,7 +2313,7 @@ impl Game {
     pub fn upgraded(&mut self, i: u16) -> Result<(), &'static str> {
         self.upgrades.retain(|&u| u != i);
         if let Some(Some(b)) = self.buildings.get_mut(i as usize) {
-            (b.upgrading, b.up_work, b.up_goods) = (false, 0, [0; 2]);
+            (b.upgrading, b.up_work, b.up_goods) = (false, 0, [0; 3]);
         }
         self.apply_upgrade(i)
     }
@@ -2433,7 +2433,7 @@ impl Game {
             upgraded: false,
             upgrading: false,
             up_work: 0,
-            up_goods: [0; 2],
+            up_goods: [0; 3],
             joining: None,
             style,
             built: false,

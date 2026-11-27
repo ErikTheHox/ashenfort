@@ -4531,6 +4531,7 @@ fn a_hauler_upgraded_takes_twice_the_haulers() {
     // 2026-11-26: no gold - "materials, built like a site").
     game.set_stock(Cargo::Wood, 200);
     game.set_stock(Cargo::Stone, 200);
+    game.set_stock(Cargo::RoofTiles, 200);
     game.apply(Command::Upgrade(center)).unwrap();
     let mut days = 0;
     while !game.buildings[center as usize].as_ref().unwrap().upgraded {
@@ -4538,7 +4539,11 @@ fn a_hauler_upgraded_takes_twice_the_haulers() {
         run(&mut game, DAY_TICKS);
         days += 1;
     }
-    assert!(game.stock(Cargo::Wood) <= 160 && game.stock(Cargo::Stone) <= 180, "its materials used: {} wood, {} stone", game.stock(Cargo::Wood), game.stock(Cargo::Stone));
+    assert!(game.stock(Cargo::Wood) <= 160 && game.stock(Cargo::Stone) <= 180 && game.stock(Cargo::RoofTiles) <= 160, "its materials used: {} wood, {} stone, {} bricks", game.stock(Cargo::Wood), game.stock(Cargo::Stone), game.stock(Cargo::RoofTiles));
+    // (Every upgrade takes at least UPGRADE_BRICKS bricks: the owner, 2026-11-27.)
+    for kind in [Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Logistics] {
+        assert!(kind.upgrade_cost().iter().any(|&(c, n)| c == Cargo::RoofTiles && n >= UPGRADE_BRICKS), "{} upgrade: at least {UPGRADE_BRICKS} bricks", kind.name());
+    }
     run(&mut game, DAY_TICKS / 2);
     assert_eq!(crew(&game), 2 * LOGISTICS_STAFF as usize, "upgraded: twice the haulers");
     game.apply(Command::Staff(center, Some(3))).unwrap();

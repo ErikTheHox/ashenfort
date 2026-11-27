@@ -3733,7 +3733,7 @@ pub struct Building {
     pub up_work: u32,
     /// Its upgrade's materials brought so far, by `Kind::upgrade_cost`.
     #[serde(default)]
-    pub up_goods: [u16; 2],
+    pub up_goods: [u16; 3],
     /// A cottage being joined with the one beside it (its index) into a
     /// town house (`Game::plan_joins`): the work done as a new roof's.
     #[serde(default)]
