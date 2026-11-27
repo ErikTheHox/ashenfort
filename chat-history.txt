@@ -4147,6 +4147,23 @@ do the same for waves 11 to 30
 Make it so that the first 5 wwaves have 6 day between them.
   Waves 1-5 would land on Y1 Fall5, Y1 Winter3, Y2 Spring1, Y2 Spring7, Y2 Summer5 (6 days apart). What should happen after wave 5? -> Shift all later
 we also dont want any crows until year 3
+crows should prefer to aim for grouped up enemy solders, or gravitas toward them, to make them feal fair.
+  How should the pull toward grouped soldiers work? -> Seek + prefer (Recommended)
+  What counts as a group, and does a crowd on a wall count? -> Any soldiers, walls too (Recommended)
+
+== Session 7a0d4c01 (2026-11-27) ==
+now itsinstalled, try to build it
+can you build it for windows from inside wsl?
+Now plan how to make a html website for this game, think on promotion pictures videos(can you auto genrate one of this, just as part of the plan to start with one of the last step)? THen can we build this game for the website? can this game be built to run in a browser. But the promotion site will need html, pictures, links to the github this is gonna be a total opensorce fre to do what every you want with kind of game
+  Which licence should Final Defense carry when it goes open source? -> MIT (Recommended)
+  How should the repository go public (all commits, the addresses, every prompt)? -> As it is, after a key scan (Recommended)
+  How far should the browser version go? -> A demo (Recommended)
+  Should the website tell how the game was made (Claude Code, chat-history.txt, token-usage.md)? -> Yes, a section of its own (Recommended)
+
+== Session 77664e06 (2026-11-27) ==
+Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
+  Answers: scope - "Drawing only (Recommended)" (a second height map only the renderer reads; maps and saves as they were); what is drawn in the ranges - "Alpine zones (Recommended)" (scree and heath low, rock, pale rock, snow and glaciers high, tarns; no trees); approval - "Show me PNGs first (Recommended)" (the height map and the look first, shown before and after at several zooms, the rest once approved).
+yes this looks awsome, yes go for the flip in the same PR
 
 == Session 51be9c10 (2026-11-27) ==
 think on how to improve the start screen of final, defense what more things can we add. make the screen support 4k screens, so a slightly bigger town.
@@ -4683,3 +4700,6 @@ think on how to improve the start screen of final, defense what more things can 
 2026-11-27 16:43 UTC  PR #601: The next wave's skull only while its spot is in view, not pinned to the screen's edge
 2026-11-27 16:57 UTC  PR #602: Food buildings rebalanced; a food balance harness
 2026-11-27 21:47 UTC  PR #603: First five waves 6 days apart, the rest 4 days later; no crows before Y3
+2026-11-27 22:07 UTC  PR #605: Crows gravitate to grouped soldiers
+2026-11-27 22:33 UTC  PR #607: Website plan: the site, the trailer, the game in a browser, going open source (docs)
+2026-11-27 22:51 UTC  PR #608: Mountains drawn from a height map of their own (ridges, valleys, scree, snow, tarns, glaciers - the ground untouched, still impassable); the lowland's slopes lit from the north-west

@@ -12694,3 +12694,38 @@ fn a_carpenter_keeps_its_first_cart() {
     let b = game.buildings[carpenter as usize].as_ref().unwrap();
     assert!(own(&game) + b.cart_away as u32 <= 1, "one of its own, no more");
 }
+
+/// Crows gravitate to grouped soldiers (the owner, 2026-11-27: "to make
+/// them feel fair" - they fly into the bows): with no one in sight one
+/// flies to the company far out, not round the town; in sight, the company 60 px
+/// off goes before a lone villager 20 px off.
+#[test]
+fn crows_go_for_grouped_soldiers() {
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    let (mut game, _, company) = walled_company(79);
+    // The company out in the south-east corner, far from the town the
+    // crows wheel round; the crow comes in from the south-west.
+    game.apply(Command::Move(company, (850.0, 900.0))).unwrap();
+    run(&mut game, 2000);
+    let mut crow = Skeleton::new(0, 100.0, 900.0, DeadKind::Crow);
+    crow.hp = 200;
+    game.skeletons.push(crow);
+    let reached = (0..900).find(|_| {
+        game.tick();
+        let c = &game.skeletons[0];
+        game.soldiers.iter().any(|m| (m.x - c.x).hypot(m.y - c.y) < 10.0)
+    });
+    assert!(reached.is_some(), "flew 750 px to the company, not round the town");
+    game.skeletons.clear();
+    // (From the company as it stands now: its bowmen went after the crow.)
+    let n = game.soldiers.len() as f32;
+    let mid = game.soldiers.iter().fold((0.0, 0.0), |a, m| (a.0 + m.x / n, a.1 + m.y / n));
+    let from = (mid.0 + 60.0, mid.1);
+    let v = game.npcs.iter().position(|n| n.visible()).expect("a villager out");
+    (game.npcs[v].x, game.npcs[v].y) = (from.0 + 20.0, from.1);
+    let lone = game.npcs[v].id;
+    assert!(matches!(game.crow_prey(from.0, from.1), Prey::Soldier(_)), "the company before the villager");
+    // (With no soldier out, the villager.)
+    game.soldiers.clear();
+    assert_eq!(game.crow_prey(from.0, from.1), Prey::Villager(lone));
+}

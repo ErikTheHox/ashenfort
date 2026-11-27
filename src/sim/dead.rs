@@ -769,7 +769,7 @@ impl Game {
         s.striking = s.wait > swing - if giant { GIANT_SWING / 3 } else { 6 };
         // (A necromancer fights no one; the bloated go for walls, not people.)
         if (self.clock.tick + s.id as u64).is_multiple_of(10) && !necro && s.kind != DeadKind::Bloated {
-            s.prey = self.nearest_prey(s.x, s.y, if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, false);
+            s.prey = self.nearest_prey(s.x, s.y, if hound { HOUND_SIGHT } else { SKELETON_SIGHT });
         }
         let at = match s.prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
@@ -1355,14 +1355,14 @@ impl Game {
         true
     }
 
-    /// A carrion crow's tick: at the living it sees out of doors (soldiers
-    /// on a wall too), pecking when it is on them; else wheeling round the
+    /// A carrion crow's tick: at whom it goes for (`crow_prey`), pecking
+    /// when it is on them; with no one out at all, wheeling round the
     /// town. Straight over anything, a step of CROW_SPEED.
     fn fly(&mut self, s: &mut Skeleton) {
         s.wait = s.wait.saturating_sub(1);
         s.striking = s.wait > CROW_PECK - 6;
         if (self.clock.tick + s.id as u64).is_multiple_of(10) {
-            s.prey = self.nearest_prey(s.x, s.y, CROW_SIGHT, true);
+            s.prey = self.crow_prey(s.x, s.y);
         }
         let at = match s.prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
@@ -1805,8 +1805,8 @@ impl Game {
     }
 
     /// The nearest villager or soldier out in the open within `sight`
-    /// (soldiers up on a wall only for the dead climbing it, or `aloft`).
-    fn nearest_prey(&self, x: f32, y: f32, sight: f32, aloft: bool) -> Prey {
+    /// (soldiers up on a wall only for the dead climbing it).
+    fn nearest_prey(&self, x: f32, y: f32, sight: f32) -> Prey {
         let mut best = (Prey::None, sight * sight);
         let mut consider = |px: f32, py: f32, prey: Prey| {
             let d = (px - x).powi(2) + (py - y).powi(2);
@@ -1817,11 +1817,50 @@ impl Game {
         for n in self.npcs.iter().filter(|n| n.visible()) {
             consider(n.x, n.y, Prey::Villager(n.id));
         }
-        let up_too = aloft || self.climbing(x, y);
+        let up_too = self.climbing(x, y);
         for m in self.soldiers.iter().filter(|m| m.visible() && (m.up.is_none() || up_too)) {
             consider(m.x, m.y, Prey::Soldier(m.id));
         }
         best.0
+    }
+
+    /// Whom a crow at (x, y) goes for (the owner, 2026-11-27: crows
+    /// gravitate to grouped soldiers, to feel fair - they fly into the
+    /// bows): of the living out of doors within CROW_SIGHT (soldiers on a
+    /// wall too) the nearest, a soldier as near as its distance over 1 +
+    /// the soldiers about it (in the CROW_GROUP cells round its own); with
+    /// no one in sight, a soldier of the biggest group on the map, the
+    /// nearest of equals.
+    pub fn crow_prey(&self, x: f32, y: f32) -> Prey {
+        let cell = |x: f32, y: f32| ((x / CROW_GROUP).floor() as i32, (y / CROW_GROUP).floor() as i32);
+        let out: Vec<&super::war::Soldier> = self.soldiers.iter().filter(|m| m.visible()).collect();
+        let mut cells: std::collections::HashMap<(i32, i32), u32> = Default::default();
+        for m in &out {
+            *cells.entry(cell(m.x, m.y)).or_default() += 1;
+        }
+        let about = |m: &super::war::Soldier| {
+            let (cx, cy) = cell(m.x, m.y);
+            (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (cx + dx, cy + dy))).map(|c| cells.get(&c).copied().unwrap_or(0)).sum::<u32>() - 1
+        };
+        // (sqrt, not hypot: the same on every machine.)
+        let far = |m: &super::war::Soldier| ((m.x - x).powi(2) + (m.y - y).powi(2)).sqrt();
+        let mut best = (Prey::None, CROW_SIGHT);
+        for n in self.npcs.iter().filter(|n| n.visible()) {
+            let d = ((n.x - x).powi(2) + (n.y - y).powi(2)).sqrt();
+            if d < best.1 {
+                best = (Prey::Villager(n.id), d);
+            }
+        }
+        for m in out.iter().filter(|m| far(m) < CROW_SIGHT) {
+            let near = far(m) / (1 + about(m)) as f32;
+            if near < best.1 {
+                best = (Prey::Soldier(m.id), near);
+            }
+        }
+        if best.0 != Prey::None {
+            return best.0;
+        }
+        out.iter().max_by(|a, b| about(a).cmp(&about(b)).then(far(b).total_cmp(&far(a)))).map_or(Prey::None, |m| Prey::Soldier(m.id))
     }
 
     /// A blow: a villager falls to it, a soldier is wounded (by a giant

@@ -51,6 +51,10 @@ the ranges standing on the far side, away from the sea.
 
 ## Close up
 
+(Shot again 2026-11-27, the mountains drawn from their own height map -
+[mountains/](../mountains/README.md): `--scenario map --map fjord --seed 1 --layout open`,
+which makes seed 6.)
+
 A fjord's head: it narrows to a point, a strip of shore below the mountain walls; and from further
 out.
 
