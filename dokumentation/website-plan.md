@@ -1,0 +1,211 @@
+# The website, the trailer and the game in a browser (research and plan)
+
+Status: research and plan 2026-11-27, the owner's choices in (end of this file); nothing built yet. The owner's ask: a promotion website
+in HTML - pictures, videos, links to GitHub - for a game that is to be "total open source, free
+to do whatever you want with"; a video made automatically, as one of the last steps; and the
+game built to run in a browser if it can be.
+
+In short:
+
+- **A website:** yes, a plain HTML page in the repository, served free by GitHub Pages once the
+  repository is public.
+- **Pictures and a trailer made automatically:** yes. The headless scenarios already draw the
+  game without a window; a `promo` scenario writes the pictures and a `trailer` scenario writes
+  frames that `ffmpeg` turns into a video, with the game's own music. No screen recording.
+- **The game in a browser:** yes, as a **demo** - one thread, the small map, at first without
+  sound and saves. The real game, which scales to the limit of the machine, stays the download.
+- **Open source:** a licence file, and three things to settle before the repository is made
+  public (below, *Going open source*).
+
+## What was measured (2026-11-27)
+
+`cargo build --release --target wasm32-unknown-unknown` (the browser's target), on `main` as it
+was:
+
+- **The library compiles unchanged** - the sim, the world, the renderer, the interface, saves
+  and the headless scenarios (`final_defense`, everything but `app.rs` and `audio.rs`).
+- **One error**, in the window's `audio.rs`: `kira` has no streaming sounds in a browser
+  (`kira::sound::streaming` is left out there).
+- The window is `macroquad`, which runs in a browser as it is (WebGL through its own small
+  loader, `mq_js_bundle.js`).
+
+Nothing has been run in a browser yet. What follows was found by reading the code.
+
+## The game in a browser
+
+### What breaks, and what to do about each
+
+| What | Where | In a browser | What to do |
+|---|---|---|---|
+| Threads of our own | `app.rs` (`loading`: the world made on a thread behind the loading screen), `save.rs` (the autosave's writing) | `std::thread::spawn` fails | Make the world on the frame's thread, in steps, so the loading screen is drawn between them; no thread for saves |
+| `rayon` | terrain, nav, render, light, the villagers' step | Falls back to one thread by itself (its documented behaviour where threads are missing) - but a pool asked for by hand does not: `sim::background()` (`ThreadPoolBuilder`, the fields' threads) would stop the game | In a browser `background()` runs its work on the caller |
+| The clock | `Instant::now`, `SystemTime::now` in `app.rs` and `save.rs` | Both stop the game | macroquad's clock (`get_time`, `miniquad::date::now`) |
+| Files | saves, `settings.txt`, `scores.txt` (`std::fs`) | No file system; the calls fail quietly | First: no saves (CONTINUE and LOAD greyed), settings last as long as the page. Later: the browser's own storage |
+| Sound | `kira` over `cpal` | No streaming; and `cpal` there needs `wasm-bindgen`, which macroquad's loader does not speak | First: silent. Later: macroquad's own sound (plain, but enough for a demo), the tunes fetched one at a time |
+| Size | 33 MB of the 40 MB exe is sound, built in | A page should not fetch 40 MB | With no sound built in, a few MB (to be measured) |
+| The map | 16,384 px takes about 1.1 GB and several seconds on many threads | A browser tab has 2 to 4 GB at best, and one thread | The small map only (4,096 px, about 70 MB by the same ratio); 8,192 if it proves quick enough |
+| Keys | F8, Esc, Ctrl+W ... | The browser keeps some for itself | Check the bindings; a FULL SCREEN button |
+
+All of it is in `app.rs`, `audio.rs`, `save.rs`, `settings.rs` and one function of the sim -
+behind `#[cfg(target_arch = "wasm32")]`, so the Windows and Linux builds do not change.
+
+### What it will be
+
+A **demo**: the same game - the same sim, map maker and pictures - on the small map, on one
+thread. The town will stall sooner than on Windows; how soon is the first thing to measure
+(frame times in a town of 100, 500, 1,000 on the owner's machine in Edge and Firefox). If a town
+of a few hundred cannot be shown at a steady pace, the demo stops at a title scene one can look
+at and the page says "download it".
+
+**Real threads in a browser are left out.** They need a nightly compiler, a loader macroquad
+does not have, and page headers GitHub Pages cannot send. The rule stays: the game scales to the
+limit of the machine - on the machine.
+
+The page says what the demo is: *try it here; download the real thing*.
+
+## Pictures and video, made by the game itself
+
+### Pictures
+
+A `promo` headless scenario writes a fixed set at 1920 x 1080, whole pixels enlarged by whole
+numbers, from scenes the scenarios already make:
+
+1. The title's town at dusk (`scene::Scene`), dry and in a thunderstorm.
+2. A town of the villagers' own (`settle`) at noon, dusk, night and in snow.
+3. A wall line going up, a gatehouse, soldiers up on the walkway (`walls`).
+4. The dead coming out of the wood in ranks (`horde`); the giant at the wall (`giants`).
+5. A fight at the wall by night, fires lit.
+6. The whole map, zoomed right out (`map`).
+
+Also: the card shown when the site is linked (1200 x 630), a favicon (the wave timer's skull),
+and the name set in the game's own letters. All committed under `site/img/` and made again with
+one command.
+
+### The trailer
+
+A `trailer` headless scenario: a scripted camera over the real sim, each frame put together as
+the window does it and sent straight to `ffmpeg` (already on every machine, `running.md`) -
+`trailer.mp4` (H.264, 1080p, 60 frames a second) and `trailer.webm`. The sim is deterministic,
+so the same trailer comes out every time and is made again for each release.
+
+About 40 seconds:
+
+| Seconds | Shown | Words on screen (the game's letters) |
+|---|---|---|
+| 0-5 | The town at dusk, rain coming | FINAL DEFENSE |
+| 5-15 | From a town hall alone to a town, days in seconds, the view drawing back | The town builds itself |
+| 15-22 | A wall drawn as a line, going up, a gate, soldiers on the walkway | You hold the wall |
+| 22-34 | The dead out of the wood, the giant's club on the wall, a ballista, the fight by night | The dead are coming |
+| 34-40 | The morning after, in snow | Free. Open source. (the address) |
+
+- **Music:** the game's own (`title`, then `battle`), faded by `ffmpeg`.
+- **The sounds of what is shown** (blows, the horn, the wall falling): later. The sim already
+  notes them (`Game::sounds`); mixing them without a sound device is a small mixer of its own.
+- **Short loops** (6 to 10 s, silent) for the top of the page and beside each feature - the same
+  scenario, other cameras. Far lighter than GIFs.
+
+A played video - the owner at the game on Windows, recorded - is a different thing and can come
+later; the automatic one needs nobody.
+
+## The website
+
+- **Plain HTML, CSS and a little script; no framework, nothing to build.** In `site/` (not
+  `docs/`: `dokumentation/` is the documentation). One page to begin with.
+- **The game's own look:** its palette (`render/palette.rs`), its wooden panels and buttons as
+  page frames (the same nine-slice pieces `art::nine` uses), hard pixel edges
+  (`image-rendering: pixelated`), the headings set in the game's letters (written out as
+  pictures by `promo`), the running text in a plain face one can read. Dark and gritty.
+- **Nothing from elsewhere:** no trackers, no cookies, no fonts or scripts fetched from other
+  sites.
+
+The page, top to bottom:
+
+1. **Top:** the town at dusk as a silent loop, the name, one line (the title's: *The end of the
+   world, and a town*), three buttons - PLAY IN YOUR BROWSER, DOWNLOAD, SOURCE ON GITHUB.
+2. **The trailer.**
+3. **What it is,** four panels, a loop or picture each: *The town builds itself* · *Walls by
+   the mile* · *The dead come in waves* · *A world that lives* (seasons, night, weather;
+   nothing teleports).
+4. **Pictures,** opening large when clicked.
+5. **Play:** on a page of its own (`site/play/`), fetched only when asked for, with what the
+   demo lacks said plainly. On a phone: "needs a keyboard and a mouse".
+6. **Download:** the newest release's files (Windows x64, Windows ARM64, Linux), and that
+   Windows will warn about a program it does not know (the exe is not signed).
+7. **Open source:** the licence in a sentence, the repository, how to build in three lines.
+8. **How it was made** (the owner's choice: a section of its own): written with Claude Code,
+   every prompt kept in `chat-history.txt`, the count in `token-usage.md`, both linked.
+9. **Foot:** licence, GitHub, thanks (PixelLab, ElevenLabs, macroquad, kira).
+
+For those who link it: a title, a description and the card picture (`og:image`).
+
+### Where it is served
+
+**GitHub Pages**, free for a public repository: `https://erikthehox.github.io/final-defense/`.
+A workflow on every push to `main` builds the browser game, puts it with `site/` and publishes.
+Its limits (1 GB a site, 100 MB a file) are far off. A name of its own (about $12 a year) can be
+pointed at it any day.
+
+The repository is private today, and Pages on a private repository needs a paid plan. So the
+site is built and looked at locally (`python3 -m http.server` in WSL, opened in Windows) and
+**goes live the day the repository goes public**.
+
+### Downloads
+
+A workflow on a tag (`v0.1.0`): GitHub's machines build Windows x64, Windows ARM64 and Linux
+and attach them to a release; the page's buttons point at the newest. Free for a public
+repository.
+
+## Going open source
+
+Three things to settle before the switch - the owner's, each.
+
+1. **The licence.** For "do whatever you want":
+   - **MIT** - anything at all, selling included; the one condition is that the notice stays in
+     copies. The one everybody knows; GitHub shows it.
+   - **Public domain** (The Unlicense for code, CC0 for art and sound) - no condition at all,
+     not even a name.
+   - **MIT or Apache-2.0** - what most Rust projects carry; the same freedom, more text.
+2. **The art and the sound are generated** (PixelLab, ElevenLabs). Their terms must allow the
+   files themselves to be given away under the licence, in a public repository - to be read
+   before the switch. If one does not, the code carries the licence and those files a note of
+   their own.
+3. **What becomes public with the repository:** all 2,295 commits and the two addresses that
+   made them, every prompt (`chat-history.txt`), the token count, the notes for Claude. A look
+   through today's files found no key; **the whole history has not been searched yet** (a
+   scanner, `gitleaks`, before the switch). The other way is a new public repository starting
+   at one commit - nothing old shows, but the history and the PR numbers stay behind.
+
+Then: `LICENSE`; a list of what the game is built on and under what (`THIRD-PARTY.md`; all of it
+permissive, and one part, `symphonia` under MPL-2.0, asks only that its own source stays
+open, which it is); a README for strangers - a picture, what it is, the site, download, build.
+
+## Phases
+
+Each merged on its own.
+
+| # | What | Done when |
+|---|---|---|
+| 1 | **Pictures:** the `promo` scenario, `site/img/` | The set above, looked at |
+| 2 | **The site:** `site/index.html`, its look, the pictures in; download and GitHub buttons waiting | Read in a browser on a wide screen and a phone |
+| 3 | **The browser demo:** the window for `wasm32`, `site/play/`; size, loading and frame times measured | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
+| 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site | Watched from start to end |
+| 5 | **Public:** the terms read, the history searched, `LICENSE`, `THIRD-PARTY.md`, the README; the owner makes the repository public; the Pages and release workflows; `v0.1.0` | The site answers at its address and the downloads start |
+| 6 | **Later:** sound and saves in the browser; a name of its own; an itch.io page (free, where players look; it takes the same browser build); a played video | - |
+
+Telling people, once it is up: itch.io, the Rust game development newsletter and its forum,
+the city-builder and base-building forums, a "Show HN" (a game written wholly by prompting, the
+prompts in the repository, is the story there).
+
+**Cost:** nothing - Pages, the build machines and releases are free for a public repository. A
+name of its own, if wanted, about $12 a year.
+
+## The owner's choices
+
+2026-11-27, each the one recommended:
+
+- **Licence:** MIT.
+- **The history:** public as it is - every commit, the prompts, the count - after the whole
+  history has been searched for keys.
+- **The browser game:** a demo - the small map, one thread, no sound or saves at first; sound
+  and saves there later (phase 6).
+- **How it was made:** told on the site, in a section of its own.
