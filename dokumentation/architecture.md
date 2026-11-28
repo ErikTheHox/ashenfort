@@ -1169,6 +1169,13 @@ they and the player's aura use: soil per pixel, a farm's potential (the nearest 
 its own land up to the yearly cap, weighted by fertility), forest share, game, and mineral
 deposits.
 
+The country trades - farms, lodges, foragers - are looked for in a ring beyond the town:
+`Game::town_reach` (since 2026-11-28 a function of its own, tested) is one and a half times the
+homes' mean way from the hall, houses and town houses alike, and at most half the reach of the
+build area the hall stands in (`planner_at`), so the ring never leaves the area. `found_farm`
+takes of its 16 places the one with the most `Potential::share * (1 - FARM_FOREST_SHY *
+Potential::forest)` among those whose soil alone is good enough: open land first.
+
 Town buildings go where they belong (`Game::found_in_town`, since 2026-11-18): each kind has a
 `Quarter` - industry (smithy, carpenter, weaponsmith, arrowsmith, leatherworker, tannery,
 logistics center, horse farm), storage (the armory), food (mill, bakery, brewery, barn) - and its
