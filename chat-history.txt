@@ -4739,3 +4739,4 @@ Make sure the testing stil builds it, but not in real games, player are the only
 2026-11-28 04:40 UTC  PR #616: Promotion pictures: the promo scenario and site/img (website phase 1)
 2026-11-28 04:55 UTC  PR #617: Only a town planner builds of itself; the town hall plans nothing
 2026-11-28 05:08 UTC  PR #620: The game renamed - Final Defense is Ashenfort (the program, the crate, the saves folder, FD_ to AF_)
+2026-11-28 05:14 UTC  PR #622: A real README; tools/build.sh and a GitHub workflow for the four builds (Windows and Linux, x64 and ARM64)
