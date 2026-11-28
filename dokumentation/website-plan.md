@@ -297,19 +297,39 @@ away. So:
   repository's either: **here they are numbered from 1 from this one on.** Looked at from
   outside, not signed in: the repository's page, a raw file, the release and a download; the
   old commits' ids and the commit with the address are not found.
-- **Still the owner's:** `RELEASE_TOKEN` given to this repository and set in it once more,
-  before the next release (the token names repositories one by one); `ashenfort-tmp` deleted;
-  clones on other machines made anew, never pushed from.
+- **The names, later the same evening** (the owner: "we dont want to use my real email in any
+  commits, and check other things that all is as it should"). The addresses were clean - on
+  every commit, on the pull request's commits, in every file of every commit - but 377
+  commits carried the owner's full name and 315 his old GitHub login (so did 312 merge
+  messages and one line of `chat-history.txt`), from which his address is easily guessed. So
+  the history was written anew once more (`git filter-repo` on a fresh clone: both names to
+  `Erik`, the old login to `ErikTheHox`): all 2,458 commits, today's tree the same but for
+  that one line, neither the surname nor the login left in any object. And the repository
+  begun afresh a third time, for the same reason as before (a pull request's page keeps the
+  old commits): the public one of those few hours is the private `ashenfort-tmp`, for the
+  owner to delete; v0.1.0 put in again from the same files (the same SHA-256, no build run).
+  Whoever cloned it in those hours has the names.
+- **How the public repository is set** (the same evening): secret scanning with push
+  protection, and Dependabot's alerts; a ruleset on `main` - pull requests only, no
+  force-push, no deleting; Actions' token read-only, no workflow run by a pull request, so one
+  from a fork runs nothing and sees no secret. Only the owner can push, merge and release;
+  anyone may fork, open an issue or a pull request, which changes nothing till he merges it.
+  The git address for every repository on the ARM64 laptop is the no-reply one.
+- **Still the owner's:** `RELEASE_TOKEN` set in this repository once more (and the repository
+  added to the token's list), before the next release; `ashenfort-tmp` deleted; clones on
+  other machines made anew, never pushed from; on GitHub, Settings > Emails, *Block command
+  line pushes that expose my email* ticked.
 
 - **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
   pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS
   tokens, values given to `PIXELLAB_SECRET`, `ELEVENLABS_API_KEY` and anything named key, token,
   secret or password, and bearer headers): nothing. Nor any address of the owner's, IP address
   or Windows user folder in any file of any commit.
-- **What does become public,** which is no key: the names on the commits (the addresses are
-  the no-reply one since the history was written anew); every prompt (`chat-history.txt`);
-  the owner's user and machine name in `CLAUDE.md` (`erik@DESKTOP-...`); that the site is
-  served from the homelab that serves swetrails.com (this file).
+- **What does become public,** which is no key: the names on the commits (`Erik`, `Hox` and
+  `Claude Bot` since the names were written anew; the addresses are the no-reply one); every
+  prompt (`chat-history.txt`; one of them holds two addresses of the home network, of no use
+  from outside it); the owner's user and machine name in `CLAUDE.md` (`erik@DESKTOP-...`);
+  that the site is served from the homelab that serves swetrails.com (this file).
 - **The art** (PixelLab) goes under MIT with the code: its terms give the user the copyright
   and leave him "free to use, modify, and distribute the outputs ... for any purpose, except
   for training other models".

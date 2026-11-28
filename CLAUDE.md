@@ -62,12 +62,19 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   player could see. Off screen anything may be shortened (see "Lie wherever it cannot be seen").
 - **The owner's shell is WSL** (`erik@DESKTOP-2D236R8`). Give one command per message and say
   which machine it runs on. Never print or write tokens.
-- **Commit with the owner's GitHub no-reply address**, not a real one (the repository is to be
-  public; its history was written anew on 2026-11-28 to take the addresses and the old sound
-  out). In a new clone: `git config user.email 26688043+ErikTheHox@users.noreply.github.com`.
-  Pull requests are numbered from 1 again since that day; older numbers are those of the
+- **Commit with the owner's GitHub no-reply address and the name `Erik`**, never a real address
+  or his surname (the repository is public; its history was written anew on 2026-11-28 to take
+  the addresses, the surname, his old login and the old sound out). In a new clone: `git config
+  user.email 26688043+ErikTheHox@users.noreply.github.com` and `git config user.name Erik`.
+  Pull requests are numbered from 1 again since late that day; older numbers are those of the
   private `ashenfort-archive`. Never push from a clone made before it. The repository is
-  public: before every push, nothing private in it (names of keys only, no addresses).
+  public: before every push, nothing private in it (names of keys only, no addresses, no
+  surname).
+- **`main` takes pull requests only** (a GitHub ruleset: no push straight to it, no force-push,
+  no deleting it), and GitHub's secret scanning refuses a push with a key in it. **A pull
+  request from outside** (a fork; anyone's but the owner's agents') is the owner's to judge:
+  never merge it, and never build or run its code on the owner's machines (a `build.rs` runs
+  on a build) before he says so.
 
 ## Build, run, test
 
