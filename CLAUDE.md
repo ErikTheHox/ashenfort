@@ -93,7 +93,7 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   (farm fields), `haul.rs` (what is carried where), `settle.rs` (what villagers found on their
   own), `war.rs`, `nav.rs` (4 px cost grid and flow fields).
 - `src/render/` compositor and passes; `src/ui.rs` and `src/ui/card.rs` the interface;
-  `src/ui/menu.rs` the title, game, settings and key menus; `src/scene.rs` the title's scene; `src/ui/scroll.rs` the scrollbar; `src/ui/sounds.rs` the sound list (F8); `src/save.rs` saves;
+  `src/ui/menu.rs` the title, game, settings and key menus; `src/scene.rs` the title's scene; `src/ui/scroll.rs` the scrollbar; `src/ui/sounds.rs` the sound list (F8); `src/save.rs` saves; `src/clock.rs` the time (a browser's too); `src/browser.rs`, `src/audio_silent.rs` and `web/` the browser build;
   `src/settings.rs` settings and key bindings (`settings.txt`).
 - A new building kind touches: `Kind` enum and `KINDS`, `name`, `parts`, `build_work`,
   `wood_cost`/`stone_cost`, `jobs`, `material`, `ui.rs` (menu, `kind_makes`,
@@ -108,6 +108,11 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   `Npc::take_up` / `take_load` (never assign `cargo` and `carry`); set goods down with
   `put_whole` or `put_over`, never drop what does not fit; show the player `count`, not
   `stock`. `tests/audit.rs` prints what VANISHED in a whole game.
+- **The browser build** (`tools/build.sh web`, `architecture.md` *In a browser*): the game also
+  runs on `wasm32`, where there is one thread, no clock and no files. In code the window runs,
+  ask `clock` for the time (never `std::time::Instant::now` or `SystemTime::now`), spawn no
+  thread without a `wasm32` way round it, and let what a page cannot do go by
+  `config::IN_BROWSER`. Check with `cargo build --release --target wasm32-unknown-unknown`.
 - The sim is deterministic: no `sin`/`cos`/`atan2` in sim geometry that must match across
   machines; use `Game::unit` and plain arithmetic.
 - Saves exist (`src/save.rs`), but kinds and goods can still change freely: a save from a build

@@ -6,7 +6,7 @@
 
 use crate::render::font::{text, text_width, CHAR_H, LINE};
 use crate::render::{art, Frame};
-use crate::config::{MAP_SIZES, PIXEL_SCALES, WAVE_LATER};
+use crate::config::{IN_BROWSER, MAP_SIZES, PIXEL_SCALES, WAVE_LATER};
 use crate::save::{Header, Slot};
 use crate::settings::{shown, Settings, SLOTS};
 use crate::ui::scroll::{self, Bar};
@@ -91,7 +91,7 @@ pub const QUIT: usize = 5;
 /// longest a town has held on this machine, `best` (the owner, 2026-11-27).
 pub fn title_menu(saves: &[Option<Header>; 2], note: &str, best: Option<&str>) -> Menu {
     let any = saves.iter().flatten().any(Header::fits);
-    let items = [("CONTINUE", any), ("NEW GAME", true), ("LOAD", saves.iter().any(Option::is_some)), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT", true)];
+    let items = [("CONTINUE", any), ("NEW GAME", true), ("LOAD", saves.iter().any(Option::is_some)), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT", !IN_BROWSER)];
     let note = if note.is_empty() { "THE END OF THE WORLD, AND A TOWN" } else { note };
     let mut under = Vec::new();
     if let Some(h) = newest(saves).and_then(|slot| saves[slot as usize].as_ref()) {
@@ -118,7 +118,15 @@ pub struct SetupPage {
 
 /// What the new game page opens with: a valley, the normal size, the
 /// first wave in mid-autumn.
-pub const SETUP_FIRST: [usize; 3] = [0, 1, 0];
+pub const SETUP_FIRST: [usize; 3] = [0, if IN_BROWSER { 0 } else { 1 }, 0];
+/// The sizes a new game may pick, from the smallest: all three - in a
+/// browser the small map only (one thread makes it, in a tab's memory).
+const SIZES_OPEN: usize = if IN_BROWSER { 1 } else { 3 };
+
+/// Whether the plank `k` of row `row` can be picked.
+fn open(row: usize, k: usize) -> bool {
+    row != 1 || k < SIZES_OPEN
+}
 const SETUP_ROWS: [(&str, [&str; 3]); 3] = [("MAP", ["VALLEY", "PASSES", "OPEN LAND"]), ("SIZE", ["SMALL", "NORMAL", "LARGE"]), ("FIRST WAVE", ["DEFAULT", "+6 DAYS", "+12 DAYS"])];
 const SETUP_PLANK_W: i32 = 62;
 const SETUP_BUTTON_W: i32 = 70;
@@ -147,6 +155,7 @@ impl SetupPage {
         ][self.pick[0]];
         let side = MAP_SIZES[self.pick[1]];
         let size = ["A QUARTER OF THE NORMAL MAP", "ROOM FOR A GREAT TOWN", "FOUR TIMES THE NORMAL MAP, SLOW TO MAKE"][self.pick[1]];
+        let size = if IN_BROWSER { "THE BROWSER DEMO'S ONLY MAP" } else { size };
         let dead = ["THE FIRST WAVE COMES IN MID-AUTUMN, YEAR 1", "THE DEAD COME 6 DAYS LATER: THE FIRST WAVE IN WINTER", "THE DEAD COME 12 DAYS LATER: THE FIRST WAVE IN YEAR 2"][self.pick[2]];
         [map[0].to_string(), map[1].to_string(), format!("{side} X {side} PIXELS: {size}"), dead.to_string()]
     }
@@ -186,7 +195,7 @@ impl SetupPage {
         if let Some(k) = buttons.iter().position(inside) {
             return Some(if k == 0 { SetupHit::Start } else { SetupHit::Back });
         }
-        (0..3).find_map(|r| planks[r].iter().position(inside).map(|k| SetupHit::Pick(r, k)))
+        (0..3).find_map(|r| planks[r].iter().position(inside).filter(|&k| open(r, k)).map(|k| SetupHit::Pick(r, k)))
     }
 
     pub fn draw(&self, frame: &mut Frame, over: Option<SetupHit>) {
@@ -202,10 +211,12 @@ impl SetupPage {
             for (k, &(x, y, w, h)) in planks[r].iter().enumerate() {
                 if self.pick[r] == k {
                     art::chosen_box(frame, x, y, w, h);
+                } else if !open(r, k) {
+                    art::button_box(frame, x, y, w, h, art::Tone::Disabled);
                 } else {
                     art::button_box(frame, x, y, w, h, if over == Some(SetupHit::Pick(r, k)) { art::Tone::Lit } else { art::Tone::Plain });
                 }
-                text(frame, x + (w - text_width(labels[k])) / 2, y + (h - CHAR_H) / 2, labels[k], INK);
+                text(frame, x + (w - text_width(labels[k])) / 2, y + (h - CHAR_H) / 2, labels[k], if open(r, k) { INK } else { DIM });
             }
         }
         let lines_y = planks[2][0].1 + PLANK_H + 2 * GAP;
@@ -264,9 +275,11 @@ pub const QUIT_GAME: usize = 6;
 /// The menu Esc opens in the game, the game paused behind it; `note` under
 /// its title (what saving did).
 pub fn game_menu(note: &str) -> Menu {
-    let items = ["RESUME", "SAVE", "LOAD", "SETTINGS", "KEY BINDINGS", "QUIT TO THE TITLE", "QUIT"];
-    let note = if note.is_empty() { "THE GAME IS PAUSED" } else { note };
-    Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect(), under: Vec::new() }
+    // (A page keeps no files and cannot close itself: in a browser SAVE,
+    // LOAD and QUIT are greyed, and the note says why.)
+    let items = [("RESUME", true), ("SAVE", !IN_BROWSER), ("LOAD", !IN_BROWSER), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT TO THE TITLE", true), ("QUIT", !IN_BROWSER)];
+    let note = if !note.is_empty() { note } else if IN_BROWSER { "PAUSED - THE BROWSER DEMO CANNOT SAVE" } else { "THE GAME IS PAUSED" };
+    Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under: Vec::new() }
 }
 
 /// The game over page's buttons, by place.

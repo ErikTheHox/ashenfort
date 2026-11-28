@@ -5,7 +5,9 @@ pictures) built 2026-11-28: `--scenario promo` (`src/promo.rs`), 25 pictures (*P
 below, as built). Phase 2 (the site) built the same day, **in a repository of its own**,
 `ashenfort-site` (the owner: "lets make the website in its own repository, i want to keep it
 separate"): *The website*, below, as built. Wherever this plan says `site/`, read that
-repository. The owner's ask: a promotion website
+repository. Phase 3 (the browser demo) built 2026-11-28: *The game in a browser - as built*.
+Phase 4 (the trailer) built 2026-11-28: *The trailer*, as built.
+The site's address is `ashenfort.com` (the owner's, 2026-11-28). The owner's ask: a promotion website
 in HTML - pictures, videos, links to GitHub - for a game that is to be "total open source, free
 to do whatever you want with"; a video made automatically, as one of the last steps; and the
 game built to run in a browser if it can be.
@@ -68,6 +70,38 @@ limit of the machine - on the machine.
 
 The page says what the demo is: *try it here; download the real thing*.
 
+### As built (2026-11-28)
+
+`tools/build.sh web` builds it; how each thing in the table above was dealt with is in
+[architecture.md](architecture.md), *In a browser*. The website's `play/` has it, behind a page
+that says what the demo is and a START button (nothing of the game is fetched before).
+
+**It runs,** in Edge and in Firefox: the title menu over its town, a new game (the new game
+page with NORMAL and LARGE greyed), the town hall placed and built, 41 settlers arrived and at
+work. SAVE, LOAD and QUIT are greyed; there is no sound.
+
+**Measured** (Edge, headless, on the owner's ARM64 laptop, a 1920 x 1080 window, speed x1; a
+town ready made, `?town=N`; the page's own stopwatch, to the millisecond):
+
+| | |
+|---|---|
+| The game to fetch | 4.6 MB (1.5 MB gzipped), and a 67 kB loader |
+| Before the title shows | the page stands still 2.0 s (the title's town is run in before it is shown) |
+| A new world, the small map | the page stands still 3.4 s, the loading screen up |
+| A town of 100 houses, 560 people | 59 to 60 frames a second in one run (a frame's work 13 ms: drawing 11, ticks 0.5); 32 to 42 in later runs of the same build (drawing 20 to 26 ms) - the laptop was on battery in the later ones, which may be all the difference: not found out |
+| The same in Firefox | 35 to 43 frames a second (drawing 10 to 11 ms) |
+| A town of 500 houses, 3,070 people | 21 to 27 frames a second (drawing 25 to 28 ms, ticks 5 to 18) |
+| Zoomed out a step, before the frame was held to its size | 948 x 494 px drawn in 87 ms: 10 frames a second - hence `BROWSER_FRAME_PX` |
+| Fields all at once, before they were cut up | the page stood still 0.5 to 0.7 s every refresh in the town of 500, and 1.3 s for the map-wide three in any town - none over 0.2 s since |
+
+So: **a town of a few hundred is shown at a steady pace; one of thousands is not.** Drawing is
+most of it - one thread drawing what natively every core draws. The demo is the first year or
+two of a game; the page says so.
+
+**Not done:** sound and saves (phase 6); the world made in steps, so the loading bar moves
+(it stands at "MAKING THE WORLD: A MOMENT" for the 3.4 s); a phone (the page warns); real
+threads. The frame times on the owner's main PC and on a slow machine are not measured.
+
 ## Pictures and video, made by the game itself
 
 ### Pictures
@@ -119,7 +153,14 @@ About 40 seconds:
 | 22-34 | The dead out of the wood, the giant's club on the wall, a ballista, the fight by night | The dead are coming |
 | 34-40 | The morning after, in snow | Free. Open source. (the address) |
 
-- **Music:** the game's own (`title`, then `battle`), faded by `ffmpeg`.
+**As built (2026-11-28):** `tools/trailer.sh` (the `trailer` scenario, `src/trailer.rs`, then
+`ffmpeg`): 41.5 s - the title 5 s, the town growing 10 s (five looks, days 2 to 18), the wall
+6.5 s, the dead 14.5 s (ranks, the gate, dusk, the fires), snow and the end card 5.5 s. It uses
+the same town and the same defence as the pictures (`promo::town`, `fortify`, `man`, `raise`).
+On the website: the trailer under the top, and the dusk attack as a silent loop behind the
+top's words. Not done: the sounds of what is shown; loops for each section.
+
+- **Music:** the game's own (`title`, then `battle`, then `winter_day`), faded by `ffmpeg`.
 - **The sounds of what is shown** (blows, the horn, the wall falling): later. The sim already
   notes them (`Game::sounds`); mixing them without a sound device is a small mixer of its own.
 - **Short loops** (6 to 10 s, silent) for the top of the page and beside each feature - the same
@@ -224,8 +265,8 @@ Each merged on its own.
 |---|---|---|
 | 1 | **Pictures:** the `promo` scenario (built 2026-11-28) | The set above, looked at |
 | 2 | **The site:** `index.html` in its own repository, its look, the pictures in; download and play buttons waiting (built 2026-11-28) | Read in a browser on a wide screen and a phone |
-| 3 | **The browser demo:** the window for `wasm32`, the site's `play/`; size, loading and frame times measured | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
-| 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site | Watched from start to end |
+| 3 | **The browser demo:** the window for `wasm32`, the site's `play/`; size, loading and frame times measured (built 2026-11-28) | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
+| 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site (built 2026-11-28) | Watched from start to end |
 | 5 | **Public:** the terms read, the history searched, `LICENSE`, `THIRD-PARTY.md`, the README; the owner makes the repository public; the Pages and release workflows; `v0.1.0` | The site answers at its address and the downloads start |
 | 6 | **Later:** sound and saves in the browser; a name of its own; an itch.io page (free, where players look; it takes the same browser build); a played video | - |
 

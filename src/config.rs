@@ -1,5 +1,27 @@
 //! Every tunable in one place.
 
+// --- Where it runs ---------------------------------------------------------
+/// The game is running in a browser (the `wasm32` build, the website's
+/// demo; `dokumentation/website-plan.md`): one thread, no files, no sound.
+/// There it has the small map only, saves nothing and cannot quit.
+pub const IN_BROWSER: bool = cfg!(target_arch = "wasm32");
+
+/// In a browser there is one thread, and the flow fields are worked out on
+/// it a little each tick (`sim::work_fields`), never all at once: so many
+/// cells of the hubs' fields a tick, and so many of the map-wide ones. (A
+/// map-wide field on the small map is over a million cells, and three are
+/// made every FAR_REFRESH_TICKS: 3,000 a tick has them ready about when
+/// FAR_INSTALL_DELAY is up. A thousand cells take roughly a third of a
+/// millisecond.)
+pub const FIELD_CELLS_NEAR: usize = 6000;
+pub const FIELD_CELLS_FAR: usize = 3000;
+/// In a browser the world is drawn on one thread, and drawing is most of a
+/// frame's work there: the game opens at the smallest pixel size, from the
+/// default up, at which the frame has no more pixels than this (480 x 270,
+/// a 1920 x 1080 window at the default, is 129,600), and its frame gets no
+/// finer zoomed out.
+pub const BROWSER_FRAME_PX: f32 = 150_000.0;
+
 // --- World -----------------------------------------------------------------
 /// World edge length in pixels (default map).
 pub const WORLD_SIZE: usize = 16384;

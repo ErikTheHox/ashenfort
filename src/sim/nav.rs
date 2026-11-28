@@ -1047,75 +1047,126 @@ impl Field {
 /// and no division per cell; the same directions as before, cell for cell,
 /// 2026-11-21: `tests/field_speed.rs`.)
 pub fn build_field(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<usize>) -> Field {
-    let (x0, y0, x1, y1) = match radius {
-        Some(r) => (goal.0.saturating_sub(r), goal.1.saturating_sub(r), (goal.0 + r + 1).min(n), (goal.1 + r + 1).min(n)),
-        None => (0, 0, n, n),
-    };
-    let (w, h) = (x1 - x0, y1 - y0);
-    if cost[goal.1 * n + goal.0] == 0 {
-        return Field { x0, y0, w, h, dir: vec![DIR_NONE; w * h] };
-    }
-    // The window padded by a shut cell each side.
-    let pw = w + 2;
-    let mut local = vec![0u8; pw * (h + 2)];
-    for ly in 0..h {
-        let row = (ly + y0) * n + x0;
-        local[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w].copy_from_slice(&cost[row..row + w]);
-    }
-    // Each way's step, and its two parts (for the corners it passes).
-    let across: [isize; 8] = DIRS.map(|(dx, _)| dx as isize);
-    let down: [isize; 8] = DIRS.map(|(_, dy)| dy as isize * pw as isize);
-    let step: [isize; 8] = std::array::from_fn(|k| across[k] + down[k]);
-    let mut pdir = vec![DIR_NONE; local.len()];
-    let mut dist = vec![u32::MAX; local.len()];
-    // The largest step is (255 + 255) * 7 < BUCKETS, so a circular array suffices.
-    const BUCKETS: usize = 4096;
-    let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); BUCKETS];
-    let g = (goal.1 - y0 + 1) * pw + (goal.0 - x0 + 1);
-    dist[g] = 0;
-    pdir[g] = DIR_GOAL;
-    buckets[0].push(g as u32);
-    let mut queued = 1usize;
-    let mut d = 0u32;
-    while queued > 0 {
-        let slot = d as usize & (BUCKETS - 1);
-        let mut items = std::mem::take(&mut buckets[slot]);
-        for &item in &items {
-            queued -= 1;
-            let i = item as usize;
-            if dist[i] != d {
-                continue;
-            }
-            let c0 = local[i] as u32;
-            for k in 0..8 {
-                let j = (i as isize + step[k]) as usize;
-                let c1 = local[j] as u32;
-                if c1 == 0 {
-                    continue;
-                }
-                let diagonal = k & 1 == 1;
-                // No cutting corners past blocked cells.
-                if diagonal && (local[(i as isize + across[k]) as usize] == 0 || local[(i as isize + down[k]) as usize] == 0) {
-                    continue;
-                }
-                let nd = d + (c0 + c1) * if diagonal { 7 } else { 5 };
-                if nd < dist[j] {
-                    dist[j] = nd;
-                    pdir[j] = ((k + 4) % 8) as u8;
-                    buckets[nd as usize & (BUCKETS - 1)].push(j as u32);
-                    queued += 1;
-                }
-            }
+    let mut work = FieldWork::new(cost, n, goal, radius);
+    work.work(usize::MAX);
+    work.field()
+}
+
+/// A flow field being worked out (`build_field` does it in one go). It can
+/// be worked on a little at a time - so many cells, then left till later -
+/// and comes out the same however it is cut up: in a browser, where there
+/// is one thread, the fields are worked out a little each tick
+/// (`sim::work_fields`) rather than holding the page still.
+pub struct FieldWork {
+    /// The window: its corner on the map, and its size.
+    at: (usize, usize, usize, usize),
+    /// The window's costs, padded by a shut cell each side, `pw` across.
+    pw: usize,
+    local: Vec<u8>,
+    pdir: Vec<u8>,
+    dist: Vec<u32>,
+    buckets: Vec<Vec<u32>>,
+    /// Cells waiting in the buckets, and the distance reached.
+    queued: usize,
+    d: u32,
+}
+
+/// The largest step is (255 + 255) * 7 < BUCKETS, so a circular array suffices.
+const BUCKETS: usize = 4096;
+
+impl FieldWork {
+    /// The work set up: nothing worked out yet.
+    pub fn new(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<usize>) -> FieldWork {
+        let (x0, y0, x1, y1) = match radius {
+            Some(r) => (goal.0.saturating_sub(r), goal.1.saturating_sub(r), (goal.0 + r + 1).min(n), (goal.1 + r + 1).min(n)),
+            None => (0, 0, n, n),
+        };
+        let (w, h) = (x1 - x0, y1 - y0);
+        let pw = w + 2;
+        // (A goal that is shut: a field of nowhere to go, with nothing to work out.)
+        if cost[goal.1 * n + goal.0] == 0 {
+            return FieldWork { at: (x0, y0, w, h), pw, local: Vec::new(), pdir: vec![DIR_NONE; pw * (h + 2)], dist: Vec::new(), buckets: Vec::new(), queued: 0, d: 0 };
         }
-        items.clear();
-        buckets[slot] = items;
-        d += 1;
+        // The window padded by a shut cell each side.
+        let mut local = vec![0u8; pw * (h + 2)];
+        for ly in 0..h {
+            let row = (ly + y0) * n + x0;
+            local[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w].copy_from_slice(&cost[row..row + w]);
+        }
+        let mut pdir = vec![DIR_NONE; local.len()];
+        let mut dist = vec![u32::MAX; local.len()];
+        let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); BUCKETS];
+        let g = (goal.1 - y0 + 1) * pw + (goal.0 - x0 + 1);
+        dist[g] = 0;
+        pdir[g] = DIR_GOAL;
+        buckets[0].push(g as u32);
+        FieldWork { at: (x0, y0, w, h), pw, local, pdir, dist, buckets, queued: 1, d: 0 }
     }
-    let mut dir = vec![DIR_NONE; w * h];
-    for ly in 0..h {
-        dir[ly * w..(ly + 1) * w].copy_from_slice(&pdir[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w]);
+
+    /// Works on, through at most `most` cells and then to the end of the
+    /// distance it is at. How many cells it went through; none left when
+    /// the field is whole (`done`).
+    pub fn work(&mut self, most: usize) -> usize {
+        let pw = self.pw;
+        // Each way's step, and its two parts (for the corners it passes).
+        let across: [isize; 8] = DIRS.map(|(dx, _)| dx as isize);
+        let down: [isize; 8] = DIRS.map(|(_, dy)| dy as isize * pw as isize);
+        let step: [isize; 8] = std::array::from_fn(|k| across[k] + down[k]);
+        let (local, pdir, dist, buckets) = (&self.local, &mut self.pdir, &mut self.dist, &mut self.buckets);
+        let (mut queued, mut d, mut worked) = (self.queued, self.d, 0usize);
+        while queued > 0 && worked < most {
+            let slot = d as usize & (BUCKETS - 1);
+            let mut items = std::mem::take(&mut buckets[slot]);
+            worked += items.len();
+            for &item in &items {
+                queued -= 1;
+                let i = item as usize;
+                if dist[i] != d {
+                    continue;
+                }
+                let c0 = local[i] as u32;
+                for k in 0..8 {
+                    let j = (i as isize + step[k]) as usize;
+                    let c1 = local[j] as u32;
+                    if c1 == 0 {
+                        continue;
+                    }
+                    let diagonal = k & 1 == 1;
+                    // No cutting corners past blocked cells.
+                    if diagonal && (local[(i as isize + across[k]) as usize] == 0 || local[(i as isize + down[k]) as usize] == 0) {
+                        continue;
+                    }
+                    let nd = d + (c0 + c1) * if diagonal { 7 } else { 5 };
+                    if nd < dist[j] {
+                        dist[j] = nd;
+                        pdir[j] = ((k + 4) % 8) as u8;
+                        buckets[nd as usize & (BUCKETS - 1)].push(j as u32);
+                        queued += 1;
+                    }
+                }
+            }
+            items.clear();
+            buckets[slot] = items;
+            d += 1;
+        }
+        (self.queued, self.d) = (queued, d);
+        worked
     }
-    Field { x0, y0, w, h, dir }
+
+    /// Whether the field is whole.
+    pub fn done(&self) -> bool {
+        self.queued == 0
+    }
+
+    /// The field, as far as it has been worked out.
+    pub fn field(&self) -> Field {
+        let ((x0, y0, w, h), pw) = (self.at, self.pw);
+        let mut dir = vec![DIR_NONE; w * h];
+        for ly in 0..h {
+            dir[ly * w..(ly + 1) * w].copy_from_slice(&self.pdir[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w]);
+        }
+        Field { x0, y0, w, h, dir }
+    }
 }
 
 #[cfg(test)]

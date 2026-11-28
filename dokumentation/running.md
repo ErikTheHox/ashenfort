@@ -42,7 +42,7 @@ sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2
 ### Release builds (`tools/build.sh`, since 2026-11-28)
 
 The four builds - `windows-x64`, `windows-arm64`, `linux-x64`, `linux-arm64` - each one file,
-the art and the sound built into it:
+the art and the sound built into it; and `web`, the game for a browser (below):
 
 ```
 tools/build.sh                # every build this machine can make, into dist/
@@ -59,6 +59,15 @@ tools/build.sh --list         # what there is, what this machine can make, and w
   linker and ALSA.
 - If cargo's build folder would be on a Windows drive seen from WSL, the script builds in
   `~/.cache/ashenfort/target` instead (*Build output location*, below).
+- **`web`: the browser demo** (since 2026-11-28; `rustup target add wasm32-unknown-unknown`
+  once): `tools/build.sh web` writes `dist/web/` - `ashenfort.wasm` (4.6 MB, 1.5 MB gzipped),
+  the page that starts it (`web/index.html`, `web/ashenfort.js`) and miniquad's loader
+  (`gl.js`, from the cargo registry). One thread, the small map, no sound, no saves
+  ([architecture.md](architecture.md), *In a browser*). A browser will not start it from a
+  file: `python3 -m http.server -d dist/web 8000`, then `http://localhost:8000` (from WSL, a
+  browser on the Windows side reaches it too). The page's address is the command line:
+  `?seed=7&map=fjord`, `?town=100`. The website's copy is brought over by `tools/demo.sh` in
+  its own repository.
 - **GitHub builds all four** (`.github/workflows/build.yml`), each on a machine of its own
   kind, and checks that each runs (the `title` scenario): by hand from *Actions > Build > Run
   workflow* (`gh workflow run build.yml`), the files kept with the run as its artifacts; and on
@@ -66,6 +75,12 @@ tools/build.sh --list         # what there is, what this machine can make, and w
   2026-11-28: all four built and ran, each in 2 to 6 minutes (Linux ARM64 the quickest, Windows
   x64 the slowest) - which also shows the game builds on Windows itself, with Microsoft's own
   tools.
+
+**A town ready made** (since 2026-11-28): `ashenfort --town HOUSES [--size PIXELS] [--seed N]`
+opens the window on a town of so many houses with work for its people (`ready_town`, as the
+`bench` scenario's), no menu, the debug line on, and prints every five seconds how many frames
+a second it showed and what a frame's work took (its ticks, its drawing). In a browser
+(`?town=100`) the lines go to the page's console. Nothing is stored.
 
 The game opens on a title menu, over a town of its own at dusk (since 2026-11-24, the
 owner's; `src/scene.rs`), built out the same day ("a lot more built out", "more dynamic angles
@@ -299,6 +314,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
 | `menus` | The title menu, the load list, the loading screen, and over a game the new game page (`new_game`, and with +12 DAYS picked, `new_game_later`), the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
 | `promo` | The promotion pictures for the website (2026-11-28, `src/promo.rs`, [website-plan.md](website-plan.md)), written into the website's repository with `--out ../ashenfort-site/img` (about two minutes; four of them are also kept in `dokumentation/readme/` for the README): the title's town dry and in its storm (`title`, `title-storm`); a map of each kind, whole (`map-fjord`, `map-highlands`, `map-lakes`, `map-plains`, 8,192 px maps a pixel to 16); a town of the villagers' own on map 1 at 4,096 px (its own, whatever `--size` and `--seed` say) from the town hall alone - the same view on days 2, 5, 10 and 18 (`grow-1` to `grow-4`), `first-days`, `farm`, `market`, `night`, `autumn`, the whole valley (`valley`) - then, a copy of it on its 19th day, a stone wall bowed across its east with gatehouses where the roads cross, two crewed towers and three companies up on it (`wall`, `wall-close`), 150 of the dead and three giants before it by day (`horde`, the fight at the gate: `gate`) and as many again at dusk (`night-attack`, `fires`); the town left alone in snow (`winter`, `winter-night`); the game with its interface as the player sees it (`play`, 1920 x 1080); and the picture shown where the site is linked (`card`, 1200 x 628, the name in the game's letters). All but `play`, `card` and the maps are 480 x 270, the frame of a 1920 x 1080 screen at the pixel size 4, for the page to enlarge with hard edges; `AF_FULL=1` writes each at 1920 x 1080 as well (`full/`). Prints each picture's day, villagers and houses, and for the fights the dead, the soldiers, the slain and the fallen. When the game changes the town grows otherwise: look the pictures over again before committing them |
+| `trailer` | The trailer (2026-11-28, `src/trailer.rs`, [website-plan.md](website-plan.md)): the game filming itself, each frame handed straight to `ffmpeg` (which must be installed) - `OUT/trailer-silent.mp4`, 1920 x 1080 at 60 frames a second, 41.5 s, about three minutes to make, and `OUT/shots.txt` (each shot's name, start and length). The shots: the title's town in its storm, the name over it; the `promo` town on days 2, 5, 10, 14 and 18, the view drawing back (*The town builds itself*); a copy of it walled on its eve, its companies marching to the stairs and then up on the wall (*You hold the wall*); the dead in ranks before it, the fight at the gate, a second wave at dusk and the fires after (*The dead are coming*); the town in snow (*Free. Open source.*, the site's address). Words are in the game's letters. Not run by hand as a rule: `tools/trailer.sh [OUT]` runs it and then lays the game's music under it (`title`, `battle`, `winter_day`, each faded into the next) - `trailer.mp4` (H.264, AAC), `trailer.webm` (VP9, Opus), `poster.jpg`, and `loop-attack.mp4`/`.webm` (the dusk attack and the fires, 960 x 540, silent, for the top of the website). Watch it through before it goes on the site |
 | `title` | The title screen's scene (`scene::Scene`, 2026-11-24), dry and rainy, at 960 x 540 (a 4K screen), 480 x 270 and 320 x 180, 5 s and a minute in, the title menu over it (`title_{dry,rain}_{start,minute}_{960,480,320}.png`), and the whole town with no menu, wider than a window shows it (`title_{dry,rain}_town.png`, 1200 x 700; prints its buildings by kind); prints the hour, the weather and how many are by the tavern |
 
 `ashenfort --selftest FILE.png` opens the window, makes a world behind the loading screen

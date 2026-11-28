@@ -1019,6 +1019,9 @@ impl Game {
     /// Advances the simulation by one tick (1/20 s of game time).
     pub fn tick(&mut self) {
         let tick = self.clock.tick;
+        // (In a browser the flow fields are worked out here, a little a tick.)
+        #[cfg(target_arch = "wasm32")]
+        work_fields(!self.never_wait);
         self.nav.plain = self.plain & PLAIN_ROUTE != 0;
         self.take_stock();
         if tick.is_multiple_of(LATE_FEED_TICKS) {
@@ -3364,8 +3367,8 @@ impl Game {
             self.hub_dirty[i] = false;
             let (goal, radius, serial) = self.hub_goal(i);
             let (snapshot, tx, n) = (snapshot.clone(), tx.clone(), self.nav.n);
-            background().spawn(move || {
-                let _ = tx.send((i, serial, build_field(&snapshot, n, goal, Some(radius))));
+            field_in_background(snapshot, n, goal, Some(radius), move |field| {
+                let _ = tx.send((i, serial, field));
             });
         }
         self.refresh = Some(Refresh { install_at: self.clock.tick + NAV_INSTALL_DELAY, rx, jobs: chosen.len(), got: 0 });
@@ -3381,14 +3384,14 @@ impl Game {
         let (dead, wade) = (self.nav.dead_costs(), self.nav.wade.clone());
         let (tx, rx) = channel();
         let (tx2, tx3) = (tx.clone(), tx.clone());
-        background().spawn(move || {
-            let _ = tx.send((FAR, serial, build_field(&snapshot, n, goal, None)));
+        field_in_background(Arc::new(snapshot), n, goal, None, move |field| {
+            let _ = tx.send((FAR, serial, field));
         });
-        background().spawn(move || {
-            let _ = tx2.send((DEAD_FAR, serial, build_field(&dead, n, goal, None)));
+        field_in_background(Arc::new(dead), n, goal, None, move |field| {
+            let _ = tx2.send((DEAD_FAR, serial, field));
         });
-        background().spawn(move || {
-            let _ = tx3.send((WADE_FAR, serial, build_field(&wade, n, goal, None)));
+        field_in_background(Arc::new(wade), n, goal, None, move |field| {
+            let _ = tx3.send((WADE_FAR, serial, field));
         });
         self.far_refresh = Some(Refresh { install_at: self.clock.tick + FAR_INSTALL_DELAY, rx, jobs: 3, got: 0 });
     }
@@ -3404,6 +3407,9 @@ impl Game {
         let mut done: Vec<(usize, u32, Field)> = if self.never_wait {
             r.rx.try_iter().collect()
         } else {
+            // (In a browser nobody else works them out: all of them now.)
+            #[cfg(target_arch = "wasm32")]
+            work_fields(true);
             (r.got..r.jobs).map(|_| r.rx.recv().expect("field job finished")).collect()
         };
         r.got += done.len();
@@ -4635,11 +4641,64 @@ impl View {
 /// of their own, so a long job (the map-wide field takes seconds) never
 /// holds up the work the tick and the frame do on the shared pool - which
 /// would otherwise wait behind it.
+#[cfg(not(target_arch = "wasm32"))]
 fn background() -> &'static rayon::ThreadPool {
     static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
     POOL.get_or_init(|| {
         let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
         rayon::ThreadPoolBuilder::new().num_threads((cores / 2).max(1)).thread_name(|k| format!("fields-{k}")).build().expect("the fields' threads")
     })
+}
+
+/// A flow field to `goal` over `cost` (`nav::build_field`) worked out in the
+/// background and handed to `done`: on the background's threads - or, in a
+/// browser, where there is one thread, put in line to be worked out a
+/// little each tick (`work_fields`).
+fn field_in_background(cost: Arc<Vec<u8>>, n: usize, goal: (usize, usize), radius: Option<usize>, done: impl FnOnce(Field) + Send + 'static) {
+    #[cfg(not(target_arch = "wasm32"))]
+    background().spawn(move || done(build_field(&cost, n, goal, radius)));
+    #[cfg(target_arch = "wasm32")]
+    FIELDS.with(|lanes| lanes.borrow_mut()[radius.is_none() as usize].push_back(FieldJob { set_up: Some(Box::new(move || nav::FieldWork::new(&cost, n, goal, radius))), work: None, done: Box::new(done) }));
+}
+
+/// In a browser: a field in line - how its work is set up (when its turn
+/// comes: the work takes memory), the work once begun, and who gets the field.
+#[cfg(target_arch = "wasm32")]
+struct FieldJob {
+    set_up: Option<Box<dyn FnOnce() -> nav::FieldWork>>,
+    work: Option<nav::FieldWork>,
+    done: Box<dyn FnOnce(Field)>,
+}
+
+// In a browser: the fields in line, the hubs' (each a window of the map,
+// soon done) and the map-wide ones (long) each in a line of their own, so
+// the long never hold up the short.
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static FIELDS: std::cell::RefCell<[std::collections::VecDeque<FieldJob>; 2]> = const { std::cell::RefCell::new([std::collections::VecDeque::new(), std::collections::VecDeque::new()]) };
+}
+
+/// In a browser, each tick: the fields in line worked on, through so many
+/// cells of each line (FIELD_CELLS_NEAR, FIELD_CELLS_FAR) - or, with `all`,
+/// till every one is whole (a game that waits for its fields).
+#[cfg(target_arch = "wasm32")]
+fn work_fields(all: bool) {
+    for (lane, most) in [FIELD_CELLS_NEAR, FIELD_CELLS_FAR].into_iter().enumerate() {
+        let mut left = if all { usize::MAX } else { most };
+        while left > 0 {
+            // (Taken out of the line while it is worked on.)
+            let Some(mut job) = FIELDS.with(|lanes| lanes.borrow_mut()[lane].pop_front()) else { break };
+            if let Some(set_up) = job.set_up.take() {
+                job.work = Some(set_up());
+            }
+            let work = job.work.as_mut().expect("set up");
+            left = left.saturating_sub(work.work(left).max(1));
+            if work.done() {
+                (job.done)(work.field());
+            } else {
+                FIELDS.with(|lanes| lanes.borrow_mut()[lane].push_front(job));
+            }
+        }
+    }
 }
 

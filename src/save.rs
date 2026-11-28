@@ -308,7 +308,7 @@ pub fn take(session: &Session) -> Taken {
     let c = &game.clock;
     let header = Header {
         label: format!("Y{} {} {}, {} PEOPLE", c.year() + 1, SEASON_NAMES[c.season()], c.day_of_season() + 1, game.npcs.len()),
-        written: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()),
+        written: crate::clock::unix() as u64,
         map: MAP_TURN,
         build: env!("CARGO_PKG_VERSION").to_string(),
         old: false,
