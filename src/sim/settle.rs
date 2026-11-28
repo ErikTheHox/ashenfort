@@ -540,9 +540,16 @@ impl Game {
     /// houses divided by, so from the first town house the town "reached"
     /// further than it did - past the build area by its second year, and no
     /// farm or lodge was founded again.)
+    /// Never more than half way out of the build area `centre` lies in
+    /// (`planner_at`; since 2026-11-28): houses go up beside the far lodges
+    /// too, hamlets grow round them, and in two years the homes' mean way
+    /// out was the build area's edge - with nothing "beyond the town" left
+    /// in it for a farm or a lodge. The outer half stays theirs.
     pub fn town_reach(&self, centre: (f32, f32)) -> f32 {
         let out: Vec<f32> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| ((b.pose.x - centre.0).powi(2) + (b.pose.y - centre.1).powi(2)).sqrt()).collect();
-        (out.iter().sum::<f32>() / out.len().max(1) as f32 * 1.5).max(60.0)
+        let town = (out.iter().sum::<f32>() / out.len().max(1) as f32 * 1.5).max(60.0);
+        let area = self.planner_at(centre.0, centre.1).and_then(|p| self.buildings[p as usize].as_ref()).map(|p| p.plan_reach());
+        area.map_or(town, |area| town.min(area / 2.0))
     }
 
     /// A search for somewhere to found a `kind` (`search`) - unless the last

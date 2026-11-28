@@ -682,7 +682,10 @@ the homes' mean way from the hall, town houses counted with the houses since 202
 their way out was added up but only the houses divided by: from the first town house, at 100
 people, the town "reached" further than it did, by its second year past the town planner's build
 area - and from then on not one farm, lodge or forager's hut was founded, with half the town
-out of work and starving.)
+out of work and starving. And never more than half way out of the build area the hall stands in: houses go up
+beside the far lodges too and hamlets grow round them, so in two years the homes' mean way out
+was the area's edge, with nothing beyond it left to found a farm on; the outer half of a build
+area stays open to farms and lodges.)
 
 Town buildings go to their part of the town (since 2026-11-18). The industry keeps together - the
 carpenter, leatherworker, tannery, logistics center and horse farm, and the armory by them: the first of it goes just past the last houses on the side toward
