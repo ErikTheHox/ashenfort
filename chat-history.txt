@@ -4170,6 +4170,10 @@ aks me the question
   Should the balance changes go in on their own once measured, or do you want to see the numbers first? -> Show numbers, then change (Recommended)
   Which food changes should I make next? -> 2 farm sites at a time (Recommended), Hunter game 35%. Alo make farm produce 20% more
   Which early-game buildings should I build? -> Winter fishing, Henhouse (Recommended)
+all done?
+  What should the henhouse give? -> Eggs, a new good (Recommended)
+  What do the hens eat, and how much does a henhouse give? -> Grain or forage, ~5/worker-day (Recommended)
+  When do the villagers found henhouses? -> From 40 people, 1 per 40 (Recommended)
 
 == Session 7a0d4c01 (2026-11-27) ==
 now itsinstalled, try to build it
@@ -4810,6 +4814,7 @@ Look int o how we can build this project on merges into main branches, or that i
 2026-11-28 17:36 UTC  PR #637: The MIT licence, THIRD-PARTY.md and ASSETS.md; the history searched for keys (none); ElevenLabs' terms keep the sound out of a public repository
 2026-11-28 19:16 UTC  PR #638: Forest farms clear their land - 8 helpers while felling, foresters fell on a forest farm's land first, cleared land counted when the tree is cut up, a planned way from the barn's door to the tree (free hands sent there trod the fields between: not in)
 2026-11-28 19:47 UTC  PR #640: tools/stability.py - sound made with Stable Audio, whose terms let the files be given away; the sources that allow it and those that do not; seven trial sounds for the owner to hear (nothing in the game)
+2026-11-28 20:07 UTC  PR #641: Food - farms a fifth more crop, hunters' game back 35% faster, two farm sites while food is short, fishers fish through the ice in winter at a quarter of the pace
 2026-11-28 20:37 UTC  PR #642: The sound made again with Stable Audio (all 84, as loud as before), each file with its Content Credentials beside it (.c2pa) and a test that keeps it so; tools/elevenlabs.py gone; ASSETS.md - the sound under MIT
 2026-11-28 20:45 UTC  PR #643: A release is a tag (v and Cargo.toml's version) - GitHub builds Windows and Linux, x64 and ARM64, and the web build, attaches them to a release and names it in the site's RELEASE file; the site's deploy fetches them (ashenfort-site #6): downloads and the demo on ashenfort.com. Needs the secret RELEASE_TOKEN
 2026-11-28 20:48 UTC  PR #644: amb_campfire made again - a pine fire, sparks and cracking all the time

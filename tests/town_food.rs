@@ -76,7 +76,10 @@ fn town_food() {
 
     let mut made: BTreeMap<String, Made> = BTreeMap::new();
     // (By the building's serial too: a place in the list is used again.)
-    let mut seen: HashMap<(usize, u32, usize), u32> = HashMap::new();
+    // (The day each count was read on: a count made as the day turns - a
+    // henhouse's eggs, the same every day - reads the same from one day to
+    // the next, and was taken for nothing new until 2026-11-28.)
+    let mut seen: HashMap<(usize, u32, usize), (u32, u32)> = HashMap::new();
     let mut fed: HashMap<usize, u32> = HashMap::new();
     // id -> (where, since, reported)
     let mut stood: HashMap<u32, ((f32, f32), u64, u8)> = HashMap::new();
@@ -174,8 +177,11 @@ fn town_food() {
                 m.hours_by_season[season] += b.workers as f64;
                 m.building_hours += 1.0;
                 for (c, days) in &b.made_week {
-                    let last = seen.insert((i, b.serial, *c as usize), days[0]).unwrap_or(0);
-                    let delta = if days[0] >= last { days[0] - last } else { days[1].saturating_sub(last) + days[0] } as u64;
+                    // (The counts move on a tick after the clock's day turns:
+                    // keyed on that tick, or a midnight reading counts a day twice.)
+                    let counted = (tick.saturating_sub(1) / DAY_TICKS as u64) as u32;
+                    let (on, last) = seen.insert((i, b.serial, *c as usize), (counted, days[0])).unwrap_or((counted, 0));
+                    let delta = if on == counted { days[0].saturating_sub(last) } else { days[1].saturating_sub(last) + days[0] } as u64;
                     if delta > 0 {
                         *m.goods.entry(format!("{c:?}")).or_default() += delta;
                         if Cargo::EDIBLE.contains(c) {

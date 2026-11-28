@@ -12,6 +12,7 @@ hunter|small log hut with a deer hide stretched on a frame and a bow leaning by 
 hay_cutter|small wooden shed with a round haystack beside it and a scythe and a wooden hay rake leaning against the wall
 sheep_farm|thatched shearing shed beside a round wooden pen of white woolly sheep, a fleece over the fence
 pig_farm|small wooden pigsty with a muddy fenced pen, two pink pigs and a feeding trough
+henhouse|small thatched wooden chicken coop with a fenced run, white hens and a straw nest of eggs
 fishery|small wooden fishing hut at the water's edge with a short pier and a net drying on poles
 mill|round stone windmill tower with a red cap roof and four white canvas sails, grain sacks at its door
 bakery|small shingled bakery house with a domed stone bread oven glowing orange behind it and stacked firewood

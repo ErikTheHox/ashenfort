@@ -1004,6 +1004,7 @@ impl Session {
         let pen = match kind {
             Kind::SheepFarm => Some(("SHEEP", b.flock as u32, FLOCK_SIZE as u32)),
             Kind::PigFarm => Some(("PIGS", b.flock as u32, PIG_HERD as u32)),
+            Kind::Henhouse => Some(("HENS", b.flock as u32, HENS as u32)),
             Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.crop >= crate::world::CATTLE).map(|s| (crate::world::FARM_NAMES[s.animals as usize], s.herd as u32, HERD_MAX[(s.animals - crate::world::CATTLE) as usize] as u32)),
             _ => None,
         };

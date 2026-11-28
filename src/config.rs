@@ -805,6 +805,17 @@ pub const PIGS_CULLED: u8 = 2;
 pub const MEAT_PER_PIG: u8 = 20;
 pub const HERD_YARD: u8 = 60;
 pub const PIG_PEOPLE: usize = 80;
+/// A henhouse (the owner, 2026-11-28) keeps HENS hens, tended by one hen
+/// keeper: each day they eat HEN_FEED of what pigs eat (`npc::PIG_FEED`,
+/// the plainest first - grain, potatoes, forage) and, fed, lay HEN_EGGS
+/// eggs, winter too - about 5 meals a worker-day after the feed, level with
+/// a forager or a pig farm. Unfed, they lay nothing. Villagers found one
+/// from HEN_PEOPLE people, one more for every HEN_PEOPLE more, while the
+/// food will not last to the harvest.
+pub const HENS: u8 = 8;
+pub const HEN_FEED: u32 = 3;
+pub const HEN_EGGS: u8 = 8;
+pub const HEN_PEOPLE: usize = 40;
 /// In winter the farmers spin wool when there is no hemp, leaving WOOL_KEEP
 /// in store for the leatherworker's coats.
 pub const WOOL_KEEP: u32 = 10;
@@ -1668,13 +1679,13 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 42;
+pub const GOODS: usize = 43;
 /// What the town hall can hold of each good: only food (forage, fish,
 /// potatoes, grain, flour, bread, meat), barley, water, and the barrels the
 /// food is kept in - and a little hops, honey, ale and hay (a hundred each,
 /// since 2026-11-22: the yards keep them no longer, and a town with no barn
 /// yet had nowhere to put them). Materials go to the yards.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 200];
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -1710,7 +1721,7 @@ pub const fn is_cart(cargo: usize) -> bool {
 /// made of, the barrels it is kept in, and hay.
 pub const fn barn_takes(cargo: usize) -> bool {
     use crate::sim::npc::Cargo::*;
-    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels)
+    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels | Eggs)
 }
 
 /// What a yard keeps in its total: whatever a barn does not - carts aside
