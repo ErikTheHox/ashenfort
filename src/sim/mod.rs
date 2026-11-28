@@ -13,6 +13,7 @@ pub mod npc;
 mod settle;
 pub mod sweep;
 pub mod dead;
+pub mod debug;
 pub mod fire;
 pub mod remember;
 pub mod war;
@@ -632,6 +633,10 @@ pub struct Game {
     /// For tests and headless scenarios with nobody playing: a stand-in for
     /// the player raises garrisons and hires companies (`stand_in_defence`).
     pub stand_in: bool,
+    /// What the debug tools have switched on in this game, and whether any
+    /// of them has been used in it (`debug.rs`; the F8 window).
+    #[serde(default)]
+    pub debug: debug::Debug,
     /// Horses walking to where they are to be kept.
     pub led: Vec<LedHorse>,
     /// Snowmen the children have built, standing till the thaw.
@@ -965,6 +970,7 @@ impl Game {
             spawn_point: None,
             wall_nodes: Vec::new(),
             stand_in: false,
+            debug: debug::Debug::default(),
             led: Vec::new(),
             snowmen: Vec::new(),
             wildfires: Vec::new(),
@@ -2172,7 +2178,25 @@ impl Game {
     }
 
     /// Applies a player action. Works while paused: it happens between ticks.
+    /// With instant build switched on (`debug.rs`), what it marks stands at
+    /// once, and an upgrade it orders is done.
     pub fn apply(&mut self, cmd: Command) -> Result<(), &'static str> {
+        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::MoatAlong(_) | Command::CutGate(..) | Command::Upgrade(_)) {
+            return self.act(cmd);
+        }
+        let before = self.sites.clone();
+        let upgrade = if let Command::Upgrade(i) = &cmd { Some(*i) } else { None };
+        let done = self.act(cmd);
+        self.build_at_once(&before);
+        if let (Ok(()), Some(i)) = (done, upgrade) {
+            let _ = self.upgraded(i);
+            self.debug.used = true;
+        }
+        done
+    }
+
+    /// `apply`, as the game itself does it.
+    fn act(&mut self, cmd: Command) -> Result<(), &'static str> {
         match cmd {
             Command::PlaceLine(kind, a, bend, b, flip) => {
                 let plan = self.plan_line(kind, a, bend, b, flip);

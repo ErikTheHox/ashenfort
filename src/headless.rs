@@ -467,6 +467,7 @@ pub fn run(args: &Args) {
         "audit" => audit(&mut game, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
+        "peaceful" => return peaceful(game, &mut renderer, args),
         "style" => style_sheet(args),
         "menus" => {
             // The title menu (the mouse on CONTINUE) with a save and an
@@ -3566,6 +3567,60 @@ fn gallery(args: &Args) {
         let mut frame = Frame::new(*w, 270);
         renderer.render(&game, &Camera { x: *x, y: *y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}_night.png")), 3);
+    }
+}
+
+/// The peaceful town (the owner, 2026-11-29: "a save file from a world that
+/// has been peaceful for 2 years. so have something built out to start
+/// with"): the town hall where a new game starts and a town planner by it,
+/// no raids and nobody playing - what stands is what the villagers marked
+/// and built themselves. Run to the dawn `--ticks` on (two years by
+/// default) and written to `--out` as `peaceful.fd`, the file the LOAD list
+/// offers as the peaceful town once it lies in the save folder
+/// (`save::Slot::Peaceful`): the dead stay away from it till they are
+/// switched on, or a wave is spawned (F8, `ui::tools`). Pictures of the
+/// town beside it.
+fn peaceful(mut game: Game, renderer: &mut Renderer, args: &Args) {
+    game.raids = false;
+    let (sx, sy) = game.world.start();
+    if let Err(why) = game.apply(crate::sim::Command::Place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx, y: sy, dx: 0.0, dy: 1.0 })) {
+        return println!("no room for the town hall at the start: {why}");
+    }
+    game.plan_by_hall();
+    let total = if args.ticks == 0 { 2 * YEAR_TICKS as u64 } else { args.ticks };
+    let (from, t0) = (game.clock.tick, Instant::now());
+    let mut day = game.clock.day();
+    while game.clock.tick - from < total {
+        game.tick();
+        if game.clock.day() != day {
+            day = game.clock.day();
+            if day.is_multiple_of(4) {
+                let built = game.buildings.iter().flatten().filter(|b| b.built).count();
+                println!(
+                    "day {day:>3} Y{} {:<6}  {:>5} people ({} grown at work or free)  {built} buildings, {} sites  food {} wood {} stone {}  ({:.2} ms/tick)",
+                    game.clock.year() + 1,
+                    SEASON_NAMES[game.clock.season()],
+                    game.npcs.len(),
+                    game.villagers(),
+                    game.sites.len(),
+                    game.edible_count(),
+                    game.count(Cargo::Wood),
+                    game.count(Cargo::Stone),
+                    t0.elapsed().as_secs_f64() * 1000.0 / (game.clock.tick - from) as f64
+                );
+            }
+        }
+    }
+    let (hx, hy) = game.centre();
+    let _ = std::fs::create_dir_all(&args.out);
+    for (zoom, name) in [(1, "peaceful"), (4, "peaceful_z4"), (16, "peaceful_z16")] {
+        shot(&game, renderer, hx, hy, zoom, name, &args.out);
+    }
+    let session = Session::with_game(game, Camera { x: hx, y: hy, zoom: 1 });
+    let path = Path::new(&args.out).join("peaceful.fd");
+    match std::fs::write(&path, crate::save::encode(&session)) {
+        Ok(()) => println!("{}: {} people, {} buildings, written in {:.0} s", path.display(), session.game.npcs.len(), session.game.buildings.iter().flatten().filter(|b| b.built).count(), t0.elapsed().as_secs_f64()),
+        Err(e) => println!("could not write {}: {e}", path.display()),
     }
 }
 

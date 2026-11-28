@@ -249,6 +249,15 @@ impl Game {
         let Some((x, y)) = self.find_raid_from() else { return };
         self.raid_from = Some((x, y));
         self.raids_sent += 1;
+        let mix = self.raid_mix(self.raids_sent, day);
+        self.last_wave = mix.total();
+        self.raise_wave((x, y), mix, self.raids_sent);
+    }
+
+    /// A wave rises by the spot (x, y) on the map's edge, the horn blown:
+    /// `mix` of each kind, arrayed as raid `raid` (`Muster`). The raids'
+    /// own (`raise_dead`), and one spawned by hand (`Game::spawn_wave`).
+    pub(super) fn raise_wave(&mut self, (x, y): (f32, f32), mix: RaidMix, raid: u32) {
         self.hear_all(Noise::Horn);
         let raise = |game: &mut Game, k: u32, r: f32, kind: DeadKind| {
             let id = game.next_skeleton;
@@ -259,8 +268,7 @@ impl Game {
             game.skeletons.push(s);
         };
         let first = self.next_skeleton;
-        let RaidMix { skeletons, armoured, giants, hounds, crows, bloated, necros } = self.raid_mix(self.raids_sent, day);
-        self.last_wave = RaidMix { skeletons, armoured, giants, hounds, crows, bloated, necros }.total();
+        let RaidMix { skeletons, armoured, giants, hounds, crows, bloated, necros } = mix;
         for k in 0..skeletons + armoured {
             raise(self, k, 6.0, if k < armoured { DeadKind::Armoured } else { DeadKind::Skeleton });
         }
@@ -284,7 +292,7 @@ impl Game {
         }
         // All but the hounds and crows come on arrayed (`Muster`).
         let ids: Vec<u32> = self.skeletons.iter().filter(|s| s.id >= first && !matches!(s.kind, DeadKind::Hound | DeadKind::Crow)).map(|s| s.id).collect();
-        self.musters.push(Muster::arrayed(self.raids_sent, &ids));
+        self.musters.push(Muster::arrayed(raid, &ids));
     }
 
     /// Where the `k`-th of a crowd rises by the spot (x, y) on the map's
@@ -329,12 +337,17 @@ impl Game {
     /// ahead, by the town as it is now - the skeletons grow with the
     /// people.)
     pub fn raid_mix(&self, wave: u32, day: u32) -> RaidMix {
+        self.mix_over(wave, day, self.last_wave)
+    }
+
+    /// `raid_mix`, no smaller than `floor` in all.
+    pub(super) fn mix_over(&self, wave: u32, day: u32, floor: u32) -> RaidMix {
         let kw = self.kinds_wave(wave);
         let (giants, hounds, necros) = (self.giants_in(wave), self.hounds_in(kw), self.necros_in(wave));
         let crows = if self.years_in(day) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
         let bloated = self.bloated_in(kw);
         let others = giants + hounds + crows + bloated + necros;
-        let size = self.raid_size(wave).max(self.last_wave.saturating_sub(others));
+        let size = self.raid_size(wave).max(floor.saturating_sub(others));
         let armoured = self.armoured_in(kw, size);
         RaidMix { skeletons: size - armoured, armoured, giants, hounds, crows, bloated, necros }
     }
@@ -584,11 +597,16 @@ impl Game {
     /// one nearest that way. Far out and out of sight they hurry
     /// (`step_skeleton`), so they come about when they did.
     pub(super) fn find_raid_from(&self) -> Option<(f32, f32)> {
+        let toward = self.raid_bearing(self.raids_sent).0;
+        self.raid_from_by((toward.cos(), toward.sin()))
+    }
+
+    /// `find_raid_from`, for a raid coming the way (ux, uy) from the middle
+    /// of the town (a unit vector: east is (1, 0), south (0, 1)).
+    pub(super) fn raid_from_by(&self, (ux, uy): (f32, f32)) -> Option<(f32, f32)> {
         let (cx, cy) = self.centre();
         // (Their own way: walls and moats are climbed, not gone round.)
         let far = self.dead_far.as_ref()?;
-        let toward = self.raid_bearing(self.raids_sent).0;
-        let (ux, uy) = (toward.cos(), toward.sin());
         let open = |&(x, y): &(f32, f32)| self.world.inside(x as i32, y as i32) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
         // The spots round the edge, RAID_EDGE in, every RAID_EDGE along it;
         // the nearer the raid's way from the middle of the town, the better.
