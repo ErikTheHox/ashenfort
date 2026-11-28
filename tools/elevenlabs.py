@@ -37,7 +37,7 @@ def call(path, body=None, raw=False):
         sys.exit("ELEVENLABS_API_KEY is not set")
     req = urllib.request.Request(API + path, method="POST" if body is not None else "GET")
     req.add_header("xi-api-key", key)
-    req.add_header("User-Agent", "final-defense-assets")
+    req.add_header("User-Agent", "ashenfort-assets")
     data = None
     if body is not None:
         req.add_header("Content-Type", "application/json")

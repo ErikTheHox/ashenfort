@@ -4,8 +4,8 @@
 //! minutes it stays at dusk, nothing in it burns, nobody comes or goes, and
 //! horse carts pass along its road.
 
-use final_defense::scene::Scene;
-use final_defense::sim::building::Kind;
+use ashenfort::scene::Scene;
+use ashenfort::sim::building::Kind;
 
 #[test]
 fn the_title_scene_is_a_quiet_town_at_dusk() {
@@ -30,14 +30,14 @@ fn the_title_scene_is_a_quiet_town_at_dusk() {
         headings.sort_unstable();
         headings.dedup();
         assert!(headings.len() >= 12, "turned many ways: {} headings", headings.len());
-        let (west, east) = (final_defense::scene::road_y(s.cam.x - 220.0), final_defense::scene::road_y(s.cam.x + 220.0));
+        let (west, east) = (ashenfort::scene::road_y(s.cam.x - 220.0), ashenfort::scene::road_y(s.cam.x + 220.0));
         assert!((east - west).abs() >= 40.0, "the road swings across the town: at {west} in the west, {east} in the east");
-        assert_eq!(s.game.world.ground[west as usize * s.game.world.size + (s.cam.x - 220.0) as usize], final_defense::world::G_ROAD, "and is laid where it is said to run");
+        assert_eq!(s.game.world.ground[west as usize * s.game.world.size + (s.cam.x - 220.0) as usize], ashenfort::world::G_ROAD, "and is laid where it is said to run");
         assert!(s.game.villagers() >= 150, "and people enough to live in it: {}", s.game.villagers());
         // Big enough for a 3840 x 2160 screen (the owner, 2026-11-27): a ring
         // of houses, farms and their fields beyond what 1920 x 1080 shows,
         // out to the edges of TITLE_FRAME.
-        let (fw, fh) = final_defense::config::TITLE_FRAME;
+        let (fw, fh) = ashenfort::config::TITLE_FRAME;
         let ring = |x: f32, y: f32| {
             let (dx, dy) = ((x - s.cam.x).abs(), (y - s.cam.y).abs());
             (dx > 240.0 || dy > 135.0) && dx < fw / 2.0 && dy < fh / 2.0
@@ -49,7 +49,7 @@ fn the_title_scene_is_a_quiet_town_at_dusk() {
             assert!(built.iter().any(|b| (b.pose.x - edge.0).abs() < 240.0 && (b.pose.y - edge.1).abs() < 70.0), "the town reaches the {side} edge");
         }
         let w = &s.game.world;
-        let sown = (0..w.size * w.size).filter(|&i| final_defense::world::is_crop(w.cover[i]) && ring((i % w.size) as f32, (i / w.size) as f32)).count();
+        let sown = (0..w.size * w.size).filter(|&i| ashenfort::world::is_crop(w.cover[i]) && ring((i % w.size) as f32, (i / w.size) as f32)).count();
         assert!(sown >= 30_000, "fields sown in the ring: {sown} px");
         // The wall on the east (the owner, 2026-11-27: "wall, gate,
         // soldiers"): a stone wall with a gatehouse on the road, its

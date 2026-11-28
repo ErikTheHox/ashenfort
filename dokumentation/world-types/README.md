@@ -6,7 +6,7 @@ rules: [gameplay.md](../gameplay.md) (*Kinds of map*, *Mountains*, *The fjord co
 land*); the plan and research: [world-generation-plan.md](../world-generation-plan.md) (*Second
 round*).
 
-The atlases are written by `final-defense --headless --scenario map --map KIND --seed 1 --out DIR`
+The atlases are written by `ashenfort --headless --scenario map --map KIND --seed 1 --out DIR`
 (`map_atlas.png`): a pixel for each 16 px square of the 16384 map, its ground coloured
 (mountain light grey, rock grey-brown, water blue, old roads orange), darker
 under trees and lighter the higher the land.

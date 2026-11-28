@@ -4,9 +4,9 @@
 //! copy of the one kept before 2026-11-25 (a hash map of the cells reached),
 //! so a faster search never finds another way.
 
-use final_defense::config::{COST_BRIDGE, COST_GRASS};
-use final_defense::sim::nav::{Nav, Search, DIRS};
-use final_defense::world::World;
+use ashenfort::config::{COST_BRIDGE, COST_GRASS};
+use ashenfort::sim::nav::{Nav, Search, DIRS};
+use ashenfort::world::World;
 use std::time::Instant;
 
 /// A grid of the game's size per cell (1,024 cells: a 4,096 px map): costs
@@ -182,7 +182,7 @@ fn search_speed() {
 #[test]
 #[ignore]
 fn search_speed_on_a_map() {
-    let game = final_defense::sim::Game::start(&final_defense::sim::Setup::plain(4096, 3));
+    let game = ashenfort::sim::Game::start(&ashenfort::sim::Setup::plain(4096, 3));
     let nav = &game.nav;
     let mut pairs = Vec::new();
     let mut s = 777u32;

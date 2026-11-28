@@ -38,8 +38,8 @@ sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2
 | WSL window (development) | `cargo run --release` (Linux builds need `libasound2-dev` for the sound) |
 
 The Windows `.exe` lands in the cargo target directory under
-`x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
-from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
+`x86_64-pc-windows-msvc/release/ashenfort.exe`. Copy it to `dist/` (git-ignored) to start it
+from Explorer at `F:\dev\ashenfort\dist\ashenfort.exe`.
 
 The game opens on a title menu, over a town of its own at dusk (since 2026-11-24, the
 owner's; `src/scene.rs`), built out the same day ("a lot more built out", "more dynamic angles
@@ -83,21 +83,21 @@ The game saves itself (`autosave.fd`) as each new day begins, at midnight, unles
 turn it off: about 0.2 s and 12 MB for a small village. `SAVE` in the game menu writes
 `save.fd` and says so in a box, "GAME SAVED" with the day and the people, or "COULD NOT SAVE",
 till `OK` (or `Enter` or `Esc`) goes back to the game menu (since 2026-11-21, the owner: unsure it
-had saved). Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
-`$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by another build
+had saved). Saves are kept in `%APPDATA%\Ashenfort` on Windows, elsewhere in
+`$XDG_DATA_HOME/ashenfort` or `~/.local/share/ashenfort`. A save made by another build
 of the game loads (since 2026-11-24): what that build had and this one has not is left out -
 buildings of kinds gone, and when the map maker has changed, buildings that no longer fit the map
 made anew - and a notice says how many. Saves from before 2026-11-24 are listed as TOO OLD TO
 LOAD. `tests/old_saves.rs` loads every save in `tests/saves/`, each written by an older build;
 after a large change to what a save holds, add one of the game as it is now:
-`FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
+`AF_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 
 **Carrying an old save over.** A save from just before the change of format - one written by
 the last build that kept saves as bincode (commit `7c259a5`, layout `a623d9423c67bb30-map3`:
 the owner's town of 660, 2026-11-24) - is carried over by that build itself, with
 `tools/carry-old-saves.patch` laid on it: `git worktree add ../carry 7c259a5`, `git apply
 tools/carry-old-saves.patch` there, build it (for Windows: `cargo xwin build --release --target
-x86_64-pc-windows-msvc`), and run `final-defense --headless --scenario carry`. It reads each of
+x86_64-pc-windows-msvc`), and run `final-defense --headless --scenario carry` (that build still has the game's old name, and keeps its saves in `FinalDefense`: copy what it has carried into `Ashenfort` by hand). It reads each of
 the two slots' saves in the old format with the types that wrote it, and writes it again as the
 format kept since (CBOR, the goods' arrays by the goods' names, as `save.rs` writes them),
 which this build reads leniently; the old file is kept beside it as `save.old-format.fd`.
@@ -126,7 +126,7 @@ side with a local, git-ignored `.cargo/config.toml`:
 
 ```toml
 [build]
-target-dir = "/home/<you>/.cache/cargo-target/final-defense"
+target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 ```
 
 ## Controls
@@ -224,7 +224,7 @@ before them go instead.
 
 ## Headless scenarios
 
-`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
+`ashenfort --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
 runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
@@ -266,34 +266,34 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `felled` | Trees standing and felled side by side, lying each way: a felled tree's crown is as wide as it stood |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire; then a fire brigade, its water cart on the way and pumping: `life_fire_brigade`, `life_fire_cart_out`, `life_fire_cart`); a village with carts, ruts, its stone roads after a few days at 50 stone a day (`life_paved`), children at their games and chores (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; the rain's heavy bands blowing over a pond dug for the shot, half a second apart (`life_rain_gust_0`..`3`), and the same zoomed out to one screen pixel a frame pixel at 1080p (`life_rain_fine`, 1920 x 1080); a raid's graves, bones and ashes (`--size 1024` is enough) |
 | `trader` | A village three days old with a trading post, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
-| `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `FD_HOUSES=n` sets its size; `FD_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
+| `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `AF_HOUSES=n` sets its size; `AF_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
 | `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
-| `promo` | The promotion pictures for the website (2026-11-28, `src/promo.rs`, [website-plan.md](website-plan.md)), written to `site/img/` with `--out site/img` (about two minutes): the title's town dry and in its storm (`title`, `title-storm`); a map of each kind, whole (`map-fjord`, `map-highlands`, `map-lakes`, `map-plains`, 8,192 px maps a pixel to 16); a town of the villagers' own on map 1 at 4,096 px (its own, whatever `--size` and `--seed` say) from the town hall alone - the same view on days 2, 5, 10 and 18 (`grow-1` to `grow-4`), `first-days`, `farm`, `market`, `night`, `autumn`, the whole valley (`valley`) - then, a copy of it on its 19th day, a stone wall bowed across its east with gatehouses where the roads cross, two crewed towers and three companies up on it (`wall`, `wall-close`), 150 of the dead and three giants before it by day (`horde`, the fight at the gate: `gate`) and as many again at dusk (`night-attack`, `fires`); the town left alone in snow (`winter`, `winter-night`); the game with its interface as the player sees it (`play`, 1920 x 1080); and the picture shown where the site is linked (`card`, 1200 x 628, the name in the game's letters). All but `play`, `card` and the maps are 480 x 270, the frame of a 1920 x 1080 screen at the pixel size 4, for the page to enlarge with hard edges; `FD_FULL=1` writes each at 1920 x 1080 as well (`full/`). Prints each picture's day, villagers and houses, and for the fights the dead, the soldiers, the slain and the fallen. When the game changes the town grows otherwise: look the pictures over again before committing them |
+| `promo` | The promotion pictures for the website (2026-11-28, `src/promo.rs`, [website-plan.md](website-plan.md)), written to `site/img/` with `--out site/img` (about two minutes): the title's town dry and in its storm (`title`, `title-storm`); a map of each kind, whole (`map-fjord`, `map-highlands`, `map-lakes`, `map-plains`, 8,192 px maps a pixel to 16); a town of the villagers' own on map 1 at 4,096 px (its own, whatever `--size` and `--seed` say) from the town hall alone - the same view on days 2, 5, 10 and 18 (`grow-1` to `grow-4`), `first-days`, `farm`, `market`, `night`, `autumn`, the whole valley (`valley`) - then, a copy of it on its 19th day, a stone wall bowed across its east with gatehouses where the roads cross, two crewed towers and three companies up on it (`wall`, `wall-close`), 150 of the dead and three giants before it by day (`horde`, the fight at the gate: `gate`) and as many again at dusk (`night-attack`, `fires`); the town left alone in snow (`winter`, `winter-night`); the game with its interface as the player sees it (`play`, 1920 x 1080); and the picture shown where the site is linked (`card`, 1200 x 628, the name in the game's letters). All but `play`, `card` and the maps are 480 x 270, the frame of a 1920 x 1080 screen at the pixel size 4, for the page to enlarge with hard edges; `AF_FULL=1` writes each at 1920 x 1080 as well (`full/`). Prints each picture's day, villagers and houses, and for the fights the dead, the soldiers, the slain and the fallen. When the game changes the town grows otherwise: look the pictures over again before committing them |
 | `title` | The title screen's scene (`scene::Scene`, 2026-11-24), dry and rainy, at 960 x 540 (a 4K screen), 480 x 270 and 320 x 180, 5 s and a minute in, the title menu over it (`title_{dry,rain}_{start,minute}_{960,480,320}.png`), and the whole town with no menu, wider than a window shows it (`title_{dry,rain}_town.png`, 1200 x 700; prints its buildings by kind); prints the hour, the weather and how many are by the tavern |
 
-`final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
+`ashenfort --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
 quits. It proves the window path works on a given machine. On the Linux VM, which has no
 display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ### The save inspector
 
-`FD_SAVE=path ./target/release/final-defense --headless --scenario inspect --out DIR [--ticks N]`
-loads a save (the file in `FD_SAVE`, or the save slot) and steps it on for a day (or N ticks),
+`AF_SAVE=path ./target/release/ashenfort --headless --scenario inspect --out DIR [--ticks N]`
+loads a save (the file in `AF_SAVE`, or the save slot) and steps it on for a day (or N ticks),
 printing every three hours: the grown-ups by what they are doing, those without work, the
 stores, the sites by state, and every workplace not at work with the reason why (`sim::why`).
-The owner's saves are in `C:\Users\[user]\AppData\Roaming\FinalDefense` (`/mnt/c/...` from
+The owner's saves are in `C:\Users\[user]\AppData\Roaming\Ashenfort` (`/mnt/c/...` from
 WSL); a save is refused by a build whose saved types differ, so load it with the build that
-wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a save at the end.
+wrote it. `AF_SAVE_OUT=path` makes the `settle` scenario write its town as a save at the end.
 
 ### Frames on a save
 
-`FD_SAVE=path ./target/release/final-defense --headless --scenario frames [--ticks N]` runs the
-window's own loop on a save (the file in `FD_SAVE`, or the save slot) for N frames (1,200 by
+`AF_SAVE=path ./target/release/ashenfort --headless --scenario frames [--ticks N]` runs the
+window's own loop on a save (the file in `AF_SAVE`, or the save slot) for N frames (1,200 by
 default), a 60th of a second apart, as on a 1920 x 1080 screen at the pixel size 4 with the
-mouse over the world. `FD_VIEW=k` sets how far out the view is (0, the nearest, by default: the
-steps of the mouse wheel) and `FD_SPEED=k` the speed (3, x8, by default). It prints how long the
+mouse over the world. `AF_VIEW=k` sets how far out the view is (0, the nearest, by default: the
+steps of the mouse wheel) and `AF_SPEED=k` the speed (3, x8, by default). It prints how long the
 frames took (mean, median, the slowest in a hundred, the slowest), how much of that was the
 ticks, the drawing of the world and the rest (the interface), how many frames ran over a 60th
 of a second, and the ten slowest with the tick they began at; then how long a save takes and
@@ -301,12 +301,12 @@ how much of that the autosave leaves on the frame's thread (saved twice: the sec
 into the buffer the first left, as every autosave after a game's first is). Neither this nor the inspector
 makes a world first.
 
-With `FD_TOWN=houses` it needs no save: it makes a world (`--size`, `--seed`) and a town ready
+With `AF_TOWN=houses` it needs no save: it makes a world (`--size`, `--seed`) and a town ready
 on it (`ready_town`, with work; 100 houses are 560 people), which any build can do whatever
-saves it reads. `FD_SKIP=ticks` steps the game that far first: 3,600 from a new town's dawn is
+saves it reads. `AF_SKIP=ticks` steps the game that far first: 3,600 from a new town's dawn is
 dusk, to measure the night. The numbers that count are the owner's Windows: from WSL the
-Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=100 FD_VIEW=2
-./final-defense.exe --headless --scenario frames --size 4096`, from a folder on a Windows drive.
+Windows build runs as it is, natively - `WSLENV=AF_TOWN:AF_VIEW:AF_SKIP AF_TOWN=100 AF_VIEW=2
+./ashenfort.exe --headless --scenario frames --size 4096`, from a folder on a Windows drive.
 (Under WSL itself a pass over a small frame on all 24 threads takes four times as long as on
 4: waking the threads costs more there than on Windows or a plain Linux.)
 
@@ -513,7 +513,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 188. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
 189. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.
 190. A disbanded company hands in all its gear: shields and mail into its garrison, swords it has no room for to an armory; with no armory, into the garrison over its room.
-191. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`FD_VIEW=1` as in play, `FD_ONLY=16,32` a few switches alone, `FD_SIZE=8192 FD_HOUSES=6000` a town of 30,000).
+191. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`AF_VIEW=1` as in play, `AF_ONLY=16,32` a few switches alone, `AF_SIZE=8192 AF_HOUSES=6000` a town of 30,000).
 192. Free hands pave the busiest path with the day's road stone: with no paving yard nothing is paved; with one (10 a day to begin with, a town hall refused as NOT A PAVING YARD) a worn path by the hall is paved, no more stone taken than the day's budget, a stone to 10 pixels (a load's last up to 8 more), walked at twice the pace; at 0 a day no more is paved, and the budget goes no higher than 100.
 193. A barn keeps food and its makings and nothing else, a yard whatever a barn does not, the hall a little of all a barn does: every good has a place and none fits in both a barn and a yard (`a_barn_keeps_food_and_a_yard_the_rest`).
 194. Horse carts are the haulers': the jobless carrying hay on from a hauler's center with fed horses and horse carts take a hand cart, never a horse cart (`only_haulers_take_horse_carts`).
@@ -790,7 +790,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 465. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
 466. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.
 467. A disbanded company hands in all its gear: shields and mail into its garrison, swords it has no room for to an armory; with no armory, into the garrison over its room.
-468. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`FD_VIEW=1` as in play, `FD_ONLY=16,32` a few switches alone, `FD_SIZE=8192 FD_HOUSES=6000` a town of 30,000).
+468. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`AF_VIEW=1` as in play, `AF_ONLY=16,32` a few switches alone, `AF_SIZE=8192 AF_HOUSES=6000` a town of 30,000).
 469. Free hands pave the busiest path with the day's road stone: with no paving yard nothing is paved; with one (10 a day to begin with, a town hall refused as NOT A PAVING YARD) a worn path by the hall is paved, no more stone taken than the day's budget, a stone to 10 pixels (a load's last up to 8 more), walked at twice the pace; at 0 a day no more is paved, and the budget goes no higher than 100.
 470. A barn keeps food and its makings and nothing else, a yard whatever a barn does not, the hall a little of all a barn does: every good has a place and none fits in both a barn and a yard (`a_barn_keeps_food_and_a_yard_the_rest`).
 471. Horse carts are the haulers': the jobless carrying hay on from a hauler's center with fed horses and horse carts take a hand cart, never a horse cart (`only_haulers_take_horse_carts`).
@@ -1089,16 +1089,16 @@ Not in the suite (ignored): `tests/food_balance.rs` (`SAMPLES=3 cargo test --rel
 Development machine (24 threads), `--scenario bench` on the 16,384 px map, paced at speed ×8,
 daytime (2,400 ticks), 2026-11-19 (`dokumentation/performance-plan.md`). The bench runs as the
 window does: no tick waits for the fields, and with the screen on the town's middle at 1:1 the
-villagers off it are stepped every 8th tick. `FD_HOUSES=n` sets the town's size (2,000 houses,
-about 10,000 people, by default); `FD_LOD=0` steps everyone every tick.
+villagers off it are stepped every 8th tick. `AF_HOUSES=n` sets the town's size (2,000 houses,
+about 10,000 people, by default); `AF_LOD=0` steps everyone every tick.
 
-| Villagers | Tick, mean (median) | With `FD_LOD=0` | Before the plan |
+| Villagers | Tick, mean (median) | With `AF_LOD=0` | Before the plan |
 |---|---|---|---|
 | 10,400 | 1.8 ms (1.4) | 3.2 ms (2.8) | 6.8 ms (5.7) |
 | 30,900 | 4.1 ms (3.6) | 8.4 ms (8.1) | 21.0 ms (19.0) |
 
 **Stutters** (2026-11-26, this VM: 4 threads; `bench` now prints the ticks over 16.6 and 33 ms):
-one day of the 10,000 town (`FD_WORK=1 --ticks 7200`) had 59 ticks over a 60 fps frame and 15
+one day of the 10,000 town (`AF_WORK=1 --ticks 7200`) had 59 ticks over a 60 fps frame and 15
 over 33 ms (worst 150 ms) - the farms' morning calendars (50-80 ms a round for four rounds), the
 worn-chunk cost refresh every 120 ticks (10-17 ms, its search blocks redone some five times over,
 one by one) and the dead's map-wide costs every 1,800 ticks (about 10 ms). Fixed: farm calendars

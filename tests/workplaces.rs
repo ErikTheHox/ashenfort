@@ -10,12 +10,12 @@
 //! be at work some of the time, and in the hours it is at work make no less
 //! than half what its card says it makes for them, for the hands it has.
 
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::npc::{recipe, Cargo};
-use final_defense::sim::why::Why;
-use final_defense::sim::{haul, Command, Game};
-use final_defense::world::{World, G_WATER};
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::npc::{recipe, Cargo};
+use ashenfort::sim::why::Why;
+use ashenfort::sim::{haul, Command, Game};
+use ashenfort::world::{World, G_WATER};
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { mirror: false, span: 0, kind, x, y, dx, dy }
