@@ -807,6 +807,20 @@ meals; 2,800-3,700, 7,200 and 7,200 px after, and 80-120, 620-670 and 740-950 me
 first year gives less: the field is sown later, behind the felling, and its own hands' feet
 are about on it.
 
+In the towns the villagers build (the three valley maps of *What the food buildings give,
+measured*, four years, before and after): farms with a full field in year 4, 0, 1 and 6 of 14,
+24 and 19 before, 8, 6 and 9 of 28, 26 and 15 after; ground sown in year 4, 31,000, 45,000 and
+71,000 px before, 102,000, 96,000 and 74,000 after; the farms' meals over the four years 8,100,
+11,000 and 28,100 before, 16,200, 19,400 and 20,600 after - twice and 1.8 times as much on the
+two wooded maps, a quarter less on the open one (one run each: towns differ from run to run by
+about as much). Starved in four years 844, 1,574 and 981 before, 511, 1,347 and 837 after.
+Two things are lost for it. **Less of what is sown is reaped**: on fields of 5,000 px and more,
+110-250 meals a thousand px before and 70-170 after - more feet on the farms' land, felling and
+carrying wood. And **the woods go**: with 26 and 28 farms clearing, the foragers' huts and
+hunters' lodges of the two wooded maps gave 2,000-2,500 meals each kind in year 4, where they
+gave 3,600-6,100; all the food made in year 4 is 5% more than it was, not more.
+
+
 Only foresters spare the young trees, and besides the sapling
 left at every stump they set one on bare ground near by after each tree felled - which takes
 about as long again - so the forest spreads onto land that had none. Anyone else who fells
