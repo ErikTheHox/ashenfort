@@ -1324,15 +1324,16 @@ impl Game {
             if !self.free_ground(&pose) {
                 continue;
             }
-            // Forest is no worse than open land: a farm there keeps animals
-            // first and clears the trees as it goes.
+            // Soil good enough - and of those, open land first (the owner,
+            // 2026-11-28; forest no worse than open land before): under
+            // trees the hands fell for years before the field is sown.
             let land = self.farm_potential(x, y, None);
-            let promise = land.share;
-            if best.as_ref().is_none_or(|(most, _)| promise > *most) {
+            let promise = land.share * (1.0 - FARM_FOREST_SHY * land.forest);
+            if land.share >= at_least && best.as_ref().is_none_or(|(most, _)| promise > *most) {
                 best = Some((promise, pose));
             }
         }
-        let Some((_, farm)) = best.filter(|(promise, _)| *promise >= at_least) else { return false };
+        let Some((_, farm)) = best else { return false };
         if self.place(farm).is_err() {
             return false;
         }

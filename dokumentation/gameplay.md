@@ -603,7 +603,7 @@ faster houses). In order of urgency:
 | Homeless adults, more than the free beds, and the food will last to the harvest (since 2026-11-26) | A house, as below - before any new farm, lodge or dock |
 | Food will not last to the harvest | A hunter's lodge where there is game, or a forager's hut - whichever there are fewer of, the lodge first; in winter only the lodge |
 | 20 people (and every 20 more) | A fishery on a bank within 700 px, its pier straight out into the water |
-| More people than farms, docks, lodges and foragers can feed | A farm where the soil is good, else a hunter's lodge or a forager's hut |
+| More people than farms, docks, lodges and foragers can feed | A farm where the soil is good - of the places looked at, open land first, soil under trees counting for a quarter (since 2026-11-28, the owner; by soil alone before, which put most farms in thick forest) - else a hunter's lodge or a forager's hut |
 | More homeless adults, grown-ups on the road and 10 more (about a day's newcomers; since 2026-11-26, the homeless alone before) than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
 | People bringing in food more than 240 px from any store - a farm, forager, hunter, fishery, mill, bakery, brewery, pig farm or hay cutter | A barn by the workplaces (a small barn until 2026-11-22), beside a path, on the same bank (never across water from what it serves) |
@@ -2130,7 +2130,7 @@ Foresters, hunters and foragers rest when the village has plenty. Game and forag
 forest, are used up and come back; where the forest is cut down they are gone. Game is small game
 - hares, birds, foxes - counted per 128 px square of forest (at most 4 where it is all trees,
 back by half an animal a day), never single animals walking about. A forager gathers mushrooms,
-berries and roots (3 food) at every spot, and heads for where there is most to gather, which grows
+berries and roots (2 food; 3 till 2026-11-28, the owner: a hut gave twice a hunter's lodge or a dock a hand) at every spot, and heads for where there is most to gather, which grows
 back fastest - twice as fast in autumn, the mushroom season; in winter there is nothing to gather.
 A hunter from a lodge takes an animal at every spot that has one - 1 or 2 meat by turns (3 till 2026-11-27, the owner: "half the production of the hunter's lodge"), and about every other
 kill a hide - and heads for where there is most game, out as far as the lodge's reach (the same as

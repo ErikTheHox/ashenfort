@@ -1783,6 +1783,11 @@ pub const GRACE_DAYS: u32 = 2;
 pub const PEOPLE_PER_FARM: usize = 40;
 /// A farm that is sowing or reaping takes this many hands more than its jobs.
 pub const FARM_HELPERS: u8 = 4;
+/// Villagers founding a farm take open land first (the owner, 2026-11-28):
+/// of the places they look at, a field's soil under trees counts for only
+/// 1 - FARM_FOREST_SHY of what it is worth. (By soil alone before: most
+/// farms stood in thick forest, a third of the field sown after two springs.)
+pub const FARM_FOREST_SHY: f32 = 0.75;
 /// Houses are founded in blocks of two rows back to back (the owner,
 /// 2026-11-23): the next plot along a row is this far on from the last
 /// house (wall to wall, one pixel apart; two until 2026-11-23), the next
@@ -2119,7 +2124,9 @@ pub const HUNT_SPACING: f32 = 32.0;
 pub const FORAGE_MAX: f32 = 6.0;
 /// (2.5 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
 pub const FORAGE_REGROWTH: f32 = 2.0;
-pub const FORAGE_FOOD: u8 = 3;
+/// (3 until 2026-11-28, the owner: a forager's hut gave twice a hunter's
+/// lodge or a dock a hand, from its first summer.)
+pub const FORAGE_FOOD: u8 = 2;
 /// Ticks a forager spends at each spot, and how much the pack holds before
 /// it is brought in.
 /// (300 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
