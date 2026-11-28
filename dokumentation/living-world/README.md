@@ -1,7 +1,7 @@
 # The living world: carts, ruts, weather, children, clutter and grit
 
 Screenshots from branch `living-world` (2026-11-17), taken with
-`final-defense --headless --scenario life --size 1024 --seed 1`. The village is the `look`
+`ashenfort --headless --scenario life --size 1024 --seed 1`. The village is the `look`
 village on open land with a forest to the south-east, a logistics center whose carts bring wood
 in from a storage yard by a woodcutter out there, three guard posts, two more children in every
 house, and raids switched on. What changed and why is in [roadmap.md](../roadmap.md) (*The living

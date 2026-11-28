@@ -6,18 +6,18 @@
 //! since 2026-11-25) is not heard. With no sound device the game runs
 //! silent.
 
-use final_defense::render::figure::Act;
-use final_defense::render::Camera;
-use final_defense::sim::building::Kind;
-use final_defense::sim::dead::War;
-use final_defense::sim::Game;
-use final_defense::world::{is_water, CATTLE, SHEEP};
+use ashenfort::render::figure::Act;
+use ashenfort::render::Camera;
+use ashenfort::sim::building::Kind;
+use ashenfort::sim::dead::War;
+use ashenfort::sim::Game;
+use ashenfort::world::{is_water, CATTLE, SHEEP};
 use kira::sound::static_sound::StaticSoundHandle;
 use kira::sound::streaming::{StreamingSoundData, StreamingSoundHandle};
 use kira::sound::{FromFileError, PlaybackState};
-use final_defense::settings::Settings;
-use final_defense::sim::noise::{Heard, Noise};
-use final_defense::ui::sounds::{Played, Voice};
+use ashenfort::settings::Settings;
+use ashenfort::sim::noise::{Heard, Noise};
+use ashenfort::ui::sounds::{Played, Voice};
 use kira::sound::static_sound::StaticSoundData;
 use kira::track::{TrackBuilder, TrackHandle};
 use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Panning, PlaybackRate, Tween};
@@ -343,7 +343,7 @@ impl Audio {
         // Rain over everything, music and all, as hard as it falls - and
         // muffling the town under it.
         let rain = game.clock.weather().rain.clamp(0.0, 1.0);
-        let hush = (1.0 - 0.6 * rain) * if game.clock.season() == final_defense::time::WINTER { 0.6 } else { 1.0 };
+        let hush = (1.0 - 0.6 * rain) * if game.clock.season() == ashenfort::time::WINTER { 0.6 } else { 1.0 };
         // The town's murmur: as many voices as villagers are seen by the
         // market, a tavern or the hall - a few, or, with many, the crowd
         // besides; zoomed out only faintly; at night half (the tavern's).
@@ -439,7 +439,7 @@ impl Audio {
         }
         self.door_in -= dt;
         if self.door_in <= 0.0 {
-            let inside: std::collections::HashSet<u32> = game.npcs.iter().filter(|n| n.state == final_defense::sim::npc::State::Home).map(|n| n.id).collect();
+            let inside: std::collections::HashSet<u32> = game.npcs.iter().filter(|n| n.state == ashenfort::sim::npc::State::Home).map(|n| n.id).collect();
             // (The first look, or after a load, only learns who is in.)
             if view <= 2.0 && !self.indoors.is_empty() {
                 let near = |x: f32, y: f32| (x - cam.x).hypot(y - cam.y);
@@ -493,7 +493,7 @@ impl Audio {
         if self.building_in <= 0.0 && view <= 2.0 {
             self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             self.building_in = BUILDING_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
-            let sound = |b: &final_defense::sim::building::Building| -> Option<&'static str> {
+            let sound = |b: &ashenfort::sim::building::Building| -> Option<&'static str> {
                 match b.kind() {
                     _ if !b.built => None,
                     Kind::Mill if b.workers > 0 => Some("mill"),
@@ -606,7 +606,7 @@ pub fn inn_crowd_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> u
 /// The animal heard at a building that keeps some: a farm's fenced cattle
 /// or sheep, a sheep or pig farm's flock, a horse farm's or war stable's
 /// horses.
-pub fn animal_at(b: &final_defense::sim::building::Building) -> Option<&'static str> {
+pub fn animal_at(b: &ashenfort::sim::building::Building) -> Option<&'static str> {
     match b.kind() {
         _ if !b.built => None,
         Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.herd > 0).and_then(|s| match s.animals {
@@ -634,7 +634,7 @@ pub fn builders_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> us
     let (x1, y1) = cam.to_world(fw, fh, fw as i32, fh as i32);
     game.npcs
         .iter()
-        .filter(|n| n.state == final_defense::sim::npc::State::Build && n.visible() && (x0..x1).contains(&n.x) && (y0..y1).contains(&n.y))
+        .filter(|n| n.state == ashenfort::sim::npc::State::Build && n.visible() && (x0..x1).contains(&n.x) && (y0..y1).contains(&n.y))
         .filter(|n| (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6)
         .count()
 }
@@ -661,7 +661,7 @@ pub fn view_of(game: &Game, cam: &Camera, fw: usize, fh: usize) -> (f32, f32, f3
             n += 1;
             trees += (w.canopy[k] != 0) as u32;
             wet += is_water(w.ground[k]) as u32;
-            built += (w.cover[k] >= final_defense::world::C_BUILDING) as u32;
+            built += (w.cover[k] >= ashenfort::world::C_BUILDING) as u32;
         }
     }
     let (x0, y0) = cam.to_world(fw, fh, 0, 0);
@@ -716,8 +716,8 @@ mod tests {
     /// screen: villagers out in the fields are not one.
     #[test]
     fn a_crowd_is_where_people_gather_in_sight() {
-        use final_defense::sim::building::Pose;
-        use final_defense::world::World;
+        use ashenfort::sim::building::Pose;
+        use ashenfort::world::World;
         let mut game = Game::with_world(World::blank(1024), 5);
         game.autonomy = false;
         game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
@@ -736,9 +736,9 @@ mod tests {
     /// fire's buildings burning on screen.
     #[test]
     fn worksite_and_fire_follow_what_is_seen() {
-        use final_defense::sim::building::Pose;
-        use final_defense::sim::npc::State;
-        use final_defense::world::World;
+        use ashenfort::sim::building::Pose;
+        use ashenfort::sim::npc::State;
+        use ashenfort::world::World;
         let mut game = Game::with_world(World::blank(1024), 5);
         game.autonomy = false;
         game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
@@ -763,8 +763,8 @@ mod tests {
     /// that keeps some; an inn's crowd is those by the inn, not the hall.
     #[test]
     fn pigs_horses_and_an_inns_crowd() {
-        use final_defense::sim::building::Pose;
-        use final_defense::world::World;
+        use ashenfort::sim::building::Pose;
+        use ashenfort::world::World;
         let mut game = Game::with_world(World::blank(1024), 5);
         game.autonomy = false;
         let at = |kind, x: f32| Pose { mirror: false, span: 0, kind, x, y: 512.0, dx: 0.0, dy: 1.0 };

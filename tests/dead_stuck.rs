@@ -13,12 +13,12 @@
 //! --ignored --nocapture` (LAYOUT valley, passes or open) prints each one
 //! found stuck: where, what it stands on, what
 //! lies straight on to the town, and its last steps.
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::nav::{DIR_GOAL, DIR_NONE};
-use final_defense::sim::Setup;
-use final_defense::ui::Session;
-use final_defense::world::*;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::nav::{DIR_GOAL, DIR_NONE};
+use ashenfort::sim::Setup;
+use ashenfort::ui::Session;
+use ashenfort::world::*;
 use std::collections::HashMap;
 
 /// Standing still this long is stuck: longer than the muster's wait and the
@@ -29,18 +29,19 @@ fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
     std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
 }
 
-/// A valley's first raid followed for `days`: what was found of the dead
+/// A valley's first raid followed for `days`, or till the town falls: what was found of the dead
 /// standing still longer than a raid ever halts on purpose - mustered
 /// before the town till the horn (RAID_MUSTER_TICKS), then its turn to
 /// storm (RAID_STORM_WAIT) - with no building within 120 px, and how far
 /// from the hall each of them is at the end.
 fn follow_raid(layout: Layout, seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
-    let mut sess = Session::start(&Setup { layout, size, seed });
+    let mut sess = Session::start(&Setup { layout, size, seed, wave_later: 0 });
     let game = &mut sess.game;
     game.raids = true;
     game.stand_in = true;
     let (sx, sy) = game.world.start();
     game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx.floor() + 0.5, y: sy.floor() + 0.5, dx: 0.0, dy: 1.0 }).expect("hall");
+    game.plan_by_hall();
     for _ in 0..DAY_TICKS {
         game.tick();
     }
@@ -51,6 +52,12 @@ fn follow_raid(layout: Layout, seed: u64, size: usize, days: u32) -> (Vec<String
     let mut told = std::collections::HashSet::new();
     for _ in 0..days as u64 * DAY_TICKS as u64 {
         game.tick();
+        // (While the town stands: once it has fallen the dead have nothing
+        // left to go on to, and stand - 2026-11-27, valley seed 1 with a
+        // town planner by the hall, its town undefended.)
+        if game.over.is_some() {
+            break;
+        }
         let tick = game.clock.tick;
         let w = &game.world;
         let at = |x: f32, y: f32| w.ground[w.idx(x as usize, y as usize)];

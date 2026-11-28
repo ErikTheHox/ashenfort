@@ -84,8 +84,9 @@ what is in the stores and on the stalls: what is on a shelf across the map feeds
 
 A new game picks its map (since 2026-11-23): how the mountains stand (*Map layouts* below), its
 size - small 4096, normal 8192 or large 16384 pixels a side, each a quarter of the next - and
-how hard the dead press ([military.md](military.md), *The dead*). It opens on a valley of the
-normal size with easy raids. A small map of open land is too small for a sea.
+when the first wave comes (since 2026-11-28; how hard the dead press from 2026-11-23 to
+2026-11-25): DEFAULT, +6 DAYS or +12 DAYS, all the dead do that many days later
+([military.md](military.md), *The dead*). It opens on a valley of the normal size, DEFAULT. A small map of open land is too small for a sea.
 
 Forest is the land's default state: dense, closed forest covers more than half of the
 map, with open land where it happens to fall - nothing special about the middle, where the
@@ -407,11 +408,12 @@ time or a few days after the first wave", so the first wave is met by the militi
 and no end tech "before first day of the next year"). While the raids are on, three buildings and
 one good wait for a day, for the player and the villagers alike; the button is dimmed as any
 locked one and says when and in how many days ("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5
-DAYS"). The day comes before whatever else the building needs.
+DAYS"). The day comes before whatever else the building needs. With the first wave later (the new
+game's FIRST WAVE) each opens that many days later.
 
-| What | Opens | Day of a game begun in spring |
+| What | Opens | Day of a game begun in spring, DEFAULT |
 |---|---|---|
-| Iron mine | The first day of the autumn the first wave comes in, 4 days before it (`IRON_BEFORE_WAVE`) | 16 |
+| Iron mine | 4 days before the first wave (`IRON_BEFORE_WAVE`): on DEFAULT the first day of its autumn ("OPENS BEFORE THE FIRST WAVE"; "OPENS IN AUTUMN" till 2026-11-28) | 16 |
 | Weaponsmith | The day the first wave comes (`WEAPONSMITH_WAVE`) | 20 |
 | Ballista | The day the third wave comes (`LATE_WAVE`) | 32, the first day of the second year |
 | Mail | The same day: none is wanted, and none made to order, before it; the weaponsmith's card says "MAIL IS MADE FROM THE THIRD WAVE - IN 12 DAYS" | 32 |
@@ -499,7 +501,7 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 | Charcoal burner | `4 4` | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
 | Well | - | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 0 | 8 | Where the bucket lines draw when a fire breaks out. Nobody keeps it and nobody needs its water (since 2026-11-20). |
 | Fire brigade | `6 5` | A cart house under red clay tiles, a round stone cistern at its side, and before it its fire wagon - a red horse cart with a water tank, its horse in the shafts - while it is home (a hand cart with a barrel till it has a horse) | 0 | 20 | One fire wagon for any fire within 400 px (see *Fire*): the 15 nearest run to it, one drives it there, all put the fire out from it, no bucket line and no water near needed. Keeps one horse, fed hay. Nobody works there. Pointed at when placing, the reach of every brigade is ringed (since 2026-11-22). |
-| Town planner | `6 1` | A square office of stone under a hipped tile roof, and out of the middle of its back wall a round room under a cap tiled in rings, a banner at its top | 1 | 20 | The villagers mark out buildings of their own only inside its build area, or the town hall's (see *The build area and its zones*): how wide, and how much of homes, farmland, workshops and stores goes there, are set on its panel - its site's too, pinned, so everything can be set in one go before it is built, though nothing takes hold until it is (since 2026-11-25, the owner's; the panel says TAKES HOLD ONCE BUILT). One clerk sits in it, last in the work order - for the look of it: the area counts as soon as the office stands. Only the player builds one (since 2026-11-23, the owner's). |
+| Town planner | `6 1` | A square office of stone under a hipped tile roof, and out of the middle of its back wall a round room under a cap tiled in rings, a banner at its top | 1 | 20 | The villagers mark out buildings of their own only inside its build area - the hall has none since 2026-11-27 (see *The build area and its zones*): how wide, and how much of homes, farmland, workshops and stores goes there, are set on its panel - its site's too, pinned, so everything can be set in one go before it is built, though nothing takes hold until it is (since 2026-11-25, the owner's; the panel says TAKES HOLD ONCE BUILT). One clerk sits in it, last in the work order - for the look of it: the area counts as soon as the office stands. Only the player builds one (since 2026-11-23, the owner's). |
 | Bridge | `6 2` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
 | Paving yard | `6 6` (the demolish tool `6 7` since 2026-11-27; it has Delete and G too) | A tool shed under shingles, and behind it a railed yard of trodden earth: three stacks of setts in coursed rows and a heap of sand; menu picture by PixelLab | — | 26, and 13 stone | Sets stone a day aside for the stone roads on its panel, 10 to begin with, 0 to 100 (since 2026-11-27, the owner's: the town plan's ROADS slider till then); no roads are paved without one. The player's alone (see *Stone roads*) |
 | Forester | `3 1` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 20 (free before 2026-11-21, the owner's; idle villagers fell trees for it meanwhile) | Fells trees, as far away as it takes, and replants; its foresters fell and chop up 30% slower than other work goes (since 2026-11-25, the owner's: about 28% less wood from a hut, its walks unhurried as before); chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
@@ -570,13 +572,15 @@ places its people have worked lately.
 For the first two days after the town hall is marked they build only what you mark, so there
 is time to lay the village out (no countdown on screen since 2026-11-20).
 
-Since 2026-11-23 they build only inside a build area - the town hall's and any town planner's
-(*The build area and its zones*, below) - and since 2026-11-26 (the owner) only in one whose
-**AUTO BUILD** box is ticked: the box tops the build-area part of the town plan (the hall's) and
-of each town planner's panel. In a new game the town hall's starts unticked - the villagers
-then build only what you mark, until you tick it or build a town planner, whose box starts
-ticked. A town in a save from before plays on as it did (its hall's box ticked); so do the
-tests and the headless scenarios, and a town with a stand-in playing.
+Since 2026-11-23 they build only inside a build area (*The build area and its zones*, below),
+since 2026-11-26 (the owner) only in one whose **AUTO BUILD** box is ticked, and since
+2026-11-27 (the owner: "town hall does not support auto build, only the town planner building
+allows automatic building") only in a **town planner's**: the hall has no build area. Until you
+build a town planner the villagers build only what you mark (the start message says so). The box
+tops each town planner's panel, ticked to begin with. A planner whose area holds the hall plans
+the town as the hall did - its houses, workshops and farms about the hall; one out on its own
+draws building to itself. The tests and the headless scenarios set a planner beside the hall
+(`Game::plan_by_hall`) for the player's first.
 
 They look for sites every 100 ticks of the working day. When a search for a kind of building
 finds nowhere to put it, they leave that kind alone for a while before looking again (since
@@ -960,8 +964,8 @@ others stop:
 |---|---|---|---|---|---|
 | Places wanted | all | 84% | half | 16% | none - but one worker stays on until twice the target |
 
-**The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the top
-left, beside the left-hand buttons (under the town screen when that is open). The town hall's
+**The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the right,
+just left of that card (since 2026-11-28; at the top left before, where it lay over the town screen). The town hall's
 button at the top of those buttons pins it (since 2026-11-21), so the plan opens without finding
 the hall on the map.
 - **Shares:** a slider for each group - food, wood, stone, metal, war - sets its share of the
@@ -973,11 +977,9 @@ the hall on the map.
   its slider what it holds of its aim, yesterday's change, and the people icon with those at work
   of the places wanted (`3>1`: wants 3, the plan can give it 1) - every figure's words in a tip
   on hover. The roads show as stone, the free hands by the no-work icon at the end of the road
-  stone's line. Since 2026-11-24 (the owner's: a key card) the work and the hall's build area are
-  in one view, in that order - no sides to switch between: under WORK the plans, the groups and
-  below a rule the build area's slider and the zones by the build menu's tabs (homes,
-  food, industry, storage), the ring's reach in the build area's tip ("Ring 96 px out", a line
-  of its own before). The plan has a pin of its own: pinned, it stays open whatever else opens
+  stone's line. Under WORK the plans and the groups. (From 2026-11-24 to 27 the hall's build
+  area was below a rule - its AUTO BUILD box, slider and zones, now on a town planner's panel
+  only.) The plan has a pin of its own: pinned, it stays open whatever else opens
   or closes, the hall's card too, till its X.
 - **Roads:** the stone a day for stone roads was here from 2026-11-25 to 27; it is the paving
   yard's since (see *Stone roads*).
@@ -1040,18 +1042,18 @@ every batch, so the barrels go out of the stores with the ale.
 ### The build area and its zones (since 2026-11-23, the owner's)
 
 The villagers used to build across the world and beyond the walls. Now they mark out buildings
-of their own only inside a **build area**: a circle round the town hall, and one round every town
-planner (a building in the TOWN menu, 20 wood, only the player builds one). What you mark
-yourself goes anywhere, as before.
+of their own only inside a **build area**: a circle round every town planner (a building in the
+TOWN menu, 20 wood, only the player builds one) - not round the town hall since 2026-11-27 (the
+owner). What you mark yourself goes anywhere, as before.
 
 - **How wide**: the BUILD AREA slider, 0 to 100% of 1,000 px (1,600 until 2026-11-24, the
-  owner's). 100% to begin with. At 0% that planner has no area: with the hall at
-  0% and no town planner the villagers build nothing at all.
-- **Where the sliders are**: a town planner's on the panel that opens with its card; the town
-  hall's on the town plan, under its work (two sides to switch between until 2026-11-24).
-- **The ring**: while a planner (the hall too) is pointed at or its card is pinned, every build
-  area is ringed on the map, that one in gold; while a town hall or a town planner is being
-  placed, its ring at full size.
+  owner's). 100% to begin with. At 0% that planner has no area: with no planner's area the
+  villagers build nothing at all.
+- **Where the sliders are**: on the panel that opens with a town planner's card (the hall's on
+  the town plan from 2026-11-23 to 27).
+- **The ring**: while a town planner is pointed at or its card is pinned, every build area is
+  ringed on the map, that one in gold; while a town planner is being placed, its ring at full
+  size.
 - **Where areas overlap**, a spot is the nearest planner's.
 - **Zones**: under the size, four sliders say how much of each kind of building goes in that
   area - HOMES (houses, fire pits, wells, markets, inns, fire brigades), FARMLAND (farms,
@@ -1059,12 +1061,13 @@ yourself goes anywhere, as before.
   breweries), WORKSHOPS (foresters, mines, smelters, charcoal burners, clay pits, kilns and every
   workshop, the haulers) and STORES (barns, storage yards, armories). They are weights, one
   planner against the others: the planners take turns at each zone, each as often as its weight
-  is of all their weights together. With homes at 100% round the hall and 100% round a town
-  planner, half the houses go to each; at 100% and 25%, four in five to the hall; at 0% none
-  ever go there. With the hall alone its weights change nothing but at 0%, which stops that kind
-  altogether.
-- **A town planner draws building to it**: on its turn the villagers look for a spot about the
-  planner itself (and the houses or workshops already in its area), not about the hall.
+  is of all their weights together. With homes at 100% round one planner and 100% round
+  another, half the houses go to each; at 100% and 25%, four in five to the first; at 0% none
+  ever go there. With one planner alone its weights change nothing but at 0%, which stops that
+  kind altogether.
+- **A town planner out on its own draws building to it**: on its turn the villagers look for a
+  spot about the planner itself (and the houses or workshops already in its area), not about
+  the hall. One whose area holds the hall plans about the hall and its town, as the hall did.
 - **What it does not cover**: mines, fisheries, clay pits and bridges still go only where the
   ore or the water is - so only if that lies inside an area; a farm's own house goes with the
   farm whatever the homes' weight; anything of no zone (graveyards, bridges) goes anywhere
@@ -1516,7 +1519,7 @@ The game pauses under the **game over** page: how long the town held, and its re
 who lived in it at once, the newcomers, the born, the raids, the dead slain, the buildings burnt
 and smashed, and the deaths by cause (cut down by the dead, soldiers fallen, starved, frozen, of
 old age) - and the ten longest-held towns on this machine, this one in red if it is
-among them, each with its map's layout and the map's number (the difficulty too from 2026-11-23 to 2026-11-25;
+among them, each with its map's layout and the map's number (and the first wave's days late when not DEFAULT, "Valley, +6 days", since 2026-11-28; the difficulty from 2026-11-23 to 2026-11-25;
 its kind before). `NEW GAME`, `KEEP WATCHING` (the game runs on
 among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
 (`dokumentation/menus/game_over.png`)
@@ -1929,8 +1932,9 @@ tools, barrels, carts and horse carts. A table too tall for the screen is laid o
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). **The wave timer** (2026-11-23, the owner: "a timer for when the next
 wave will spawn in the top right, in how many days") is a small plaque of its own under the
-third, its right end with it: a skull and `WAVE IN 15 DAYS`, the days left rounded up. On the
-raid's last day it counts hours in amber (`WAVE IN 14 H`), and `WAVE NOW` once the day has
+third, its right end with it: a skull and `15D`, the days left rounded up (since 2026-11-28, the
+owner: icons tell it faster than words; `WAVE IN 15 DAYS` before, and the words are in its tip).
+On the raid's last day it counts hours in amber (`14H`), and `NOW` once the day has
 come. Pointing at it gives the day the raid comes and the side it comes from, as the war panel
 does, and what it brings (since 2026-11-27, the owner's): `ABOUT 34 OF THE DEAD:`, then a line
 for each kind there is any of - skeletons, armoured, giants, hounds, crows, bloated,
@@ -2013,8 +2017,9 @@ soldiers to arm or horses to raise). Each trade has an up and a down arrow at th
 line: a click moves it one place (the top trade has no up arrow, the last no down arrow);
 people then move to it from the trades below. The panel also opens by a click on the available
 workers in the top bar; its X, Esc, or the same click closes it; it is dragged by its frame. It
-opens beside the town screen where both fit, else over it (under the wave timer if it reaches
-that far right). The town screen also shows who
+opens beside the town screen where both fit clear of the minimap - in more, shorter columns
+above the minimap if that takes it - else as far right as clears the minimap, over the town
+screen's right side (since 2026-11-28; it ran under the minimap before). The town screen also shows who
 has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
 and the outlook for the year - people gained less lost, how many days the food will last against
 the days to harvest, and the fuel against what winter needs. Since 2026-11-23 it is a card in
@@ -2046,18 +2051,38 @@ town plan, a garrison's panel, a company's order menu, the trade panel, the war 
 screen, statistics, help, the list of where a good is made and a watched villager's note. The X
 on the town hall's card closes the town plan with it; the plan's own X closes only the plan, and
 it opens again with the card. A new game opens on the start message as a window - where to put
-the town hall, F1 for help, the map (its number, layout and kind) and how hard the dead press -
+the town hall, F1 for help, the map (its number, layout and kind) and the first wave (DEFAULT, +6
+or +12 DAYS) -
 with an X and a green OK. In a valley it opens with what the town is for (2026-11-23): "This
 town is the last defense of the safe land to the west. The dead come only from the east, to
 attack the nation. Hold at any cost." Elsewhere its first line is "The last people need a home".
 The X and the OK: either closes it for good, and it
 also goes once the town hall stands. It hides while a building is in hand or help is open.
 
-A click on a garrison opens its panel at the top left, beside its store's card:
+**Where windows open** (the owner, 2026-11-28: "what is logical"). Two places, by what opened
+the window:
+- **From the left-hand buttons, at the left.** The town screen, its work order, statistics, the
+  war panel and the list of where a good is made stand in a row from beside the buttons, under
+  the top bar, each right of those open before it (`Session::left_x`). The war panel opened at
+  the top right before, on the cards' place, and closed the card there; statistics opened on
+  the town screen.
+- **From a click in the world, at the right.** A building's card under the wave timer; a second
+  card held, left of it; then the clicked thing's own panel - a garrison's, a town planner's, a
+  paving yard's, the town plan, a picked company's order menu - left of the cards
+  (`Session::dock_edge`, `army_panels`). A building's panel has no X or pin of its own: its
+  card's are beside it.
+- **Nothing opens over the left-hand buttons, the minimap or the build menu's tabs.** A card
+  over the minimap ends at its top and scrolls (wheel or its bar); left of it, at the tabs. A
+  panel too tall to stand over the minimap stands left of it. On a screen too narrow for all
+  that is open (480 UI pixels: 1920 x 1080), windows from the two sides meet and overlap in the
+  middle.
+- A window dragged stays where it is put, and takes no place in its row.
+
+A click on a garrison opens its panel beside its store's card, at the card's left:
 there companies are hired (`-` `+` for the size, five at a click, then `HIRE`) and its rally
 point set. A click on a company's soldiers, or on its red flag at its post, picks the company
-out - a light point over each soldier, the flag gold - and opens its order menu at the bottom
-left (see [military](military.md)). The menu lists the company's EQUIPMENT, each good's icon and
+out - a light point over each soldier, the flag gold - and opens its order menu at the right
+(see [military](military.md)). The menu lists the company's EQUIPMENT, each good's icon and
 how many its soldiers carry between them: weapons and shields, leather armour and mail, the
 iron-headed and wooden arrows in their quivers, and their horses (since 2026-11-22, the owner's).
 

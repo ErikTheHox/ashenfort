@@ -1,9 +1,9 @@
 ---
 name: pixellab
-description: Generate or regenerate Final Defense pixel art (goods icons, top-bar pictures, UI pieces) with the PixelLab API via tools/pixellab.py. Use when an icon or UI piece is missing, a stand-in should be replaced, or the owner asks for new art.
+description: Generate or regenerate Ashenfort pixel art (goods icons, top-bar pictures, UI pieces) with the PixelLab API via tools/pixellab.py. Use when an icon or UI piece is missing, a stand-in should be replaced, or the owner asks for new art.
 ---
 
-# PixelLab art for Final Defense
+# PixelLab art for Ashenfort
 
 All UI art in `assets/ui/` was made with the PixelLab API by `tools/pixellab.py`. The PNGs are
 committed and built into the game (`include_bytes!` in `src/render/art.rs`), so playing never

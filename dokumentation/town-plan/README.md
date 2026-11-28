@@ -1,10 +1,10 @@
 # The town plan panel
 
-Screenshots from the headless `ui` scenario (`final-defense --headless --scenario ui --seed 1
+Screenshots from the headless `ui` scenario (`ashenfort --headless --scenario ui --seed 1
 --size 2048`), four days into a village. The rules: [gameplay.md](../gameplay.md) (*The town
 plan*); the plan: [town-plan-plan.md](../town-plan-plan.md).
 
-The town hall's card pinned, and the plan at the top left: a fifth for each group. Each group's
+The town hall's card pinned, and the plan at the top left (left of the hall's card since 2026-11-28; the shots are from before): a fifth for each group. Each group's
 slider, what the town holds against its aim and yesterday's change, and how many work for it
 against the places wanted.
 

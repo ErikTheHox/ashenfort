@@ -6,7 +6,7 @@
 
 use crate::render::font::{text, text_width, CHAR_H, LINE};
 use crate::render::{art, Frame};
-use crate::config::{MAP_SIZES, PIXEL_SCALES};
+use crate::config::{MAP_SIZES, PIXEL_SCALES, WAVE_LATER};
 use crate::save::{Header, Slot};
 use crate::settings::{shown, Settings, SLOTS};
 use crate::ui::scroll::{self, Bar};
@@ -100,24 +100,26 @@ pub fn title_menu(saves: &[Option<Header>; 2], note: &str, best: Option<&str>) -
     if let Some(best) = best {
         under.push((QUIT, format!("LONGEST HELD: {best}")));
     }
-    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under }
+    Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under }
 }
 
-/// The new game page (the owner, 2026-11-23): how the map is laid out and
-/// how big it is - a row of three planks for each (how hard the dead press
-/// was a third, taken out 2026-11-25: one scaling for every game,
-/// `Game::raid_size`),
-/// the one picked rimmed in gold - a few lines on what is picked, and START
-/// and BACK under them.
+/// The new game page (the owner, 2026-11-23): how the map is laid out, how
+/// big it is and when the first wave comes - a row of three planks for each
+/// (how hard the dead press was the third till 2026-11-25, when it was
+/// taken out: one scaling for every game, `Game::raid_size`; the first
+/// wave's day the third since 2026-11-28, `config::WAVE_LATER`), the one
+/// picked rimmed in gold - a few lines on what is picked, and START and
+/// BACK under them.
 pub struct SetupPage {
     /// The plank picked in each row: the map (`world::LAYOUTS`), the size
-    /// (`config::MAP_SIZES`).
-    pub pick: [usize; 2],
+    /// (`config::MAP_SIZES`), the first wave (`config::WAVE_LATER`).
+    pub pick: [usize; 3],
 }
 
-/// What the new game page opens with: a valley, the normal size.
-pub const SETUP_FIRST: [usize; 2] = [0, 1];
-const SETUP_ROWS: [(&str, [&str; 3]); 2] = [("MAP", ["VALLEY", "PASSES", "OPEN LAND"]), ("SIZE", ["SMALL", "NORMAL", "LARGE"])];
+/// What the new game page opens with: a valley, the normal size, the
+/// first wave in mid-autumn.
+pub const SETUP_FIRST: [usize; 3] = [0, 1, 0];
+const SETUP_ROWS: [(&str, [&str; 3]); 3] = [("MAP", ["VALLEY", "PASSES", "OPEN LAND"]), ("SIZE", ["SMALL", "NORMAL", "LARGE"]), ("FIRST WAVE", ["DEFAULT", "+6 DAYS", "+12 DAYS"])];
 const SETUP_PLANK_W: i32 = 62;
 const SETUP_BUTTON_W: i32 = 70;
 
@@ -132,11 +134,11 @@ pub enum SetupHit {
 impl SetupPage {
     /// The game it sets up, on the map `seed` makes.
     pub fn setup(&self, seed: u64) -> Setup {
-        Setup { layout: LAYOUTS[self.pick[0]], size: MAP_SIZES[self.pick[1]], seed }
+        Setup { layout: LAYOUTS[self.pick[0]], size: MAP_SIZES[self.pick[1]], seed, wave_later: WAVE_LATER[self.pick[2]] }
     }
 
-    /// What is picked, in a few lines: the map (two), the size; and how the
-    /// dead come, the same for every game.
+    /// What is picked, in a few lines: the map (two), the size, and when
+    /// the first wave comes.
     fn lines(&self) -> [String; 4] {
         let map = [
             ["MOUNTAINS NORTH AND SOUTH, A ROAD FROM THE WEST", "THE DEAD COME FROM THE EAST ONLY"],
@@ -145,23 +147,23 @@ impl SetupPage {
         ][self.pick[0]];
         let side = MAP_SIZES[self.pick[1]];
         let size = ["A QUARTER OF THE NORMAL MAP", "ROOM FOR A GREAT TOWN", "FOUR TIMES THE NORMAL MAP, SLOW TO MAKE"][self.pick[1]];
-        let dead = "THE DEAD GROW FAST: NO TOWN OUTLASTS ITS THIRD YEAR";
+        let dead = ["THE FIRST WAVE COMES IN MID-AUTUMN, YEAR 1", "THE DEAD COME 6 DAYS LATER: THE FIRST WAVE IN WINTER", "THE DEAD COME 12 DAYS LATER: THE FIRST WAVE IN YEAR 2"][self.pick[2]];
         [map[0].to_string(), map[1].to_string(), format!("{side} X {side} PIXELS: {size}"), dead.to_string()]
     }
 
     /// The panel, each row's three planks, and START and BACK.
     #[allow(clippy::type_complexity)]
-    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), [[(i32, i32, i32, i32); 3]; 2], [(i32, i32, i32, i32); 2]) {
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), [[(i32, i32, i32, i32); 3]; 3], [(i32, i32, i32, i32); 2]) {
         let label_w = SETUP_ROWS.iter().map(|(n, _)| text_width(n)).max().unwrap_or(0) + 10;
         let rows_w = label_w + 3 * SETUP_PLANK_W + 2 * GAP;
         // (As wide as its longest line can be, whatever is picked, so the panel keeps its size.)
-        let lines_w = (0..3).flat_map(|k| SetupPage { pick: [k; 2] }.lines()).map(|l| text_width(&l)).max().unwrap_or(0);
+        let lines_w = (0..3).flat_map(|k| SetupPage { pick: [k; 3] }.lines()).map(|l| text_width(&l)).max().unwrap_or(0);
         let pw = rows_w.max(lines_w) + 2 * PAD;
-        let ph = 2 * PAD + 2 * LINE + GAP + 2 * (PLANK_H + GAP) + GAP + 4 * LINE + 2 * GAP + PLANK_H;
+        let ph = 2 * PAD + 2 * LINE + GAP + 3 * (PLANK_H + GAP) + GAP + 4 * LINE + 2 * GAP + PLANK_H;
         let (px, py) = ((w - pw) / 2, (h - ph) / 2);
         let top = py + PAD + 2 * LINE + GAP;
         let x0 = px + (pw - rows_w) / 2 + label_w;
-        let planks = [0, 1].map(|r| [0, 1, 2].map(|k| (x0 + k * (SETUP_PLANK_W + GAP), top + r * (PLANK_H + GAP), SETUP_PLANK_W, PLANK_H)));
+        let planks = [0, 1, 2].map(|r| [0, 1, 2].map(|k| (x0 + k * (SETUP_PLANK_W + GAP), top + r * (PLANK_H + GAP), SETUP_PLANK_W, PLANK_H)));
         let by = py + ph - PAD - PLANK_H;
         let mid = px + pw / 2;
         ((px, py, pw, ph), planks, [(mid - GAP - SETUP_BUTTON_W, by, SETUP_BUTTON_W, PLANK_H), (mid + GAP, by, SETUP_BUTTON_W, PLANK_H)])
@@ -184,7 +186,7 @@ impl SetupPage {
         if let Some(k) = buttons.iter().position(inside) {
             return Some(if k == 0 { SetupHit::Start } else { SetupHit::Back });
         }
-        (0..2).find_map(|r| planks[r].iter().position(inside).map(|k| SetupHit::Pick(r, k)))
+        (0..3).find_map(|r| planks[r].iter().position(inside).map(|k| SetupHit::Pick(r, k)))
     }
 
     pub fn draw(&self, frame: &mut Frame, over: Option<SetupHit>) {
@@ -192,7 +194,7 @@ impl SetupPage {
         art::panel_box(frame, px, py, pw, ph);
         let title = "NEW GAME";
         text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
-        let note = "THE MAP, AND HOW BIG";
+        let note = "THE MAP, HOW BIG, AND WHEN THE DEAD COME";
         text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, WRITING_DIM);
         let label_x = planks[0][0].0 - (SETUP_ROWS.iter().map(|(n, _)| text_width(n)).max().unwrap_or(0) + 10);
         for (r, (name, labels)) in SETUP_ROWS.iter().enumerate() {
@@ -206,7 +208,7 @@ impl SetupPage {
                 text(frame, x + (w - text_width(labels[k])) / 2, y + (h - CHAR_H) / 2, labels[k], INK);
             }
         }
-        let lines_y = planks[1][0].1 + PLANK_H + 2 * GAP;
+        let lines_y = planks[2][0].1 + PLANK_H + 2 * GAP;
         for (k, line) in self.lines().iter().enumerate() {
             text(frame, px + (pw - text_width(line)) / 2, lines_y + k as i32 * LINE, line, WRITING_DIM);
         }
@@ -264,7 +266,7 @@ pub const QUIT_GAME: usize = 6;
 pub fn game_menu(note: &str) -> Menu {
     let items = ["RESUME", "SAVE", "LOAD", "SETTINGS", "KEY BINDINGS", "QUIT TO THE TITLE", "QUIT"];
     let note = if note.is_empty() { "THE GAME IS PAUSED" } else { note };
-    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect(), under: Vec::new() }
+    Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect(), under: Vec::new() }
 }
 
 /// The game over page's buttons, by place.
@@ -641,7 +643,7 @@ pub fn draw_loading(frame: &mut Frame, done: f32, what: &str) {
     let (pw, ph) = (WIDE + 2 * PAD + 40, PAD * 2 + LINE * 3 + PLANK_H);
     let (px, py) = ((w - pw) / 2, (h - ph) / 2);
     art::panel_box(frame, px, py, pw, ph);
-    let title = "FINAL DEFENSE";
+    let title = "ASHENFORT";
     text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
     text(frame, px + (pw - text_width(what)) / 2, py + PAD + LINE + 2, what, WRITING_DIM);
     let (bx, by, bw) = (px + PAD, py + PAD + LINE * 2 + 6, pw - 2 * PAD);

@@ -7,12 +7,12 @@
 //! A change that makes one fail breaks old saves: read it more leniently
 //! (`lenient.rs`), or mend what it loads in `Game::after_load`. After a
 //! large change to what a save holds, add a save of the game as it is now:
-//! `FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
+//! `AF_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 
-use final_defense::config::DAY_TICKS;
-use final_defense::headless::build_village;
-use final_defense::save;
-use final_defense::ui::Session;
+use ashenfort::config::DAY_TICKS;
+use ashenfort::headless::build_village;
+use ashenfort::save;
+use ashenfort::ui::Session;
 use std::path::{Path, PathBuf};
 
 fn folder() -> PathBuf {
@@ -47,12 +47,12 @@ fn every_reference_save_loads_and_runs() {
 }
 
 /// Writes a reference save of the game as it is now: a village a day old
-/// on a small map, as `tests/saves/$FD_NAME.fd`, and what it holds beside
+/// on a small map, as `tests/saves/$AF_NAME.fd`, and what it holds beside
 /// it.
 #[test]
 #[ignore]
 fn write_reference_save() {
-    let name = std::env::var("FD_NAME").expect("FD_NAME=YYYY-MM-DD");
+    let name = std::env::var("AF_NAME").expect("AF_NAME=YYYY-MM-DD");
     let mut s = Session::new(1024, 3);
     build_village(&mut s.game, 512.0, 512.0);
     for _ in 0..DAY_TICKS {

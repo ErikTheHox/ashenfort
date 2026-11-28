@@ -11,7 +11,7 @@ The rules of the game are in [gameplay.md](gameplay.md); this file is about how 
 `app.rs` shows one of three screens (`Screen`): the title menu, the loading screen, or the game.
 NEW GAME opens the new game page (`Page::NewGame`, on the title only; `menu::SetupPage`: three
 rows of three planks, its `pick`s kept in `main_loop` from game to game; `SetupPage::setup`
-turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `sim::DIFFICULTIES` -
+turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `config::WAVE_LATER` -
 on a `fresh_seed()`, or the command line's seed when one was asked for). START makes the
 `Session` (`Session::start`: the world, then the `Game`) on a thread of its own and hands it
 back over a channel; until it arrives the loading screen draws `world::PROGRESS`, a share of
@@ -182,7 +182,7 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   with the build under test - at least 80% of its buildings standing, all its people - and run
   half a day. A change that fails it breaks old saves: read more leniently or mend in
   `after_load`. After a large change to what a save holds, add one:
-  `FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
+  `AF_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
   spoils the one before. Encoding goes into memory first (writing into the deflater is slower),
   then through the deflater. In a town of 562 people (2026-11-24): taking it 5 ms (2 as
@@ -678,9 +678,10 @@ in `generate_laid`:
 All of these figures are shares of the map's side. The river cache (`RIVERS`) is keyed by the
 layout too. `Game::raid_bearing` aims a raid at one of `raid_ways` when there are any (the
 first while `wave < RAIDS_EAST`, the second until `RAIDS_SIDES`, then one by the raid's hash),
-and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed }` is what a
-new game is made as (`Setup::plain(size, seed)` is open land; a `difficulty` was part of it
-from 2026-11-23 to 2026-11-25): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
+and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed, wave_later }` is what a
+new game is made as (`Setup::plain(size, seed)` is open land, the first wave on its day; a
+`difficulty` was part of it from 2026-11-23 to 2026-11-25; `wave_later`, the days the dead come
+later, since 2026-11-28, kept as `Game::wave_later`): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
 
 ## Map kinds
 
@@ -1165,8 +1166,10 @@ between a pair, else as near the lone mine as there is room.
 
 **Build areas (`Kind::TownPlanner`, 2026-11-23).** `Building::zone` is five percents: the size
 of a planner's build area (of `PLAN_REACH`, 1,000 px; 1,600 until 2026-11-24) and a weight for each `Zone` (`Kind::zone`
-says which a kind is of, if any). The town hall plans too (built or not); a town planner once
-built. `Game::planner_at(x, y)` is the nearest planner whose circle holds the spot;
+says which a kind is of, if any). A town planner plans once built, with its AUTO BUILD box
+ticked (`Game::plans`); the town hall plans nothing since 2026-11-27 (the owner; it did, built or
+not, before). `Game::plan_by_hall` sets a built planner beside the hall, for the headless
+scenarios and the tests. `Game::planner_at(x, y)` is the nearest planner whose circle holds the spot;
 `Game::zone_turn(zone)` draws the planner whose turn it is for a zone, by weight, from a hash of
 the tick (not `rng`: with the hall alone at full weight nothing a town did before is changed,
 unless it built further than `PLAN_REACH` out). `Game::zoned(pose)` - inside an area, and for a kind
@@ -1174,10 +1177,10 @@ of a zone the area of the planner whose turn it is - is asked by `free_ground`,
 `free_ground_tight` and the bridge search, so every finder obeys it; `clear_ground` is the old
 `free_ground` (a farm's own house asks only that and `planner_at`). So that a town planner's turn
 is not wasted, the finders look about it then: `plan_centre` (farms, lodges), `plan_anchors`
-(`found_in_town`) and the anchors of `found_house`. `Command::Zone(building, slider, percent)`
+(`found_in_town`) and the anchors of `found_house` - all by `planner_turn`, which leaves out a
+planner whose area holds the hall: that one plans about the hall and its town, as the hall did. `Command::Zone(building, slider, percent)`
 sets a slider. The clerk is a job with nothing to do (`has_work` true, `work` returns by day),
-last in `TRADES`. The UI: `Session::planner_panel`, `zone_rows`, the town plan (`plan_panel`:
-the work, then the hall's `zone_rows`, in one since 2026-11-24), `draw_zones` for the rings (a planner placed, pointed at or pinned). The tent cities and the roads are not asked.
+last in `TRADES`. The UI: `Session::planner_panel`, `zone_rows`, `draw_zones` for the rings (a planner placed, pointed at or pinned). The tent cities and the roads are not asked.
 
 ## House blocks
 
@@ -1912,7 +1915,8 @@ tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the 
 
 **Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
 `Game::pop`, times `RAID_GROWTH` to the power of the raids before, and from Y2 (the game's
-years, `Game::years_in`: 0 at the start of the founding year) at least
+years, `Game::years_in`: 0 at the start of the founding year, `wave_later` days later with the
+first wave later - `first_raid` and `raids_year2` move by as much) at least
 `pop * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR^(y - WAVE_PEOPLE_YEAR)` (since 2026-11-25; the
 difficulty that scaled it from 2026-11-23 is gone, old saves' field passed over; from Y2 the
 year's curve replaces the rule, `RAID_LATER` gone) - is how many skeletons

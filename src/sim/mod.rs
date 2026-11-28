@@ -368,6 +368,11 @@ pub struct Game {
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
     pub raids: bool,
+    /// The days the dead come later than in a default game: the new game
+    /// page's FIRST WAVE (`config::WAVE_LATER`, `Game::first_raid`,
+    /// `Game::years_in`).
+    #[serde(default)]
+    pub wave_later: u32,
     /// Villagers and soldiers the dead have killed, buildings burnt down,
     /// and buildings and wall sections giants have smashed.
     pub killed: u32,
@@ -624,11 +629,6 @@ pub struct Game {
     /// For tests and headless scenarios with nobody playing: a stand-in for
     /// the player raises garrisons and hires companies (`stand_in_defence`).
     pub stand_in: bool,
-    /// Whether a town hall marked now has its "auto build" box ticked: not
-    /// in a new game the player plays (`app`), in every other (the tests,
-    /// the headless scenarios) - and always with a stand-in playing.
-    #[serde(skip, default = "yes")]
-    pub hall_auto: bool,
     /// Horses walking to where they are to be kept.
     pub led: Vec<LedHorse>,
     /// Snowmen the children have built, standing till the thaw.
@@ -764,12 +764,14 @@ pub struct Setup {
     pub layout: Layout,
     pub size: usize,
     pub seed: u64,
+    /// The days the first wave comes late (`config::WAVE_LATER`).
+    pub wave_later: u32,
 }
 
 impl Setup {
     /// Open land and easy raids: the game as it was before there was a choice.
     pub fn plain(size: usize, seed: u64) -> Setup {
-        Setup { layout: Layout::Open, size, seed }
+        Setup { layout: Layout::Open, size, seed, wave_later: 0 }
     }
 }
 
@@ -793,6 +795,7 @@ impl Game {
         // (After `find_nodes`, which loading a save does again: `save::decode`.)
         game.world.made = game.world.chunk_hashes();
         game.raids = true;
+        game.wave_later = setup.wave_later;
         game
     }
 
@@ -839,6 +842,7 @@ impl Game {
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
+            wave_later: 0,
             killed: 0,
             fallen: 0,
             burnt: 0,
@@ -957,7 +961,6 @@ impl Game {
             spawn_point: None,
             wall_nodes: Vec::new(),
             stand_in: false,
-            hall_auto: true,
             led: Vec::new(),
             snowmen: Vec::new(),
             wildfires: Vec::new(),
@@ -2191,12 +2194,12 @@ impl Game {
                 Ok(())
             }
             Command::Zone(planner, slider, percent) => {
-                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner)).ok_or("NOT A PLANNER")?;
+                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| b.kind() == Kind::TownPlanner).ok_or("NOT A PLANNER")?;
                 *b.zone.get_mut(slider as usize).ok_or("NO SUCH SLIDER")? = percent.min(100);
                 Ok(())
             }
             Command::AutoBuild(planner, on) => {
-                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner)).ok_or("NOT A PLANNER")?;
+                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| b.kind() == Kind::TownPlanner).ok_or("NOT A PLANNER")?;
                 b.auto_off = !on;
                 Ok(())
             }
@@ -2349,7 +2352,7 @@ impl Game {
             return None;
         }
         match kind {
-            Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS IN AUTUMN")),
+            Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS BEFORE THE FIRST WAVE")),
             Kind::Weaponsmith => Some((self.raid_day(WEAPONSMITH_WAVE - 1), "OPENS WITH THE FIRST WAVE")),
             Kind::Ballista => Some((self.raid_day(LATE_WAVE - 1), "OPENS WITH THE THIRD WAVE")),
             _ => None,
@@ -2686,10 +2689,6 @@ impl Game {
         if pose.kind == Kind::TownHall {
             // The first settlers arrive with what they carry, and start building.
             self.hall = Some(idx as u16);
-            let auto = self.hall_auto || self.stand_in;
-            if let Some(Some(b)) = self.buildings.get_mut(idx) {
-                b.auto_off = !auto;
-            }
             self.start = true;
             self.founded = self.clock.day();
             // Their wagons are unloaded into two storage yards in the back
@@ -4644,7 +4643,3 @@ fn background() -> &'static rayon::ThreadPool {
     })
 }
 
-/// `true`, for a field skipped in saves that is on by default.
-fn yes() -> bool {
-    true
-}

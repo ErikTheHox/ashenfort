@@ -22,12 +22,12 @@
 //! (LAYOUT valley, open or passes; SIZE the map's side, 8192; RAIDS=0 for
 //! none; `FARMS=1` a line for each farm every other noon.) About 8 minutes
 //! for two years, 15 for four with no raids.
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose, NONE};
-use final_defense::sim::npc::{Cargo, State, PIG_FEED};
-use final_defense::sim::Setup;
-use final_defense::ui::Session;
-use final_defense::world::*;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose, NONE};
+use ashenfort::sim::npc::{Cargo, State, PIG_FEED};
+use ashenfort::sim::Setup;
+use ashenfort::ui::Session;
+use ashenfort::world::*;
 use std::collections::{BTreeMap, HashMap};
 
 fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
@@ -58,7 +58,7 @@ fn town_food() {
         "passes" => Layout::Passes,
         _ => Layout::Valley,
     };
-    let mut sess = Session::start(&Setup { layout, size, seed });
+    let mut sess = Session::start(&Setup { layout, size, seed, wave_later: 0 });
     let game = &mut sess.game;
     game.raids = raids == 1;
     game.stand_in = true;
@@ -68,6 +68,8 @@ fn town_food() {
     if game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: at.0.floor() + 0.5, y: at.1.floor() + 0.5, dx: 0.0, dy: 1.0 }).is_err() {
         game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).expect("hall");
     }
+    // (Only a town planner builds of itself, since 2026-11-27: one by the hall.)
+    game.plan_by_hall();
     // CUT grown settlers fewer at the start.
     game.npcs.drain(0..cut.min(game.npcs.len()));
     eprintln!("START seed {seed} {layout:?} size {size} raids {raids}: {} people ({} cut)", game.npcs.len(), cut);

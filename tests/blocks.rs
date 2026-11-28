@@ -2,9 +2,9 @@
 //! cottages in rows a pixel apart, two rows back to back, their kitchen
 //! gardens behind.
 
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::Game;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::Game;
 
 /// Over three towns, seeds 1-3, counted together: how one town grows is
 /// chance - a tick's difference anywhere (2026-11-24: a mine's work counted
@@ -34,6 +34,7 @@ fn town(seed: u64) -> (usize, usize, usize, usize, usize) {
     game.stand_in = true;
     let c = 1024.0;
     game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).expect("the town hall");
+    game.plan_by_hall();
     for _ in 0..10 * DAY_TICKS {
         game.tick();
     }

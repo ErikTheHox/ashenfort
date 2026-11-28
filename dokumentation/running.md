@@ -26,20 +26,46 @@ sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2
   `export` line in `~/.bashrc`, added by the owner. Never print them. An agent's shell may have
   been started before a key was added: load it with
   `eval "$(grep '^export ELEVENLABS_API_KEY=' ~/.bashrc)"`.
-- **The Windows build** (`cargo xwin`) is set up on the owner's machine only; it needs none of
-  the Linux packages above.
+- **The Windows builds** are cross-built from Linux or WSL with `cargo-xwin`
+  (`cargo install --locked cargo-xwin`, once; it fetches Microsoft's libraries by itself the
+  first time it builds). They need none of the Linux packages above, and nothing from Visual
+  Studio.
 - Check a machine: `cargo build --release && cargo test --release` should pass.
 
 ## Build and play
 
 | Where | Command |
 |---|---|
-| Windows (the real target) | `cargo xwin build --release --target x86_64-pc-windows-msvc`, then run the `.exe` |
+| Windows (the real target) | `tools/build.sh windows-x64` (on a Windows on ARM: `windows-arm64`), then start the `.exe` in `dist/` |
 | WSL window (development) | `cargo run --release` (Linux builds need `libasound2-dev` for the sound) |
 
-The Windows `.exe` lands in the cargo target directory under
-`x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
-from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
+### Release builds (`tools/build.sh`, since 2026-11-28)
+
+The four builds - `windows-x64`, `windows-arm64`, `linux-x64`, `linux-arm64` - each one file,
+the art and the sound built into it:
+
+```
+tools/build.sh                # every build this machine can make, into dist/
+tools/build.sh windows-x64    # one or more, by name
+tools/build.sh --list         # what there is, what this machine can make, and why not
+```
+
+- Each lands as `dist/ashenfort-VERSION-BUILD[.exe]` (`dist/` is git-ignored; the version is
+  `Cargo.toml`'s): start the Windows one from Explorer, e.g.
+  `F:\dev\ashenfort\dist\ashenfort-0.1.0-windows-x64.exe`.
+- The two Windows builds are made on any Linux or WSL, whatever its processor (`cargo xwin
+  build --release --locked --target x86_64-pc-windows-msvc`, or `aarch64-pc-windows-msvc`). The
+  Linux build is made for the machine's own processor only: the other needs that processor's
+  linker and ALSA.
+- If cargo's build folder would be on a Windows drive seen from WSL, the script builds in
+  `~/.cache/ashenfort/target` instead (*Build output location*, below).
+- **GitHub builds all four** (`.github/workflows/build.yml`), each on a machine of its own
+  kind, and checks that each runs (the `title` scenario): by hand from *Actions > Build > Run
+  workflow* (`gh workflow run build.yml`), the files kept with the run as its artifacts; and on
+  a tag `v...`, when they are also attached to a GitHub release of that name. Run by hand
+  2026-11-28: all four built and ran, each in 2 to 6 minutes (Linux ARM64 the quickest, Windows
+  x64 the slowest) - which also shows the game builds on Windows itself, with Microsoft's own
+  tools.
 
 The game opens on a title menu, over a town of its own at dusk (since 2026-11-24, the
 owner's; `src/scene.rs`), built out the same day ("a lot more built out", "more dynamic angles
@@ -60,13 +86,14 @@ the walkway south of the gate from one post to the other every 40 s (`WATCH_*` i
 and round by the town). The title shows
 at most `TITLE_FRAME` (960 x 540) of it: a pixel size finer than fits that is made coarser there
 (size 2 on a 4K screen shows as 4), so no setting shows the wood past the town's edge. It is heard as a town is, its fire crackling, with the tavern's tunes. Not a game:
-nothing grows, no one comes, the dead never do. NEW GAME opens the new game page (since 2026-11-23): two rows (three till 2026-11-25, the dead's difficulty the third)
-of three, the one picked rimmed in gold, with a few lines on what is picked -
+nothing grows, no one comes, the dead never do. NEW GAME opens the new game page (since 2026-11-23): three rows (the dead's difficulty the third
+till 2026-11-25, the first wave's day since 2026-11-28) of three, the one picked rimmed in gold, with a few lines on what is picked -
 
 | Row | Picks | Opens on |
 |---|---|---|
 | MAP | VALLEY, PASSES, OPEN LAND (*Map layouts* in [gameplay.md](gameplay.md)) | VALLEY |
 | SIZE | SMALL 4096, NORMAL 8192, LARGE 16384 px a side | NORMAL |
+| FIRST WAVE | DEFAULT (mid-autumn of Y1), +6 DAYS (Y1 winter 3), +12 DAYS (Y2 spring 1): all the dead do comes that many days later (*The dead* in [military.md](military.md)) | DEFAULT |
 
 - and START and BACK (`Esc` is BACK). START makes the world behind a loading screen (under 1 s,
 about 4 s and about 13 s by size; the bar moves with the work and names the stage in hand), on
@@ -83,21 +110,21 @@ The game saves itself (`autosave.fd`) as each new day begins, at midnight, unles
 turn it off: about 0.2 s and 12 MB for a small village. `SAVE` in the game menu writes
 `save.fd` and says so in a box, "GAME SAVED" with the day and the people, or "COULD NOT SAVE",
 till `OK` (or `Enter` or `Esc`) goes back to the game menu (since 2026-11-21, the owner: unsure it
-had saved). Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
-`$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by another build
+had saved). Saves are kept in `%APPDATA%\Ashenfort` on Windows, elsewhere in
+`$XDG_DATA_HOME/ashenfort` or `~/.local/share/ashenfort`. A save made by another build
 of the game loads (since 2026-11-24): what that build had and this one has not is left out -
 buildings of kinds gone, and when the map maker has changed, buildings that no longer fit the map
 made anew - and a notice says how many. Saves from before 2026-11-24 are listed as TOO OLD TO
 LOAD. `tests/old_saves.rs` loads every save in `tests/saves/`, each written by an older build;
 after a large change to what a save holds, add one of the game as it is now:
-`FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
+`AF_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 
 **Carrying an old save over.** A save from just before the change of format - one written by
 the last build that kept saves as bincode (commit `7c259a5`, layout `a623d9423c67bb30-map3`:
 the owner's town of 660, 2026-11-24) - is carried over by that build itself, with
 `tools/carry-old-saves.patch` laid on it: `git worktree add ../carry 7c259a5`, `git apply
 tools/carry-old-saves.patch` there, build it (for Windows: `cargo xwin build --release --target
-x86_64-pc-windows-msvc`), and run `final-defense --headless --scenario carry`. It reads each of
+x86_64-pc-windows-msvc`), and run `final-defense --headless --scenario carry` (that build still has the game's old name, and keeps its saves in `FinalDefense`: copy what it has carried into `Ashenfort` by hand). It reads each of
 the two slots' saves in the old format with the types that wrote it, and writes it again as the
 format kept since (CBOR, the goods' arrays by the goods' names, as `save.rs` writes them),
 which this build reads leniently; the old file is kept beside it as `save.old-format.fd`.
@@ -121,12 +148,14 @@ scenarios and `--selftest`: in the window the new game page picks them. The kind
 
 ### Build output location
 
-The repository sits on a Windows drive, which is slow from WSL. Put cargo's output on the Linux
-side with a local, git-ignored `.cargo/config.toml`:
+The repository sits on a Windows drive, which is slow from WSL - and a build folder there has
+crashed the compiler (rustc 1.100.1, 2026-11-27: `invalid enum variant tag while decoding`, on
+reading back what it had just written). Put cargo's output on the Linux side with a local,
+git-ignored `.cargo/config.toml`:
 
 ```toml
 [build]
-target-dir = "/home/<you>/.cache/cargo-target/final-defense"
+target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 ```
 
 ## Controls
@@ -136,8 +165,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
 | Mouse wheel | Zoom - nothing else, but over a pinned card too tall for the screen, which it scrolls (since 2026-11-23). In to 2:1; out, each step shows twice the world across, drawn with as many pixels as the screen has: first 2, then 1 screen pixel to a world pixel, then 1:2, 1:4, 1:8 at one screen pixel each (the menus keep their size) |
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
-| Click a garrison | Its panel at the top left: `-` `+` set a new company's size five at a time (Shift ten, Ctrl twenty-five, both all the way), `HIRE` raises it; its companies (a click picks one out; the eye at the end of a company's row picks it out and takes the view to it, all the way in - since 2026-11-25); its rally point. Its store's card at the right |
-| Click a company's soldiers, or its flag | Picks it out: its soldiers marked, its order menu at the bottom left - `HOLD`, `GUARD`, `ATTACK`, `MOVE` (then click the map), `HOME`, `JOIN` (then click another company); `Esc` lets it go |
+| Click a garrison | Its panel beside its store's card at the right, to the card's left (since 2026-11-28; at the top left before): `-` `+` set a new company's size five at a time (Shift ten, Ctrl twenty-five, both all the way), `HIRE` raises it; its companies (a click picks one out; the eye at the end of a company's row picks it out and takes the view to it, all the way in - since 2026-11-25); its rally point |
+| Click a company's soldiers, or its flag | Picks it out: its soldiers marked, its order menu at the right, under the wave timer or left of the minimap and of any card open (since 2026-11-28; at the bottom left before) - `HOLD`, `GUARD`, `ATTACK`, `MOVE` (then click the map), `HOME`, `JOIN` (then click another company); `Esc` lets it go |
 | Left drag on the map, Shift + drag or click, Ctrl + click | A box: picks every company with a soldier in it (Shift adds to those picked, Ctrl + click drops one; since 2026-11-26). With several picked the order menu's orders go to all |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
@@ -171,7 +200,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Press and drag | Aim the door, release to mark - once the mouse is 40 screen px from where it went down (`DRAG_AIM`); a shorter slip, or the view moving while the button is down, aims nothing (since 2026-11-20). An aimed angle is kept for the next building |
 | Placing a house | Near a free plot beside a house or a house site (along its row, or across the street) it snaps into it while turned the row's way (within about 11 degrees); turned away with `Q` or `E` it goes free, turned back it snaps again; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed a step - one of 24 set angles, every 15 degrees - at each press; held past a quarter second, on by itself about twelve steps a second (since 2026-11-20; before: smoothly, then 12 angles); a drag aims to the nearest angle |
-| `R` (hold) | The status overlay: the world dimmed, and a sign over every building in trouble - on fire, knocked down, nobody working, full and waiting for carriers, unhappy or packing up to leave, cold, or short of a good (that good's own icon: no food, short of what it works, out of a supply, a site with nothing to build with, horses not fed). Pointing at a sign gives its line; a click on it opens the building's card. Across the top, a strip counts each trouble there is (worst first): pointing at one says what it is, a click takes the view to the next building with it, one after another (since 2026-11-20). Tab, with R held, goes through its layers (since 2026-11-20): TROUBLE (the signs); HAULING (a line for every load waiting from the store to where it is wanted, thicker the more is wanted, red if urgent; fainter lines from loads on their way, carts and horse carts marked; a fill bar over every store); CONTENTMENT (a mark over every lived-in house, green happy, gold content, red unhappy, pointing gives what it wants); WORK (how many without work in each house; every workplace short of hands green if one of them can walk to it, red if none can). The layer's name is at the top right. Let go, it is gone |
+| `R` (hold) | The status overlay: the world dimmed, and a sign over every building in trouble - on fire, knocked down, nobody working, full and waiting for carriers, unhappy or packing up to leave, cold, or short of a good (that good's own icon: no food, short of what it works, out of a supply, a site with nothing to build with, horses not fed). Pointing at a sign gives its line; a click on it opens the building's card. Across the top, a strip counts each trouble there is (worst first): pointing at one says what it is, a click takes the view to the next building with it, one after another (since 2026-11-20). Tab, with R held, goes through its layers (since 2026-11-20): TROUBLE (the signs); HAULING (a line for every load waiting from the store to where it is wanted, thicker the more is wanted, red if urgent; fainter lines from loads on their way, carts and horse carts marked; a fill bar over every store); CONTENTMENT (a mark over every lived-in house, green happy, gold content, red unhappy, pointing gives what it wants); WORK (how many without work in each house; every workplace short of hands green if one of them can walk to it, red if none can). The layers stand at the top right as a row of four signs, the one shown rimmed in gold with its name beside it (since 2026-11-28; `TROUBLE - TAB: HAULING` before, which ran past its plaque). Let go, it is gone |
 | `F` (`C` from 2026-11-23 to 2026-11-24, `F` before) | Flip the building being placed front to back, across the line along its front: its door is on the other side, and what was behind it is in front (its parts and yard things mirrored) |
 | `T` | The war map on or off (`M` until 2026-11-23; on from the start of a game since 2026-11-26, its button - crossed swords, darkened when off - under the settings' gear): over the world as it is (greyed until 2026-11-23), our soldiers and garrisons blue, the dead red; signs over wall breaches, garrisons short of kit or food, towers low on arrows |
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home; and under the top bar how long the world took to draw (last frame, and on average), the world frame's size, screen pixels to a frame pixel, the zoom, and the fewest screen pixels a world pixel may be (`FINEST`: 1, or 2 when the screen is very wide or the machine too slow, `DRAW_SLOW_MS`) |
@@ -224,7 +253,7 @@ before them go instead.
 
 ## Headless scenarios
 
-`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
+`ashenfort --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND] [--layout LAYOUT]`
 runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
@@ -266,33 +295,34 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `felled` | Trees standing and felled side by side, lying each way: a felled tree's crown is as wide as it stood |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire; then a fire brigade, its water cart on the way and pumping: `life_fire_brigade`, `life_fire_cart_out`, `life_fire_cart`); a village with carts, ruts, its stone roads after a few days at 50 stone a day (`life_paved`), children at their games and chores (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; the rain's heavy bands blowing over a pond dug for the shot, half a second apart (`life_rain_gust_0`..`3`), and the same zoomed out to one screen pixel a frame pixel at 1080p (`life_rain_fine`, 1920 x 1080); a raid's graves, bones and ashes (`--size 1024` is enough) |
 | `trader` | A village three days old with a trading post, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
-| `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `FD_HOUSES=n` sets its size; `FD_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
+| `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `AF_HOUSES=n` sets its size; `AF_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
-| `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
+| `menus` | The title menu, the load list, the loading screen, and over a game the new game page (`new_game`, and with +12 DAYS picked, `new_game_later`), the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
+| `promo` | The promotion pictures for the website (2026-11-28, `src/promo.rs`, [website-plan.md](website-plan.md)), written to `site/img/` with `--out site/img` (about two minutes): the title's town dry and in its storm (`title`, `title-storm`); a map of each kind, whole (`map-fjord`, `map-highlands`, `map-lakes`, `map-plains`, 8,192 px maps a pixel to 16); a town of the villagers' own on map 1 at 4,096 px (its own, whatever `--size` and `--seed` say) from the town hall alone - the same view on days 2, 5, 10 and 18 (`grow-1` to `grow-4`), `first-days`, `farm`, `market`, `night`, `autumn`, the whole valley (`valley`) - then, a copy of it on its 19th day, a stone wall bowed across its east with gatehouses where the roads cross, two crewed towers and three companies up on it (`wall`, `wall-close`), 150 of the dead and three giants before it by day (`horde`, the fight at the gate: `gate`) and as many again at dusk (`night-attack`, `fires`); the town left alone in snow (`winter`, `winter-night`); the game with its interface as the player sees it (`play`, 1920 x 1080); and the picture shown where the site is linked (`card`, 1200 x 628, the name in the game's letters). All but `play`, `card` and the maps are 480 x 270, the frame of a 1920 x 1080 screen at the pixel size 4, for the page to enlarge with hard edges; `AF_FULL=1` writes each at 1920 x 1080 as well (`full/`). Prints each picture's day, villagers and houses, and for the fights the dead, the soldiers, the slain and the fallen. When the game changes the town grows otherwise: look the pictures over again before committing them |
 | `title` | The title screen's scene (`scene::Scene`, 2026-11-24), dry and rainy, at 960 x 540 (a 4K screen), 480 x 270 and 320 x 180, 5 s and a minute in, the title menu over it (`title_{dry,rain}_{start,minute}_{960,480,320}.png`), and the whole town with no menu, wider than a window shows it (`title_{dry,rain}_town.png`, 1200 x 700; prints its buildings by kind); prints the hour, the weather and how many are by the tavern |
 
-`final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
+`ashenfort --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
 quits. It proves the window path works on a given machine. On the Linux VM, which has no
 display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ### The save inspector
 
-`FD_SAVE=path ./target/release/final-defense --headless --scenario inspect --out DIR [--ticks N]`
-loads a save (the file in `FD_SAVE`, or the save slot) and steps it on for a day (or N ticks),
+`AF_SAVE=path ./target/release/ashenfort --headless --scenario inspect --out DIR [--ticks N]`
+loads a save (the file in `AF_SAVE`, or the save slot) and steps it on for a day (or N ticks),
 printing every three hours: the grown-ups by what they are doing, those without work, the
 stores, the sites by state, and every workplace not at work with the reason why (`sim::why`).
-The owner's saves are in `C:\Users\[user]\AppData\Roaming\FinalDefense` (`/mnt/c/...` from
+The owner's saves are in `C:\Users\[user]\AppData\Roaming\Ashenfort` (`/mnt/c/...` from
 WSL); a save is refused by a build whose saved types differ, so load it with the build that
-wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a save at the end.
+wrote it. `AF_SAVE_OUT=path` makes the `settle` scenario write its town as a save at the end.
 
 ### Frames on a save
 
-`FD_SAVE=path ./target/release/final-defense --headless --scenario frames [--ticks N]` runs the
-window's own loop on a save (the file in `FD_SAVE`, or the save slot) for N frames (1,200 by
+`AF_SAVE=path ./target/release/ashenfort --headless --scenario frames [--ticks N]` runs the
+window's own loop on a save (the file in `AF_SAVE`, or the save slot) for N frames (1,200 by
 default), a 60th of a second apart, as on a 1920 x 1080 screen at the pixel size 4 with the
-mouse over the world. `FD_VIEW=k` sets how far out the view is (0, the nearest, by default: the
-steps of the mouse wheel) and `FD_SPEED=k` the speed (3, x8, by default). It prints how long the
+mouse over the world. `AF_VIEW=k` sets how far out the view is (0, the nearest, by default: the
+steps of the mouse wheel) and `AF_SPEED=k` the speed (3, x8, by default). It prints how long the
 frames took (mean, median, the slowest in a hundred, the slowest), how much of that was the
 ticks, the drawing of the world and the rest (the interface), how many frames ran over a 60th
 of a second, and the ten slowest with the tick they began at; then how long a save takes and
@@ -300,12 +330,12 @@ how much of that the autosave leaves on the frame's thread (saved twice: the sec
 into the buffer the first left, as every autosave after a game's first is). Neither this nor the inspector
 makes a world first.
 
-With `FD_TOWN=houses` it needs no save: it makes a world (`--size`, `--seed`) and a town ready
+With `AF_TOWN=houses` it needs no save: it makes a world (`--size`, `--seed`) and a town ready
 on it (`ready_town`, with work; 100 houses are 560 people), which any build can do whatever
-saves it reads. `FD_SKIP=ticks` steps the game that far first: 3,600 from a new town's dawn is
+saves it reads. `AF_SKIP=ticks` steps the game that far first: 3,600 from a new town's dawn is
 dusk, to measure the night. The numbers that count are the owner's Windows: from WSL the
-Windows build runs as it is, natively - `WSLENV=FD_TOWN:FD_VIEW:FD_SKIP FD_TOWN=100 FD_VIEW=2
-./final-defense.exe --headless --scenario frames --size 4096`, from a folder on a Windows drive.
+Windows build runs as it is, natively - `WSLENV=AF_TOWN:AF_VIEW:AF_SKIP AF_TOWN=100 AF_VIEW=2
+./ashenfort.exe --headless --scenario frames --size 4096`, from a folder on a Windows drive.
 (Under WSL itself a pass over a small frame on all 24 threads takes four times as long as on
 4: waking the threads costs more there than on Windows or a plain Linux.)
 
@@ -319,7 +349,7 @@ build list away one at a time before it asks for the game menu; two keys an acti
 removing a building, W and the up arrow moving the view; a rebound key swaps with what had it, a
 right click clears one, and all of it is written to and read back from `settings.txt`'s text, an
 old one-key line keeping the game's second; the new game page opens on a valley of the normal
-size with easy raids, each plank and both buttons are found where they are drawn on a window of
+size with the first wave on its default day, each plank and both buttons are found where they are drawn on a window of
 1280 x 720, and what is picked is the game it sets up), 1 unit test of the walking costs (`src/sim/nav.rs`: a block's costs added up in two passes are each cell's own, on every kind of ground out to the map's edges), 1 of the land's height (`src/world.rs`: a row of heights is `height` at each of its points, on the map and off its edges, at every step), 1 of the villagers' searches (`src/sim/settle.rs`: a kind that found nowhere is left alone `SEEK_REST` ticks, twice as long each time in a row, a second search in the same pass is made, a place found ends the wait), 2 of the soldiers' step (`src/sim/war.rs`: before an open pixel in a shut cell a soldier slides up beside it and stands, never past it and back; soldiers and the dead wade a stream, slowly, and not a river - a villager goes round it, a giant and a skeleton come on through it, not round, and are not taken for shut out), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/field_speed.rs` (a flow field the same, cell for cell, as the plain Dijkstra kept in the test; by hand, `-- --ignored --nocapture` times a map-wide field on a 4,096-cell grid: 0.65 s plain, 0.45 s since 2026-11-21), `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 34 s; a steppe round the start - no tree within 160 px of it, forest further out - on open land and in a valley; the walled maps, valley and passes on 4096 and 8192 maps: no sea, every old road's gate and every way of the dead can be walked to from the start, under 5% of the land cut off, the valley's ranges along the north and the south with its road from the west and the dead from the east, mountains over 45-70% of the map, a range along 40-95% of its east side, its start 35% of the side in from the west and under 15% of its land shut in (its bays), the passes with three or four ways in and ranges along 50-70% of the map's edge; and on 8192 maps of open land: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 20% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
@@ -512,7 +542,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 188. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
 189. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.
 190. A disbanded company hands in all its gear: shields and mail into its garrison, swords it has no room for to an armory; with no armory, into the garrison over its room.
-191. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`FD_VIEW=1` as in play, `FD_ONLY=16,32` a few switches alone, `FD_SIZE=8192 FD_HOUSES=6000` a town of 30,000).
+191. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`AF_VIEW=1` as in play, `AF_ONLY=16,32` a few switches alone, `AF_SIZE=8192 AF_HOUSES=6000` a town of 30,000).
 192. Free hands pave the busiest path with the day's road stone: with no paving yard nothing is paved; with one (10 a day to begin with, a town hall refused as NOT A PAVING YARD) a worn path by the hall is paved, no more stone taken than the day's budget, a stone to 10 pixels (a load's last up to 8 more), walked at twice the pace; at 0 a day no more is paved, and the budget goes no higher than 100.
 193. A barn keeps food and its makings and nothing else, a yard whatever a barn does not, the hall a little of all a barn does: every good has a place and none fits in both a barn and a yard (`a_barn_keeps_food_and_a_yard_the_rest`).
 194. Horse carts are the haulers': the jobless carrying hay on from a hauler's center with fed horses and horse carts take a hand cart, never a horse cart (`only_haulers_take_horse_carts`).
@@ -527,9 +557,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 203. The villagers found a fire brigade among houses out of every brigade's reach, every one of them within its reach, and no second one after.
 204. Nobody works in a burning building: a mine's crew leaves it when it catches fire, and nothing is dug while it burns.
 205. The start message closes on its green OK, and a valley's, with what the town is for, fits a 320 x 180 screen; the town plan's X closes only the plan, the town hall card's X closes the card; the card dragged by its frame moves with its X (`tests/menus.rs`).
-206. The villagers build only inside the build area: with the hall's drawn in to 10% nothing of theirs stands more than 160 px out, with it at 0% they mark out nothing; the player still builds anywhere.
-207. A town planner takes the zones it is given: each spot the nearest planner's, the ground between areas nobody's; turns alike at weights alike, a fifth at a quarter of the other's weight, every turn at the other's 0%; with homes at 0% round the hall the houses go up round the planner (a farm's own house apart); its one clerk; the villagers found no planner.
-208. The town plan's build area under its work: a click on the build area's slider sets it, and held and dragged it follows the mouse; the zones stay as they were (`tests/menus.rs`).
+206. The villagers build only inside a town planner's build area (the hall plans none since 2026-11-27): with that of the planner beside the hall drawn in to 10% nothing of theirs stands more than 100 px from it, with it at 0%, or with the hall alone and no planner, they mark out nothing; the player still builds anywhere (`villagers_build_only_inside_the_build_area`).
+207. A town planner takes the zones it is given: each spot the nearest planner's, the ground between areas nobody's; turns alike at weights alike, a fifth at a quarter of the other's weight, every turn at the other's 0%; with homes at 0% round the planner by the hall the houses go up round the other (a farm's own house apart); its one clerk; the villagers found no planner.
+208. A town planner's build area on its panel (the town plan's, under its work, till 2026-11-27): a click on the build area's slider sets it, and held and dragged it follows the mouse; the zones stay as they were (`tests/menus.rs`).
 209. A smelter goes midway between an iron mine and a coal mine 240 px from it, and beside the iron mine when the coal mine is 400 px off; (`a_smelter_goes_between_its_mines`).
 210. Soldiers better their kit from a store close by while none of the dead are near: a posted company walks over to an armory for mail (one in leather hands that in), a tower's crew for leather and iron-headed arrows for its wooden ones; nobody goes with the dead in sight, nor from a store 600 px off; the company's garrison keeps its leather and arrows, not drawing the armory's (`soldiers_better_their_kit_from_a_store_close_by`).
 211. A mass grave's two diggers dig the pit, fetch 23 of the fallen dead and throw them in: 20 fill it, it is covered and dug again, and the last 3 go into the new pit (`a_mass_grave_takes_the_fallen_twenty_at_a_time`). The `life` scenario shows its pit being dug, half full and being covered (`life_pit_digging`, `life_pit_filling`, `life_pit_covering`), its cart horse home, and a digger out with a cartload (`life_pit_cart`).
@@ -561,7 +591,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 237. The key list in the window as it opens (320 x 180 UI pixels) has a scrollbar: its thumb at the top, a press on it moves nothing wherever the list stands, dragged to the bottom it shows the last rows, a press under it goes a page down; with room for every row there is none (`tests/menus.rs`).
 238. A pinned card taller than the room under it (the town hall's, at 320 x 180 UI pixels) scrolls: the wheel over it to the end and no further, the zoom left alone; a good scrolled into view is clicked where it is drawn; the thumb dragged up scrolls it back (`src/ui.rs`, unit test `a_card_taller_than_the_screen_scrolls`).
 239. A town of the villagers' own on a 2048 map (seed 2, of six the slowest to stone) has a stone mine and 250 px of stone road by midsummer, day 12 (`tests/roads.rs`; 300 until 2026-11-25, when a fifth less stone was mined).
-240. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; its build area is then ringed in gold at `PLAN_REACH` (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it_and_rings_its_area`).
+240. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; no build area is ringed, the hall planning none (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it`).
 241. A mine's yard holds four slots (2026-11-24, with its fourth miner): with three slots' worth waiting its miners still have work, with four it is full (`a_mines_yard_holds_four_slots`).
 242. Swordsmen break the line to fight: three of the dead close before a posted company, at least two swordsmen leave their places for them, the line does not wheel about, the dead are cut down, and every swordsman is back in his place after (`swordsmen_break_the_line_to_fight`).
 243. Two swords at a weaponsmith, under a slot's worth, with a house site waiting: both reach the armory, not the nearer town hall, before the house is built (`arms_at_a_smith_go_to_the_armory_first`).
@@ -789,7 +819,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 465. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
 466. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.
 467. A disbanded company hands in all its gear: shields and mail into its garrison, swords it has no room for to an armory; with no armory, into the garrison over its room.
-468. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`FD_VIEW=1` as in play, `FD_ONLY=16,32` a few switches alone, `FD_SIZE=8192 FD_HOUSES=6000` a town of 30,000).
+468. The villagers' speed (`tests/npc_speed.rs`): the same town run with each thing made faster switched back to the plain way (`Game::plain`) comes out the same game to the pixel; asking after a kind of building reads its list (5x at least), the stores' room is added up over the stores and from a table (5x, 2x), the farms' neighbours are looked for among the farms (3x), a store's room for every good is added up once (2x); the lists follow what is built and taken down. An off-screen step's footsteps laid as one wear the ground the same to the pixel (1.2x), a way is traced into lists kept between ways (the same ways), a spot is checked against the few buildings that keep ground clear (the same answers, 10x), a good waiting where it was made is looked for among its makers (the same places, 5x). The walkers are moved ahead of the turns on all cores, their footsteps put down in bands: the same game on 1, 2, 3 and 4 threads, the marks in bands the same ground as one by one, and on 4 cores or more the walking a quarter faster at least. The figures on a town of 10,000 by hand: `cargo test --release --test npc_speed -- --ignored --nocapture` (`AF_VIEW=1` as in play, `AF_ONLY=16,32` a few switches alone, `AF_SIZE=8192 AF_HOUSES=6000` a town of 30,000).
 469. Free hands pave the busiest path with the day's road stone: with no paving yard nothing is paved; with one (10 a day to begin with, a town hall refused as NOT A PAVING YARD) a worn path by the hall is paved, no more stone taken than the day's budget, a stone to 10 pixels (a load's last up to 8 more), walked at twice the pace; at 0 a day no more is paved, and the budget goes no higher than 100.
 470. A barn keeps food and its makings and nothing else, a yard whatever a barn does not, the hall a little of all a barn does: every good has a place and none fits in both a barn and a yard (`a_barn_keeps_food_and_a_yard_the_rest`).
 471. Horse carts are the haulers': the jobless carrying hay on from a hauler's center with fed horses and horse carts take a hand cart, never a horse cart (`only_haulers_take_horse_carts`).
@@ -804,9 +834,9 @@ size with easy raids, each plank and both buttons are found where they are drawn
 480. The villagers found a fire brigade among houses out of every brigade's reach, every one of them within its reach, and no second one after.
 481. Nobody works in a burning building: a mine's crew leaves it when it catches fire, and nothing is dug while it burns.
 482. The start message closes on its green OK, and a valley's, with what the town is for, fits a 320 x 180 screen; the town plan's X closes only the plan, the town hall card's X closes the card; the card dragged by its frame moves with its X (`tests/menus.rs`).
-483. The villagers build only inside the build area: with the hall's drawn in to 10% nothing of theirs stands more than 160 px out, with it at 0% they mark out nothing; the player still builds anywhere.
-484. A town planner takes the zones it is given: each spot the nearest planner's, the ground between areas nobody's; turns alike at weights alike, a fifth at a quarter of the other's weight, every turn at the other's 0%; with homes at 0% round the hall the houses go up round the planner (a farm's own house apart); its one clerk; the villagers found no planner.
-485. The town plan's build area under its work: a click on the build area's slider sets it, and held and dragged it follows the mouse; the zones stay as they were (`tests/menus.rs`).
+483. The villagers build only inside a town planner's build area (the hall plans none since 2026-11-27): with that of the planner beside the hall drawn in to 10% nothing of theirs stands more than 100 px from it, with it at 0%, or with the hall alone and no planner, they mark out nothing; the player still builds anywhere (`villagers_build_only_inside_the_build_area`).
+484. A town planner takes the zones it is given: each spot the nearest planner's, the ground between areas nobody's; turns alike at weights alike, a fifth at a quarter of the other's weight, every turn at the other's 0%; with homes at 0% round the planner by the hall the houses go up round the other (a farm's own house apart); its one clerk; the villagers found no planner.
+485. A town planner's build area on its panel (the town plan's, under its work, till 2026-11-27): a click on the build area's slider sets it, and held and dragged it follows the mouse; the zones stay as they were (`tests/menus.rs`).
 486. A smelter goes midway between an iron mine and a coal mine 240 px from it, and beside the iron mine when the coal mine is 400 px off; (`a_smelter_goes_between_its_mines`).
 487. Soldiers better their kit from a store close by while none of the dead are near: a posted company walks over to an armory for mail (one in leather hands that in), a tower's crew for leather and iron-headed arrows for its wooden ones; nobody goes with the dead in sight, nor from a store 600 px off (`soldiers_better_their_kit_from_a_store_close_by`).
 488. A mass grave's two diggers dig the pit, fetch 23 of the fallen dead and throw them in: 20 fill it, it is covered and dug again, and the last 3 go into the new pit (`a_mass_grave_takes_the_fallen_twenty_at_a_time`). The `life` scenario shows its pit being dug, half full and being covered (`life_pit_digging`, `life_pit_filling`, `life_pit_covering`), its cart horse home, and a digger out with a cartload (`life_pit_cart`).
@@ -838,7 +868,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 514. The key list in the window as it opens (320 x 180 UI pixels) has a scrollbar: its thumb at the top, a press on it moves nothing wherever the list stands, dragged to the bottom it shows the last rows, a press under it goes a page down; with room for every row there is none (`tests/menus.rs`).
 515. A pinned card taller than the room under it (the town hall's, at 320 x 180 UI pixels) scrolls: the wheel over it to the end and no further, the zoom left alone; a good scrolled into view is clicked where it is drawn; the thumb dragged up scrolls it back (`src/ui.rs`, unit test `a_card_taller_than_the_screen_scrolls`).
 516. A town of the villagers' own on a 2048 map (seed 2, of six the slowest to stone) has a stone mine and 250 px of stone road by midsummer, day 12 (`tests/roads.rs`; 300 until 2026-11-25, when a fifth less stone was mined).
-517. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; its build area is then ringed in gold at `PLAN_REACH` (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it_and_rings_its_area`).
+517. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; no build area is ringed, the hall planning none (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it`).
 518. A mine's yard holds four slots (2026-11-24, with its fourth miner): with three slots' worth waiting its miners still have work, with four it is full (`a_mines_yard_holds_four_slots`).
 519. Swordsmen break the line to fight: three of the dead close before a posted company, at least two swordsmen leave their places for them, the line does not wheel about, the dead are cut down, and every swordsman is back in his place after (`swordsmen_break_the_line_to_fight`).
 520. Two swords at a weaponsmith, under a slot's worth, with a house site waiting: both reach the armory, not the nearer town hall, before the house is built (`arms_at_a_smith_go_to_the_armory_first`).
@@ -903,7 +933,7 @@ size with easy raids, each plank and both buttons are found where they are drawn
 579. The key list in the window as it opens (320 x 180 UI pixels) has a scrollbar: its thumb at the top, a press on it moves nothing wherever the list stands, dragged to the bottom it shows the last rows, a press under it goes a page down; with room for every row there is none (`tests/menus.rs`).
 580. A pinned card taller than the room under it (the town hall's, at 320 x 180 UI pixels) scrolls: the wheel over it to the end and no further, the zoom left alone; a good scrolled into view is clicked where it is drawn; the thumb dragged up scrolls it back (`src/ui.rs`, unit test `a_card_taller_than_the_screen_scrolls`).
 581. A town of the villagers' own on a 2048 map (seed 2, of six the slowest to stone) has a stone mine and 250 px of stone road by midsummer, day 12 (`tests/roads.rs`; 300 until 2026-11-25, when a fifth less stone was mined).
-582. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; its build area is then ringed in gold at `PLAN_REACH` (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it_and_rings_its_area`).
+582. A click on the town hall with its settlers crowded round it pins the hall's card, not a settler; no build area is ringed, the hall planning none (`src/ui.rs`, unit test `a_click_on_the_crowded_hall_pins_it`).
 583. A mine's yard holds four slots (2026-11-24, with its fourth miner): with three slots' worth waiting its miners still have work, with four it is full (`a_mines_yard_holds_four_slots`).
 584. Swordsmen break the line to fight: three of the dead close before a posted company, at least two swordsmen leave their places for them, the line does not wheel about, the dead are cut down, and every swordsman is back in his place after (`swordsmen_break_the_line_to_fight`).
 585. Two swords at a weaponsmith, under a slot's worth, with a house site waiting: both reach the armory, not the nearer town hall, before the house is built (`arms_at_a_smith_go_to_the_armory_first`).
@@ -1074,15 +1104,19 @@ size with easy raids, each plank and both buttons are found where they are drawn
 750. Crows gravitate to grouped soldiers: with no one in sight one flies 750 px to a company far from the town instead of wheeling round it; in sight, a company 60 px off goes before a lone villager 20 px off, and with no soldier out the villager (`crows_go_for_grouped_soldiers`).
 751. A mass grave with its cart horse home fetches 18 of the fallen 150 px off by horse cart, a full load of 6 a trip, in under two thirds of the time its diggers take on foot (about 1,000 ticks against 6,400), the cart back and its horse home after (`a_mass_grave_fetches_the_fallen_by_horse_cart`).
 752. The title menu: under CONTINUE the day and people of the save it loads, at the foot the longest-held town; with neither, no lines; every button is pressed where it is drawn, those below CONTINUE pushed down by its line (`src/ui/menu.rs`, unit test `the_title_menu_shows_the_save_and_the_record`).
-753. Iron arms come with the waves: with the raids on an iron mine is refused till the first day of the first wave's autumn (day 16), a weaponsmith till the wave's day (20), a ballista till the third wave's (32) - each told with its days left, and after its day what else it needs; no mail is wanted or made to order before day 32; with the raids off nothing waits (`iron_arms_open_with_the_waves`).
+753. Iron arms come with the waves: with the raids on an iron mine is refused till 4 days before the first wave, the first day of its autumn (day 16; "OPENS BEFORE THE FIRST WAVE"), a weaponsmith till the wave's day (20), a ballista till the third wave's (32) - each told with its days left, and after its day what else it needs; no mail is wanted or made to order before day 32; with the raids off nothing waits (`iron_arms_open_with_the_waves`).
 754. Iron step by step: a smelter is refused with an iron mine only marked ("FINISH THE IRON MINE BEFORE A SMELTER") and a smithy with a smelter only marked, each open once that is built (`a_smelter_waits_for_a_finished_iron_mine_and_a_smithy_for_a_finished_smelter`).
 755. The villagers' iron waits for the waves too: by summer's 7th day a fletcher and a woodwright are marked, the iron mine on the first day of autumn, no weaponsmith before the first wave's day (`the_villagers_iron_waits_for_the_waves`).
 756. A company waiting for its kit holds no other back: with no sword in the town, the swordsmen hired first in a garrison wait and the five bowmen hired after them are raised (`bowmen_are_raised_while_the_swordsmen_wait_for_swords`).
 757. A paving yard sets the road stone on its panel: the town plan has no roads slider; with no yard the road stone is none; a yard's slider starts at 10, its far end gives 100 and its near end none, and the town's road stone is the yard's (`src/ui.rs`, unit test `a_paving_yard_sets_the_road_stone_on_its_panel`).
-758. A planting day ends with the last spot planted: a hut on its planting day with one felled spot left plants it, `planting` is cleared and its foresters fell again that day (`foresters_fell_again_once_the_planting_is_done`).
-759. Hunters with no game within reach do not stand at the door: a lodge on open land with no trees says `Why::NoneNear("GAME")`, and over a day its hunters wait at its door in under a quarter of the working-hour looks (`hunters_with_no_game_in_reach_do_not_stand_at_the_door`).
-760. Nobody fells where no tree stands: in `farms_sow_at_once`'s forest farm, farm hands in `Chop` at their target with no tree or trunk there count under a tenth of a day in eight days (151,621 ticks before 2026-11-28).
-761. Smiths with no iron for the batch do not flicker at the door: a weaponsmith with swords and shields wanted and no iron in the town says `Why::Short(Iron)`, and its smiths set out for work under 30 times in three quarters of a day (`smiths_with_no_iron_for_the_batch_do_not_flicker_at_the_door`).
+758. Only a town planner builds of itself (the owner, 2026-11-27): no build area round the hall, nor its AUTO BUILD box and sliders on the town plan - they are on a town planner's panel, unticked there its ring holds no more (`src/ui.rs`, unit test `only_a_town_planner_builds_of_itself`); the town plan's group icons and a planner's zones named in tips (`the_town_plan_names_its_icons_in_tips`).
+759. The first wave later (the new game's FIRST WAVE, 2026-11-28): with +6 and +12 days, each of 119 waves comes that many days later and brings the same as on DEFAULT on its day (the growth by the years moved with it), the iron mine opens that many days later, the first wave comes in winter on +6 and on the first day of the second year on +12 (`a_later_first_wave_moves_all_the_dead_do`).
+760. Windows open by what opened them: the town screen, statistics and the war panel in a row from beside the left-hand buttons, none over another; a garrison's panel against its card's left side with no X of its own; a picked company's order menu left of that, or alone at the right; none over the left-hand buttons or the minimap (`windows_open_by_what_opened_them`).
+761. A picked company's figures say their words in tips: its soldiers of its size (`0 OF 5 SOLDIERS - HIRING`) and the ground it engages over (`a_companys_figures_say_their_words_in_tips`).
+762. A planting day ends with the last spot planted: a hut on its planting day with one felled spot left plants it, `planting` is cleared and its foresters fell again that day (`foresters_fell_again_once_the_planting_is_done`).
+763. Hunters with no game within reach do not stand at the door: a lodge on open land with no trees says `Why::NoneNear("GAME")`, and over a day its hunters wait at its door in under a quarter of the working-hour looks (`hunters_with_no_game_in_reach_do_not_stand_at_the_door`).
+764. Nobody fells where no tree stands: in `farms_sow_at_once`'s forest farm, farm hands in `Chop` at their target with no tree or trunk there count under a tenth of a day in eight days (151,621 ticks before 2026-11-28).
+765. Smiths with no iron for the batch do not flicker at the door: a weaponsmith with swords and shields wanted and no iron in the town says `Why::Short(Iron)`, and its smiths set out for work under 30 times in three quarters of a day (`smiths_with_no_iron_for_the_batch_do_not_flicker_at_the_door`).
 
 Not in the suite (ignored): `tests/town_food.rs` (`SEED=1 DAYS=64 cargo test --release --test town_food -- --ignored --nocapture`, about 8 minutes; since 2026-11-28): a whole town the villagers build on a generated map - what each kind of building made against the hands it had (meals per worker-day by year, per building a year, a pig farm's feed), a line on the town every four days (`CUT=10` starts with ten settlers fewer), and villagers found standing still while meant to walk, on one spot at a door through a working hour, or put to wait for want of a way; `FARMS=1` adds a line for each farm every other noon. Not in the suite (ignored): `tests/food_balance.rs` (`SAMPLES=3 cargo test --release --test food_balance -- --ignored --nocapture`, about 30 minutes): each food building alone in a town on generated maps, fully staffed, the workers housed round the hall, two years with the second measured - food a year, per worker a day, a pig farm's feed, how far from the hall it stood (2026-11-27); Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside; `SMITH=8` marks a weaponsmith that morning and prints when it stands and makes its first wooden arms, then plays on as the player would - the nearest coal and iron mines with a town planner by each, a planner more for every 150 people (PLAYER lines); every run prints each raid's makeup (WAVE) and every 10 days the iron's way to arms (IRON) - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed. Also `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
@@ -1091,16 +1125,16 @@ Not in the suite (ignored): `tests/town_food.rs` (`SEED=1 DAYS=64 cargo test --r
 Development machine (24 threads), `--scenario bench` on the 16,384 px map, paced at speed ×8,
 daytime (2,400 ticks), 2026-11-19 (`dokumentation/performance-plan.md`). The bench runs as the
 window does: no tick waits for the fields, and with the screen on the town's middle at 1:1 the
-villagers off it are stepped every 8th tick. `FD_HOUSES=n` sets the town's size (2,000 houses,
-about 10,000 people, by default); `FD_LOD=0` steps everyone every tick.
+villagers off it are stepped every 8th tick. `AF_HOUSES=n` sets the town's size (2,000 houses,
+about 10,000 people, by default); `AF_LOD=0` steps everyone every tick.
 
-| Villagers | Tick, mean (median) | With `FD_LOD=0` | Before the plan |
+| Villagers | Tick, mean (median) | With `AF_LOD=0` | Before the plan |
 |---|---|---|---|
 | 10,400 | 1.8 ms (1.4) | 3.2 ms (2.8) | 6.8 ms (5.7) |
 | 30,900 | 4.1 ms (3.6) | 8.4 ms (8.1) | 21.0 ms (19.0) |
 
 **Stutters** (2026-11-26, this VM: 4 threads; `bench` now prints the ticks over 16.6 and 33 ms):
-one day of the 10,000 town (`FD_WORK=1 --ticks 7200`) had 59 ticks over a 60 fps frame and 15
+one day of the 10,000 town (`AF_WORK=1 --ticks 7200`) had 59 ticks over a 60 fps frame and 15
 over 33 ms (worst 150 ms) - the farms' morning calendars (50-80 ms a round for four rounds), the
 worn-chunk cost refresh every 120 ticks (10-17 ms, its search blocks redone some five times over,
 one by one) and the dead's map-wide costs every 1,800 ticks (about 10 ms). Fixed: farm calendars

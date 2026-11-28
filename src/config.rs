@@ -1276,6 +1276,13 @@ pub const RAIDS_FOUR: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 6;
 pub const RAID_DAYS_YEAR2: u32 = 4;
 pub const RAID_DAYS_MID2: u32 = 2;
+/// The new game page's FIRST WAVE (the owner, 2026-11-28: "changing the
+/// grace period before the first attack by moving it back. default = 0,
+/// next is +6days and last is +12 days"): the days the dead come later
+/// than in a default game - the first wave and every one after it, and
+/// their growth by the years with them (`Game::years_in`), so it is the
+/// same game, the dead's clock started later. A save from before is 0.
+pub const WAVE_LATER: [u32; 3] = [0, 6, 12];
 /// A raid comes on arrayed, gathers, and storms together (the owner,
 /// 2026-11-25: "they should spread out, hold together, and try to engage
 /// together" - they came in a file by one road and were shot down a few at

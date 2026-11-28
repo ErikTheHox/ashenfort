@@ -1,6 +1,202 @@
-# Final Defense
+# Ashenfort
 
-A straight top-down, extremely pixelated, gritty end-of-the-world city builder written in Rust.
-The last community against the demon horde.
+**The end of the world, and a town.** A top-down, extremely pixelated, gritty city builder
+written in Rust. The town builds itself; you are its commander: you place the walls, raise the
+army and hold the line against the dead.
 
-Documentation lives in [`dokumentation/`](dokumentation/README.md).
+![The game: a town in autumn, the interface over it](site/img/play.png)
+
+| | | |
+|---|---|---|
+| ![The town in autumn](site/img/autumn.png) | ![The dead before the wall](site/img/horde.png) | ![A night attack, houses burning](site/img/night-attack.png) |
+
+- **The town grows by itself.** Mark a town hall; the villagers found the houses, farms,
+  workshops and stores they need, and newcomers arrive in waves - faster than you can follow.
+- **You defend it.** Walls drawn as lines across the map, gatehouses where roads cross them,
+  towers, garrisons, companies of swordsmen and bowmen up on the walkways.
+- **The dead come in waves** - skeletons, giants that break walls, more of them every time.
+- **A world that lives.** Seasons, weather, night and firelight; goods are carried to where
+  they are used and nothing teleports; a new map every game (fjords, highlands, lakes, plains).
+- **It uses the whole machine.** The world is drawn on the CPU across every core, and the town
+  is meant to grow until the machine is the limit.
+
+Status: in development, playable. There are no releases to download yet - build it (below).
+The rules of the world are in [`dokumentation/gameplay.md`](dokumentation/gameplay.md).
+
+## Supported systems and builds
+
+| Build | Rust target | State |
+|---|---|---|
+| Windows x64 | `x86_64-pc-windows-msvc` | The main target: where the game is played |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | Builds and runs |
+| Linux x64 | `x86_64-unknown-linux-gnu` | Builds and runs; where most of it is written (WSL, Ubuntu) |
+| Linux ARM64 | `aarch64-unknown-linux-gnu` | Builds and runs (WSL on ARM) |
+| macOS | - | Not tried |
+| Browser (WebAssembly) | `wasm32-unknown-unknown` | Planned, as a small demo ([website-plan.md](dokumentation/website-plan.md)) |
+
+To run it: a 64-bit Windows 10 or 11, or a Linux with ALSA sound. The more cores the better;
+the largest map (16,384 x 16,384 px) takes about 1.1 GB of memory. The graphics card only puts
+the finished picture on screen.
+
+Each build is **one file**: the art and the sound are built into it.
+
+## Building
+
+You need **Rust, stable, 1.88 or later** (from [rustup](https://rustup.rs)).
+
+### Linux, or WSL on Windows (Ubuntu)
+
+```
+sudo apt-get install -y build-essential pkg-config libasound2-dev
+cargo run --release
+```
+
+`libasound2-dev` is for the sound. In WSL the game opens in a window of its own; it is meant
+to be played from the Windows build, though.
+
+### Windows
+
+- **From WSL or Linux (how it is done here):** `cargo install --locked cargo-xwin`, then
+  `tools/build.sh windows-x64` (or `windows-arm64`). Nothing from Visual Studio is needed:
+  `cargo-xwin` fetches Microsoft's libraries by itself the first time. Start the `.exe` in
+  `dist/` from Explorer.
+- **On Windows itself:** install Rust with the MSVC toolchain and the *Desktop development with
+  C++* part of the Visual Studio Build Tools, then `cargo run --release`.
+
+### Every build at once
+
+```
+tools/build.sh            # every build this machine can make, into dist/
+tools/build.sh --list     # what there is, and what this machine can make
+```
+
+| Made by | Windows x64 | Windows ARM64 | Linux x64 | Linux ARM64 |
+|---|---|---|---|---|
+| `tools/build.sh` on an x64 Linux or WSL | yes | yes | yes | - |
+| `tools/build.sh` on an ARM64 Linux or WSL | yes | yes | - | yes |
+| GitHub Actions ([`build.yml`](.github/workflows/build.yml)) | yes | yes | yes | yes |
+
+The files land in `dist/` as `ashenfort-VERSION-BUILD[.exe]`. On GitHub, *Actions > Build > Run
+workflow* makes all four, each on a machine of its own kind; pushing a tag `v...` also attaches
+them to a release.
+
+**WSL with the repository on a Windows drive** (`/mnt/c/...`): keep cargo's build folder on the
+Linux disk - the Windows drive is slow from WSL and has crashed the compiler. `tools/build.sh`
+does so by itself; for plain `cargo`, add a git-ignored `.cargo/config.toml`:
+
+```toml
+[build]
+target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
+```
+
+## Running
+
+```
+ashenfort                      # the game: title menu, new game, load
+ashenfort --seed 7             # that map every game (else a new one each time)
+ashenfort --map fjord          # a kind of map: fjord, highlands, lakes, plains
+ashenfort --layout valley      # how its mountains stand: valley, passes, open
+```
+
+Saves and settings are kept in `%APPDATA%\Ashenfort` on Windows, elsewhere in
+`$XDG_DATA_HOME/ashenfort` or `~/.local/share/ashenfort`. Controls, options and everything
+else: [`dokumentation/running.md`](dokumentation/running.md).
+
+### Without a window
+
+The game draws itself with no window, which is how changes are looked at and how the pictures
+on this page were made:
+
+```
+ashenfort --headless --scenario ui --size 2048 --out shots    # PNGs of the interface
+ashenfort --headless --scenario promo --out site/img          # the pictures on this page
+```
+
+The scenarios are listed in [`running.md`](dokumentation/running.md), *Headless scenarios*.
+
+### Tests
+
+```
+cargo test --release
+```
+
+## Environment variables
+
+**None is needed to build or to play.** These are read if set:
+
+| Variable | Read by | For |
+|---|---|---|
+| `CARGO_TARGET_DIR` | cargo, `tools/build.sh` | Where the build folder is (see WSL, above) |
+| `APPDATA` (Windows); `XDG_DATA_HOME`, `HOME` (elsewhere) | the game | Where saves and settings are kept |
+| `AF_SAVE`, `AF_SAVE_OUT`, `AF_TOWN`, `AF_VIEW`, `AF_SPEED`, `AF_SKIP`, `AF_HOUSES`, `AF_WORK`, `AF_LOD`, `AF_FULL`, `RAIDS`, `PLAN` | the headless scenarios | Their knobs: a save to load or write, a town's size, the view ([`running.md`](dokumentation/running.md)) |
+| `AF_NAME`, `AF_ONLY`, `AF_SIZE` | some tests | The same, for tests |
+| `PIXELLAB_SECRET` | `tools/pixellab.py` | Making new art with PixelLab. Not needed to build: the art is in the repository |
+| `ELEVENLABS_API_KEY` | `tools/elevenlabs.py` | Making new sound with ElevenLabs. Not needed to build: the sound is in the repository |
+
+## What it is made with
+
+| | |
+|---|---|
+| Language | Rust, edition 2024. No game engine and no ECS |
+| Window and input | [macroquad](https://macroquad.rs) - in `src/app.rs` only; it puts the finished frame on screen |
+| Drawing | The game's own CPU renderer (`src/render/`): pixel layers composed across all cores with [rayon](https://github.com/rayon-rs/rayon), then enlarged with hard pixel edges |
+| Simulation | The game's own, deterministic, 20 ticks a second (`src/sim/`): flow-field pathing; the same game from the same seed on every machine |
+| Sound | [kira](https://github.com/tesselode/kira) over cpal (WASAPI on Windows, ALSA on Linux), Ogg Vorbis |
+| Saves | serde, written as CBOR ([ciborium](https://github.com/enarx/ciborium)) and deflated ([flate2](https://github.com/rust-lang/flate2-rs)) |
+| Pictures | [image](https://github.com/image-rs/image) (PNG) |
+| Art and sound | Generated with [PixelLab](https://www.pixellab.ai) and [ElevenLabs](https://elevenlabs.io) - once, by the scripts in `tools/`, and committed |
+| Tools | Python 3 (`tools/`, `token-usage.py`), ffmpeg, cargo-xwin, the GitHub CLI |
+
+### Recommended tools
+
+| Tool | For |
+|---|---|
+| [rustup](https://rustup.rs) | Rust, and the targets for the other builds |
+| [cargo-xwin](https://github.com/rust-cross/cargo-xwin) | The Windows builds from Linux or WSL |
+| `build-essential`, `pkg-config`, `libasound2-dev` | Building on Linux |
+| Python 3, with Pillow | The art and sound tools, the token count |
+| ffmpeg | The sound tools; later the trailer |
+| Xvfb, xdotool, ImageMagick | Running the real window on a machine with no screen |
+| git and [gh](https://cli.github.com) | Branches and pull requests |
+| An editor with rust-analyzer | - |
+
+Setting up a new machine, line by line: [`running.md`](dokumentation/running.md), *Setting up
+a machine*.
+
+## Where things are
+
+```
+src/main.rs         arguments: the window, or --headless
+src/app.rs          the window (the only code that touches macroquad)
+src/sim/            the game: villagers, buildings, hauling, war, pathing
+src/world.rs        the map: pixel layers and map generation
+src/render/         the renderer
+src/ui.rs, src/ui/  the interface and the menus
+src/headless.rs     the scenarios that run without a window
+src/config.rs       every number that can be tuned
+assets/             art and sound, built into the program
+tests/              the tests
+tools/              build.sh, and the art and sound scripts
+site/               the website (in the making)
+dokumentation/      the documentation
+```
+
+Start at [`dokumentation/README.md`](dokumentation/README.md):
+[the rules of the world](dokumentation/gameplay.md),
+[how the code works](dokumentation/architecture.md),
+[running and testing](dokumentation/running.md), and the plans.
+
+## How it is made
+
+The whole game is written with [Claude Code](https://claude.com/claude-code), by prompting:
+every prompt is kept in [`chat-history.txt`](chat-history.txt), the tokens it took are counted
+in [`token-usage.md`](token-usage.md), and the notes the agents work by are in
+[`CLAUDE.md`](CLAUDE.md). Until 2026-11-28 the game was called *Final Defense*, and the older
+prompts call it that.
+
+## Licence
+
+Ashenfort is to be free and open source under the **MIT licence**: do what you want with it.
+The licence file is added when the repository is made public
+([website-plan.md](dokumentation/website-plan.md), *Going open source*). It is built on
+open-source Rust crates under their own licences, to be listed then.

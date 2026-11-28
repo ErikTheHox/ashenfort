@@ -15,7 +15,7 @@ down the list. When an image is done, take its entry off this list in the same c
    transparent background, no text, and in the style of the other icons in its folder. If it is
    muddy, off-style or has a background, run it again with another seed.
 4. Build (`cargo build --release`) and run the `ui` scenario
-   (`./target/release/final-defense --headless --scenario ui --size 2048 --out shots`), and look
+   (`./target/release/ashenfort --headless --scenario ui --size 2048 --out shots`), and look
    at where the good shows (the top bar, a store's card), so it sits well beside the others.
 5. Commit the PNG, note the generations used in the commit message, and take the entry off
    this list.

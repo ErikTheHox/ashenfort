@@ -94,10 +94,11 @@ pub fn run(args: &Args) {
         "inspect" => return inspect(args),
         "frames" => return frames(args),
         "title" => return title_scene(args),
+        "promo" => return crate::promo::run(args),
         _ => {}
     }
     let t0 = Instant::now();
-    let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed });
+    let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed, wave_later: 0 });
     println!("world {}x{} generated in {:.0} ms", args.size, args.size, t0.elapsed().as_secs_f64() * 1000.0);
     let mut renderer = Renderer::new();
     let c = args.size as f32 / 2.0;
@@ -243,6 +244,7 @@ pub fn run(args: &Args) {
                 game.raids = false;
             }
             let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+            game.plan_by_hall();
             if let Some(k) = std::env::var("PLAN").ok().and_then(|k| k.parse::<usize>().ok()) {
                 let _ = game.apply(crate::sim::Command::Plan(crate::sim::plan::PRESETS[k].1));
             }
@@ -310,8 +312,10 @@ pub fn run(args: &Args) {
             if args.scenario == "village" {
                 build_village(&mut game, c, c);
             } else {
-                // Only the town hall is marked: everything else is up to the villagers.
+                // Only the town hall is marked, and a town planner by it:
+                // everything else is up to the villagers.
                 let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+                game.plan_by_hall();
             }
             let total = if args.ticks == 0 { YEAR_TICKS as u64 } else { args.ticks };
             let shots = 8;
@@ -410,7 +414,7 @@ pub fn run(args: &Args) {
                 }
             }
             // The town as a save, for the inspector and the tests to start from.
-            if let Some(path) = std::env::var_os("FD_SAVE_OUT") {
+            if let Some(path) = std::env::var_os("AF_SAVE_OUT") {
                 let session = Session::with_game(game, Camera { x: c, y: c, zoom: 1 });
                 std::fs::write(&path, crate::save::encode(&session)).expect("write the save");
                 println!("saved {}", Path::new(&path).display());
@@ -485,6 +489,10 @@ pub fn run(args: &Args) {
             ui.clear();
             SetupPage { pick: SETUP_FIRST }.draw(&mut ui, Some(SetupHit::Start));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game.png"), 1);
+            // And with the first wave 12 days later, the mouse on +6 DAYS.
+            ui.clear();
+            SetupPage { pick: [0, 1, 2] }.draw(&mut ui, Some(SetupHit::Pick(2, 1)));
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game_later.png"), 1);
             // The sound list (F8): two sounds locked, a bed and the tune
             // going on, and what was heard, the newest sounding still.
             ui.clear();
@@ -507,8 +515,8 @@ pub fn run(args: &Args) {
             let settings = crate::settings::Settings::default();
             // A town fallen after 2 years and 5 days, the third longest held.
             use crate::sim::score::Score;
-            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "VALLEY, NORMAL".to_string() };
-            let mut table: Vec<Score> = [(131, "VALLEY, EASY", 77012, 655), (90, "PASSES, EASY", 3301, 520), (52, "OPEN LAND, NORMAL", 918, 300), (21, "OPEN LAND, HARD", 12, 90)]
+            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "Valley".to_string() };
+            let mut table: Vec<Score> = [(131, "Valley, +12 days", 77012, 655), (90, "Passes, +6 days", 3301, 520), (52, "Open land, +12 days", 918201, 300), (21, "Open land", 12, 90)]
                 .into_iter()
                 .map(|(days, map, seed, peak)| Score { days, peak, seed, map: map.to_string(), ..Score::default() })
                 .collect();
@@ -1671,6 +1679,9 @@ pub fn build_village(game: &mut Game, cx: f32, cy: f32) {
     }
     place(Kind::FirePit, 100.0, 36.0, 0.0);
     place(Kind::FirePit, 250.0, 44.0, 0.0);
+    // And a town planner by the hall: only a planner's build area is built
+    // in of the villagers' own accord (since 2026-11-27).
+    game.plan_by_hall();
 }
 
 /// A close look at one spot: a small frame, much enlarged.
@@ -1697,6 +1708,7 @@ fn logistics(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     let c = args.size as f32 / 2.0;
     game.stand_in = true;
     let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+    game.plan_by_hall();
     while game.clock.day() < 10 {
         game.tick();
     }
@@ -2328,11 +2340,11 @@ pub fn ready_town(game: &mut Game, houses: u32, work: bool) -> Option<((f32, f32
 }
 
 /// A town of about ten thousand: measures how long ticks and frames take.
-/// (FD_HOUSES sets the town's size: 2,000 houses, about 10,000 people, by
-/// default; FD_WORK=1 gives its people work, `ready_town`.)
+/// (AF_HOUSES sets the town's size: 2,000 houses, about 10,000 people, by
+/// default; AF_WORK=1 gives its people work, `ready_town`.)
 fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
-    let want: u32 = std::env::var("FD_HOUSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
-    let work = std::env::var("FD_WORK").is_ok_and(|v| v != "0");
+    let want: u32 = std::env::var("AF_HOUSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
+    let work = std::env::var("AF_WORK").is_ok_and(|v| v != "0");
     let Some(((cx, cy), radius)) = ready_town(game, want, work) else {
         println!("no ground for a town hall within 1,900 px of the map's middle");
         return;
@@ -2345,7 +2357,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     // and with the screen on the town's middle at 1:1, those off it are
     // stepped as the window steps them.)
     game.never_wait = true;
-    game.lod = std::env::var("FD_LOD").map_or(true, |v| v != "0");
+    game.lod = std::env::var("AF_LOD").map_or(true, |v| v != "0");
     game.view = Some(crate::sim::View::of(cx, cy, 480.0, 270.0, 1));
     let total = if args.ticks == 0 { DAY_TICKS as u64 } else { args.ticks };
     let pace = std::time::Duration::from_secs_f64(1.0 / (TICKS_PER_SEC * SPEEDS[SPEEDS.len() - 1]) as f64);
@@ -2471,7 +2483,7 @@ fn style_sheet(args: &Args) {
     save_png(&under(&frame, &ui), &Path::new(&args.out).join("style.png"), 1);
 }
 
-fn under(world: &Frame, ui: &Frame) -> Frame {
+pub(crate) fn under(world: &Frame, ui: &Frame) -> Frame {
     let mut out = Frame::new(ui.pw(), ui.ph());
     for y in 0..out.h {
         for x in 0..out.w {
@@ -2564,6 +2576,7 @@ fn audit(game: &mut Game, args: &Args) {
         println!("no room for the town hall at the start");
         return;
     }
+    game.plan_by_hall();
     // The seams within reach of the hall: the nearest node of each ore.
     for (name, ore) in [("stone", crate::world::G_ROCK), ("coal", crate::world::G_COAL), ("iron", crate::world::G_IRON)] {
         let near = game.world.nodes.iter().filter(|n| n.2 == ore).map(|n| (n.0 - sx).hypot(n.1 - sy)).fold(f32::MAX, f32::min);
@@ -3540,9 +3553,9 @@ fn gallery(args: &Args) {
     }
 }
 
-/// The save in FD_SAVE, or the save slot.
+/// The save in AF_SAVE, or the save slot.
 fn load_save() -> Result<Session, String> {
-    match std::env::var_os("FD_SAVE") {
+    match std::env::var_os("AF_SAVE") {
         Some(path) => crate::save::read_file(Path::new(&path)),
         None => crate::save::read(crate::save::Slot::Save),
     }
@@ -3550,35 +3563,35 @@ fn load_save() -> Result<Session, String> {
 
 /// The window's loop on a save (`load_save`), as on a 1920 x 1080 screen at
 /// the pixel size 4: `--ticks` frames (1,200 by default) a 60th of a second
-/// apart, the mouse over the world, at the view's step FD_VIEW out (0, the
-/// nearest, by default) and the speed FD_SPEED (the fastest by default).
+/// apart, the mouse over the world, at the view's step AF_VIEW out (0, the
+/// nearest, by default) and the speed AF_SPEED (the fastest by default).
 /// Prints how long the frames took - the ticks, the drawing of the world,
 /// and the rest (the interface) - how many ran over a 60th of a second, and
 /// the slowest; then how long a save takes, and how much of it the
 /// autosave leaves on the frame's thread (`save::write_behind`).
-/// With FD_TOWN (so many houses) it loads no save but makes a world and a
-/// town ready on it; FD_SKIP steps the game so many ticks first.
+/// With AF_TOWN (so many houses) it loads no save but makes a world and a
+/// town ready on it; AF_SKIP steps the game so many ticks first.
 fn frames(args: &Args) {
     let env = |name: &str, or: usize| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
-    // (FD_TOWN: no save, but a town of so many houses made ready, `ready_town`.)
-    let mut session = match env("FD_TOWN", 0) {
+    // (AF_TOWN: no save, but a town of so many houses made ready, `ready_town`.)
+    let mut session = match env("AF_TOWN", 0) {
         0 => match load_save() {
             Ok(s) => s,
             Err(e) => return println!("cannot load the save: {e}"),
         },
         houses => {
-            let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed });
+            let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed, wave_later: 0 });
             let Some(((x, y), _)) = ready_town(&mut game, houses as u32, true) else { return println!("no ground for a town") };
             Session::with_game(game, Camera { x, y, zoom: 1 })
         }
     };
     let ladder = crate::render::view_ladder(4, 1);
-    let (scale, zoom) = ladder[env("FD_VIEW", 0).min(ladder.len() - 1)];
+    let (scale, zoom) = ladder[env("AF_VIEW", 0).min(ladder.len() - 1)];
     session.set_view(4, 1);
     (session.scale, session.cam.zoom) = (scale, zoom);
-    (session.speed, session.paused) = (env("FD_SPEED", SPEEDS.len() - 1).min(SPEEDS.len() - 1), false);
-    // (FD_SKIP: so many ticks stepped first - 3,600 from a new town's dawn is dusk.)
-    for _ in 0..env("FD_SKIP", 0) {
+    (session.speed, session.paused) = (env("AF_SPEED", SPEEDS.len() - 1).min(SPEEDS.len() - 1), false);
+    // (AF_SKIP: so many ticks stepped first - 3,600 from a new town's dawn is dusk.)
+    for _ in 0..env("AF_SKIP", 0) {
         session.game.tick();
     }
     // (As in the window: no tick waits for the fields, the unseen stepped less often.)
@@ -3629,7 +3642,7 @@ fn frames(args: &Args) {
 }
 
 /// The save inspector (`dokumentation/testing-plan.md`): loads a save - the
-/// file in FD_SAVE, or the save slot - and steps it on for `--ticks` (a day
+/// file in AF_SAVE, or the save slot - and steps it on for `--ticks` (a day
 /// by default), printing the town's health every three hours: the grown-ups
 /// by what they are doing, those without work, the stores, and every site
 /// and workplace not at work with the reason why (`sim::why`).

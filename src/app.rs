@@ -7,17 +7,17 @@
 //! the game menu Esc opens when it has nothing else to close.
 
 use crate::audio::Audio;
-use final_defense::config::*;
-use final_defense::headless::build_village;
-use final_defense::render::Frame;
-use final_defense::save::{self, Header, Slot};
-use final_defense::settings::{Action, Settings};
-use final_defense::scene::Scene;
-use final_defense::sim::Setup;
-use final_defense::ui::menu::*;
-use final_defense::ui::scroll::Hit as ScrollHit;
-use final_defense::ui::sounds::SoundList;
-use final_defense::ui::{Input, Key, Session};
+use ashenfort::config::*;
+use ashenfort::headless::build_village;
+use ashenfort::render::Frame;
+use ashenfort::save::{self, Header, Slot};
+use ashenfort::settings::{Action, Settings};
+use ashenfort::scene::Scene;
+use ashenfort::sim::Setup;
+use ashenfort::ui::menu::*;
+use ashenfort::ui::scroll::Hit as ScrollHit;
+use ashenfort::ui::sounds::SoundList;
+use ashenfort::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
 use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
 use macroquad::math::vec2;
@@ -41,7 +41,7 @@ pub fn fresh_seed() -> u64 {
 /// With `selftest` there is no menu: the game is `setup`'s.
 pub fn run(setup: Setup, fixed: bool, selftest: Option<String>) {
     let conf = Conf {
-        window_title: "Final Defense".to_string(),
+        window_title: "Ashenfort".to_string(),
         window_width: 1280,
         window_height: 720,
         high_dpi: true,
@@ -140,7 +140,7 @@ enum Page {
     /// thumb is held.
     Keys(usize, Option<(usize, usize)>, Option<i32>),
     /// The town has fallen: the ten longest-held towns, and where this one came.
-    Over(Vec<final_defense::sim::score::Score>, Option<usize>),
+    Over(Vec<ashenfort::sim::score::Score>, Option<usize>),
 }
 
 /// What the window shows: the title menu, the loading screen while a world
@@ -171,7 +171,7 @@ fn title(note: &str) -> Screen {
 /// A session made on a thread of its own (a new world, or a save loaded)
 /// while the loading screen shows how far it has got.
 fn loading(make: impl FnOnce() -> Result<Session, String> + Send + 'static) -> Screen {
-    final_defense::world::progress(0.0, "");
+    ashenfort::world::progress(0.0, "");
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let _ = tx.send(make());
@@ -347,13 +347,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
     }
     let new_game = |setup: Setup| {
         println!("map: {}, {} px (seed {})", setup.layout.name(), setup.size, setup.seed);
-        // (A game the player plays: its town hall's "auto build" box
-        // unticked - the owner, 2026-11-26.)
-        loading(move || {
-            let mut s = Session::start(&setup);
-            s.game.hall_auto = false;
-            Ok(s)
-        })
+        loading(move || Ok(Session::start(&setup)))
     };
     // The new game page's picks, kept from game to game while the window is open.
     let mut picks = SETUP_FIRST;
@@ -479,7 +473,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
             Screen::Loading(rx) => {
                 draw_backdrop(&mut frame);
                 ui.clear();
-                let (done, what) = final_defense::world::PROGRESS.lock().map_or((0.0, ""), |p| *p);
+                let (done, what) = ashenfort::world::PROGRESS.lock().map_or((0.0, ""), |p| *p);
                 draw_loading(&mut ui, done, what);
                 match rx.try_recv() {
                     Ok(Ok(mut session)) => {
@@ -543,7 +537,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
                         save::record(session.game.score())
                     } else {
                         let mut table = save::scores();
-                        let rank = final_defense::sim::score::rank(&mut table, session.game.score());
+                        let rank = ashenfort::sim::score::rank(&mut table, session.game.score());
                         (table, rank)
                     };
                     (*was_paused, session.paused) = (false, true);

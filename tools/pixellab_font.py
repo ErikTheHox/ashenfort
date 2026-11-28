@@ -9,7 +9,7 @@ API = "https://api.pixellab.ai/v2"
 def call(path, body=None):
     req = urllib.request.Request(API + path, method="POST" if body is not None else "GET")
     req.add_header("Authorization", "Bearer " + os.environ["PIXELLAB_SECRET"])
-    req.add_header("User-Agent", "final-defense-assets")
+    req.add_header("User-Agent", "ashenfort-assets")
     data = None
     if body is not None:
         req.add_header("Content-Type", "application/json")
@@ -22,7 +22,7 @@ def call(path, body=None):
             return {"status": "processing"}
         sys.exit(f"{path}: HTTP {e.code} {e.read().decode(errors='replace')[:500]}")
 def fetch(url, out):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "final-defense-assets"}), timeout=120) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "ashenfort-assets"}), timeout=120) as r:
         open(out, "wb").write(r.read())
 out, name, weight, px, desc = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
 job = call("/generate-font-pro", {"description": desc, "weight": weight, "glyph_px": px, "seed": 1, "font_name": name})

@@ -283,13 +283,25 @@ impl Session {
             }
             _ => {}
         }
-        // The layer's name, and how to change it.
-        let name = LAYERS[self.status_layer as usize % LAYERS.len()];
-        let label = format!("{name} - TAB: {}", LAYERS[(self.status_layer as usize + 1) % LAYERS.len()]);
-        let w = text_width(&label) + 8;
-        let (x, y) = (ui.w as i32 - w - 8, RIGHT_TOP + 2);
-        art::note_box(ui, x, y, w, art::SIGN_ICON + 4);
-        text(ui, x + 4, y + (art::SIGN_ICON + 4 - CHAR_H) / 2, &label, WARN);
+        // The layers as a row of signs, the one shown rimmed in gold, and
+        // its name; Tab goes to the next (2026-11-28: "TROUBLE - TAB:
+        // HAULING" before, which ran past both ends of its plaque).
+        const SIGNS: [art::Sign; 4] = [art::Sign::Damaged, art::Sign::Full, art::Sign::Unhappy, art::Sign::NoWorkers];
+        let now = self.status_layer as usize % LAYERS.len();
+        let step = art::SIGN_ICON + 4;
+        let names = LAYERS.iter().map(|l| text_width(l)).max().unwrap_or(0);
+        let (w, h) = (2 * NOTE_PAD + LAYERS.len() as i32 * step + 2 + names, art::SIGN_ICON + 2 * NOTE_PAD);
+        let (x, y) = (ui.w as i32 - w - 4, RIGHT_TOP + 2);
+        art::note_box(ui, x, y, w, h);
+        for (k, sign) in SIGNS.into_iter().enumerate() {
+            let sx = x + NOTE_PAD + k as i32 * step;
+            art::sign_plate(ui, sx - 1, y + NOTE_PAD - 1, art::SIGN_ICON + 2, if k == now { art::pal::TRIM_LIGHT } else { art::pal::WOOD_LIGHT });
+            art::sign(ui, sign, sx, y + NOTE_PAD);
+            if near((sx + art::SIGN_ICON / 2, y + NOTE_PAD + art::SIGN_ICON / 2), art::SIGN_ICON / 2 + 1) {
+                pointed = Some(format!("{} - TAB GOES TO THE NEXT", LAYERS[k]));
+            }
+        }
+        text(ui, x + NOTE_PAD + LAYERS.len() as i32 * step + 2, y + (h - CHAR_H) / 2, LAYERS[now], WARN);
         pointed
     }
 }

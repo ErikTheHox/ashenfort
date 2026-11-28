@@ -16,12 +16,12 @@
 //!
 //! Not part of the suite (it measures):
 //! `SEEDS=3 cargo test --release --test food_balance -- --ignored --nocapture`
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::npc::{Cargo, PIG_FEED};
-use final_defense::sim::{Command, Setup};
-use final_defense::ui::Session;
-use final_defense::world::Layout;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::npc::{Cargo, PIG_FEED};
+use ashenfort::sim::{Command, Setup};
+use ashenfort::ui::Session;
+use ashenfort::world::Layout;
 
 fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
     std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
@@ -29,7 +29,7 @@ fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
 
 /// One producer's year: (food made, its places, worker-days, feed eaten).
 fn year_of(kind: Kind, seed: u64, layout: Layout) -> Option<(u32, u8, f32, u32, f32)> {
-    let mut sess = Session::start(&Setup { layout, size: 2048, seed });
+    let mut sess = Session::start(&Setup { layout, size: 2048, seed, wave_later: 0 });
     let game = &mut sess.game;
     game.autonomy = false;
     game.raids = false;
@@ -89,7 +89,7 @@ fn year_of(kind: Kind, seed: u64, layout: Layout) -> Option<(u32, u8, f32, u32, 
     }
     game.add_settlers(20);
     let (mut worker_days, mut feed, mut pig_was) = (0.0f32, 0u32, 0u32);
-    let made = |g: &final_defense::sim::Game| g.buildings[i as usize].as_ref().map_or(0, |b| b.made_days.iter().sum::<u32>());
+    let made = |g: &ashenfort::sim::Game| g.buildings[i as usize].as_ref().map_or(0, |b| b.made_days.iter().sum::<u32>());
     let mut day = game.clock.day();
     // Two years, the second measured: a farm's first year is spent clearing
     // and sowing its land (`made_days` holds the last year's days).
