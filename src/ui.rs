@@ -2612,14 +2612,14 @@ impl Session {
             // time for them (TICK_BUDGET_MS): past that the game runs slower
             // rather than the picture stuttering.
             let n = (self.ticks_owed as u32).min(40);
-            let start = std::time::Instant::now();
+            let start = crate::clock::seconds();
             for k in 0..n {
-                if k > 0 && start.elapsed().as_secs_f32() * 1000.0 > TICK_BUDGET_MS {
+                if k > 0 && (crate::clock::seconds() - start) as f32 * 1000.0 > TICK_BUDGET_MS {
                     break;
                 }
                 self.game.tick();
             }
-            self.ticked_ms = start.elapsed().as_secs_f32() * 1000.0;
+            self.ticked_ms = (crate::clock::seconds() - start) as f32 * 1000.0;
             // If the machine cannot keep up, slow the game rather than fall behind.
             self.ticks_owed = (self.ticks_owed - n as f32).min(1.0);
         }
@@ -2670,10 +2670,10 @@ impl Session {
             } else {
                 &mut *world
             };
-            let drawing = std::time::Instant::now();
+            let drawing = crate::clock::seconds();
             self.renderer.fine = (self.fine() / m as i32).max(1);
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
-            self.drawn_ms = drawing.elapsed().as_secs_f32() * 1000.0;
+            self.drawn_ms = (crate::clock::seconds() - drawing) as f32 * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;
             // The status overlay held: the world dimmed under its signs.
             if input.status {

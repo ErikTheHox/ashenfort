@@ -4174,6 +4174,9 @@ We are also gonna rename the game to "Ashenfort" so we are gonna need to update 
   When should the GitHub repository be renamed to ashenfort? -> You rename it yourself
 continue, computer crashed
 lets make the website in its on repository, i want to keep it seperate, but with that you can continue
+continue with phase 3
+when you are done start with phase 4, are now the owner of ashenfort.com but will need to set the dnx records before it links to my ip adress
+Now the dns record is set can take some time before working, but please get with the website now, and fixing everything. go at full speed and do everything you can at once
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".

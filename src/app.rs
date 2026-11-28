@@ -8,7 +8,7 @@
 
 use crate::audio::Audio;
 use ashenfort::config::*;
-use ashenfort::headless::build_village;
+use ashenfort::headless::{build_village, ready_town};
 use ashenfort::render::Frame;
 use ashenfort::save::{self, Header, Slot};
 use ashenfort::settings::{Action, Settings};
@@ -25,29 +25,36 @@ use macroquad::shapes::draw_line;
 use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams, FilterMode, Texture2D};
 use macroquad::time::{get_frame_time, get_time};
 use macroquad::window::{clear_background, next_frame, screen_dpi_scale, screen_height, screen_width, set_fullscreen, Conf};
-use std::time::{Duration, Instant};
-
-const FRAME_TIME: Duration = Duration::from_micros(16_600);
+/// A frame's share of a second: no frame begins sooner after the last (not
+/// in a browser, which paces the frames itself).
+#[cfg(not(target_arch = "wasm32"))]
+const FRAME_TIME: f64 = 0.0166;
 
 /// Opens the window and runs until it is closed. With `selftest`, builds a
 /// village, lets it run for a moment, saves what is on screen to that path and quits.
 /// A seed for a new map: another every time.
 pub fn fresh_seed() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 % 1_000_000 + 2)
+    // (By the thousandth of a second: a page's clock tells no finer.)
+    (ashenfort::clock::unix() * 1000.0) as u64 % 1_000_000 + 2
 }
 
 /// Opens the window on the title menu. A new game is set up on its page, on
 /// a new map each time - on `setup`'s seed if `fixed` (`--seed`, `--map`).
-/// With `selftest` there is no menu: the game is `setup`'s.
-pub fn run(setup: Setup, fixed: bool, selftest: Option<String>) {
+/// With `selftest` there is no menu: the game is `setup`'s. Nor with `town`:
+/// the game is a town of so many houses ready made on `setup`'s map
+/// (`headless::ready_town`), and every few seconds how long its frames take
+/// is printed - in a browser, to the page's console.
+pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>) {
     let conf = Conf {
         window_title: "Ashenfort".to_string(),
         window_width: 1280,
         window_height: 720,
-        high_dpi: true,
+        // (In a browser the page's own pixels: a screen that packs two or
+        // three to each would have the one thread draw four or nine times as much.)
+        high_dpi: !IN_BROWSER,
         ..Default::default()
     };
-    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest));
+    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town));
 }
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc and
@@ -169,14 +176,48 @@ fn title(note: &str) -> Screen {
 }
 
 /// A session made on a thread of its own (a new world, or a save loaded)
-/// while the loading screen shows how far it has got.
+/// while the loading screen shows how far it has got. In a browser there is
+/// one thread: the making waits (`WAITING`) till the loading screen has been
+/// shown, and then holds the page still while it is done.
 fn loading(make: impl FnOnce() -> Result<Session, String> + Send + 'static) -> Screen {
-    ashenfort::world::progress(0.0, "");
+    ashenfort::world::progress(0.0, if IN_BROWSER { "MAKING THE WORLD: A MOMENT" } else { "" });
     let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    let job = move || {
         let _ = tx.send(make());
-    });
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::spawn(job);
+    #[cfg(target_arch = "wasm32")]
+    WAITING.with(|w| *w.borrow_mut() = Some((Box::new(job), 0)));
     Screen::Loading(rx)
+}
+
+// In a browser: the session to be made, and how many frames of the loading
+// screen have been shown since it was asked for.
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    #[allow(clippy::type_complexity)]
+    static WAITING: std::cell::RefCell<Option<(Box<dyn FnOnce()>, u32)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// In a browser, once a frame: the waiting session is made, if the loading
+/// screen has been up for two frames (so that it is on the page by then).
+#[cfg(target_arch = "wasm32")]
+fn make_waiting() {
+    let due = WAITING.with(|w| {
+        let mut w = w.borrow_mut();
+        match w.as_mut() {
+            Some((_, shown)) if *shown < 2 => {
+                *shown += 1;
+                None
+            }
+            Some(_) => w.take(),
+            None => None,
+        }
+    });
+    if let Some((job, _)) = due {
+        job();
+    }
 }
 
 /// What a page asks of the window, beyond changing itself.
@@ -335,10 +376,18 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
     }
 }
 
-async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
-    // A selftest leaves the player's settings and saves alone.
-    let store = selftest.is_none();
+async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>) {
+    // A selftest leaves the player's settings and saves alone - and so does
+    // a ready-made town; a page has nowhere to keep them.
+    let store = selftest.is_none() && town.is_none() && !IN_BROWSER;
     let mut settings = if store { Settings::load() } else { Settings::default() };
+    if IN_BROWSER {
+        // The pixel size the window is small enough for (BROWSER_FRAME_PX).
+        let px = screen_width() * screen_height() * screen_dpi_scale().powi(2);
+        let mut sizes: Vec<usize> = (0..PIXEL_SCALES.len()).filter(|&k| PIXEL_SCALES[k] >= PIXEL_SCALES[0]).collect();
+        sizes.sort_by_key(|&k| PIXEL_SCALES[k]);
+        settings.pixel = sizes.iter().copied().find(|&k| px / (PIXEL_SCALES[k] as f32).powi(2) <= BROWSER_FRAME_PX).or(sizes.last().copied()).unwrap_or(0);
+    }
     let mut audio = Audio::new(&settings);
     // The sound list (F8): what is heard, kept from game to game.
     let mut sounds = SoundList::new(Audio::files());
@@ -353,7 +402,20 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
     let mut picks = SETUP_FIRST;
     // The title's scene, while the title is up.
     let mut scene: Option<Scene> = None;
-    let mut screen = if selftest.is_some() { new_game(setup) } else { title("") };
+    let mut screen = match town {
+        _ if selftest.is_some() => new_game(setup),
+        // A town ready made, the view on its hall.
+        Some(houses) => loading(move || {
+            let mut session = Session::start(&setup);
+            let (x, y) = ready_town(&mut session.game, houses, true).ok_or("NO GROUND FOR A TOWN")?.0;
+            (session.cam.x, session.cam.y, session.welcome, session.debug) = (x, y, false, true);
+            Ok(session)
+        }),
+        None => title(""),
+    };
+    // (A ready-made town's frames: how many since the last line printed, and
+    // how long they, their ticks and their drawing took.)
+    let mut measured = (0u32, [0.0f64; 3], ashenfort::clock::seconds());
     let mut frame = Frame::new(1, 1);
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
     let mut texture: Option<Texture2D> = None;
@@ -361,9 +423,11 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
     let mut frames = 0u32;
     // The fewest screen pixels a world pixel may be on this machine, and how
     // long the world takes to draw at it (`DRAW_SLOW_MS`).
-    let (mut coarse, mut slow) = (1u32, 0.0f32);
+    // (In a browser no finer than the pixel size it opens with, till the
+    // drawing proves quick: BROWSER_FRAME_PX.)
+    let (mut coarse, mut slow) = (if IN_BROWSER { PIXEL_SCALES[settings.pixel] } else { 1u32 }, 0.0f32);
     loop {
-        let started = Instant::now();
+        let started = ashenfort::clock::seconds();
         let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_), _), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_), _)), .. });
         if !picking && pressed(&settings, Action::PixelSize) {
             settings.pixel = (settings.pixel + 1) % PIXEL_SCALES.len();
@@ -699,10 +763,40 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>) {
             println!("selftest: {} frames, {} villagers, wrote {path}", frames, session.game.npcs.len());
             return;
         }
+        // A ready-made town: every five seconds, what its frames took.
+        if town.is_some()
+            && let Screen::Playing { session, .. } = &screen
+        {
+            let now = ashenfort::clock::seconds();
+            // (From the town's first frame, not from the making of it.)
+            if measured.0 == 0 {
+                measured.2 = now;
+            }
+            measured.0 += 1;
+            measured.1 = [measured.1[0] + (now - started) * 1000.0, measured.1[1] + session.ticked_ms as f64, measured.1[2] + session.drawn_ms as f64];
+            if now - measured.2 >= 5.0 {
+                let n = measured.0 as f64;
+                let line = format!(
+                    "frames: {:.0} a second; a frame's work {:.1} ms (ticks {:.1}, drawing {:.1}); {} x {} px; {} people; day {}",
+                    n / (now - measured.2), measured.1[0] / n, measured.1[1] / n, measured.1[2] / n, frame.w, frame.h, session.game.npcs.len(), session.game.clock.day()
+                );
+                println!("{line}");
+                macroquad::logging::info!("{}", line);
+                measured = (0, [0.0; 3], now);
+            }
+        }
         next_frame().await;
+        // In a browser, a session waiting to be made is made now, the
+        // loading screen on the page.
+        #[cfg(target_arch = "wasm32")]
+        make_waiting();
         // Vsync is only a hint, so cap the frame rate ourselves as well.
-        if let Some(rest) = FRAME_TIME.checked_sub(started.elapsed()) {
-            std::thread::sleep(rest);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let rest = FRAME_TIME - (ashenfort::clock::seconds() - started);
+            if rest > 0.0 {
+                std::thread::sleep(std::time::Duration::from_secs_f64(rest));
+            }
         }
     }
 }
