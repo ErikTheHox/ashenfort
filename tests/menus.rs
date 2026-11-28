@@ -564,10 +564,10 @@ fn the_sound_list_keeps_what_was_heard_and_what_is_locked() {
 /// hours (amber), and the raid's own moment.
 #[test]
 fn the_wave_timer_counts_days_then_hours() {
-    assert_eq!(wave_in(19.2), ("WAVE IN 20 DAYS".to_string(), false));
-    assert_eq!(wave_in(1.0), ("WAVE IN 1 DAY".to_string(), false));
-    assert_eq!(wave_in(0.55), ("WAVE IN 14 H".to_string(), true));
-    assert_eq!(wave_in(0.0), ("WAVE NOW".to_string(), true));
+    assert_eq!(wave_in(19.2), ("20D".to_string(), false));
+    assert_eq!(wave_in(1.0), ("1D".to_string(), false));
+    assert_eq!(wave_in(0.55), ("14H".to_string(), true));
+    assert_eq!(wave_in(0.0), ("NOW".to_string(), true));
 }
 
 /// A smithy clicked opens its card and marks its people: one Esc closes

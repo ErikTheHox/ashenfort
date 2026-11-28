@@ -1885,8 +1885,9 @@ tools, barrels, carts and horse carts. A table too tall for the screen is laid o
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). **The wave timer** (2026-11-23, the owner: "a timer for when the next
 wave will spawn in the top right, in how many days") is a small plaque of its own under the
-third, its right end with it: a skull and `WAVE IN 15 DAYS`, the days left rounded up. On the
-raid's last day it counts hours in amber (`WAVE IN 14 H`), and `WAVE NOW` once the day has
+third, its right end with it: a skull and `15D`, the days left rounded up (since 2026-11-28, the
+owner: icons tell it faster than words; `WAVE IN 15 DAYS` before, and the words are in its tip).
+On the raid's last day it counts hours in amber (`14H`), and `NOW` once the day has
 come. Pointing at it gives the day the raid comes and the side it comes from, as the war panel
 does, and what it brings (since 2026-11-27, the owner's): `ABOUT 34 OF THE DEAD:`, then a line
 for each kind there is any of - skeletons, armoured, giants, hounds, crows, bloated,
