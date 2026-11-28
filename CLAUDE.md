@@ -60,7 +60,7 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
 - **Nothing visibly teleports.** On screen, villagers, carts, horses, boats and goods all travel;
   goods are carried to where they are used (`haul::supplies`). Check every change for jumps the
   player could see. Off screen anything may be shortened (see "Lie wherever it cannot be seen").
-- **The owner's shell is WSL** (`erik@DESKTOP-2D236R8`). Give one command per message and say
+- **The owner's shell is WSL** (user `erik`, on his Windows PC). Give one command per message and say
   which machine it runs on. Never print or write tokens.
 - **Commit with the owner's GitHub no-reply address and the name `Erik`**, never a real address
   or his surname (the repository is public; its history was written anew on 2026-11-28 to take
