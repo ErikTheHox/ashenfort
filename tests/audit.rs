@@ -57,7 +57,7 @@ fn audit() {
         "passes" => Layout::Passes,
         _ => Layout::Open,
     };
-    let mut sess = Session::start(&Setup { layout, size, seed });
+    let mut sess = Session::start(&Setup { layout, size, seed, wave_later: 0 });
     let load_day: u32 = env("LOAD_DAY", 0);
     let mut loaded = false;
     let game = &mut sess.game;

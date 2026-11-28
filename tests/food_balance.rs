@@ -29,7 +29,7 @@ fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
 
 /// One producer's year: (food made, its places, worker-days, feed eaten).
 fn year_of(kind: Kind, seed: u64, layout: Layout) -> Option<(u32, u8, f32, u32, f32)> {
-    let mut sess = Session::start(&Setup { layout, size: 2048, seed });
+    let mut sess = Session::start(&Setup { layout, size: 2048, seed, wave_later: 0 });
     let game = &mut sess.game;
     game.autonomy = false;
     game.raids = false;

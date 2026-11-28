@@ -4154,6 +4154,9 @@ make so massgraves can pick up bodies with a horse cart, so it can be done even 
   Where should the mass grave's horse cart come from? -> Its own cart (Recommended)
   How many enemy dead should one horse-cart trip take? -> 6 (Recommended)
 make it so town hall does not support auto build. only the "town planner" building allows automatic building.
+  With the town hall's build area gone, what happens at the start of a game, before any town planner exists? -> Nothing until planner (Recommended)
+  What should happen to the town hall's BUILD AREA slider, zone sliders and AUTO BUILD box on the town plan? -> Remove them (Recommended)
+  (tests/dead_stuck.rs valley seed 1 town falls to the first raid) How should I handle it? -> Stop at the fall (Recommended)
 
 == Session 7a0d4c01 (2026-11-27) ==
 now itsinstalled, try to build it
@@ -4175,9 +4178,10 @@ continue, computer crashed
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
   Answers: scope - "Drawing only (Recommended)" (a second height map only the renderer reads; maps and saves as they were); what is drawn in the ranges - "Alpine zones (Recommended)" (scree and heath low, rock, pale rock, snow and glaciers high, tarns; no trees); approval - "Show me PNGs first (Recommended)" (the height map and the look first, shown before and after at several zooms, the rest once approved).
 yes this looks awsome, yes go for the flip in the same PR
-  With the town hall's build area gone, what happens at the start of a game, before any town planner exists? -> Nothing until planner (Recommended)
-  What should happen to the town hall's BUILD AREA slider, zone sliders and AUTO BUILD box on the town plan? -> Remove them (Recommended)
-  (tests/dead_stuck.rs valley seed 1 town falls to the first raid) How should I handle it? -> Stop at the fall (Recommended)
+(2026-11-28)
+Lets add a difficulty setting,i want them to not be condesending, first setting "default" give me 2 more that are easier. what the settings do is changing the grace period before the first attack by moving it back.default = 0, next is +6days and last is +12 days
+continue
+  Answers: the dead's growth by the years - "The whole curve moves" (all the dead do comes 6 or 12 days later, the Y2 and Y3 growth too: the same game, started later); the names - "+6 DAYS / +12 DAYS (Recommended)" (the row FIRST WAVE: DEFAULT, +6 DAYS, +12 DAYS).
 
 == Session 51be9c10 (2026-11-27) ==
 think on how to improve the start screen of final, defense what more things can we add. make the screen support 4k screens, so a slightly bigger town.
