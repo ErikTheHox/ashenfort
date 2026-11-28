@@ -810,7 +810,12 @@ On 2026-11-28 the owner raised three: a field's crop by a fifth (a unit for ever
 full soil, 5 before), the game in the woods growing back 35% faster (1.35 a day in a square all
 woods, 1.0 before), and the fishers fishing through the ice in winter at a quarter of their pace
 (nothing in winter before). And while the food will not last to the harvest the villagers may
-have two farm sites open at once (`FARM_SITES_SHORT`; one waited for the other before).
+have two farm sites open at once (`FARM_SITES_SHORT`; one waited for the other before). Measured
+after (`tests/town_food.rs`, the same three valley maps, three years, no raids): 4, 0 and 0 starved
+in the three years, the towns at 1,260 to 1,380 people at its end; meals per worker-day over the
+three years - hunter's lodge 5.1 to 7.0 (3.6 before), forager 5.7 to 5.9, dock 6.6 to 7.9, pig
+farm 7.8 to 8.0 before its feed, farm 2.5 to 4.2 (410 to 650 a building a year). Still, 900 or
+more of each town had no work by then, and one ended its third winter with 1 food in store.
 
 **What the food buildings give, measured** (2026-11-28, `tests/town_food.rs`: three valley
 maps of 8192 px, four years, no raids, the villagers building; years 3 and 4 a worker-day, all
