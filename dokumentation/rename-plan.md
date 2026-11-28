@@ -1,7 +1,8 @@
 # The game renamed: Final Defense is Ashenfort (plan, and what was done)
 
-Status: done in the repository 2026-11-28; the owner's part (the repository's address, the
-folders on each machine) is at the end. The owner, 2026-11-28: "We are also gonna rename the
+Status: done in the repository 2026-11-28, and the repository itself renamed the same day
+(`ErikTheHox/ashenfort`, at the owner's ask: "can you move the repository to the new name").
+The folders on each machine are still the owner's part, at the end. The owner, 2026-11-28: "We are also gonna rename the
 game to Ashenfort ... anything that was Final defense will now be Ashenfort."
 
 A look for the name first: no game called exactly *Ashenfort* turned up (the nearest are
@@ -13,7 +14,7 @@ trademark check.
 - **How far:** everything - the title in the game, the window, the program, the crate, the
   documentation, the website's pictures, and the developer variables (`FD_...` are `AF_...`).
 - **The saves folder:** renamed, starting empty. Nothing is carried over from the old one.
-- **The repository on GitHub:** renamed by the owner (the command is below).
+- **The repository on GitHub:** first left to the owner; then done for him the same day.
 
 ## What was renamed
 
@@ -54,14 +55,10 @@ the format is the same.
 
 ## The owner's part
 
-1. **The repository's address.** In WSL, on any machine with the repository:
-
-   ```
-   gh repo rename ashenfort --repo ErikTheHox/final-defense
-   ```
-
-   GitHub sends the old address on to the new one, so the other machines and sessions keep
-   working as they are. To point a machine at the new address anyway:
+1. **The repository's address: done 2026-11-28.** It is `github.com/ErikTheHox/ashenfort`
+   (`gh repo rename ashenfort --repo ErikTheHox/final-defense`). GitHub sends the old address
+   on to the new one, so the other machines and sessions keep working as they are. To point a
+   machine at the new address anyway (done on the ARM64 laptop):
    `git remote set-url origin git@github.com:ErikTheHox/ashenfort.git`.
 2. **The folders on each machine** (`C:\dev\final-defense`, `F:\dev\final-defense`,
    `~/dev/final-defense`) are the owner's to rename, with no session running in them. The

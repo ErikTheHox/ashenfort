@@ -4182,6 +4182,13 @@ lets make the website in its on repository, i want to keep it seperate, but with
 continue with phase 3
 when you are done start with phase 4, are now the owner of ashenfort.com but will need to set the dnx records before it links to my ip adress
 Now the dns record is set can take some time before working, but please get with the website now, and fixing everything. go at full speed and do everything you can at once
+tell me how to make this GITOPS_TOKEN
+The secret should now be set
+make the 3 merges, just to be on the safe side make the game public
+  How should ArgoCD get access to the private ashenfort-site repository? -> I add a deploy key (Recommended)
+  You wrote "make the game public". Which did you mean? -> Only the site's image, if needed (Recommended)
+can you move the repository to the new name
+search the whole history for keys, add the MIT licence file, and check the PixelLab and ElevenLabs terms.
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4773,3 +4780,6 @@ how did it go?
 2026-11-28 10:11 UTC  PR #630: ARM64 Windows gets mouse and keys: miniquad vendored, its window state stored by pointer width (0.4.11 did it for x86 only)
 2026-11-28 11:01 UTC  PR #632: The game in a browser (tools/build.sh web, the website's demo) and the trailer (tools/trailer.sh) - website phases 3 and 4
 2026-11-28 11:19 UTC  PR #633: Foragers a third weaker (2 food a find), farms founded on open land first, and the town's reach counted right - town houses with the houses, half the build area at most - so farms and lodges are founded again; the food buildings measured again
+2026-11-28 17:04 UTC  PR #635: website-plan - the site is live at ashenfort.com, served from the owner's homelab (docs)
+2026-11-28 17:18 UTC  PR #636: The repository renamed on GitHub - ErikTheHox/ashenfort (docs)
+2026-11-28 17:36 UTC  PR #637: The MIT licence, THIRD-PARTY.md and ASSETS.md; the history searched for keys (none); ElevenLabs' terms keep the sound out of a public repository
