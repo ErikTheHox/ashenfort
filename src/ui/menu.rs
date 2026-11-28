@@ -100,7 +100,7 @@ pub fn title_menu(saves: &[Option<Header>; 2], note: &str, best: Option<&str>) -
     if let Some(best) = best {
         under.push((QUIT, format!("LONGEST HELD: {best}")));
     }
-    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under }
+    Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under }
 }
 
 /// The new game page (the owner, 2026-11-23): how the map is laid out, how
@@ -266,7 +266,7 @@ pub const QUIT_GAME: usize = 6;
 pub fn game_menu(note: &str) -> Menu {
     let items = ["RESUME", "SAVE", "LOAD", "SETTINGS", "KEY BINDINGS", "QUIT TO THE TITLE", "QUIT"];
     let note = if note.is_empty() { "THE GAME IS PAUSED" } else { note };
-    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect(), under: Vec::new() }
+    Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect(), under: Vec::new() }
 }
 
 /// The game over page's buttons, by place.
@@ -643,7 +643,7 @@ pub fn draw_loading(frame: &mut Frame, done: f32, what: &str) {
     let (pw, ph) = (WIDE + 2 * PAD + 40, PAD * 2 + LINE * 3 + PLANK_H);
     let (px, py) = ((w - pw) / 2, (h - ph) / 2);
     art::panel_box(frame, px, py, pw, ph);
-    let title = "FINAL DEFENSE";
+    let title = "ASHENFORT";
     text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
     text(frame, px + (pw - text_width(what)) / 2, py + PAD + LINE + 2, what, WRITING_DIM);
     let (bx, by, bw) = (px + PAD, py + PAD + LINE * 2 + 6, pw - 2 * PAD);

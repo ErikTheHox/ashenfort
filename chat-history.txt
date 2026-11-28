@@ -4172,6 +4172,7 @@ We are also gonna rename the game to "Ashenfort" so we are gonna need to update 
   How far should the rename from Final Defense to Ashenfort go inside the project? -> Everything (Recommended)
   What should happen to the saves folder (%APPDATA%\FinalDefense)? -> Rename, start empty
   When should the GitHub repository be renamed to ashenfort? -> You rename it yourself
+continue, computer crashed
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4741,3 +4742,4 @@ Make sure the testing stil builds it, but not in real games, player are the only
 2026-11-27 23:28 UTC  PR #614: The paving yard - the stone roads' slider (10 a day, up to 100) on a building of its own in the TOWN tab, none paved without one; the headless stand-in puts one up
 2026-11-28 04:40 UTC  PR #616: Promotion pictures: the promo scenario and site/img (website phase 1)
 2026-11-28 04:55 UTC  PR #617: Only a town planner builds of itself; the town hall plans nothing
+2026-11-28 05:08 UTC  PR #620: The game renamed - Final Defense is Ashenfort (the program, the crate, the saves folder, FD_ to AF_)

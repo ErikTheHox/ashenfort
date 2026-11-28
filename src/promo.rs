@@ -10,7 +10,7 @@
 //! `play.png`, which has the interface over it at its full detail, and
 //! `card.png`, the picture shown where the site is linked.
 //!
-//! `FD_FULL=1` also writes each at 1920 x 1080 (`full/NAME.png`), to post
+//! `AF_FULL=1` also writes each at 1920 x 1080 (`full/NAME.png`), to post
 //! where nothing enlarges them. The views were chosen on map 1 at 4,096 px
 //! (the scenario's own, whatever `--size` and `--seed` say): when the game
 //! changes the town grows otherwise, and they are to be looked over again.
@@ -51,7 +51,7 @@ fn write(frame: &Frame, name: &str, out: &str) {
     let path = Path::new(out).join(format!("{name}.png"));
     save_png(frame, &path, 1);
     shrink(&path);
-    if std::env::var("FD_FULL").is_ok_and(|v| v != "0") {
+    if std::env::var("AF_FULL").is_ok_and(|v| v != "0") {
         save_png(frame, &Path::new(out).join("full").join(format!("{name}.png")), LARGE);
     }
 }
@@ -305,7 +305,7 @@ fn card(game: &Game, renderer: &mut Renderer, hall: P, out: &str) {
             }
         }
     };
-    line("Final Defense", 190, 4, [245, 200, 90]);
+    line("Ashenfort", 190, 4, [245, 200, 90]);
     line("The end of the world, and a town", 370, 2, [240, 232, 214]);
     let path = Path::new(out).join("card.png");
     save_png(&card, &path, 1);

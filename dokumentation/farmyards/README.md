@@ -1,7 +1,7 @@
 # Farmyards
 
 Screenshots from the `farmyards` headless scenario
-(`./target/release/final-defense --headless --scenario farmyards --out DIR`): eight farms at
+(`./target/release/ashenfort --headless --scenario farmyards --out DIR`): eight farms at
 different angles on open ground, by a wood (top left) and two houses (one of the farms does not
 fit beside a house and is left out).
 

@@ -3,7 +3,7 @@
 //! Also checks a field against a copy of the plain Dijkstra kept here, so a
 //! faster build never changes a single direction.
 
-use final_defense::sim::nav::{build_field, DIRS, DIR_GOAL, DIR_NONE};
+use ashenfort::sim::nav::{build_field, DIRS, DIR_GOAL, DIR_NONE};
 
 fn grid(n: usize) -> Vec<u8> {
     // Costs 4 to 40, a road or two, lakes and walls of 0.

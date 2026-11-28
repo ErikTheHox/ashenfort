@@ -37,6 +37,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ashenfort"
+version = "0.1.0"
+dependencies = [
+ "ciborium",
+ "flate2",
+ "image",
+ "kira",
+ "macroquad",
+ "rayon",
+ "serde",
+]
+
+[[package]]
 name = "atomic-arena"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -274,19 +287,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
 dependencies = [
  "simd-adler32",
-]
-
-[[package]]
-name = "final-defense"
-version = "0.1.0"
-dependencies = [
- "ciborium",
- "flate2",
- "image",
- "kira",
- "macroquad",
- "rayon",
- "serde",
 ]
 
 [[package]]

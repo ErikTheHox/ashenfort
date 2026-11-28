@@ -2,12 +2,12 @@
 //! (`dokumentation/audit-2026-11-24.md`): each says what should be, and
 //! failed till its bug was fixed.
 
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::dead::{DeadKind, Skeleton};
-use final_defense::sim::npc::Cargo;
-use final_defense::sim::Game;
-use final_defense::world::*;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::dead::{DeadKind, Skeleton};
+use ashenfort::sim::npc::Cargo;
+use ashenfort::sim::Game;
+use ashenfort::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { mirror: false, span: 0, kind, x, y, dx, dy }
@@ -88,7 +88,7 @@ fn the_dead_find_their_way_round_a_pond() {
 /// racks shut their own doors at some headings.)
 #[test]
 fn no_building_shuts_its_own_door() {
-    use final_defense::sim::building::NONE;
+    use ashenfort::sim::building::NONE;
     // (Not a hauler's: its door is in its own cart yard.)
     let kinds = [
         Kind::Alehouse, Kind::Forager, Kind::Tavern, Kind::Bakery, Kind::Smithy, Kind::Brewery, Kind::Mill, Kind::Hunter, Kind::Woodcutter, Kind::Warehouse, Kind::Carpenter, Kind::Weaver, Kind::Tannery, Kind::Potter, Kind::TileKiln,
@@ -110,11 +110,11 @@ fn no_building_shuts_its_own_door() {
                     let door = game.buildings[i as usize].as_ref().unwrap().door;
                     // (The grid made whole from the map as it stands: the
                     // running game's is patched a little later.)
-                    let nav = final_defense::sim::nav::Nav::new(&game.world);
+                    let nav = ashenfort::sim::nav::Nav::new(&game.world);
                     let cell = (door.0 as i32 / CELL as i32, door.1 as i32 / CELL as i32);
                     // (And a way from it out into the open, far from the building.)
                     let mut way = Vec::new();
-                    let out = nav.search(cell, (30, 100), 20_000, &mut way) == final_defense::sim::nav::Search::Found;
+                    let out = nav.search(cell, (30, 100), 20_000, &mut way) == ashenfort::sim::nav::Search::Found;
                     if nav.cost_at(cell.0, cell.1) == 0 || !out {
                         shut.push(format!("{kind:?} layout {span} at ({x},{y}) facing ({dx:.2},{dy:.2})"));
                     }
@@ -160,7 +160,7 @@ fn no_neighbour_shuts_a_door() {
                         for _ in 0..120 {
                             game.tick();
                         }
-                        let nav = final_defense::sim::nav::Nav::new(&game.world);
+                        let nav = ashenfort::sim::nav::Nav::new(&game.world);
                         for i in [a, b] {
                             let door = game.buildings[i as usize].as_ref().unwrap().door;
                             if nav.cost_at(door.0 as i32 / CELL as i32, door.1 as i32 / CELL as i32) == 0 {

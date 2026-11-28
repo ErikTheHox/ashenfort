@@ -21,14 +21,14 @@
 //! sections standing; CAME IN: how the dead crossed the ring, by kind;
 //! DEEDS: who killed and set alight, inside the ring or out; WHERE: the
 //! 40 px squares most crossed in. Each raid as it rises: RAID.)
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose, NONE};
-use final_defense::sim::npc::{Cargo, State};
-use final_defense::sim::war::Duty;
-use final_defense::sim::Setup;
-use final_defense::save;
-use final_defense::ui::Session;
-use final_defense::world::*;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose, NONE};
+use ashenfort::sim::npc::{Cargo, State};
+use ashenfort::sim::war::Duty;
+use ashenfort::sim::Setup;
+use ashenfort::save;
+use ashenfort::ui::Session;
+use ashenfort::world::*;
 use std::collections::{BTreeMap, HashMap};
 
 fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
@@ -139,7 +139,7 @@ fn audit() {
         // nearest the hall, wherever they are, a town planner by each, and
         // one more planner in the town for every 150 people, up to six.
         if smith_day > 0 && game.clock.day() >= smith_day && game.clock.day_frac() > 0.3 && let Some(hall) = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y)) {
-            let ring = |game: &mut final_defense::sim::Game, kind: Kind, at: (f32, f32), r: (f32, f32)| -> Option<(f32, f32)> {
+            let ring = |game: &mut ashenfort::sim::Game, kind: Kind, at: (f32, f32), r: (f32, f32)| -> Option<(f32, f32)> {
                 (0..64).find_map(|k| {
                     let (rad, a) = (r.0 + (r.1 - r.0) * (k / 16) as f32 / 3.0, k as f32 * 0.3927);
                     let (x, y) = ((at.0 + rad * a.cos()).floor() + 0.5, (at.1 + rad * a.sin()).floor() + 0.5);
@@ -303,14 +303,14 @@ fn audit() {
             // tick - none a necromancer raised before; and the day counted
             // from the first raid.)
             {
-                use final_defense::sim::dead::DeadKind;
+                use ashenfort::sim::dead::DeadKind;
                 let first = *wave_from.get_or_insert(today);
                 let new: Vec<_> = game.skeletons.iter().filter(|d| d.id >= next_dead).collect();
                 let by = |k: DeadKind| new.iter().filter(|d| d.kind == k).count();
                 eprintln!("WAVE {} day {} (+{} from the first): {} in all - skeletons {} armoured {} giants {} hounds {} crows {} bloated {} necromancers {}", raids_seen, today, today - first, new.len(), by(DeadKind::Skeleton), by(DeadKind::Armoured), by(DeadKind::Giant), by(DeadKind::Hound), by(DeadKind::Crow), by(DeadKind::Bloated), by(DeadKind::Necromancer));
             }
-            let count = |k: final_defense::sim::dead::DeadKind| game.skeletons.iter().filter(|d| d.kind == k).count();
-            eprintln!("RAID {} day {} (year {:.2}): {} people, {} of the dead on the map - giants {} necromancers {}", raids_seen, today, game.years_in(today), game.npcs.len() + game.soldiers.len(), game.skeletons.len(), count(final_defense::sim::dead::DeadKind::Giant), count(final_defense::sim::dead::DeadKind::Necromancer));
+            let count = |k: ashenfort::sim::dead::DeadKind| game.skeletons.iter().filter(|d| d.kind == k).count();
+            eprintln!("RAID {} day {} (year {:.2}): {} people, {} of the dead on the map - giants {} necromancers {}", raids_seen, today, game.years_in(today), game.npcs.len() + game.soldiers.len(), game.skeletons.len(), count(ashenfort::sim::dead::DeadKind::Giant), count(ashenfort::sim::dead::DeadKind::Necromancer));
         }
         // --- every tick: where each of the dead first stands ---------------
         // (The owner, 2026-11-25: every enemy rises on the map's border.)
@@ -319,7 +319,7 @@ fn audit() {
                 rose.insert(d.id, (tick, d.x, d.y, game.dead_far.as_ref().is_some_and(|f| f.reaches(d.x, d.y))));
                 let edge = d.x.min(d.y).min(n as f32 - d.x).min(n as f32 - d.y);
                 if edge > 60.0 {
-                    let necro = game.skeletons.iter().filter(|o| o.kind == final_defense::sim::dead::DeadKind::Necromancer).map(|o| (o.x - d.x).hypot(o.y - d.y)).fold(f32::MAX, f32::min);
+                    let necro = game.skeletons.iter().filter(|o| o.kind == ashenfort::sim::dead::DeadKind::Necromancer).map(|o| (o.x - d.x).hypot(o.y - d.y)).fold(f32::MAX, f32::min);
                     log.hit(&format!("one of the dead rose away from the map's edge: {:?}{}", d.kind, if necro < 60.0 { ", by a necromancer" } else { "" }), today, || format!("dead {} at ({:.0},{:.0}), {edge:.0} px from the edge, the nearest necromancer {necro:.0} px off, raid from {:?}", d.id, d.x, d.y, game.raid_from));
                 }
             }
@@ -327,7 +327,7 @@ fn audit() {
         // --- every tick: who starved, jumps, positions --------------------
         // (The ring: how each of the dead came in, who kills and burns where.)
         if let Some((c, r)) = ring {
-            use final_defense::sim::dead::DeadKind;
+            use ashenfort::sim::dead::DeadKind;
             let within = |x: f32, y: f32| (x - c.0).hypot(y - c.1) < r - 12.0;
             for d in &game.skeletons {
                 let dist = (d.x - c.0).hypot(d.y - c.1);
@@ -585,7 +585,7 @@ fn audit() {
         }
         // Soldiers and companies.
         for s in &game.soldiers {
-            if s.company != final_defense::sim::war::NO_COMPANY && game.company(s.company).is_none() {
+            if s.company != ashenfort::sim::war::NO_COMPANY && game.company(s.company).is_none() {
                 log.hit("soldier's company does not exist", today, || format!("soldier {} company {}", s.id, s.company));
             }
             if kind_of(s.garrison).is_none() {
@@ -650,13 +650,13 @@ fn audit() {
             }
             // From WALLS (or day 35), a line a day: the army, the dead by kind, what burns.
             if today >= walls_day.max(35) {
-                use final_defense::sim::dead::DeadKind;
+                use ashenfort::sim::dead::DeadKind;
                 let kinds: Vec<String> = [DeadKind::Skeleton, DeadKind::Armoured, DeadKind::Giant, DeadKind::Hound, DeadKind::Crow, DeadKind::Bloated, DeadKind::Necromancer].iter().map(|&k| format!("{:?} {}", k, game.skeletons.iter().filter(|d| d.kind == k).count())).collect();
                 let hall = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
                 let inside = game.skeletons.iter().filter(|d| (d.x - hall.0).hypot(d.y - hall.1) < 400.0).count();
                 let walls = game.lines.iter().flatten().map(|l| l.sections.iter().chain(&l.gates).filter(|&&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.built)).count()).sum::<usize>();
                 let towers = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Tower).count();
-                let gates: Vec<&final_defense::sim::building::Building> = game.lines.iter().flatten().flat_map(|l| l.gates.iter()).filter_map(|&k| game.buildings[k as usize].as_ref()).collect();
+                let gates: Vec<&ashenfort::sim::building::Building> = game.lines.iter().flatten().flat_map(|l| l.gates.iter()).filter_map(|&k| game.buildings[k as usize].as_ref()).collect();
                 let all_gates: usize = game.lines.iter().flatten().map(|l| l.gates.len()).sum();
                 eprintln!("GATES {today}: {} in the plan, {} standing, {} built, {} burning, {} sections standing of {}", all_gates, gates.len(), gates.iter().filter(|b| b.built).count(), gates.iter().filter(|b| b.burning > 0).count(), game.lines.iter().flatten().map(|l| l.sections.iter().filter(|&&k| game.buildings[k as usize].as_ref().is_some_and(|b| b.built)).count()).sum::<usize>(), game.lines.iter().flatten().map(|l| l.sections.len()).sum::<usize>());
                 let manned = game.towers.iter().filter(|&&t| game.soldiers.iter().any(|s| s.garrison == t)).count();

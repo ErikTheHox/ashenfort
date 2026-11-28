@@ -55,14 +55,14 @@ impl Slot {
     }
 }
 
-/// Where saves are kept: `%APPDATA%\FinalDefense` on Windows; elsewhere
-/// `$XDG_DATA_HOME/final-defense`, or `~/.local/share/final-defense`.
+/// Where saves are kept: `%APPDATA%\Ashenfort` on Windows; elsewhere
+/// `$XDG_DATA_HOME/ashenfort`, or `~/.local/share/ashenfort`.
 pub fn folder() -> PathBuf {
     let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
-        env("APPDATA").unwrap_or_default().join("FinalDefense")
+        env("APPDATA").unwrap_or_default().join("Ashenfort")
     } else {
-        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).unwrap_or_default().join("final-defense")
+        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).unwrap_or_default().join("ashenfort")
     }
 }
 
