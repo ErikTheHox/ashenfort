@@ -42,7 +42,7 @@ sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2
 ### Release builds (`tools/build.sh`, since 2026-11-28)
 
 The four builds - `windows-x64`, `windows-arm64`, `linux-x64`, `linux-arm64` - each one file,
-the art and the sound built into it:
+the art and the sound built into it; and `web`, the game for a browser (below):
 
 ```
 tools/build.sh                # every build this machine can make, into dist/
@@ -59,6 +59,15 @@ tools/build.sh --list         # what there is, what this machine can make, and w
   linker and ALSA.
 - If cargo's build folder would be on a Windows drive seen from WSL, the script builds in
   `~/.cache/ashenfort/target` instead (*Build output location*, below).
+- **`web`: the browser demo** (since 2026-11-28; `rustup target add wasm32-unknown-unknown`
+  once): `tools/build.sh web` writes `dist/web/` - `ashenfort.wasm` (4.6 MB, 1.5 MB gzipped),
+  the page that starts it (`web/index.html`, `web/ashenfort.js`) and miniquad's loader
+  (`gl.js`, from the cargo registry). One thread, the small map, no sound, no saves
+  ([architecture.md](architecture.md), *In a browser*). A browser will not start it from a
+  file: `python3 -m http.server -d dist/web 8000`, then `http://localhost:8000` (from WSL, a
+  browser on the Windows side reaches it too). The page's address is the command line:
+  `?seed=7&map=fjord`, `?town=100`. The website's copy is brought over by `tools/demo.sh` in
+  its own repository.
 - **GitHub builds all four** (`.github/workflows/build.yml`), each on a machine of its own
   kind, and checks that each runs (the `title` scenario): by hand from *Actions > Build > Run
   workflow* (`gh workflow run build.yml`), the files kept with the run as its artifacts; and on
@@ -66,6 +75,12 @@ tools/build.sh --list         # what there is, what this machine can make, and w
   2026-11-28: all four built and ran, each in 2 to 6 minutes (Linux ARM64 the quickest, Windows
   x64 the slowest) - which also shows the game builds on Windows itself, with Microsoft's own
   tools.
+
+**A town ready made** (since 2026-11-28): `ashenfort --town HOUSES [--size PIXELS] [--seed N]`
+opens the window on a town of so many houses with work for its people (`ready_town`, as the
+`bench` scenario's), no menu, the debug line on, and prints every five seconds how many frames
+a second it showed and what a frame's work took (its ticks, its drawing). In a browser
+(`?town=100`) the lines go to the page's console. Nothing is stored.
 
 The game opens on a title menu, over a town of its own at dusk (since 2026-11-24, the
 owner's; `src/scene.rs`), built out the same day ("a lot more built out", "more dynamic angles

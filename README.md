@@ -32,7 +32,7 @@ The rules of the world are in [`dokumentation/gameplay.md`](dokumentation/gamepl
 | Linux x64 | `x86_64-unknown-linux-gnu` | Builds and runs; where most of it is written (WSL, Ubuntu) |
 | Linux ARM64 | `aarch64-unknown-linux-gnu` | Builds and runs (WSL on ARM) |
 | macOS | - | Not tried |
-| Browser (WebAssembly) | `wasm32-unknown-unknown` | Planned, as a small demo ([website-plan.md](dokumentation/website-plan.md)) |
+| Browser (WebAssembly) | `wasm32-unknown-unknown` | A demo: one thread, the small map, no sound, no saves (`tools/build.sh web`) |
 
 To run it: a 64-bit Windows 10 or 11, or a Linux with ALSA sound. The more cores the better;
 the largest map (16,384 x 16,384 px) takes about 1.1 GB of memory. The graphics card only puts
@@ -75,6 +75,9 @@ tools/build.sh --list     # what there is, and what this machine can make
 | `tools/build.sh` on an x64 Linux or WSL | yes | yes | yes | - |
 | `tools/build.sh` on an ARM64 Linux or WSL | yes | yes | - | yes |
 | GitHub Actions ([`build.yml`](.github/workflows/build.yml)) | yes | yes | yes | yes |
+
+`tools/build.sh web` (after `rustup target add wasm32-unknown-unknown`) builds the browser
+demo into `dist/web/`, on any machine.
 
 The files land in `dist/` as `ashenfort-VERSION-BUILD[.exe]`. On GitHub, *Actions > Build > Run
 workflow* makes all four, each on a machine of its own kind; pushing a tag `v...` also attaches
