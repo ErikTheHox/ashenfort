@@ -25,8 +25,8 @@ else to close, with settings and key bindings in it; and a loading screen while 
 - **The rest of the game** is written with `serde` (derive) in a compact binary format,
   compressed. Caches that can be rebuilt (the cost grid, flow fields, the map-wide fields, the
   renderer's chunk caches) are not saved; they are rebuilt after loading.
-- **Files** go in the player's own folder (Windows `%APPDATA%\FinalDefense`, elsewhere
-  `~/.local/share/final-defense`): `save.fd`, `autosave.fd` and `settings.txt`.
+- **Files** go in the player's own folder (Windows `%APPDATA%\Ashenfort`, elsewhere
+  `~/.local/share/ashenfort`): `save.fd`, `autosave.fd` and `settings.txt`.
 - **Esc:** first it does what it does now: dropping a tool, closing a panel or a card. Only when
   there is nothing to close does it open the menu. The menu pauses the game: Resume, Save,
   Load, Settings, Key bindings, Quit to the title, Quit. Esc closes it again.

@@ -1,6 +1,6 @@
 # The website
 
-The promotion site for Final Defense: plain HTML, served by GitHub Pages once the repository is
+The promotion site for Ashenfort: plain HTML, served by GitHub Pages once the repository is
 public. The plan is in [`dokumentation/website-plan.md`](../dokumentation/website-plan.md).
 Built so far: the pictures (phase 1, 2026-11-28).
 
@@ -10,7 +10,7 @@ Made by the game itself, with no window:
 
 ```
 cargo build --release
-./target/release/final-defense --headless --scenario promo --out site/img
+./target/release/ashenfort --headless --scenario promo --out site/img
 ```
 
 About two minutes. What each picture is, and how the town in them is grown, walled and
@@ -33,7 +33,7 @@ attacked: `src/promo.rs`, and the `promo` row of *Headless scenarios* in
 
 All but `play`, `card`, the maps and the favicon are 480 x 270: the frame of a 1920 x 1080
 screen at the game's default pixel size. The page enlarges them by whole numbers with hard edges
-(`image-rendering: pixelated`). To post them where nothing enlarges them, `FD_FULL=1` before the
+(`image-rendering: pixelated`). To post them where nothing enlarges them, `AF_FULL=1` before the
 command writes each at 1920 x 1080 as well, in `img/full/` (git-ignored).
 
 When the game changes the town grows otherwise: run it again and look the pictures over before

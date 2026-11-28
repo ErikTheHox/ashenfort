@@ -2,9 +2,9 @@
 //! cottages in rows a pixel apart, two rows back to back, their kitchen
 //! gardens behind.
 
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::Game;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::Game;
 
 /// Over three towns, seeds 1-3, counted together: how one town grows is
 /// chance - a tick's difference anywhere (2026-11-24: a mine's work counted

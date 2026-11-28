@@ -1,12 +1,12 @@
 //! Saves: a game saved and loaded is the game it was saved from, and a save
 //! from another build of the game loads as much of it as fits.
 
-use final_defense::config::DAY_TICKS;
-use final_defense::headless::build_village;
-use final_defense::save;
-use final_defense::sim::Setup;
-use final_defense::ui::Session;
-use final_defense::world::Layout;
+use ashenfort::config::DAY_TICKS;
+use ashenfort::headless::build_village;
+use ashenfort::save;
+use ashenfort::sim::Setup;
+use ashenfort::ui::Session;
+use ashenfort::world::Layout;
 
 /// A save's bytes after its header (the header holds when it was written).
 fn body(bytes: &[u8]) -> &[u8] {
@@ -33,14 +33,14 @@ fn a_saved_game_loads_as_it_was() {
         assert!(a.trees == b.trees && !a.tree_edits.is_empty(), "the tree map, with the trees felled and planted since it was made");
         // (The running game's grid is patched as things change, so it may lag a
         // little behind one made whole from the same world.)
-        let whole = final_defense::sim::nav::Nav::new(&s.game.world);
+        let whole = ashenfort::sim::nav::Nav::new(&s.game.world);
         let off = whole.cost.iter().zip(&s.game.nav.cost).filter(|(a, b)| a != b).count();
         println!("{off} of {} cells differ from the running game's grid", whole.cost.len());
         assert!(whole.cost == loaded.game.nav.cost, "the navigation grid");
         assert_eq!((loaded.cam.x, loaded.cam.y), (s.cam.x, s.cam.y));
         assert!(body(&save::encode(&loaded)) == body(&bytes), "saved again, the same bytes");
         // (Its villagers: travellers passing through walk on.)
-        let villagers = |g: &final_defense::sim::Game| g.npcs.iter().filter(|n| !n.guest).count();
+        let villagers = |g: &ashenfort::sim::Game| g.npcs.iter().filter(|n| !n.guest).count();
         let people = villagers(&loaded.game);
         assert!(people > 10, "{people} people");
         for _ in 0..DAY_TICKS {
@@ -57,7 +57,7 @@ fn a_saved_game_loads_as_it_was() {
 #[test]
 fn a_mined_stone_stays_gone() {
     let mut s = Session::new(1024, 3);
-    let on_map = |w: &final_defense::world::World| (0..w.stones.len()).filter(|&c| w.stone(c).is_some()).collect::<Vec<usize>>();
+    let on_map = |w: &ashenfort::world::World| (0..w.stones.len()).filter(|&c| w.stone(c).is_some()).collect::<Vec<usize>>();
     let w = &mut s.game.world;
     let cells = on_map(w);
     assert!(cells.len() > 20, "{} stones", cells.len());
