@@ -287,7 +287,7 @@ impl Cargo {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
-            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS",
+            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS", "EGGS",
         ][self as usize]
     }
 }
@@ -4555,8 +4555,21 @@ impl Game {
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)
-            // (And a hen keeper tends the hens at the coop.)
-            Some(Kind::Market | Kind::TownPlanner | Kind::Henhouse) if phase == Phase::Day => return,
+            // A hen keeper tends the hens at the coop, and carries the eggs
+            // laid to a store with room for them.
+            Some(Kind::Henhouse) => {
+                let laid = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.stored);
+                if n.carry == 0 && laid > 0 && self.room_somewhere(Cargo::Eggs) {
+                    let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
+                    n.take_load(Cargo::Eggs, (b.stored as u32).min(n.capacity()) as u8);
+                    b.stored -= n.carry;
+                    return self.rethink(n, phase, day);
+                }
+                if phase == Phase::Day {
+                    return;
+                }
+            }
+            Some(Kind::Market | Kind::TownPlanner) if phase == Phase::Day => return,
             _ => {}
         }
         if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) || !self.farm_hand(n) {

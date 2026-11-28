@@ -850,6 +850,13 @@ three years - hunter's lodge 5.1 to 7.0 (3.6 before), forager 5.7 to 5.9, dock 6
 farm 7.8 to 8.0 before its feed, farm 2.5 to 4.2 (410 to 650 a building a year). Still, 900 or
 more of each town had no work by then, and one ended its third winter with 1 food in store.
 
+**Henhouses** (2026-11-28, the same three maps, two years, no raids, with henhouses founded: 6 a
+town on average): 7.4 to 8.0 meals a worker-day before their feed, about 5 after; 237 to 255 eggs
+a henhouse a year. Nobody starved. (`tests/town_food.rs` counted wrong until that day: a building's
+count made as the day turned - a henhouse's eggs, a pig farm's cull - read as nothing new when it
+matched the day before's, and a reading on the midnight tick counted a day twice; the figures
+above this paragraph were taken with it as it was, and are low for the pig farm.)
+
 **What the food buildings give, measured** (2026-11-28, `tests/town_food.rs`: three valley
 maps of 8192 px, four years, no raids, the villagers building; years 3 and 4 a worker-day, all
 four years a building - after that day's changes: a find of forage 2 not 3, farms founded on

@@ -10860,7 +10860,7 @@ fn a_placed_building_keeps_its_blueprints_layout() {
 fn a_barn_keeps_food_and_a_yard_the_rest() {
     use Cargo::*;
     for c in Cargo::ALL.into_iter().filter(|&c| !matches!(c, Carts | HorseCarts)) {
-        let food = matches!(c, Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels);
+        let food = matches!(c, Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels | Eggs);
         assert_eq!((Kind::Warehouse.store_room(c as usize) > 0, Kind::StorageYard.store_room(c as usize) > 0), (food, !food), "{}", c.name());
         assert_eq!(Kind::TownHall.store_room(c as usize) > 0, food, "the hall, {}", c.name());
     }
