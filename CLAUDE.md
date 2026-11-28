@@ -123,9 +123,12 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
 
 UI art and goods icons are made with PixelLab: see `.claude/skills/pixellab/SKILL.md`. Images
 still to be generated (stand-ins in the game today) are listed in `dokumentation/art-todo.md`.
-Sounds are made with ElevenLabs: `tools/elevenlabs.py` (the key in `ELEVENLABS_API_KEY`, never
-printed), the list in `tools/sounds.txt`; `python3 tools/elevenlabs.py batch` makes those not
-made yet. Look at a new sound's levels and spectrogram (`ffmpeg`) before committing it.
-`tools/stability.py` makes the same lists with Stability AI's Stable Audio (the key in
-`STABILITY_API_KEY`, never printed), whose terms let the files lie in a public repository -
-a trial so far, nothing of it in the game (`dokumentation/audio-plan.md`, the last section).
+Sounds and music are made with Stability AI's Stable Audio: `tools/stability.py` (the key in
+`STABILITY_API_KEY`, never printed; it needs `ffmpeg` and `c2patool`), the lists in
+`tools/sounds.txt` and `tools/music.txt`; `python3 tools/stability.py batch` (`tunes` for
+music) makes those not made yet. Look at a new sound's levels and spectrogram (`ffmpeg`)
+before committing it. **Every `NAME.ogg` is committed with the `NAME.c2pa` the tool writes
+beside it** - Stability's Content Credentials, which its terms forbid dropping (`ASSETS.md`);
+`python3 tools/stability.py check` reads them all. No sound from a service whose terms keep
+its files out of a public repository (ElevenLabs: `dokumentation/audio-plan.md`, the last
+section, lists which do and which do not).

@@ -4205,6 +4205,9 @@ stable audio 3 what is the url for it
 give me command to set in WSL, and to remove the other key in a single command
 i mean just to delete the other audio library, want to keep the key for pixellab
 it is now set check it, might have to refresh
+we should not "Do Not Strip Provenance/Watermarks" because of  Stability AI's Terms of Service prohibit knowingly removing or obscuring any watermarks or content credentials embedded in generated outputs.
+where is the files you gnerated?
+All sounds in audio-trial\new are flawless, cant tell it is a different engine i like it
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4801,3 +4804,4 @@ how did it go?
 2026-11-28 17:36 UTC  PR #637: The MIT licence, THIRD-PARTY.md and ASSETS.md; the history searched for keys (none); ElevenLabs' terms keep the sound out of a public repository
 2026-11-28 19:16 UTC  PR #638: Forest farms clear their land - 8 helpers while felling, foresters fell on a forest farm's land first, cleared land counted when the tree is cut up, a planned way from the barn's door to the tree (free hands sent there trod the fields between: not in)
 2026-11-28 19:47 UTC  PR #640: tools/stability.py - sound made with Stable Audio, whose terms let the files be given away; the sources that allow it and those that do not; seven trial sounds for the owner to hear (nothing in the game)
+2026-11-28 20:37 UTC  PR #642: The sound made again with Stable Audio (all 84, as loud as before), each file with its Content Credentials beside it (.c2pa) and a test that keeps it so; tools/elevenlabs.py gone; ASSETS.md - the sound under MIT

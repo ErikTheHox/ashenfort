@@ -86,7 +86,7 @@ Since 2026-11-24 two more beds: `amb_tavern` (-12 dB), an inn heard from outside
 much as snow lies (`Clock::snow`). Since 2026-11-24 too `amb_campfire` (-12 dB), a fire pit's
 crackle, as many fire pits alight (`heat` in them) as are on screen, full at `CAMPFIRE_FULL` -
 for now a stand-in, `amb_fire` with its roar filtered out (high-passed at 1 kHz twice, limited),
-till the owner's ElevenLabs key is on the VM (`tools/sounds.txt`). `Audio::life` takes a tune to
+till 2026-11-28; since then a sound of its own (`tools/sounds.txt`). `Audio::life` takes a tune to
 play whatever goes on (the title scene's `tavern`), else the town's own. A company's tramp (`march`, three takes) every `MARCH_GAP`
 while `MARCH_FEW` soldiers are seen walking a path, view 2 at most. The animal heard every
 `ANIMAL_GAP` is one of those kept on screen, in turn (`animal_at`): a farm's fenced cattle or
@@ -108,8 +108,10 @@ once and none starts after it; the threat's or the town's come once the 20 s are
 2026-11-25, the owner's; before, the battle's tunes played on through the 20 s, a new one
 starting if one ended, then faded over 6 s). Back in battle meanwhile, its tune comes in at once.
 With no sound device (the headless runs, Xvfb) the manager is not made and the game runs silent.
-The sounds are made with ElevenLabs (`tools/elevenlabs.py`, the list in `tools/sounds.txt`):
-see [audio-plan.md](audio-plan.md).
+The sounds and the music are made with Stability AI's Stable Audio (`tools/stability.py`, the
+lists in `tools/sounds.txt` and `tools/music.txt`), each `.ogg` with its Content Credentials
+beside it (`.c2pa`; the build takes only the `.ogg`): see [audio-plan.md](audio-plan.md), the
+last section. Until 2026-11-28 they were ElevenLabs'.
 
 ## In a browser (`wasm32`, since 2026-11-28)
 
