@@ -4272,6 +4272,13 @@ tell me more on this token you need, what should it be named in the web
 its now done
   The token is in place in both repositories. Shall I tag v0.1.0 on the game's main now? That is the first release: the four builds become downloadable on ashenfort.com and the web demo is replaced, about 15 minutes after the tag. -> Tag v0.1.0 now (Recommended)
 
+== Session ebb80a39 (2026-11-28) ==
+now we have moved this project to public, we dont want to use my real email in any commits, and check other things that all is as it should with htis public repository! Question am i the only one that can merge on this repo. can other create PR or how does colaberation work this is my first public repo
+  Emails are clean in every commit, but the author NAME field is not: 377 commits carry your full name and 315 your old GitHub login (from which the address is easy to guess). The LICENSE only says "Erik (ErikTheHox)". Removing the names means rewriting history once more and recreating the public repo. What do you want? -> Rewrite now (Recommended)
+  This machine's GLOBAL git email is still your real address; only this clone overrides it with the no-reply address. Change the global setting? -> Set global to no-reply (Recommended)
+  The main branch has no protection. Add a rule? -> Also require pull requests
+how is it going?
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -4835,3 +4842,5 @@ its now done
 2026-11-28 21:47 UTC  PR #2: website-plan - v0.1.0 released again from the new repository, the trailer made again (docs)
 (2026-11-28: the history written anew into a repository begun afresh, twice: the numbers down to #647 are the pull requests of the old one, now the private ashenfort-archive, and the #1 and #2 above those of one in between. From here on they are the public repository's, from 1.)
 2026-11-28 21:58 UTC  PR #1: The repository is public (docs)
+(2026-11-28, later: the names on the commits written anew and the repository begun afresh a third time; the #1 just above is that of the one in between, now the private ashenfort-tmp. From here on they are the public repository's, from 1.)
+2026-11-28 22:37 UTC  PR #1: The names on the commits written anew (the surname and the old login out), the repository begun afresh; secret scanning, a rule on main, what an outsider's pull request may do (docs)
