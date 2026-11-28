@@ -1830,6 +1830,19 @@ impl Game {
     }
 
     pub fn has_work(&self, job: u16) -> bool {
+        self.work_wanted(job) && !self.bare(job)
+    }
+
+    /// Did its people find nothing within reach when they last looked - no
+    /// game, grass, trees or wild food (`start_work`)? For BARE_TICKS they
+    /// do what free hands do.
+    pub fn bare(&self, job: u16) -> bool {
+        self.buildings.get(job as usize).and_then(|b| b.as_ref()).is_some_and(|b| self.clock.tick < b.bare_till)
+    }
+
+    /// `has_work`, whether or not anything is within reach to work on: what
+    /// the plan goes by.
+    pub fn work_wanted(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
         // (Nobody works in a burning building: the owner, 2026-11-22.)
         if !b.built || b.burning > 0 {
@@ -3600,8 +3613,14 @@ impl Game {
                     self.claim_hunt(n.job, spot);
                 }
             }
-            // Nothing within reach just now.
-            _ => self.wait(n),
+            // Nothing within reach just now: its people are free hands for
+            // a while (`has_work`), not left standing at the door.
+            _ => {
+                if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                    b.bare_till = self.clock.tick + BARE_TICKS;
+                }
+                self.wait(n)
+            }
         }
     }
 
@@ -4738,6 +4757,9 @@ impl Game {
         }
         if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
             b.trail.retain(|&(x, y)| (x as f32 - sx).hypot(y as f32 - sy) > 4.0);
+            // (Nothing left to plant: felling again, as on any day with
+            // nothing to plant - `plan_forestry`.)
+            b.planting = !b.trail.is_empty();
         }
         match self.plant_spot(n.job, (n.x, n.y)) {
             Some(spot) if (spot.0 - n.x).hypot(spot.1 - n.y) < PLANT_HOP => {

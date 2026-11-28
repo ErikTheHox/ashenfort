@@ -27,6 +27,8 @@ pub enum Why {
     Short(Cargo),
     /// Its own yard full, waiting for carriers.
     Full,
+    /// Nothing of what it works on within reach (`Game::bare`).
+    NoneNear(&'static str),
     /// A site without the wood or stone its next step uses.
     NoMaterial(Cargo),
     /// A site with its material and nobody building it.
@@ -45,6 +47,7 @@ impl Why {
             Why::Idle => "WORKERS WITH NOTHING TO DO".to_string(),
             Why::Growing => "THE FIELDS ARE GROWING".to_string(),
             Why::Short(c) => format!("SHORT OF {}", c.name()),
+            Why::NoneNear(what) => format!("NO {what} IN REACH"),
             Why::Full => "FULL - WAITING FOR CARRIERS".to_string(),
             Why::NoMaterial(c) => format!("WAITING FOR {}", c.name()),
             Why::NoBuilder => "WAITING FOR BUILDERS".to_string(),
@@ -93,6 +96,14 @@ impl Game {
         }
         if self.has_work(i) {
             return Some(Why::Working);
+        }
+        if self.bare(i) && self.work_wanted(i) {
+            return Some(Why::NoneNear(match kind {
+                Kind::Hunter => "GAME",
+                Kind::HayCutter => "GRASS",
+                Kind::Forager => "WILD FOOD",
+                _ => "TREES",
+            }));
         }
         // A horse farm breeds while horses are wanted and its pair is fed.
         if kind == Kind::Stable {

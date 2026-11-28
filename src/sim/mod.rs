@@ -2597,6 +2597,7 @@ impl Game {
             goods: [0; GOODS],
             trail: Vec::new(),
             planting: false,
+            bare_till: 0,
             yard: [0; 5],
             felled: 0,
             sweep: match pose.kind {

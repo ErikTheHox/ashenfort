@@ -5045,6 +5045,85 @@ fn foresters_fell_two_days_then_plant_one() {
     assert!(planting(&game), "the stores full of wood: a planting day");
 }
 
+/// A planting day ends when the last felled spot is planted: with wood
+/// still wanted the foresters fell again. (Till 2026-11-28 they stood at
+/// the hut's door for the rest of the day: `planting` stayed set, and
+/// there was nothing to plant.)
+#[test]
+fn foresters_fell_again_once_the_planting_is_done() {
+    let mut world = World::blank(512);
+    for y in (60..460).step_by(5) {
+        for x in (300..500).step_by(5) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 9);
+    game.settlers_due = -1_000.0;
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 280.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 200.0, 120.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    // A day's felling and a morning's, then a planting day with one spot
+    // left to plant.
+    game.set_stock(Cargo::Wood, 0);
+    run(&mut game, DAY_TICKS);
+    while game.clock.day_frac() < 0.4 {
+        game.tick();
+    }
+    let b = game.buildings[hut as usize].as_mut().unwrap();
+    assert!(!b.trail.is_empty(), "the hut has felled");
+    b.trail.truncate(1);
+    b.planting = true;
+    let made = game.buildings[hut as usize].as_ref().unwrap().made[0];
+    run(&mut game, DAY_TICKS / 4);
+    let b = game.buildings[hut as usize].as_ref().unwrap();
+    assert!(!b.planting, "the last spot planted: the planting is over");
+    assert!(b.made[0] > made, "and the foresters fell again: {} then, {} now", made, b.made[0]);
+}
+
+/// Hunters with no game within reach are free hands for a while - at a
+/// site, a load, the fire - and the lodge says why. (Till 2026-11-28 they
+/// stood at its door, looking again every minute, the lodge "at work".)
+#[test]
+fn hunters_with_no_game_in_reach_do_not_stand_at_the_door() {
+    use final_defense::sim::why::Why;
+    // (No trees: nothing to hunt under.)
+    let mut game = Game::with_world(World::blank(512), 9);
+    game.settlers_due = -1_000.0;
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.place_built(pose(Kind::FirePit, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    let lodge = game.place_built(pose(Kind::Hunter, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Food, 30);
+    let door = game.buildings[lodge as usize].as_ref().unwrap().door_px();
+    let (mut looks, mut stood, mut said) = (0, 0, false);
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if game.at_rest() || !game.clock.tick.is_multiple_of(20) {
+            continue;
+        }
+        said |= game.why(lodge) == Some(Why::NoneNear("GAME"));
+        for n in game.npcs.iter().filter(|n| n.job == lodge) {
+            looks += 1;
+            stood += (n.state == State::Wait && (n.x - door.0).hypot(n.y - door.1) < 8.0) as u32;
+        }
+    }
+    assert!(looks > 100, "the lodge has its hunters: {looks} looks");
+    assert!(said, "the lodge says there is no game in reach");
+    assert!(stood * 4 < looks, "hunters stood at the door {stood} of {looks} looks");
+}
+
 /// A felled tree goes whole: the axe lands near the edge of the crown, but
 /// none of the crown is left standing.
 #[test]

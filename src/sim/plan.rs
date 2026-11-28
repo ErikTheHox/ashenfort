@@ -245,7 +245,7 @@ impl Game {
             if matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner | Kind::Market | Kind::Logistics | Kind::TownHall) {
                 continue;
             }
-            let busy = self.has_work(i as u16);
+            let busy = self.work_wanted(i as u16);
             let b = self.buildings[i].as_mut().unwrap();
             if busy {
                 b.idle_from = u64::MAX;
@@ -407,7 +407,7 @@ impl Game {
         };
         // Every one of them with work to do: something to work on, and
         // something wanted of it (`has_work`).
-        let busy = |kinds: &[Kind]| self.buildings.iter().enumerate().filter(|(_, b)| b.as_ref().is_some_and(|b| kinds.contains(&b.kind()))).all(|(i, _)| self.has_work(i as u16));
+        let busy = |kinds: &[Kind]| self.buildings.iter().enumerate().filter(|(_, b)| b.as_ref().is_some_and(|b| kinds.contains(&b.kind()))).all(|(i, _)| self.work_wanted(i as u16));
         let mut out = Vec::new();
         for planned in AIMS {
             let (makers, found): (&[Kind], &[Kind]) = match planned {

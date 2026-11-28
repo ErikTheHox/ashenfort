@@ -2067,6 +2067,10 @@ pub const PLANT_CLUSTER: u32 = 3;
 /// From one spot a forester walks straight on to the next within this; a
 /// spot further off it goes to by way of the hut.
 pub const PLANT_HOP: f32 = 60.0;
+/// Foresters, hunters, foragers and hay cutters who find nothing within
+/// reach to work on are free hands for this long before they look again
+/// (two hours): they stood at the door till 2026-11-28.
+pub const BARE_TICKS: u64 = DAY_TICKS as u64 / 12;
 /// Canopy pixels that make one unit of wood when land is cleared for a
 /// building site or a field.
 pub const CANOPY_PER_WOOD: u32 = 30;
