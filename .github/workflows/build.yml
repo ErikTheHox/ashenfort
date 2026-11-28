@@ -1,0 +1,92 @@
+# The four release builds, each made on a machine of its own kind (no cross-building):
+# Windows and Linux, x64 and ARM64.
+#
+# - By hand (Actions > Build > Run workflow): the builds are kept with the run, as its
+#   artifacts.
+# - On a tag `v...`: they are also attached to a GitHub release of that name.
+#
+# `tools/build.sh` makes the same builds on a developer's machine (README.md, "Building").
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc, ext: .exe }
+          - { name: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc, ext: .exe }
+          # (The oldest Ubuntu GitHub offers: the build then runs on it and on anything newer.)
+          - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, ext: "" }
+          - { name: linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, ext: "" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust (stable)
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+          rustc --version
+
+      - name: ALSA headers (the sound, on Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Check that it runs (the title's town, drawn with no window)
+        run: ./target/${{ matrix.target }}/release/ashenfort${{ matrix.ext }} --headless --scenario title --out shots
+
+      - name: Name it
+        id: file
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          file="ashenfort-$version-${{ matrix.name }}${{ matrix.ext }}"
+          cp "target/${{ matrix.target }}/release/ashenfort${{ matrix.ext }}" "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ steps.file.outputs.file }}
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: builds
+          merge-multiple: true
+      - name: Attach the builds to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" builds/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -26,20 +26,43 @@ sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2
   `export` line in `~/.bashrc`, added by the owner. Never print them. An agent's shell may have
   been started before a key was added: load it with
   `eval "$(grep '^export ELEVENLABS_API_KEY=' ~/.bashrc)"`.
-- **The Windows build** (`cargo xwin`) is set up on the owner's machine only; it needs none of
-  the Linux packages above.
+- **The Windows builds** are cross-built from Linux or WSL with `cargo-xwin`
+  (`cargo install --locked cargo-xwin`, once; it fetches Microsoft's libraries by itself the
+  first time it builds). They need none of the Linux packages above, and nothing from Visual
+  Studio.
 - Check a machine: `cargo build --release && cargo test --release` should pass.
 
 ## Build and play
 
 | Where | Command |
 |---|---|
-| Windows (the real target) | `cargo xwin build --release --target x86_64-pc-windows-msvc`, then run the `.exe` |
+| Windows (the real target) | `tools/build.sh windows-x64` (on a Windows on ARM: `windows-arm64`), then start the `.exe` in `dist/` |
 | WSL window (development) | `cargo run --release` (Linux builds need `libasound2-dev` for the sound) |
 
-The Windows `.exe` lands in the cargo target directory under
-`x86_64-pc-windows-msvc/release/ashenfort.exe`. Copy it to `dist/` (git-ignored) to start it
-from Explorer at `F:\dev\ashenfort\dist\ashenfort.exe`.
+### Release builds (`tools/build.sh`, since 2026-11-28)
+
+The four builds - `windows-x64`, `windows-arm64`, `linux-x64`, `linux-arm64` - each one file,
+the art and the sound built into it:
+
+```
+tools/build.sh                # every build this machine can make, into dist/
+tools/build.sh windows-x64    # one or more, by name
+tools/build.sh --list         # what there is, what this machine can make, and why not
+```
+
+- Each lands as `dist/ashenfort-VERSION-BUILD[.exe]` (`dist/` is git-ignored; the version is
+  `Cargo.toml`'s): start the Windows one from Explorer, e.g.
+  `F:\dev\ashenfort\dist\ashenfort-0.1.0-windows-x64.exe`.
+- The two Windows builds are made on any Linux or WSL, whatever its processor (`cargo xwin
+  build --release --locked --target x86_64-pc-windows-msvc`, or `aarch64-pc-windows-msvc`). The
+  Linux build is made for the machine's own processor only: the other needs that processor's
+  linker and ALSA.
+- If cargo's build folder would be on a Windows drive seen from WSL, the script builds in
+  `~/.cache/ashenfort/target` instead (*Build output location*, below).
+- **GitHub builds all four** (`.github/workflows/build.yml`), each on a machine of its own
+  kind, and checks that each runs (the `title` scenario): by hand from *Actions > Build > Run
+  workflow* (`gh workflow run build.yml`), the files kept with the run as its artifacts; and on
+  a tag `v...`, when they are also attached to a GitHub release of that name.
 
 The game opens on a title menu, over a town of its own at dusk (since 2026-11-24, the
 owner's; `src/scene.rs`), built out the same day ("a lot more built out", "more dynamic angles
@@ -122,8 +145,10 @@ scenarios and `--selftest`: in the window the new game page picks them. The kind
 
 ### Build output location
 
-The repository sits on a Windows drive, which is slow from WSL. Put cargo's output on the Linux
-side with a local, git-ignored `.cargo/config.toml`:
+The repository sits on a Windows drive, which is slow from WSL - and a build folder there has
+crashed the compiler (rustc 1.100.1, 2026-11-27: `invalid enum variant tag while decoding`, on
+reading back what it had just written). Put cargo's output on the Linux side with a local,
+git-ignored `.cargo/config.toml`:
 
 ```toml
 [build]

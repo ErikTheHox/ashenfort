@@ -169,9 +169,10 @@ site is built and looked at locally (`python3 -m http.server` in WSL, opened in 
 
 ### Downloads
 
-A workflow on a tag (`v0.1.0`): GitHub's machines build Windows x64, Windows ARM64 and Linux
-and attach them to a release; the page's buttons point at the newest. Free for a public
-repository.
+A workflow on a tag (`v0.1.0`): GitHub's machines build Windows and Linux, x64 and ARM64, and
+attach them to a release; the page's buttons point at the newest. Free for a public
+repository. Built 2026-11-28: `.github/workflows/build.yml` ([running.md](running.md),
+*Release builds*); `tools/build.sh` makes the same builds on a developer's machine.
 
 ## Going open source
 

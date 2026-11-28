@@ -1,8 +1,8 @@
 # Token usage
 
-Counted 2026-11-28 05:20 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+Counted 2026-11-28 05:21 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
 sessions that worked in a `final-defense-scroll` folder, on every machine that has run the script,
-covering 2026-11-15T11:26:35.790Z to 2026-11-28T05:12:34.488Z (UTC).
+covering 2026-11-15T11:26:35.790Z to 2026-11-28T05:21:02.236Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.
 
@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 26,400 |
-| Input, uncached | 55,434 |
-| Input, written to cache | 99,166,990 |
-| Input, read from cache | 10,595,011,666 |
-| **Input, all** | **10,694,234,090** |
-| **Output** (including thinking) | **21,666,979** |
-| of which thinking | 7,973,969 |
-| **Input + output** | **10,715,901,069** |
+| Model requests | 26,416 |
+| Input, uncached | 55,468 |
+| Input, written to cache | 99,181,861 |
+| Input, read from cache | 10,601,336,677 |
+| **Input, all** | **10,700,574,006** |
+| **Output** (including thinking) | **21,676,480** |
+| of which thinking | 7,976,297 |
+| **Input + output** | **10,722,250,486** |
 
 ## By day
 
@@ -36,21 +36,21 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | 2026-11-25 | 1,136 | 477,236,405 | 766,475 |
 | 2026-11-26 | 3,010 | 1,400,209,359 | 2,050,853 |
 | 2026-11-27 | 1,348 | 466,065,883 | 1,013,782 |
-| 2026-11-28 | 168 | 42,767,038 | 110,257 |
+| 2026-11-28 | 184 | 49,106,954 | 119,758 |
 
 ## By agent
 
 | Agent | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| main | 26,400 | 10,694,234,090 | 21,666,979 |
+| main | 26,416 | 10,700,574,006 | 21,676,480 |
 
 ## By model
 
 | Model | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| claude-fable-5-2 | 3,445 | 1,273,539,470 | 3,950,579 |
+| claude-fable-5-2 | 3,458 | 1,279,274,519 | 3,958,834 |
 | claude-haiku-5-5 | 17 | 622,170 | 33,402 |
-| claude-opus-5-5 | 22,938 | 9,420,072,450 | 17,682,998 |
+| claude-opus-5-5 | 22,941 | 9,420,677,317 | 17,684,244 |
 
 ## By transcript
 
@@ -74,7 +74,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/5a6feed5-1aa9-4e98-96b0-4d7b39dc4db6/subagents/agent-a90c6ca451d9c7d61.jsonl` | 32 | 2,677,121 | 18,010 |
 | `-home-claude-dev/5a6feed5-1aa9-4e98-96b0-4d7b39dc4db6/subagents/agent-a9a7406a42a9cc919.jsonl` | 2 | 35,395 | 8,954 |
 | `-home-claude-dev/5a6feed5-1aa9-4e98-96b0-4d7b39dc4db6/subagents/agent-aa7026486b36f4544.jsonl` | 25 | 1,842,094 | 12,989 |
-| `-home-claude-dev/77664e06-a551-468b-a3ed-fbc41145a29f.jsonl` | 154 | 25,295,766 | 154,554 |
+| `-home-claude-dev/77664e06-a551-468b-a3ed-fbc41145a29f.jsonl` | 157 | 25,900,633 | 155,800 |
 | `-home-claude-dev/b1c600d5-5f62-4608-b15f-3a3d686120ed.jsonl` | 2,518 | 1,233,033,192 | 2,408,515 |
 | `-home-claude-dev/b1c600d5-5f62-4608-b15f-3a3d686120ed/subagents/agent-a601b8293fc6c9d15.jsonl` | 40 | 5,119,352 | 59,435 |
 | `-home-claude-dev/b1c600d5-5f62-4608-b15f-3a3d686120ed/subagents/agent-a8d5a659aa2dcf40a.jsonl` | 5 | 215,450 | 11,090 |
@@ -91,7 +91,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/f656bfb4-31c7-4f38-b3dd-6d1728ba586e.jsonl` | 1,035 | 243,779,318 | 809,317 |
 | `-home-claude-dev/f808c70e-2c2a-4801-9779-bc809002435b.jsonl` | 1,803 | 630,253,543 | 1,163,189 |
 | `-home-claude-dev/fca543a4-49d7-4b65-8cf9-262c31b799ee.jsonl` | 197 | 42,715,277 | 121,581 |
-| `-mnt-c-dev-final-defense/7a0d4c01-eb23-4324-bf68-20a00065a804.jsonl` | 181 | 46,349,829 | 190,867 |
+| `-mnt-c-dev-final-defense/7a0d4c01-eb23-4324-bf68-20a00065a804.jsonl` | 194 | 52,084,878 | 199,122 |
 | `-mnt-f-dev-final-defense/0fd2d4df-c86c-4658-a47c-0611102ba313.jsonl` | 1,774 | 665,546,819 | 1,418,135 |
 | `-mnt-f-dev-final-defense/101e170e-6781-445a-9147-8a1c2f029e44.jsonl` | 165 | 33,211,519 | 97,851 |
 | `-mnt-f-dev-final-defense/52ae4a4a-ef45-4f5a-b57b-129bbe9215b8.jsonl` | 3,122 | 1,381,513,800 | 3,144,429 |
