@@ -811,12 +811,16 @@ pub const WOOL_KEEP: u32 = 10;
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;
-/// A fisher lands FISH_CATCH food every FISH_TICKS, except in winter when the
-/// water is frozen, and fishes whenever the stores have room. Villagers found
+/// A fisher lands FISH_CATCH food every FISH_TICKS (in winter, through the
+/// ice, WINTER_FISH_SLOWER times as long), and fishes whenever the stores have room. Villagers found
 /// a dock for every PEOPLE_PER_DOCK of them, on a bank within DOCK_SEARCH
 /// pixels of the hall.
 pub const FISH_TICKS: u32 = 300;
 pub const FISH_CATCH: u8 = 1;
+/// In winter the water is frozen: the fishers fish through a hole in the
+/// ice off the pier's end, no boat out, a catch every WINTER_FISH_SLOWER
+/// times FISH_TICKS (since 2026-11-28, the owner; nothing in winter before).
+pub const WINTER_FISH_SLOWER: u32 = 4;
 /// The water holds fish: up to FISH_MAX in a GAME_REGION square of open
 /// water (less as there is less water), growing back by FISH_REGROWTH of
 /// that a day, but not in winter. A dock fishes the water within DOCK_REACH
@@ -1803,6 +1807,8 @@ pub const SITE_WAIT_DAYS: u32 = 1;
 pub const GRACE_DAYS: u32 = 2;
 /// Villagers found another farm when there are more than this many of them per farm.
 pub const PEOPLE_PER_FARM: usize = 40;
+/// Farm sites open at once while the food will not last to the harvest (one otherwise).
+pub const FARM_SITES_SHORT: usize = 2;
 /// A farm that is sowing or reaping takes this many hands more than its jobs.
 pub const FARM_HELPERS: u8 = 4;
 /// A farm with forest to fell for its field - clearing, or sowing with
@@ -2062,8 +2068,11 @@ pub const SOWERS: usize = 2;
 /// furrow at every step.
 pub const SWATH: i32 = 4;
 pub const HARVEST_TICKS: u32 = 4;
-/// (4 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
-pub const HARVEST_PX_PER_FOOD: u32 = 5;
+/// A unit of crop for every HARVEST_PER_FOOD hundredths of a pixel of full
+/// soil reaped. (4 px until 2026-11-25: cut by a fifth, the owner found too
+/// much of everything late on; 5 px until 2026-11-28, then a fifth more crop,
+/// the owner: "make farm produce 20% more".)
+pub const HARVEST_PER_FOOD: u32 = 417;
 /// Food a farmer carries before walking it to the town hall.
 pub const CARRY_MAX: u8 = 10;
 
@@ -2129,8 +2138,10 @@ pub const SAPLINGS_PER_MILLION: usize = 200;
 /// GAME_MAX animals where it is all trees, growing back by GAME_REGROWTH a day.
 pub const GAME_REGION: usize = 128;
 pub const GAME_MAX: f32 = 4.0;
-/// (1.25 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
-pub const GAME_REGROWTH: f32 = 1.0;
+/// (1.25 until 2026-11-25: cut by a fifth, the owner found too much of
+/// everything late on; 1.0 until 2026-11-28, then 35% more, the owner: the
+/// lodges gave 3.6 meals a worker-day where the others gave 5.4 to 6.9.)
+pub const GAME_REGROWTH: f32 = 1.35;
 /// A hunter's lodge and a forager's hut work the woods within WOODS_REACH of
 /// the building, no farther, as a dock its water (the owner, 2026-11-20):
 /// huts whose areas overlap share the game and the forage there, so one

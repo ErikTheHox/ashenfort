@@ -1766,8 +1766,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
         if indoors || (!n.visible() && game.on_tower(n).is_none()) || !w.inside(n.x as i32, n.y as i32) {
             continue;
         }
-        // A fisher at work is out in a boat, drawn with the boats (close enough to see one).
-        let fishing = z <= 2 && n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
+        // A fisher at work is out in a boat, drawn with the boats (close enough to see one)
+        // - but for winter, when they stand at the pier's end over a hole in the ice.
+        let fishing = z <= 2 && n.state == State::Work && game.clock.season() != crate::time::WINTER && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
         // At a tree, a woodcutter stands back from the trunk, facing it, and
         // is drawn even under the crown so the axe can be seen.
         let chopping = matches!(n.state, State::Chop | State::Buck) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6;
@@ -2276,6 +2277,17 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 let (x, y) = b.pose.world(if k % 2 == 0 { -13.0 } else { 13.0 }, 12.0 + (k / 2) as f32 * 4.0);
                 if land(x, y) {
                     upturned(frame, cam, x, y, heading);
+                }
+            }
+            // Those fishing stand at the pier's end, each over a hole cut in the
+            // ice beside the pier, off the planks: the first on one side, the
+            // second on the other.
+            for (k, n) in crews[i].iter().enumerate().filter(|(_, n)| n.state == State::Work) {
+                let side = if k % 2 == 0 { 3.0 } else { -3.0 };
+                let (ox, oy) = (n.x - b.pose.dy * side, n.y + b.pose.dx * side);
+                if wet(ox, oy) {
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, ox, oy);
+                    frame.put(fx, fy, [26, 40, 52]);
                 }
             }
             continue;

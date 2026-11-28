@@ -196,7 +196,7 @@ fn land_tells_what_a_farm_could_be() {
     let mut game = bare_game(5);
     let open = game.farm_potential(256.0, 256.0, None);
     assert!(open.share > 0.95 && open.forest == 0.0, "open lush grass is as good as it gets: {open:?}");
-    assert_eq!(open.feeds, FIELD_CAP / HARVEST_PX_PER_FOOD / YEAR_DAYS);
+    assert_eq!(open.feeds, FIELD_CAP * 100 / HARVEST_PER_FOOD / YEAR_DAYS);
     assert_eq!(game.soil(256, 256), Soil::Open(100));
 
     game.place_built(pose(Kind::TownHall, 100.0, 100.0, 1.0, 0.0)).unwrap();
@@ -13255,4 +13255,36 @@ fn a_mass_grave_fetches_the_fallen_by_horse_cart() {
     assert_eq!(on_foot_load, 0, "no cart without a horse");
     assert!(load as u32 == HORSE_CART_LOADS, "a full cartload of {HORSE_CART_LOADS}: {load}");
     assert!(by_cart * 3 < on_foot * 2, "faster by cart: {by_cart} ticks against {on_foot} on foot");
+}
+
+/// In winter the fishers fish through the ice: a catch, but about a
+/// quarter of a summer's (the owner, 2026-11-28: nothing in winter before).
+#[test]
+fn fishers_fish_through_the_ice_in_winter() {
+    let catch = |season_frac: f32| {
+        let mut world = World::blank(512);
+        for y in 150..300usize {
+            for x in 180..340usize {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 5);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 256.5, 420.5, 0.0, 1.0)).unwrap();
+        let dock = game.place_built(Pose { mirror: false, span: 3, kind: Kind::Dock, x: 260.5, y: 314.5, dx: 0.0, dy: 1.0 }).unwrap();
+        // (The clock set first: turned forward under them, settlers starve.)
+        game.clock.tick = (YEAR_TICKS as f32 * season_frac) as u64 + DAY_TICKS as u64 * 3 / 10;
+        game.npcs.clear();
+        game.add_settlers(4);
+        game.set_stock(Cargo::Food, 0);
+        for n in game.npcs.iter_mut().take(2) {
+            n.job = dock;
+        }
+        run(&mut game, DAY_TICKS / 2);
+        game.buildings[dock as usize].as_ref().unwrap().made[0]
+    };
+    // (Early summer, before the salmon run; and mid-winter.)
+    let (summer, winter) = (catch(0.3), catch(0.85));
+    assert!(winter > 0, "fishers should catch something through the ice (summer {summer})");
+    assert!(winter * 2 < summer, "a winter's catch is about a quarter of a summer's: winter {winter}, summer {summer}");
 }
