@@ -4173,6 +4173,7 @@ We are also gonna rename the game to "Ashenfort" so we are gonna need to update 
   What should happen to the saves folder (%APPDATA%\FinalDefense)? -> Rename, start empty
   When should the GitHub repository be renamed to ashenfort? -> You rename it yourself
 continue, computer crashed
+lets make the website in its on repository, i want to keep it seperate, but with that you can continue
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4752,3 +4753,4 @@ run simulations, find food industries that are to weak or to strong. farms shoul
 2026-11-28 05:24 UTC  PR #624: running.md - the GitHub build run by hand, all four built and ran
 2026-11-28 05:37 UTC  PR #625: Icons for words, with the art there is - the wave timer a skull and 15D, the status overlay's layers a row of signs, a company's soldiers and reach as figures on one line
 2026-11-28 06:29 UTC  PR #627: Door-standing and farm felling fixed - farm hands walk round the barn to a tree and no axe swings at nothing, a planting day ends with the last spot, foresters, hunters, foragers and hay cutters with nothing in reach are free hands (NO GAME IN REACH), smiths with no iron do not flicker at the door; the food buildings measured over four years (tests/town_food.rs)
+2026-11-28 09:49 UTC  PR #629: The website moved to a repository of its own (ashenfort-site); its page built there (website phase 2)

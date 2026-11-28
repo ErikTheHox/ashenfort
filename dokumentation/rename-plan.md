@@ -25,7 +25,7 @@ trademark check.
 | The package and its library (`Cargo.toml`; every `use` in `src/main.rs`, `src/app.rs`, `src/audio.rs` and `tests/`) | `final-defense`, `final_defense` | `ashenfort` |
 | The saves folder (`save::folder`) | `%APPDATA%\FinalDefense`, `~/.local/share/final-defense` | `%APPDATA%\Ashenfort`, `~/.local/share/ashenfort` |
 | The variables the headless scenarios and tests read | `FD_SAVE`, `FD_SAVE_OUT`, `FD_TOWN`, `FD_VIEW`, `FD_SPEED`, `FD_SKIP`, `FD_HOUSES`, `FD_WORK`, `FD_LOD`, `FD_FULL`, `FD_NAME`, `FD_ONLY`, `FD_SIZE` | `AF_SAVE`, `AF_SAVE_OUT`, ... the same, with `AF_` |
-| The card shown where the site is linked (`site/img/card.png`) | Final Defense | Ashenfort |
+| The card shown where the site is linked (`card.png`, since in the website's own repository) | Final Defense | Ashenfort |
 | The addresses in the plans | `erikthehox.github.io/final-defense/` | `erikthehox.github.io/ashenfort/` |
 | Folders in the documentation's examples | `F:\dev\final-defense\dist\...`, `.../cargo-target/final-defense` | the same, with `ashenfort` |
 
