@@ -27,22 +27,28 @@ const WRITING: [u8; 3] = art::pal::TEXT;
 const WRITING_DIM: [u8; 3] = art::pal::TEXT_DIM;
 
 /// A menu: its title, a line under it, and its buttons, each a label and
-/// whether it can be pressed now.
+/// whether it can be pressed now; and dim lines under some of its buttons
+/// (by place).
 pub struct Menu {
     pub title: String,
     pub note: String,
     pub items: Vec<(String, bool)>,
+    pub under: Vec<(usize, String)>,
 }
 
 impl Menu {
     /// Where its panel stands in a frame `w` x `h`, and each button's place.
     fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), Vec<(i32, i32, i32, i32)>) {
         let bw = self.items.iter().map(|(l, _)| text_width(l) + 36).fold(WIDE, i32::max);
-        let pw = bw.max(text_width(&self.note) + 12).max(text_width(&self.title)) + 2 * PAD;
-        let ph = PAD * 2 + LINE * 2 + GAP + self.items.len() as i32 * (PLANK_H + GAP);
+        let widest = self.under.iter().map(|(_, l)| text_width(l) + 12).fold(text_width(&self.note) + 12, i32::max);
+        let pw = bw.max(widest).max(text_width(&self.title)) + 2 * PAD;
+        // (A line under a button pushes those below it down by a line.)
+        let below = |k: usize| self.under.iter().filter(|(b, _)| *b < k).count() as i32 * LINE;
+        let n = self.items.len();
+        let ph = PAD * 2 + LINE * 2 + GAP + n as i32 * (PLANK_H + GAP) + below(n);
         let (px, py) = ((w - pw) / 2, (h - ph) / 2);
         let first = py + PAD + LINE * 2 + GAP;
-        let buttons = (0..self.items.len() as i32).map(|k| ((w - bw) / 2, first + k * (PLANK_H + GAP), bw, PLANK_H)).collect();
+        let buttons = (0..n).map(|k| ((w - bw) / 2, first + k as i32 * (PLANK_H + GAP) + below(k), bw, PLANK_H)).collect();
         ((px, py, pw, ph), buttons)
     }
 
@@ -64,6 +70,10 @@ impl Menu {
             art::button_box(frame, x, y, w, h, tone);
             text(frame, x + (w - text_width(label)) / 2, y + (h - CHAR_H) / 2, label, if *live { INK } else { DIM });
         }
+        for (k, line) in &self.under {
+            let Some(&(_, y, _, h)) = buttons.get(*k) else { continue };
+            text(frame, px + (pw - text_width(line)) / 2, y + h + GAP / 2, line, WRITING_DIM);
+        }
     }
 }
 
@@ -76,12 +86,21 @@ pub const KEYS: usize = 4;
 pub const QUIT: usize = 5;
 
 /// The title menu: CONTINUE and LOAD live when there is a save to load;
-/// `note` under the title (why a load failed), or the game's line.
-pub fn title_menu(saves: &[Option<Header>; 2], note: &str) -> Menu {
+/// `note` under the title (why a load failed), or the game's line. Under
+/// CONTINUE the day and people of the save it loads, and at the foot the
+/// longest a town has held on this machine, `best` (the owner, 2026-11-27).
+pub fn title_menu(saves: &[Option<Header>; 2], note: &str, best: Option<&str>) -> Menu {
     let any = saves.iter().flatten().any(Header::fits);
     let items = [("CONTINUE", any), ("NEW GAME", true), ("LOAD", saves.iter().any(Option::is_some)), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT", true)];
     let note = if note.is_empty() { "THE END OF THE WORLD, AND A TOWN" } else { note };
-    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect() }
+    let mut under = Vec::new();
+    if let Some(h) = newest(saves).and_then(|slot| saves[slot as usize].as_ref()) {
+        under.push((CONTINUE, h.label.clone()));
+    }
+    if let Some(best) = best {
+        under.push((QUIT, format!("LONGEST HELD: {best}")));
+    }
+    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under }
 }
 
 /// The new game page (the owner, 2026-11-23): how the map is laid out and
@@ -228,7 +247,7 @@ pub fn load_menu(saves: &[Option<Header>; 2]) -> Menu {
         None => (format!("{name}: NONE"), false),
     };
     let items = vec![row("SAVE", &saves[0]), row("AUTOSAVE", &saves[1]), ("BACK".to_string(), true)];
-    Menu { title: "LOAD".to_string(), note: "THE AUTOSAVE IS MADE EACH MIDNIGHT".to_string(), items }
+    Menu { title: "LOAD".to_string(), note: "THE AUTOSAVE IS MADE EACH MIDNIGHT".to_string(), items, under: Vec::new() }
 }
 
 /// The load list's BACK button.
@@ -245,7 +264,7 @@ pub const QUIT_GAME: usize = 6;
 pub fn game_menu(note: &str) -> Menu {
     let items = ["RESUME", "SAVE", "LOAD", "SETTINGS", "KEY BINDINGS", "QUIT TO THE TITLE", "QUIT"];
     let note = if note.is_empty() { "THE GAME IS PAUSED" } else { note };
-    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect() }
+    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect(), under: Vec::new() }
 }
 
 /// The game over page's buttons, by place.
@@ -741,5 +760,27 @@ impl Notice<'_> {
         let lx = x + (w - lw) / 2;
         art::glyph(frame, &art::CHECK, lx, y + (h - 6) / 2, art::pal::TEXT);
         text(frame, lx + 10, y + (h - CHAR_H) / 2, "OK", INK);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The title menu (the owner, 2026-11-27): the day and people of the save
+    /// CONTINUE loads under it, the longest-held town at the foot; with
+    /// neither, no lines; and its buttons still pressed where they are drawn.
+    #[test]
+    fn the_title_menu_shows_the_save_and_the_record() {
+        let save = Header { label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2, map: crate::save::MAP_TURN, build: String::new(), old: false };
+        let menu = title_menu(&[Some(save), None], "", Some("2 YEARS 5 DAYS"));
+        assert_eq!(menu.under, vec![(CONTINUE, "Y1 SUMMER 4, 42 PEOPLE".to_string()), (QUIT, "LONGEST HELD: 2 YEARS 5 DAYS".to_string())]);
+        assert!(title_menu(&[None, None], "", None).under.is_empty());
+        let frame = Frame::layer(480, 270, crate::config::UI_DETAIL);
+        let (_, buttons) = menu.layout(480, 270);
+        for (k, &(x, y, w, h)) in buttons.iter().enumerate() {
+            assert_eq!(menu.hit(&frame, x + w / 2, y + h / 2), Some(k), "button {k} pressed where it is drawn");
+        }
+        assert!(buttons[NEW_GAME].1 - buttons[CONTINUE].1 > buttons[LOAD].1 - buttons[NEW_GAME].1, "the line under CONTINUE pushes the rest down");
     }
 }

@@ -57,6 +57,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [save-load-plan.md](save-load-plan.md) | Plan (2026-11-18): save and load (one save, one autosave), the Esc menu with settings and key bindings, the title menu and the loading screen |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |
 | [buildings-life-plan.md](buildings-life-plan.md) | Research and plan (2026-11-17): workshops in several parts, outdoor work spots their people walk between, stock that shows |
+| [early-pace-plan.md](early-pace-plan.md) | Measurements and plan (2026-11-27): a slower first year - felling at the forester's pace everywhere, iron arms opening with the waves, iron step by step; the levers not built |
 
 ## Source layout
 
@@ -65,6 +66,7 @@ src/main.rs            argument parsing: window or --headless
 src/app.rs             the window (the only code that uses macroquad)
 src/ui.rs              camera, build tools, auras, HUD
 src/headless.rs        scripted scenarios that write PNG screenshots
+src/promo.rs           the promotion pictures for the website (`--scenario promo`, `site/img/`)
 src/config.rs          every tunable number
 src/world.rs           pixel layers, ground types, map generation, crop growth
 src/terrain.rs         the land's height grid: erosion filter, drainage, river chains

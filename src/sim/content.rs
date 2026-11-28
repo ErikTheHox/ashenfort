@@ -447,6 +447,23 @@ impl Game {
         tools * trade * self.cheer_pace * self.mood_pace(n)
     }
 
+    /// Ticks to fell a tree, or to cut one up: CHOP_TICKS at the forester's
+    /// pace, whoever holds the axe (the owner, 2026-11-27: the builders
+    /// clearing a site, a charcoal burner and the free hands worked at the
+    /// full pace till then, and the sites gave 60-80% of a young town's
+    /// wood). But for a farmer clearing the farm's land, at the farm's pace
+    /// as before: a farm in the forest is to sow its first spring (the
+    /// owner, 2026-11-26), and the farms gave 0-4% of the wood.
+    pub(super) fn fell_ticks(&self, n: &super::npc::Npc) -> u32 {
+        let own = match self.kind_of(n.job) {
+            // (Its own factor is in `pace_of`.)
+            Some(Kind::Woodcutter) => true,
+            Some(Kind::Farm) => n.site == NONE,
+            _ => false,
+        };
+        (CHOP_TICKS as f32 / (self.pace_of(n) * if own { 1.0 } else { FORESTER_PACE })) as u32
+    }
+
     /// How the town draws newcomers and keeps travellers, by the average
     /// contentment of its lived-in houses: DRAW_LEAST to DRAW_MOST (1 with
     /// no house lived in yet).

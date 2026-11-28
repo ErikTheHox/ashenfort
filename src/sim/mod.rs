@@ -124,6 +124,23 @@ pub fn order_goods(kind: Kind) -> &'static [Cargo] {
     }
 }
 
+/// The kinds that wait for a day (`Game::opens`).
+pub const WAVE_LOCKED: [Kind; 3] = [Kind::IronMine, Kind::Weaponsmith, Kind::Ballista];
+
+/// "WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5 DAYS": what the player is
+/// told of something that waits for its day (`Game::opens`), made once for
+/// each count of days and kept.
+pub fn waits(what: &'static str, when: &'static str, days: u32) -> &'static str {
+    static MADE: std::sync::Mutex<Vec<((&'static str, &'static str, u32), &'static str)>> = std::sync::Mutex::new(Vec::new());
+    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (what, when, days)) {
+        return why;
+    }
+    let why: &'static str = Box::leak(format!("{what} {when} - IN {days} DAY{}", if days == 1 { "" } else { "S" }).into_boxed_str());
+    made.push(((what, when, days), why));
+    why
+}
+
 pub enum Command {
     Place(Pose),
     Bulldoze(f32, f32),
@@ -177,8 +194,8 @@ pub enum Command {
     Staff(u16, Option<u8>),
     /// The town plan's shares, one per group, adding up to 100.
     Plan([u8; plan::GROUPS]),
-    /// Stone a day for stone roads.
-    Roads(u8),
+    /// A paving yard's stone a day for stone roads (`Building::road_stone`).
+    Roads(u16, u8),
     /// A planner's slider set (the town hall's or a town planner's): the
     /// building, which slider (0 the size of its build area, then its
     /// zones, `building::Zone`), and the percent.
@@ -502,10 +519,9 @@ pub struct Game {
     /// The town plan: each group of goods' share, in percent, adding up to
     /// 100 (`plan::Group`); its focus (`Game::focus`) follows from it.
     pub plan: [u8; plan::GROUPS],
-    /// Stone a day for stone roads (the town plan's ROADS slider, 0 to
-    /// ROAD_BUDGET_MAX), how much of it was taken today, and the tick a
-    /// look for a path to pave last found none (`roads.rs`).
-    pub road_budget: u8,
+    /// How much of the day's road stone (`Game::road_budget`) was taken
+    /// today, and the tick a look for a path to pave last found none
+    /// (`roads.rs`).
     pub paved_today: u32,
     pub pave_miss: u64,
     /// More to aim for of each planned good (`plan::AIMS`): what the arms
@@ -893,7 +909,6 @@ impl Game {
             cheer: 0.0,
             order: TRADES.to_vec(),
             plan: plan::GROWTH,
-            road_budget: ROAD_BUDGET,
             paved_today: 0,
             pave_miss: 0,
             plan_extra: [0; plan::AIMS.len()],
@@ -1723,7 +1738,7 @@ impl Game {
         let after = goods.iter().position(|&c| c == b.making).map_or(0, |k| k + 1);
         (0..goods.len())
             .map(|k| (after + k) % goods.len())
-            .find(|&k| b.orders[k] > 0 && self.stock(goods[k]) < self.capacity(goods[k]) && self.metal_for(b, goods[k]))
+            .find(|&k| b.orders[k] > 0 && self.made_yet(goods[k]) && self.stock(goods[k]) < self.capacity(goods[k]) && self.metal_for(b, goods[k]))
             .map(|k| goods[k])
     }
 
@@ -1882,7 +1897,8 @@ impl Game {
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
                 let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
+                // (No mail before its day: `mail_in`.)
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, if self.made_yet(Cargo::Mail) { front } else { 0 })]
             }
             // The militia's wooden arms, the woodwright's since 2026-11-26:
             // a wooden spear for each place free, and a wooden shield for
@@ -2161,8 +2177,9 @@ impl Game {
                 self.plan = shares;
                 Ok(())
             }
-            Command::Roads(stone) => {
-                self.road_budget = stone.min(ROAD_BUDGET_MAX);
+            Command::Roads(yard, stone) => {
+                let b = self.buildings.get_mut(yard as usize).and_then(|b| b.as_mut()).filter(|b| b.kind() == Kind::PavingYard).ok_or("NOT A PAVING YARD")?;
+                b.road_stone = stone.min(ROAD_BUDGET_MAX);
                 Ok(())
             }
             Command::Zone(planner, slider, percent) => {
@@ -2305,9 +2322,47 @@ impl Game {
         if self.locks_off {
             return None;
         }
+        // (Its day first - `opens` - which nothing built brings nearer.)
+        if let Some((days, when)) = self.opens_in(kind) {
+            return Some(waits(kind.name(), when, days));
+        }
         // (Built, where it must be: `Kind::built_first`.)
         let stands = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k && (b.built || !kind.built_first().contains(k)));
-        kind.requires().iter().position(|any| !any.iter().any(stands)).map(|g| kind.missing(g))
+        let marked = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k);
+        kind.requires().iter().position(|any| !any.iter().any(stands)).map(|g| kind.missing(g, kind.requires()[g].iter().any(marked)))
+    }
+
+    /// The day a kind may first be marked, by the player or the villagers,
+    /// where it waits for one (`WAVE_LOCKED`; `config::IRON_BEFORE_WAVE`:
+    /// iron arms come with the waves) - and the words for when. None while the raids are
+    /// off: there are no waves to wait for.
+    pub fn opens(&self, kind: Kind) -> Option<(u32, &'static str)> {
+        if !self.raids || self.locks_off {
+            return None;
+        }
+        match kind {
+            Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS IN AUTUMN")),
+            Kind::Weaponsmith => Some((self.raid_day(WEAPONSMITH_WAVE - 1), "OPENS WITH THE FIRST WAVE")),
+            Kind::Ballista => Some((self.raid_day(LATE_WAVE - 1), "OPENS WITH THE THIRD WAVE")),
+            _ => None,
+        }
+    }
+
+    /// The days till a kind opens, and when that is, while it still waits.
+    pub fn opens_in(&self, kind: Kind) -> Option<(u32, &'static str)> {
+        let today = self.clock.day();
+        self.opens(kind).filter(|&(day, _)| today < day).map(|(day, when)| (day - today, when))
+    }
+
+    /// The days till mail is made (`config::LATE_WAVE`), while none is yet.
+    pub fn mail_in(&self) -> Option<u32> {
+        let (today, day) = (self.clock.day(), self.raid_day(LATE_WAVE - 1));
+        (self.raids && !self.locks_off && today < day).then(|| day - today)
+    }
+
+    /// Whether a smith makes this good yet: mail only from `mail_in`'s day.
+    pub fn made_yet(&self, c: Cargo) -> bool {
+        c != Cargo::Mail || self.mail_in().is_none()
     }
 
     /// Why this building cannot go here, if it cannot.
@@ -2513,6 +2568,7 @@ impl Game {
             staff: None,
             first: false,
             zone: building::full_zone(),
+            road_stone: ROAD_BUDGET,
             kiln: 0,
             line: piece,
             deck: Vec::new(),

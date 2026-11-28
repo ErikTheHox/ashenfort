@@ -549,6 +549,7 @@ building_pictures!(
     "mass_grave",
     "fire_brigade",
     "town_planner",
+    "paving_yard",
     "clear",
     "woodwright",
     "weaponsmith",

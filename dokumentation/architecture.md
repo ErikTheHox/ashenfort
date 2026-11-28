@@ -348,7 +348,7 @@ the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` 
 for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
 times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the taxes, and
 `fish`, `mow` and `forage` go by it too) times the
-work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
+work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling (`fell_ticks`: at `FORESTER_PACE` for everyone else with an axe too since 2026-11-27 - site clearers, charcoal burners, free hands; not a farmer on the farm's land) - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
 multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
@@ -1233,8 +1233,10 @@ cobbles of 2 x 2 in rows along the map's axes).
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
-`World::pace_at` gives it `PAVED_PACE`. `sim/roads.rs`: `Game::road_budget` (the plan's ROADS
-slider, `Command::Roads`) and `paved_today` (reset at dawn) cap the stone taken a day; a free hand
+`World::pace_at` gives it `PAVED_PACE`. `sim/roads.rs`: `Game::road_budget` (the sum of the built
+paving yards' `Building::road_stone`, each set by `Command::Roads(yard, stone)` from the slider on
+the yard's panel, `ui/army.rs` `paving_panel`; the town plan's own slider till 2026-11-27) and
+`paved_today` (reset at dawn) cap the stone taken a day; a free hand
 takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling) and paves in
 `State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
 chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to

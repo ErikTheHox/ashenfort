@@ -128,6 +128,13 @@ pub enum Kind {
     /// within a walk drill (`Game::train`) - up to TRAIN_DAYS of it, for
     /// up to TRAIN_MOST more damage and defence. Only the player builds one.
     TrainingGround,
+    /// The paving yard (the owner, 2026-11-27): a tool shed and a railed
+    /// yard of stacked setts, where the town's stone roads are set going -
+    /// each yard ROAD_BUDGET stone a day to begin with, up to
+    /// ROAD_BUDGET_MAX (`Building::road_stone`, the slider on its panel;
+    /// the town plan's till then). With none built, no road is paved. The
+    /// player builds them (the headless stand-in too: `stand_in_defence`).
+    PavingYard,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -157,7 +164,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 60;
+pub const KINDS: usize = 61;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -177,6 +184,11 @@ pub const ZONE_NAMES: [&str; ZONES] = ["HOMES", "FARMLAND", "WORKSHOPS", "STORES
 /// full weight.
 pub fn full_zone() -> [u8; 1 + ZONES] {
     [100; 1 + ZONES]
+}
+
+/// A paving yard's stone a day as it starts (`Building::road_stone`).
+pub fn road_stone() -> u8 {
+    ROAD_BUDGET
 }
 
 #[derive(Clone, Copy)]
@@ -617,6 +629,8 @@ const FIRE_BRIGADE: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), disc(-14.5, 0.0, 5.0)
 // The town planner: a square office, and out of the middle of its back wall
 // a round room (`PLANNER_BAY`: half of it within the walls, half beyond).
 const TOWN_PLANNER: [Part; 2] = [rect(0.0, 0.0, 9.5, 9.5), disc(0.0, PLANNER_BAY.0, PLANNER_BAY.1)];
+// The paving yard: a tool shed, and behind it a railed yard of setts.
+const PAVING_YARD: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.0), rect(0.0, -15.0, 11.5, 8.5)];
 /// A town planner's round room: how far behind the middle, and its radius.
 const PLANNER_BAY: (f32, f32) = (-9.5, 6.5);
 // The trading post: a planked shed.
@@ -860,6 +874,7 @@ impl Kind {
             Kind::Arrowsmith => "FLETCHER",
             Kind::Woodwright => "WOODWRIGHT",
             Kind::TrainingGround => "TRAINING GROUND",
+            Kind::PavingYard => "PAVING YARD",
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Leatherworker => "LEATHERWORKER",
@@ -945,6 +960,7 @@ impl Kind {
             Kind::Graveyard => &GRAVEYARD,
             Kind::MassGrave => &MASS_GRAVE,
             Kind::TrainingGround => &TRAINING_GROUND,
+            Kind::PavingYard => &PAVING_YARD,
         }
     }
 
@@ -968,7 +984,7 @@ impl Kind {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Logistics => Some(Zone::Workshops),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Logistics => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory => Some(Zone::Stores),
             _ => None,
         }
@@ -1040,7 +1056,7 @@ impl Kind {
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
-            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround => 6400,
+            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround | Kind::PavingYard => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
@@ -1084,6 +1100,7 @@ impl Kind {
             Kind::Tower => 60,
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
+            Kind::PavingYard => 20,
         }
     }
 
@@ -1098,6 +1115,7 @@ impl Kind {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
             Kind::TrainingGround => TRAIN_STONE,
             Kind::Smelter | Kind::TileKiln => 15,
+            Kind::PavingYard => 10,
             _ => 0,
         })
     }
@@ -1854,6 +1872,15 @@ impl Pose {
                 } else {
                     M_FRAME
                 }
+            } else if self.kind == Kind::PavingYard && !in_body {
+                // The setts' yard: a low rail on posts, open toward the shed.
+                if v > -8.0 && u.abs() < 3.0 {
+                    M_YARD
+                } else if (u.round() as i32).rem_euclid(5) == 0 || (v.round() as i32).rem_euclid(5) == 0 {
+                    M_FRAME
+                } else {
+                    M_RAIL
+                }
             } else if self.kind == Kind::Logistics && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) {
                 // The cart yard: open, a post at its far corners.
                 if u > 43.0 && v.abs() > 11.0 { M_FRAME } else { M_YARD }
@@ -2576,6 +2603,20 @@ impl Pose {
             // The militia's hall of logs under thatch; its yard, trodden
             // earth with a rack of spears along its back.
             (Kind::MilitiaHall, 0) => gable_u(0),
+            // The paving yard: a tool shed under shingles; behind it trodden
+            // earth, three stacks of setts in coursed rows, and a heap of
+            // sand to bed them in.
+            (Kind::PavingYard, 0) => gable_u(1),
+            (Kind::PavingYard, _) => {
+                let stack = ((pu / 7.0).round() * 7.0 - pu).abs() < 2.5 && pu.abs() < 10.0 && (pv - 1.5).abs() < 3.0;
+                if stack {
+                    if ((pu + 0.5).floor() as i32 + (pv + 0.5).floor() as i32).rem_euclid(2) == 0 { M_STONE } else { M_MASONRY }
+                } else if (pu - 6.0).powi(2) + (pv + 5.0).powi(2) < 5.0 {
+                    M_SPOIL
+                } else {
+                    M_YARD
+                }
+            }
             (Kind::MilitiaHall, _) => {
                 if pv < -5.0 && (pu.round() as i32).rem_euclid(3) == 0 && pu.abs() < 9.0 { M_FRAME } else { M_PADDOCK }
             }
@@ -3771,6 +3812,10 @@ pub struct Building {
     /// percent (`Zone`; `Command::Zone`, the sliders by its card).
     #[serde(default = "full_zone")]
     pub zone: [u8; 1 + ZONES],
+    /// A paving yard's stone a day for the stone roads, 0 to
+    /// ROAD_BUDGET_MAX (`Command::Roads`, the slider on its panel).
+    #[serde(default = "road_stone")]
+    pub road_stone: u8,
     /// Put first by the player (`Command::Prioritise`): its places filled
     /// before every trade's, drawing hands from any other work however far,
     /// and all of them wanted whatever the town plan says.
@@ -4175,6 +4220,10 @@ impl Kind {
     pub fn built_first(self) -> &'static [Kind] {
         match self {
             Kind::Stable => &[Kind::HayCutter],
+            // (Iron step by step: the owner, 2026-11-27 - all three could
+            // be marked at once till then.)
+            Kind::Smelter => &[Kind::IronMine],
+            Kind::Smithy => &[Kind::Smelter],
             _ => &[],
         }
     }
@@ -4227,10 +4276,12 @@ impl Kind {
     /// What the player is told while the `group`th of `requires` stands
     /// nowhere: "BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER", from the
     /// buildings' names (made once, then kept).
-    pub fn missing(self, group: usize) -> &'static str {
-        static MADE: std::sync::Mutex<Vec<((Kind, usize), &'static str)>> = std::sync::Mutex::new(Vec::new());
+    /// (`marked`: one stands marked out, where it must be built first -
+    /// "FINISH THE IRON MINE BEFORE A SMELTER".)
+    pub fn missing(self, group: usize, marked: bool) -> &'static str {
+        static MADE: std::sync::Mutex<Vec<((Kind, usize, bool), &'static str)>> = std::sync::Mutex::new(Vec::new());
         let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (self, group)) {
+        if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (self, group, marked)) {
             return why;
         }
         let a = |k: Kind| format!("{} {}", if k.name().starts_with(['A', 'E', 'I', 'O', 'U']) { "AN" } else { "A" }, k.name());
@@ -4240,8 +4291,8 @@ impl Kind {
             Some((last, rest)) => format!("{} OR {last}", rest.join(", ")),
             None => String::new(),
         };
-        let why: &'static str = Box::leak(format!("BUILD {any} BEFORE {}", a(self)).into_boxed_str());
-        made.push(((self, group), why));
+        let why: &'static str = Box::leak(if marked { format!("FINISH THE {} BEFORE {}", self.requires()[group].iter().map(|k| k.name()).collect::<Vec<_>>().join(" OR "), a(self)) } else { format!("BUILD {any} BEFORE {}", a(self)) }.into_boxed_str());
+        made.push(((self, group, marked), why));
         why
     }
 }
