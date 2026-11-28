@@ -1179,13 +1179,12 @@ Potential::forest)` among those whose soil alone is good enough: open land first
 A farm short of room (`Sweep::wants_room`: `forest_ahead` in the sowing, else `sown + cleared <
 FIELD_CAP`) is helped three ways. `open_places` gives it `FARM_CLEARERS` hands more, not
 `FARM_HELPERS`, while it clears or sows with forest ahead. `Game::farm_tree` - asked before
-`find_tree` by a forester's `start_work` and by a free hand's odd job - gives a tree on the land
-of the nearest such farm within `FARM_FELL_REACH` of the hub: sixteen rays out from the barn, the
-nearest hit the hub's field reaches, unless `FARM_FELL_HANDS` from outside are at trees there
-already (`Game::felling`, the trees villagers are out to fell, listed before the villagers' turns
-- `Game::npcs` is taken out of the game while they have them - and added to as trees are
-picked). And `cleared` is counted in `buck`, when the tree is cut up (`Game::note_cleared`, for
-whoever felled it; not in the sowing), no longer in `work` when a hand is sent to it. A farm
+`find_tree` by a forester's `start_work` - gives a tree on the land of the nearest such farm
+within `FARM_FELL_REACH` of the hut: sixteen rays out from the barn, the nearest hit the hut's
+field reaches (free hands are not sent so: gameplay.md, *A farm in the forest*). And `cleared`
+is counted in `buck`, when the tree is cut up (`Game::note_cleared`, for whoever felled it; not
+in the sowing), no longer in `work` when a hand is sent to it. (`Game::npcs` is taken out of the
+game during the villagers' turns: nothing asked there of `self.npcs` sees anyone.) A farm
 hand sent to a tree within `BARN_DOOR_NEAR` of the barn's door goes by `route_spot` from the
 farm's own field (`State::ToSpot`, then `Chop` as a forester), not by `drift`, which stops at
 the barn's wall.

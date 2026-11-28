@@ -784,12 +784,15 @@ after. While it is:
 
 - it takes **eight more hands** than its jobs, not four, as long as it has trees to fell -
   clearing, or sowing with forest where the field is to go;
-- **whoever fells for the stores fells on its land first**: a forester setting out from the
-  hut, a free hand from the hub they stand at, if the barn is within 400 px of where they set
-  out - the nearest such farm, the tree nearest its barn. Their wood goes to the stores as
-  ever. No more than four of them are sent to one farm's land at a time (a crowd treads the
-  crop down and fells the whole of the land in a spring), and a forester plants nothing again
-  on such land;
+- **foresters fell on its land first**: a forester setting out from a hut within 400 px of
+  the barn goes to that farm's land - the nearest such farm, the tree nearest its barn,
+  whatever stands - and plants nothing again there. The wood goes to the stores as ever.
+  (Free hands felling for the stores were sent there too, for a day, as the owner asked: each
+  log then went back to a store across the fields between, and an open farm on their way lost
+  more than half its crop under their feet - the ground trodden too hard to sow on its land
+  350 px without them and 3,000 with, before the harvest; 1,480 meals and 570. They are not
+  sent: the farm's eight more hands are the free hands' way to its trees, and those carry
+  the wood to the barn.)
 - its land counts as **cleared when a tree is cut up**, whoever felled it. Till 2026-11-28 it
   was counted when a hand was *sent* to a tree, felled or not, and in the sowing too, where
   the ground is sown and counted as that: a few tries, or a spring's sowing, made a full
@@ -800,23 +803,9 @@ after. While it is:
 
 Measured on a farm with woods all round it and eight hands to begin with: 2,850, 3,400-4,100
 and 5,000 px sown in its first three springs before (of 7,200), and 250, 300-420 and 510-580
-meals; 3,800-4,800, 7,200 and 7,200 px after, and 45, 540-1,030 and 960-1,100 meals. The
-first year gives less: the field is sown later, behind the felling, and more feet are about
-on it.
-Marking a site leaves its trees standing: clearing them is work. Builders - whoever takes up
-the site, idle villagers among them - fell every tree on it and 2 px round it first, with axes,
-and the logs lie on the site as its first timber (a town hall's go into its yards); nothing goes
-up until it is clear, and of an evening the site waits. A tree the builders cannot walk to - water or another building's ground in their way - is left standing and the building is got on with; it goes when the building is finished (since 2026-11-24: before, the site waited for it for ever, its builders walking out and back each day). Until it is clear, its outline shows over
-the trees - a light dashed line, faintly filled - so a site marked in the forest can be seen
-(since 2026-11-18). A building put up whole has its trees gone at once. **Loose stones on a
-site are cleared too** (since 2026-11-26, the owner; before, a site marked over them buried
-them unmined): they lie on its ground after it is marked, and once its trees are down its
-builders mine them one by one, nothing going up before. Their stone goes to the building as far
-as it still wants stone (a town house's twenty, a smelter's fifteen; the town hall's into its
-store); the rest the builder carries to a store and comes back. A wall, a moat or a road is laid
-over loose stones as before, taking them unmined. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
-uses gets no builders: those on it leave at once for other work - most often carrying that
-wood there - and come back when it has arrived.
+meals; 2,800-3,700, 7,200 and 7,200 px after, and 80-120, 620-670 and 740-950 meals. The
+first year gives less: the field is sown later, behind the felling, and its own hands' feet
+are about on it.
 
 Only foresters spare the young trees, and besides the sapling
 left at every stump they set one on bare ground near by after each tree felled - which takes
