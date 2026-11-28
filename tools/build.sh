@@ -102,9 +102,13 @@ for name in "${WANTED[@]}"; do
     if [[ "$name" == web ]]; then
         cargo build --release --locked --target "$triple"
         # The loader is miniquad's own, of the version the game was built with.
-        miniquad="$(sed -n '/^name = "miniquad"$/{n;s/version = "\(.*\)"/\1/p;}' Cargo.lock)"
-        loader="$(find "${CARGO_HOME:-$HOME/.cargo}/registry/src" -path "*/miniquad-$miniquad/js/gl.js" 2>/dev/null | head -1)"
-        [[ -f "$loader" ]] || { echo "miniquad's gl.js not found in the cargo registry" >&2; exit 1; }
+        # (miniquad is vendored while it carries a fix: vendor/miniquad. Else from the registry.)
+        loader=vendor/miniquad/js/gl.js
+        if [[ ! -f "$loader" ]]; then
+            miniquad="$(sed -n '/^name = "miniquad"$/{n;s/version = "\(.*\)"/\1/p;}' Cargo.lock)"
+            loader="$(find "${CARGO_HOME:-$HOME/.cargo}/registry/src" -path "*/miniquad-$miniquad/js/gl.js" 2>/dev/null | head -1)"
+        fi
+        [[ -f "$loader" ]] || { echo "miniquad's gl.js not found (vendor/miniquad/js, or the cargo registry)" >&2; exit 1; }
         rm -rf dist/web && mkdir -p dist/web
         cp "$TARGET_DIR/$triple/release/ashenfort.wasm" "$loader" web/index.html web/ashenfort.js dist/web/
         MADE+=("dist/web/ashenfort.wasm")
