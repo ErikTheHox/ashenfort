@@ -4194,6 +4194,8 @@ i mean a game name instead of "final defense"
 check what would be a good name on the internet, rank the top 3 in you list to start with. we want a name that we can by a domain for there is no game already existing, and preferably a low google searcg it
 give me more optiobn like the part "ash"
 i realy like ashenfort
+Go over the menu starting locations and the modals starting location. think what is logical. check for buildings clicked, menus from the left and so on. then also check for texts that can be replaced with icons, and generaly simplified as icons tells a faster story then tests
+continue
 
 == Session df7cd6f3 (2026-11-27) ==
 How can we slow down the building of wearpong smith to roughly same time or a few days after the first wave. fletcher can be build before ofcourse,we want some use of the militia or waht we call them so the player needs to build them first for protecting the first wave. we need a plan to slow down the progress of building in the begining of the game, in the best of world, the player will not hav time to reach end tech before first day of the next year

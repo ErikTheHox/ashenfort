@@ -116,7 +116,7 @@ other castle-building games; the rules are our own.
   before its door - and stand there formed up together until they get an order.
   - **At home**, a company turns out against the dead that come within 500 px of
     its garrison, and goes back in when they are gone.
-- **Orders** (click the company's soldiers, or its flag, for a small menu at the bottom left;
+- **Orders** (click the company's soldiers, or its flag, for a small menu at the right, left of any card open there;
   the war panel lists every company):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled

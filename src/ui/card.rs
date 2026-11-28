@@ -1232,7 +1232,7 @@ impl Session {
         Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups }
     }
 
-    /// Where the pinned card is drawn: at the right, under the top bar -
+    /// Where the pinned card is drawn: at the right, under the wave timer -
     /// or, with a card held there (`held_card`), just left of it, though
     /// never past the left-hand buttons (on a narrow screen over the held
     /// card's edge: it is drawn over it, and the mouse works it there).
@@ -1256,13 +1256,23 @@ impl Session {
         Some((x, y, card))
     }
 
-    /// A card's place, `size` big: at the right, under the top bar; the
+    /// A card's place, `size` big: at the right, under the wave timer; the
     /// town hall's where it was dragged to.
     fn card_place(&self, i: u16, (w, h): (i32, i32), fw: i32, fh: i32) -> (i32, i32) {
         match self.hall_at.filter(|_| Some(i) == self.game.hall) {
             Some(at) => super::on_screen(at, w, h, fw, fh),
             None => (fw - w - 2, RIGHT_TOP),
         }
+    }
+
+    /// The left edge of the cards open at the right (the screen's right
+    /// edge with none): what a clicked thing's own panel - a garrison's, a
+    /// planner's, the town plan, a company's orders - stands left of (the
+    /// owner, 2026-11-28: its windows together, not at both ends of the
+    /// screen). A hall's card dragged away takes no place there.
+    pub(super) fn dock_edge(&self, fw: i32, fh: i32) -> i32 {
+        let docked = |c: Option<(i32, i32, Card)>| c.filter(|(_, y, _)| *y == RIGHT_TOP).map(|(x, ..)| x);
+        [docked(self.held_card(fw, fh)), docked(self.pinned_card(fw, fh))].into_iter().flatten().min().unwrap_or(fw)
     }
 
     /// Draws a card with its top left at (x, y); `over` is the good the
