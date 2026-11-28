@@ -1145,7 +1145,7 @@ impl Session {
         }
         // Workers there with nothing to do: why (`sim::why`).
         if b.workers > 0
-            && let Some(w @ (crate::sim::why::Why::Idle | crate::sim::why::Why::NotWanted)) = g.why(i)
+            && let Some(w @ (crate::sim::why::Why::Idle | crate::sim::why::Why::NotWanted | crate::sim::why::Why::NoneNear(_))) = g.why(i)
         {
             problems.push((None, w.line()));
         }

@@ -342,7 +342,9 @@ the same ruts. In snow the ruts are slush; after rain
 they hold puddles. Ruts are only to look at: they change nobody's way or pace.
 
 Trees grow back on land that is left alone, and foresters plant the ground they felled on their
-planting days. A sapling takes two years to become a full-grown tree; young trees are not cut. A
+planting days. A planting day ends when the last felled spot is planted: with wood still wanted
+they fell again for the rest of it (since 2026-11-28; before, they stood at the hut's door till
+the next morning). A sapling takes two years to become a full-grown tree; young trees are not cut. A
 sapling is set on ground walked over now and then, but not on a path, and dies only once a path
 is worn over it.
 Felling tidies the crowns round the hole: scraps of crown under 6 pixels left standing come down
@@ -795,6 +797,27 @@ stone 38 ticks a pixel (30), a field 5 pixels of crop a unit (4), foragers and h
 spot (300) with forage and game growing back a fifth slower, bees a fifth less honey, and taxes a
 fifth less. Fish are the exception: the docks were a little weak, so the water holds a quarter
 more and grows back a quarter faster.
+
+**What the food buildings give, measured** (2026-11-28, `tests/town_food.rs`: three valley
+maps of 8192 px, four years, no raids, the villagers building; years 3 and 4):
+
+| Building | Meals per worker-day | Meals per building a year | |
+|---|---|---|---|
+| Forager | 12.0 | 770 | From its first summer; nothing in winter |
+| Pig farm | 9.4 (6.6 after feed) | 540 (380 after feed) | Eats 30% of what it gives, in other food |
+| Fishing dock | 6.8 | 440 | Nothing in winter |
+| Hunter's lodge | 5.0 (8.7 its first year) | 370 | Falls as its woods are hunted out |
+| Farm | 3.1 | 600-830 in year 4 | 1,550-2,100 with a full field: 2 farms of 12 got there by year 3 |
+| Sheep farm | 0.4 | 35 | Wool is what it is for |
+| A house's garden | - | 13 | |
+
+A farm's field is the strongest food there is, a full one worth two foragers' huts; what holds
+farms back is the forest. The villagers pick a farm's place by its soil alone, most often in
+thick forest; its hands fell the trees one by one (about four a hand a day), so in two springs
+a third of a field is sown; and what is sown late its first year does not ripen before winter.
+Alone and fully staffed (`tests/food_balance.rs`, the second year): farm 990-1,710 on open land
+and 360 in thick forest, forager 930, pig farm 640 (460 after feed), hunter's lodge 480, sheep
+farm 144.
 
 ## The least kept in store
 
@@ -1283,7 +1306,12 @@ winter, until there is room for a full field next year. The trees are wood for t
 were cleared a patch at a time and no tree felled): the nearest tree on the land is felled, cut
 up where it lies, and its wood carried to the barn, onto the farm's pile of logs for its fences
 and the haulers - tree by tree, about four trees a farmer a day. **The loose stones on its land
-are mined the same way**, each whole, and carried to a store. While sowing, the farmers fell the
+are mined the same way**, each whole, and carried to a store. A farm hand walks round the barn
+to a tree behind it, and fells one they cannot quite reach - a wall, water in the way - from
+within 8 px (since 2026-11-28: before, they walked straight at it, stopped at the barn's wall
+and swung the axe there at nothing, a whole felling long, again and again - over half the farm
+hands' time in a forest farm's first spring, and a farm in thick forest sowed nothing in two
+years). While sowing, the farmers fell the
 trees in the sowers' way likewise - so a farm deep in forest sows less its first spring than it
 did (in a forest of a tree every 3 px, about a fifth of a field, against half a field in three
 days before).
@@ -1842,6 +1870,25 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   there is clear. Up to three groups can join one camp, which is struck when the last leaves. Of the wood, two logs feed the
   fire; the rest is left lying in a stack where they camped, greying, gone after 60 days. The
   clearing stays.
+
+## Nothing within reach
+
+Foresters, hunters, foragers and hay cutters work what lies round their building. When they
+look and find nothing - the lodge's woods hunted out, the meadow all mown, no tree a forester
+may fell - they are free hands for two hours, like anyone whose workplace has nothing to do: a
+site to build on, a load to carry, else the fire or the market. Then they look again. Meanwhile
+the building's card says **NO GAME IN REACH** (or GRASS, TREES, WILD FOOD). Since 2026-11-28
+(the owner: "npc stuck on doors during the day"; a whole-town simulation found these standing
+at their own door for two to eight hours a day, looking again every minute, the card reading as
+if they were at work). A hay cutter or a lodge that says so day after day stands in the wrong
+place.
+
+A workshop whose finished batch waits for something that is nowhere to be had - the iron for
+a sword's blade or a shield's rim, the coal - has no work either, and says **SHORT OF IRON**.
+A weaponsmith does not begin a batch of shields with no iron in the town (since 2026-11-28:
+swords, mail and arrows were looked at, shields were not - the batch was begun, could not be
+finished, and its smiths went in and out of the door, thinking again every tick, for as long as
+there was no iron).
 
 ## Knowing how things stand
 

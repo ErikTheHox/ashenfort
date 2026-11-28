@@ -27,6 +27,8 @@ pub enum Why {
     Short(Cargo),
     /// Its own yard full, waiting for carriers.
     Full,
+    /// Nothing of what it works on within reach (`Game::bare`).
+    NoneNear(&'static str),
     /// A site without the wood or stone its next step uses.
     NoMaterial(Cargo),
     /// A site with its material and nobody building it.
@@ -45,6 +47,7 @@ impl Why {
             Why::Idle => "WORKERS WITH NOTHING TO DO".to_string(),
             Why::Growing => "THE FIELDS ARE GROWING".to_string(),
             Why::Short(c) => format!("SHORT OF {}", c.name()),
+            Why::NoneNear(what) => format!("NO {what} IN REACH"),
             Why::Full => "FULL - WAITING FOR CARRIERS".to_string(),
             Why::NoMaterial(c) => format!("WAITING FOR {}", c.name()),
             Why::NoBuilder => "WAITING FOR BUILDERS".to_string(),
@@ -94,6 +97,14 @@ impl Game {
         if self.has_work(i) {
             return Some(Why::Working);
         }
+        if self.bare(i) && self.work_wanted(i) {
+            return Some(Why::NoneNear(match kind {
+                Kind::Hunter => "GAME",
+                Kind::HayCutter => "GRASS",
+                Kind::Forager => "WILD FOOD",
+                _ => "TREES",
+            }));
+        }
         // A horse farm breeds while horses are wanted and its pair is fed.
         if kind == Kind::Stable {
             return Some(if b.horsed { Why::NotWanted } else { Why::Short(Cargo::Hay) });
@@ -120,6 +131,10 @@ impl Game {
         // with no horses): its mowers are let go after a day (`plan_places`).
         if kind == Kind::HayCutter && !self.cutting_hay() {
             return Some(Why::NotWanted);
+        }
+        // A finished batch waiting for its metal, with none to be had.
+        if let Some(c) = self.recipe_of(i).and_then(|(_, to, ..)| self.batch_waits_for(b, to)) {
+            return Some(Why::Short(c));
         }
         // A workshop with nothing to make, or short of what it makes it from.
         if let Some((from, _, need, ..)) = self.recipe_of(i) {

@@ -437,7 +437,7 @@ by `chop`) is empty. On a planting day `start_work` sends the forester to `plant
 trail spot nearest, and `chop` hands over to `plant`: after `PLANT_TICKS` it sets
 `PLANT_CLUSTER` saplings within 7 px (`plant_sapling`: no canopy or cover, wear under
 `WEAR_TRAMPLED`), takes the spot off the trail, and walks on to the next within `PLANT_HOP`, or
-goes by the hut. `has_work` counts a planting day as work. `fell` sets no sapling; saplings die
+goes by the hut; with the trail empty `plant` clears `planting`, and the hut fells again (2026-11-28). `has_work` counts a planting day as work. `fell` sets no sapling; saplings die
 in `grow_saplings` once their pixel's wear passes `WEAR_DIRT`.
 
 ## Clearance
@@ -2357,6 +2357,27 @@ workplace with no places wanted and a few units left is not needed (2026-11-24);
 breeding is not needed, or short of hay with its pair unfed (its `stored` counts toward the next
 foal, so `Building::made` is nothing there). `--scenario audit` (`dokumentation/workplace-audit.md`)
 asks every workplace each working hour for a year and sums the answers by kind.
+
+**Nothing within reach** (2026-11-28). `start_work` finds a forester, hunter, forager or hay
+cutter a spot (`find_tree`, `find_forage`, `find_grass`); with none it sets the building's
+`bare_till` (`BARE_TICKS`, two hours; not saved) and the villager waits a moment. `Game::bare`
+is true till then, and `has_work` is `work_wanted` (the old rule: something wanted of it) and
+not `bare` - so `decide` treats its people as free hands, and `why` gives `Why::NoneNear(what)`
+("NO GAME IN REACH"), which the card shows. The plan (`plan_places`' day of idling, the
+"every maker busy" test before more are founded) goes by `work_wanted`, as before.
+
+**A batch waiting for its metal** (2026-11-28). `process` draws a batch's `extras` (iron,
+coal, bark) from the workshop's own goods when the batch is done; with them not there it now
+waits a moment (`wait`) instead of thinking again every tick. `Game::batch_waits_for` gives the
+extra a done batch lacks that is neither there nor to be had (`iron_spare` for the arms
+smiths, the stores, a maker's yard): `can_process` is false then, so `has_work` is, and `why`
+says `Short(it)`. `arming` asks for iron before shields as before swords and arrows.
+
+**Felling a tree one cannot reach** (`chop`, 2026-11-28). A farm hand is sent at a tree from
+the field with no way planned, walking by `drift`; `chop` uses `drift_round` for them (round
+their own barn). Whoever is stopped short of the tree - `drift` sets the target to where they
+stand - fells it from there within `AXE_REACH`, else thinks again; and nobody goes on felling
+at a point with no canopy.
 
 **The status overlay** (`ui::status`, R held): `trouble` gives each building's worst trouble;
 `draw_troubles` draws the signs and returns the one pointed at (a click pins its card);
