@@ -62,7 +62,10 @@ tools/build.sh --list         # what there is, what this machine can make, and w
 - **GitHub builds all four** (`.github/workflows/build.yml`), each on a machine of its own
   kind, and checks that each runs (the `title` scenario): by hand from *Actions > Build > Run
   workflow* (`gh workflow run build.yml`), the files kept with the run as its artifacts; and on
-  a tag `v...`, when they are also attached to a GitHub release of that name.
+  a tag `v...`, when they are also attached to a GitHub release of that name. Run by hand
+  2026-11-28: all four built and ran, each in 2 to 6 minutes (Linux ARM64 the quickest, Windows
+  x64 the slowest) - which also shows the game builds on Windows itself, with Microsoft's own
+  tools.
 
 The game opens on a title menu, over a town of its own at dusk (since 2026-11-24, the
 owner's; `src/scene.rs`), built out the same day ("a lot more built out", "more dynamic angles
