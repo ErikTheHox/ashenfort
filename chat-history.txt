@@ -4848,3 +4848,4 @@ and are we ready wo work agaiin on this project, in a public manner?
 2026-11-28 21:58 UTC  PR #1: The repository is public (docs)
 (2026-11-28, later: the names on the commits written anew and the repository begun afresh a third time; the #1 just above is that of the one in between, now the private ashenfort-tmp. From here on they are the public repository's, from 1.)
 2026-11-28 22:37 UTC  PR #1: The names on the commits written anew (the surname and the old login out), the repository begun afresh; secret scanning, a rule on main, what an outsider's pull request may do (docs)
+2026-11-28 23:03 UTC  PR #2: The public repository looked over again - every commit the no-reply address, no name, address or key in any object; a PC's name and two home addresses out of the tree (docs)
