@@ -200,7 +200,11 @@ prompts call it that.
 
 ## Licence
 
-Ashenfort is to be free and open source under the **MIT licence**: do what you want with it.
-The licence file is added when the repository is made public
-([website-plan.md](dokumentation/website-plan.md), *Going open source*). It is built on
-open-source Rust crates under their own licences, to be listed then.
+Ashenfort's code and its art are free and open source under the **MIT licence**
+([`LICENSE`](LICENSE)): do what you want with them.
+
+- **The sound and the music are not under it.** They were generated with ElevenLabs, whose
+  terms allow them in the game but not as files on their own: [`ASSETS.md`](ASSETS.md). (The
+  repository is private till that is settled.)
+- The game is built on open-source Rust crates, each under its own licence:
+  [`THIRD-PARTY.md`](THIRD-PARTY.md).
