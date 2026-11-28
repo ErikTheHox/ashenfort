@@ -937,8 +937,8 @@ others stop:
 |---|---|---|---|---|---|
 | Places wanted | all | 84% | half | 16% | none - but one worker stays on until twice the target |
 
-**The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the top
-left, beside the left-hand buttons (under the town screen when that is open). The town hall's
+**The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the right,
+just left of that card (since 2026-11-28; at the top left before, where it lay over the town screen). The town hall's
 button at the top of those buttons pins it (since 2026-11-21), so the plan opens without finding
 the hall on the map.
 - **Shares:** a slider for each group - food, wood, stone, metal, war - sets its share of the
@@ -1966,8 +1966,9 @@ soldiers to arm or horses to raise). Each trade has an up and a down arrow at th
 line: a click moves it one place (the top trade has no up arrow, the last no down arrow);
 people then move to it from the trades below. The panel also opens by a click on the available
 workers in the top bar; its X, Esc, or the same click closes it; it is dragged by its frame. It
-opens beside the town screen where both fit, else over it (under the wave timer if it reaches
-that far right). The town screen also shows who
+opens beside the town screen where both fit clear of the minimap - in more, shorter columns
+above the minimap if that takes it - else as far right as clears the minimap, over the town
+screen's right side (since 2026-11-28; it ran under the minimap before). The town screen also shows who
 has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
 and the outlook for the year - people gained less lost, how many days the food will last against
 the days to harvest, and the fuel against what winter needs. Since 2026-11-23 it is a card in
@@ -2006,11 +2007,30 @@ attack the nation. Hold at any cost." Elsewhere its first line is "The last peop
 The X and the OK: either closes it for good, and it
 also goes once the town hall stands. It hides while a building is in hand or help is open.
 
-A click on a garrison opens its panel at the top left, beside its store's card:
+**Where windows open** (the owner, 2026-11-28: "what is logical"). Two places, by what opened
+the window:
+- **From the left-hand buttons, at the left.** The town screen, its work order, statistics, the
+  war panel and the list of where a good is made stand in a row from beside the buttons, under
+  the top bar, each right of those open before it (`Session::left_x`). The war panel opened at
+  the top right before, on the cards' place, and closed the card there; statistics opened on
+  the town screen.
+- **From a click in the world, at the right.** A building's card under the wave timer; a second
+  card held, left of it; then the clicked thing's own panel - a garrison's, a town planner's, a
+  paving yard's, the town plan, a picked company's order menu - left of the cards
+  (`Session::dock_edge`, `army_panels`). A building's panel has no X or pin of its own: its
+  card's are beside it.
+- **Nothing opens over the left-hand buttons, the minimap or the build menu's tabs.** A card
+  over the minimap ends at its top and scrolls (wheel or its bar); left of it, at the tabs. A
+  panel too tall to stand over the minimap stands left of it. On a screen too narrow for all
+  that is open (480 UI pixels: 1920 x 1080), windows from the two sides meet and overlap in the
+  middle.
+- A window dragged stays where it is put, and takes no place in its row.
+
+A click on a garrison opens its panel beside its store's card, at the card's left:
 there companies are hired (`-` `+` for the size, five at a click, then `HIRE`) and its rally
 point set. A click on a company's soldiers, or on its red flag at its post, picks the company
-out - a light point over each soldier, the flag gold - and opens its order menu at the bottom
-left (see [military](military.md)). The menu lists the company's EQUIPMENT, each good's icon and
+out - a light point over each soldier, the flag gold - and opens its order menu at the right
+(see [military](military.md)). The menu lists the company's EQUIPMENT, each good's icon and
 how many its soldiers carry between them: weapons and shields, leather armour and mail, the
 iron-headed and wooden arrows in their quivers, and their horses (since 2026-11-22, the owner's).
 

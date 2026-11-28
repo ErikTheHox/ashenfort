@@ -7297,7 +7297,8 @@ fn a_right_click_sets_the_open_garrisons_rally_point() {
     (session.cam.x, session.cam.y, session.cam.zoom) = (260.0, 310.0, 1);
     let (w, h) = (480usize, 270usize);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
-    let at = session.cam.to_frame(w, h, 275.0, 365.0);
+    // (Left of the garrison's panel, which stands beside its card at the right.)
+    let at = session.cam.to_frame(w, h, 70.0, 330.0);
     let mut click = |s: &mut Session| {
         s.frame(&Input { mx: at.0, my: at.1, right_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
         s.frame(&Input { mx: at.0, my: at.1, ..Default::default() }, 0.0, &mut world, &mut ui);
@@ -7308,7 +7309,7 @@ fn a_right_click_sets_the_open_garrisons_rally_point() {
     assert!(session.tool == Tool::None, "and the building put away");
     click(&mut session);
     let rally = session.game.buildings[g as usize].as_ref().unwrap().rally;
-    assert!(rally.is_some_and(|(x, y)| (x - 275.0).abs() < 2.0 && (y - 365.0).abs() < 2.0), "the rally point where clicked: {rally:?}");
+    assert!(rally.is_some_and(|(x, y)| (x - 70.0).abs() < 2.0 && (y - 330.0).abs() < 2.0), "the rally point where clicked: {rally:?}");
 }
 
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
