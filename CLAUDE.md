@@ -72,8 +72,12 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
 - `cargo build --release`; `cargo test --release` (sim tests in `tests/sim.rs`, plus
   `tests/old_roads.rs` and `tests/land.rs` on generated maps, about 25 and 10 s; `tests/town.rs`
   a season of a town of its own, failing on a stall, about 16 s).
-- Windows build: `cargo xwin build --release --target x86_64-pc-windows-msvc` (only on the
-  owner's machine; this VM has no `xwin`).
+- Release builds: `tools/build.sh` (every build this machine can make, into `dist/`;
+  `tools/build.sh windows-x64` for one; `--list` says what there is). The Windows builds need
+  `cargo-xwin` (`cargo install --locked cargo-xwin`). GitHub builds all four - Windows and
+  Linux, x64 and ARM64 - by `.github/workflows/build.yml` (`running.md`, *Release builds*).
+- With the repository on a Windows drive under WSL (`/mnt/c/...`), cargo's build folder goes
+  on the Linux disk (`running.md`, *Build output location*): there it has crashed the compiler.
 - Look at changes, do not guess: `./target/release/ashenfort --headless --scenario NAME --out
   DIR` writes PNGs (scenarios: `map`, `ui`, `farms`, `carts`, `gallery`, `walls`, `market`, ...;
   see `running.md`). Use `--size 2048` for a quick `ui` run. Read the PNGs before calling a visual
