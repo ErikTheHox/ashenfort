@@ -4154,6 +4154,9 @@ make so massgraves can pick up bodies with a horse cart, so it can be done even 
   Where should the mass grave's horse cart come from? -> Its own cart (Recommended)
   How many enemy dead should one horse-cart trip take? -> 6 (Recommended)
 make it so town hall does not support auto build. only the "town planner" building allows automatic building.
+  With the town hall's build area gone, what happens at the start of a game, before any town planner exists? -> Nothing until planner (Recommended)
+  What should happen to the town hall's BUILD AREA slider, zone sliders and AUTO BUILD box on the town plan? -> Remove them (Recommended)
+  (tests/dead_stuck.rs valley seed 1 town falls to the first raid) How should I handle it? -> Stop at the fall (Recommended)
 
 == Session 7a0d4c01 (2026-11-27) ==
 now itsinstalled, try to build it
@@ -4732,7 +4735,9 @@ Make sure the testing stil builds it, but not in real games, player are the only
 2026-11-27 22:07 UTC  PR #605: Crows gravitate to grouped soldiers
 2026-11-27 22:33 UTC  PR #607: Website plan: the site, the trailer, the game in a browser, going open source (docs)
 2026-11-27 22:51 UTC  PR #608: Mountains drawn from a height map of their own (ridges, valleys, scree, snow, tarns, glaciers - the ground untouched, still impassable); the lowland's slopes lit from the north-west
+2026-11-27 23:01 UTC  PR #610: A mass grave fetches the fallen by its own horse cart
 2026-11-27 23:14 UTC  PR #611: Title screen for 4K: a bigger town, an east wall with its watch, the save and record on the menu
 2026-11-27 23:23 UTC  PR #613: A slower first year - felling at the forester's pace, iron arms open with the waves (iron mine day 16, weaponsmith wave 1, mail and ballista wave 3), iron step by step, bowmen no longer held back by waiting swordsmen
 2026-11-27 23:28 UTC  PR #614: The paving yard - the stone roads' slider (10 a day, up to 100) on a building of its own in the TOWN tab, none paved without one; the headless stand-in puts one up
 2026-11-28 04:40 UTC  PR #616: Promotion pictures: the promo scenario and site/img (website phase 1)
+2026-11-28 04:55 UTC  PR #617: Only a town planner builds of itself; the town hall plans nothing

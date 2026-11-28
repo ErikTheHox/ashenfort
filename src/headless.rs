@@ -244,6 +244,7 @@ pub fn run(args: &Args) {
                 game.raids = false;
             }
             let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+            game.plan_by_hall();
             if let Some(k) = std::env::var("PLAN").ok().and_then(|k| k.parse::<usize>().ok()) {
                 let _ = game.apply(crate::sim::Command::Plan(crate::sim::plan::PRESETS[k].1));
             }
@@ -311,8 +312,10 @@ pub fn run(args: &Args) {
             if args.scenario == "village" {
                 build_village(&mut game, c, c);
             } else {
-                // Only the town hall is marked: everything else is up to the villagers.
+                // Only the town hall is marked, and a town planner by it:
+                // everything else is up to the villagers.
                 let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+                game.plan_by_hall();
             }
             let total = if args.ticks == 0 { YEAR_TICKS as u64 } else { args.ticks };
             let shots = 8;
@@ -1676,6 +1679,9 @@ pub fn build_village(game: &mut Game, cx: f32, cy: f32) {
     }
     place(Kind::FirePit, 100.0, 36.0, 0.0);
     place(Kind::FirePit, 250.0, 44.0, 0.0);
+    // And a town planner by the hall: only a planner's build area is built
+    // in of the villagers' own accord (since 2026-11-27).
+    game.plan_by_hall();
 }
 
 /// A close look at one spot: a small frame, much enlarged.
@@ -1702,6 +1708,7 @@ fn logistics(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     let c = args.size as f32 / 2.0;
     game.stand_in = true;
     let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+    game.plan_by_hall();
     while game.clock.day() < 10 {
         game.tick();
     }
@@ -2569,6 +2576,7 @@ fn audit(game: &mut Game, args: &Args) {
         println!("no room for the town hall at the start");
         return;
     }
+    game.plan_by_hall();
     // The seams within reach of the hall: the nearest node of each ore.
     for (name, ore) in [("stone", crate::world::G_ROCK), ("coal", crate::world::G_COAL), ("iron", crate::world::G_IRON)] {
         let near = game.world.nodes.iter().filter(|n| n.2 == ore).map(|n| (n.0 - sx).hypot(n.1 - sy)).fold(f32::MAX, f32::min);

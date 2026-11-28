@@ -416,27 +416,26 @@ fn panels_close_on_their_x_and_the_hall_card_drags() {
     assert_eq!((moved.0, moved.1), (card_x.0 - 40, card_x.1 + 20), "the card dragged");
 }
 
-/// The town plan's build area, under its work in the one view (the owner,
-/// 2026-11-24: no sides to switch): a click on the build area's slider sets
-/// it, and held and dragged the slider follows the mouse (the owner's town
-/// planner, 2026-11-23).
+/// A town planner's build area, on its panel (the town plan's, under the
+/// work, till 2026-11-27, when the hall stopped planning): a click on the
+/// build area's slider sets it, and held and dragged the slider follows the
+/// mouse (the owner's town planner, 2026-11-23).
 #[test]
 fn the_build_area_slider_is_clicked_and_dragged() {
     let mut game = Game::with_world(World::blank(512), 3);
     game.autonomy = false;
-    let hall = game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    let planner = game.plan_by_hall().unwrap();
     let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
     let (w, h) = (480, 270);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
     let at = |mx, my, pressed, down| Input { mx, my, left_pressed: pressed, left_down: down, ..Default::default() };
-    let area = |s: &Session| s.game.buildings[hall as usize].as_ref().unwrap().zone[0];
-    s.pinned = Some(hall);
+    let area = |s: &Session| s.game.buildings[planner as usize].as_ref().unwrap().zone[0];
+    s.pinned = Some(planner);
     s.frame(&at(0, 100, false, false), 0.0, &mut world, &mut ui);
-    assert!(s.army_button(w as i32, h as i32, "PEACE").is_some(), "the work first");
     assert_eq!(area(&s), 100, "the whole area to begin with");
-    // The build area's slider, under the work's: found by clicking down
-    // the panel near its right (the work's sliders leave the area be).
-    let (px, py, pw, ph) = s.plan_rect(w as i32, h as i32).expect("the town plan");
+    // The build area's slider: found by clicking down the panel near its right.
+    let (px, py, pw, ph) = s.planner_rect().expect("the planner's panel");
     // (Half way along: a slider at 100% already ends at the panel's right.)
     let x = px + pw / 2 + 12;
     let y = (py..py + ph).step_by(2).find(|&y| {
@@ -450,7 +449,7 @@ fn the_build_area_slider_is_clicked_and_dragged() {
     s.frame(&at(x, y, true, true), 0.0, &mut world, &mut ui);
     s.frame(&at(x - 30, y, false, true), 0.0, &mut world, &mut ui);
     assert!(area(&s) < set, "held and dragged left, it follows: {}% from {set}%", area(&s));
-    assert_eq!(s.game.buildings[hall as usize].as_ref().unwrap().zone[1..], [100; 4], "the zones untouched");
+    assert_eq!(s.game.buildings[planner as usize].as_ref().unwrap().zone[1..], [100; 4], "the zones untouched");
 }
 
 /// The new game page opens on a valley of the normal size, the first wave

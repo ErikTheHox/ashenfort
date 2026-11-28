@@ -16,6 +16,7 @@ fn a_town_of_its_own_runs_a_season_without_stalling() {
     game.stand_in = true;
     let c = 1024.0;
     game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).expect("the town hall");
+    game.plan_by_hall();
     // Per building, for the day so far: whether every working-hour look
     // found it so (workers idle; a site with its material and no builder; a
     // site short of wood with wood in store).

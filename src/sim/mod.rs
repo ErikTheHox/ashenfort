@@ -629,11 +629,6 @@ pub struct Game {
     /// For tests and headless scenarios with nobody playing: a stand-in for
     /// the player raises garrisons and hires companies (`stand_in_defence`).
     pub stand_in: bool,
-    /// Whether a town hall marked now has its "auto build" box ticked: not
-    /// in a new game the player plays (`app`), in every other (the tests,
-    /// the headless scenarios) - and always with a stand-in playing.
-    #[serde(skip, default = "yes")]
-    pub hall_auto: bool,
     /// Horses walking to where they are to be kept.
     pub led: Vec<LedHorse>,
     /// Snowmen the children have built, standing till the thaw.
@@ -966,7 +961,6 @@ impl Game {
             spawn_point: None,
             wall_nodes: Vec::new(),
             stand_in: false,
-            hall_auto: true,
             led: Vec::new(),
             snowmen: Vec::new(),
             wildfires: Vec::new(),
@@ -2198,12 +2192,12 @@ impl Game {
                 Ok(())
             }
             Command::Zone(planner, slider, percent) => {
-                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner)).ok_or("NOT A PLANNER")?;
+                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| b.kind() == Kind::TownPlanner).ok_or("NOT A PLANNER")?;
                 *b.zone.get_mut(slider as usize).ok_or("NO SUCH SLIDER")? = percent.min(100);
                 Ok(())
             }
             Command::AutoBuild(planner, on) => {
-                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner)).ok_or("NOT A PLANNER")?;
+                let b = self.buildings.get_mut(planner as usize).and_then(|b| b.as_mut()).filter(|b| b.kind() == Kind::TownPlanner).ok_or("NOT A PLANNER")?;
                 b.auto_off = !on;
                 Ok(())
             }
@@ -2692,10 +2686,6 @@ impl Game {
         if pose.kind == Kind::TownHall {
             // The first settlers arrive with what they carry, and start building.
             self.hall = Some(idx as u16);
-            let auto = self.hall_auto || self.stand_in;
-            if let Some(Some(b)) = self.buildings.get_mut(idx) {
-                b.auto_off = !auto;
-            }
             self.start = true;
             self.founded = self.clock.day();
             // Their wagons are unloaded into two storage yards in the back
@@ -4650,7 +4640,3 @@ fn background() -> &'static rayon::ThreadPool {
     })
 }
 
-/// `true`, for a field skipped in saves that is on by default.
-fn yes() -> bool {
-    true
-}

@@ -322,6 +322,9 @@ pub fn run(args: &Args) {
     let mut session = Session::with_game(Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: SIZE, seed: SEED, wave_later: 0 }), Camera { x: c, y: c, zoom: 1 });
     session.game.stand_in = true;
     let _ = session.game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+    // (A town planner by it: only a planner's ring is built in of the
+    // villagers' own accord, since 2026-11-27.)
+    session.game.plan_by_hall();
     moments(&mut session.game, &mut renderer, hall, &YEAR, out);
     card(&session.game, &mut renderer, hall, out);
     // The eve. The town is kept as it is (a save in memory): one of it is
