@@ -390,7 +390,7 @@ impl Game {
     /// The kinds of workplace the town plan would have the villagers found
     /// another of: an industry whose town holds under half its aim, with
     /// every place in its makers filled and none still a site - for food a
-    /// hunter's lodge or a forager's hut (docks freeze, so do not count);
+    /// hunter's lodge or a forager's hut (docks, a quarter as much through the ice, are not counted);
     /// for coal a mine, else a charcoal burner (a burning kiln lets its
     /// burner go, so only the mines count); for war the smith whose goods
     /// are short.

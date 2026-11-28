@@ -134,7 +134,18 @@ impl Game {
         // (At most half the sites the town may have open: the rest are for
         // the work the people are to do.)
         let house_sites = (homeless / HOMELESS_PER_HOUSE_SITE).clamp(HOUSE_SITES_LEAST, ((MAX_OPEN_SITES + pop / SITES_PEOPLE) / 2).max(HOUSE_SITES_LEAST));
-        let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { house_sites } else { 1 };
+        // (And farms two while the food will not last to the harvest - one
+        // waited for the other until 2026-11-28, the owner, and the farms
+        // fell behind a town growing fast.)
+        let starving = self.edible() < pop as u32 * self.lean_days() / 2;
+        let waiting = |kind: Kind| {
+            pending[kind as usize]
+                >= match kind {
+                    Kind::House => house_sites,
+                    Kind::Farm if starving => FARM_SITES_SHORT,
+                    _ => 1,
+                }
+        };
         // (Nor one still locked, `Game::locked`: what it needs stands nowhere.)
         let locks_off = self.locks_off;
         // (Nor one whose day has not come, `Game::opens`.)
@@ -249,7 +260,6 @@ impl Game {
         // A town house once the village is large and there is stone for it.
         let town_house = pop >= TOWN_HOUSE_PEOPLE && self.stone >= Kind::TownHouse.stone_cost() && afford(Kind::TownHouse);
         let home = if town_house { Kind::TownHouse } else { Kind::House };
-        let starving = self.edible() < pop as u32 * self.lean_days() / 2;
         if !starving && afford(home) && homeless > beds && self.seek(home, |g| g.found_house(centre, home)) {
             return;
         }

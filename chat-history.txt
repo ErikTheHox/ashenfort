@@ -4162,6 +4162,14 @@ now arm64 games clicking does not work, cant click on the main menu but it works
 snapdragon laptop, nothing lights up, 150% scale, touchpad, with mouse over
 it is this laptop that has this issue
   miniquad never registers the window's state on ARM64 Windows. How should the fix go in? -> Vendor patched copy (Recommended)
+now run some simulations on the food more, try to balans it, and figure out if there is some more key buildings in the early game that we can create
+aks me the question
+  What should 'balanced' mean? -> Close per worker, farm biggest (Recommended)
+  Which start should the food runs measure? -> Normal start, no raids (Recommended)
+  Early-game key buildings: what do you want from me? -> A proposal list first (Recommended)
+  Should the balance changes go in on their own once measured, or do you want to see the numbers first? -> Show numbers, then change (Recommended)
+  Which food changes should I make next? -> 2 farm sites at a time (Recommended), Hunter game 35%. Alo make farm produce 20% more
+  Which early-game buildings should I build? -> Winter fishing, Henhouse (Recommended)
 
 == Session 7a0d4c01 (2026-11-27) ==
 now itsinstalled, try to build it
