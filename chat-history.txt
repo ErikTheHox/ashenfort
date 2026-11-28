@@ -4209,6 +4209,10 @@ stable audio 3 what is the url for it
 give me command to set in WSL, and to remove the other key in a single command
 i mean just to delete the other audio library, want to keep the key for pixellab
 it is now set check it, might have to refresh
+we should not "Do Not Strip Provenance/Watermarks" because of  Stability AI's Terms of Service prohibit knowingly removing or obscuring any watermarks or content credentials embedded in generated outputs.
+where is the files you gnerated?
+All sounds in audio-trial\new are flawless, cant tell it is a different engine i like it
+regenerate amb_campfire.ogg there is some strange sounds, i want more the sparks, sparking fire, pine wood cracking
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4251,6 +4255,11 @@ can we make so "forest farms" get a few more hands to clear the forest, even tak
 how did it go?
   What should "even taking foresters in the early game" mean for forest farms that need room? -> Fell on farm land (Recommended)
   How many helpers should a farm get while it clears forest? Today it is 4 workers plus 4 helpers. -> 8 helpers (Recommended)
+
+== Session ad3f57e4 (2026-11-28) ==
+Look int o how we can build this project on merges into main branches, or that i do a tagged version, probably on tags is better so i can work on new branches. and then deploy thse files to the website for download we will need the arm64, x64 for windows and linux, and a webbuild for the webgame. there is another agent working in this folder as well so you might need to clone it into a new temp folder
+  The game repo is private, so visitors cannot fetch files from its GitHub releases. Where should ashenfort.com get the four downloads (about 42 MB each) and the web build from? -> Baked into site image (Recommended)
+  The site's main branch is the live site. When you push a tag vX.Y.Z on the game, how should the new release reach ashenfort.com? -> Automatic (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -4806,3 +4815,6 @@ how did it go?
 2026-11-28 19:16 UTC  PR #638: Forest farms clear their land - 8 helpers while felling, foresters fell on a forest farm's land first, cleared land counted when the tree is cut up, a planned way from the barn's door to the tree (free hands sent there trod the fields between: not in)
 2026-11-28 19:47 UTC  PR #640: tools/stability.py - sound made with Stable Audio, whose terms let the files be given away; the sources that allow it and those that do not; seven trial sounds for the owner to hear (nothing in the game)
 2026-11-28 20:07 UTC  PR #641: Food - farms a fifth more crop, hunters' game back 35% faster, two farm sites while food is short, fishers fish through the ice in winter at a quarter of the pace
+2026-11-28 20:37 UTC  PR #642: The sound made again with Stable Audio (all 84, as loud as before), each file with its Content Credentials beside it (.c2pa) and a test that keeps it so; tools/elevenlabs.py gone; ASSETS.md - the sound under MIT
+2026-11-28 20:45 UTC  PR #643: A release is a tag (v and Cargo.toml's version) - GitHub builds Windows and Linux, x64 and ARM64, and the web build, attaches them to a release and names it in the site's RELEASE file; the site's deploy fetches them (ashenfort-site #6): downloads and the demo on ashenfort.com. Needs the secret RELEASE_TOKEN
+2026-11-28 20:48 UTC  PR #644: amb_campfire made again - a pine fire, sparks and cracking all the time

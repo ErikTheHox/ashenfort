@@ -241,20 +241,28 @@ repository.
 ### Downloads
 
 A workflow on a tag (`v0.1.0`): GitHub's machines build Windows and Linux, x64 and ARM64, and
-attach them to a release; the page's buttons point at the newest. Free for a public
-repository. Built 2026-11-28: `.github/workflows/build.yml` ([running.md](running.md),
-*Release builds*); `tools/build.sh` makes the same builds on a developer's machine.
+the web build, and attach them to a release. Free for a public repository. Built 2026-11-28:
+`.github/workflows/build.yml` ([running.md](running.md), *Release builds*); `tools/build.sh`
+makes the same builds on a developer's machine.
+
+**From the release to the site** (built 2026-11-28; [running.md](running.md), *Making a
+release*). The page's buttons do not point at GitHub: the repository is private, and a
+visitor would get a 404. Instead the tag's workflow writes the tag into the site's `RELEASE`
+file (a pull request merged at once), and the site's deploy fetches that release's files into
+its image - the four builds under `ashenfort.com/download/`, the web build as the demo. The
+site's git holds only the name of the release, and going back is reverting one line. It works
+the same once the repository is public. Not on every merge to `main`: there are many a day.
 
 ## Going open source
 
 **Where it stands (2026-11-28).** The licence is in (`LICENSE`, MIT; `THIRD-PARTY.md`, the 155
 crates it is built from). The whole history has been searched and holds no key. The terms have
-been read - and **the sound cannot go public as it is**: ElevenLabs allows its output in the
-game but not as files anyone can take (`ASSETS.md`). So the repository stays private till the
-owner has chosen: ElevenLabs' written permission, the sound out of the repository and its
-history, or other sound. Other sound is being tried: which makers' terms allow the files to be
-given away, and seven sounds made with Stability AI's Stable Audio for the owner to hear, are
-in `audio-plan.md` (*Sound that can be given away*).
+been read: ElevenLabs allows its output in the game but not as files anyone can take, so **the
+sound was made again** the same day with Stability AI's Stable Audio, whose terms let the files
+be given away, each with its Content Credentials beside it (`ASSETS.md`; `audio-plan.md`,
+*Sound that can be given away*). **What still keeps the repository private: the ElevenLabs
+files are in its history.** It must be written anew without `assets/audio/` as it was (or a new
+repository begun from today's files) - the owner's to say when.
 
 - **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
   pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS
