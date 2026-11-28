@@ -513,12 +513,6 @@ pub struct Game {
     /// go at once.
     #[serde(skip)]
     pub(crate) stone_hands: u32,
-    /// The trees villagers are out to fell or at - where, and whose job -
-    /// counted before the villagers' turns and added to as trees are picked
-    /// in them (`Game::farm_tree`: no more than FARM_FELL_HANDS from
-    /// outside on one farm's land).
-    #[serde(skip)]
-    pub(crate) felling: Vec<(f32, f32, u16)>,
     pub spare_horses: u32,
     /// Horses raised: each one powers a mine.
     pub horses: u32,
@@ -919,7 +913,6 @@ impl Game {
             carting: 0,
             ground_of: Vec::new(),
             stone_hands: 0,
-            felling: Vec::new(),
             spare_horses: 0,
             horses: 0,
             cheer: 0.0,

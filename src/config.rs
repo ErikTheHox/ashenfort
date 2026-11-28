@@ -1809,14 +1809,9 @@ pub const FARM_HELPERS: u8 = 4;
 /// trees where the field is to go - takes this many hands more than its
 /// jobs instead (the owner, 2026-11-28).
 pub const FARM_CLEARERS: u8 = 8;
-/// Whoever fells for the stores - a forester from the hut, a free hand from
-/// the hub they stand at - fells first on the land of a farm short of room
-/// for a full field, if its barn is within this of where they set out (the
-/// owner, 2026-11-28).
+/// A forester fells first on the land of a farm short of room for a full
+/// field, if its barn is within this of the hut (the owner, 2026-11-28).
 pub const FARM_FELL_REACH: f32 = 400.0;
-/// No more of them than this on one farm's land at a time (its own hands
-/// not counted).
-pub const FARM_FELL_HANDS: usize = 4;
 /// A farm hand this near the barn's door goes to a tree by a planned way,
 /// round the barn, not straight at it (`Game::work`).
 pub const BARN_DOOR_NEAR: f32 = 24.0;

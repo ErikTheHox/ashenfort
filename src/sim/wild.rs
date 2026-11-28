@@ -345,13 +345,17 @@ impl Game {
         }
     }
 
-    /// A tree to fell on the land of a farm short of room, for one setting
-    /// out from the hub `hut` at `from` (the owner, 2026-11-28: "people who
-    /// decide to chop wood prefer to chop wood around forest farms first, if
-    /// more space is needed", foresters too): the nearest such farm within
-    /// FARM_FELL_REACH, and on its land the tree nearest its barn that the
-    /// hub's ways reach - looked for as `find_tree` looks, whatever stands.
-    pub(super) fn farm_tree(&mut self, from: (f32, f32), hut: u16, job: u16) -> Option<(f32, f32)> {
+    /// A tree for a forester from the hut `hut` at `from` to fell on the
+    /// land of a farm short of room (the owner, 2026-11-28: forest farms
+    /// get more hands to clear the forest, "even taking foresters"): the
+    /// nearest such farm within FARM_FELL_REACH, and on its land the tree
+    /// nearest its barn that the hut's ways reach - looked for as
+    /// `find_tree` looks, whatever stands. (Free hands felling for the
+    /// stores were sent so too, for a day: each log went back to a store
+    /// across the fields between, and an open farm on their way lost more
+    /// than half its crop under their feet - 1,480 meals to 570, measured.
+    /// A farm's helpers are the free hands' way to its trees.)
+    pub(super) fn farm_tree(&self, from: (f32, f32), hut: u16) -> Option<(f32, f32)> {
         let field = self.fields.get(hut as usize)?.as_ref()?;
         let away = |b: &Building| (b.pose.x - from.0).hypot(b.pose.y - from.1);
         let mut farms: Vec<(f32, u16, (f32, f32))> = self
@@ -365,14 +369,7 @@ impl Game {
         farms.sort_by(|a, b| a.0.total_cmp(&b.0));
         let t = (hash2(from.0 as u32, from.1 as u32, self.clock.tick as u32) & 255) as f32 / 255.0 * 0.38 - 0.19;
         let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
-        let spot = farms.into_iter().find_map(|(_, farm, barn)| {
-            // (No more than FARM_FELL_HANDS of them on a farm's land at
-            // once: a crowd trod its crop down, and felled the whole of its
-            // land in a spring - measured 2026-11-28.)
-            let on_land = |f: &&(f32, f32, u16)| f.2 != farm && (f.0 - barn.0).powi(2) + (f.1 - barn.1).powi(2) < (FIELD_RADIUS * FIELD_RADIUS) as f32;
-            if self.felling.iter().filter(on_land).count() >= FARM_FELL_HANDS {
-                return None;
-            }
+        farms.into_iter().find_map(|(_, farm, barn)| {
             let mut best: Option<(f32, (f32, f32))> = None;
             for (rx, ry) in RAYS {
                 let (ux, uy) = (rx * c - ry * s, rx * s + ry * c);
@@ -387,9 +384,7 @@ impl Game {
                 }
             }
             best.map(|(_, spot)| spot)
-        })?;
-        self.felling.push((spot.0, spot.1, job));
-        Some(spot)
+        })
     }
 
     /// The nearest loose stone that can be reached from a hub (its middle):

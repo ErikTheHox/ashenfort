@@ -760,8 +760,6 @@ impl Game {
         }
         self.carting = self.npcs.iter().filter(|n| n.state == State::Cart).count() as u32;
         self.stone_hands = self.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE).count() as u32;
-        self.felling.clear();
-        self.felling.extend(self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && n.site == NONE).map(|n| (n.tx, n.ty, n.job)));
         let mut npcs = std::mem::take(&mut self.npcs);
         // Who is on the road far from the town (`Now::road`) - looked for in
         // the same pass over everyone that moves the walkers ahead.
@@ -2312,7 +2310,7 @@ impl Game {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if pick.is_none() && wood_wanted {
-                pick = self.farm_tree(from, n.at, n.job).or_else(|| self.find_tree(from, n.at, true)).map(|spot| (spot, State::ToSpot));
+                pick = self.find_tree(from, n.at, true).map(|spot| (spot, State::ToSpot));
             }
             if pick.is_none() && self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
                 pick = self.find_forage(from, n.at, false).map(|spot| (spot, State::ToForage));
@@ -3595,7 +3593,7 @@ impl Game {
         let (kind, from, pose) = (b.kind(), (b.pose.x, b.pose.y), b.pose);
         let spot = match kind {
             Kind::Woodcutter if b.planting => self.plant_spot(n.job, (n.x, n.y)),
-            Kind::Woodcutter => self.farm_tree(from, n.job, n.job).or_else(|| self.find_tree(from, n.job, false)),
+            Kind::Woodcutter => self.farm_tree(from, n.job).or_else(|| self.find_tree(from, n.job, false)),
             Kind::CharcoalBurner => self.find_tree(from, n.job, false),
             Kind::Forager => self.find_forage(from, n.job, false),
             Kind::Hunter => self.find_forage(from, n.job, true),
