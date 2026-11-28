@@ -1868,7 +1868,9 @@ impl Game {
             .into_iter()
             .filter(|&(c, want)| {
                 let metal = match c {
-                    Cargo::Arrows | Cargo::Bolts => iron > 0,
+                    // (A shield's rim too: `extras`. Left out till 2026-11-28,
+                    // a batch of shields was begun with no iron anywhere.)
+                    Cargo::Arrows | Cargo::Bolts | Cargo::Shields => iron > 0,
                     Cargo::Mail | Cargo::Swords => iron >= 2 && coal > 0,
                     _ => true,
                 };

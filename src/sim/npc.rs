@@ -1683,8 +1683,23 @@ impl Game {
     /// made ten carts for four places, 2026-11-24.)
     fn can_process(&self, b: &Building, recipe: Option<Recipe>) -> bool {
         recipe.is_some_and(|(from, to, need, gives, _)| {
-            b.made() + gives <= SLOTS_FULL && self.count(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some())
+            b.made() + gives <= SLOTS_FULL && self.count(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
         })
+    }
+
+    /// What a workshop's finished batch of `to` waits for, with none of it
+    /// there and none to be had: the iron for a sword's blade, the coal.
+    /// Its people have no work till some turns up. (Till 2026-11-28
+    /// they thought again every tick, in and out of the door.)
+    pub fn batch_waits_for(&self, b: &Building, to: Cargo) -> Option<Cargo> {
+        if b.dig < 1.0 {
+            return None;
+        }
+        extras(to).iter().find(|&&(c, k)| {
+            // (A weaponsmith or arrowsmith only the iron not kept for tools.)
+            let spare = if c == Cargo::Iron && arms_smith(b.kind()) { self.iron_spare() } else { self.stock(c) };
+            b.goods[c as usize] < k && spare == 0 && self.producer_with(c).is_none()
+        }).map(|&(c, _)| c)
     }
 
     /// What a workshop uses besides its input, for what it makes now.
@@ -3714,9 +3729,10 @@ impl Game {
             // A sheaf of arrows takes a unit of iron for its
             // heads; iron armour two of iron and one of coal.
             let metal = extras(to);
-            // (Iron and coal carried to the smithy.)
+            // (Iron and coal carried to the smithy: on its way, a moment's
+            // wait - not thought over again every tick, at the door.)
             if metal.iter().any(|&(c, k)| self.buildings[shop as usize].as_ref().is_none_or(|b| b.goods[c as usize] < k)) {
-                return self.rethink(n, phase, day);
+                return self.wait(n);
             }
             for &(c, k) in metal {
                 let got = self.take_here(shop, c, k);
@@ -4707,7 +4723,7 @@ impl Game {
             return;
         }
         // (Nothing stands there any more - another's axe was quicker.)
-        if self.world.canopy[self.world.idx(n.tx as usize, n.ty as usize)] == 0 {
+        if !self.world.inside(n.tx as i32, n.ty as i32) || self.world.canopy[self.world.idx(n.tx as usize, n.ty as usize)] == 0 {
             return self.rethink(n, phase, day);
         }
         if n.timer > 0 {

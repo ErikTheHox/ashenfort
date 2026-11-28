@@ -3768,6 +3768,44 @@ fn bowmen_are_raised_while_the_swordsmen_wait_for_swords() {
     assert_eq!((of(Arm::Sword), of(Arm::Bow)), (0, 5), "no swordsman without a sword, the five bowmen all the same");
 }
 
+/// Swords and shields wanted and no iron in the town: the weaponsmith's
+/// smiths have no work (the card: SHORT OF IRON), and do not go in and out
+/// of the door. (Till 2026-11-28 a batch of shields was begun without a
+/// look for the iron of their rims, could not be finished, and its smiths
+/// thought again every tick - at work, on the way to work - for as long as
+/// there was no iron.)
+#[test]
+fn smiths_with_no_iron_for_the_batch_do_not_flicker_at_the_door() {
+    use final_defense::sim::why::Why;
+    let mut game = bare_game(46);
+    game.raids = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 120.0, 300.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    game.apply(Command::Hire(g, 5, Arm::Sword)).unwrap();
+    let (mut set_out, mut was): (u32, std::collections::HashMap<u32, State>) = (0, Default::default());
+    // (Three quarters of a day: after a whole day with no work its places
+    // are no longer wanted, `plan_places`.)
+    let mut said = false;
+    for _ in 0..3 * DAY_TICKS / 4 {
+        game.tick();
+        said |= game.why(smith) == Some(Why::Short(Cargo::Iron));
+        for n in game.npcs.iter().filter(|n| n.job == smith) {
+            set_out += (n.state == State::ToWork && was.insert(n.id, n.state) != Some(State::ToWork)) as u32;
+            was.insert(n.id, n.state);
+        }
+    }
+    assert!(!was.is_empty(), "the weaponsmith has its smiths");
+    assert!(said, "the weaponsmith says it is short of iron");
+    assert!(set_out < 30, "its smiths set out for work {set_out} times in a day");
+}
+
 /// The militia (the owner, 2026-11-26): the weaponsmith is open with a
 /// forester alone and, with no iron, makes wooden spears and wooden
 /// shields; the militia hall, open from the start, raises a company with

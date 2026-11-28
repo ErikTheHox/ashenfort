@@ -132,6 +132,10 @@ impl Game {
         if kind == Kind::HayCutter && !self.cutting_hay() {
             return Some(Why::NotWanted);
         }
+        // A finished batch waiting for its metal, with none to be had.
+        if let Some(c) = self.recipe_of(i).and_then(|(_, to, ..)| self.batch_waits_for(b, to)) {
+            return Some(Why::Short(c));
+        }
         // A workshop with nothing to make, or short of what it makes it from.
         if let Some((from, _, need, ..)) = self.recipe_of(i) {
             if need > 0 && b.input < need && self.stock(from) == 0 {
