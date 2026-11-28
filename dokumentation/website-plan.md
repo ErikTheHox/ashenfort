@@ -252,7 +252,9 @@ crates it is built from). The whole history has been searched and holds no key. 
 been read - and **the sound cannot go public as it is**: ElevenLabs allows its output in the
 game but not as files anyone can take (`ASSETS.md`). So the repository stays private till the
 owner has chosen: ElevenLabs' written permission, the sound out of the repository and its
-history, or other sound.
+history, or other sound. Other sound is being tried: which makers' terms allow the files to be
+given away, and seven sounds made with Stability AI's Stable Audio for the owner to hear, are
+in `audio-plan.md` (*Sound that can be given away*).
 
 - **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
   pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS

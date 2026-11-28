@@ -126,3 +126,6 @@ still to be generated (stand-ins in the game today) are listed in `dokumentation
 Sounds are made with ElevenLabs: `tools/elevenlabs.py` (the key in `ELEVENLABS_API_KEY`, never
 printed), the list in `tools/sounds.txt`; `python3 tools/elevenlabs.py batch` makes those not
 made yet. Look at a new sound's levels and spectrogram (`ffmpeg`) before committing it.
+`tools/stability.py` makes the same lists with Stability AI's Stable Audio (the key in
+`STABILITY_API_KEY`, never printed), whose terms let the files lie in a public repository -
+a trial so far, nothing of it in the game (`dokumentation/audio-plan.md`, the last section).
