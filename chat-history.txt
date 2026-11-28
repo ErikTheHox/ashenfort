@@ -4163,6 +4163,12 @@ Now plan how to make a html website for this game, think on promotion pictures v
   How should the repository go public (all commits, the addresses, every prompt)? -> As it is, after a key scan (Recommended)
   How far should the browser version go? -> A demo (Recommended)
   Should the website tell how the game was made (Claude Code, chat-history.txt, token-usage.md)? -> Yes, a section of its own (Recommended)
+start with phase 1
+ALo update the readme for the project on github. we need a real read me now. what techs are used, how to build it recomended tools what ENV variables are needed supported OS and builds. we are gonna want to have built in system to build x64 fow wondows and linux and arm64 builds as well.
+We are also gonna rename the game to "Ashenfort" so we are gonna need to update the repo name, anything that was "Final defense" will now be "Ashenfort" so plan how to do this, update anything using the old name to the new
+  How far should the rename from Final Defense to Ashenfort go inside the project? -> Everything (Recommended)
+  What should happen to the saves folder (%APPDATA%\FinalDefense)? -> Rename, start empty
+  When should the GitHub repository be renamed to ashenfort? -> You rename it yourself
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4725,3 +4731,4 @@ Make sure the testing stil builds it, but not in real games, player are the only
 2026-11-27 23:14 UTC  PR #611: Title screen for 4K: a bigger town, an east wall with its watch, the save and record on the menu
 2026-11-27 23:23 UTC  PR #613: A slower first year - felling at the forester's pace, iron arms open with the waves (iron mine day 16, weaponsmith wave 1, mail and ballista wave 3), iron step by step, bowmen no longer held back by waiting swordsmen
 2026-11-27 23:28 UTC  PR #614: The paving yard - the stone roads' slider (10 a day, up to 100) on a building of its own in the TOWN tab, none paved without one; the headless stand-in puts one up
+2026-11-28 04:40 UTC  PR #616: Promotion pictures: the promo scenario and site/img (website phase 1)

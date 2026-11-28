@@ -94,6 +94,7 @@ pub fn run(args: &Args) {
         "inspect" => return inspect(args),
         "frames" => return frames(args),
         "title" => return title_scene(args),
+        "promo" => return crate::promo::run(args),
         _ => {}
     }
     let t0 = Instant::now();
@@ -2471,7 +2472,7 @@ fn style_sheet(args: &Args) {
     save_png(&under(&frame, &ui), &Path::new(&args.out).join("style.png"), 1);
 }
 
-fn under(world: &Frame, ui: &Frame) -> Frame {
+pub(crate) fn under(world: &Frame, ui: &Frame) -> Frame {
     let mut out = Frame::new(ui.pw(), ui.ph());
     for y in 0..out.h {
         for x in 0..out.w {

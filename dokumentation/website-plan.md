@@ -1,6 +1,8 @@
 # The website, the trailer and the game in a browser (research and plan)
 
-Status: research and plan 2026-11-27, the owner's choices in (end of this file); nothing built yet. The owner's ask: a promotion website
+Status: research and plan 2026-11-27, the owner's choices in (end of this file). Phase 1 (the
+pictures) built 2026-11-28: `--scenario promo` (`src/promo.rs`), 25 pictures in `site/img/`
+(*Pictures*, below, as built). The owner's ask: a promotion website
 in HTML - pictures, videos, links to GitHub - for a game that is to be "total open source, free
 to do whatever you want with"; a video made automatically, as one of the last steps; and the
 game built to run in a browser if it can be.
@@ -67,19 +69,35 @@ The page says what the demo is: *try it here; download the real thing*.
 
 ### Pictures
 
-A `promo` headless scenario writes a fixed set at 1920 x 1080, whole pixels enlarged by whole
-numbers, from scenes the scenarios already make:
+Built 2026-11-28: `final-defense --headless --scenario promo --out site/img` (`src/promo.rs`,
+about two minutes; the list in [running.md](running.md), *Headless scenarios*). Nothing is drawn
+for them that the game does not draw.
 
-1. The title's town at dusk (`scene::Scene`), dry and in a thunderstorm.
-2. A town of the villagers' own (`settle`) at noon, dusk, night and in snow.
-3. A wall line going up, a gatehouse, soldiers up on the walkway (`walls`).
-4. The dead coming out of the wood in ranks (`horde`); the giant at the wall (`giants`).
-5. A fight at the wall by night, fires lit.
-6. The whole map, zoomed right out (`map`).
+- **One real town.** A town of the villagers' own on a generated map (map 1 at 4,096 px), from
+  the town hall alone: the same view on days 2, 5, 10 and 18 (`grow-1` to `grow-4`: 5 houses,
+  27, 41, 51), its first days, a farm, the market, a night, autumn, the whole valley.
+- **The defence, on a copy of it** (the town kept as a save in memory on its 19th day): a stone
+  wall bowed across the east, gatehouses where the roads cross it, two crewed towers, three
+  companies up on the walkway (`wall`, `wall-close`); then 150 of the dead and three giants on
+  the open ground before it by day (`horde`; the fight at the gate, `gate`) and as many again
+  at dusk, houses burning (`night-attack`, `fires`). The dead are put there by the scenario
+  (in a game they rise at the map's edge); what they and the soldiers then do is the game's.
+- **The town left alone, in snow** (`winter`, `winter-night`).
+- **The title's town** at dusk, dry and in its storm (`title`, `title-storm`).
+- **A map of each kind,** whole (`map-fjord`, `map-highlands`, `map-lakes`, `map-plains`).
+- **The game as the player sees it,** the interface over the town (`play`, 1920 x 1080).
+- **The card** shown where the site is linked (`card`, 1200 x 628): the town, darkened, the
+  name and the title's line in the game's letters. The favicon is the wave timer's skull
+  (`favicon.png`, a copy of `assets/ui/top/skull.png`).
 
-Also: the card shown when the site is linked (1200 x 630), a favicon (the wave timer's skull),
-and the name set in the game's own letters. All committed under `site/img/` and made again with
-one command.
+**Small files, enlarged by the page.** All but `play`, `card` and the maps are written at 480
+x 270 - the frame of a 1920 x 1080 screen at the default pixel size - for the page to enlarge
+with hard edges (`image-rendering: pixelated`), by whole numbers: a third of a megabyte each
+where 1920 x 1080 is half a megabyte and no sharper. `FD_FULL=1` writes each at 1920 x 1080 as
+well (`full/`, not committed), to post where nothing enlarges them.
+
+**When the game changes** the town grows otherwise, and a view chosen today may show less: run
+it again and look the pictures over before committing them.
 
 ### The trailer
 
@@ -185,7 +203,7 @@ Each merged on its own.
 
 | # | What | Done when |
 |---|---|---|
-| 1 | **Pictures:** the `promo` scenario, `site/img/` | The set above, looked at |
+| 1 | **Pictures:** the `promo` scenario, `site/img/` (built 2026-11-28) | The set above, looked at |
 | 2 | **The site:** `site/index.html`, its look, the pictures in; download and GitHub buttons waiting | Read in a browser on a wide screen and a phone |
 | 3 | **The browser demo:** the window for `wasm32`, `site/play/`; size, loading and frame times measured | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
 | 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site | Watched from start to end |
