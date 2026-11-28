@@ -4173,6 +4173,7 @@ We are also gonna rename the game to "Ashenfort" so we are gonna need to update 
   What should happen to the saves folder (%APPDATA%\FinalDefense)? -> Rename, start empty
   When should the GitHub repository be renamed to ashenfort? -> You rename it yourself
 continue, computer crashed
+lets make the website in its on repository, i want to keep it seperate, but with that you can continue
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".

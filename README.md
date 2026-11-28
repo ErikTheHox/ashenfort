@@ -4,11 +4,11 @@
 written in Rust. The town builds itself; you are its commander: you place the walls, raise the
 army and hold the line against the dead.
 
-![The game: a town in autumn, the interface over it](site/img/play.png)
+![The game: a town in autumn, the interface over it](dokumentation/readme/play.png)
 
 | | | |
 |---|---|---|
-| ![The town in autumn](site/img/autumn.png) | ![The dead before the wall](site/img/horde.png) | ![A night attack, houses burning](site/img/night-attack.png) |
+| ![The town in autumn](dokumentation/readme/autumn.png) | ![The dead before the wall](dokumentation/readme/horde.png) | ![A night attack, houses burning](dokumentation/readme/night-attack.png) |
 
 - **The town grows by itself.** Mark a town hall; the villagers found the houses, farms,
   workshops and stores they need, and newcomers arrive in waves - faster than you can follow.
@@ -109,7 +109,7 @@ on this page were made:
 
 ```
 ashenfort --headless --scenario ui --size 2048 --out shots    # PNGs of the interface
-ashenfort --headless --scenario promo --out site/img          # the pictures on this page
+ashenfort --headless --scenario promo --out shots/promo       # the website's pictures (and this page's)
 ```
 
 The scenarios are listed in [`running.md`](dokumentation/running.md), *Headless scenarios*.
@@ -177,9 +177,10 @@ src/config.rs       every number that can be tuned
 assets/             art and sound, built into the program
 tests/              the tests
 tools/              build.sh, and the art and sound scripts
-site/               the website (in the making)
 dokumentation/      the documentation
 ```
+
+The website is in a repository of its own, `ashenfort-site`, beside this one.
 
 Start at [`dokumentation/README.md`](dokumentation/README.md):
 [the rules of the world](dokumentation/gameplay.md),

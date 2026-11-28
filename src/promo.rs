@@ -1,5 +1,5 @@
 //! The promotion pictures (`--scenario promo`; `dokumentation/website-plan.md`),
-//! for the website (`site/img/`): the title's town; the four kinds of map;
+//! for the website (its own repository's `img/`): the title's town; the four kinds of map;
 //! a town of the villagers' own on a generated map through its first year -
 //! nobody plays; a stand-in raises the garrisons, as in `settle` - then, on
 //! the eve of the dead's first coming, walled on the east and manned, and
