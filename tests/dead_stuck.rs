@@ -35,7 +35,7 @@ fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
 /// storm (RAID_STORM_WAIT) - with no building within 120 px, and how far
 /// from the hall each of them is at the end.
 fn follow_raid(layout: Layout, seed: u64, size: usize, days: u32) -> (Vec<String>, Vec<i32>) {
-    let mut sess = Session::start(&Setup { layout, size, seed });
+    let mut sess = Session::start(&Setup { layout, size, seed, wave_later: 0 });
     let game = &mut sess.game;
     game.raids = true;
     game.stand_in = true;

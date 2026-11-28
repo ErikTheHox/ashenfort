@@ -2091,10 +2091,10 @@ fn iron_arms_open_with_the_waves() {
     assert_eq!((game.raid_day(0), game.raid_day(2)), (20, YEAR_DAYS), "the first wave in mid-autumn, the third on the first day of the second year");
     let on = |game: &mut Game, day: u32| game.clock.tick = day as u64 * DAY_TICKS as u64 + 10;
     let mine = pose(Kind::IronMine, 380.0, 380.0, 0.0, -1.0);
-    assert_eq!(game.locked(Kind::IronMine), Some("IRON MINE OPENS IN AUTUMN - IN 16 DAYS"));
-    assert_eq!(game.place(mine), Err("IRON MINE OPENS IN AUTUMN - IN 16 DAYS"), "refused when placed");
+    assert_eq!(game.locked(Kind::IronMine), Some("IRON MINE OPENS BEFORE THE FIRST WAVE - IN 16 DAYS"));
+    assert_eq!(game.place(mine), Err("IRON MINE OPENS BEFORE THE FIRST WAVE - IN 16 DAYS"), "refused when placed");
     on(&mut game, 15);
-    assert_eq!(game.locked(Kind::IronMine), Some("IRON MINE OPENS IN AUTUMN - IN 1 DAY"));
+    assert_eq!(game.locked(Kind::IronMine), Some("IRON MINE OPENS BEFORE THE FIRST WAVE - IN 1 DAY"));
     assert_eq!(game.locked(Kind::Weaponsmith), Some("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5 DAYS"));
     on(&mut game, 16);
     assert_eq!(game.locked(Kind::IronMine), Some("BUILD A FORESTER BEFORE AN IRON MINE"), "its day come, what it needs is asked for");
@@ -2127,6 +2127,35 @@ fn iron_arms_open_with_the_waves() {
         assert!(game.opens_in(kind).is_none(), "{} waits for no wave with the raids off", kind.name());
     }
     assert!(game.mail_in().is_none());
+}
+
+/// The new game page's FIRST WAVE (the owner, 2026-11-28: "+6days and last
+/// is +12 days"): all the dead do comes that many days later - every
+/// wave's day, the iron mine's opening, and what each wave brings, their
+/// growth by the years too - so it is the same game, the dead's clock
+/// started later. +6 brings the first wave in winter, +12 on the first
+/// day of the second year.
+#[test]
+fn a_later_first_wave_moves_all_the_dead_do() {
+    let game = |later: u32| {
+        let mut game = bare_game(7);
+        game.raids = true;
+        game.wave_later = later;
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        game
+    };
+    let normal = game(0);
+    for later in [6, 12] {
+        let late = game(later);
+        for wave in 1..120 {
+            let day = normal.raid_day(wave - 1);
+            assert_eq!(late.raid_day(wave - 1), day + later, "wave {wave} {later} days later");
+            assert_eq!(late.raid_mix(wave, day + later), normal.raid_mix(wave, day), "wave {wave} brings the same");
+        }
+        assert_eq!(late.opens(Kind::IronMine).unwrap().0, normal.opens(Kind::IronMine).unwrap().0 + later);
+    }
+    assert_eq!((game(6).raid_day(0) / SEASON_DAYS) as usize % 4, final_defense::time::WINTER, "+6: the first wave in winter");
+    assert_eq!(game(12).raid_day(0), YEAR_DAYS, "+12: on the first day of the second year");
 }
 
 /// Iron step by step (the owner, 2026-11-27): a smelter waits for an iron

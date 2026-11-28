@@ -11,7 +11,7 @@ The rules of the game are in [gameplay.md](gameplay.md); this file is about how 
 `app.rs` shows one of three screens (`Screen`): the title menu, the loading screen, or the game.
 NEW GAME opens the new game page (`Page::NewGame`, on the title only; `menu::SetupPage`: three
 rows of three planks, its `pick`s kept in `main_loop` from game to game; `SetupPage::setup`
-turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `sim::DIFFICULTIES` -
+turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `config::WAVE_LATER` -
 on a `fresh_seed()`, or the command line's seed when one was asked for). START makes the
 `Session` (`Session::start`: the world, then the `Game`) on a thread of its own and hands it
 back over a channel; until it arrives the loading screen draws `world::PROGRESS`, a share of
@@ -678,9 +678,10 @@ in `generate_laid`:
 All of these figures are shares of the map's side. The river cache (`RIVERS`) is keyed by the
 layout too. `Game::raid_bearing` aims a raid at one of `raid_ways` when there are any (the
 first while `wave < RAIDS_EAST`, the second until `RAIDS_SIDES`, then one by the raid's hash),
-and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed }` is what a
-new game is made as (`Setup::plain(size, seed)` is open land; a `difficulty` was part of it
-from 2026-11-23 to 2026-11-25): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
+and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed, wave_later }` is what a
+new game is made as (`Setup::plain(size, seed)` is open land, the first wave on its day; a
+`difficulty` was part of it from 2026-11-23 to 2026-11-25; `wave_later`, the days the dead come
+later, since 2026-11-28, kept as `Game::wave_later`): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
 
 ## Map kinds
 
@@ -1912,7 +1913,8 @@ tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the 
 
 **Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
 `Game::pop`, times `RAID_GROWTH` to the power of the raids before, and from Y2 (the game's
-years, `Game::years_in`: 0 at the start of the founding year) at least
+years, `Game::years_in`: 0 at the start of the founding year, `wave_later` days later with the
+first wave later - `first_raid` and `raids_year2` move by as much) at least
 `pop * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR^(y - WAVE_PEOPLE_YEAR)` (since 2026-11-25; the
 difficulty that scaled it from 2026-11-23 is gone, old saves' field passed over; from Y2 the
 year's curve replaces the rule, `RAID_LATER` gone) - is how many skeletons

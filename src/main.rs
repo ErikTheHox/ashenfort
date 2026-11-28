@@ -62,5 +62,5 @@ fn main() {
         });
         return;
     }
-    app::run(Setup { layout, size, seed }, fixed, value("--selftest"));
+    app::run(Setup { layout, size, seed, wave_later: 0 }, fixed, value("--selftest"));
 }

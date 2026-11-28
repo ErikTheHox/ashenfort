@@ -477,7 +477,16 @@ other castle-building games; the rules are our own.
   (garrisons, no walls) fell around day 50 to 58, mid Y2 - on the same day as on the game before
   this change, a town of 539 losing nearly all in five days to 60 to 80 of the dead on the
   field: why is being looked into. The difficulty (easy, normal, hard, from 2026-11-23)
-  is gone: one scaling for every game; the new game page asks only for the map and its size.
+  is gone: one scaling for every game.
+- **The first wave later** (since 2026-11-28, the owner: "changing the grace period before the
+  first attack by moving it back. default = 0, next is +6days and last is +12 days"): the new
+  game page's FIRST WAVE, DEFAULT, +6 DAYS or +12 DAYS (`config::WAVE_LATER`, `Game::wave_later`).
+  All the dead do comes that many days later - every wave's day (`first_raid`), and their growth
+  by the years with them (`years_in` counts the dead's years that many days behind, so the
+  third year's war, the giants, necromancers and crows come later too), the iron mine, the
+  weaponsmith, the ballista and mail opening by the waves, and the villagers' towers (from 0.75
+  of the dead's first year): the same game, the dead's clock started later. On +6 the first wave
+  comes on Y1 winter 3, on +12 on Y2 spring 1. A save from before plays as DEFAULT.
 
   Easy is the game as it was. In a headless `winter` run on a 2048 map the first raid brought
   15, 23 and 30 of the dead.

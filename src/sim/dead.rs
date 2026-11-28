@@ -394,9 +394,11 @@ impl Game {
     }
 
     /// Years since the start of the year the town was founded in, at `day`:
-    /// 0 to 1 in Y1, 1.5 at mid Y2 (the game's own years, `WAVE_PEOPLE`).
+    /// 0 to 1 in Y1, 1.5 at mid Y2 (the game's own years, `WAVE_PEOPLE`) -
+    /// the dead's, `wave_later` days behind the calendar's (the new game
+    /// page's FIRST WAVE: all the dead do, their growth too, comes later).
     pub fn years_in(&self, day: u32) -> f32 {
-        (day as f32 - (self.founded / YEAR_DAYS * YEAR_DAYS) as f32) / YEAR_DAYS as f32
+        (day as f32 - (self.founded / YEAR_DAYS * YEAR_DAYS + self.wave_later) as f32) / YEAR_DAYS as f32
     }
 
     /// How many carrion crows raid `wave` (the first is 1) brings: none
@@ -436,9 +438,9 @@ impl Game {
     }
 
     /// The day the raids' second year begins: the year after the one the
-    /// first raid comes in.
+    /// first raid comes in (by the dead's years, `years_in`).
     fn raids_year2(&self) -> u32 {
-        (self.first_raid() / YEAR_DAYS + 1) * YEAR_DAYS
+        ((self.first_raid() - self.wave_later) / YEAR_DAYS + 1) * YEAR_DAYS + self.wave_later
     }
 
     /// How many hounds raid `wave` (the first is 1) brings: none before
@@ -497,7 +499,8 @@ impl Game {
     /// The day raid `n` comes (the first is raid 0): the first RAIDS_SLOW
     /// gaps RAID_DAYS, the next RAIDS_FOUR RAID_DAYS_YEAR2, then every
     /// RAID_DAYS_MID2 (the first raid always falls in mid-autumn, so these
-    /// land on the same days of the year in every game). (A raid rises at
+    /// land on the same days of the year in every game with the same FIRST
+    /// WAVE, `wave_later`). (A raid rises at
     /// dawn, one a day at the most: a game behind these days - saved
     /// before 2026-11-25 - catches up a raid a day.)
     pub fn raid_day(&self, n: u32) -> u32 {
@@ -506,11 +509,12 @@ impl Game {
     }
 
     /// The day the dead first come: mid-autumn, the first that falls once the
-    /// town hall has been marked.
+    /// town hall has been marked - and `wave_later` days after it (the new
+    /// game page's FIRST WAVE).
     pub fn first_raid(&self) -> u32 {
         let mid = crate::time::AUTUMN as u32 * SEASON_DAYS + SEASON_DAYS / 2;
         let day = self.founded / YEAR_DAYS * YEAR_DAYS + mid;
-        if day >= self.founded { day } else { day + YEAR_DAYS }
+        (if day >= self.founded { day } else { day + YEAR_DAYS }) + self.wave_later
     }
 
     /// The way raid `wave` comes from (east is 0, south a quarter turn), and

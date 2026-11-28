@@ -605,7 +605,7 @@ fn marches_on_maps(seeds: &[u64]) -> Vec<String> {
     let mut bad = Vec::new();
     for layout in [Layout::Valley, Layout::Passes, Layout::Open] {
         for &seed in seeds {
-            let mut sess = Session::start(&Setup { layout, size: 2048, seed });
+            let mut sess = Session::start(&Setup { layout, size: 2048, seed, wave_later: 0 });
             let game = &mut sess.game;
             let (sx, sy) = game.world.start();
             game.place(pose(Kind::TownHall, sx.floor() + 0.5, sy.floor() + 0.5, 0.0, 1.0)).expect("hall");
