@@ -62,6 +62,11 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   player could see. Off screen anything may be shortened (see "Lie wherever it cannot be seen").
 - **The owner's shell is WSL** (`erik@DESKTOP-2D236R8`). Give one command per message and say
   which machine it runs on. Never print or write tokens.
+- **Commit with the owner's GitHub no-reply address**, not a real one (the repository is to be
+  public; its history was written anew on 2026-11-28 to take the addresses and the old sound
+  out). In a new clone: `git config user.email 26688043+ErikTheHox@users.noreply.github.com`.
+  Pull requests are numbered from 1 again since that day; older numbers are those of the
+  private `ashenfort-archive`. Never push from a clone made before it.
 
 ## Build, run, test
 

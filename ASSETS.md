@@ -57,7 +57,7 @@ The `.c2pa` files are signed with `c2patool`'s test certificate: that part says 
 and levelled the file, which nobody need trust. That the sound is Stability's is signed by
 Stability, and a C2PA reader shows it as the file each sound was made from.
 
-## The sound before 2026-11-28 (ElevenLabs): in the history still
+## The sound before 2026-11-28 (ElevenLabs): taken out, the history too
 
 Until 2026-11-28 the game's sound was generated with ElevenLabs, whose terms (as of
 2026-10-09) allow the output in a game but not as files on their own:
@@ -69,8 +69,9 @@ Until 2026-11-28 the game's sound was generated with ElevenLabs, whose terms (as
 - Music (Music Terms, https://elevenlabs.io/music-terms, 4.2): no "Music Library ... made
   available to third parties" without its written authorisation.
 
-None of those files is in the repository now, **but every one is in its history**. Before the
-repository is made public the history must be written anew without them (or a new repository
-begun from today's files): the owner's to decide and to say when. The trailer on the website
-still plays three of the old tunes under its pictures, which those terms allow (output combined
-with other material).
+None of those files is in this repository, **nor in its history**: on 2026-11-28 the
+history was written anew without them (the 110 files, every version of them, taken out of
+every commit; the commits, their messages and dates as they were) and put into a repository
+begun afresh, the old one kept private. An old commit checked out builds a silent game.
+The first trailer played three of the old tunes under its pictures, which those terms allow;
+it was made again with the new ones the same day.

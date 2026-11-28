@@ -260,20 +260,40 @@ crates it is built from). The whole history has been searched and holds no key. 
 been read: ElevenLabs allows its output in the game but not as files anyone can take, so **the
 sound was made again** the same day with Stability AI's Stable Audio, whose terms let the files
 be given away, each with its Content Credentials beside it (`ASSETS.md`; `audio-plan.md`,
-*Sound that can be given away*). **What still keeps the repository private: the ElevenLabs
-files are in its history.** It must be written anew without `assets/audio/` as it was (or a new
-repository begun from today's files) - the owner's to say when.
+*Sound that can be given away*).
+
+**The history written anew (2026-11-28, the owner's word).** The ElevenLabs files were in the
+history still, and GitHub keeps every pull request's commits where a push cannot take them
+away. So:
+
+- **What was taken out of every commit** (`git filter-repo`, on a fresh clone): the 110 old
+  sound files (every version, 42 MB; found as every sound file in the history that the switch
+  to Stable Audio and what came after did not bring), and `target-main/`, a build folder
+  committed for a while (963 files, 425 MB, a built game with the old sound in it among them).
+  The addresses on the commits (the owner's two) became his GitHub no-reply address.
+- **What stayed:** all 2,449 commits in their order, their messages, names and dates, the
+  1,139 merges; every file of today byte for byte (the same tree). Every commit has a new id.
+  An old commit checked out builds the game as it was, silent.
+- **Checked before pushing:** none of the 110 files left, nothing under `target-main/`, every
+  sound left is Stable Audio's, the same count of commits and merges, today's tree and the
+  v0.1.0 tag's tree the same, `git fsck` clean, `gitleaks` over the new history: nothing.
+- **A new repository:** the old one renamed `ashenfort-archive`, private and read-only (it
+  keeps the 647 pull requests' pages); a new `ErikTheHox/ashenfort` begun from the new
+  history. **Pull requests are numbered from 1 again**: "PR #642" in `chat-history.txt` and in
+  the merge messages up to 2026-11-28 is the archive's.
+- **Still the owner's:** `RELEASE_TOKEN` given to the new repository and set in it (then the
+  tag `v0.1.0` is pushed and the release made again); clones on other machines made anew,
+  never pushed from; and the switch to public.
 
 - **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
   pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS
   tokens, values given to `PIXELLAB_SECRET`, `ELEVENLABS_API_KEY` and anything named key, token,
   secret or password, and bearer headers): nothing. Nor any address of the owner's, IP address
   or Windows user folder in any file of any commit.
-- **What does become public,** which is no key: the two addresses on the commits; every prompt
-  (`chat-history.txt`); the owner's user and machine name in `CLAUDE.md`
-  (`erik@DESKTOP-...`); that the site is served from the homelab that serves swetrails.com
-  (this file); and a build folder committed for a while (`target-main/`, 971 objects, in the
-  history still - it holds nothing private, only weight).
+- **What does become public,** which is no key: the names on the commits (the addresses are
+  the no-reply one since the history was written anew); every prompt (`chat-history.txt`);
+  the owner's user and machine name in `CLAUDE.md` (`erik@DESKTOP-...`); that the site is
+  served from the homelab that serves swetrails.com (this file).
 - **The art** (PixelLab) goes under MIT with the code: its terms give the user the copyright
   and leave him "free to use, modify, and distribute the outputs ... for any purpose, except
   for training other models".
