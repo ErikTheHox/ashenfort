@@ -4749,3 +4749,4 @@ Make sure the testing stil builds it, but not in real games, player are the only
 2026-11-28 05:21 UTC  PR #621: New game: FIRST WAVE - Default, +6 days or +12 days (the dead's whole clock moved back)
 2026-11-28 05:23 UTC  PR #619: Windows open by what opened them - the left-hand buttons' in a row at the left (war panel, statistics), a clicked thing's panel beside its card at the right, none over the minimap, the buttons or the tabs
 2026-11-28 05:24 UTC  PR #624: running.md - the GitHub build run by hand, all four built and ran
+2026-11-28 05:37 UTC  PR #625: Icons for words, with the art there is - the wave timer a skull and 15D, the status overlay's layers a row of signs, a company's soldiers and reach as figures on one line
