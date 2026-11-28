@@ -6,6 +6,7 @@ below, as built). Phase 2 (the site) built the same day, **in a repository of it
 `ashenfort-site` (the owner: "lets make the website in its own repository, i want to keep it
 separate"): *The website*, below, as built. Wherever this plan says `site/`, read that
 repository. Phase 3 (the browser demo) built 2026-11-28: *The game in a browser - as built*.
+Phase 4 (the trailer) built 2026-11-28: *The trailer*, as built.
 The site's address is `ashenfort.com` (the owner's, 2026-11-28). The owner's ask: a promotion website
 in HTML - pictures, videos, links to GitHub - for a game that is to be "total open source, free
 to do whatever you want with"; a video made automatically, as one of the last steps; and the
@@ -152,7 +153,14 @@ About 40 seconds:
 | 22-34 | The dead out of the wood, the giant's club on the wall, a ballista, the fight by night | The dead are coming |
 | 34-40 | The morning after, in snow | Free. Open source. (the address) |
 
-- **Music:** the game's own (`title`, then `battle`), faded by `ffmpeg`.
+**As built (2026-11-28):** `tools/trailer.sh` (the `trailer` scenario, `src/trailer.rs`, then
+`ffmpeg`): 41.5 s - the title 5 s, the town growing 10 s (five looks, days 2 to 18), the wall
+6.5 s, the dead 14.5 s (ranks, the gate, dusk, the fires), snow and the end card 5.5 s. It uses
+the same town and the same defence as the pictures (`promo::town`, `fortify`, `man`, `raise`).
+On the website: the trailer under the top, and the dusk attack as a silent loop behind the
+top's words. Not done: the sounds of what is shown; loops for each section.
+
+- **Music:** the game's own (`title`, then `battle`, then `winter_day`), faded by `ffmpeg`.
 - **The sounds of what is shown** (blows, the horn, the wall falling): later. The sim already
   notes them (`Game::sounds`); mixing them without a sound device is a small mixer of its own.
 - **Short loops** (6 to 10 s, silent) for the top of the page and beside each feature - the same
@@ -258,7 +266,7 @@ Each merged on its own.
 | 1 | **Pictures:** the `promo` scenario (built 2026-11-28) | The set above, looked at |
 | 2 | **The site:** `index.html` in its own repository, its look, the pictures in; download and play buttons waiting (built 2026-11-28) | Read in a browser on a wide screen and a phone |
 | 3 | **The browser demo:** the window for `wasm32`, the site's `play/`; size, loading and frame times measured (built 2026-11-28) | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
-| 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site | Watched from start to end |
+| 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site (built 2026-11-28) | Watched from start to end |
 | 5 | **Public:** the terms read, the history searched, `LICENSE`, `THIRD-PARTY.md`, the README; the owner makes the repository public; the Pages and release workflows; `v0.1.0` | The site answers at its address and the downloads start |
 | 6 | **Later:** sound and saves in the browser; a name of its own; an itch.io page (free, where players look; it takes the same browser build); a played video | - |
 

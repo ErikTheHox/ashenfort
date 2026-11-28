@@ -14,6 +14,9 @@ pub mod scene;
 pub mod settings;
 pub mod sim;
 pub mod terrain;
+// (The trailer hands its frames to ffmpeg, a program of its own: not in a browser.)
+#[cfg(not(target_arch = "wasm32"))]
+pub mod trailer;
 pub mod time;
 pub mod ui;
 pub mod world;

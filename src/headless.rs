@@ -95,6 +95,8 @@ pub fn run(args: &Args) {
         "frames" => return frames(args),
         "title" => return title_scene(args),
         "promo" => return crate::promo::run(args),
+        #[cfg(not(target_arch = "wasm32"))]
+        "trailer" => return crate::trailer::run(args),
         _ => {}
     }
     let t0 = Instant::now();
