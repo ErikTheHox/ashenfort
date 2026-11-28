@@ -331,7 +331,7 @@ had made the horn and the cow look duller than ours: a spectrogram is not hearin
 
 **The switch (2026-11-28).** All 84 sounds and tunes made again with Stable Audio 3.0 from
 the same words, each as loud as the file it took the place of; the ElevenLabs files are out of
-the repository (and in its history still: `ASSETS.md`), `tools/elevenlabs.py` with them. The
+the repository (and since the same day out of its history: `ASSETS.md`), `tools/elevenlabs.py` with them. The
 page in `shots/audio-trial/` plays every old sound beside its new one; in the game F8 does.
 The owner has heard seven of them; the other 77 are to be heard, and any that fails made again
 (`python3 tools/stability.py batch NAME`: other luck, 8 credits).
@@ -393,6 +393,6 @@ Ogg drops that, and an Ogg cannot hold credentials (`c2patool`: "type is unsuppo
   the API made is kept in `~/.cache/ashenfort-audio`, so shaping the same sounds another way
   (`again`) costs nothing on the machine that made them.
 
-**Still to do before the repository is public:** the ElevenLabs files out of its history (the
-owner's word needed: it writes the history anew); the trailer made again with the new tunes if
-wanted (what is on the site is allowed as it is).
+**Done since (2026-11-28):** the ElevenLabs files taken out of the history, which was written
+anew into a repository begun afresh (`website-plan.md`, *Going open source*), and the trailer
+made again with the new tunes (`tools/trailer.sh`).
