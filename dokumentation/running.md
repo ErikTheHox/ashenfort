@@ -13,7 +13,7 @@ an install, and a command run by an agent hangs.
 | ALSA headers | building on Linux: the sound (`kira` over `cpal`) | `sudo NEEDRESTART_MODE=a apt-get install -y libasound2-dev` |
 | Python 3 (and Pillow) | `token-usage.py` before every commit and the art and sound tools; Pillow only for `tools/halve.py` | `sudo NEEDRESTART_MODE=a apt-get install -y python3 python3-pil` |
 | git and the GitHub CLI | branches, PRs, merges | `sudo NEEDRESTART_MODE=a apt-get install -y git gh`, then `gh auth login` |
-| ffmpeg | making sounds (`tools/elevenlabs.py`), looking at them | `sudo NEEDRESTART_MODE=a apt-get install -y ffmpeg` |
+| ffmpeg | making sounds (`tools/elevenlabs.py`, `tools/stability.py`), looking at them | `sudo NEEDRESTART_MODE=a apt-get install -y ffmpeg` |
 | Xvfb, xdotool, ImageMagick | running the real window on a machine with no display (`--selftest`, menus clicked through) | `sudo NEEDRESTART_MODE=a apt-get install -y xvfb xdotool imagemagick` |
 
 All at once:

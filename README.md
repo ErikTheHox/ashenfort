@@ -135,6 +135,7 @@ cargo test --release
 | `AF_NAME`, `AF_ONLY`, `AF_SIZE` | some tests | The same, for tests |
 | `PIXELLAB_SECRET` | `tools/pixellab.py` | Making new art with PixelLab. Not needed to build: the art is in the repository |
 | `ELEVENLABS_API_KEY` | `tools/elevenlabs.py` | Making new sound with ElevenLabs. Not needed to build: the sound is in the repository |
+| `STABILITY_API_KEY` | `tools/stability.py` | Making sound with Stability AI's Stable Audio instead, whose terms let the files be given away (a trial so far: [`audio-plan.md`](dokumentation/audio-plan.md)) |
 
 ## What it is made with
 
