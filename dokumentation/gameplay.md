@@ -807,25 +807,45 @@ fifth less. Fish are the exception: the docks were a little weak, so the water h
 more and grows back a quarter faster.
 
 **What the food buildings give, measured** (2026-11-28, `tests/town_food.rs`: three valley
-maps of 8192 px, four years, no raids, the villagers building; years 3 and 4):
+maps of 8192 px, four years, no raids, the villagers building; years 3 and 4 a worker-day, all
+four years a building - after that day's changes: a find of forage 2 not 3, farms founded on
+open land first, the town's reach counted right):
 
 | Building | Meals per worker-day | Meals per building a year | |
 |---|---|---|---|
-| Forager | 12.0 | 770 | From its first summer; nothing in winter |
-| Pig farm | 9.4 (6.6 after feed) | 540 (380 after feed) | Eats 30% of what it gives, in other food |
-| Fishing dock | 6.8 | 440 | Nothing in winter |
-| Hunter's lodge | 5.0 (8.7 its first year) | 370 | Falls as its woods are hunted out |
-| Farm | 3.1 | 600-830 in year 4 | 1,550-2,100 with a full field: 2 farms of 12 got there by year 3 |
-| Sheep farm | 0.4 | 35 | Wool is what it is for |
-| A house's garden | - | 13 | |
+| Pig farm | 7.8 (5.4 after feed) | 480 (330 after feed) | Eats 31% of what it gives, in other food |
+| Fishing dock | 6.9 | 440 | Nothing in winter |
+| Forager | 5.4 | 380 | 12.8 and 790 before: a third less a find, and 15-17 huts to a town sharing the woods where 2-6 stood |
+| Hunter's lodge | 3.6 (7.6 its first year) | 290 | Falls as its woods are hunted out, and with 16-18 lodges to a town |
+| Farm | 2.6 | 450 | 1,200-2,000 with a full field: 8 farms of 57 had one in year 4. All a town's farms together gave three times what they did (36,700 meals in years 3 and 4 on the three maps, 10,900 before) |
+| Sheep farm | 0.3 | 20 | Wool is what it is for |
+| A house's garden | - | 11 | |
 
-A farm's field is the strongest food there is, a full one worth two foragers' huts; what holds
-farms back is the forest. The villagers pick a farm's place by its soil alone, most often in
-thick forest; its hands fell the trees one by one (about four a hand a day), so in two springs
-a third of a field is sown; and what is sown late its first year does not ripen before winter.
-Alone and fully staffed (`tests/food_balance.rs`, the second year): farm 990-1,710 on open land
-and 360 in thick forest, forager 930, pig farm 640 (460 after feed), hunter's lodge 480, sheep
-farm 144.
+A farm's full field is the strongest food there is - 1,200 to 2,000 meals a year, three to five
+foragers' huts - but few farms have one. What holds them back:
+
+- **Forest.** Open land is taken first now, where there is any within reach: on one map 7 farms
+  of 19 had a full field by year 4, on the two wooded ones 1 of 38. A farm founded in forest
+  fells a fifth to a third of its trees a year and sows next to nothing its first year.
+- **Feet.** A town's first farm is marked 110 to 240 px from the hall, and the town grows over
+  it: on one map the ground of its land trodden too hard to sow went from 2,250 px to 6,200 in
+  two years, most of it over the winter stubble, and its field from 7,200 px sown to 4,332,
+  2,341 and 1,011 in its fourth spring (found, not fixed).
+
+**A town the villagers build, over four years** (the same runs): until 2026-11-28 not one farm,
+lodge or forager's hut was founded after about day 56 (the town's reach, under *What villagers
+found*): 3 farms a town to the end, and 375, 104 and 272 starved by the end of year 2. With the
+reach right the farms are 14, 24 and 19 by year 4 and 40, 0 and 0 starve by the end of year 2;
+the towns grow nearly twice as large (peaks of 900 to 1,500 people, 480 to 830 before) - and still starve
+from the third winter (844, 1,574 and 981 dead in four years, 903, 1,370 and 1,220 before, of
+a fifth to a third more arrivals over the four years). Newcomers come whatever the stores hold, 4 a day and a
+hundredth of the town more, 12 a day at 800 people; a farm is founded only when the last is
+built, one at a time, and feeds few its first two years in forest; so from year 3 most of
+the grown-ups have no work and the food made does not keep up. The player's population lock is
+what holds a town at what it can feed.
+Alone and fully staffed (`tests/food_balance.rs`, the second year, measured before the forager's
+change): farm 990-1,710 on open land and 360 in thick forest, forager 930, pig farm 640 (460
+after feed), hunter's lodge 480, sheep farm 144.
 
 ## The least kept in store
 
