@@ -13,7 +13,7 @@ out to a post, ordered from a small menu at the right. (The shots made again 202
   kit for another 15 (in red).
 - `ui_company_orders.png` - the company picked out at its post: a light point over each of its
   soldiers, and its order menu at the right, left of the minimap - `HOLD`, `GUARD` (pressed in: its order),
-  `ATTACK`, `MOVE`, `HOME`, `JOIN`.
+  `ATTACK`, `MOVE`, `HOME`, `JOIN`. Its soldiers, how far it shoots and the ground it engages over are figures beside pictures on its second line (since 2026-11-28).
 - `ui_war_panel.png` - the war panel, beside the left-hand buttons: two companies, one full and one still hiring;
   a click on a name finds it, `DISBAND` asks before it acts.
 - `war_joined.png` - two companies, spearmen and bowmen, that met at one flag and were joined:

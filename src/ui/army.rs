@@ -334,7 +334,8 @@ impl Session {
         p.line(&mut y, title, INK);
         // (No limit to how many it raises since 2026-11-24, the owner's: a
         // company up to GARRISON_SIZE, however many are out already.)
-        p.line(&mut y, format!("{} SOLDIERS BELONG TO IT", b.residents), DIM);
+        p.figure(PANEL_PAD, y, b.residents.to_string(), DIM, Look::Pic(art::Pic::People), format!("{} SOLDIERS BELONG TO IT", b.residents));
+        y += LINE;
         // Its training ground, and how far its soldiers are trained (the
         // owner, 2026-11-27).
         let ground = game.ground_of.get(g as usize).is_some_and(|&t| t != crate::sim::building::NONE);
@@ -381,7 +382,8 @@ impl Session {
             p.put(PANEL_PAD + inner - hire, y + (row_h - PLANK_H) / 2, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g, arm)), Look::Plank { chosen: false });
             y += row_h + 2;
         }
-        p.line(&mut y, format!("{} WITHOUT WORK", game.reserves()), DIM);
+        p.figure(PANEL_PAD, y, game.reserves().to_string(), DIM, Look::Pic(art::Pic::NoWork), format!("{} WITHOUT WORK, TO HIRE FROM", game.reserves()));
+        y += LINE;
         // Its companies.
         let here: Vec<&Company> = game.companies.iter().filter(|c| c.home == g).collect();
         if !here.is_empty() {
@@ -423,7 +425,13 @@ impl Session {
         let mut p = ArmyPanel::new(3 * w + 2 * GAP + 2 * PANEL_PAD);
         let mut y = PANEL_PAD;
         p.line(&mut y, c.name(), INK);
-        p.line(&mut y, format!("{} OF {}{}", c.members.len(), c.size, if c.short() { " - HIRING" } else { "" }), DIM);
+        // Its figures as pictures on one line, the words in their tips
+        // (2026-11-28; a line of words each before): its soldiers of its
+        // size, and its reach below.
+        let (mut x, fy) = (PANEL_PAD, y);
+        y += LINE;
+        let hiring = if c.short() { " - HIRING" } else { "" };
+        x += p.figure(x, fy, format!("{}/{}", c.members.len(), c.size), if c.short() { WARN } else { DIM }, Look::Pic(art::Pic::People), format!("{} OF {} SOLDIERS{hiring}", c.members.len(), c.size)) + 2 * CHAR_W;
         p.line(&mut y, company_state(c), DIM);
         if let Some(line) = training_line(self.game.training(|s| s.company == c.id)) {
             p.line(&mut y, line, DIM);
@@ -434,17 +442,18 @@ impl Session {
         if let Some(reach) = self.game.company_reach(c.id) {
             let bowmen = self.game.soldiers.iter().any(|s| s.company == c.id && s.arm.bow());
             match reach.shoots {
-                Some((_, r)) => p.line(&mut y, format!("SHOOTS {r:.0} PX"), super::SHOOT_RING),
-                None if bowmen => p.line(&mut y, format!("SHOOTS {BOW_RANGE:.0} PX"), super::SHOOT_RING),
-                None => {}
+                Some((_, r)) => Some(r),
+                None if bowmen => Some(BOW_RANGE),
+                None => None,
             }
-            let engages = match reach.engages {
-                Some((_, r)) if c.formed && c.out => format!("ENGAGES {r:.0} PX ROUND ITS POST"),
-                Some((_, r)) => format!("ENGAGES {r:.0} PX ROUND ITS GARRISON"),
-                None if reach.anywhere => "ENGAGES ANYWHERE".to_string(),
-                None => "ENGAGES ONLY WHAT COMES IN REACH".to_string(),
+            .map(|r| x += p.figure(x, fy, format!("{r:.0}"), super::SHOOT_RING, Look::Small(Cargo::Bows), format!("SHOOTS {r:.0} PX - THE RED RING")) + 2 * CHAR_W);
+            let (engages, tip) = match reach.engages {
+                Some((_, r)) if c.formed && c.out => (format!("{r:.0}"), format!("ENGAGES {r:.0} PX ROUND ITS POST - THE GOLD RING")),
+                Some((_, r)) => (format!("{r:.0}"), format!("ENGAGES {r:.0} PX ROUND ITS GARRISON - THE GOLD RING")),
+                None if reach.anywhere => ("ALL".to_string(), "ENGAGES ANYWHERE".to_string()),
+                None => ("0".to_string(), "ENGAGES ONLY WHAT COMES IN REACH".to_string()),
             };
-            p.line(&mut y, engages, super::ENGAGE_RING);
+            p.figure(x, fy, engages, super::ENGAGE_RING, Look::Small(Cargo::Swords), tip);
         }
         // What its soldiers carry between them (the owner, 2026-11-22): the
         // kit (a raider's sword once issued), armour, the arrows in their

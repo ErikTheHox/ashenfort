@@ -830,20 +830,21 @@ const SPEED_STEP: i32 = 6;
 /// The wave timer: a plank of its own under the clock, its right end with
 /// the clock's (the owner, 2026-11-23) (x, y, w, h).
 fn wave_plaque(fw: i32) -> (i32, i32, i32, i32) {
-    let w = art::TOP_ICON + 2 + text_width("WAVE IN 99 DAYS") + 2 * 8;
+    let w = art::TOP_ICON + 2 + text_width("99D") + 2 * 8;
     (fw - 4 - PLAQUE_H - w, TOP_BAR, w, PLAQUE_H)
 }
 
-/// The wave timer's words for `left` days to the next raid, and whether it
-/// is the last day: whole days rounded up, under a day the hours.
+/// The wave timer's figure beside its skull for `left` days to the next
+/// raid, and whether it is the last day: whole days rounded up ("15D"),
+/// under a day the hours ("14H"), then "NOW" (in words - "WAVE IN 15 DAYS"
+/// - till 2026-11-28; the words are in its tip).
 pub fn wave_in(left: f32) -> (String, bool) {
     if left <= 0.0 {
-        ("WAVE NOW".to_string(), true)
+        ("NOW".to_string(), true)
     } else if left < 1.0 {
-        (format!("WAVE IN {} H", (left * 24.0).ceil() as u32), true)
+        (format!("{}H", (left * 24.0).ceil() as u32), true)
     } else {
-        let days = left.ceil() as u32;
-        (format!("WAVE IN {days} DAY{}", if days == 1 { "" } else { "S" }), false)
+        (format!("{}D", left.ceil() as u32), false)
     }
 }
 
@@ -5009,7 +5010,7 @@ impl Session {
                 // (And what it brings, by the town as it is now: the
                 // skeletons grow with the people - the owner, 2026-11-27.)
                 let mix = g.raid_mix(g.raids_sent + 1, raid);
-                let mut lines = vec![format!("THE NEXT RAID COMES ON DAY {raid}, FROM {side}"), format!("ABOUT {} OF THE DEAD:", mix.total())];
+                let mut lines = vec![format!("THE NEXT WAVE OF THE DEAD COMES ON DAY {raid}, FROM {side}"), format!("ABOUT {} OF THE DEAD:", mix.total())];
                 lines.extend(mix.kinds().into_iter().map(|(n, name)| format!("  {n} {name}")));
                 wave_tip = Some(lines);
             }
@@ -6275,6 +6276,25 @@ mod tests {
         s.pinned = None;
         let panels = s.army_panels(fw, fh);
         assert!(panels.len() == 1 && panels[0].x > fw / 2 && clear(&panels[0]), "alone, at the right: {}", panels[0].x);
+    }
+
+    /// A picked company's figures are pictures with the words in their tips
+    /// (2026-11-28): its soldiers of its size, and the ground it engages over.
+    #[test]
+    fn a_companys_figures_say_their_words_in_tips() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.picked = vec![s.game.companies[0].id];
+        let panels = s.army_panels(640, 360);
+        let p = panels.last().expect("the order menu");
+        let tips: Vec<String> = (p.y..p.y + 3 * LINE).flat_map(|my| (p.x..p.x + p.w).map(move |mx| (mx, my))).filter_map(|(mx, my)| p.tip_at(mx, my)).collect();
+        assert!(tips.iter().any(|t| t.starts_with("0 OF 5 SOLDIERS")), "its soldiers: {tips:?}");
+        assert!(tips.iter().any(|t| t.starts_with("ENGAGES")), "the ground it engages over: {tips:?}");
     }
 
     /// A wall in hand shows its killing slits toward the dead (the owner,

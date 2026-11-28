@@ -4747,3 +4747,4 @@ Make sure the testing stil builds it, but not in real games, player are the only
 2026-11-28 05:08 UTC  PR #620: The game renamed - Final Defense is Ashenfort (the program, the crate, the saves folder, FD_ to AF_)
 2026-11-28 05:14 UTC  PR #622: A real README; tools/build.sh and a GitHub workflow for the four builds (Windows and Linux, x64 and ARM64)
 2026-11-28 05:21 UTC  PR #621: New game: FIRST WAVE - Default, +6 days or +12 days (the dead's whole clock moved back)
+2026-11-28 05:23 UTC  PR #619: Windows open by what opened them - the left-hand buttons' in a row at the left (war panel, statistics), a clicked thing's panel beside its card at the right, none over the minimap, the buttons or the tabs
