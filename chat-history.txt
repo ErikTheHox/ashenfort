@@ -4216,6 +4216,8 @@ regenerate amb_campfire.ogg there is some strange sounds, i want more the sparks
 i closed the all other agents, one did some rework on the ci-cd pipeline, we are now ready to continue deploying the system deployment of the github. What do we need to do next. purging the old sound system using the new sounds, i filled in some extra credits also. I want to keep the history for the code and everything else we need to purge the old sounds. tell me what you want to do to proceed
 tell me what will happen to the commit history?
 go with new repository, no-reply emails, remake the trailer
+1 and 2 are done, push the tag
+now it is there
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".

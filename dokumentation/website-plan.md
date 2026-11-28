@@ -281,9 +281,15 @@ away. So:
   keeps the 647 pull requests' pages); a new `ErikTheHox/ashenfort` begun from the new
   history. **Pull requests are numbered from 1 again**: "PR #642" in `chat-history.txt` and in
   the merge messages up to 2026-11-28 is the archive's.
-- **Still the owner's:** `RELEASE_TOKEN` given to the new repository and set in it (then the
-  tag `v0.1.0` is pushed and the release made again); clones on other machines made anew,
-  never pushed from; and the switch to public.
+- **Done the same evening:** the owner's GitHub account keeps its address private (a merge
+  made on github.com had put the real one on PR #1's merge commit, which was made again);
+  `RELEASE_TOKEN` given to the new repository and set in it; the tag `v0.1.0` pushed, its five
+  builds made and released again; the trailer made again with the new music and on the site
+  with the page's line on what made the sound (`ashenfort-site` PR #9), whose deploy fetched
+  the release from the new repository. Looked at on ashenfort.com: the page, the new trailer's
+  file, the four downloads and the demo's files are served.
+- **Still the owner's:** clones on other machines made anew, never pushed from; and the
+  switch to public.
 
 - **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
   pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS
