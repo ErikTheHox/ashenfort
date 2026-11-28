@@ -4218,6 +4218,9 @@ tell me what will happen to the commit history?
 go with new repository, no-reply emails, remake the trailer
 1 and 2 are done, push the tag
 now it is there
+make the repository public
+  PR #1's page in the new ashenfort repository links to a leftover commit that shows your real email address, and I cannot remove it. How do you want to go public? -> Recreate, then public (Recommended)
+how to avoid this in the new version
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4828,6 +4831,6 @@ its now done
 2026-11-28 20:48 UTC  PR #644: amb_campfire made again - a pine fire, sparks and cracking all the time
 2026-11-28 21:01 UTC  PR #645: The henhouse - eggs every day, winter too, from 8 fed hens (a new good, Eggs); the villagers found one from 40 people while food is short; tests/town_food.rs counts what is made as the day turns
 2026-11-28 21:07 UTC  PR #647: v0.1.0, the first release - tagged, built, and on ashenfort.com eight minutes later (four downloads and the demo; ashenfort-site #7, #8); the README says where it is
-(2026-11-28: the history written anew into a repository begun afresh; the numbers above are the pull requests of the old one, now the private ashenfort-archive. From here on they are the new repository's, from 1.)
 2026-11-28 21:26 UTC  PR #1: The history written anew without the old sound, in a repository begun afresh (docs)
 2026-11-28 21:47 UTC  PR #2: website-plan - v0.1.0 released again from the new repository, the trailer made again (docs)
+(2026-11-28: the history written anew into a repository begun afresh, twice: the numbers down to #647 are the pull requests of the old one, now the private ashenfort-archive, and the #1 and #2 above those of one in between. From here on they are the public repository's, from 1.)

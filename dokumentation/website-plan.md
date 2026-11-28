@@ -288,8 +288,18 @@ away. So:
   with the page's line on what made the sound (`ashenfort-site` PR #9), whose deploy fetched
   the release from the new repository. Looked at on ashenfort.com: the page, the new trailer's
   file, the four downloads and the demo's files are served.
-- **Still the owner's:** clones on other machines made anew, never pushed from; and the
-  switch to public.
+- **Public since 2026-11-28** (the owner: "make the repository public"). One more thing first:
+  the merge commit GitHub had made with the real address was off `main`, but its pull request's
+  page still led to it, and neither can be deleted. So the repository was begun afresh once
+  more from the same clean history - the one in between is the private `ashenfort-tmp`, for
+  the owner to delete - with the v0.1.0 release put in from the very files the site serves
+  (the same SHA-256, no build run). Its two pull requests (#1, #2) are therefore not this
+  repository's either: **here they are numbered from 1 from this one on.** Looked at from
+  outside, not signed in: the repository's page, a raw file, the release and a download; the
+  old commits' ids and the commit with the address are not found.
+- **Still the owner's:** `RELEASE_TOKEN` given to this repository and set in it once more,
+  before the next release (the token names repositories one by one); `ashenfort-tmp` deleted;
+  clones on other machines made anew, never pushed from.
 
 - **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
   pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS
