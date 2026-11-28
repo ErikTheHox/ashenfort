@@ -22,3 +22,9 @@ flate2 = "1"
 # The whole world is drawn on the CPU; unoptimised per-pixel loops are unusable.
 [profile.dev]
 opt-level = 2
+
+# miniquad 0.4.11 with one fix: on ARM64 Windows it never stored the window's state (that line
+# was compiled for x86 and x86_64 only), so the window got no mouse or key events at all.
+# Drop this once a miniquad release keys those lines on pointer width.
+[patch.crates-io]
+miniquad = { path = "vendor/miniquad" }
