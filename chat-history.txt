@@ -4783,3 +4783,4 @@ how did it go?
 2026-11-28 17:04 UTC  PR #635: website-plan - the site is live at ashenfort.com, served from the owner's homelab (docs)
 2026-11-28 17:18 UTC  PR #636: The repository renamed on GitHub - ErikTheHox/ashenfort (docs)
 2026-11-28 17:36 UTC  PR #637: The MIT licence, THIRD-PARTY.md and ASSETS.md; the history searched for keys (none); ElevenLabs' terms keep the sound out of a public repository
+2026-11-28 19:16 UTC  PR #638: Forest farms clear their land - 8 helpers while felling, foresters fell on a forest farm's land first, cleared land counted when the tree is cut up, a planned way from the barn's door to the tree (free hands sent there trod the fields between: not in)
