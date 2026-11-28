@@ -6,9 +6,6 @@ edition = "2024"
 [dependencies]
 # Shell only: window, input, upscaling. (Its own audio is too plain: kira plays the sound.)
 macroquad = "0.4.16"
-# Sound and music (the window only, `app/audio.rs`): mixer tracks, tweens, streaming, panning.
-# Built on cpal: WASAPI on Windows; on Linux it needs libasound2-dev to build.
-kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", "vorbis"] }
 rayon = "1"
 # Same major version macroquad already builds, so this adds no compile time.
 image = { version = "0.24", default-features = false, features = ["png"] }
@@ -19,6 +16,20 @@ serde = { version = "1", features = ["derive"] }
 ciborium = "0.2"
 flate2 = "1"
 
+# Sound and music (the window only, `src/audio.rs`): mixer tracks, tweens, streaming, panning.
+# Built on cpal: WASAPI on Windows; on Linux it needs libasound2-dev to build.
+# Not in a browser (`wasm32`): kira has no streamed sound there, and cpal would bring in
+# wasm-bindgen, which macroquad's loader does not speak. The browser build is silent
+# (`src/audio_silent.rs`).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", "vorbis"] }
+
 # The whole world is drawn on the CPU; unoptimised per-pixel loops are unusable.
 [profile.dev]
 opt-level = 2
+
+# miniquad 0.4.11 with one fix: on ARM64 Windows it never stored the window's state (that line
+# was compiled for x86 and x86_64 only), so the window got no mouse or key events at all.
+# Drop this once a miniquad release keys those lines on pointer width.
+[patch.crates-io]
+miniquad = { path = "vendor/miniquad" }

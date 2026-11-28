@@ -4,6 +4,11 @@ One cargo package: a library with everything, and a small binary. Only `src/app.
 macroquad, so the simulation and the renderer run the same with or without a window. That is
 what makes headless screenshots and tests possible.
 
+miniquad (macroquad's window) is a patched copy in `vendor/miniquad` (`[patch.crates-io]` in
+`Cargo.toml`): 0.4.11 stored the window's state for its message handler only on x86 and
+x86_64, so on ARM64 Windows every mouse and key message was dropped (the menus could not be
+clicked). The two lines now go by pointer width. Drop the copy once a release does the same.
+
 The rules of the game are in [gameplay.md](gameplay.md); this file is about how the code does it.
 
 ## The window's screens
@@ -105,6 +110,47 @@ starting if one ended, then faded over 6 s). Back in battle meanwhile, its tune 
 With no sound device (the headless runs, Xvfb) the manager is not made and the game runs silent.
 The sounds are made with ElevenLabs (`tools/elevenlabs.py`, the list in `tools/sounds.txt`):
 see [audio-plan.md](audio-plan.md).
+
+## In a browser (`wasm32`, since 2026-11-28)
+
+The same game built for `wasm32-unknown-unknown` runs in a browser page as the website's demo
+(`tools/build.sh web`; [website-plan.md](website-plan.md), *The game in a browser*). A page
+gives a program one thread, no clock of its own, no files and no window to close, so a few
+things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` or
+`config::IN_BROWSER`, the other builds unchanged:
+
+- **The time** (`clock.rs`): `std::time` stops a program in a browser. Everything asks `clock`
+  (`unix`, the time of day; `seconds`, a stopwatch): the system's clock - in a browser the
+  page's, which the window hands over as it opens (`clock::set`). **New code the window runs
+  must not call `std::time::Instant::now` or `SystemTime::now`.**
+- **Threads.** `rayon` falls back to the one thread by itself. What asked for threads of its
+  own does not:
+  - *A session being made* (`app::loading`): there it waits till the loading screen has been
+    shown for two frames, and is then made on the frame's thread; the page stands still while it
+    is (a new world on the small map: 3.4 s measured).
+  - *The flow fields* (`sim::field_in_background`): natively a pool of their own threads. In a
+    browser they wait in two lines - the hubs' fields and the map-wide ones - and each tick
+    works through so many cells of each (`sim::work_fields`, `FIELD_CELLS_NEAR`,
+    `FIELD_CELLS_FAR`). For this a field's work can be stopped and taken up again:
+    `nav::FieldWork` (`build_field` is one go of it), the same field however it is cut up
+    (`tests/field_speed.rs`). Worked out all at once they held the page still for half a second
+    in a large town and 1.3 s for the three map-wide fields. A game that waits for its fields
+    (`never_wait` off: the title's scene) works them all out when it asks.
+  - *The autosave's writing* (`save::write_behind`) is never asked for: nothing is stored.
+- **Sound:** none yet. `audio_silent.rs` stands in for `audio.rs` (`main.rs` picks), and `kira`
+  is not built for `wasm32` at all (`Cargo.toml`): it has no streamed sound there, and `cpal`
+  would bring in `wasm-bindgen`, which macroquad's loader does not speak. The 33 MB of sound
+  are therefore not in the browser build: 4.6 MB, 1.5 MB gzipped.
+- **Files:** none. `store` is off (no settings, saves or scores kept); SAVE, LOAD and QUIT are
+  greyed in the menus (`ui/menu.rs`), and the new game page offers the small map only.
+- **Drawing** is most of a frame's work on one thread. The window takes the page's own pixels
+  (`high_dpi` off), opens at the smallest pixel size from the default up at which the frame has
+  no more than `BROWSER_FRAME_PX` pixels, and its frame gets no finer zoomed out till the
+  drawing proves quick (`coarse` begins at that pixel size).
+- **The page** (`web/index.html`, `web/ashenfort.js`; miniquad's loader `gl.js`) starts the
+  game and hands it its address as the command line (`browser.rs`: `play/?seed=7&map=fjord` is
+  `--seed 7 --map fjord`; what cannot be read is left out). What goes wrong is written on the
+  page.
 
 ## Settings and key bindings (`settings.rs`)
 

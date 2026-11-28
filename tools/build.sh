@@ -5,13 +5,20 @@
 #   tools/build.sh windows-x64      one or more by name
 #   tools/build.sh --list           what there is, and what this machine can make
 #
-# The builds: windows-x64, windows-arm64, linux-x64, linux-arm64. From Linux or
+# The builds: windows-x64, windows-arm64, linux-x64, linux-arm64, and web (the
+# game for a browser: dist/web/, a folder a web server serves - see below). From Linux or
 # WSL the two Windows builds are cross-built with cargo-xwin, whatever the
 # machine's processor; the Linux build is made for the machine's own processor
 # only (the other needs that processor's linker and ALSA). GitHub builds all
 # four, each on a machine of its own kind: .github/workflows/build.yml.
 # Each lands as dist/ashenfort-VERSION-NAME[.exe]. Art and sound are built into
 # it, so the one file is the whole game.
+#
+# web: the browser demo (dokumentation/website-plan.md) - ashenfort.wasm, the page
+# that starts it (web/index.html, web/ashenfort.js) and miniquad's loader (gl.js,
+# from the cargo registry), together in dist/web/. One thread, the small map, no
+# sound, no saves. A browser will not start it from a file: serve the folder
+# (python3 -m http.server -d dist/web 8000) and open http://localhost:8000.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,8 +27,9 @@ declare -A TRIPLE=(
     [windows-arm64]=aarch64-pc-windows-msvc
     [linux-x64]=x86_64-unknown-linux-gnu
     [linux-arm64]=aarch64-unknown-linux-gnu
+    [web]=wasm32-unknown-unknown
 )
-ALL=(windows-x64 windows-arm64 linux-x64 linux-arm64)
+ALL=(windows-x64 windows-arm64 linux-x64 linux-arm64 web)
 
 case "$(uname -m)" in
     x86_64) OWN=linux-x64 ;;
@@ -34,6 +42,8 @@ why_not() {
     case "$1" in
         windows-*)
             cargo xwin --version >/dev/null 2>&1 || echo "needs cargo-xwin: cargo install --locked cargo-xwin" ;;
+        web)
+            rustup target list --installed 2>/dev/null | grep -q '^wasm32-unknown-unknown$' || echo "needs the browser target: rustup target add wasm32-unknown-unknown" ;;
         "$OWN")
             pkg-config --exists alsa 2>/dev/null || echo "needs the ALSA headers: sudo apt-get install -y libasound2-dev pkg-config" ;;
         linux-*)
@@ -89,6 +99,21 @@ for name in "${WANTED[@]}"; do
     triple="${TRIPLE[$name]}"
     echo "== $name ($triple)"
     rustup target add "$triple" >/dev/null 2>&1 || true
+    if [[ "$name" == web ]]; then
+        cargo build --release --locked --target "$triple"
+        # The loader is miniquad's own, of the version the game was built with.
+        # (miniquad is vendored while it carries a fix: vendor/miniquad. Else from the registry.)
+        loader=vendor/miniquad/js/gl.js
+        if [[ ! -f "$loader" ]]; then
+            miniquad="$(sed -n '/^name = "miniquad"$/{n;s/version = "\(.*\)"/\1/p;}' Cargo.lock)"
+            loader="$(find "${CARGO_HOME:-$HOME/.cargo}/registry/src" -path "*/miniquad-$miniquad/js/gl.js" 2>/dev/null | head -1)"
+        fi
+        [[ -f "$loader" ]] || { echo "miniquad's gl.js not found (vendor/miniquad/js, or the cargo registry)" >&2; exit 1; }
+        rm -rf dist/web && mkdir -p dist/web
+        cp "$TARGET_DIR/$triple/release/ashenfort.wasm" "$loader" web/index.html web/ashenfort.js dist/web/
+        MADE+=("dist/web/ashenfort.wasm")
+        continue
+    fi
     case "$name" in
         windows-*) cargo xwin build --release --locked --target "$triple"; ext=.exe ;;
         *) cargo build --release --locked --target "$triple"; ext= ;;

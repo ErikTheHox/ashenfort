@@ -34,7 +34,7 @@ const SEED: u64 = 1;
 /// The four kinds of map are drawn at this size: a pixel to RELIEF_CELL.
 const MAP_SIZE: usize = 8192;
 
-type P = (f32, f32);
+pub(crate) type P = (f32, f32);
 
 /// A picture `save_png` wrote, written again as small as a PNG goes -
 /// without the alpha it has no use for, packed its hardest: a page fetches these.
@@ -80,7 +80,7 @@ fn played(session: &mut Session, at: P, name: &str, out: &str) {
 }
 
 /// The game stepped on to `frac` of the day `day`.
-fn until(game: &mut Game, day: u32, frac: f32) {
+pub(crate) fn until(game: &mut Game, day: u32, frac: f32) {
     let target = day as u64 * DAY_TICKS as u64 + (frac * DAY_TICKS as f32) as u64;
     while game.clock.tick < target {
         game.tick();
@@ -94,7 +94,7 @@ fn built(game: &Game, kind: Kind) -> Vec<P> {
 
 /// What a picture is of: the view is put on it.
 #[derive(Clone, Copy)]
-enum Of {
+pub(crate) enum Of {
     Hall,
     /// Where the houses stand thickest.
     Homes,
@@ -102,7 +102,7 @@ enum Of {
     A(Kind),
 }
 
-fn spot(game: &Game, of: Of, hall: P) -> P {
+pub(crate) fn spot(game: &Game, of: Of, hall: P) -> P {
     match of {
         Of::Hall => hall,
         Of::Homes => {
@@ -144,14 +144,21 @@ const YEAR: [Moment; 10] = [
 /// The same town left alone, in snow.
 const WINTER: [Moment; 2] = [(26, 0.51, "winter", Of::Homes, 1), (26, 0.93, "winter-night", Of::Homes, 1)];
 
+/// The town's defence, as `fortify` set it up.
+pub(crate) struct Fort {
+    line: u16,
+    /// How far east of the hall the wall's middle stands, and where that is.
+    pub(crate) r: f32,
+    pub(crate) mid: P,
+    companies: Vec<u32>,
+}
+
 /// The eve (day 19, a clear morning): a stone wall across the east of the
 /// town, bowed toward the way the first raids come, its gatehouses where the
 /// roads cross it; two towers on it with their crews; three garrisons
-/// behind it, a company of swordsmen and two of bowmen, armed from stock and
-/// sent up on the wall. Two days on, the dead: 150 and three giants on the
-/// open ground before it at mid-morning, and as many again at dusk.
-fn defence(game: &mut Game, renderer: &mut Renderer, hall: P, out: &str) {
-    use crate::sim::dead::{DeadKind, Muster, Skeleton};
+/// behind it, a company of swordsmen and two of bowmen, armed from stock.
+/// None if no wall could be laid.
+pub(crate) fn fortify(game: &mut Game, hall: P) -> Option<Fort> {
     use crate::sim::npc::Cargo;
     use crate::sim::war::Arm;
     use crate::sim::Command;
@@ -162,18 +169,14 @@ fn defence(game: &mut Game, renderer: &mut Renderer, hall: P, out: &str) {
     const BOW: f32 = 70.0;
     let at = |east: f32, south: f32| (hall.0 + east, hall.1 + south);
     // (Further out, if something stands in its way.)
-    let Some((line, r)) = (0..12).map(|k| OUT + k as f32 * 20.0).find_map(|r| {
+    let (line, r) = (0..12).map(|k| OUT + k as f32 * 20.0).find_map(|r| {
         let plan = game.plan_line(Kind::StoneWall, at(r - BOW, HALF), Some(at(r, 0.0)), at(r - BOW, -HALF), false);
         game.place_line(plan, true).ok().map(|l| (l, r))
-    }) else {
-        println!("no wall could be laid: no pictures of the defence");
-        return;
-    };
+    })?;
     let gates: Vec<u16> = game.lines[line as usize].as_ref().map_or(Vec::new(), |l| l.gates.clone());
     for g in gates {
         game.finish(g);
     }
-    let mid = at(r, 0.0);
     for south in [-HALF * 0.45, HALF * 0.45] {
         let p = at(r - BOW * 0.25, south);
         let tower = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: p.0, y: p.1, dx: -1.0, dy: 0.0 });
@@ -198,48 +201,77 @@ fn defence(game: &mut Game, renderer: &mut Renderer, hall: P, out: &str) {
         }
     }
     game.set_stock(Cargo::Food, game.stock(Cargo::Food).max(3000));
-    // A day for them to arm and meet; then up on the wall, each company on
-    // a stretch of its own: the nearest point to it they can be sent up at.
-    until(game, 20, 0.30);
-    let samples: Vec<(f32, P)> = game.lines[line as usize].as_ref().map_or(Vec::new(), |l| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).map(|p| (p.s / l.len, (p.x, p.y))).collect());
-    let n = companies.len() as f32;
-    for (k, &id) in companies.iter().enumerate() {
+    Some(Fort { line, r, mid: at(r, 0.0), companies })
+}
+
+/// The companies sent up on the wall, each on a stretch of its own: the
+/// nearest point to it they can be sent up at.
+pub(crate) fn man(game: &mut Game, fort: &Fort) {
+    use crate::sim::Command;
+    let samples: Vec<(f32, P)> = game.lines[fort.line as usize].as_ref().map_or(Vec::new(), |l| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).map(|p| (p.s / l.len, (p.x, p.y))).collect());
+    let n = fort.companies.len() as f32;
+    for (k, &id) in fort.companies.iter().enumerate() {
         let want = 0.5 + (k as f32 + 0.5 - n / 2.0) * 0.2;
         let mut near: Vec<&(f32, P)> = samples.iter().collect();
         near.sort_by(|a, b| (a.0 - want).abs().total_cmp(&(b.0 - want).abs()));
         let _ = near.into_iter().step_by(8).take(60).find(|(_, p)| game.apply(Command::Move(id, *p)).is_ok() && game.companies.iter().any(|c| c.id == id && c.wall.is_some()));
     }
+}
+
+/// The dead put on the open ground 150 px before the wall, `wave` (0, 1)
+/// telling them apart: 150 in ranks, some armoured, and three giants,
+/// arrayed as a raid comes. The first of their ids.
+pub(crate) fn raise(game: &mut Game, fort: &Fort, wave: u32) -> u32 {
+    use crate::sim::dead::{DeadKind, Muster, Skeleton};
+    let first = 10_000 + wave * 2_000;
+    let start = (fort.mid.0 + 150.0, fort.mid.1);
+    let mut horde = Vec::new();
+    for k in 0..150 {
+        let (i, j) = ((k % 25) as f32 - 12.0, (k / 25) as f32);
+        game.skeletons.push(Skeleton::new(first + k, start.0 + j * 6.0, start.1 + i * 6.0, if k % 9 == 4 { DeadKind::Armoured } else { DeadKind::Skeleton }));
+        horde.push(first + k);
+    }
+    for k in 0..3 {
+        game.skeletons.push(Skeleton::new(first + 1_000 + k, start.0 + 50.0, start.1 + (k as f32 - 1.0) * 60.0, DeadKind::Giant));
+        horde.push(first + 1_000 + k);
+    }
+    game.musters.push(Muster::arrayed(99 + wave, &horde));
+    first
+}
+
+/// The view between the wall's middle and the middle of the dead of a wave.
+pub(crate) fn fight_view(game: &Game, fort: &Fort, first: u32) -> P {
+    let (n, x, y) = game.skeletons.iter().filter(|s| s.id >= first).fold((0.0f32, 0.0f32, 0.0f32), |(n, x, y), s| (n + 1.0, x + s.x, y + s.y));
+    if n > 0.0 { ((x / n + fort.mid.0) / 2.0, (y / n + fort.mid.1) / 2.0) } else { fort.mid }
+}
+
+/// The defence in pictures: the town fortified on its eve (`fortify`), its
+/// companies given a day to arm and meet and sent up on the wall (`man`);
+/// two days on, the dead (`raise`) on the open ground before it at
+/// mid-morning, and as many again at dusk.
+fn defence(game: &mut Game, renderer: &mut Renderer, hall: P, out: &str) {
+    let Some(fort) = fortify(game, hall) else {
+        println!("no wall could be laid: no pictures of the defence");
+        return;
+    };
+    until(game, 20, 0.30);
+    man(game, &fort);
     until(game, 21, 0.36);
-    println!("the wall {r:.0} px east: {} soldiers, {} up on it", game.soldiers.len(), game.soldiers.iter().filter(|s| s.up.is_some()).count());
-    picture(game, renderer, mid, 2, "wall", out);
-    picture(game, renderer, at(r - 40.0, 0.0), 1, "wall-close", out);
+    println!("the wall {:.0} px east: {} soldiers, {} up on it", fort.r, game.soldiers.len(), game.soldiers.iter().filter(|s| s.up.is_some()).count());
+    picture(game, renderer, fort.mid, 2, "wall", out);
+    picture(game, renderer, (fort.mid.0 - 40.0, fort.mid.1), 1, "wall-close", out);
     // The dead, by day and by night. A picture every 150 ticks was looked
     // at: these are kept (how many 150s on, and its name).
     let waves: [(f32, &[(u32, &str)]); 2] = [(0.40, &[(2, "horde"), (11, "gate")]), (0.80, &[(4, "night-attack"), (8, "fires")])];
     for (wave, (frac, kept)) in waves.into_iter().enumerate() {
         until(game, 21, frac);
-        let first = 10_000 + wave as u32 * 2_000;
-        let start = at(r + 150.0, 0.0);
-        let mut horde = Vec::new();
-        for k in 0..150 {
-            let (i, j) = ((k % 25) as f32 - 12.0, (k / 25) as f32);
-            game.skeletons.push(Skeleton::new(first + k, start.0 + j * 6.0, start.1 + i * 6.0, if k % 9 == 4 { DeadKind::Armoured } else { DeadKind::Skeleton }));
-            horde.push(first + k);
-        }
-        for k in 0..3 {
-            game.skeletons.push(Skeleton::new(first + 1_000 + k, start.0 + 50.0, start.1 + (k as f32 - 1.0) * 60.0, DeadKind::Giant));
-            horde.push(first + 1_000 + k);
-        }
-        game.musters.push(Muster::arrayed(99 + wave as u32, &horde));
+        let first = raise(game, &fort, wave as u32);
         for step in 1..=kept.iter().map(|k| k.0).max().unwrap_or(0) {
             for _ in 0..150 {
                 game.tick();
             }
             let Some(&(_, name)) = kept.iter().find(|k| k.0 == step) else { continue };
-            // (The view between the wall's middle and the middle of the dead.)
-            let (n, x, y) = game.skeletons.iter().filter(|s| s.id >= first).fold((0.0f32, 0.0f32, 0.0f32), |(n, x, y), s| (n + 1.0, x + s.x, y + s.y));
-            let view = if n > 0.0 { ((x / n + mid.0) / 2.0, (y / n + mid.1) / 2.0) } else { mid };
-            picture(game, renderer, view, 1, name, out);
+            picture(game, renderer, fight_view(game, &fort, first), 1, name, out);
             println!("{name}: day {} {:.2}, {} of the dead, {} soldiers, {} slain, {} fallen", game.clock.day(), game.clock.day_frac(), game.skeletons.len(), game.soldiers.len(), game.slain, game.fallen);
         }
     }
@@ -272,6 +304,25 @@ fn maps(out: &str) {
     }
 }
 
+/// A line of text in the game's letters, drawn as the interface draws it
+/// and enlarged `k` times, centred across `target` with its top at `y`, a
+/// dark shadow under it; `alpha` of 255 is solid.
+pub(crate) fn words(target: &mut Frame, s: &str, y: usize, k: usize, color: [u8; 3], alpha: u32) {
+    let mut small = Frame::layer(font::width_as_is(s) as usize + 2, 12, UI_DETAIL);
+    font::text_as_is(&mut small, 1, 2, s, [255, 255, 255]);
+    let (w, h) = (small.pw(), small.ph());
+    let x0 = target.w.saturating_sub(w * k) / 2;
+    for (shift, c) in [(k, [12, 10, 10]), (0, color)] {
+        for v in 0..h * k {
+            for u in 0..w * k {
+                if small.px[(v / k) * w + u / k][3] != 0 {
+                    target.blend((x0 + u + shift) as i32, (y + v + shift) as i32, c, alpha);
+                }
+            }
+        }
+    }
+}
+
 /// The picture shown where the site is linked (1200 x 628): the town in
 /// autumn, darkened, the game's name and the title's line over it in the
 /// game's own letters.
@@ -288,28 +339,25 @@ fn card(game: &Game, renderer: &mut Renderer, hall: P, out: &str) {
             card.px[y * card.w + x] = [(p[0] as u32 * 11 / 20) as u8, (p[1] as u32 * 11 / 20) as u8, (p[2] as u32 * 11 / 20) as u8, 255];
         }
     }
-    // (A line of text drawn as the interface draws it and enlarged `k`
-    // times, centred, a shadow under it.)
-    let mut line = |s: &str, y: usize, k: usize, color: [u8; 3]| {
-        let mut small = Frame::layer(font::width_as_is(s) as usize + 2, 12, UI_DETAIL);
-        font::text_as_is(&mut small, 1, 2, s, [255, 255, 255]);
-        let (w, h) = (small.pw(), small.ph());
-        let x0 = card.w.saturating_sub(w * k) / 2;
-        for (shift, c) in [(k, [12, 10, 10]), (0, color)] {
-            for v in 0..h * k {
-                for u in 0..w * k {
-                    if small.px[(v / k) * w + u / k][3] != 0 {
-                        card.blend((x0 + u + shift) as i32, (y + v + shift) as i32, c, 255);
-                    }
-                }
-            }
-        }
-    };
-    line("Ashenfort", 190, 4, [245, 200, 90]);
-    line("The end of the world, and a town", 370, 2, [240, 232, 214]);
+    words(&mut card, "Ashenfort", 190, 4, [245, 200, 90], 255);
+    words(&mut card, "The end of the world, and a town", 370, 2, [240, 232, 214], 255);
     let path = Path::new(out).join("card.png");
     save_png(&card, &path, 1);
     shrink(&path);
+}
+
+/// The town of the pictures (and of the trailer, `trailer.rs`), as it
+/// begins: map 1 at 4,096 px, the town hall marked in its middle with a
+/// town planner by it (only a planner's ring is built in of the villagers'
+/// own accord, since 2026-11-27), nobody playing but the stand-in. The
+/// session, and where the hall stands.
+pub(crate) fn town() -> (Session, P) {
+    let c = SIZE as f32 / 2.0;
+    let mut session = Session::with_game(Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: SIZE, seed: SEED, wave_later: 0 }), Camera { x: c, y: c, zoom: 1 });
+    session.game.stand_in = true;
+    let _ = session.game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+    session.game.plan_by_hall();
+    (session, (c, c))
 }
 
 pub fn run(args: &Args) {
@@ -317,14 +365,8 @@ pub fn run(args: &Args) {
     let out = args.out.as_str();
     title(out);
     maps(out);
-    let (c, mut renderer) = (SIZE as f32 / 2.0, Renderer::new());
-    let hall = (c, c);
-    let mut session = Session::with_game(Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: SIZE, seed: SEED, wave_later: 0 }), Camera { x: c, y: c, zoom: 1 });
-    session.game.stand_in = true;
-    let _ = session.game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
-    // (A town planner by it: only a planner's ring is built in of the
-    // villagers' own accord, since 2026-11-27.)
-    session.game.plan_by_hall();
+    let mut renderer = Renderer::new();
+    let (mut session, hall) = town();
     moments(&mut session.game, &mut renderer, hall, &YEAR, out);
     card(&session.game, &mut renderer, hall, out);
     // The eve. The town is kept as it is (a save in memory): one of it is

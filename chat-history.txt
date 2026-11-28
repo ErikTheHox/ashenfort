@@ -4157,6 +4157,11 @@ make it so town hall does not support auto build. only the "town planner" buildi
   With the town hall's build area gone, what happens at the start of a game, before any town planner exists? -> Nothing until planner (Recommended)
   What should happen to the town hall's BUILD AREA slider, zone sliders and AUTO BUILD box on the town plan? -> Remove them (Recommended)
   (tests/dead_stuck.rs valley seed 1 town falls to the first raid) How should I handle it? -> Stop at the fall (Recommended)
+continue computer creashed
+now arm64 games clicking does not work, cant click on the main menu but it works on the x64
+snapdragon laptop, nothing lights up, 150% scale, touchpad, with mouse over
+it is this laptop that has this issue
+  miniquad never registers the window's state on ARM64 Windows. How should the fix go in? -> Vendor patched copy (Recommended)
 
 == Session 7a0d4c01 (2026-11-27) ==
 now itsinstalled, try to build it
@@ -4174,6 +4179,9 @@ We are also gonna rename the game to "Ashenfort" so we are gonna need to update 
   When should the GitHub repository be renamed to ashenfort? -> You rename it yourself
 continue, computer crashed
 lets make the website in its on repository, i want to keep it seperate, but with that you can continue
+continue with phase 3
+when you are done start with phase 4, are now the owner of ashenfort.com but will need to set the dnx records before it links to my ip adress
+Now the dns record is set can take some time before working, but please get with the website now, and fixing everything. go at full speed and do everything you can at once
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4757,3 +4765,5 @@ do the forager fix, the famr fix, and check 3. then start simulatin
 2026-11-28 05:37 UTC  PR #625: Icons for words, with the art there is - the wave timer a skull and 15D, the status overlay's layers a row of signs, a company's soldiers and reach as figures on one line
 2026-11-28 06:29 UTC  PR #627: Door-standing and farm felling fixed - farm hands walk round the barn to a tree and no axe swings at nothing, a planting day ends with the last spot, foresters, hunters, foragers and hay cutters with nothing in reach are free hands (NO GAME IN REACH), smiths with no iron do not flicker at the door; the food buildings measured over four years (tests/town_food.rs)
 2026-11-28 09:49 UTC  PR #629: The website moved to a repository of its own (ashenfort-site); its page built there (website phase 2)
+2026-11-28 10:11 UTC  PR #630: ARM64 Windows gets mouse and keys: miniquad vendored, its window state stored by pointer width (0.4.11 did it for x86 only)
+2026-11-28 11:01 UTC  PR #632: The game in a browser (tools/build.sh web, the website's demo) and the trailer (tools/trailer.sh) - website phases 3 and 4

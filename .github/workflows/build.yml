@@ -1,5 +1,6 @@
 # The four release builds, each made on a machine of its own kind (no cross-building):
-# Windows and Linux, x64 and ARM64.
+# Windows and Linux, x64 and ARM64. And the browser demo (web), which also shows that the
+# game still builds for a browser.
 #
 # - By hand (Actions > Build > Run workflow): the builds are kept with the run, as its
 #   artifacts.
@@ -71,10 +72,36 @@ jobs:
           path: ${{ steps.file.outputs.file }}
           if-no-files-found: error
 
+  # The browser demo (tools/build.sh web): the folder a web server serves, packed.
+  web:
+    name: web
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (stable) for wasm32
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      - name: Build
+        run: tools/build.sh web
+      - name: Pack it
+        id: file
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          file="ashenfort-$version-web.tar.gz"
+          tar -czf "$file" -C dist web
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: ${{ steps.file.outputs.file }}
+          if-no-files-found: error
+
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, web]
     runs-on: ubuntu-latest
     permissions:
       contents: write
