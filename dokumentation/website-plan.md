@@ -315,10 +315,18 @@ away. So:
   from a fork runs nothing and sees no secret. Only the owner can push, merge and release;
   anyone may fork, open an issue or a pull request, which changes nothing till he merges it.
   The git address for every repository on the ARM64 laptop is the no-reply one.
-- **Still the owner's:** `RELEASE_TOKEN` set in this repository once more (and the repository
-  added to the token's list), before the next release; `ashenfort-tmp` deleted; clones on
-  other machines made anew, never pushed from; on GitHub, Settings > Emails, *Block command
-  line pushes that expose my email* ticked.
+- **Still the owner's:** clones on other machines made anew, never pushed from; on GitHub,
+  Settings > Emails, *Block command line pushes that expose my email* ticked (no agent can
+  read that setting); the two clones from before the last rewrite on the ARM64 laptop
+  (`~/purge/ashenfort`, `~/purge/fresh`) deleted.
+- **Looked over again, 2026-11-29:** every author and committer in every commit is the
+  no-reply address (or GitHub's own, on its merges); neither the surname, the real address
+  nor anything shaped like a key in any object, binary files too; GitHub holds `main`, the
+  tag and this repository's own pull requests, nothing older. `RELEASE_TOKEN` is set and
+  `ashenfort-tmp` is gone. Two things were left in the tree and went out of it (they stay in
+  the history, and are not worth a fourth rewrite): the name of the owner's PC in `CLAUDE.md`
+  and two addresses of his home network in one prompt of `chat-history.txt` - addresses no
+  one outside that network can reach.
 
 - **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
   pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS
