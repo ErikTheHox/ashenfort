@@ -1683,8 +1683,23 @@ impl Game {
     /// made ten carts for four places, 2026-11-24.)
     fn can_process(&self, b: &Building, recipe: Option<Recipe>) -> bool {
         recipe.is_some_and(|(from, to, need, gives, _)| {
-            b.made() + gives <= SLOTS_FULL && self.count(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some())
+            b.made() + gives <= SLOTS_FULL && self.count(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
         })
+    }
+
+    /// What a workshop's finished batch of `to` waits for, with none of it
+    /// there and none to be had: the iron for a sword's blade, the coal.
+    /// Its people have no work till some turns up. (Till 2026-11-28
+    /// they thought again every tick, in and out of the door.)
+    pub fn batch_waits_for(&self, b: &Building, to: Cargo) -> Option<Cargo> {
+        if b.dig < 1.0 {
+            return None;
+        }
+        extras(to).iter().find(|&&(c, k)| {
+            // (A weaponsmith or arrowsmith only the iron not kept for tools.)
+            let spare = if c == Cargo::Iron && arms_smith(b.kind()) { self.iron_spare() } else { self.stock(c) };
+            b.goods[c as usize] < k && spare == 0 && self.producer_with(c).is_none()
+        }).map(|&(c, _)| c)
     }
 
     /// What a workshop uses besides its input, for what it makes now.
@@ -1830,6 +1845,19 @@ impl Game {
     }
 
     pub fn has_work(&self, job: u16) -> bool {
+        self.work_wanted(job) && !self.bare(job)
+    }
+
+    /// Did its people find nothing within reach when they last looked - no
+    /// game, grass, trees or wild food (`start_work`)? For BARE_TICKS they
+    /// do what free hands do.
+    pub fn bare(&self, job: u16) -> bool {
+        self.buildings.get(job as usize).and_then(|b| b.as_ref()).is_some_and(|b| self.clock.tick < b.bare_till)
+    }
+
+    /// `has_work`, whether or not anything is within reach to work on: what
+    /// the plan goes by.
+    pub fn work_wanted(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
         // (Nobody works in a burning building: the owner, 2026-11-22.)
         if !b.built || b.burning > 0 {
@@ -3600,8 +3628,14 @@ impl Game {
                     self.claim_hunt(n.job, spot);
                 }
             }
-            // Nothing within reach just now.
-            _ => self.wait(n),
+            // Nothing within reach just now: its people are free hands for
+            // a while (`has_work`), not left standing at the door.
+            _ => {
+                if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                    b.bare_till = self.clock.tick + BARE_TICKS;
+                }
+                self.wait(n)
+            }
         }
     }
 
@@ -3695,9 +3729,10 @@ impl Game {
             // A sheaf of arrows takes a unit of iron for its
             // heads; iron armour two of iron and one of coal.
             let metal = extras(to);
-            // (Iron and coal carried to the smithy.)
+            // (Iron and coal carried to the smithy: on its way, a moment's
+            // wait - not thought over again every tick, at the door.)
             if metal.iter().any(|&(c, k)| self.buildings[shop as usize].as_ref().is_none_or(|b| b.goods[c as usize] < k)) {
-                return self.rethink(n, phase, day);
+                return self.wait(n);
             }
             for &(c, k) in metal {
                 let got = self.take_here(shop, c, k);
@@ -4665,13 +4700,31 @@ impl Game {
         if cutter && n.at == n.job && n.carry == 0 && self.drive_mine_cart(n, phase) {
             return self.rethink(n, phase, day);
         }
-        if !self.drift(n, 1.0) {
+        // (A farmer comes straight from the fields, with no way planned:
+        // round the barn, not into it.)
+        let tree = (n.tx, n.ty);
+        if !(if farmer { self.drift_round(n, 1.0) } else { self.drift(n, 1.0) }) {
             return;
+        }
+        // Stopped short of the tree, something in the way: felled from
+        // there within an axe's reach, else left for now. (Till 2026-11-28
+        // the axe swung where they stood, at nothing, a whole felling long:
+        // a farm in the forest sent its hands at the trees behind its barn
+        // all spring and sowed nothing.)
+        if (n.tx, n.ty) != tree {
+            if (n.x - tree.0).hypot(n.y - tree.1) > AXE_REACH {
+                return self.rethink(n, phase, day);
+            }
+            (n.tx, n.ty) = tree;
         }
         // Come to a felled tree left lying: chop it up.
         if self.world.trunk_at(n.tx, n.ty).is_some() {
             n.state = State::Buck;
             return;
+        }
+        // (Nothing stands there any more - another's axe was quicker.)
+        if !self.world.inside(n.tx as i32, n.ty as i32) || self.world.canopy[self.world.idx(n.tx as usize, n.ty as usize)] == 0 {
+            return self.rethink(n, phase, day);
         }
         if n.timer > 0 {
             n.timer -= 1;
@@ -4738,6 +4791,9 @@ impl Game {
         }
         if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
             b.trail.retain(|&(x, y)| (x as f32 - sx).hypot(y as f32 - sy) > 4.0);
+            // (Nothing left to plant: felling again, as on any day with
+            // nothing to plant - `plan_forestry`.)
+            b.planting = !b.trail.is_empty();
         }
         match self.plant_spot(n.job, (n.x, n.y)) {
             Some(spot) if (spot.0 - n.x).hypot(spot.1 - n.y) < PLANT_HOP => {

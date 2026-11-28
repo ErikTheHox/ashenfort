@@ -8,13 +8,13 @@
 //! everyone gets there, nobody stands still short of their place, a
 //! company keeps together and goes by one way, and nobody stands on ground
 //! nobody crosses (a mountain, deep water, a river too wide to wade).
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::dead::{DeadKind, Skeleton};
-use final_defense::sim::npc::Cargo;
-use final_defense::sim::war::{Arm, Duty};
-use final_defense::sim::{Command, Game};
-use final_defense::world::*;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::dead::{DeadKind, Skeleton};
+use ashenfort::sim::npc::Cargo;
+use ashenfort::sim::war::{Arm, Duty};
+use ashenfort::sim::{Command, Game};
+use ashenfort::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { mirror: false, span: 0, kind, x, y, dx, dy }
@@ -464,7 +464,7 @@ fn check_raid(what: &str, r: &Raid) -> Vec<String> {
 /// nobody standing still out of reach of them meanwhile, nobody on shut
 /// ground; with no way over (the wide river), every one on their own bank.
 fn attack(scene: Scene) -> Result<(), String> {
-    use final_defense::sim::war::Order;
+    use ashenfort::sim::war::Order;
     let mut game = scene_game(scene, 11);
     let ids = army(&mut game, 15, 10);
     morning(&mut game);
@@ -600,12 +600,12 @@ fn a_crowd_of_the_dead_comes_through_a_pass() {
 /// --release --test pathing -- --ignored --nocapture marches_on_maps` looks
 /// at more.
 fn marches_on_maps(seeds: &[u64]) -> Vec<String> {
-    use final_defense::sim::Setup;
-    use final_defense::ui::Session;
+    use ashenfort::sim::Setup;
+    use ashenfort::ui::Session;
     let mut bad = Vec::new();
     for layout in [Layout::Valley, Layout::Passes, Layout::Open] {
         for &seed in seeds {
-            let mut sess = Session::start(&Setup { layout, size: 2048, seed });
+            let mut sess = Session::start(&Setup { layout, size: 2048, seed, wave_later: 0 });
             let game = &mut sess.game;
             let (sx, sy) = game.world.start();
             game.place(pose(Kind::TownHall, sx.floor() + 0.5, sy.floor() + 0.5, 0.0, 1.0)).expect("hall");

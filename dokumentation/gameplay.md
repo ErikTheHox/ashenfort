@@ -84,8 +84,9 @@ what is in the stores and on the stalls: what is on a shelf across the map feeds
 
 A new game picks its map (since 2026-11-23): how the mountains stand (*Map layouts* below), its
 size - small 4096, normal 8192 or large 16384 pixels a side, each a quarter of the next - and
-how hard the dead press ([military.md](military.md), *The dead*). It opens on a valley of the
-normal size with easy raids. A small map of open land is too small for a sea.
+when the first wave comes (since 2026-11-28; how hard the dead press from 2026-11-23 to
+2026-11-25): DEFAULT, +6 DAYS or +12 DAYS, all the dead do that many days later
+([military.md](military.md), *The dead*). It opens on a valley of the normal size, DEFAULT. A small map of open land is too small for a sea.
 
 Forest is the land's default state: dense, closed forest covers more than half of the
 map, with open land where it happens to fall - nothing special about the middle, where the
@@ -341,7 +342,9 @@ the same ruts. In snow the ruts are slush; after rain
 they hold puddles. Ruts are only to look at: they change nobody's way or pace.
 
 Trees grow back on land that is left alone, and foresters plant the ground they felled on their
-planting days. A sapling takes two years to become a full-grown tree; young trees are not cut. A
+planting days. A planting day ends when the last felled spot is planted: with wood still wanted
+they fell again for the rest of it (since 2026-11-28; before, they stood at the hut's door till
+the next morning). A sapling takes two years to become a full-grown tree; young trees are not cut. A
 sapling is set on ground walked over now and then, but not on a path, and dies only once a path
 is worn over it.
 Felling tidies the crowns round the hole: scraps of crown under 6 pixels left standing come down
@@ -405,11 +408,12 @@ time or a few days after the first wave", so the first wave is met by the militi
 and no end tech "before first day of the next year"). While the raids are on, three buildings and
 one good wait for a day, for the player and the villagers alike; the button is dimmed as any
 locked one and says when and in how many days ("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5
-DAYS"). The day comes before whatever else the building needs.
+DAYS"). The day comes before whatever else the building needs. With the first wave later (the new
+game's FIRST WAVE) each opens that many days later.
 
-| What | Opens | Day of a game begun in spring |
+| What | Opens | Day of a game begun in spring, DEFAULT |
 |---|---|---|
-| Iron mine | The first day of the autumn the first wave comes in, 4 days before it (`IRON_BEFORE_WAVE`) | 16 |
+| Iron mine | 4 days before the first wave (`IRON_BEFORE_WAVE`): on DEFAULT the first day of its autumn ("OPENS BEFORE THE FIRST WAVE"; "OPENS IN AUTUMN" till 2026-11-28) | 16 |
 | Weaponsmith | The day the first wave comes (`WEAPONSMITH_WAVE`) | 20 |
 | Ballista | The day the third wave comes (`LATE_WAVE`) | 32, the first day of the second year |
 | Mail | The same day: none is wanted, and none made to order, before it; the weaponsmith's card says "MAIL IS MADE FROM THE THIRD WAVE - IN 12 DAYS" | 32 |
@@ -794,6 +798,27 @@ spot (300) with forage and game growing back a fifth slower, bees a fifth less h
 fifth less. Fish are the exception: the docks were a little weak, so the water holds a quarter
 more and grows back a quarter faster.
 
+**What the food buildings give, measured** (2026-11-28, `tests/town_food.rs`: three valley
+maps of 8192 px, four years, no raids, the villagers building; years 3 and 4):
+
+| Building | Meals per worker-day | Meals per building a year | |
+|---|---|---|---|
+| Forager | 12.0 | 770 | From its first summer; nothing in winter |
+| Pig farm | 9.4 (6.6 after feed) | 540 (380 after feed) | Eats 30% of what it gives, in other food |
+| Fishing dock | 6.8 | 440 | Nothing in winter |
+| Hunter's lodge | 5.0 (8.7 its first year) | 370 | Falls as its woods are hunted out |
+| Farm | 3.1 | 600-830 in year 4 | 1,550-2,100 with a full field: 2 farms of 12 got there by year 3 |
+| Sheep farm | 0.4 | 35 | Wool is what it is for |
+| A house's garden | - | 13 | |
+
+A farm's field is the strongest food there is, a full one worth two foragers' huts; what holds
+farms back is the forest. The villagers pick a farm's place by its soil alone, most often in
+thick forest; its hands fell the trees one by one (about four a hand a day), so in two springs
+a third of a field is sown; and what is sown late its first year does not ripen before winter.
+Alone and fully staffed (`tests/food_balance.rs`, the second year): farm 990-1,710 on open land
+and 360 in thick forest, forager 930, pig farm 640 (460 after feed), hunter's lodge 480, sheep
+farm 144.
+
 ## The least kept in store
 
 The workshops that make goods as they are wanted - the potter, the brick kiln, the weaver, the
@@ -939,8 +964,8 @@ others stop:
 |---|---|---|---|---|---|
 | Places wanted | all | 84% | half | 16% | none - but one worker stays on until twice the target |
 
-**The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the top
-left, beside the left-hand buttons (under the town screen when that is open). The town hall's
+**The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the right,
+just left of that card (since 2026-11-28; at the top left before, where it lay over the town screen). The town hall's
 button at the top of those buttons pins it (since 2026-11-21), so the plan opens without finding
 the hall on the map.
 - **Shares:** a slider for each group - food, wood, stone, metal, war - sets its share of the
@@ -1281,7 +1306,12 @@ winter, until there is room for a full field next year. The trees are wood for t
 were cleared a patch at a time and no tree felled): the nearest tree on the land is felled, cut
 up where it lies, and its wood carried to the barn, onto the farm's pile of logs for its fences
 and the haulers - tree by tree, about four trees a farmer a day. **The loose stones on its land
-are mined the same way**, each whole, and carried to a store. While sowing, the farmers fell the
+are mined the same way**, each whole, and carried to a store. A farm hand walks round the barn
+to a tree behind it, and fells one they cannot quite reach - a wall, water in the way - from
+within 8 px (since 2026-11-28: before, they walked straight at it, stopped at the barn's wall
+and swung the axe there at nothing, a whole felling long, again and again - over half the farm
+hands' time in a forest farm's first spring, and a farm in thick forest sowed nothing in two
+years). While sowing, the farmers fell the
 trees in the sowers' way likewise - so a farm deep in forest sows less its first spring than it
 did (in a forest of a tree every 3 px, about a fifth of a field, against half a field in three
 days before).
@@ -1489,7 +1519,7 @@ The game pauses under the **game over** page: how long the town held, and its re
 who lived in it at once, the newcomers, the born, the raids, the dead slain, the buildings burnt
 and smashed, and the deaths by cause (cut down by the dead, soldiers fallen, starved, frozen, of
 old age) - and the ten longest-held towns on this machine, this one in red if it is
-among them, each with its map's layout and the map's number (the difficulty too from 2026-11-23 to 2026-11-25;
+among them, each with its map's layout and the map's number (and the first wave's days late when not DEFAULT, "Valley, +6 days", since 2026-11-28; the difficulty from 2026-11-23 to 2026-11-25;
 its kind before). `NEW GAME`, `KEEP WATCHING` (the game runs on
 among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
 (`dokumentation/menus/game_over.png`)
@@ -1841,6 +1871,25 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   fire; the rest is left lying in a stack where they camped, greying, gone after 60 days. The
   clearing stays.
 
+## Nothing within reach
+
+Foresters, hunters, foragers and hay cutters work what lies round their building. When they
+look and find nothing - the lodge's woods hunted out, the meadow all mown, no tree a forester
+may fell - they are free hands for two hours, like anyone whose workplace has nothing to do: a
+site to build on, a load to carry, else the fire or the market. Then they look again. Meanwhile
+the building's card says **NO GAME IN REACH** (or GRASS, TREES, WILD FOOD). Since 2026-11-28
+(the owner: "npc stuck on doors during the day"; a whole-town simulation found these standing
+at their own door for two to eight hours a day, looking again every minute, the card reading as
+if they were at work). A hay cutter or a lodge that says so day after day stands in the wrong
+place.
+
+A workshop whose finished batch waits for something that is nowhere to be had - the iron for
+a sword's blade or a shield's rim, the coal - has no work either, and says **SHORT OF IRON**.
+A weaponsmith does not begin a batch of shields with no iron in the town (since 2026-11-28:
+swords, mail and arrows were looked at, shields were not - the batch was begun, could not be
+finished, and its smiths went in and out of the door, thinking again every tick, for as long as
+there was no iron).
+
 ## Knowing how things stand
 
 The top bar is three plaques with the world between them, each figure a picture and a number.
@@ -1883,8 +1932,9 @@ tools, barrels, carts and horse carts. A table too tall for the screen is laid o
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). **The wave timer** (2026-11-23, the owner: "a timer for when the next
 wave will spawn in the top right, in how many days") is a small plaque of its own under the
-third, its right end with it: a skull and `WAVE IN 15 DAYS`, the days left rounded up. On the
-raid's last day it counts hours in amber (`WAVE IN 14 H`), and `WAVE NOW` once the day has
+third, its right end with it: a skull and `15D`, the days left rounded up (since 2026-11-28, the
+owner: icons tell it faster than words; `WAVE IN 15 DAYS` before, and the words are in its tip).
+On the raid's last day it counts hours in amber (`14H`), and `NOW` once the day has
 come. Pointing at it gives the day the raid comes and the side it comes from, as the war panel
 does, and what it brings (since 2026-11-27, the owner's): `ABOUT 34 OF THE DEAD:`, then a line
 for each kind there is any of - skeletons, armoured, giants, hounds, crows, bloated,
@@ -1967,8 +2017,9 @@ soldiers to arm or horses to raise). Each trade has an up and a down arrow at th
 line: a click moves it one place (the top trade has no up arrow, the last no down arrow);
 people then move to it from the trades below. The panel also opens by a click on the available
 workers in the top bar; its X, Esc, or the same click closes it; it is dragged by its frame. It
-opens beside the town screen where both fit, else over it (under the wave timer if it reaches
-that far right). The town screen also shows who
+opens beside the town screen where both fit clear of the minimap - in more, shorter columns
+above the minimap if that takes it - else as far right as clears the minimap, over the town
+screen's right side (since 2026-11-28; it ran under the minimap before). The town screen also shows who
 has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
 and the outlook for the year - people gained less lost, how many days the food will last against
 the days to harvest, and the fuel against what winter needs. Since 2026-11-23 it is a card in
@@ -2000,18 +2051,38 @@ town plan, a garrison's panel, a company's order menu, the trade panel, the war 
 screen, statistics, help, the list of where a good is made and a watched villager's note. The X
 on the town hall's card closes the town plan with it; the plan's own X closes only the plan, and
 it opens again with the card. A new game opens on the start message as a window - where to put
-the town hall, F1 for help, the map (its number, layout and kind) and how hard the dead press -
+the town hall, F1 for help, the map (its number, layout and kind) and the first wave (DEFAULT, +6
+or +12 DAYS) -
 with an X and a green OK. In a valley it opens with what the town is for (2026-11-23): "This
 town is the last defense of the safe land to the west. The dead come only from the east, to
 attack the nation. Hold at any cost." Elsewhere its first line is "The last people need a home".
 The X and the OK: either closes it for good, and it
 also goes once the town hall stands. It hides while a building is in hand or help is open.
 
-A click on a garrison opens its panel at the top left, beside its store's card:
+**Where windows open** (the owner, 2026-11-28: "what is logical"). Two places, by what opened
+the window:
+- **From the left-hand buttons, at the left.** The town screen, its work order, statistics, the
+  war panel and the list of where a good is made stand in a row from beside the buttons, under
+  the top bar, each right of those open before it (`Session::left_x`). The war panel opened at
+  the top right before, on the cards' place, and closed the card there; statistics opened on
+  the town screen.
+- **From a click in the world, at the right.** A building's card under the wave timer; a second
+  card held, left of it; then the clicked thing's own panel - a garrison's, a town planner's, a
+  paving yard's, the town plan, a picked company's order menu - left of the cards
+  (`Session::dock_edge`, `army_panels`). A building's panel has no X or pin of its own: its
+  card's are beside it.
+- **Nothing opens over the left-hand buttons, the minimap or the build menu's tabs.** A card
+  over the minimap ends at its top and scrolls (wheel or its bar); left of it, at the tabs. A
+  panel too tall to stand over the minimap stands left of it. On a screen too narrow for all
+  that is open (480 UI pixels: 1920 x 1080), windows from the two sides meet and overlap in the
+  middle.
+- A window dragged stays where it is put, and takes no place in its row.
+
+A click on a garrison opens its panel beside its store's card, at the card's left:
 there companies are hired (`-` `+` for the size, five at a click, then `HIRE`) and its rally
 point set. A click on a company's soldiers, or on its red flag at its post, picks the company
-out - a light point over each soldier, the flag gold - and opens its order menu at the bottom
-left (see [military](military.md)). The menu lists the company's EQUIPMENT, each good's icon and
+out - a light point over each soldier, the flag gold - and opens its order menu at the right
+(see [military](military.md)). The menu lists the company's EQUIPMENT, each good's icon and
 how many its soldiers carry between them: weapons and shields, leather armour and mail, the
 iron-headed and wooden arrows in their quivers, and their horses (since 2026-11-22, the owner's).
 

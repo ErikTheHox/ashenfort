@@ -116,7 +116,7 @@ other castle-building games; the rules are our own.
   before its door - and stand there formed up together until they get an order.
   - **At home**, a company turns out against the dead that come within 500 px of
     its garrison, and goes back in when they are gone.
-- **Orders** (click the company's soldiers, or its flag, for a small menu at the bottom left;
+- **Orders** (click the company's soldiers, or its flag, for a small menu at the right, left of any card open there;
   the war panel lists every company):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
@@ -127,7 +127,7 @@ other castle-building games; the rules are our own.
     within 40. Bowmen keep their places and shoot.
   - `GUARD` (a new company's order) - keep the ground round where it stands: go out against the
     dead within 500 px of it, then back. Picked, a company on guard shows that reach as a gold
-    ring round its post (since 2026-11-24; at a close zoom it lies beyond the screen). **A picked company's reach is shown in full** (since 2026-11-24, the owner: "the attack range and engage range of bowmen, just to have all the information"): a red ring round its bowmen for how far they shoot - 90 px from the ground, 112 up on a wall, 175 on a tower; round its formation when it stands formed up out of doors, else round its median bowman (since 2026-11-26, the owner; round their average before, which a straggler dragged off the company) - and the gold ring for the ground it goes out over against the dead: 500 px round its post on guard, 500 px round its garrison while it is in; none on hold (it fights only what comes within its own reach) or on attack (it goes after the dead anywhere). Its order menu says both in the rings' colours: `SHOOTS 90 PX`, and `ENGAGES 500 PX ROUND ITS POST`, `... ROUND ITS GARRISON`, `ENGAGES ONLY WHAT COMES IN REACH` or `ENGAGES ANYWHERE`. **Raiders on guard** (since 2026-11-19) ride out by
+    ring round its post (since 2026-11-24; at a close zoom it lies beyond the screen). **A picked company's reach is shown in full** (since 2026-11-24, the owner: "the attack range and engage range of bowmen, just to have all the information"): a red ring round its bowmen for how far they shoot - 90 px from the ground, 112 up on a wall, 175 on a tower; round its formation when it stands formed up out of doors, else round its median bowman (since 2026-11-26, the owner; round their average before, which a straggler dragged off the company) - and the gold ring for the ground it goes out over against the dead: 500 px round its post on guard, 500 px round its garrison while it is in; none on hold (it fights only what comes within its own reach) or on attack (it goes after the dead anywhere). Its order menu says both in the rings' colours, as figures beside pictures on one line with its soldiers (since 2026-11-28: the people's picture and `10/10`, a bow and `90`, a sword and `500`; a line of words each before, now their tips): `SHOOTS 90 PX`, and `ENGAGES 500 PX ROUND ITS POST`, `... ROUND ITS GARRISON`, `ENGAGES ONLY WHAT COMES IN REACH` or `ENGAGES ANYWHERE`. **Raiders on guard** (since 2026-11-19) ride out by
     themselves against the dead anywhere within 500 px of any building of the town (sites too),
     the nearest first, from home or from their post; when none are left they ride back to their
     post. Those further out are left alone.
@@ -477,7 +477,16 @@ other castle-building games; the rules are our own.
   (garrisons, no walls) fell around day 50 to 58, mid Y2 - on the same day as on the game before
   this change, a town of 539 losing nearly all in five days to 60 to 80 of the dead on the
   field: why is being looked into. The difficulty (easy, normal, hard, from 2026-11-23)
-  is gone: one scaling for every game; the new game page asks only for the map and its size.
+  is gone: one scaling for every game.
+- **The first wave later** (since 2026-11-28, the owner: "changing the grace period before the
+  first attack by moving it back. default = 0, next is +6days and last is +12 days"): the new
+  game page's FIRST WAVE, DEFAULT, +6 DAYS or +12 DAYS (`config::WAVE_LATER`, `Game::wave_later`).
+  All the dead do comes that many days later - every wave's day (`first_raid`), and their growth
+  by the years with them (`years_in` counts the dead's years that many days behind, so the
+  third year's war, the giants, necromancers and crows come later too), the iron mine, the
+  weaponsmith, the ballista and mail opening by the waves, and the villagers' towers (from 0.75
+  of the dead's first year): the same game, the dead's clock started later. On +6 the first wave
+  comes on Y1 winter 3, on +12 on Y2 spring 1. A save from before plays as DEFAULT.
 
   Easy is the game as it was. In a headless `winter` run on a 2048 map the first raid brought
   15, 23 and 30 of the dead.

@@ -4005,6 +4005,10 @@ pub struct Building {
     pub trail: Vec<(u16, u16)>,
     /// A forester's hut plants today rather than fells (`Game::plan_forestry`).
     pub planting: bool,
+    /// Its people found nothing within reach to work on, and are free hands
+    /// until this tick (`Game::bare`).
+    #[serde(skip)]
+    pub bare_till: u64,
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: meat, hides, honey, yarn, hay.
     #[serde(with = "crate::save::by_yard")]

@@ -22,7 +22,7 @@ with their wood and nobody building them, and 20 house sites without wood while 
    (`sim::why`): at work, evening, no workers, nothing wanted, short of an input, full, winter,
    site without material, site without builder. Shown on the cards; used by the inspector and
    the tests.
-2. **The save inspector.** `--headless --scenario inspect` loads a save (`FD_SAVE=path`, or the
+2. **The save inspector.** `--headless --scenario inspect` loads a save (`AF_SAVE=path`, or the
    save slot), steps it forward and prints the town's health every few hours: villagers by state,
    the jobless, every site and workplace with its reason, the stores. When the owner reports a
    bug he saves; the agent looks at the real case.

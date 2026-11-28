@@ -12,6 +12,15 @@ How it was surveyed:
 - The panel and card pieces in the code were read (`army.rs` `Look`, `card.rs` `Row`).
 - A PixelLab key is set on this machine, so new icons can be generated.
 
+## Done so far
+
+- 2026-11-28, with the art there was: the wave timer (skull + `15D`), the status overlay's
+  plaque (four signs, the one shown lit), the company panel's figures (soldiers, shoots,
+  engages on one line), the garrison panel's soldiers and free hands. The plaque's overflow
+  under "Bugs" is fixed by it.
+- 2026-11-28, the windows' places ("Panels over the side buttons", the work order under the
+  minimap): `gameplay.md`, "Where windows open".
+
 ## The rule (as before)
 
 **Pictures, figures and bars on screen; the words in hover tips.** Nothing is lost: each icon

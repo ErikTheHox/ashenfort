@@ -2,15 +2,15 @@
 //! before it asks for the game menu, and key bindings are rebound, swapped
 //! and kept in `settings.txt`.
 
-use final_defense::config::UI_DETAIL;
-use final_defense::render::{Camera, Frame};
-use final_defense::settings::{Action, Settings};
-use final_defense::sim::building::Kind;
-use final_defense::sim::{Game, Setup};
-use final_defense::ui::menu::{KeyHit, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, SETUP_FIRST};
-use final_defense::ui::scroll::Hit;
-use final_defense::ui::{wave_in, Input, Key, Session, Tool};
-use final_defense::world::{Layout, World};
+use ashenfort::config::UI_DETAIL;
+use ashenfort::render::{Camera, Frame};
+use ashenfort::settings::{Action, Settings};
+use ashenfort::sim::building::Kind;
+use ashenfort::sim::{Game, Setup};
+use ashenfort::ui::menu::{KeyHit, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, SETUP_FIRST};
+use ashenfort::ui::scroll::Hit;
+use ashenfort::ui::{wave_in, Input, Key, Session, Tool};
+use ashenfort::world::{Layout, World};
 
 /// Esc puts the tool away, then closes the help, then the build list; only
 /// when nothing is left to close does it ask for the game menu.
@@ -104,7 +104,7 @@ fn letters_pick_a_tab_and_digits_a_building() {
     digit(&mut s, f, 1);
     assert!(s.tool == Tool::Build(Kind::TownHall) && s.speed == 0, "before the hall, 1 is the hall, not a speed");
     s.tool = Tool::None;
-    s.game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    s.game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
     digit(&mut s, f, 3);
     assert_eq!((s.speed, s.menu), (2, None), "no list open: 3 is the third speed");
     tab(&mut s, f, 0);
@@ -133,8 +133,8 @@ fn letters_pick_a_tab_and_digits_a_building() {
 fn the_status_overlay_counts_and_goes_to_trouble() {
     let mut game = Game::with_world(World::blank(512), 2);
     game.autonomy = false;
-    let pose = |x: f32, y: f32| final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::House, x, y, dx: 0.0, dy: 1.0 };
-    game.place_built(final_defense::sim::building::Pose { kind: Kind::TownHall, ..pose(256.0, 256.0) }).unwrap();
+    let pose = |x: f32, y: f32| ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::House, x, y, dx: 0.0, dy: 1.0 };
+    game.place_built(ashenfort::sim::building::Pose { kind: Kind::TownHall, ..pose(256.0, 256.0) }).unwrap();
     let houses = [game.place_built(pose(120.0, 120.0)).unwrap(), game.place_built(pose(380.0, 380.0)).unwrap()];
     for &h in &houses {
         game.buildings[h as usize].as_mut().unwrap().burning = 1;
@@ -180,8 +180,8 @@ fn tab_with_r_held_goes_through_the_overlays_layers() {
 /// DRAG_AIM screen pixels and more still aims it, and the next keeps that.
 #[test]
 fn a_click_does_not_turn_the_house() {
-    use final_defense::config::{DRAG_AIM, UI_SCALE};
-    use final_defense::sim::building::Pose;
+    use ashenfort::config::{DRAG_AIM, UI_SCALE};
+    use ashenfort::sim::building::Pose;
     let session = || {
         let mut g = Game::with_world(World::blank(1024), 1);
         g.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
@@ -230,7 +230,7 @@ fn a_click_does_not_turn_the_house() {
 fn the_town_hall_button_opens_the_town_plan() {
     let mut game = Game::with_world(World::blank(512), 3);
     game.autonomy = false;
-    game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
     let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
     let (w, h) = (480, 270);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
@@ -252,7 +252,7 @@ fn the_town_hall_button_opens_the_town_plan() {
 fn the_available_workers_open_the_work_order() {
     let mut game = Game::with_world(World::blank(512), 3);
     game.autonomy = false;
-    game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
     let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
     let (w, h) = (480, 270);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
@@ -280,7 +280,7 @@ fn the_available_workers_open_the_work_order() {
 /// closes it; the town screen's line opens it again.
 #[test]
 fn the_work_order_moves_by_its_arrows() {
-    use final_defense::sim::building::Pose;
+    use ashenfort::sim::building::Pose;
     let mut g = Game::with_world(World::blank(1024), 1);
     g.autonomy = false;
     g.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
@@ -317,7 +317,7 @@ fn the_work_order_moves_by_its_arrows() {
 fn a_pinned_panel_closes_only_by_its_x() {
     let mut game = Game::with_world(World::blank(512), 3);
     game.autonomy = false;
-    game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
     let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
     let (w, h) = (480, 270);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
@@ -384,7 +384,7 @@ fn panels_close_on_their_x_and_the_hall_card_drags() {
     let (_, y, _, h) = valley.close_spots()[1];
     assert!(y + h <= 180, "and its OK");
 
-    s.game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    s.game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
     let open_hall = |s: &mut Session, world: &mut Frame, ui: &mut Frame| {
         s.pinned = s.game.hall;
         s.frame(&at(0, 100, false, false), 0.0, world, ui);
@@ -424,7 +424,7 @@ fn panels_close_on_their_x_and_the_hall_card_drags() {
 fn the_build_area_slider_is_clicked_and_dragged() {
     let mut game = Game::with_world(World::blank(512), 3);
     game.autonomy = false;
-    game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
     let planner = game.plan_by_hall().unwrap();
     let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
     let (w, h) = (480, 270);
@@ -435,7 +435,7 @@ fn the_build_area_slider_is_clicked_and_dragged() {
     s.frame(&at(0, 100, false, false), 0.0, &mut world, &mut ui);
     assert_eq!(area(&s), 100, "the whole area to begin with");
     // The build area's slider: found by clicking down the panel near its right.
-    let (px, py, pw, ph) = s.planner_rect().expect("the planner's panel");
+    let (px, py, pw, ph) = s.planner_rect(w as i32, h as i32).expect("the planner's panel");
     // (Half way along: a slider at 100% already ends at the panel's right.)
     let x = px + pw / 2 + 12;
     let y = (py..py + ph).step_by(2).find(|&y| {
@@ -452,23 +452,24 @@ fn the_build_area_slider_is_clicked_and_dragged() {
     assert_eq!(s.game.buildings[planner as usize].as_ref().unwrap().zone[1..], [100; 4], "the zones untouched");
 }
 
-/// The new game page opens on a valley of the normal size with easy raids;
-/// each plank and both buttons are found where they are drawn, on a window
-/// as small as 1280 x 720; and what is picked is the game it sets up.
+/// The new game page opens on a valley of the normal size, the first wave
+/// at its default day; each plank and both buttons are found where they are
+/// drawn, on a window as small as 1280 x 720; and what is picked is the game
+/// it sets up.
 #[test]
 fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
     let ui = Frame::layer(320, 180, UI_DETAIL);
     let mut page = SetupPage { pick: SETUP_FIRST };
     let first = page.setup(7);
-    assert_eq!((first.layout, first.size, first.seed), (Layout::Valley, 8192, 7));
-    for (row, k) in [(0, 2), (1, 0)] {
+    assert_eq!((first.layout, first.size, first.seed, first.wave_later), (Layout::Valley, 8192, 7, 0));
+    for (row, k) in [(0, 2), (1, 0), (2, 2)] {
         let (x, y) = page.spot(&ui, SetupHit::Pick(row, k));
         assert!((0..320).contains(&x) && (0..180).contains(&y), "the plank is on the screen: {x}, {y}");
         assert_eq!(page.hit(&ui, x, y), Some(SetupHit::Pick(row, k)));
         page.pick[row] = k;
     }
     let picked = page.setup(7);
-    assert_eq!((picked.layout, picked.size), (Layout::Open, 4096));
+    assert_eq!((picked.layout, picked.size, picked.wave_later), (Layout::Open, 4096, 12));
     for button in [SetupHit::Start, SetupHit::Back] {
         let (x, y) = page.spot(&ui, button);
         assert!((0..320).contains(&x) && (0..180).contains(&y), "the button is on the screen: {x}, {y}");
@@ -513,7 +514,7 @@ fn the_key_list_scrolls_by_its_bar() {
 /// further, and it fits the smallest screen.
 #[test]
 fn the_sound_list_keeps_what_was_heard_and_what_is_locked() {
-    use final_defense::ui::sounds::{Played, SoundHit, SoundList, Voice};
+    use ashenfort::ui::sounds::{Played, SoundHit, SoundList, Voice};
     let (fw, fh) = (320, 180);
     let files = vec![("axe_1", Voice::Effect), ("bow_1", Voice::Effect), ("bow_2", Voice::Effect), ("hammer_1", Voice::Effect), ("horn", Voice::Effect), ("town_day", Voice::Music)];
     let mut list = SoundList::new(files.clone());
@@ -563,10 +564,10 @@ fn the_sound_list_keeps_what_was_heard_and_what_is_locked() {
 /// hours (amber), and the raid's own moment.
 #[test]
 fn the_wave_timer_counts_days_then_hours() {
-    assert_eq!(wave_in(19.2), ("WAVE IN 20 DAYS".to_string(), false));
-    assert_eq!(wave_in(1.0), ("WAVE IN 1 DAY".to_string(), false));
-    assert_eq!(wave_in(0.55), ("WAVE IN 14 H".to_string(), true));
-    assert_eq!(wave_in(0.0), ("WAVE NOW".to_string(), true));
+    assert_eq!(wave_in(19.2), ("20D".to_string(), false));
+    assert_eq!(wave_in(1.0), ("1D".to_string(), false));
+    assert_eq!(wave_in(0.55), ("14H".to_string(), true));
+    assert_eq!(wave_in(0.0), ("NOW".to_string(), true));
 }
 
 /// A smithy clicked opens its card and marks its people: one Esc closes
@@ -574,7 +575,7 @@ fn the_wave_timer_counts_days_then_hours() {
 /// asks for the game menu (the owner, 2026-11-26).
 #[test]
 fn one_esc_or_a_right_click_closes_a_building_clicked() {
-    use final_defense::sim::building::Pose;
+    use ashenfort::sim::building::Pose;
     let session = || {
         let mut g = Game::with_world(World::blank(1024), 1);
         g.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();

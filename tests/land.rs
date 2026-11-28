@@ -1,7 +1,7 @@
 //! The land as generated: the old roads lead from the start out to the map's
 //! edges, and the mountains wall off little of it.
 
-use final_defense::world::*;
+use ashenfort::world::*;
 
 /// The 4 px cells reachable from the start, a cell open where `open` says of
 /// its middle pixel.

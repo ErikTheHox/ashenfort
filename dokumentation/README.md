@@ -1,4 +1,4 @@
-# Final Defense — documentation
+# Ashenfort — documentation
 
 A straight top-down, extremely pixelated, gritty end-of-the-world city builder. The last
 community against the demon horde. Written in Rust.
@@ -33,6 +33,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [art-todo.md](art-todo.md) | Images in the game that are stand-ins and still need generating with PixelLab - what each is, its command and how to check it, for whoever (or whatever AI) does it |
 | [hunting/](hunting/README.md) | Screenshots of the hunter's lodge beside the forager's hut, the tannery's barrels at work, and the leatherworker's cutting table |
 | [carts/](carts/README.md) | Screenshots of carts and horses: the logistics center's rail, a timber wagon |
+| [readme/](readme/README.md) | The four pictures the repository's README shows, from the `promo` scenario |
 | [town-plan/](town-plan/README.md) | Screenshots of the town plan panel: even shares and at war |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |
@@ -50,7 +51,8 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [audit-2026-11-24.md](audit-2026-11-24.md) | Audit (2026-11-24): the game gone through for bugs with `tests/audit.rs` - three proved (joined cottages' households left homeless in the books, the dead standing for good behind water, doors shut by a building's own barrels), smaller ones, and what was odd |
 | [owner-backlog.md](owner-backlog.md) | The owner's asks not yet built (2026-11-19), for any agent to take |
 | [performance-plan.md](performance-plan.md) | Research and plan (2026-11-18): 100,000 villagers on 16+ cores - measured costs, lies off screen and zoomed out, a parallel villager step; slow frames in a town of 500 and the steady cost of a frame (2026-11-24) |
-| [website-plan.md](website-plan.md) | Research and plan (2026-11-27): a promotion website in `site/` on GitHub Pages, pictures and a trailer made by the headless scenarios, the game as a one-thread demo in a browser (what breaks there, measured), going open source under MIT |
+| [rename-plan.md](rename-plan.md) | The game renamed (2026-11-28): Final Defense is Ashenfort - what was renamed (the program, the crate, the saves folder, `FD_` to `AF_`), what keeps the old name and why, and the owner's part (the repository's address, the folders) |
+| [website-plan.md](website-plan.md) | Research and plan (2026-11-27): a promotion website (in a repository of its own, `ashenfort-site`) on GitHub Pages, pictures and a trailer made by the headless scenarios, the game as a one-thread demo in a browser (what breaks there, measured), going open source under MIT |
 | [audio-plan.md](audio-plan.md) | Research and plan (2026-11-18): music and sound effects generated with AI (ElevenLabs), played with kira |
 | [giants-plan.md](giants-plan.md) | Plan (2026-11-18): giants that break walls, ballistas and their bolts, repairs |
 | [enemies-plan.md](enemies-plan.md) | Plan (2026-11-19): more kinds of dead (hounds, carrion crows, the necromancer, armoured and bloated dead, demons in the trees) and raids that grow with the town |
@@ -66,7 +68,7 @@ src/main.rs            argument parsing: window or --headless
 src/app.rs             the window (the only code that uses macroquad)
 src/ui.rs              camera, build tools, auras, HUD
 src/headless.rs        scripted scenarios that write PNG screenshots
-src/promo.rs           the promotion pictures for the website (`--scenario promo`, `site/img/`)
+src/promo.rs           the promotion pictures for the website (`--scenario promo`)
 src/config.rs          every tunable number
 src/world.rs           pixel layers, ground types, map generation, crop growth
 src/terrain.rs         the land's height grid: erosion filter, drainage, river chains

@@ -1,7 +1,7 @@
 # Workshops at work
 
 Screenshots from the `workshops` headless scenario
-(`./target/release/final-defense --headless --scenario workshops --out DIR`), at midday in the
+(`./target/release/ashenfort --headless --scenario workshops --out DIR`), at midday in the
 rain, with up to two workers at each workshop.
 
 - `smiths_1.png` - two smithies (the lower one turned and mirrored) and a weaponsmith (top

@@ -4154,6 +4154,9 @@ make so massgraves can pick up bodies with a horse cart, so it can be done even 
   Where should the mass grave's horse cart come from? -> Its own cart (Recommended)
   How many enemy dead should one horse-cart trip take? -> 6 (Recommended)
 make it so town hall does not support auto build. only the "town planner" building allows automatic building.
+  With the town hall's build area gone, what happens at the start of a game, before any town planner exists? -> Nothing until planner (Recommended)
+  What should happen to the town hall's BUILD AREA slider, zone sliders and AUTO BUILD box on the town plan? -> Remove them (Recommended)
+  (tests/dead_stuck.rs valley seed 1 town falls to the first raid) How should I handle it? -> Stop at the fall (Recommended)
 continue computer creashed
 now arm64 games clicking does not work, cant click on the main menu but it works on the x64
 snapdragon laptop, nothing lights up, 150% scale, touchpad, with mouse over
@@ -4174,14 +4177,17 @@ We are also gonna rename the game to "Ashenfort" so we are gonna need to update 
   How far should the rename from Final Defense to Ashenfort go inside the project? -> Everything (Recommended)
   What should happen to the saves folder (%APPDATA%\FinalDefense)? -> Rename, start empty
   When should the GitHub repository be renamed to ashenfort? -> You rename it yourself
+continue, computer crashed
+lets make the website in its on repository, i want to keep it seperate, but with that you can continue
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
   Answers: scope - "Drawing only (Recommended)" (a second height map only the renderer reads; maps and saves as they were); what is drawn in the ranges - "Alpine zones (Recommended)" (scree and heath low, rock, pale rock, snow and glaciers high, tarns; no trees); approval - "Show me PNGs first (Recommended)" (the height map and the look first, shown before and after at several zooms, the rest once approved).
 yes this looks awsome, yes go for the flip in the same PR
-  With the town hall's build area gone, what happens at the start of a game, before any town planner exists? -> Nothing until planner (Recommended)
-  What should happen to the town hall's BUILD AREA slider, zone sliders and AUTO BUILD box on the town plan? -> Remove them (Recommended)
-  (tests/dead_stuck.rs valley seed 1 town falls to the first raid) How should I handle it? -> Stop at the fall (Recommended)
+(2026-11-28)
+Lets add a difficulty setting,i want them to not be condesending, first setting "default" give me 2 more that are easier. what the settings do is changing the grace period before the first attack by moving it back.default = 0, next is +6days and last is +12 days
+continue
+  Answers: the dead's growth by the years - "The whole curve moves" (all the dead do comes 6 or 12 days later, the Y2 and Y3 growth too: the same game, started later); the names - "+6 DAYS / +12 DAYS (Recommended)" (the row FIRST WAVE: DEFAULT, +6 DAYS, +12 DAYS).
 
 == Session 51be9c10 (2026-11-27) ==
 think on how to improve the start screen of final, defense what more things can we add. make the screen support 4k screens, so a slightly bigger town.
@@ -4194,6 +4200,8 @@ i mean a game name instead of "final defense"
 check what would be a good name on the internet, rank the top 3 in you list to start with. we want a name that we can by a domain for there is no game already existing, and preferably a low google searcg it
 give me more optiobn like the part "ash"
 i realy like ashenfort
+Go over the menu starting locations and the modals starting location. think what is logical. check for buildings clicked, menus from the left and so on. then also check for texts that can be replaced with icons, and generaly simplified as icons tells a faster story then tests
+continue
 
 == Session df7cd6f3 (2026-11-27) ==
 How can we slow down the building of wearpong smith to roughly same time or a few days after the first wave. fletcher can be build before ofcourse,we want some use of the militia or waht we call them so the player needs to build them first for protecting the first wave. we need a plan to slow down the progress of building in the begining of the game, in the best of world, the player will not hav time to reach end tech before first day of the next year
@@ -4204,6 +4212,7 @@ Lets move the "stone road" building from town hall to its own building, can be p
   What should the new stone road building be called? -> Paving Yard (Recommended)
   How should the stone roads work once they belong to the new building? -> Player builds it; no yard, no roads (Recommended)
 Make sure the testing stil builds it, but not in real games, player are the only builder of this building
+run simulations, find food industries that are to weak or to strong. farms shoulds on average be stronger than any other food producer. do simulations also how the game progresser with fewer citisens at the start like remove 10 people from the start, is it survivable?. check for other bugs npc stuck on doors during the day or other path finding bugs.
 
 == What came of it: pull requests merged into main ==
 
@@ -4742,3 +4751,11 @@ Make sure the testing stil builds it, but not in real games, player are the only
 2026-11-27 23:28 UTC  PR #614: The paving yard - the stone roads' slider (10 a day, up to 100) on a building of its own in the TOWN tab, none paved without one; the headless stand-in puts one up
 2026-11-28 04:40 UTC  PR #616: Promotion pictures: the promo scenario and site/img (website phase 1)
 2026-11-28 04:55 UTC  PR #617: Only a town planner builds of itself; the town hall plans nothing
+2026-11-28 05:08 UTC  PR #620: The game renamed - Final Defense is Ashenfort (the program, the crate, the saves folder, FD_ to AF_)
+2026-11-28 05:14 UTC  PR #622: A real README; tools/build.sh and a GitHub workflow for the four builds (Windows and Linux, x64 and ARM64)
+2026-11-28 05:21 UTC  PR #621: New game: FIRST WAVE - Default, +6 days or +12 days (the dead's whole clock moved back)
+2026-11-28 05:23 UTC  PR #619: Windows open by what opened them - the left-hand buttons' in a row at the left (war panel, statistics), a clicked thing's panel beside its card at the right, none over the minimap, the buttons or the tabs
+2026-11-28 05:24 UTC  PR #624: running.md - the GitHub build run by hand, all four built and ran
+2026-11-28 05:37 UTC  PR #625: Icons for words, with the art there is - the wave timer a skull and 15D, the status overlay's layers a row of signs, a company's soldiers and reach as figures on one line
+2026-11-28 06:29 UTC  PR #627: Door-standing and farm felling fixed - farm hands walk round the barn to a tree and no axe swings at nothing, a planting day ends with the last spot, foresters, hunters, foragers and hay cutters with nothing in reach are free hands (NO GAME IN REACH), smiths with no iron do not flicker at the door; the food buildings measured over four years (tests/town_food.rs)
+2026-11-28 09:49 UTC  PR #629: The website moved to a repository of its own (ashenfort-site); its page built there (website phase 2)

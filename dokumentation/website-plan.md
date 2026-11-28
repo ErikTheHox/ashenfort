@@ -1,8 +1,11 @@
 # The website, the trailer and the game in a browser (research and plan)
 
 Status: research and plan 2026-11-27, the owner's choices in (end of this file). Phase 1 (the
-pictures) built 2026-11-28: `--scenario promo` (`src/promo.rs`), 25 pictures in `site/img/`
-(*Pictures*, below, as built). The owner's ask: a promotion website
+pictures) built 2026-11-28: `--scenario promo` (`src/promo.rs`), 25 pictures (*Pictures*,
+below, as built). Phase 2 (the site) built the same day, **in a repository of its own**,
+`ashenfort-site` (the owner: "lets make the website in its own repository, i want to keep it
+separate"): *The website*, below, as built. Wherever this plan says `site/`, read that
+repository. The owner's ask: a promotion website
 in HTML - pictures, videos, links to GitHub - for a game that is to be "total open source, free
 to do whatever you want with"; a video made automatically, as one of the last steps; and the
 game built to run in a browser if it can be.
@@ -25,7 +28,7 @@ In short:
 was:
 
 - **The library compiles unchanged** - the sim, the world, the renderer, the interface, saves
-  and the headless scenarios (`final_defense`, everything but `app.rs` and `audio.rs`).
+  and the headless scenarios (`ashenfort`, everything but `app.rs` and `audio.rs`).
 - **One error**, in the window's `audio.rs`: `kira` has no streaming sounds in a browser
   (`kira::sound::streaming` is left out there).
 - The window is `macroquad`, which runs in a browser as it is (WebGL through its own small
@@ -69,7 +72,7 @@ The page says what the demo is: *try it here; download the real thing*.
 
 ### Pictures
 
-Built 2026-11-28: `final-defense --headless --scenario promo --out site/img` (`src/promo.rs`,
+Built 2026-11-28: `ashenfort --headless --scenario promo --out ../ashenfort-site/img` (`src/promo.rs`,
 about two minutes; the list in [running.md](running.md), *Headless scenarios*). Nothing is drawn
 for them that the game does not draw.
 
@@ -93,7 +96,7 @@ for them that the game does not draw.
 **Small files, enlarged by the page.** All but `play`, `card` and the maps are written at 480
 x 270 - the frame of a 1920 x 1080 screen at the default pixel size - for the page to enlarge
 with hard edges (`image-rendering: pixelated`), by whole numbers: a third of a megabyte each
-where 1920 x 1080 is half a megabyte and no sharper. `FD_FULL=1` writes each at 1920 x 1080 as
+where 1920 x 1080 is half a megabyte and no sharper. `AF_FULL=1` writes each at 1920 x 1080 as
 well (`full/`, not committed), to post where nothing enlarges them.
 
 **When the game changes** the town grows otherwise, and a view chosen today may show less: run
@@ -110,7 +113,7 @@ About 40 seconds:
 
 | Seconds | Shown | Words on screen (the game's letters) |
 |---|---|---|
-| 0-5 | The town at dusk, rain coming | FINAL DEFENSE |
+| 0-5 | The town at dusk, rain coming | ASHENFORT |
 | 5-15 | From a town hall alone to a town, days in seconds, the view drawing back | The town builds itself |
 | 15-22 | A wall drawn as a line, going up, a gate, soldiers on the walkway | You hold the wall |
 | 22-34 | The dead out of the wood, the giant's club on the wall, a ballista, the fight by night | The dead are coming |
@@ -127,12 +130,16 @@ later; the automatic one needs nobody.
 
 ## The website
 
-- **Plain HTML, CSS and a little script; no framework, nothing to build.** In `site/` (not
-  `docs/`: `dokumentation/` is the documentation). One page to begin with.
+- **Plain HTML, CSS and a little script; no framework, nothing to build.** In a repository of
+  its own, `ashenfort-site` (private, like this one, till the game is public), a folder beside
+  the game's: `index.html`, `site.css`, `site.js`, `img/`. One page to begin with.
 - **The game's own look:** its palette (`render/palette.rs`), its wooden panels and buttons as
   page frames (the same nine-slice pieces `art::nine` uses), hard pixel edges
-  (`image-rendering: pixelated`), the headings set in the game's letters (written out as
-  pictures by `promo`), the running text in a plain face one can read. Dark and gritty.
+  (`image-rendering: pixelated`), the headings set in the game's letters, the running text in
+  a plain face one can read. Dark and gritty. As built: the panel, the buttons and the ground
+  are cut from the `style` scenario's sheet (the site's `tools/ui.py`), and the letters are the
+  game's font itself (`font_atlas.rs`, by the site's `tools/font.py`), drawn by the page's
+  script; every picture is enlarged by whole numbers only.
 - **Nothing from elsewhere:** no trackers, no cookies, no fonts or scripts fetched from other
   sites.
 
@@ -145,7 +152,7 @@ The page, top to bottom:
    the mile* · *The dead come in waves* · *A world that lives* (seasons, night, weather;
    nothing teleports).
 4. **Pictures,** opening large when clicked.
-5. **Play:** on a page of its own (`site/play/`), fetched only when asked for, with what the
+5. **Play:** on a page of its own (`play/`), fetched only when asked for, with what the
    demo lacks said plainly. On a phone: "needs a keyboard and a mouse".
 6. **Download:** the newest release's files (Windows x64, Windows ARM64, Linux), and that
    Windows will warn about a program it does not know (the exe is not signed).
@@ -156,10 +163,21 @@ The page, top to bottom:
 
 For those who link it: a title, a description and the card picture (`og:image`).
 
+**As built (2026-11-28),** top to bottom: the top (a night attack behind the name, the line
+and four buttons - SEE IT, SOURCE ON GITHUB, and PLAY IN YOUR BROWSER and DOWNLOAD greyed,
+"soon"); *The town builds itself* (the same view on days 2, 5, 10 and 18, turning by itself);
+*Walls by the mile*; *The dead come in waves*; *A world that lives* (night, winter, the four
+kinds of map); the game with its interface; *Free and open source* (how to build, in three
+lines); *How it was made* (13 days, 2,377 commits, 79,000 lines of Rust, 10.8 billion tokens,
+as of that day); the foot. Every picture opens large. No trailer, loops, demo or downloads
+yet: phases 3 to 5. Looked at in Edge 1920, 1366 and 390 px wide (the site's
+`tools/shots.sh`).
+
 ### Where it is served
 
-**GitHub Pages**, free for a public repository: `https://erikthehox.github.io/final-defense/`.
-A workflow on every push to `main` builds the browser game, puts it with `site/` and publishes.
+**GitHub Pages**, free for a public repository, straight from the site's repository (it needs
+no build): `https://erikthehox.github.io/ashenfort-site/`, or a name of its own.
+The browser game, when there is one, is built here and copied into the site's `play/`.
 Its limits (1 GB a site, 100 MB a file) are far off. A name of its own (about $12 a year) can be
 pointed at it any day.
 
@@ -169,9 +187,10 @@ site is built and looked at locally (`python3 -m http.server` in WSL, opened in 
 
 ### Downloads
 
-A workflow on a tag (`v0.1.0`): GitHub's machines build Windows x64, Windows ARM64 and Linux
-and attach them to a release; the page's buttons point at the newest. Free for a public
-repository.
+A workflow on a tag (`v0.1.0`): GitHub's machines build Windows and Linux, x64 and ARM64, and
+attach them to a release; the page's buttons point at the newest. Free for a public
+repository. Built 2026-11-28: `.github/workflows/build.yml` ([running.md](running.md),
+*Release builds*); `tools/build.sh` makes the same builds on a developer's machine.
 
 ## Going open source
 
@@ -203,9 +222,9 @@ Each merged on its own.
 
 | # | What | Done when |
 |---|---|---|
-| 1 | **Pictures:** the `promo` scenario, `site/img/` (built 2026-11-28) | The set above, looked at |
-| 2 | **The site:** `site/index.html`, its look, the pictures in; download and GitHub buttons waiting | Read in a browser on a wide screen and a phone |
-| 3 | **The browser demo:** the window for `wasm32`, `site/play/`; size, loading and frame times measured | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
+| 1 | **Pictures:** the `promo` scenario (built 2026-11-28) | The set above, looked at |
+| 2 | **The site:** `index.html` in its own repository, its look, the pictures in; download and play buttons waiting (built 2026-11-28) | Read in a browser on a wide screen and a phone |
+| 3 | **The browser demo:** the window for `wasm32`, the site's `play/`; size, loading and frame times measured | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
 | 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site | Watched from start to end |
 | 5 | **Public:** the terms read, the history searched, `LICENSE`, `THIRD-PARTY.md`, the README; the owner makes the repository public; the Pages and release workflows; `v0.1.0` | The site answers at its address and the downloads start |
 | 6 | **Later:** sound and saves in the browser; a name of its own; an itch.io page (free, where players look; it takes the same browser build); a played video | - |

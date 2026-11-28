@@ -352,6 +352,17 @@ enum Panel {
     Orders,
 }
 
+/// The windows the left-hand buttons open, in the order they stand from
+/// the buttons rightwards (`Session::left_x`).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd)]
+enum Left {
+    Town,
+    Orders,
+    Stats,
+    War,
+    Detail,
+}
+
 /// The panels open at the start of a frame (`Session::open_panels`).
 struct Open {
     people: bool,
@@ -404,10 +415,11 @@ const CARD_WHEEL: i32 = 16;
 /// The scrollbar of a pinned card `w` x `h` at (x, y) when it runs past the
 /// bottom of a frame `fh` high, `first` pixels scrolled: in the card's
 /// right margin, from under its X to above its frame's foot.
-fn card_bar(x: i32, y: i32, (w, h): (i32, i32), fh: i32, first: usize) -> Option<scroll::Bar> {
-    let room = fh - 2 - y;
+fn card_bar(x: i32, y: i32, (w, h): (i32, i32), foot: i32, first: usize) -> Option<scroll::Bar> {
+    let room = foot - y;
     (h > room).then(|| scroll::Bar { x: x + w - PANEL_PAD + 1, y: y + 20, h: room - 30, first: first.min((h - room) as usize), shown: room as usize, total: h as usize })
 }
+
 
 fn close_spot(x: i32, y: i32, w: i32) -> (i32, i32, i32, i32) {
     const SIZE: i32 = 11;
@@ -818,20 +830,21 @@ const SPEED_STEP: i32 = 6;
 /// The wave timer: a plank of its own under the clock, its right end with
 /// the clock's (the owner, 2026-11-23) (x, y, w, h).
 fn wave_plaque(fw: i32) -> (i32, i32, i32, i32) {
-    let w = art::TOP_ICON + 2 + text_width("WAVE IN 99 DAYS") + 2 * 8;
+    let w = art::TOP_ICON + 2 + text_width("99D") + 2 * 8;
     (fw - 4 - PLAQUE_H - w, TOP_BAR, w, PLAQUE_H)
 }
 
-/// The wave timer's words for `left` days to the next raid, and whether it
-/// is the last day: whole days rounded up, under a day the hours.
+/// The wave timer's figure beside its skull for `left` days to the next
+/// raid, and whether it is the last day: whole days rounded up ("15D"),
+/// under a day the hours ("14H"), then "NOW" (in words - "WAVE IN 15 DAYS"
+/// - till 2026-11-28; the words are in its tip).
 pub fn wave_in(left: f32) -> (String, bool) {
     if left <= 0.0 {
-        ("WAVE NOW".to_string(), true)
+        ("NOW".to_string(), true)
     } else if left < 1.0 {
-        (format!("WAVE IN {} H", (left * 24.0).ceil() as u32), true)
+        (format!("{}H", (left * 24.0).ceil() as u32), true)
     } else {
-        let days = left.ceil() as u32;
-        (format!("WAVE IN {days} DAY{}", if days == 1 { "" } else { "S" }), false)
+        (format!("{}D", left.ceil() as u32), false)
     }
 }
 
@@ -1469,6 +1482,7 @@ impl Session {
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
             (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
+            (if g.wave_later == 0 { "FIRST WAVE: DEFAULT".to_string() } else { format!("FIRST WAVE: +{} DAYS", g.wave_later) }, true),
         ]);
         lines
     }
@@ -1498,8 +1512,10 @@ impl Session {
     }
 
     /// Where a town planner's panel is (x, y, w, h), if it is open (for tests).
-    pub fn planner_rect(&self) -> Option<(i32, i32, i32, i32)> {
-        self.planner_panel().map(|p| (p.x, p.y, p.w, p.h))
+    pub fn planner_rect(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
+        // (Placed with the others at the right: after a garrison's, if one is open.)
+        self.planner_panel()?;
+        self.army_panels(fw, fh).get(self.garrison_panel().is_some() as usize).map(|p| (p.x, p.y, p.w, p.h))
     }
 
     /// Where the panels' pins were drawn last frame, in the order drawn (for tests).
@@ -1511,7 +1527,7 @@ impl Session {
     /// taller than the room under its top.
     pub fn card_scrollbar(&self, fw: i32, fh: i32) -> Option<scroll::Bar> {
         let (x, y, card) = self.pinned_card(fw, fh)?;
-        card_bar(x, y, card.size(), fh, self.scrolled(self.pinned?))
+        card_bar(x, y, card.size(), self.card_foot(x, card.size().0, fw, fh), self.scrolled(self.pinned?))
     }
 
     /// How far a building's card is scrolled.
@@ -1931,7 +1947,7 @@ impl Session {
         // bar (`cmx`, `cmy`), and are found where they are drawn, `first`
         // pixels up.
         let slots: Vec<(u16, (i32, i32, card::Card))> = [self.held.zip(self.held_card(fw as i32, fh as i32)), self.pinned.zip(self.pinned_card(fw as i32, fh as i32))].into_iter().flatten().collect();
-        let bars: Vec<Option<scroll::Bar>> = slots.iter().map(|(i, (x, y, card))| card_bar(*x, *y, card.size(), fh as i32, self.scrolled(*i))).collect();
+        let bars: Vec<Option<scroll::Bar>> = slots.iter().map(|(i, (x, y, card))| card_bar(*x, *y, card.size(), self.card_foot(*x, card.size().0, fw as i32, fh as i32), self.scrolled(*i))).collect();
         let bands: Vec<(i32, i32, i32, i32)> = slots.iter().zip(&bars).map(|((_, (x, y, card)), bar)| (*x, *y, card.size().0, bar.map_or(card.size().1, |b| b.shown as i32))).collect();
         let over = |(x, y, w, h): (i32, i32, i32, i32)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my);
         if !input.left_down {
@@ -2054,7 +2070,7 @@ impl Session {
                 }
                 Some(1) => self.people = !self.people,
                 Some(2) => self.stats = !self.stats,
-                Some(3) => (self.war, self.pinned) = (!self.war, None),
+                Some(3) => self.war = !self.war,
                 Some(4) => self.help = !self.help,
                 _ => {}
             }
@@ -2574,7 +2590,6 @@ impl Session {
                     self.pinned = hit.filter(|_| self.people);
                 } else if carded.is_some() {
                     self.pinned = carded.filter(|_| self.pinned != carded);
-                    self.war = false;
                 }
             }
             _ => {}
@@ -3884,6 +3899,36 @@ impl Session {
     }
 
     /// Where the town screen is, if it is open: its box, and its card.
+    /// Where a window opened from the left-hand buttons starts (the owner,
+    /// 2026-11-28): they stand in a row from beside the buttons - the town
+    /// screen, its work order, statistics, the war panel, the list of where
+    /// a good is made - each right of those open before it. One dragged
+    /// away takes no place in the row.
+    fn left_x(&self, which: Left, fw: i32, fh: i32) -> i32 {
+        let mut x = beside_side_buttons();
+        if which > Left::Town && self.town_at.is_none() && let Some((_, _, w, ..)) = self.town_panel(fw, fh) {
+            x += w + 2;
+        }
+        if which > Left::Orders && self.orders_at.is_none() && let Some(b) = self.orders_panel(fw, fh) {
+            x = x.max(b.x + b.w + 2);
+        }
+        if which > Left::Stats && self.stats && self.game.hall.is_some() {
+            x += self.stats_card().size().0 + 2;
+        }
+        if which > Left::War && self.war_at.is_none() && let Some((_, _, w, _)) = self.war_panel(fw, fh) {
+            x += w + 2 * PANEL_PAD + 2;
+        }
+        x
+    }
+
+    /// How far down a card `w` wide at `x` may reach: to the minimap's top
+    /// where it stands over it, to the build menu's tabs left of it (the
+    /// owner, 2026-11-28: nothing opens over the minimap or the tabs).
+    fn card_foot(&self, x: i32, w: i32, fw: i32, fh: i32) -> i32 {
+        let (mx, my, ..) = minimap_rect(fw, fh);
+        if x + w > mx { my - 2 } else { Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4 }
+    }
+
     fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, card::Card)> {
         if !self.people || self.game.hall.is_none() {
             return None;
@@ -4068,18 +4113,34 @@ impl Session {
         let rows = self.order_rows();
         let n = rows.len().max(1) as i32;
         let col_w = rows.iter().map(|(l, v, _)| text_width(l) + 3 * CHAR_W + text_width(v)).max().unwrap_or(0) + 2 * (ARROW_B + 2) + 2;
-        // Lines that fit between the top bar and the build menu's tabs, less the heading.
-        let bottom = Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4;
-        let fit = ((bottom - TOP_BAR - 2 * PANEL_PAD) / LINE - ORDER_TOP).max(1);
-        let cols = (n + fit - 1) / fit;
-        let per = (n + cols - 1) / cols;
-        // (Room at the right of the heading for the X.)
-        let w = (cols * col_w + (cols - 1) * ORDER_GAP).max(text_width(ORDER_HEAD) + 14) + 2 * PANEL_PAD;
-        let h = (per + ORDER_TOP) * LINE + 2 * PANEL_PAD - 3;
+        // Lines that fit between the top bar and `bottom`, less the heading;
+        // the panel's width and height with them in as many columns as it takes.
+        let laid = |bottom: i32| {
+            let fit = ((bottom - TOP_BAR - 2 * PANEL_PAD) / LINE - ORDER_TOP).max(1);
+            let cols = (n + fit - 1) / fit;
+            let per = (n + cols - 1) / cols;
+            // (Room at the right of the heading for the X.)
+            let w = (cols * col_w + (cols - 1) * ORDER_GAP).max(text_width(ORDER_HEAD) + 14) + 2 * PANEL_PAD;
+            (w, (per + ORDER_TOP) * LINE + 2 * PANEL_PAD - 3, per)
+        };
+        // Down to the build menu's tabs - or, where it would stand over the
+        // minimap, to the minimap's top, in more columns (the owner,
+        // 2026-11-28); with no room for that beside the town screen, as far
+        // right as clears the minimap, over the town screen's right side.
+        let (mx, my, ..) = minimap_rect(fw, fh);
+        let (tall, short) = (laid(Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4), laid(my - 4));
         let home = (beside_side_buttons(), TOP_BAR + 2);
-        let beside = self.town_panel(fw, fh).map_or(home, |(tx, ty, tw, ..)| if tx + tw + 2 + w <= fw { (tx + tw + 2, ty) } else { (tx, ty) });
-        // (Under the wave timer, when it reaches that far right.)
-        let beside = if beside.0 + w > wave_plaque(fw).0 { (beside.0, beside.1.max(RIGHT_TOP)) } else { beside };
+        let (tx, ty) = self.town_panel(fw, fh).filter(|_| self.town_at.is_none()).map_or(home, |(tx, ty, ..)| (tx, ty));
+        let bx = self.left_x(Left::Orders, fw, fh);
+        let ((w, h, per), beside) = if bx + tall.0 <= mx {
+            (tall, (bx, ty))
+        } else if bx + short.0 <= fw {
+            (short, (bx, ty))
+        } else if tx + tall.0 <= mx {
+            (tall, ((mx - 2 - tall.0).max(tx), ty))
+        } else {
+            (short, (tx, ty))
+        };
         let (x, y) = on_screen(self.orders_at.unwrap_or(beside), w, h, fw, fh);
         Some(OrdersBox { x, y, w, h, per, col_w })
     }
@@ -4261,7 +4322,7 @@ impl Session {
         let lines = self.war_lines();
         let w = lines.iter().map(|(l, v, _, _, m)| (text_width(l) + if v.is_empty() { 0 } else { 3 * CHAR_W + text_width(v) }).max(card::marks_w(m))).max().unwrap_or(0) + 8;
         let h = lines.len() as i32 * LINE + 3;
-        let (x, y) = self.war_at.unwrap_or((fw - w - PANEL_PAD, RIGHT_TOP + PANEL_PAD));
+        let (x, y) = self.war_at.unwrap_or((self.left_x(Left::War, fw, fh) + PANEL_PAD, TOP_BAR + 2 + PANEL_PAD));
         // (Its frame, PANEL_PAD round the rows, stays on the screen.)
         let (x, y) = on_screen((x - PANEL_PAD, y - PANEL_PAD), w + 2 * PANEL_PAD, h + 2 * PANEL_PAD, fw, fh);
         Some((x + PANEL_PAD, y + PANEL_PAD, w, h))
@@ -4770,7 +4831,7 @@ impl Session {
         }).collect();
         let w = lines.iter().map(|l| text_width(l)).chain([text_width(&head), text_width("ESC CLOSES - CLICK A ROW TO SEE IT")]).chain([text_width(&head) + 24]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
         let h = (lines.len() as i32 + 2 + rows.is_empty() as i32) * LINE + 2 * NOTE_PAD;
-        let (x, y) = (4, TOP_BAR + 4);
+        let (x, y) = on_screen((self.left_x(Left::Detail, frame.w as i32, frame.h as i32), TOP_BAR + 4), w, h, frame.w as i32, frame.h as i32);
         art::note_box(frame, x, y, w, h);
         text(frame, x + NOTE_PAD, y + NOTE_PAD, &head, INK);
         self.close_x(frame, x, y, w, Close::Detail);
@@ -4949,7 +5010,7 @@ impl Session {
                 // (And what it brings, by the town as it is now: the
                 // skeletons grow with the people - the owner, 2026-11-27.)
                 let mix = g.raid_mix(g.raids_sent + 1, raid);
-                let mut lines = vec![format!("THE NEXT RAID COMES ON DAY {raid}, FROM {side}"), format!("ABOUT {} OF THE DEAD:", mix.total())];
+                let mut lines = vec![format!("THE NEXT WAVE OF THE DEAD COMES ON DAY {raid}, FROM {side}"), format!("ABOUT {} OF THE DEAD:", mix.total())];
                 lines.extend(mix.kinds().into_iter().map(|(n, name)| format!("  {n} {name}")));
                 wave_tip = Some(lines);
             }
@@ -5154,7 +5215,8 @@ impl Session {
             }
             self.draw_minimap(frame, minimap_rect(fw, fh));
             if self.stats {
-                self.draw_stats(frame, side_buttons(fh)[0].0 + art::SIDE_ICON + 10, TOP_BAR + 4);
+                let w = self.stats_card().size().0;
+                self.draw_stats(frame, self.left_x(Left::Stats, fw, fh).min((fw - w).max(0)), TOP_BAR + 2);
             }
         }
         let layout = if rows[0].is_empty() { layouts[1] } else { layouts[0] };
@@ -6177,6 +6239,64 @@ mod tests {
         assert_eq!(s.held, None, "its X closes it");
     }
 
+    /// Where windows open (the owner, 2026-11-28): the left-hand buttons'
+    /// in a row from beside them - the town screen, statistics, the war
+    /// panel, none over another; a garrison's panel against its card's left
+    /// side; a picked company's order menu at the right; and none of them
+    /// over the left-hand buttons or the minimap.
+    #[test]
+    fn windows_open_by_what_opened_them() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (fw, fh) = (640, 360);
+        (s.people, s.stats, s.war) = (true, true, true);
+        let (tx, _, tw, ..) = s.town_panel(fw, fh).expect("the town screen");
+        let sx = s.left_x(Left::Stats, fw, fh);
+        let (wx, ..) = s.war_panel(fw, fh).expect("the war panel");
+        assert_eq!(tx, beside_side_buttons(), "the town screen beside the buttons");
+        assert!(sx >= tx + tw, "statistics right of the town screen: {sx} < {tx} + {tw}");
+        assert!(wx - PANEL_PAD >= sx + s.stats_card().size().0, "the war panel right of statistics");
+        (s.people, s.stats, s.war) = (false, false, false);
+        s.pinned = Some(g);
+        let (cx, cy, _) = s.pinned_card(fw, fh).expect("the garrison's card");
+        let (mx, my, ..) = minimap_rect(fw, fh);
+        let clear = |p: &army::ArmyPanel| p.x >= beside_side_buttons() && (p.x + p.w <= mx || p.y + p.h <= my);
+        let panels = s.army_panels(fw, fh);
+        let p = panels.first().expect("the garrison's panel");
+        assert!((p.x + p.w + 2, p.y) == (cx, cy) && p.close.is_none() && clear(p), "against its card's left side, with no X of its own: {} + {} by {cx}", p.x, p.w);
+        s.game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
+        s.picked = vec![s.game.companies[0].id];
+        let panels = s.army_panels(fw, fh);
+        let menu = panels.last().expect("the order menu");
+        assert!(menu.close == Some(Close::Picked) && menu.x + menu.w <= p.x && clear(menu), "the order menu left of the garrison's panel");
+        s.pinned = None;
+        let panels = s.army_panels(fw, fh);
+        assert!(panels.len() == 1 && panels[0].x > fw / 2 && clear(&panels[0]), "alone, at the right: {}", panels[0].x);
+    }
+
+    /// A picked company's figures are pictures with the words in their tips
+    /// (2026-11-28): its soldiers of its size, and the ground it engages over.
+    #[test]
+    fn a_companys_figures_say_their_words_in_tips() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.picked = vec![s.game.companies[0].id];
+        let panels = s.army_panels(640, 360);
+        let p = panels.last().expect("the order menu");
+        let tips: Vec<String> = (p.y..p.y + 3 * LINE).flat_map(|my| (p.x..p.x + p.w).map(move |mx| (mx, my))).filter_map(|(mx, my)| p.tip_at(mx, my)).collect();
+        assert!(tips.iter().any(|t| t.starts_with("0 OF 5 SOLDIERS")), "its soldiers: {tips:?}");
+        assert!(tips.iter().any(|t| t.starts_with("ENGAGES")), "the ground it engages over: {tips:?}");
+    }
+
     /// A wall in hand shows its killing slits toward the dead (the owner,
     /// 2026-11-24): along a straight 60 px wall a white 2 x 2 dot before each
     /// slit - one every BATTLEMENT pixels - all on the dead's side, none on
@@ -6233,7 +6353,7 @@ mod tests {
         let (mut world, mut ui) = (Frame::new(fw, fh), Frame::layer(fw, fh, crate::config::UI_DETAIL));
         let (x, y, card) = s.pinned_card(fw as i32, fh as i32).expect("the hall's card");
         let (w, h) = card.size();
-        let last = card_bar(x, y, (w, h), fh as i32, 0).expect("taller than the room").last();
+        let last = card_bar(x, y, (w, h), s.card_foot(x, w, fw as i32, fh as i32), 0).expect("taller than the room").last();
         let zoom = s.cam.zoom;
         let mut at = |s: &mut Session, mx: i32, my: i32, wheel: i32, press: bool, down: bool| {
             s.frame(&Input { mx, my, wheel, left_pressed: press, left_down: down, ..Default::default() }, 0.0, &mut world, &mut ui);
@@ -6254,7 +6374,7 @@ mod tests {
         at(&mut s, mx, my, 0, false, false);
         assert_ne!(policy(&s), before, "{} clicked where it is drawn", cargo.name());
         // The thumb taken and dragged to the top.
-        let (tx, ty, ..) = card_bar(x, y, (w, h), fh as i32, last).unwrap().thumb();
+        let (tx, ty, ..) = card_bar(x, y, (w, h), s.card_foot(x, w, fw as i32, fh as i32), last).unwrap().thumb();
         at(&mut s, tx + 2, ty + 2, 0, true, true);
         at(&mut s, tx + 2, ty - 200, 0, false, true);
         at(&mut s, tx + 2, ty - 200, 0, false, false);

@@ -16,7 +16,7 @@ The rules of the game are in [gameplay.md](gameplay.md); this file is about how 
 `app.rs` shows one of three screens (`Screen`): the title menu, the loading screen, or the game.
 NEW GAME opens the new game page (`Page::NewGame`, on the title only; `menu::SetupPage`: three
 rows of three planks, its `pick`s kept in `main_loop` from game to game; `SetupPage::setup`
-turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `sim::DIFFICULTIES` -
+turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `config::WAVE_LATER` -
 on a `fresh_seed()`, or the command line's seed when one was asked for). START makes the
 `Session` (`Session::start`: the world, then the `Game`) on a thread of its own and hands it
 back over a channel; until it arrives the loading screen draws `world::PROGRESS`, a share of
@@ -187,7 +187,7 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   with the build under test - at least 80% of its buildings standing, all its people - and run
   half a day. A change that fails it breaks old saves: read more leniently or mend in
   `after_load`. After a large change to what a save holds, add one:
-  `FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
+  `AF_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
   spoils the one before. Encoding goes into memory first (writing into the deflater is slower),
   then through the deflater. In a town of 562 people (2026-11-24): taking it 5 ms (2 as
@@ -442,7 +442,7 @@ by `chop`) is empty. On a planting day `start_work` sends the forester to `plant
 trail spot nearest, and `chop` hands over to `plant`: after `PLANT_TICKS` it sets
 `PLANT_CLUSTER` saplings within 7 px (`plant_sapling`: no canopy or cover, wear under
 `WEAR_TRAMPLED`), takes the spot off the trail, and walks on to the next within `PLANT_HOP`, or
-goes by the hut. `has_work` counts a planting day as work. `fell` sets no sapling; saplings die
+goes by the hut; with the trail empty `plant` clears `planting`, and the hut fells again (2026-11-28). `has_work` counts a planting day as work. `fell` sets no sapling; saplings die
 in `grow_saplings` once their pixel's wear passes `WEAR_DIRT`.
 
 ## Clearance
@@ -683,9 +683,10 @@ in `generate_laid`:
 All of these figures are shares of the map's side. The river cache (`RIVERS`) is keyed by the
 layout too. `Game::raid_bearing` aims a raid at one of `raid_ways` when there are any (the
 first while `wave < RAIDS_EAST`, the second until `RAIDS_SIDES`, then one by the raid's hash),
-and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed }` is what a
-new game is made as (`Setup::plain(size, seed)` is open land; a `difficulty` was part of it
-from 2026-11-23 to 2026-11-25): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
+and `find_raid_from` then works as on open land. `sim::Setup { layout, size, seed, wave_later }` is what a
+new game is made as (`Setup::plain(size, seed)` is open land, the first wave on its day; a
+`difficulty` was part of it from 2026-11-23 to 2026-11-25; `wave_later`, the days the dead come
+later, since 2026-11-28, kept as `Game::wave_later`): `Game::start`, `Session::start`; `Game::new(size, seed)` is plain.
 
 ## Map kinds
 
@@ -1919,7 +1920,8 @@ tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the 
 
 **Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
 `Game::pop`, times `RAID_GROWTH` to the power of the raids before, and from Y2 (the game's
-years, `Game::years_in`: 0 at the start of the founding year) at least
+years, `Game::years_in`: 0 at the start of the founding year, `wave_later` days later with the
+first wave later - `first_raid` and `raids_year2` move by as much) at least
 `pop * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR^(y - WAVE_PEOPLE_YEAR)` (since 2026-11-25; the
 difficulty that scaled it from 2026-11-23 is gone, old saves' field passed over; from Y2 the
 year's curve replaces the rule, `RAID_LATER` gone) - is how many skeletons
@@ -2360,6 +2362,27 @@ workplace with no places wanted and a few units left is not needed (2026-11-24);
 breeding is not needed, or short of hay with its pair unfed (its `stored` counts toward the next
 foal, so `Building::made` is nothing there). `--scenario audit` (`dokumentation/workplace-audit.md`)
 asks every workplace each working hour for a year and sums the answers by kind.
+
+**Nothing within reach** (2026-11-28). `start_work` finds a forester, hunter, forager or hay
+cutter a spot (`find_tree`, `find_forage`, `find_grass`); with none it sets the building's
+`bare_till` (`BARE_TICKS`, two hours; not saved) and the villager waits a moment. `Game::bare`
+is true till then, and `has_work` is `work_wanted` (the old rule: something wanted of it) and
+not `bare` - so `decide` treats its people as free hands, and `why` gives `Why::NoneNear(what)`
+("NO GAME IN REACH"), which the card shows. The plan (`plan_places`' day of idling, the
+"every maker busy" test before more are founded) goes by `work_wanted`, as before.
+
+**A batch waiting for its metal** (2026-11-28). `process` draws a batch's `extras` (iron,
+coal, bark) from the workshop's own goods when the batch is done; with them not there it now
+waits a moment (`wait`) instead of thinking again every tick. `Game::batch_waits_for` gives the
+extra a done batch lacks that is neither there nor to be had (`iron_spare` for the arms
+smiths, the stores, a maker's yard): `can_process` is false then, so `has_work` is, and `why`
+says `Short(it)`. `arming` asks for iron before shields as before swords and arrows.
+
+**Felling a tree one cannot reach** (`chop`, 2026-11-28). A farm hand is sent at a tree from
+the field with no way planned, walking by `drift`; `chop` uses `drift_round` for them (round
+their own barn). Whoever is stopped short of the tree - `drift` sets the target to where they
+stand - fells it from there within `AXE_REACH`, else thinks again; and nobody goes on felling
+at a point with no canopy.
 
 **The status overlay** (`ui::status`, R held): `trouble` gives each building's worst trouble;
 `draw_troubles` draws the signs and returns the one pointed at (a click pins its card);

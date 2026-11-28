@@ -1,5 +1,5 @@
 //! The promotion pictures (`--scenario promo`; `dokumentation/website-plan.md`),
-//! for the website (`site/img/`): the title's town; the four kinds of map;
+//! for the website (its own repository's `img/`): the title's town; the four kinds of map;
 //! a town of the villagers' own on a generated map through its first year -
 //! nobody plays; a stand-in raises the garrisons, as in `settle` - then, on
 //! the eve of the dead's first coming, walled on the east and manned, and
@@ -10,7 +10,7 @@
 //! `play.png`, which has the interface over it at its full detail, and
 //! `card.png`, the picture shown where the site is linked.
 //!
-//! `FD_FULL=1` also writes each at 1920 x 1080 (`full/NAME.png`), to post
+//! `AF_FULL=1` also writes each at 1920 x 1080 (`full/NAME.png`), to post
 //! where nothing enlarges them. The views were chosen on map 1 at 4,096 px
 //! (the scenario's own, whatever `--size` and `--seed` say): when the game
 //! changes the town grows otherwise, and they are to be looked over again.
@@ -51,7 +51,7 @@ fn write(frame: &Frame, name: &str, out: &str) {
     let path = Path::new(out).join(format!("{name}.png"));
     save_png(frame, &path, 1);
     shrink(&path);
-    if std::env::var("FD_FULL").is_ok_and(|v| v != "0") {
+    if std::env::var("AF_FULL").is_ok_and(|v| v != "0") {
         save_png(frame, &Path::new(out).join("full").join(format!("{name}.png")), LARGE);
     }
 }
@@ -264,7 +264,7 @@ fn maps(out: &str) {
     for key in ["fjord", "highlands", "lakes", "plains"] {
         let Some(kind) = MapKind::named(key) else { continue };
         let seed = (1..).find(|&s| MapKind::of(s).key == kind.key).unwrap_or(1);
-        let game = Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: MAP_SIZE, seed });
+        let game = Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: MAP_SIZE, seed, wave_later: 0 });
         let path = Path::new(out).join(format!("map-{key}.png"));
         atlas(&game.world, &path);
         shrink(&path);
@@ -305,7 +305,7 @@ fn card(game: &Game, renderer: &mut Renderer, hall: P, out: &str) {
             }
         }
     };
-    line("Final Defense", 190, 4, [245, 200, 90]);
+    line("Ashenfort", 190, 4, [245, 200, 90]);
     line("The end of the world, and a town", 370, 2, [240, 232, 214]);
     let path = Path::new(out).join("card.png");
     save_png(&card, &path, 1);
@@ -319,7 +319,7 @@ pub fn run(args: &Args) {
     maps(out);
     let (c, mut renderer) = (SIZE as f32 / 2.0, Renderer::new());
     let hall = (c, c);
-    let mut session = Session::with_game(Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: SIZE, seed: SEED }), Camera { x: c, y: c, zoom: 1 });
+    let mut session = Session::with_game(Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: SIZE, seed: SEED, wave_later: 0 }), Camera { x: c, y: c, zoom: 1 });
     session.game.stand_in = true;
     let _ = session.game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
     // (A town planner by it: only a planner's ring is built in of the
