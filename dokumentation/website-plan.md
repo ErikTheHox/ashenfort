@@ -7,6 +7,9 @@ below, as built). Phase 2 (the site) built the same day, **in a repository of it
 separate"): *The website*, below, as built. Wherever this plan says `site/`, read that
 repository. Phase 3 (the browser demo) built 2026-11-28: *The game in a browser - as built*.
 Phase 4 (the trailer) built 2026-11-28: *The trailer*, as built.
+**The site is live at https://ashenfort.com since 2026-11-28** (*Where it is served*, as
+built); the game's repository is still private and not yet renamed, so the site's links to it
+lead nowhere till phase 5.
 The site's address is `ashenfort.com` (the owner's, 2026-11-28). The owner's ask: a promotion website
 in HTML - pictures, videos, links to GitHub - for a game that is to be "total open source, free
 to do whatever you want with"; a video made automatically, as one of the last steps; and the
@@ -225,6 +228,15 @@ pointed at it any day.
 The repository is private today, and Pages on a private repository needs a paid plan. So the
 site is built and looked at locally (`python3 -m http.server` in WSL, opened in Windows) and
 **goes live the day the repository goes public**.
+
+**As built (2026-11-28): not GitHub Pages but the owner's homelab,** which serves
+swetrails.com: the owner bought `ashenfort.com` and pointed it there. An nginx image of the
+site's repository is built by GitHub Actions on every push to its `main`, and ArgoCD deploys it
+from a Helm chart in that repository into a namespace of its own (`ashenfort-site`), with a
+Let's Encrypt certificate for the name and for `www`. Every merge to the site's `main` is live
+within minutes. How it works, what it took (a `GITOPS_TOKEN` secret, the image's pull secret,
+a read-only deploy key for ArgoCD) and how the first deploy went: `DEPLOY.md` in the site's
+repository.
 
 ### Downloads
 
