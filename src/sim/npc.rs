@@ -1884,7 +1884,7 @@ impl Game {
             // waiting than the haulers have taken.
             Kind::Hunter => b.yard[0] < LODGE_YARD && self.count(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
             // The river always gives, but not in winter, when it is frozen.
-            Kind::Dock => self.clock.season() != WINTER && self.count(Cargo::Fish) < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
+            Kind::Dock => self.count(Cargo::Fish) < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
             // The smithy forges as many tools as there are hands to use them, and
             // a few spare (`stock_aim`).
             Kind::Smithy => self.tools < self.stock_aim(Cargo::Tools) && self.can_process(b, recipe(b.kind())),
@@ -4464,9 +4464,12 @@ impl Game {
         if n.work == 0 && n.timer == 0 {
             (n.tx, n.ty) = if b.fishing_at != (0.0, 0.0) { b.fishing_at } else { b.pose.world(0.0, -40.0) };
         }
-        // The row out there, and back, takes this long.
+        // The row out there, and back, takes this long - in winter no time
+        // at all: the water is frozen, and they fish through the ice where
+        // they stand at the pier's end.
         let tip = b.pose.pier_tip();
-        let sail = ((n.tx - tip.0).hypot(n.ty - tip.1) / BOAT_PACE) as u32;
+        let winter = self.clock.season() == WINTER;
+        let sail = if winter { 0 } else { ((n.tx - tip.0).hypot(n.ty - tip.1) / BOAT_PACE) as u32 };
         if n.timer > 0 || phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
             // Rowing back - then ashore, along the pier to the door.
             if n.timer == 0 && n.work > 0 {
@@ -4490,7 +4493,7 @@ impl Game {
             return;
         }
         // (A catch every FISH_TICKS, by the fisher's pace.)
-        let every = ((FISH_TICKS as f32 / self.mood_pace(n)).round() as u32).max(1);
+        let every = ((FISH_TICKS as f32 / self.mood_pace(n)).round() as u32).max(1) * if winter { WINTER_FISH_SLOWER } else { 1 };
         if (n.work - sail).is_multiple_of(every) {
             // While the salmon run there is plenty for every dock; the rest
             // of the year a catch comes out of the water near by, which docks
@@ -4625,8 +4628,8 @@ impl Game {
                 // anywhere - and bees and water nearby a richer one.
                 let soil = if crop == POTATO { fertility.max(85) } else { fertility };
                 n.reaped += (soil as i32 * (100 + bonus) / 100).max(0) as u32;
-                if n.reaped >= HARVEST_PX_PER_FOOD * 100 {
-                    n.reaped -= HARVEST_PX_PER_FOOD * 100;
+                if n.reaped >= HARVEST_PER_FOOD {
+                    n.reaped -= HARVEST_PER_FOOD;
                     // The farm's own crop is carried in; its second crop is
                     // set down in the barn for others to fetch.
                     b.count_made(crop_cargo(crop), 1);

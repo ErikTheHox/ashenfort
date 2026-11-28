@@ -147,7 +147,7 @@ impl Game {
         let share = worth as f32 / (full * 100) as f32;
         Potential {
             share,
-            feeds: (share * FIELD_CAP as f32 / HARVEST_PX_PER_FOOD as f32 / YEAR_DAYS as f32) as u32,
+            feeds: (share * FIELD_CAP as f32 / (HARVEST_PER_FOOD as f32 / 100.0) / YEAR_DAYS as f32) as u32,
             forest: field.iter().filter(|g| g.2).count() as f32 / full as f32,
             poor: field.iter().filter(|g| g.3).count() as f32 / field.len().max(1) as f32,
         }
