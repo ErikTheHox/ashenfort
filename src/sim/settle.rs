@@ -132,7 +132,11 @@ impl Game {
         let spare = self.wood.saturating_sub(promised);
         let of = |kind: Kind| count[kind as usize];
         // Houses filling a disc lie two thirds of its radius out on average.
-        let town = (spread / of(Kind::House).max(1) as f32 * 1.5).max(60.0);
+        // (Town houses counted with the houses, since 2026-11-28: their way
+        // out was summed but only the houses divided by, so from the first
+        // town house the town "reached" further than it did - past the build
+        // area by its second year, and no farm or lodge was founded again.)
+        let town = (spread / (of(Kind::House) + of(Kind::TownHouse)).max(1) as f32 * 1.5).max(60.0);
         // Nor is another of a kind founded while one is still a site - for
         // houses two, or one for every HOMELESS_PER_HOUSE_SITE homeless: the
         // blueprints out are built first.
