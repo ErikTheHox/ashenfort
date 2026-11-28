@@ -4763,3 +4763,4 @@ run simulations, find food industries that are to weak or to strong. farms shoul
 2026-11-28 06:29 UTC  PR #627: Door-standing and farm felling fixed - farm hands walk round the barn to a tree and no axe swings at nothing, a planting day ends with the last spot, foresters, hunters, foragers and hay cutters with nothing in reach are free hands (NO GAME IN REACH), smiths with no iron do not flicker at the door; the food buildings measured over four years (tests/town_food.rs)
 2026-11-28 09:49 UTC  PR #629: The website moved to a repository of its own (ashenfort-site); its page built there (website phase 2)
 2026-11-28 10:11 UTC  PR #630: ARM64 Windows gets mouse and keys: miniquad vendored, its window state stored by pointer width (0.4.11 did it for x86 only)
+2026-11-28 11:01 UTC  PR #632: The game in a browser (tools/build.sh web, the website's demo) and the trailer (tools/trailer.sh) - website phases 3 and 4
