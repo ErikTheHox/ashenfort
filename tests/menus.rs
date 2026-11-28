@@ -435,7 +435,7 @@ fn the_build_area_slider_is_clicked_and_dragged() {
     s.frame(&at(0, 100, false, false), 0.0, &mut world, &mut ui);
     assert_eq!(area(&s), 100, "the whole area to begin with");
     // The build area's slider: found by clicking down the panel near its right.
-    let (px, py, pw, ph) = s.planner_rect().expect("the planner's panel");
+    let (px, py, pw, ph) = s.planner_rect(w as i32, h as i32).expect("the planner's panel");
     // (Half way along: a slider at 100% already ends at the panel's right.)
     let x = px + pw / 2 + 12;
     let y = (py..py + ph).step_by(2).find(|&y| {

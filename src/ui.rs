@@ -1510,8 +1510,10 @@ impl Session {
     }
 
     /// Where a town planner's panel is (x, y, w, h), if it is open (for tests).
-    pub fn planner_rect(&self) -> Option<(i32, i32, i32, i32)> {
-        self.planner_panel().map(|p| (p.x, p.y, p.w, p.h))
+    pub fn planner_rect(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
+        // (Placed with the others at the right: after a garrison's, if one is open.)
+        self.planner_panel()?;
+        self.army_panels(fw, fh).get(self.garrison_panel().is_some() as usize).map(|p| (p.x, p.y, p.w, p.h))
     }
 
     /// Where the panels' pins were drawn last frame, in the order drawn (for tests).
