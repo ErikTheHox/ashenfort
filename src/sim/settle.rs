@@ -1675,13 +1675,39 @@ impl Game {
         free
     }
 
-    /// The planner whose build area (x, y) lies in: the town hall or a
-    /// built town planner, each planning a circle `Building::zone[0]`
-    /// percent of PLAN_REACH wide - the nearest, where areas overlap. None:
-    /// the villagers mark out nothing of their own there.
+    /// A built town planner set down beside the town hall, its build area
+    /// a new one's: the player's first planner, for the headless scenarios
+    /// and the tests (since 2026-11-27 only a planner plans, `plans`).
+    /// Beside or behind the hall, the nearest spot with room; None if there
+    /// is none within 160 px.
+    pub fn plan_by_hall(&mut self) -> Option<u16> {
+        let hall = self.buildings.get(self.hall? as usize)?.as_ref()?.pose;
+        for r in [50.0, 70.0, 100.0, 130.0, 160.0] {
+            for (u, v) in [(r, 0.0), (-r, 0.0), (0.0, -r), (r, -r), (-r, -r), (r, r), (-r, r)] {
+                let (x, y) = hall.world(u, v);
+                let pose = Pose { mirror: false, span: 0, kind: Kind::TownPlanner, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: hall.dx, dy: hall.dy };
+                if let Ok(i) = self.place_built(pose) {
+                    return Some(i);
+                }
+            }
+        }
+        None
+    }
+
+    /// Does this building plan a build area: a built town planner with its
+    /// "auto build" box ticked (the owner, 2026-11-26) - and only a town
+    /// planner (the owner, 2026-11-27: "town hall does not support auto
+    /// build"; the hall planned one too till then).
+    fn plans(b: &Building) -> bool {
+        b.kind() == Kind::TownPlanner && b.built && !b.auto_off
+    }
+
+    /// The planner whose build area (x, y) lies in (`plans`), each planning
+    /// a circle `Building::zone[0]` percent of PLAN_REACH wide - the
+    /// nearest, where areas overlap. None: the villagers mark out nothing of
+    /// their own there.
     pub fn planner_at(&self, x: f32, y: f32) -> Option<u16> {
-        // (Its "auto build" box ticked: the owner, 2026-11-26.)
-        let plans = |b: &Building| !b.auto_off && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
+        let plans = Self::plans;
         let mut best: Option<(f32, u16)> = None;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| plans(b)) else { continue };
@@ -1697,11 +1723,11 @@ impl Game {
     /// tick: the planners take turns by lot, each as often as the weight it
     /// gives the zone (`Building::zone`) is of all their weights together -
     /// so with weights alike each area gets as much of it, one at twice
-    /// another's twice as much, and one at none never any. With the hall
-    /// alone it is always the hall's. None: no planner gives it any weight.
+    /// another's twice as much, and one at none never any. None: no planner
+    /// gives it any weight.
     /// (By the tick, not the dice: the town's luck is not touched.)
     pub fn zone_turn(&self, zone: Zone) -> Option<u16> {
-        let plans = |b: &Building| b.zone[0] > 0 && !b.auto_off && (b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && b.built));
+        let plans = |b: &Building| b.zone[0] > 0 && Self::plans(b);
         let weights = || self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| plans(b)).map(|b| (i as u16, b.zone[1 + zone as usize] as u32)));
         let all: u32 = weights().map(|(_, w)| w).sum();
         if all == 0 {
@@ -1712,11 +1738,19 @@ impl Game {
     }
 
     /// The town planner to look about for a spot for a `kind`, when it is
-    /// one's turn for its zone (`zone_turn`): its place. None: the hall's
-    /// turn, or the kind is of no zone - looked for as ever.
+    /// one's turn for its zone (`zone_turn`): its place. None: no planner
+    /// gives the zone weight, the kind is of no zone, or the planner's area
+    /// holds the town hall - looked for about the hall and its town, as
+    /// ever (and built only inside an area, `zoned`). (Since 2026-11-27 the
+    /// hall plans nothing: a planner by it plans the town as the hall did,
+    /// one out on its own draws building to itself.)
     fn planner_turn(&self, kind: Kind) -> Option<(u16, (f32, f32))> {
         let planner = self.zone_turn(kind.zone()?)?;
-        self.buildings[planner as usize].as_ref().filter(|b| b.kind() == Kind::TownPlanner).map(|b| (planner, (b.pose.x, b.pose.y)))
+        let hall = self.hall.and_then(|h| self.buildings.get(h as usize)?.as_ref()).map(|b| (b.pose.x, b.pose.y));
+        if hall.is_some_and(|(x, y)| self.planner_at(x, y) == Some(planner)) {
+            return None;
+        }
+        self.buildings[planner as usize].as_ref().map(|b| (planner, (b.pose.x, b.pose.y)))
     }
 
     /// Where to look for a spot for a `kind` in the country: about the hall
