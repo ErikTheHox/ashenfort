@@ -266,6 +266,9 @@ pub const START_HAY: u32 = 40;
 pub const SITE_MARGIN: f32 = 2.0;
 /// A clearer fells a crown from within this of it.
 pub const CLEAR_REACH: f32 = 2.5;
+/// A feller stopped short of a tree's middle - a wall, water in the way -
+/// fells it from within this of it (no crown is wider than 7).
+pub const AXE_REACH: f32 = 8.0;
 /// A villager mowing for hay carries this many units back.
 pub const HAY_CARRY: u8 = 5;
 /// A pen feeds its horses in spring and summer while at least this share of it is grass.

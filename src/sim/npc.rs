@@ -4684,13 +4684,31 @@ impl Game {
         if cutter && n.at == n.job && n.carry == 0 && self.drive_mine_cart(n, phase) {
             return self.rethink(n, phase, day);
         }
-        if !self.drift(n, 1.0) {
+        // (A farmer comes straight from the fields, with no way planned:
+        // round the barn, not into it.)
+        let tree = (n.tx, n.ty);
+        if !(if farmer { self.drift_round(n, 1.0) } else { self.drift(n, 1.0) }) {
             return;
+        }
+        // Stopped short of the tree, something in the way: felled from
+        // there within an axe's reach, else left for now. (Till 2026-11-28
+        // the axe swung where they stood, at nothing, a whole felling long:
+        // a farm in the forest sent its hands at the trees behind its barn
+        // all spring and sowed nothing.)
+        if (n.tx, n.ty) != tree {
+            if (n.x - tree.0).hypot(n.y - tree.1) > AXE_REACH {
+                return self.rethink(n, phase, day);
+            }
+            (n.tx, n.ty) = tree;
         }
         // Come to a felled tree left lying: chop it up.
         if self.world.trunk_at(n.tx, n.ty).is_some() {
             n.state = State::Buck;
             return;
+        }
+        // (Nothing stands there any more - another's axe was quicker.)
+        if self.world.canopy[self.world.idx(n.tx as usize, n.ty as usize)] == 0 {
+            return self.rethink(n, phase, day);
         }
         if n.timer > 0 {
             n.timer -= 1;

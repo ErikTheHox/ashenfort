@@ -4978,7 +4978,9 @@ fn foresters_keep_to_their_own_area() {
 }
 
 /// A forester's hut fells for FELL_DAYS days, setting no saplings, then
-/// spends a day planting round the spots felled - felling nothing that day.
+/// spends a day planting round the spots felled - felling again that day
+/// only once the last of them is planted (since 2026-11-28: before, its
+/// foresters stood at the door for the rest of it).
 /// With the stores full of wood it plants on a felling day too.
 #[test]
 fn foresters_fell_two_days_then_plant_one() {
@@ -5023,9 +5025,10 @@ fn foresters_fell_two_days_then_plant_one() {
     }
     assert!(days.iter().filter(|d| d.0).count() == 2, "a planting day in every three: {days:?}");
     assert!(days.iter().filter(|d| d.0).map(|d| d.2).sum::<i64>() >= 20, "the felled ground planted again: {days:?}");
+    let most = days.iter().filter(|d| !d.0).map(|d| d.1).max().unwrap_or(0);
     for &(planting, felled, set) in &days[1..] {
         if planting {
-            assert!(set > 0 && felled == 0, "a planting day: saplings set, nothing felled: {days:?}");
+            assert!(set > 0 && felled * 2 < most, "a planting day: saplings set, little felled: {days:?}");
         } else {
             assert!(felled > 0 && set <= 0, "a felling day: wood felled, no saplings: {days:?}");
         }
@@ -5274,7 +5277,16 @@ fn farms_sow_at_once() {
     let (mut game, farm) = farm_at(true);
     let trees = |g: &Game| (0..g.world.trees.len()).filter(|&c| g.world.standing(c).is_some()).count();
     let before = trees(&game);
-    run(&mut game, 8 * DAY_TICKS);
+    // (Nobody swings an axe where no tree stands: till 2026-11-28 a farm
+    // hand sent at a tree behind the barn walked straight at it, stopped at
+    // the barn's wall and felled nothing there, a whole felling long.)
+    let mut at_nothing = 0;
+    for _ in 0..8 * DAY_TICKS {
+        game.tick();
+        let w = &game.world;
+        at_nothing += game.npcs.iter().filter(|n| n.job == farm && n.state == State::Chop && n.timer > 0 && (n.x - n.tx).hypot(n.y - n.ty) < 0.6 && w.tree_at_point(n.tx, n.ty).is_none() && w.trunk_at(n.tx, n.ty).is_none()).count();
+    }
+    assert!(at_nothing < DAY_TICKS as usize / 10, "farm hands felling at nothing: {at_nothing} ticks");
     let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
     assert!(s.crop < CATTLE && s.sown > FIELD_CAP / 8, "a farm in the forest sows its first spring ({} sown)", s.sown);
     assert!(trees(&game) + 40 < before, "trees felled, whole: {} of {before} left", trees(&game));
