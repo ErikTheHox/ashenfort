@@ -66,7 +66,8 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   public; its history was written anew on 2026-11-28 to take the addresses and the old sound
   out). In a new clone: `git config user.email 26688043+ErikTheHox@users.noreply.github.com`.
   Pull requests are numbered from 1 again since that day; older numbers are those of the
-  private `ashenfort-archive`. Never push from a clone made before it.
+  private `ashenfort-archive`. Never push from a clone made before it. The repository is
+  public: before every push, nothing private in it (names of keys only, no addresses).
 
 ## Build, run, test
 
