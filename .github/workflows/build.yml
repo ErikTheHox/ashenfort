@@ -4,7 +4,23 @@
 #
 # - By hand (Actions > Build > Run workflow): the builds are kept with the run, as its
 #   artifacts.
-# - On a tag `v...`: they are also attached to a GitHub release of that name.
+# - On a tag `v...`: they are also attached to a GitHub release of that name, and the release
+#   is put on ashenfort.com - its four builds to download, its web build as the demo.
+#
+# A release is made by a tag, never by a merge:
+#
+#   git tag v0.2.0 origin/main && git push origin v0.2.0
+#
+# The tag must be Cargo.toml's version (v0.2.0 for 0.2.0), or the run stops before it builds.
+# A tag with a hyphen after it (v0.2.0-rc1) is a trial: built and released as a pre-release,
+# and not put on the site.
+#
+# The site is a repository of its own (ErikTheHox/ashenfort-site). The last job here writes
+# the tag into its RELEASE file, by a pull request merged at once; the site's deploy workflow
+# then fetches this release's files into its image (its tools/release.sh). Both need the
+# secret RELEASE_TOKEN, a fine-grained token of the owner's: on this repository Contents
+# (read), on the site's Contents and Pull requests (read and write). It is set in both
+# repositories (dokumentation/running.md, "Making a release").
 #
 # `tools/build.sh` makes the same builds on a developer's machine (README.md, "Building").
 name: Build
@@ -18,8 +34,32 @@ permissions:
   contents: read
 
 jobs:
+  # What the files are called after: the tag without its v, or by hand Cargo.toml's version.
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is Cargo.toml's version
+        id: version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tagged="${GITHUB_REF_NAME#v}"
+            if [[ "$tagged" != "$version" && "$tagged" != "$version"-* ]]; then
+              echo "::error::The tag $GITHUB_REF_NAME is not Cargo.toml's version ($version): tag v$version (or v$version-something for a trial), or raise the version in Cargo.toml first."
+              exit 1
+            fi
+            version="$tagged"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ashenfort $version"
+
   build:
     name: ${{ matrix.name }}
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -61,8 +101,7 @@ jobs:
       - name: Name it
         id: file
         run: |
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          file="ashenfort-$version-${{ matrix.name }}${{ matrix.ext }}"
+          file="ashenfort-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}"
           cp "target/${{ matrix.target }}/release/ashenfort${{ matrix.ext }}" "$file"
           echo "file=$file" >> "$GITHUB_OUTPUT"
 
@@ -75,6 +114,7 @@ jobs:
   # The browser demo (tools/build.sh web): the folder a web server serves, packed.
   web:
     name: web
+    needs: version
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -88,8 +128,7 @@ jobs:
       - name: Pack it
         id: file
         run: |
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          file="ashenfort-$version-web.tar.gz"
+          file="ashenfort-${{ needs.version.outputs.version }}-web.tar.gz"
           tar -czf "$file" -C dist web
           echo "file=$file" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -114,6 +153,53 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # (A tag with a hyphen is a trial: a pre-release.)
+          trial=""
+          [[ "$GITHUB_REF_NAME" == *-* ]] && trial="--prerelease"
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes $trial
           gh release upload "$GITHUB_REF_NAME" builds/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  # The release named in the site's repository: its RELEASE file is what ashenfort.com offers.
+  # Writing it there (a pull request, merged at once) starts the site's own deploy, which
+  # fetches this release's files. Not for a trial (a hyphen in the tag), and never backwards:
+  # run again for an older tag, this leaves the site on its newer one.
+  site:
+    name: To ashenfort.com
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    needs: release
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      SITE: ErikTheHox/ashenfort-site
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    steps:
+      - name: Name the release in the site's repository
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::The secret RELEASE_TOKEN is not set: the release is made, but the site was not told. Set it (running.md, Making a release) and run this job again."
+            exit 1
+          fi
+          git clone -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/$SITE.git" site
+          cd site
+          now="$(cat RELEASE 2>/dev/null | tr -d '[:space:]' || true)"
+          if [[ "$now" == "$GITHUB_REF_NAME" ]]; then
+            echo "::notice::The site already names $GITHUB_REF_NAME. To fetch its files again, run the site's deploy workflow by hand."
+            exit 0
+          fi
+          if [[ -n "$now" && "$(printf '%s\n%s\n' "$now" "$GITHUB_REF_NAME" | sort -V | tail -1)" != "$GITHUB_REF_NAME" ]]; then
+            echo "::notice::The site is on $now, which is newer than $GITHUB_REF_NAME: left as it is."
+            exit 0
+          fi
+          branch="release-$GITHUB_REF_NAME"
+          git checkout -q -b "$branch"
+          echo "$GITHUB_REF_NAME" > RELEASE
+          git add RELEASE
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Ashenfort $GITHUB_REF_NAME: the release the site offers"
+          git push -q --force origin "$branch"
+          gh pr create --repo "$SITE" --head "$branch" --base main \
+            --title "Ashenfort $GITHUB_REF_NAME" \
+            --body "The game's release [$GITHUB_REF_NAME]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME) is what the site offers from here on: its four builds to download, its web build as the demo. Written by the game's Build workflow ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          gh pr merge "$branch" --repo "$SITE" --merge --delete-branch
+          echo "::notice::$SITE now names $GITHUB_REF_NAME; its deploy workflow puts it on ashenfort.com."
