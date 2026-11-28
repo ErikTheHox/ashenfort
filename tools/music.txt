@@ -1,4 +1,4 @@
-# The game's music: name|seconds|prompt (python3 tools/elevenlabs.py music assets/audio/music/NAME.ogg SECONDS "prompt").
+# The game's music: name|seconds|prompt (python3 tools/stability.py tunes).
 # Style (the owner's choice, 2026-11-18): sparse, cold medieval folk - a fiddle, a drone, a frame drum, low strings;
 # by day (2026-11-19) soft and melodic - lute, recorder, harp, a clear tune.
 town_day|150|Soft, melodic medieval folk instrumental for a peaceful village in a city-building game: a gentle lute playing a warm, singable melody, a soft recorder answering it, light harp, calm and kind, slow tempo, no drums, no vocals, starts and ends softly

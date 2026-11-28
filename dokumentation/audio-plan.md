@@ -1,5 +1,9 @@
 # Music and sound (research and plan)
 
+**Since 2026-11-28 every sound and tune is Stability AI's Stable Audio, not ElevenLabs'** - made
+again from the same words, because ElevenLabs' terms keep its files out of a public repository
+(the last section, *Sound that can be given away*). What follows is as it was written.
+
 Status: research 2026-11-18; the owner's choices in (end of this file). Phase 2 (town life)
 built 2026-11-18: five ambience beds (`amb_town_day`, `amb_town_night`, `amb_forest_day`,
 `amb_forest_night`, `amb_river`), looped all the time on an ambience track and faded each frame
@@ -318,33 +322,77 @@ which is less than being allowed in so many words; nothing here is a lawyer's wo
 | SFX Engine, Beatoven.ai, Udio, Mubert, Soundraw, Loudly, Pixabay, Sonniss | | **no** - as ElevenLabs | |
 | Suno, Adobe Firefly, MusicGen and AudioGen, OptimizerAI | | unclear | |
 
-**The trial** (the owner's key in `STABILITY_API_KEY`; `tools/stability.py`, made beside
-`tools/elevenlabs.py`, reads the same two lists). Seven sounds made from the game's own words -
-the title's tune, the horn, a sword, an axe, thunder, the forest loop, a cow - into
-`shots/audio-trial/` (not committed) with a page that plays each beside the game's own:
-`shots/audio-trial/index.html`. **Nobody has listened yet; the owner's ear decides.** What the
-spectrograms show, which is not hearing: the tune and the forest are of the same kind as ours;
-the horn and the cow have far fewer overtones than ours (duller, less of a horn, less of a
-cow); the thunder comes with a hiss over the whole band; the axe came as two chops.
+**The trial** (the owner's key in `STABILITY_API_KEY`; `tools/stability.py` reads the game's
+two lists). Seven sounds made from the game's own words - the title's tune, the horn, a sword,
+an axe, thunder, the forest loop, a cow - beside the game's own on a page
+(`shots/audio-trial/index.html`, not committed). The owner, having listened: "All sounds in
+audio-trial\new are flawless, cant tell it is a different engine i like it". (The spectrograms
+had made the horn and the cow look duller than ours: a spectrogram is not hearing.)
+
+**The switch (2026-11-28).** All 84 sounds and tunes made again with Stable Audio 3.0 from
+the same words, each as loud as the file it took the place of; the ElevenLabs files are out of
+the repository (and in its history still: `ASSETS.md`), `tools/elevenlabs.py` with them. The
+page in `shots/audio-trial/` plays every old sound beside its new one; in the game F8 does.
+The owner has heard seven of them; the other 77 are to be heard, and any that fails made again
+(`python3 tools/stability.py batch NAME`: other luck, 8 credits).
+
+- **Words the service refuses.** Its moderation would not make nine of the war's and the
+  fire's sounds as they were worded (a club slamming down, a bolt into a body, a person
+  falling dead, a ballista firing, a house on fire - and, it seems, "boom" and "hard"). They
+  are asked for by what is heard: a log falling onto planks, a sack dropped on earth, a pole
+  into wet sand, a bonfire (`tools/sounds.txt` has the words used). Refused requests cost
+  nothing; the tool tells them and goes on.
+- `anvil_3` and `anvil_4` had no words (they were blades that sounded like anvils): they have
+  words of their own now.
+- `saw_1` is made with `--whole`: a saw goes back and forth, which the tool would else take
+  for a second blow.
+
+**Where a sound comes from stays with it** (the owner, 2026-11-28: Stability's terms forbid
+knowingly removing "any watermark, content credential, provenance information" it applied).
+What the API sends is a WAV signed with Content Credentials (C2PA): made by a trained model,
+`stable-audio`, publisher Stability AI, signed by Stability's certificate. Turning it into an
+Ogg drops that, and an Ogg cannot hold credentials (`c2patool`: "type is unsupported"). So:
+
+- **Beside every `NAME.ogg` a `NAME.c2pa`** (C2PA's own way for files that cannot hold them),
+  written by `c2patool`: what was done to the file here (cut, faded, levelled, turned into
+  Ogg), and the API's file as what it was made from - Stability's credentials whole inside,
+  its signature still good. The tool checks each after writing it (the Ogg's hash, Stability's
+  manifest inside), makes nothing without `c2patool`, and `python3 tools/stability.py check`
+  goes over all of them. They are committed with the sounds (24 kB each).
+- **In the Ogg's own comments, in words:** made by a machine, which (`SOURCE`: Stable Audio
+  3.0, the seed), from which words (`PROMPT`), what was done to it, the IPTC source type
+  `trainedAlgorithmicMedia`, and the name of Stability's manifest.
+- **Signed with `c2patool`'s test certificate** (anyone's): that part says only who cut and
+  levelled, which nobody need trust; a certificate of the owner's can be given
+  (`C2PA_PRIVATE_KEY`, `C2PA_SIGN_CERT`).
+- **Not known:** whether Stability also puts a mark in the sound itself (its documents do not
+  say). Nothing here tries to take one out; cutting, levelling and Ogg are ordinary editing.
+- **In the built game** the sounds are inside the program, without the `.c2pa` files: the
+  comments in each Ogg are still there, and the README and `ASSETS.md` say what made the sound.
 
 **What the tool does that the API does not** (all with `ffmpeg`, `tools/stability.py`):
 
-- **Short sounds.** The API's shortest is a second and the model fills it. A sound of a second
-  or less - a blow, played on the stroke of a tool - starts where the blow does (10 ms before
-  it first comes within 12 dB of its peak), and should a second blow as loud follow once the
-  first has died away, the sound ends before it (`--whole` keeps it: a saw going back and
-  forth). The line the tool prints says when it cut.
+- **Whole seconds.** The API makes whole seconds and rounds down without a word (1.5 s asked,
+  1 s made - found when ten sounds came out short): the next whole second is asked for and the
+  sound cut to its length.
+- **Short sounds.** A sound of a second or less - a blow, played on the stroke of a tool -
+  starts where the blow does (10 ms before it first comes within 12 dB of its peak), and should
+  a second blow as loud follow once the first has died away, the sound ends before it
+  (`--whole` keeps it). The line the tool prints says when it cut.
 - **Loops.** There is no loop setting: the sound is made 2 s longer and its end faded over its
   start, so the end runs into the beginning as the sound ran when made.
 - **Loudness.** A sound is made as loud (LUFS) as the game's file of its name, so the mix set
-  by ear stays; a sound with none before it gets -16 (effects) or -20 (music). Peaks are
-  held 1.5 dB under full scale before the Ogg is written (which can add a decibel).
-- **The seed.** The result does not say which seed it came from, so the tool picks it and
-  prints it; `--seed N` makes the same sound again (it did, twice). What the API made is kept
-  in `~/.cache/ashenfort-audio`, so shaping it another way costs nothing.
+  by ear stays (`--like DIR`: as DIR's file of its name); a sound with none before it gets -16
+  (effects) or -20 (music). Peaks that would pass 1.5 dB under full scale are limited, and
+  the written Ogg read back: more is put into the limiter (6 dB at most) till it is as loud as
+  wanted, and it is lowered should a peak still pass full scale. All 84 came within half a
+  dB of the files they took the place of; `wall_falls` and `fork_1` only with 7 to 8 dB of
+  limiting, which the owner should hear.
+- **The seed.** The result does not say which seed it came from, so the tool picks it, prints
+  it and writes it in the Ogg's comments; `--seed N` makes the same sound again (it did). What
+  the API made is kept in `~/.cache/ashenfort-audio`, so shaping the same sounds another way
+  (`again`) costs nothing on the machine that made them.
 
-**If the owner takes it:** the 77 others made the same way (about 620 credits, more for those
-made twice), animals and perhaps weather from recordings instead (Freesound's and Kenney's
-CC0), each listened to with F8; the sound's folder under CC0 with a note that it is made by a
-machine (Stability's terms forbid passing it off as a person's work); and the ElevenLabs files
-out of the repository's history before it is public, whatever takes their place.
+**Still to do before the repository is public:** the ElevenLabs files out of its history (the
+owner's word needed: it writes the history anew); the trailer made again with the new tunes if
+wanted (what is on the site is allowed as it is).

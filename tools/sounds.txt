@@ -1,25 +1,27 @@
-# The game's sound effects: name|seconds|loop|description (tools/elevenlabs.py batch).
+# The game's sound effects: name|seconds|loop|description (python3 tools/stability.py batch).
 # A name ending in _1, _2 ... is one of several takes; the game picks one each time.
+# Stability's moderation refuses words of harm (blows on bodies, siege engines, a house on fire): those
+# sounds are asked for by what is heard - a log dropped, a sack falling, a bonfire - not by what they are in the game.
 # Moments in the sim (sim/noise.rs):
 horn|4|0|a distant medieval war horn blown once outdoors, one long low mournful note with a slight echo
 blade_1|0.6|0|a dull heavy blow landing on a person in a thick wool tunic, a soft fleshy thud, no metal, no ring, no clang
 blade_2|0.6|0|a short muffled hit on a body through heavy cloth, dull and meaty, no metallic sound, no ring
-club_1|1.5|0|a huge wooden club slamming down hard on timber, very heavy deep thud with wood creaking
-club_2|1.5|0|a giant's tree-trunk club smashing into a wooden palisade, deep heavy boom and splintering
+club_1|1.5|0|a deep, weighty thud of a big tree log falling onto planks, with timber creaking
+club_2|1.5|0|a deep, weighty thud of a big tree log falling against a plank wall, with planks cracking and splitting
 bow_1|0.5|0|a longbow string released, one short taut bowstring thrum and snap, close up, no arrow impact, no whoosh, no metal
-arrow_hit_1|0.5|0|an arrow thudding into dry bones, a short sharp crack
+arrow_hit_1|0.5|0|an arrow striking a dry old bone, one short sharp crack
 arrow_hit_2|0.5|0|an arrow striking bone and dry earth, short clack and thud
-ballista|1.5|0|a heavy siege ballista firing, a thick rope snapping forward, deep wooden twang and creak
-bolt_hit|0.8|0|a heavy ballista bolt slamming into a huge body, deep meaty thump with a bone crack
+ballista|1.5|0|a huge wooden crossbow let loose, its thick rope snapping forward, a deep wooden twang and a creak of timber
+bolt_hit|0.8|0|a dull deep thump of a long pole landing in a sack of wet sand, then a sharp crack of a dry branch
 sword_1|0.6|0|a steel sword striking old bones, sharp bright clack
 sword_2|0.6|0|a sword blade cutting through a skeleton, crack and clatter
 bones_1|1.2|0|a skeleton collapsing in a heap, dry bones clattering on the ground
 bones_2|1.2|0|old bones falling apart and rattling onto earth
-giant_falls|2.5|0|a huge giant collapsing to the ground, massive body thud and low rumble
-falls_1|1.0|0|a person falling dead to the ground, cloth rustle and body thud
+giant_falls|2.5|0|something enormous toppling over onto the earth, a massive heavy thud that shakes the ground and a low rumble dying away
+falls_1|1.0|0|a heavy sack of grain dropped onto bare earth, a rustle of cloth and a soft heavy thud
 wall_falls|3|0|a wooden palisade wall section collapsing, timber cracking and heavy stakes crashing down
 smash|2.5|0|a small wooden house smashed apart, splintering timber and a collapsing roof
-alight|2|0|fire catching on a wooden building, a whoosh of flames igniting and crackling
+alight|2|0|a bonfire of dry straw and firewood being lit, a sudden whoosh as it flares up, then crackling
 finished|2.5|0|a small group of medieval villagers giving a short cheer outdoors
 thunder_1|6|0|distant thunder rolling across the sky in a rainstorm, a long low rumble fading away, no rain, no music
 thunder_2|6|0|far-off thunder after a lightning flash, a deep rolling grumble that slowly dies out, no rain, no music
@@ -34,7 +36,10 @@ axe_1|0.7|0|a woodcutter's axe biting deep into a standing tree trunk in a fores
 axe_2|0.7|0|one hatchet blow biting into wood, short sharp chop
 anvil_1|0.8|0|a single blacksmith hammer strike on an anvil, bright ringing clang
 anvil_2|0.8|0|one hammer blow on hot iron on an anvil, metallic ring
-# anvil_3, anvil_4: made as blade_1/2 (2026-11-18), sounded like an anvil, moved here (the owner, 2026-11-23)
+# anvil_3, anvil_4: the first were made as blade_1/2 (2026-11-18), sounded like an anvil and were moved here
+# (the owner, 2026-11-23); words of their own since they were made again (2026-11-28).
+anvil_3|0.8|0|a blacksmith's hammer striking glowing iron on an anvil once, a clear bright metallic clang
+anvil_4|0.8|0|one heavy hammer blow on an anvil in a smithy, a sharp ringing metal strike
 saw_1|0.9|0|a single stroke of a hand saw cutting through wood, one rasping pull
 scythe_1|0.8|0|a single scythe swish cutting through tall dry grass
 fork_1|0.8|0|a pitchfork lifting a forkful of hay, a soft rustle
@@ -47,7 +52,7 @@ mine_1|1.5|0|a pickaxe striking rock deep inside a mine, two blows with a faint 
 amb_rain|20|1|steady soft rain falling on a small village, on thatched roofs, wooden eaves and muddy ground, gentle and even, no thunder, no voices, no music
 # Town life, heard only where it is seen (audio.rs, 2026-11-20 - the town's own beds were taken out):
 amb_crowd_small|20|1|a few villagers talking quietly some way off outdoors in a small medieval village, an indistinct soft murmur, no clear words, muffled, calm, no music
-amb_fire|20|1|a wooden house on fire heard from a little distance outdoors, steady roaring flames with sharp crackling and popping of burning timber, now and then a beam cracking, no voices, no sirens, no music
+amb_fire|20|1|a great bonfire of timber heard from a little distance outdoors, steady roaring flames with sharp crackling and popping of burning wood, now and then a log cracking, no voices, no sirens, no music
 amb_worksite|20|1|a medieval timber building site heard from a little distance outdoors, several workers at once: wooden mallets knocking pegs at different paces, a handsaw cutting a plank, timber beams set down, a plank dropped, an occasional short call between workers, no music, no machines, no power tools
 amb_crowd|20|1|a busy crowd murmuring in a medieval market square heard from a little distance, many indistinct voices overlapping, no clear words, muffled, no music
 cart_1|2|0|a small wooden hand cart rolling past on a dirt road, wooden wheels rumbling softly and creaking

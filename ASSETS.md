@@ -7,7 +7,7 @@ two services, and what may be done with them follows from those services' terms.
 | What | Where | Made with | Under |
 |---|---|---|---|
 | Art: icons, interface pieces, the font (135 PNG) | `assets/ui/` | PixelLab (`tools/pixellab.py`) | **The MIT licence**, with the code |
-| Sound effects and music (84 Ogg) | `assets/audio/` | ElevenLabs (`tools/elevenlabs.py`) | **Not the MIT licence.** ElevenLabs' terms: in the game, yes; as files on their own, no |
+| Sound effects and music (84 Ogg, each with its Content Credentials beside it) | `assets/audio/` | Stability AI's Stable Audio 3.0 (`tools/stability.py`) | **The MIT licence**, with the code - as far as there are rights in what a machine made |
 
 ## The art (PixelLab)
 
@@ -21,42 +21,56 @@ PixelLab's Terms of Service (https://www.pixellab.ai/termsofservice, last update
 So the art goes under the MIT licence with the code. One thing PixelLab asks of its users,
 passed on here as a request: do not use these pictures to train image models.
 
-## The sound and the music (ElevenLabs)
+## The sound and the music (Stable Audio)
 
-Generated 2026-11-18 to 2026-11-24, on a paid plan. ElevenLabs' terms as of 9 October 2026:
+**All of it is made by a machine**: generated 2026-11-28 with Stability AI's Stable Audio 3.0
+from the words in `tools/sounds.txt` and `tools/music.txt`, then cut, faded and levelled by
+`tools/stability.py`. Nobody played or recorded any of it.
 
-- Sound effects (ElevenCreative Terms, https://elevenlabs.io/creative-terms, Exhibit 4): rights
-  in the output hold "only in respect of Output combined with other material, and you may not
-  sell, resell, license, sublicense, distribute, or otherwise commercially exploit Output, or
-  any part of it, on a standalone basis, or make Output available as isolated audio files or
-  samples, or as part of any sound, sample, effects, or music library or other collection of
-  sounds" - unless ElevenLabs "expressly permits in writing".
-- Music (Music Terms, https://elevenlabs.io/music-terms, 4.2): "You must not, directly or
-  indirectly, use Output to compile, create, or contribute to a Music Library ... unless
-  ElevenLabs has expressly authorized that activity in writing", a Music Library being "any
-  collection of Output, in whole or in part, made available to third parties for those third
-  parties to use, license, download, or incorporate into their content, whether or not for
-  payment".
+Stability's Terms of Service (https://stability.ai/terms-of-service, effective 2026-09-30):
 
-What follows:
+- 4(a): "Subject to your compliance with our Terms, we assign to you all of our right, title,
+  and interest (if any) in the Outputs." Nothing in them forbids giving the files out on their
+  own, as ElevenLabs' terms do (below). So the sound goes under the MIT licence with the code.
+- 3(b)(9) forbids "to represent or imply that an Output ... was human-generated, when it was
+  not". It is said here, in the README, and in every file's own comments.
+- 3(b)(10) forbids "to knowingly remove, obscure, disable, or circumvent any watermark, content
+  credential, provenance information" that Stability applied to mark an output as made by AI.
+  Stability signs every file it makes with Content Credentials (C2PA): "created by a trained
+  model, stable-audio, Stability AI". An Ogg cannot hold them, so **every `NAME.ogg` has a
+  `NAME.c2pa` beside it**: what was done to the file here, and inside it Stability's own
+  credentials whole, its signature still good. `python3 tools/stability.py check` reads every
+  one against its Ogg (it needs `c2patool`).
+- 8(b): outputs are not to be used to train a model that competes with Stability's.
 
-- **In the game: allowed.** The sound built into the program, and the music under the trailer,
-  are output combined with other material. The game is free and makes no money, so the terms'
-  limits on "Studio Games" do not touch it. No attribution is required on a paid plan.
-- **As files anyone can take: not allowed.** They cannot be put under the MIT licence, and on
-  the wording of the sound-effects clause not offered as separate files under a notice of their
-  own either.
-- **While this repository is private, nothing more is needed.** **Before it is made public,**
-  one of these, the owner's to choose:
-  1. ElevenLabs' permission in writing to keep the files in a public repository of a free game,
-     outside the code's licence. To ask their support: may sound effects made on a paid plan sit
-     as separate files in such a repository; is a repository holding fifteen tunes a "Music
-     Library", and will they authorise it under 4.2.
-  2. The files out of the public repository - and out of its history, where every version of
-     them is: a history written anew without `assets/audio/`, or a new repository begun from
-     today's files. The game builds without them (`build.rs` takes whatever is there, or
-     nothing) and is then silent; builds with sound are made from a copy of the files kept
-     elsewhere.
-  3. Other sound: recorded, bought with a licence that allows it, or CC0.
-- Whoever takes this code may build a silent game from it freely, and must bring sound of
-  their own.
+What that asks of whoever takes these files - passed on as requests, as PixelLab's is:
+
+- **Keep each `.c2pa` with its `.ogg`**, and do not strip the comments in the Ogg; if you
+  change a sound, say so in credentials of your own that keep these inside (`c2patool`).
+- Do not pass the sound off as played or recorded by people.
+- Do not train audio models on it.
+
+In the built game the sound is inside the program, not files of its own: there the comments
+in each Ogg still say what made it, and the `.c2pa` files stay with the source.
+
+The `.c2pa` files are signed with `c2patool`'s test certificate: that part says only who cut
+and levelled the file, which nobody need trust. That the sound is Stability's is signed by
+Stability, and a C2PA reader shows it as the file each sound was made from.
+
+## The sound before 2026-11-28 (ElevenLabs): in the history still
+
+Until 2026-11-28 the game's sound was generated with ElevenLabs, whose terms (as of
+2026-10-09) allow the output in a game but not as files on their own:
+
+- Sound effects (ElevenCreative Terms, https://elevenlabs.io/creative-terms, Exhibit 4): one
+  "may not sell, resell, license, sublicense, distribute, or otherwise commercially exploit
+  Output, or any part of it, on a standalone basis, or make Output available as isolated audio
+  files or samples" unless ElevenLabs "expressly permits in writing".
+- Music (Music Terms, https://elevenlabs.io/music-terms, 4.2): no "Music Library ... made
+  available to third parties" without its written authorisation.
+
+None of those files is in the repository now, **but every one is in its history**. Before the
+repository is made public the history must be written anew without them (or a new repository
+begun from today's files): the owner's to decide and to say when. The trailer on the website
+still plays three of the old tunes under its pictures, which those terms allow (output combined
+with other material).
