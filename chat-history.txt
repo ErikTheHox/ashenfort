@@ -4197,6 +4197,9 @@ stable audio 3 what is the url for it
 give me command to set in WSL, and to remove the other key in a single command
 i mean just to delete the other audio library, want to keep the key for pixellab
 it is now set check it, might have to refresh
+we should not "Do Not Strip Provenance/Watermarks" because of  Stability AI's Terms of Service prohibit knowingly removing or obscuring any watermarks or content credentials embedded in generated outputs.
+where is the files you gnerated?
+All sounds in audio-trial\new are flawless, cant tell it is a different engine i like it
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
