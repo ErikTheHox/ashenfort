@@ -76,6 +76,10 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   `tools/build.sh windows-x64` for one; `--list` says what there is). The Windows builds need
   `cargo-xwin` (`cargo install --locked cargo-xwin`). GitHub builds all four - Windows and
   Linux, x64 and ARM64 - by `.github/workflows/build.yml` (`running.md`, *Release builds*).
+- A release is a tag, `v` and `Cargo.toml`'s version (`git tag v0.2.0 origin/main && git push
+  origin v0.2.0`): GitHub builds it, attaches the files to a release and puts them on
+  ashenfort.com - downloads and demo (`running.md`, *Making a release*). Tag only when the
+  owner asks for a release.
 - With the repository on a Windows drive under WSL (`/mnt/c/...`), cargo's build folder goes
   on the Linux disk (`running.md`, *Build output location*): there it has crashed the compiler.
 - Look at changes, do not guess: `./target/release/ashenfort --headless --scenario NAME --out

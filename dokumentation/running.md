@@ -77,6 +77,42 @@ tools/build.sh --list         # what there is, what this machine can make, and w
   x64 the slowest) - which also shows the game builds on Windows itself, with Microsoft's own
   tools.
 
+### Making a release (since 2026-11-28)
+
+A release is made by a **tag**, never by a merge: `main` takes many merges a day, and one run
+of the builds is about 35 of GitHub's minutes (Windows counts double while the repository is
+private).
+
+```
+git tag v0.2.0 origin/main
+git push origin v0.2.0
+```
+
+1. **The tag is `Cargo.toml`'s version** (`v0.2.0` for `version = "0.2.0"`): raise the version
+   in a pull request first. A tag that says otherwise stops the run before anything is built.
+2. The *Build* workflow builds the four builds and the web build, checks that each of the four
+   runs, and attaches them to a GitHub release of the tag's name:
+   `ashenfort-0.2.0-windows-x64.exe`, `-windows-arm64.exe`, `-linux-x64`, `-linux-arm64` and
+   `-web.tar.gz`.
+3. Its last job, *To ashenfort.com*, writes the tag into the file `RELEASE` of the site's
+   repository (`ErikTheHox/ashenfort-site`), by a pull request it merges at once. The site's
+   own deploy then fetches the release's files into its image: the four builds under
+   `ashenfort.com/download/`, behind the page's download buttons, and the web build as the
+   demo at `ashenfort.com/play/`. About a quarter of an hour from the tag to the site.
+4. **A trial:** a tag with a hyphen after the version (`v0.2.0-rc1`, the version still
+   `0.2.0`) is built and released as a pre-release, its files named `ashenfort-0.2.0-rc1-...`,
+   and is not put on the site.
+5. **Never backwards:** the job leaves the site alone when it already names that tag or a
+   newer one. To put an earlier release back, revert the pull request in the site's repository.
+
+**The secret `RELEASE_TOKEN`** is needed by step 3 and by the site's fetch, and is set in both
+repositories (Settings > Secrets and variables > Actions): a fine-grained token of the owner's
+(GitHub > Settings > Developer settings > Fine-grained tokens), repositories `ashenfort` and
+`ashenfort-site` only, permissions *Contents* and *Pull requests*, read and write. Without it
+the release is still made and the last job fails, saying so; set it and run that job again.
+
+Tried 2026-11-28 with the tag `v0.1.0-test1` (deleted since, with its release).
+
 **A town ready made** (since 2026-11-28): `ashenfort --town HOUSES [--size PIXELS] [--seed N]`
 opens the window on a town of so many houses with work for its people (`ready_town`, as the
 `bench` scenario's), no menu, the debug line on, and prints every five seconds how many frames

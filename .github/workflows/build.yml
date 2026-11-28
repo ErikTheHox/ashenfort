@@ -18,9 +18,9 @@
 # The site is a repository of its own (ErikTheHox/ashenfort-site). The last job here writes
 # the tag into its RELEASE file, by a pull request merged at once; the site's deploy workflow
 # then fetches this release's files into its image (its tools/release.sh). Both need the
-# secret RELEASE_TOKEN, a fine-grained token of the owner's: on this repository Contents
-# (read), on the site's Contents and Pull requests (read and write). It is set in both
-# repositories (dokumentation/running.md, "Making a release").
+# secret RELEASE_TOKEN, a fine-grained token of the owner's for these two repositories
+# (Contents and Pull requests: read and write), set in both (dokumentation/running.md,
+# "Making a release").
 #
 # `tools/build.sh` makes the same builds on a developer's machine (README.md, "Building").
 name: Build

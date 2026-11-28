@@ -241,9 +241,17 @@ repository.
 ### Downloads
 
 A workflow on a tag (`v0.1.0`): GitHub's machines build Windows and Linux, x64 and ARM64, and
-attach them to a release; the page's buttons point at the newest. Free for a public
-repository. Built 2026-11-28: `.github/workflows/build.yml` ([running.md](running.md),
-*Release builds*); `tools/build.sh` makes the same builds on a developer's machine.
+the web build, and attach them to a release. Free for a public repository. Built 2026-11-28:
+`.github/workflows/build.yml` ([running.md](running.md), *Release builds*); `tools/build.sh`
+makes the same builds on a developer's machine.
+
+**From the release to the site** (built 2026-11-28; [running.md](running.md), *Making a
+release*). The page's buttons do not point at GitHub: the repository is private, and a
+visitor would get a 404. Instead the tag's workflow writes the tag into the site's `RELEASE`
+file (a pull request merged at once), and the site's deploy fetches that release's files into
+its image - the four builds under `ashenfort.com/download/`, the web build as the demo. The
+site's git holds only the name of the release, and going back is reverting one line. It works
+the same once the repository is public. Not on every merge to `main`: there are many a day.
 
 ## Going open source
 
