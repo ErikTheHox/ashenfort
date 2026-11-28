@@ -1475,6 +1475,9 @@ impl Session {
         let mut lines: Vec<(String, bool)> = story.iter().map(|l| (l.to_string(), false)).collect();
         lines.extend([
             ("MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
+            // (Only a town planner's ring is built in by the villagers of
+            // their own accord: the owner, 2026-11-27.)
+            ("THEN A TOWN PLANNER: THE VILLAGERS BUILD IN ITS RING".to_string(), false),
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
             (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
@@ -1504,6 +1507,11 @@ impl Session {
     /// Where the town plan is (x, y, w, h), if it is open (for tests).
     pub fn plan_rect(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
         self.plan_panel(fw, fh).map(|p| (p.x, p.y, p.w, p.h))
+    }
+
+    /// Where a town planner's panel is (x, y, w, h), if it is open (for tests).
+    pub fn planner_rect(&self) -> Option<(i32, i32, i32, i32)> {
+        self.planner_panel().map(|p| (p.x, p.y, p.w, p.h))
     }
 
     /// Where the panels' pins were drawn last frame, in the order drawn (for tests).
@@ -2903,13 +2911,14 @@ impl Session {
                     target.blend(x1, y, [250, 226, 120], 200);
                 }
             }
-            // The build areas (`Game::planner_at`), while a planner - the
-            // hall or a town planner - is being placed, pointed at, or has
-            // its card pinned (the one pointed at in gold, else the pinned).
-            let plans = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::TownPlanner));
-            let placing = ghost.first().filter(|(pose, _)| matches!(pose.kind, Kind::TownHall | Kind::TownPlanner)).map(|(pose, _)| (pose.x, pose.y));
+            // The build areas (`Game::planner_at`), while a town planner is
+            // being placed, pointed at, or has its card pinned (the one
+            // pointed at in gold, else the pinned). (The hall's too till
+            // 2026-11-27: it plans none since.)
+            let plans = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::TownPlanner);
+            let placing = ghost.first().filter(|(pose, _)| pose.kind == Kind::TownPlanner).map(|(pose, _)| (pose.x, pose.y));
             let planning = hovered.filter(plans).or(self.pinned.filter(plans)).or(self.held.filter(plans));
-            let planner_in_hand = kin.is_some_and(|k| matches!(k, Kind::TownHall | Kind::TownPlanner));
+            let planner_in_hand = kin == Some(Kind::TownPlanner);
             if placing.is_some() || planning.is_some() || planner_in_hand {
                 self.draw_zones(target, placing, planning, planner_in_hand);
             }
@@ -3659,12 +3668,11 @@ impl Session {
 
     /// Every planner's build area as a ring: the one pointed at or pinned
     /// (`planning`) and the one being placed (`placing`, at full size) in
-    /// gold, the others paler - the hall's whether built or not, a town
-    /// planner's once it stands, or as a site too while one is in hand
-    /// (`sites`, the owner, 2026-11-24).
+    /// gold, the others paler - a town planner's once it stands, or as a
+    /// site too while one is in hand (`sites`, the owner, 2026-11-24).
     fn draw_zones(&self, frame: &mut Frame, placing: Option<(f32, f32)>, planning: Option<u16>, sites: bool) {
         for (i, b) in self.game.buildings.iter().enumerate() {
-            let Some(b) = b.as_ref().filter(|b| b.kind() == Kind::TownHall || (b.kind() == Kind::TownPlanner && (b.built || sites))) else { continue };
+            let Some(b) = b.as_ref().filter(|b| b.kind() == Kind::TownPlanner && (b.built || sites)) else { continue };
             if b.zone[0] > 0 {
                 self.draw_ring(frame, (b.pose.x, b.pose.y), b.plan_reach(), if planning == Some(i as u16) { art::pal::TRIM_LIGHT } else { [200, 170, 120] });
             }
@@ -5613,28 +5621,28 @@ mod tests {
     }
 
     /// The town plan's groups are icons with their names in tips, and so are
-    /// the build area's zones.
+    /// a town planner's zones on its panel.
     #[test]
     fn the_town_plan_names_its_icons_in_tips() {
         use crate::sim::building::Pose;
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
         game.autonomy = false;
         let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let planner = game.plan_by_hall().unwrap();
         let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let tips = |p: army::ArmyPanel| (p.x..p.x + p.w).flat_map(|mx| (p.y..p.y + p.h).map(move |my| (mx, my))).filter_map(|(mx, my)| p.tip_at(mx, my)).collect::<Vec<String>>();
         s.pinned = Some(hall);
-        let tips = |s: &Session| {
-            let p = s.plan_panel(480, 270).expect("the town plan");
-            (p.x..p.x + p.w).flat_map(|mx| (p.y..p.y + p.h).map(move |my| (mx, my))).filter_map(|(mx, my)| p.tip_at(mx, my)).collect::<Vec<String>>()
-        };
-        assert!(tips(&s).iter().any(|t| t.starts_with("FOOD - ")), "food by its icon");
-        assert!(tips(&s).iter().any(|t| t.starts_with("HOMES - ")), "homes by the build menu's tab");
+        assert!(tips(s.plan_panel(480, 270).expect("the town plan")).iter().any(|t| t.starts_with("FOOD - ")), "food by its icon");
+        s.pinned = Some(planner);
+        assert!(tips(s.planner_panel().expect("the planner's panel")).iter().any(|t| t.starts_with("HOMES - ")), "homes by the build menu's tab");
     }
 
     /// A click on the town hall pins its card though its settlers crowd
-    /// round it (the nearest of them took the click before), and its build
-    /// area is ringed in gold while it is pinned (the owner, 2026-11-24).
+    /// round it (the nearest of them took the click before). No build area
+    /// is ringed: the hall plans none since 2026-11-27 (ringed in gold
+    /// while pinned from 2026-11-24).
     #[test]
-    fn a_click_on_the_crowded_hall_pins_it_and_rings_its_area() {
+    fn a_click_on_the_crowded_hall_pins_it() {
         use crate::sim::building::Pose;
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
         game.autonomy = false;
@@ -5652,7 +5660,7 @@ mod tests {
         let (rx, ry) = s.cam.to_frame(w, h, 256.0 + PLAN_REACH, 256.0);
         let px = world.px[ry as usize * w + rx as usize];
         let gold = art::pal::TRIM_LIGHT;
-        assert!((0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "its ring in gold at {PLAN_REACH} px: {px:?}");
+        assert!(!(0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "no ring at {PLAN_REACH} px: {px:?}");
     }
 
     /// A tower pointed at shows every tower's reach: its own in gold, the
@@ -5718,9 +5726,7 @@ mod tests {
         let mut game = Game::with_world(crate::world::World::blank(2048), 3);
         game.autonomy = false;
         game.locks_off = true;
-        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1024.0, y: 1024.0, dx: 0.0, dy: 1.0 }).unwrap();
-        // (The hall's ring kept short of the planner.)
-        game.apply(Command::Zone(hall, 0, 10)).unwrap();
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1024.0, y: 1024.0, dx: 0.0, dy: 1.0 }).unwrap();
         let site = game.place(Pose { mirror: false, span: 0, kind: Kind::TownPlanner, x: 1500.0, y: 1500.0, dx: 0.0, dy: 1.0 }).expect("a planner's site");
         let mut s = Session::with_game(game, Camera { x: 1500.0, y: 1500.0, zoom: 2 });
         s.pinned = Some(site);
@@ -5768,32 +5774,28 @@ mod tests {
         assert_eq!(s.game.road_budget(), 40, "the town's road stone, the yard's");
     }
 
-    /// A new game the player plays marks its town hall with its "auto
-    /// build" box unticked: the villagers found nothing of their own round
-    /// it till the box on the town plan is ticked. A town planner's is
-    /// ticked from the start, and so is the hall's in a game nobody plays
-    /// (the owner, 2026-11-26).
+    /// The town hall plans nothing (the owner, 2026-11-27: "town hall does
+    /// not support auto build"): no build area round it, nor its box and
+    /// sliders on the town plan. A town planner's "auto build" box is
+    /// ticked from the start, and unticked its ring holds no more (the
+    /// owner, 2026-11-26).
     #[test]
-    fn the_town_hall_builds_of_itself_only_when_ticked() {
+    fn only_a_town_planner_builds_of_itself() {
         use crate::sim::building::Pose;
         let pose = |kind: Kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
         let mut game = Game::with_world(crate::world::World::blank(2048), 3);
-        (game.autonomy, game.locks_off, game.hall_auto) = (false, true, false);
+        (game.autonomy, game.locks_off) = (false, true);
         let hall = game.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
-        assert!(game.buildings[hall as usize].as_ref().unwrap().auto_off, "unticked in a new game");
         assert_eq!(game.planner_at(1100.0, 1100.0), None, "nothing of the villagers' own round the hall");
         let planner = game.place_built(pose(Kind::TownPlanner, 1700.0, 1700.0)).unwrap();
         assert_eq!(game.planner_at(1700.0, 1700.0), Some(planner), "a town planner's ticked");
         let mut s = Session::with_game(game, Camera { x: 1024.0, y: 1024.0, zoom: 2 });
         s.pinned = Some(hall);
-        assert!(s.army_button(1920, 1080, "AUTO BUILD").is_some(), "the box on the town plan");
-        s.army_act(army::ArmyAct::AutoBuild(hall, true));
-        assert_eq!(s.game.planner_at(1100.0, 1100.0), Some(hall), "ticked: its ring holds");
-        // A game nobody plays: ticked.
-        let mut other = Game::with_world(crate::world::World::blank(2048), 3);
-        other.autonomy = false;
-        let hall = other.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
-        assert!(!other.buildings[hall as usize].as_ref().unwrap().auto_off);
+        assert!(s.army_button(1920, 1080, "AUTO BUILD").is_none(), "no box on the town plan");
+        s.pinned = Some(planner);
+        assert!(s.army_button(1920, 1080, "AUTO BUILD").is_some(), "the box on the planner's panel");
+        s.army_act(army::ArmyAct::AutoBuild(planner, false));
+        assert_eq!(s.game.planner_at(1700.0, 1700.0), None, "unticked: its ring holds no more");
     }
 
     /// The notice that the dead have come closes by itself after

@@ -647,12 +647,8 @@ impl Session {
         }
         // (The stone roads' slider is the paving yards' since 2026-11-27:
         // `paving_panel`.)
-        // (Its first row is named BUILD AREA: no heading of its own, the
-        // plan as short as it can be over the build menu.)
-        if let Some(hall) = game.hall {
-            p.rule(&mut y);
-            self.zone_rows(&mut p, &mut y, hall);
-        }
+        // (No build area: the hall plans none since 2026-11-27, the owner -
+        // a town planner's are on its own panel, `planner_panel`.)
         Some(self.plan_placed(p, y, fw, fh))
     }
 
@@ -673,8 +669,7 @@ impl Session {
         p
     }
 
-    /// A planner's sliders (the town hall's on the town plan, a town
-    /// planner's on its own panel): how wide its build area is - the ring
+    /// A town planner's sliders, on its own panel: how wide its build area is - the ring
     /// on the map, within which alone the villagers mark out buildings of
     /// their own - and how much of each kind of building is to go there.
     fn zone_rows(&self, p: &mut ArmyPanel, y: &mut i32, planner: u16) {
@@ -685,8 +680,7 @@ impl Session {
         // storage - their names in tips: since 2026-11-23.)
         const TABS: [usize; 4] = [0, 1, 3, 4];
         // Its "auto build" box (the owner, 2026-11-26): unticked, the
-        // villagers found nothing of their own in its area - a new game's
-        // town hall starts so, a town planner ticked.
+        // villagers found nothing of their own in its area. Ticked to begin with.
         let on = !b.auto_off;
         p.put(PANEL_PAD, *y, inner, LINE, "AUTO BUILD".to_string(), INK, Some(ArmyAct::AutoBuild(planner, !on)), Look::Check(on));
         if let Some(q) = p.pieces.last_mut() {

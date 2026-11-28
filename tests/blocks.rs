@@ -34,6 +34,7 @@ fn town(seed: u64) -> (usize, usize, usize, usize, usize) {
     game.stand_in = true;
     let c = 1024.0;
     game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).expect("the town hall");
+    game.plan_by_hall();
     for _ in 0..10 * DAY_TICKS {
         game.tick();
     }
