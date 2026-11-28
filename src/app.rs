@@ -17,6 +17,7 @@ use ashenfort::sim::Setup;
 use ashenfort::ui::menu::*;
 use ashenfort::ui::scroll::Hit as ScrollHit;
 use ashenfort::ui::sounds::SoundList;
+use ashenfort::ui::tools::Tools;
 use ashenfort::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
 use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
@@ -389,8 +390,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         settings.pixel = sizes.iter().copied().find(|&k| px / (PIXEL_SCALES[k] as f32).powi(2) <= BROWSER_FRAME_PX).or(sizes.last().copied()).unwrap_or(0);
     }
     let mut audio = Audio::new(&settings);
-    // The sound list (F8): what is heard, kept from game to game.
-    let mut sounds = SoundList::new(Audio::files());
+    // The debug tools (F8): the sound list - what is heard - and the
+    // commands and enemies; kept from game to game.
+    let mut tools = Tools::new(SoundList::new(Audio::files()));
     if settings.fullscreen {
         set_fullscreen(true);
     }
@@ -436,7 +438,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             }
         }
         if !picking && pressed(&settings, Action::Sounds) {
-            sounds.open = !sounds.open;
+            tools.open = !tools.open;
         }
         if !picking && pressed(&settings, Action::Fullscreen) {
             settings.fullscreen = !settings.fullscreen;
@@ -565,9 +567,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 // (In the window a tick never waits for the background work.)
                 session.game.never_wait = true;
                 session.game.lod = true;
-                // (A press on the sound list is the list's.)
+                // (A press on the debug tools is theirs, and the keys while a figure is typed there.)
                 let now = get_time();
-                let input = sounds.take(&input, ui.w as i32, ui.h as i32, now);
+                let input = tools.take(&input, &mut session.game, ui.w as i32, ui.h as i32, now);
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
                 // Too slow a machine for the finest pixels: they double
                 // (DRAW_SLOW_MS) - judged only while the view is at the
@@ -585,19 +587,20 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, view, get_frame_time().min(0.1), None);
                 // The sound list: what was started, what goes on, and what it asks to hear.
                 for p in audio.notes.drain(..) {
-                    sounds.heard(p, now);
+                    tools.sounds.heard(p, now);
                 }
-                sounds.playing = audio.playing();
-                for name in sounds.asks.drain(..) {
+                tools.sounds.playing = audio.playing();
+                for name in tools.sounds.asks.drain(..) {
                     audio.audition(name);
                 }
-                sounds.draw(&mut ui, input.mx, input.my, now);
+                tools.draw(&mut ui, &session.game, input.mx, input.my, now);
                 frames += 1;
                 // The town has fallen: its score into the table, and the game
                 // over page, the game paused behind it.
                 if session.game.over.is_some() && !session.over_seen {
                     session.over_seen = true;
-                    let (table, rank) = if store {
+                    // (Not a town the debug tools were used in: `sim::debug`.)
+                    let (table, rank) = if store && !session.game.debug.used {
                         save::record(session.game.score())
                     } else {
                         let mut table = save::scores();

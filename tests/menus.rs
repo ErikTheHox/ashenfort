@@ -560,6 +560,97 @@ fn the_sound_list_keeps_what_was_heard_and_what_is_locked() {
     assert!(!list.open);
 }
 
+/// The debug tools' window (the owner, 2026-11-29; F8): three tabs, the
+/// sound list the first of them, still pressed as before. COMMANDS'
+/// switches set the game's; ENEMIES spawns a default wave or the player's
+/// own, whose figures are typed into its fields - the keys the window's
+/// while one is - from the side picked. A press on it goes no further, and
+/// it fits the smallest screen.
+#[test]
+fn the_debug_tools_switch_and_spawn() {
+    use ashenfort::sim::debug::Side;
+    use ashenfort::ui::sounds::{Played, SoundHit, SoundList, Voice};
+    use ashenfort::ui::tools::{Tab, ToolHit, Tools};
+    let (fw, fh) = (320, 180);
+    let mut game = Game::with_world(World::blank(1024), 3);
+    game.autonomy = false;
+    game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
+    while game.dead_far.is_none() {
+        game.tick();
+    }
+    let mut tools = Tools::new(SoundList::new(vec![("horn", Voice::Effect), ("axe_1", Voice::Effect)]));
+    // Shut, it takes nothing.
+    let click = Input { mx: fw - 40, my: 60, left_pressed: true, left_down: true, ..Default::default() };
+    assert!(tools.take(&click, &mut game, fw, fh, 0.0).left_pressed, "shut, a press goes through");
+    tools.open = true;
+    let press = |tools: &mut Tools, game: &mut Game, hit: ToolHit| {
+        let (mx, my) = tools.spot(fw, fh, hit).unwrap_or_else(|| panic!("{hit:?} is on the window"));
+        assert!((0..fw).contains(&mx) && (0..fh).contains(&my), "{hit:?} is on the screen: {mx}, {my}");
+        assert_eq!(tools.hit(fw, fh, mx, my), Some(hit), "{hit:?} is what is pressed there");
+        tools.take(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, game, fw, fh, 1.0)
+    };
+    // AUDIO: the sound list, pressed through the window.
+    tools.sounds.heard(Played { name: "horn", voice: Voice::Effect, db: -6.0, secs: 1.0 }, 0.5);
+    tools.take(&Input { mx: 0, my: 100, ..Default::default() }, &mut game, fw, fh, 1.0);
+    let (mx, my) = tools.sounds.spot(fw, fh, SoundHit::Lock("horn"), 1.0).unwrap();
+    assert!(!tools.take(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, &mut game, fw, fh, 1.0).left_pressed);
+    assert_eq!(tools.sounds.locked, ["horn"], "the list's lock, under the window's tabs");
+    // COMMANDS: the switches.
+    assert!(!press(&mut tools, &mut game, ToolHit::Tab(Tab::Commands)).left_pressed, "a press on the window goes no further");
+    assert_eq!(tools.tab, Tab::Commands);
+    assert!(!game.debug.used);
+    press(&mut tools, &mut game, ToolHit::Switch(0));
+    press(&mut tools, &mut game, ToolHit::Switch(1));
+    assert!(game.debug.instant_build && game.debug.instant_garrison && game.debug.used);
+    press(&mut tools, &mut game, ToolHit::Switch(0));
+    assert!(!game.debug.instant_build && game.debug.instant_garrison, "pressed again, off");
+    let raids = game.raids;
+    press(&mut tools, &mut game, ToolHit::Switch(2));
+    assert_eq!(game.raids, !raids, "the dead come on their own, or not");
+    // ENEMIES: the player's own wave, typed.
+    press(&mut tools, &mut game, ToolHit::Tab(Tab::Enemies));
+    press(&mut tools, &mut game, ToolHit::Figure(0));
+    assert_eq!(tools.typing(), Some(0));
+    let typed = tools.take(&Input { mx: 0, my: 100, typed: vec!['7', '5'], keys: vec![Key::Speed(1)], ..Default::default() }, &mut game, fw, fh, 1.0);
+    assert!(typed.keys.is_empty() && typed.typed.is_empty(), "the keys are the figure's while it is typed");
+    assert_eq!(tools.own[0], 75);
+    tools.take(&Input { mx: 0, my: 100, typed: vec!['\u{8}'], ..Default::default() }, &mut game, fw, fh, 1.0);
+    assert_eq!(tools.own[0], 7, "Backspace takes a digit away");
+    let entered = tools.take(&Input { mx: 0, my: 100, keys: vec![Key::Confirm], ..Default::default() }, &mut game, fw, fh, 1.0);
+    assert!(tools.typing().is_none() && entered.keys.is_empty(), "Enter leaves the figure, and is not the game's");
+    assert!(!tools.take(&Input { mx: 0, my: 100, keys: vec![Key::Pause], ..Default::default() }, &mut game, fw, fh, 1.0).keys.is_empty(), "then the keys are the game's again");
+    press(&mut tools, &mut game, ToolHit::Figure(2));
+    tools.take(&Input { mx: 0, my: 100, typed: vec!['2'], ..Default::default() }, &mut game, fw, fh, 1.0);
+    press(&mut tools, &mut game, ToolHit::Side(Side::West));
+    assert!(tools.typing().is_none() && tools.side == Side::West, "a press elsewhere on the window leaves the figure");
+    assert_eq!(tools.own, [7, 0, 2, 0, 0, 0, 0]);
+    press(&mut tools, &mut game, ToolHit::Own);
+    assert_eq!(game.skeletons.len(), 9, "seven skeletons and two giants: {}", tools.note);
+    assert!(game.skeletons.iter().all(|s| s.x < 120.0), "in the west");
+    // A default wave, as it would come.
+    let first = game.wave_as_due(1).total() as usize;
+    press(&mut tools, &mut game, ToolHit::Wave(1));
+    assert_eq!(game.skeletons.len(), 9 + first, "{}", tools.note);
+    // The list's pages, round.
+    let page = |tools: &Tools| (1..=ashenfort::ui::tools::WAVES).find(|&w| tools.spot(fw, fh, ToolHit::Wave(w)).is_some()).unwrap();
+    assert_eq!(page(&tools), 1);
+    press(&mut tools, &mut game, ToolHit::Page(1));
+    assert!(page(&tools) > 1, "the next page lists later waves");
+    press(&mut tools, &mut game, ToolHit::Page(-1));
+    assert_eq!(page(&tools), 1);
+    // Each tab fits the screen; the X closes the window.
+    for tab in [Tab::Commands, Tab::Enemies, Tab::Audio] {
+        press(&mut tools, &mut game, ToolHit::Tab(tab));
+        for hit in [ToolHit::Tab(Tab::Audio), ToolHit::Tab(Tab::Enemies)] {
+            let (mx, my) = tools.spot(fw, fh, hit).unwrap();
+            assert!((0..fw).contains(&mx) && (0..fh).contains(&my), "{tab:?}: its tabs are on the screen");
+        }
+    }
+    press(&mut tools, &mut game, ToolHit::Tab(Tab::Commands));
+    press(&mut tools, &mut game, ToolHit::Close);
+    assert!(!tools.open);
+}
+
 /// The wave timer under the clock: whole days rounded up, under a day the
 /// hours (amber), and the raid's own moment.
 #[test]

@@ -10,6 +10,7 @@ mod card;
 pub const ORDER_TYPING: u8 = 3;
 pub const CAP_TYPING: u8 = 4;
 pub mod sounds;
+pub mod tools;
 pub mod status;
 pub mod menu;
 pub mod scroll;

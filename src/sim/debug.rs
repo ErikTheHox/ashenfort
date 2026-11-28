@@ -29,8 +29,9 @@ pub struct Debug {
 
 /// Where a wave spawned by hand comes from: where the next raid would
 /// (the skull on the war map), or a side of the map.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Side {
+    #[default]
     Next,
     East,
     South,
