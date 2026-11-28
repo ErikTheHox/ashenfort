@@ -1805,6 +1805,16 @@ pub const GRACE_DAYS: u32 = 2;
 pub const PEOPLE_PER_FARM: usize = 40;
 /// A farm that is sowing or reaping takes this many hands more than its jobs.
 pub const FARM_HELPERS: u8 = 4;
+/// A farm with forest to fell for its field - clearing, or sowing with
+/// trees where the field is to go - takes this many hands more than its
+/// jobs instead (the owner, 2026-11-28).
+pub const FARM_CLEARERS: u8 = 8;
+/// A forester fells first on the land of a farm short of room for a full
+/// field, if its barn is within this of the hut (the owner, 2026-11-28).
+pub const FARM_FELL_REACH: f32 = 400.0;
+/// A farm hand this near the barn's door goes to a tree by a planned way,
+/// round the barn, not straight at it (`Game::work`).
+pub const BARN_DOOR_NEAR: f32 = 24.0;
 /// Villagers founding a farm take open land first (the owner, 2026-11-28):
 /// of the places they look at, a field's soil under trees counts for only
 /// 1 - FARM_FOREST_SHY of what it is worth. (By soil alone before: most

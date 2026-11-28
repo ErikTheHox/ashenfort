@@ -775,20 +775,51 @@ reaping or clearing its land (clearing since 2026-11-26, the owner: "4 extra han
 to chop down the trees") takes four more hands than its jobs, so in the busy seasons the jobless work the fields
 (only the jobless: nobody leaves other work for a helper's place);
 when the work is done it lets them go again, to fetch and carry or take other work.
-Marking a site leaves its trees standing: clearing them is work. Builders - whoever takes up
-the site, idle villagers among them - fell every tree on it and 2 px round it first, with axes,
-and the logs lie on the site as its first timber (a town hall's go into its yards); nothing goes
-up until it is clear, and of an evening the site waits. A tree the builders cannot walk to - water or another building's ground in their way - is left standing and the building is got on with; it goes when the building is finished (since 2026-11-24: before, the site waited for it for ever, its builders walking out and back each day). Until it is clear, its outline shows over
-the trees - a light dashed line, faintly filled - so a site marked in the forest can be seen
-(since 2026-11-18). A building put up whole has its trees gone at once. **Loose stones on a
-site are cleared too** (since 2026-11-26, the owner; before, a site marked over them buried
-them unmined): they lie on its ground after it is marked, and once its trees are down its
-builders mine them one by one, nothing going up before. Their stone goes to the building as far
-as it still wants stone (a town house's twenty, a smelter's fifteen; the town hall's into its
-store); the rest the builder carries to a store and comes back. A wall, a moat or a road is laid
-over loose stones as before, taking them unmined. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
-uses gets no builders: those on it leave at once for other work - most often carrying that
-wood there - and come back when it has arrived.
+
+**A farm in the forest** (the owner, 2026-11-28: "forest farms get a few more hands to clear the
+forest, even taking foresters ... people who decide to chop wood prefer to chop wood around
+forest farms first, if more space is needed"). A farm *short of room* is one with trees where
+this year's field is to go, while it sows, or with less sown and cleared than a full field,
+after. While it is:
+
+- it takes **eight more hands** than its jobs, not four, as long as it has trees to fell -
+  clearing, or sowing with forest where the field is to go;
+- **foresters fell on its land first**: a forester setting out from a hut within 400 px of
+  the barn goes to that farm's land - the nearest such farm, the tree nearest its barn,
+  whatever stands - and plants nothing again there. The wood goes to the stores as ever.
+  (Free hands felling for the stores were sent there too, for a day, as the owner asked: each
+  log then went back to a store across the fields between, and an open farm on their way lost
+  more than half its crop under their feet - the ground trodden too hard to sow on its land
+  350 px without them and 3,000 with, before the harvest; 1,480 meals and 570. They are not
+  sent: the farm's eight more hands are the free hands' way to its trees, and those carry
+  the wood to the barn.)
+- its land counts as **cleared when a tree is cut up**, whoever felled it. Till 2026-11-28 it
+  was counted when a hand was *sent* to a tree, felled or not, and in the sowing too, where
+  the ground is sown and counted as that: a few tries, or a spring's sowing, made a full
+  field of half a one, and the farm cleared nothing from summer to spring;
+- its hands go from the barn's door to a tree by a **planned way**, round the barn. They went
+  straight at it, and with the tree behind the barn stopped at the wall and came back to try
+  again - 3,700 times a year on a farm in thick forest.
+
+Measured on a farm with woods all round it and eight hands to begin with: 2,850, 3,400-4,100
+and 5,000 px sown in its first three springs before (of 7,200), and 250, 300-420 and 510-580
+meals; 2,800-3,700, 7,200 and 7,200 px after, and 80-120, 620-670 and 740-950 meals. The
+first year gives less: the field is sown later, behind the felling, and its own hands' feet
+are about on it.
+
+In the towns the villagers build (the three valley maps of *What the food buildings give,
+measured*, four years, before and after): farms with a full field in year 4, 0, 1 and 6 of 14,
+24 and 19 before, 8, 6 and 9 of 28, 26 and 15 after; ground sown in year 4, 31,000, 45,000 and
+71,000 px before, 102,000, 96,000 and 74,000 after; the farms' meals over the four years 8,100,
+11,000 and 28,100 before, 16,200, 19,400 and 20,600 after - twice and 1.8 times as much on the
+two wooded maps, a quarter less on the open one (one run each: towns differ from run to run by
+about as much). Starved in four years 844, 1,574 and 981 before, 511, 1,347 and 837 after.
+Two things are lost for it. **Less of what is sown is reaped**: on fields of 5,000 px and more,
+110-250 meals a thousand px before and 70-170 after - more feet on the farms' land, felling and
+carrying wood. And **the woods go**: with 26 and 28 farms clearing, the foragers' huts and
+hunters' lodges of the two wooded maps gave 2,000-2,500 meals each kind in year 4, where they
+gave 3,600-6,100; all the food made in year 4 is 5% more than it was, not more.
+
 
 Only foresters spare the young trees, and besides the sapling
 left at every stump they set one on bare ground near by after each tree felled - which takes

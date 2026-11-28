@@ -1211,6 +1211,65 @@ fn farms_clear_forest_off_season() {
     assert!(hands > Kind::Farm.jobs(), "extra hands while it clears: {hands}");
 }
 
+/// A farm in thick forest, with a forester's hut near by: woods all round
+/// the barn at (300, 256), a hall with houses in the open to the west.
+fn forest_farm(people: u32) -> (Game, u16, u16) {
+    let mut world = World::blank(512);
+    for y in (20..492).step_by(6) {
+        for x in (210..492).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 12);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 100.0, 256.0, 1.0, 0.0)).unwrap();
+    for (k, y) in [130.0, 160.0, 190.0, 320.0, 350.0, 380.0, 410.0, 100.0].into_iter().enumerate() {
+        game.place_built(pose(Kind::House, if k % 2 == 0 { 60.0 } else { 150.0 }, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(people);
+    game.set_stock(Cargo::Food, 100_000);
+    let farm = game.place_built(pose(Kind::Farm, 300.0, 256.0, -1.0, 0.0)).unwrap();
+    let hut = game.place_built(pose(Kind::Woodcutter, 200.0, 180.0, 1.0, 0.0)).unwrap();
+    (game, farm, hut)
+}
+
+/// A farm in thick forest has a full field in its second spring (the owner,
+/// 2026-11-28: "forest farms get a few more hands to clear the forest").
+/// Till then it sowed 3,400 to 4,100 px of the 7,200 there, and 5,000 in its
+/// third: a tree was counted cleared when a hand was sent to it, felled or
+/// not, so a few tries made a full field of it and the clearing stopped; the
+/// hands sent from the barn's door to a tree behind the barn stopped at its
+/// wall; and four helpers were all it had.
+#[test]
+fn a_forest_farm_has_a_full_field_in_its_second_spring() {
+    let (mut game, farm, _) = forest_farm(8);
+    let mut hands = 0;
+    for _ in 0..YEAR_TICKS + 8 * DAY_TICKS {
+        game.tick();
+        hands = hands.max(game.buildings[farm as usize].as_ref().unwrap().workers);
+    }
+    let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
+    assert!(sown >= FIELD_CAP * 9 / 10, "a full field in its second spring: {sown} px sown of {FIELD_CAP}");
+    assert_eq!(hands, Kind::Farm.jobs() + FARM_CLEARERS, "more hands while there is forest to fell");
+}
+
+/// Whoever fells for the stores fells first on the land of a farm short of
+/// room (the owner, 2026-11-28): a forester from the hut goes to a tree on
+/// the farm's land, and plants nothing there again.
+#[test]
+fn foresters_fell_on_a_forest_farms_land_first() {
+    let (mut game, _, hut) = forest_farm(16);
+    let on_land = |n: &ashenfort::sim::npc::Npc| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && (n.tx - 300.0).hypot(n.ty - 256.0) < FIELD_RADIUS as f32;
+    let mut forester = false;
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        forester |= game.npcs.iter().any(|n| n.job == hut && on_land(n));
+    }
+    assert!(forester, "a forester fells on the farm's land");
+    let trail = &game.buildings[hut as usize].as_ref().unwrap().trail;
+    assert!(trail.iter().all(|&(x, y)| (x as f32 - 300.0).hypot(y as f32 - 256.0) >= FIELD_RADIUS as f32), "nothing to plant again on the farm's land: {trail:?}");
+}
+
 /// How many loose stones the stone map holds.
 fn stones_on_map(game: &Game) -> usize {
     (0..game.world.stones.len()).filter(|&c| game.world.stone(c).is_some()).count()

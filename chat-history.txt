@@ -4226,6 +4226,11 @@ run simulations, find food industries that are to weak or to strong. farms shoul
 continue
 do the forager fix, the famr fix, and check 3. then start simulatin
   (The forager fix: 3 -> 2 food a find. The farm fix: villagers found farms on open land first. Check 3: why towns the villagers build found too few food buildings and starve from year 2.)
+how did it go
+can we make so "forest farms" get a few more hands to clear the forest, even takeing foreseters in th early game, having people who decide to "chop wood" as normal npc prefer to chop wood around forest farms first, if more space is neded
+how did it go?
+  What should "even taking foresters in the early game" mean for forest farms that need room? -> Fell on farm land (Recommended)
+  How many helpers should a farm get while it clears forest? Today it is 4 workers plus 4 helpers. -> 8 helpers (Recommended)
 
 == What came of it: pull requests merged into main ==
 
