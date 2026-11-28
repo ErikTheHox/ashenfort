@@ -247,6 +247,29 @@ repository. Built 2026-11-28: `.github/workflows/build.yml` ([running.md](runnin
 
 ## Going open source
 
+**Where it stands (2026-11-28).** The licence is in (`LICENSE`, MIT; `THIRD-PARTY.md`, the 155
+crates it is built from). The whole history has been searched and holds no key. The terms have
+been read - and **the sound cannot go public as it is**: ElevenLabs allows its output in the
+game but not as files anyone can take (`ASSETS.md`). So the repository stays private till the
+owner has chosen: ElevenLabs' written permission, the sound out of the repository and its
+history, or other sound.
+
+- **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
+  pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS
+  tokens, values given to `PIXELLAB_SECRET`, `ELEVENLABS_API_KEY` and anything named key, token,
+  secret or password, and bearer headers): nothing. Nor any address of the owner's, IP address
+  or Windows user folder in any file of any commit.
+- **What does become public,** which is no key: the two addresses on the commits; every prompt
+  (`chat-history.txt`); the owner's user and machine name in `CLAUDE.md`
+  (`erik@DESKTOP-...`); that the site is served from the homelab that serves swetrails.com
+  (this file); and a build folder committed for a while (`target-main/`, 971 objects, in the
+  history still - it holds nothing private, only weight).
+- **The art** (PixelLab) goes under MIT with the code: its terms give the user the copyright
+  and leave him "free to use, modify, and distribute the outputs ... for any purpose, except
+  for training other models".
+
+As planned, before any of that:
+
 Three things to settle before the switch - the owner's, each.
 
 1. **The licence.** For "do whatever you want":
@@ -279,7 +302,7 @@ Each merged on its own.
 | 2 | **The site:** `index.html` in its own repository, its look, the pictures in; download and play buttons waiting (built 2026-11-28) | Read in a browser on a wide screen and a phone |
 | 3 | **The browser demo:** the window for `wasm32`, the site's `play/`; size, loading and frame times measured (built 2026-11-28) | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
 | 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site (built 2026-11-28) | Watched from start to end |
-| 5 | **Public:** the terms read, the history searched, `LICENSE`, `THIRD-PARTY.md`, the README; the owner makes the repository public; the Pages and release workflows; `v0.1.0` | The site answers at its address and the downloads start |
+| 5 | **Public:** the terms read, the history searched, `LICENSE`, `THIRD-PARTY.md`, the README (all done 2026-11-28; the sound is in the way: *Going open source*); the owner makes the repository public; the Pages and release workflows; `v0.1.0` | The site answers at its address and the downloads start |
 | 6 | **Later:** sound and saves in the browser; a name of its own; an itch.io page (free, where players look; it takes the same browser build); a played video | - |
 
 Telling people, once it is up: itch.io, the Rust game development newsletter and its forum,

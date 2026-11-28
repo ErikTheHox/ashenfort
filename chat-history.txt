@@ -4188,6 +4188,7 @@ make the 3 merges, just to be on the safe side make the game public
   How should ArgoCD get access to the private ashenfort-site repository? -> I add a deploy key (Recommended)
   You wrote "make the game public". Which did you mean? -> Only the site's image, if needed (Recommended)
 can you move the repository to the new name
+search the whole history for keys, add the MIT licence file, and check the PixelLab and ElevenLabs terms.
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
