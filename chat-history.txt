@@ -4834,3 +4834,4 @@ its now done
 2026-11-28 21:26 UTC  PR #1: The history written anew without the old sound, in a repository begun afresh (docs)
 2026-11-28 21:47 UTC  PR #2: website-plan - v0.1.0 released again from the new repository, the trailer made again (docs)
 (2026-11-28: the history written anew into a repository begun afresh, twice: the numbers down to #647 are the pull requests of the old one, now the private ashenfort-archive, and the #1 and #2 above those of one in between. From here on they are the public repository's, from 1.)
+2026-11-28 21:58 UTC  PR #1: The repository is public (docs)
