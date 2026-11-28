@@ -249,12 +249,12 @@ repository. Built 2026-11-28: `.github/workflows/build.yml` ([running.md](runnin
 
 **Where it stands (2026-11-28).** The licence is in (`LICENSE`, MIT; `THIRD-PARTY.md`, the 155
 crates it is built from). The whole history has been searched and holds no key. The terms have
-been read - and **the sound cannot go public as it is**: ElevenLabs allows its output in the
-game but not as files anyone can take (`ASSETS.md`). So the repository stays private till the
-owner has chosen: ElevenLabs' written permission, the sound out of the repository and its
-history, or other sound. Other sound is being tried: which makers' terms allow the files to be
-given away, and seven sounds made with Stability AI's Stable Audio for the owner to hear, are
-in `audio-plan.md` (*Sound that can be given away*).
+been read: ElevenLabs allows its output in the game but not as files anyone can take, so **the
+sound was made again** the same day with Stability AI's Stable Audio, whose terms let the files
+be given away, each with its Content Credentials beside it (`ASSETS.md`; `audio-plan.md`,
+*Sound that can be given away*). **What still keeps the repository private: the ElevenLabs
+files are in its history.** It must be written anew without `assets/audio/` as it was (or a new
+repository begun from today's files) - the owner's to say when.
 
 - **The search** (`gitleaks` 8.30.1 over every commit reachable from `main` and from all 636
   pull requests, 1,285 commits with changes; and a second pass for private keys, GitHub and AWS
