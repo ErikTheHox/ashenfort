@@ -245,6 +245,26 @@ fn villagers_found_farms_on_open_land_first() {
     }
 }
 
+/// How far the town reaches is the same whichever homes it is built of
+/// (fixed 2026-11-28: town houses were summed but not divided by, so the
+/// town "reached" many times further and no farm was founded in the build
+/// area again).
+#[test]
+fn a_town_of_town_houses_reaches_no_further() {
+    let reach = |kind: Kind| {
+        let mut game = bare_game(1);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::House, 256.0, 156.0, 0.0, 1.0)).unwrap();
+        for x in [136.0, 196.0, 316.0, 376.0] {
+            game.place_built(pose(kind, x, 356.0, 0.0, 1.0)).unwrap();
+        }
+        game.town_reach((256.0, 256.0))
+    };
+    let (houses, town_houses) = (reach(Kind::House), reach(Kind::TownHouse));
+    assert!((150.0..210.0).contains(&houses), "five homes 100 to 156 px out: {houses}");
+    assert_eq!(houses, town_houses);
+}
+
 /// Woodcutters, hunters and miners go out for what the village lacks and bring
 /// it back to the town hall - the hunters by way of their lodge, where the
 /// meat and the hides wait for the haulers.

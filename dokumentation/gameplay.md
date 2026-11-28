@@ -677,7 +677,12 @@ before the door must stay clear. Buildings with large yards (horse farms, tavern
 logistics centers) keep their room, and a mill on the water stands where its wheel can turn.
 
 Farms, foresters, hunters and foragers are founded outside the town - beyond how far its houses reach -
-so the ground between is left for the town to grow into.
+so the ground between is left for the town to grow into. (How far that is: one and a half times
+the homes' mean way from the hall, town houses counted with the houses since 2026-11-28. Before,
+their way out was added up but only the houses divided by: from the first town house, at 100
+people, the town "reached" further than it did, by its second year past the town planner's build
+area - and from then on not one farm, lodge or forager's hut was founded, with half the town
+out of work and starving.)
 
 Town buildings go to their part of the town (since 2026-11-18). The industry keeps together - the
 carpenter, leatherworker, tannery, logistics center and horse farm, and the armory by them: the first of it goes just past the last houses on the side toward

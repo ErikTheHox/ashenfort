@@ -98,14 +98,10 @@ impl Game {
         // houses reach from the hall. Farms and workshops are founded beyond
         // that, so the ground between is left for the town to grow into.
         let (mut count, mut pending) = ([0usize; KINDS], [0usize; KINDS]);
-        let mut spread = 0.0;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b else { continue };
             count[b.kind() as usize] += 1;
             pending[b.kind() as usize] += !b.built as usize;
-            if b.kind().is_home() {
-                spread += ((b.pose.x - centre.0).powi(2) + (b.pose.y - centre.1).powi(2)).sqrt();
-            }
             // Wood already spoken for by sites under way.
             if !b.built {
                 let (cost, work) = (b.kind().wood_cost(), b.kind().build_work());
@@ -131,12 +127,7 @@ impl Game {
         // woodpile cannot pay for, or it would only stand half built.
         let spare = self.wood.saturating_sub(promised);
         let of = |kind: Kind| count[kind as usize];
-        // Houses filling a disc lie two thirds of its radius out on average.
-        // (Town houses counted with the houses, since 2026-11-28: their way
-        // out was summed but only the houses divided by, so from the first
-        // town house the town "reached" further than it did - past the build
-        // area by its second year, and no farm or lodge was founded again.)
-        let town = (spread / (of(Kind::House) + of(Kind::TownHouse)).max(1) as f32 * 1.5).max(60.0);
+        let town = self.town_reach(centre);
         // Nor is another of a kind founded while one is still a site - for
         // houses two, or one for every HOMELESS_PER_HOUSE_SITE homeless: the
         // blueprints out are built first.
@@ -541,6 +532,17 @@ impl Game {
         if afford(Kind::FirePit) && stone(Kind::FirePit) {
             self.found_fire();
         }
+    }
+
+    /// How far the town's homes reach from `centre`: homes filling a disc lie
+    /// two thirds of its radius out on average. (Town houses counted with
+    /// the houses, since 2026-11-28: their way out was summed but only the
+    /// houses divided by, so from the first town house the town "reached"
+    /// further than it did - past the build area by its second year, and no
+    /// farm or lodge was founded again.)
+    pub fn town_reach(&self, centre: (f32, f32)) -> f32 {
+        let out: Vec<f32> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| ((b.pose.x - centre.0).powi(2) + (b.pose.y - centre.1).powi(2)).sqrt()).collect();
+        (out.iter().sum::<f32>() / out.len().max(1) as f32 * 1.5).max(60.0)
     }
 
     /// A search for somewhere to found a `kind` (`search`) - unless the last
