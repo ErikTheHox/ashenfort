@@ -4767,3 +4767,4 @@ do the forager fix, the famr fix, and check 3. then start simulatin
 2026-11-28 09:49 UTC  PR #629: The website moved to a repository of its own (ashenfort-site); its page built there (website phase 2)
 2026-11-28 10:11 UTC  PR #630: ARM64 Windows gets mouse and keys: miniquad vendored, its window state stored by pointer width (0.4.11 did it for x86 only)
 2026-11-28 11:01 UTC  PR #632: The game in a browser (tools/build.sh web, the website's demo) and the trailer (tools/trailer.sh) - website phases 3 and 4
+2026-11-28 11:19 UTC  PR #633: Foragers a third weaker (2 food a find), farms founded on open land first, and the town's reach counted right - town houses with the houses, half the build area at most - so farms and lodges are founded again; the food buildings measured again
