@@ -403,6 +403,7 @@ fn town_buildings_go_to_their_quarter() {
         // tested.)
         game.locks_off = true;
         game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        game.plan_by_hall();
         for (x, y) in [(220.0, 200.0), (256.0, 200.0), (292.0, 200.0), (220.0, 320.0), (256.0, 320.0), (292.0, 320.0)] {
             game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
         }
@@ -885,6 +886,7 @@ fn people_find_their_way() {
 fn villagers_build_what_is_marked_and_what_they_lack() {
     let mut game = Game::with_world(World::blank(512), 4);
     let hall = game.place(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     assert!(!game.buildings[hall as usize].as_ref().unwrap().built, "a marked site is not yet a building");
     // (The 50 settlers it was set for: with the 35 of 2026-11-26 the food
     // lasts and no farm is wanted yet.)
@@ -1059,6 +1061,7 @@ fn settlers_spread_out_at_the_start() {
     }
     let mut game = Game::with_world(world, 10);
     let hall = game.place(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.plan_by_hall();
     let (mut most_fellers, mut most_people) = (0, 0);
     let mut elsewhere = 0;
     for _ in 0..DAY_TICKS {
@@ -1340,6 +1343,7 @@ fn remote_woodcutter_gets_a_storage_yard() {
     // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
     game.settlers_due = -1_000.0;
     game.place_built(pose(Kind::TownHall, 80.0, 256.0, 1.0, 0.0)).unwrap();
+    game.plan_by_hall();
     for y in [150.0, 180.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, 50.0, y, 1.0, 0.0)).unwrap();
     }
@@ -2246,6 +2250,7 @@ fn an_alehouse_goes_where_the_houses_are_thickest_away_from_other_inns() {
         // (An alehouse needs a brewery standing: not the point here.)
         game.locks_off = true;
         game.place_built(pose(Kind::TownHall, 256.0, 470.0, 0.0, -1.0)).unwrap();
+        game.plan_by_hall();
         for &((x, y), n) in clusters {
             for k in 0..n {
                 let h = game.place_built(pose(Kind::House, x - 45.0 + (k % 4) as f32 * 30.0, y - 20.0 + (k / 4) as f32 * 40.0, 0.0, 1.0)).unwrap();
@@ -2320,6 +2325,7 @@ fn a_smelter_goes_between_its_mines() {
         game.autonomy = false;
         game.locks_off = true;
         game.place_built(pose(Kind::TownHall, hall.0, hall.1, 1.0, 0.0)).unwrap();
+        game.plan_by_hall();
         game.world.nodes = vec![(iron.0, iron.1, G_IRON), (coal.0, coal.1, G_COAL)];
         game.place_built(pose(Kind::IronMine, iron.0, iron.1, 1.0, 0.0)).unwrap();
         game.place_built(pose(Kind::CoalMine, coal.0, coal.1, 1.0, 0.0)).unwrap();
@@ -2349,6 +2355,7 @@ fn smiths_go_where_their_work_is() {
     game.autonomy = false;
     game.locks_off = true;
     game.place_built(pose(Kind::TownHall, hall.0, hall.1, 1.0, 0.0)).unwrap();
+    game.plan_by_hall();
     game.place_built(pose(Kind::StorageYard, yard.0, yard.1, 0.0, 1.0)).unwrap();
     // Four foresters about the far yard, one by the hall.
     for at in [(740.5, 400.5), (860.5, 400.5), (740.5, 620.5), (860.5, 620.5), (150.5, 360.5)] {
@@ -3892,6 +3899,8 @@ fn the_first_tavern_goes_by_the_hall() {
     let mut game = bare_game(43);
     let hall = (256.0, 256.0);
     game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, 1.0)).unwrap();
+    // (Its planner out beyond the houses, leaving the ground by the hall free.)
+    game.place_built(pose(Kind::TownPlanner, hall.0, hall.1 + 160.0, 0.0, 1.0)).unwrap();
     for k in 0..12 {
         let a = k as f32 * std::f32::consts::TAU / 12.0;
         let _ = game.place_built(pose(Kind::House, hall.0 + 100.0 * a.cos(), hall.1 + 100.0 * a.sin(), 0.0, 1.0));
@@ -4515,6 +4524,8 @@ fn haulers_cart_the_dead_and_villagers_found_a_graveyard() {
     let mut game = Game::with_world(World::blank(1024), 30);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    // (Its planner behind the hall, away from the street.)
+    game.place_built(pose(Kind::TownPlanner, 90.0, 256.0, 1.0, 0.0)).unwrap();
     for y in [150.0, 180.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
     }
@@ -5344,6 +5355,7 @@ fn a_neighbourhood_of_six_houses_without_a_market_gets_one() {
     let found = |houses: usize| {
         let mut game = Game::with_world(World::blank(1024), 34);
         game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+        game.plan_by_hall();
         game.place_built(pose(Kind::Market, 200.0, 260.0, 0.0, 1.0)).unwrap();
         let far: Vec<(f32, f32)> = (0..houses).map(|k| (640.0 + (k % 3) as f32 * 30.0, 640.0 + (k / 3) as f32 * 70.0)).collect();
         for &(x, y) in &far {
@@ -5376,6 +5388,7 @@ fn a_neighbourhood_of_six_houses_without_a_market_gets_one() {
 fn villagers_set_up_market_stalls_one_by_one_among_the_houses() {
     let mut game = bare_game(34);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     let mut homes = Vec::new();
     for (k, x) in [140.0, 166.0, 192.0, 218.0, 294.0, 320.0, 346.0, 372.0].into_iter().enumerate() {
         let (dx, dy) = if k % 2 == 0 { (0.0, 1.0) } else { (0.26, 0.966) };
@@ -5817,6 +5830,7 @@ fn stationed_soldiers_camp_and_are_supplied() {
 fn a_stand_in_defends_a_village_nobody_plays() {
     let mut game = Game::with_world(World::blank(2048), 50);
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     game.autonomy = true;
     game.stand_in = true;
     game.raids = true;
@@ -6260,6 +6274,7 @@ fn a_fire_brigade_gets_its_wagon_horse() {
 fn villagers_found_a_fire_brigade_among_houses_out_of_reach() {
     let mut game = bare_game(34);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     for k in 0..BRIGADE_HOUSES {
         game.place_built(pose(Kind::House, 150.0 + 35.0 * k as f32, 340.0, 0.0, -1.0)).unwrap();
     }
@@ -6648,6 +6663,7 @@ fn a_far_mine_gets_a_yard_and_a_house() {
     game.autonomy = false;
     game.world.nodes = vec![(765.5, 515.5, G_COAL)];
     game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
+    game.plan_by_hall();
     for y in [420.0, 450.0, 580.0, 610.0] {
         game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
     }
@@ -6676,6 +6692,7 @@ fn far_food_gets_a_barn_and_a_far_workshop_a_yard() {
         game.settlers_due = -1_000.0;
         game.autonomy = false;
         game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
+        game.plan_by_hall();
         // (A yard by the hall, which keeps no wood, for the wood to build with.)
         game.place_built(pose(Kind::StorageYard, 150.0, 460.0, 0.0, 1.0)).unwrap();
         for y in [420.0, 450.0, 580.0, 610.0] {
@@ -7025,6 +7042,7 @@ fn arms_town() -> Game {
     let mut game = Game::with_world(world, 73);
     game.world.nodes = vec![(700.0, 200.0, G_ROCK), (300.0, 200.0, G_COAL), (300.0, 820.0, G_IRON)];
     game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     game.place_built(pose(Kind::Woodcutter, 380.0, 380.0, 0.0, 1.0)).unwrap();
     for x in [450.0, 480.0, 545.0, 575.0] {
         for y in [440.0, 590.0] {
@@ -7104,6 +7122,7 @@ fn the_first_clay_pit_stands_by_the_sixth_day_of_spring() {
     }
     let mut game = Game::with_world(world, 71);
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     game.autonomy = true;
     let by = 6 * DAY_TICKS as u64;
     let built = |g: &Game| g.buildings.iter().flatten().any(|b| b.kind() == Kind::ClayPit && b.built);
@@ -7128,6 +7147,7 @@ fn bricks_are_started_by_an_iron_mine_and_by_summer() {
     }
     let mut game = Game::with_world(world, 71);
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     game.place_built(pose(Kind::Woodcutter, 880.0, 880.0, 0.0, 1.0)).unwrap();
     for x in [960.0, 990.0, 1060.0, 1090.0] {
         game.place_built(pose(Kind::House, x, 960.0, 0.0, 1.0)).unwrap();
@@ -7171,6 +7191,7 @@ fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
     let mut game = Game::with_world(world, 63);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     // (The industry starts with a forester.)
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
     // (Anywhere since 2026-11-26, the owner: "clay anywhere" - the
@@ -9625,6 +9646,7 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     use final_defense::sim::plan::PRESETS;
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
     for (x, y) in [(190.0, 320.0), (225.0, 340.0), (260.0, 350.0), (295.0, 340.0), (330.0, 320.0), (160.0, 290.0)] {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
@@ -10411,6 +10433,7 @@ fn a_villager_says_what_they_do_and_why() {
 fn full_stores_get_a_new_store() {
     let mut game = bare_game(31);
     game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.plan_by_hall();
     for y in [160.0, 200.0, 310.0, 350.0] {
         game.place_built(pose(Kind::House, 120.0, y, 1.0, 0.0)).unwrap();
     }
@@ -10913,6 +10936,7 @@ fn a_hauler_goes_by_the_most_industry_away_from_other_haulers() {
         game.settlers_due = -1_000.0;
         game.locks_off = true;
         game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+        game.plan_by_hall();
         // (Set for the 50 settlers a town hall brought till 2026-11-26.)
         game.add_settlers(50 - START_SETTLERS);
         for &((x, y), n) in clusters {
@@ -10945,6 +10969,7 @@ fn a_hauler_goes_beside_a_road() {
     let mut game = bare_game(47);
     game.locks_off = true;
     game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+    game.plan_by_hall();
     for k in 0..4 {
         game.place_built(pose(Kind::Carpenter, 80.0 + (k % 2) as f32 * 60.0, 85.0 + (k / 2) as f32 * 50.0, 0.0, 1.0)).unwrap();
     }
@@ -10999,36 +11024,48 @@ fn a_mass_grave_takes_the_fallen_twenty_at_a_time() {
 }
 
 /// A town for the planners' tests: a hall on open ground (its two yards
-/// with it), its build area as wide as said, people, food and wood - and
-/// nothing built by the villagers yet.
-fn planned_town(hall_area: u8) -> (Game, u16) {
+/// with it), a town planner beside it (`Game::plan_by_hall`) with its build
+/// area as wide as said, people, food and wood - and nothing built by the
+/// villagers yet. The planner.
+fn planned_town(area: u8) -> (Game, u16) {
     let mut game = Game::with_world(World::blank(1024), 45);
     game.autonomy = false;
-    let hall = game.place_built(pose(Kind::TownHall, 300.0, 512.0, 1.0, 0.0)).unwrap();
-    game.apply(Command::Zone(hall, 0, hall_area)).unwrap();
+    game.place_built(pose(Kind::TownHall, 300.0, 512.0, 1.0, 0.0)).unwrap();
+    let planner = game.plan_by_hall().unwrap();
+    game.apply(Command::Zone(planner, 0, area)).unwrap();
     game.add_settlers(30);
     game.set_stock(Cargo::Food, 5_000);
     game.set_stock(Cargo::Wood, 600);
-    (game, hall)
+    (game, planner)
 }
 
-/// The villagers mark out buildings of their own only inside a planner's
-/// build area (the owner, 2026-11-23: they built across the world and
-/// beyond the walls): with the hall's drawn in to a tenth, nothing of
-/// theirs stands further out; with it at nothing they build nothing at all.
-/// The player builds where the player likes.
+/// Where a building stands.
+fn at(game: &Game, i: u16) -> (f32, f32) {
+    let b = game.buildings[i as usize].as_ref().unwrap();
+    (b.pose.x, b.pose.y)
+}
+
+/// The villagers mark out buildings of their own only inside a town
+/// planner's build area (the owner, 2026-11-23: they built across the
+/// world and beyond the walls; since 2026-11-27 the hall has none): with
+/// it drawn in to a tenth, nothing of theirs stands further out; with it
+/// at nothing, or with no planner, they build nothing at all. The player
+/// builds where the player likes.
 #[test]
 fn villagers_build_only_inside_the_build_area() {
-    let (mut game, _) = planned_town(10);
+    let (mut game, planner) = planned_town(10);
+    let centre = at(&game, planner);
     let reach = PLAN_REACH / 10.0;
+    let hall = game.hall.unwrap();
+    assert!(game.apply(Command::Zone(hall, 0, 50)).is_err() && game.apply(Command::AutoBuild(hall, true)).is_err(), "the hall plans nothing");
     game.autonomy = true;
     run(&mut game, 6 * DAY_TICKS);
     // (The tents the homeless pitch are no buildings of the planners': they
     // go where they go, and come down again.)
     let planned = |game: &Game| game.buildings.iter().flatten().filter(|b| !matches!(b.kind(), Kind::Tent | Kind::CampFire)).map(|b| (b.kind(), b.pose.x, b.pose.y)).collect::<Vec<_>>();
-    let out = |b: &(Kind, f32, f32)| (b.1 - 300.0).hypot(b.2 - 512.0);
+    let out = |b: &(Kind, f32, f32)| (b.1 - centre.0).hypot(b.2 - centre.1);
     let built = planned(&game);
-    assert!(built.len() >= 3 + 4, "the villagers build inside the area ({} buildings)", built.len());
+    assert!(built.len() >= 4 + 4, "the villagers build inside the area ({} buildings)", built.len());
     let furthest = built.iter().max_by(|a, b| out(a).total_cmp(&out(b))).unwrap();
     assert!(out(furthest) <= reach, "nothing outside the build area: a {} {:.0} px out, the area {reach} px", furthest.0.name(), out(furthest));
     // The player's own, far outside it.
@@ -11037,21 +11074,31 @@ fn villagers_build_only_inside_the_build_area() {
     let (mut game, _) = planned_town(0);
     game.autonomy = true;
     run(&mut game, 6 * DAY_TICKS);
-    assert_eq!(planned(&game).len(), 3, "with no build area the villagers mark out nothing: {:?}", planned(&game));
+    assert_eq!(planned(&game).len(), 4, "with no build area the villagers mark out nothing: {:?}", planned(&game));
+    // No planner at all: the hall alone plans nothing.
+    let mut game = Game::with_world(World::blank(1024), 45);
+    game.place_built(pose(Kind::TownHall, 300.0, 512.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 600);
+    run(&mut game, 6 * DAY_TICKS);
+    assert_eq!(planned(&game).len(), 3, "with the hall alone the villagers mark out nothing: {:?}", planned(&game));
 }
 
 /// A town planner has a build area of its own, a clerk, and zones: the
 /// planners take turns at each zone as often as their weights say, and a
 /// building of a zone goes only to the area of the one whose turn it is.
-/// With homes at nothing round the hall, the houses go up round the planner.
+/// With homes at nothing round the first (by the hall), the houses go up
+/// round the second.
 #[test]
 fn a_town_planner_takes_the_zones_it_is_given() {
     let (mut game, hall) = planned_town(10);
+    let near = at(&game, hall);
     let planner = game.place_built(pose(Kind::TownPlanner, 700.0, 512.0, 0.0, 1.0)).unwrap();
     game.apply(Command::Zone(planner, 0, 10)).unwrap();
     assert!(game.apply(Command::Zone(1, 0, 50)).is_err(), "only a planner has a build area to set");
     // Each area its own; the ground between them nobody's.
-    assert_eq!(game.planner_at(320.0, 500.0), Some(hall));
+    assert_eq!(game.planner_at(near.0, near.1 + 10.0), Some(hall));
     assert_eq!(game.planner_at(690.0, 560.0), Some(planner));
     assert_eq!(game.planner_at(500.0, 512.0), None, "between the areas");
     let house = pose(Kind::House, 700.0, 580.0, 0.0, 1.0);
@@ -11071,11 +11118,11 @@ fn a_town_planner_takes_the_zones_it_is_given() {
     assert!(even[0] + even[1] == 1000 && even[0].abs_diff(even[1]) < 150, "weights alike, turns alike: {even:?}");
     game.apply(Command::Zone(hall, 1, 25)).unwrap();
     let quarter = turns(&mut game);
-    assert!((150..250).contains(&quarter[0]), "the hall at a quarter of the planner's weight: a fifth of the turns ({quarter:?})");
+    assert!((150..250).contains(&quarter[0]), "the first at a quarter of the second's weight: a fifth of the turns ({quarter:?})");
     game.apply(Command::Zone(hall, 1, 0)).unwrap();
-    assert_eq!(turns(&mut game), [0, 1000], "homes at nothing round the hall: every turn the planner's");
+    assert_eq!(turns(&mut game), [0, 1000], "homes at nothing round the first: every turn the second's");
     // (A graveyard is of no zone: anywhere inside an area, nowhere outside.)
-    assert!(game.zoned(&pose(Kind::Graveyard, 320.0, 560.0, 0.0, 1.0)) && !game.zoned(&pose(Kind::Graveyard, 500.0, 512.0, 0.0, 1.0)));
+    assert!(game.zoned(&pose(Kind::Graveyard, near.0, near.1 + 40.0, 0.0, 1.0)) && !game.zoned(&pose(Kind::Graveyard, 500.0, 512.0, 0.0, 1.0)));
 
     game.autonomy = true;
     run(&mut game, 6 * DAY_TICKS);
@@ -11087,7 +11134,7 @@ fn a_town_planner_takes_the_zones_it_is_given() {
     assert!(houses.iter().all(|h| game.planner_at(h.0, h.1) == Some(planner)), "every house in the planner's area: {houses:?}");
     assert_eq!(game.buildings[planner as usize].as_ref().unwrap().workers, 1, "its one clerk");
     // (A town planner is the player's to build: the villagers found none.)
-    assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownPlanner).count(), 1);
+    assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownPlanner).count(), 2);
 }
 
 /// Tools are kept at the workplace that uses them (the owner, 2026-11-23):
@@ -12442,6 +12489,7 @@ fn from_the_first_winter_villagers_found_a_tower_among_the_houses() {
     for (at, want) in [(0.5, false), (0.8, true)] {
         let mut game = bare_game(43);
         game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        game.plan_by_hall();
         let mut houses = 0;
         'all: for y in (120..400).step_by(28) {
             for x in (100..420).step_by(28) {
