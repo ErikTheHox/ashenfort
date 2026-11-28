@@ -64,6 +64,7 @@ src/main.rs            argument parsing: window or --headless
 src/app.rs             the window (the only code that uses macroquad)
 src/ui.rs              camera, build tools, auras, HUD
 src/headless.rs        scripted scenarios that write PNG screenshots
+src/promo.rs           the promotion pictures for the website (`--scenario promo`, `site/img/`)
 src/config.rs          every tunable number
 src/world.rs           pixel layers, ground types, map generation, crop growth
 src/terrain.rs         the land's height grid: erosion filter, drainage, river chains

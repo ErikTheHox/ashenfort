@@ -4159,6 +4159,12 @@ Now plan how to make a html website for this game, think on promotion pictures v
   How should the repository go public (all commits, the addresses, every prompt)? -> As it is, after a key scan (Recommended)
   How far should the browser version go? -> A demo (Recommended)
   Should the website tell how the game was made (Claude Code, chat-history.txt, token-usage.md)? -> Yes, a section of its own (Recommended)
+start with phase 1
+ALo update the readme for the project on github. we need a real read me now. what techs are used, how to build it recomended tools what ENV variables are needed supported OS and builds. we are gonna want to have built in system to build x64 fow wondows and linux and arm64 builds as well.
+We are also gonna rename the game to "Ashenfort" so we are gonna need to update the repo name, anything that was "Final defense" will now be "Ashenfort" so plan how to do this, update anything using the old name to the new
+  How far should the rename from Final Defense to Ashenfort go inside the project? -> Everything (Recommended)
+  What should happen to the saves folder (%APPDATA%\FinalDefense)? -> Rename, start empty
+  When should the GitHub repository be renamed to ashenfort? -> You rename it yourself
 
 == What came of it: pull requests merged into main ==
 
