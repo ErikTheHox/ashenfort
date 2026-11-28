@@ -676,16 +676,29 @@ pub const CLAY_KEEP: u32 = 40;
 pub const CLAY_SEARCH: f32 = 1280.0;
 pub const BRICK_KILNS: usize = 2;
 /// Arms by summer (the owner, 2026-11-26): the villagers mark the first
-/// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first weaponsmith
-/// from WEAPONSMITH_DAY (summer's 6th) - each the day before the one named,
-/// so it stands marked out by then - and from the first day of summer what
-/// the weaponsmith needs: a stone mine (the coal and iron mines' lock), a
-/// coal mine (a charcoal burner from CHARCOAL_DAY if none could be marked),
-/// an iron mine, a smelter once the iron mine stands. The player's own
-/// counted.
+/// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first woodwright
+/// from WOODWRIGHT_DAY (summer's 6th; the weaponsmith too till 2026-11-27,
+/// which now waits for the first wave: below) - each the day before the
+/// one named, so it stands marked out by then - and from the first day of
+/// summer what the weaponsmith needs: a stone mine (the coal and iron
+/// mines' lock), a coal mine (a charcoal burner from CHARCOAL_DAY if none
+/// could be marked), then as each opens an iron mine, a smelter once the
+/// iron mine stands, and the weaponsmith. The player's own counted.
 pub const ARROWSMITH_DAY: u32 = SEASON_DAYS + 3;
-pub const WEAPONSMITH_DAY: u32 = SEASON_DAYS + 5;
+pub const WOODWRIGHT_DAY: u32 = SEASON_DAYS + 5;
 pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
+/// Iron arms come with the waves (the owner, 2026-11-27: the weaponsmith
+/// "roughly same time or a few days after the first wave", so the first is
+/// met by the militia and the bowmen, and no end tech "before first day of
+/// the next year"): an iron mine may be marked from IRON_BEFORE_WAVE days
+/// before the first wave - the first day of that autumn - a weaponsmith
+/// from the day wave WEAPONSMITH_WAVE comes, a ballista from wave
+/// LATE_WAVE's, the first day of the second year, and no mail is made
+/// before that day. For the player and the villagers alike
+/// (`Game::opens`, `Game::mail_in`), while the raids are on.
+pub const IRON_BEFORE_WAVE: u32 = SEASON_DAYS / 2;
+pub const WEAPONSMITH_WAVE: u32 = 1;
+pub const LATE_WAVE: u32 = 3;
 /// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
 /// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles
@@ -2168,6 +2181,11 @@ pub const TRAIL_LENGTH: usize = 40;
 pub const DRAW_SLOW_MS: f32 = 20.0;
 /// Screen pixels per world framebuffer pixel (F2 cycles).
 pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
+/// The most of the title's town a window shows, in its pixels (the owner,
+/// 2026-11-27: "support 4k screens"): the town is laid out to fill this,
+/// and a finer pixel size than fits it is made coarser on the title - a
+/// 3840 x 2160 screen at size 2 shows it at 4, as at 4 already.
+pub const TITLE_FRAME: (f32, f32) = (960.0, 540.0);
 /// Screen pixels per UI pixel, whatever F2 is set to; each UI pixel holds
 /// UI_DETAIL x UI_DETAIL finer ones - one to a screen pixel - so the goods
 /// icons show at the 64x64 they were painted at.

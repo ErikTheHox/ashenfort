@@ -133,14 +133,15 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, (ax + bx) / 2.0, (ay + by) / 2.0, 2, &format!("map_old_bridge_{k}"), &args.out);
             }
             println!("old roads: {} bridges", bridges.len());
-            // How much of the mountains is high enough for snow, in winter
-            // (over 0.8) and all year (0.95) - the owner wants most of a
-            // range bare rock (2026-11-25).
+            // How high the mountains stand on their own height map (drawn
+            // by it, `peaks.rs`): the share of their squares over each height.
             {
-                let w = &game.world;
-                let hs: Vec<f32> = (0..w.size).step_by(16).flat_map(|y| (0..w.size).step_by(16).map(move |x| (x, y))).filter(|&(x, y)| w.ground[w.idx(x, y)] == crate::world::G_MOUNTAIN).map(|(x, y)| w.height(x as f32, y as f32)).collect();
-                let share = |line: f32| hs.iter().filter(|&&h| h > line).count() as f32 * 100.0 / hs.len().max(1) as f32;
-                println!("mountain snow: winter {:.0}%, all year {:.0}%", share(0.8), share(0.95));
+                let hs: Vec<u16> = game.world.peaks.v.iter().map(|p| p[0]).filter(|&h| h > 0).collect();
+                let share = |line: f32| hs.iter().filter(|&&h| h as f32 > line * 65535.0).count() as f32 * 100.0 / hs.len().max(1) as f32;
+                let t = Instant::now();
+                let again = crate::peaks::build(&game.world);
+                println!("mountains' height map: {} squares, made in {:.0} ms", again.v.len(), t.elapsed().as_secs_f64() * 1000.0);
+                println!("mountain heights: over 0.2 {:.0}%, 0.4 {:.0}%, 0.6 {:.0}%, 0.8 {:.0}%", share(0.2), share(0.4), share(0.6), share(0.8));
             }
             // A range by the north edge, deep in it: its ridges, at
             // midsummer and midwinter (the owner, 2026-11-27).
@@ -162,8 +163,20 @@ pub fn run(args: &Args) {
                     for (name, season) in [("summer", 1), ("winter", 3)] {
                         game.clock.tick = (season * SEASON_DAYS as u64 + SEASON_DAYS as u64 / 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
                         shot(&game, &mut renderer, x, y, 1, &format!("map_range_{name}"), &args.out);
+                        shot(&game, &mut renderer, x, y, 2, &format!("map_range_{name}_z2"), &args.out);
                         shot(&game, &mut renderer, x, y, 4, &format!("map_range_{name}_z4"), &args.out);
                         shot(&game, &mut renderer, x, y, 16, &format!("map_range_{name}_z16"), &args.out);
+                    }
+                    // What a frame of nothing but mountain costs to draw.
+                    for zoom in [1, 4, 16] {
+                        let mut frame = Frame::new(480, 270);
+                        let cam = Camera { x, y, zoom };
+                        renderer.warm_up(&game, &cam, &frame);
+                        let t = Instant::now();
+                        for _ in 0..30 {
+                            renderer.render(&game, &cam, &mut frame, 1.0 / 60.0);
+                        }
+                        println!("mountain render ms at 480x270, 1:{zoom}: {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
                     }
                 }
             }
@@ -464,7 +477,7 @@ pub fn run(args: &Args) {
             ];
             draw_backdrop(&mut frame);
             ui.clear();
-            title_menu(&saves, "").draw(&mut ui, Some(CONTINUE));
+            title_menu(&saves, "", Some("2 YEARS 5 DAYS")).draw(&mut ui, Some(CONTINUE));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("title.png"), 1);
             ui.clear();
             load_menu(&saves).draw(&mut ui, Some(0));
@@ -1840,13 +1853,17 @@ fn life(renderer: &mut Renderer, args: &Args) {
     yard.add_settlers(8);
     yard.set_stock(Cargo::Food, 1_000);
     yard.put(center, Cargo::Carts, 3);
+    // (The mass grave's cart horse home: its diggers fetch by cart.)
+    if let Some(b) = yard.buildings.get_mut(pit as usize).and_then(|b| b.as_mut()) {
+        (b.horses, b.horsed) = (1, true);
+    }
     for k in 0..9 {
         yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, day: 0 });
     }
     for k in 0..30 {
         yard.foes.push(crate::sim::remember::Body { x: 390.0 + (k % 6) as f32 * 8.0, y: 320.0 + (k / 6) as f32 * 9.0, day: 0 });
     }
-    let mut seen = [false; 2];
+    let mut seen = [false; 3];
     let mut pit_shots = [false; 3];
     for _ in 0..DAY_TICKS * 2 / 20 {
         for _ in 0..20 {
@@ -1855,6 +1872,8 @@ fn life(renderer: &mut Renderer, args: &Args) {
         let day = (0.3..0.7).contains(&yard.clock.day_frac());
         let carting = yard.npcs.iter().find(|n| n.state == State::Cart && n.corpses > 1 && n.next < n.path.len()).map(|n| (n.x, n.y));
         let digging = yard.npcs.iter().find(|n| n.job == gy && n.state == State::Work && n.corpses > 0 && n.work > 300).map(|n| (n.x, n.y));
+        // A mass grave's digger with its horse cart loaded (since 2026-11-27).
+        let pit_cart = yard.npcs.iter().find(|n| n.job == pit && n.cart == 2 && n.corpses > 2).map(|n| (n.x, n.y));
         // The pit half dug, half full, and being covered.
         if let Some(b) = yard.buildings.get(pit as usize).and_then(|b| b.as_ref()) {
             let (x, y) = b.pose.world(0.0, -11.0);
@@ -1866,7 +1885,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
                 }
             }
         }
-        for (k, (name, at)) in [("life_carting", carting), ("life_digging", digging)].into_iter().enumerate() {
+        for (k, (name, at)) in [("life_carting", carting), ("life_digging", digging), ("life_pit_cart", pit_cart)].into_iter().enumerate() {
             if let Some((x, y)) = at.filter(|_| day && !seen[k]) {
                 close(&yard, renderer, x, y, name, &args.out);
                 seen[k] = true;
@@ -1994,6 +2013,12 @@ fn life(renderer: &mut Renderer, args: &Args) {
     let center = put_up(Kind::Logistics, 150.5, 10.5, 0.0, -1.0);
     let yard = put_up(Kind::StorageYard, 330.5, 240.5, -1.0, 0.0);
     put_up(Kind::Woodcutter, 370.5, 272.5, -1.0, 0.0);
+    // A paving yard, for the stone roads (since 2026-11-27 none are paved
+    // without one): the first spot of these it fits.
+    let paving = [(-150.5, 10.5), (10.5, 150.5), (-10.5, -150.5), (150.5, -150.5), (-150.5, 150.5)].iter().find_map(|&(x, y)| {
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::PavingYard, x: c + x, y: c + y, dx: 0.0, dy: 1.0 }).ok()
+    });
+    println!("paving yard: {}", if paving.is_some() { "put up" } else { "no room" });
     game.put(center, Cargo::HorseCarts, 2);
     game.put(center, Cargo::Carts, 2);
     game.put(game.hall.unwrap_or(NONE), Cargo::Carts, 2);
@@ -2023,7 +2048,9 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     until(game, 3, 0.45);
     shot(game, renderer, c, c, 1, "life_village", &args.out);
-    game.road_budget = ROAD_BUDGET_MAX;
+    if let Some(paving) = paving {
+        let _ = game.apply(crate::sim::Command::Roads(paving, ROAD_BUDGET_MAX));
+    }
     game.set_stock(Cargo::Stone, 300);
     // Carts on the way, wherever they are.
     let mut k = 0;
@@ -2472,8 +2499,8 @@ fn aim(session: &mut Session, x: f32, y: f32) -> (Input, (f32, f32)) {
 /// What the player sees: the HUD, a farm's aura, a note on a house. Drives the
 /// same `Session` the window does, with a made-up mouse.
 /// The title screen's scene (`scene::Scene`, 2026-11-24): dry and rainy,
-/// in the window's frame at 1920 x 1080 and 1280 x 720, a few seconds in and
-/// a minute in, the title menu over it.
+/// in the window's frame at 3840 x 2160 (since 2026-11-27), 1920 x 1080 and
+/// 1280 x 720, a few seconds in and a minute in, the title menu over it.
 fn title_scene(args: &Args) {
     use crate::ui::menu::{title_menu, CONTINUE};
     for rain in [false, true] {
@@ -2484,18 +2511,18 @@ fn title_scene(args: &Args) {
                 scene.step(1.0 / 30.0);
                 shown += 1.0 / 30.0;
             }
-            for (w, h) in [(480, 270), (320, 180)] {
+            for (w, h) in [(960, 540), (480, 270), (320, 180)] {
                 let (mut frame, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
                 scene.draw(&mut frame, 1.0 / 30.0);
                 ui.clear();
-                title_menu(&[None, None], "").draw(&mut ui, Some(CONTINUE));
+                title_menu(&[None, None], "", None).draw(&mut ui, Some(CONTINUE));
                 let file = format!("title_{}_{name}_{w}.png", if rain { "rain" } else { "dry" });
                 save_png(&under(&frame, &ui), &Path::new(&args.out).join(file), 1);
             }
             // (And the town by itself, wider than any window shows it: to
             // look the layout over.)
             if name == "minute" {
-                let mut frame = Frame::new(720, 405);
+                let mut frame = Frame::new(1200, 700);
                 scene.draw(&mut frame, 1.0 / 30.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("title_{}_town.png", if rain { "rain" } else { "dry" })), 1);
                 let mut kinds: std::collections::BTreeMap<String, u32> = Default::default();
@@ -3371,7 +3398,7 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place TOWN HALL: {e}");
     }
-    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm];
+    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm, Kind::PavingYard];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();

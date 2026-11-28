@@ -288,6 +288,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Graveyard),
             Tool::Build(Kind::MassGrave),
             Tool::Build(Kind::FireBrigade),
+            // (Before the demolish tool, which has keys of its own: 2026-11-27.)
+            Tool::Build(Kind::PavingYard),
             Tool::Bulldoze,
         ],
     ),
@@ -672,6 +674,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN AND OF BOWMEN, HOUSES UP TO 60 - CLICK IT TO HIRE", "A SWORDSMAN NEEDS A SWORD AND A SHIELD, A BOWMAN A BOW AND ARROWS, FROM THE STORES"],
         Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A WOODEN SPEAR - A WOODEN SHIELD AND LEATHER ARMOUR IF THERE ARE ANY"],
         Kind::TrainingGround => &["BY DAY THE SOLDIERS OF GARRISONS WITHIN A 20 SECOND WALK DRILL HERE, 64 AT ONCE", "16 DAYS OF DRILL: UP TO 50% MORE DAMAGE AND DEFENCE - 5% MORE FOR EACH TENTH OF IT"],
+        Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
@@ -793,6 +796,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Garrison => "garrison",
         Kind::MilitiaHall => "militia_hall",
         Kind::TrainingGround => "training_ground",
+        Kind::PavingYard => "paving_yard",
         Kind::StoneWall => "stone_wall",
         Kind::Moat => "moat",
         Kind::Gate => "gatehouse",
@@ -2064,7 +2068,7 @@ impl Session {
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
-        if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(_) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
+        if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(..) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
         }
         if input.left_pressed {
@@ -3411,6 +3415,7 @@ impl Session {
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
             Kind::Garrison | Kind::MilitiaHall => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
+            Kind::PavingYard => format!("PAVING YARD - {} STONE A DAY FOR STONE ROADS", b.road_stone),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
             // Those drilling there, and the garrisons that send them.
             Kind::TrainingGround => {
@@ -5667,6 +5672,42 @@ mod tests {
         assert_eq!(s.game.planner_at(1500.0, 1500.0), None, "not yet built: the villagers build nothing there");
         s.game.buildings[site as usize].as_mut().unwrap().built = true;
         assert_eq!(s.game.planner_at(1500.0, 1500.0), Some(site), "built: its ring holds");
+    }
+
+    /// The stone roads' slider is a paving yard's (the owner, 2026-11-27):
+    /// the town plan has none; a yard's panel has it, 10 stone a day to
+    /// begin with; clicked at its far end, 100; at its near end, none - and
+    /// the town's road stone is what its built yards set aside.
+    #[test]
+    fn a_paving_yard_sets_the_road_stone_on_its_panel() {
+        use crate::sim::building::Pose;
+        let pose = |kind: Kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+        game.autonomy = false;
+        let hall = game.place_built(pose(Kind::TownHall, 1024.0, 1024.0)).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 1024.0, y: 1024.0, zoom: 2 });
+        s.pinned = Some(hall);
+        // (Every point of a panel a road slider answers at.)
+        let roads = |p: &army::ArmyPanel| -> Vec<(i32, i32, army::ArmyAct)> {
+            (p.y..p.y + p.h).flat_map(|my| (p.x..p.x + p.w).map(move |mx| (mx, my))).filter_map(|(mx, my)| p.hit(mx, my).filter(|a| matches!(a, army::ArmyAct::Roads(..))).map(|a| (mx, my, a))).collect()
+        };
+        assert!(roads(&s.plan_panel(1920, 1080).expect("the town plan")).is_empty(), "no roads slider on the town plan");
+        assert_eq!(s.game.road_budget(), 0, "no yard, no road stone");
+        let yard = s.game.place_built(pose(Kind::PavingYard, 1200.0, 1024.0)).unwrap();
+        s.pinned = Some(yard);
+        assert_eq!(s.game.buildings[yard as usize].as_ref().unwrap().road_stone, ROAD_BUDGET, "10 stone a day to begin with");
+        let along = roads(&s.paving_panel().expect("the yard's panel"));
+        assert!(!along.is_empty(), "its slider");
+        // (Its two ends: the far one 100, the near one none.)
+        let far = *along.iter().max_by_key(|a| a.0).unwrap();
+        let near = *along.iter().min_by_key(|a| a.0).unwrap();
+        for ((.., act), stone) in [(far, ROAD_BUDGET_MAX), (near, 0)] {
+            assert!(matches!(act, army::ArmyAct::Roads(y, _) if y == yard), "the yard's own: {act:?}");
+            s.army_act(act);
+            assert_eq!(s.game.buildings[yard as usize].as_ref().unwrap().road_stone, stone);
+        }
+        s.army_act(army::ArmyAct::Roads(yard, 40));
+        assert_eq!(s.game.road_budget(), 40, "the town's road stone, the yard's");
     }
 
     /// A new game the player plays marks its town hall with its "auto

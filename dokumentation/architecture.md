@@ -348,7 +348,7 @@ the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` 
 for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
 times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the taxes, and
 `fish`, `mow` and `forage` go by it too) times the
-work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
+work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling (`fell_ticks`: at `FORESTER_PACE` for everyone else with an axe too since 2026-11-27 - site clearers, charcoal burners, free hands; not a farmer on the farm's land) - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
 multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
@@ -714,6 +714,50 @@ the edges; less, and more water stands in hollows), and `river_flow`, `river_wid
   `PASS_CLEAR` of each old road's straight line from its gate to the start (full from
   `PASS_FADE`), so every road has its pass. The road's course choice (`lay_old_roads`) counts a
   mountain pixel as far worse than any water.
+
+### The mountains' own height map
+
+Since 2026-11-27 a range is drawn from a height map of its own, `World::peaks` (`src/peaks.rs`),
+that the game never reads: the ground layer says where a mountain is, as before. It is made at
+the end of `generate_laid` from the finished ground (`peaks::build`, a read-only world), is not
+saved (`#[serde(skip)]`; a loaded save takes it from the map made again), and a blank world has
+none (`Peaks::at` then gives level rock).
+
+`peaks::build`, on `PEAK_CELL` (8 px) squares:
+1. **rock:** a square is mountain where most of its pixels are `G_MOUNTAIN`;
+2. **inward:** each square's distance from the foot (`sweep`, two passes over the grid; no foot
+   at the map's edge);
+3. **the land before the water:** rising from the foot over about three times `RISE`, in broad
+   swells of warped noise, highest where the land's own height has its massifs;
+4. **water:** `terrain::drain` over it, rain on the rock only, the foot its outlet; a square with
+   `STREAM_LEAST` squares' rain is a stream, its bed cut down by up to `CUT` of the land's
+   height where `FLOW_FULL` run together;
+5. **slopes:** every square is as high as the lowest of stream bed (or foot) plus the way from
+   it at `SLOPE` a pixel (`sweep` again): valleys with ridges between them, the deeper the more
+   water;
+6. **gullies:** `terrain::erode`, `GULLY_WAVE` apart;
+   **tarns:** one stream square in 1 / `TARN_CHANCE` of those with `TARN_FLOW` squares' rain
+   over `TARN_HIGH`: the squares `TARN_WIDE` round it cut level, their water kept as 1;
+7. **the figures kept** (`lit`), four `u16` a square: the height (times `STRETCH`), the light on
+   its face (60% from the north-west, 20% each from the north and the west, half way up the
+   sky; `FLAT` on level ground), how steep, how much water (running water up to `STREAM`, a
+   tarn 1). `Peaks::far` is the same from the
+   means of 4 x 4 squares, for zoom 16 and beyond.
+
+`render::mountain_pixel` reads the four figures smoothly between squares (`Peaks::at`). The
+light comes in `PEAK_STEPS` steps, a little dithered (by the frame's pixels); at zoom 1 and 2
+half of it is the rise of the rock over 6 px (sharp faces) and ledges are drawn along the
+contours (`PEAK_LEDGES`); to zoom 4 the renderer's noise adds outcrops. Zones by height: scree
+and heath under `PEAK_LOW` where it is not steep, pale rock over `PEAK_PALE`, snow over
+`PEAK_SNOW` (all year, and lower while snow lies) on faces under `SNOW_STEEP`; the far faces
+are tinted blue, the near ones warm; valleys darker by their water, ice in them over
+`PEAK_ICE` (the glaciers), and where the water is over `peaks::TARN` a tarn, its shore ragged
+(the ground's water colour, so ice in winter). The land's own slope shading (`world_pixel`) is
+not laid on a mountain pixel - and since the same day it too is lit from the north-west (the
+rise from 12 px north-west to 12 px south-east; it was the fall, a light in the south-east,
+against its comment, the trees, the stones and the roofs). Cost: a frame of nothing but
+mountain takes as long as before from zoom 4 out, about 0.8 ms more at zoom 1 and 2 (three more
+heights a pixel, `Peaks::high`). Pictures: [mountains/](mountains/README.md).
 
 **The fjord coast** (`world::Coast`, on maps whose half is at least `COAST_MIN`) works in its
 own terms: how far in from the sea's map edge (`a`) and how far along it (`b`); the seed picks
@@ -1187,8 +1231,10 @@ cobbles of 2 x 2 in rows along the map's axes).
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
-`World::pace_at` gives it `PAVED_PACE`. `sim/roads.rs`: `Game::road_budget` (the plan's ROADS
-slider, `Command::Roads`) and `paved_today` (reset at dawn) cap the stone taken a day; a free hand
+`World::pace_at` gives it `PAVED_PACE`. `sim/roads.rs`: `Game::road_budget` (the sum of the built
+paving yards' `Building::road_stone`, each set by `Command::Roads(yard, stone)` from the slider on
+the yard's panel, `ui/army.rs` `paving_panel`; the town plan's own slider till 2026-11-27) and
+`paved_today` (reset at dawn) cap the stone taken a day; a free hand
 takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling) and paves in
 `State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
 chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to

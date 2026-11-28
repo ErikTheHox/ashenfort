@@ -4,6 +4,7 @@
 pub mod config;
 pub mod headless;
 pub mod lenient;
+pub mod peaks;
 pub mod promo;
 pub mod render;
 pub mod rng;

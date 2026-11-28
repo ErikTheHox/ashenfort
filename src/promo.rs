@@ -334,7 +334,7 @@ pub fn run(args: &Args) {
         Err(e) => println!("the eve could not be read back ({e}): no pictures of the defence"),
     }
     if let Ok(mut shown) = crate::save::decode(&eve) {
-        let at = spot(&shown.game, Of::A(Kind::Market), hall);
+        let at = spot(&shown.game, Of::Homes, hall);
         played(&mut shown, at, "play", out);
     }
     moments(&mut session.game, &mut renderer, hall, &WINTER, out);
