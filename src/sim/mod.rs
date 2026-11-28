@@ -513,6 +513,12 @@ pub struct Game {
     /// go at once.
     #[serde(skip)]
     pub(crate) stone_hands: u32,
+    /// The trees villagers are out to fell or at - where, and whose job -
+    /// counted before the villagers' turns and added to as trees are picked
+    /// in them (`Game::farm_tree`: no more than FARM_FELL_HANDS from
+    /// outside on one farm's land).
+    #[serde(skip)]
+    pub(crate) felling: Vec<(f32, f32, u16)>,
     pub spare_horses: u32,
     /// Horses raised: each one powers a mine.
     pub horses: u32,
@@ -913,6 +919,7 @@ impl Game {
             carting: 0,
             ground_of: Vec::new(),
             stone_hands: 0,
+            felling: Vec::new(),
             spare_horses: 0,
             horses: 0,
             cheer: 0.0,
@@ -4560,9 +4567,13 @@ fn open_places(b: &Building) -> u8 {
         return 0;
     }
     // (Clearing too: the owner, 2026-11-26, "4 extra hands can be used to
-    // chop down the trees".)
-    let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest | Task::Clear));
-    b.jobs() + if busy { FARM_HELPERS } else { 0 }
+    // chop down the trees" - and FARM_CLEARERS while there is forest to
+    // fell for the field, clearing or sowing: 2026-11-28, "forest farms get
+    // a few more hands to clear the forest".)
+    let Some(sweep) = b.sweep.as_ref().filter(|_| b.kind() == Kind::Farm) else { return b.jobs() };
+    let felling = sweep.task == Task::Clear || (sweep.task == Task::Sow && sweep.wants_room());
+    let busy = matches!(sweep.task, Task::Sow | Task::Harvest | Task::Clear);
+    b.jobs() + if felling { FARM_CLEARERS } else if busy { FARM_HELPERS } else { 0 }
 }
 
 /// The food against the winter (`Game::food_outlook`): what there is to

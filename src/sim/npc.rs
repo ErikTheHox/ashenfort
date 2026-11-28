@@ -760,6 +760,8 @@ impl Game {
         }
         self.carting = self.npcs.iter().filter(|n| n.state == State::Cart).count() as u32;
         self.stone_hands = self.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE).count() as u32;
+        self.felling.clear();
+        self.felling.extend(self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && n.site == NONE).map(|n| (n.tx, n.ty, n.job)));
         let mut npcs = std::mem::take(&mut self.npcs);
         // Who is on the road far from the town (`Now::road`) - looked for in
         // the same pass over everyone that moves the walkers ahead.
@@ -1081,9 +1083,13 @@ impl Game {
         self.world.set_tree(cell, None);
         let wood = t.wood();
         n.take_up(Cargo::Wood, wood);
+        // (Nothing is planted again on the land of a farm short of room.)
+        let farm_land = self.farm_wanting_room(t.cx(), t.cy()).is_some();
         if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
             b.count_made(Cargo::Wood, wood as u32);
-            b.note_work(t.cx(), t.cy());
+            if !farm_land {
+                b.note_work(t.cx(), t.cy());
+            }
         }
         // (A farm's land cleared: logged as the farm's wood, for its card.)
         if farmer && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
@@ -1091,6 +1097,7 @@ impl Game {
             b.note_made(Cargo::Wood, wood as u32);
             self.tally(Cargo::Wood, wood as u32, 0);
         }
+        self.note_cleared(t.cx(), t.cy(), t.r());
         // A farmer carries it to the barn, and on to the next.
         if farmer && self.route_hub(n, n.job) {
             n.state = State::ToWork;
@@ -2305,7 +2312,7 @@ impl Game {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if pick.is_none() && wood_wanted {
-                pick = self.find_tree(from, n.at, true).map(|spot| (spot, State::ToSpot));
+                pick = self.farm_tree(from, n.at, n.job).or_else(|| self.find_tree(from, n.at, true)).map(|spot| (spot, State::ToSpot));
             }
             if pick.is_none() && self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
                 pick = self.find_forage(from, n.at, false).map(|spot| (spot, State::ToForage));
@@ -3588,7 +3595,8 @@ impl Game {
         let (kind, from, pose) = (b.kind(), (b.pose.x, b.pose.y), b.pose);
         let spot = match kind {
             Kind::Woodcutter if b.planting => self.plant_spot(n.job, (n.x, n.y)),
-            Kind::Woodcutter | Kind::CharcoalBurner => self.find_tree(from, n.job, false),
+            Kind::Woodcutter => self.farm_tree(from, n.job, n.job).or_else(|| self.find_tree(from, n.job, false)),
+            Kind::CharcoalBurner => self.find_tree(from, n.job, false),
             Kind::Forager => self.find_forage(from, n.job, false),
             Kind::Hunter => self.find_forage(from, n.job, true),
             Kind::HayCutter => self.find_grass(from),
@@ -4599,9 +4607,19 @@ impl Game {
                 let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
                 match self.world.tree_at_point(px, py).and_then(|c| self.world.standing(c)) {
                     Some(t) if !self.npcs.iter().any(|o| matches!(o.state, State::Chop | State::Buck) && (o.tx - t.cx()).abs() < 0.1 && (o.ty - t.cy()).abs() < 0.1) => {
-                        // (Counted toward the land cleared now: `short_of_land`.)
-                        sweep.cleared += (std::f32::consts::PI * t.r() * t.r()) as u32;
-                        (n.tx, n.ty, n.state, n.timer) = (t.cx(), t.cy(), State::Chop, self.fell_ticks(n));
+                        // (Counted toward the land cleared when it is cut
+                        // up: `buck`.)
+                        let spot = (t.cx(), t.cy());
+                        (n.tx, n.ty, n.state, n.timer) = (spot.0, spot.1, State::Chop, self.fell_ticks(n));
+                        // Just out of the barn's door, by a planned way, as
+                        // a forester from the hut: a straight line to a
+                        // tree behind the barn ends at its wall, and the
+                        // hand came back to try again (3,700 times a year
+                        // on a farm in thick forest, measured 2026-11-28).
+                        let door = self.buildings[n.job as usize].as_ref().map(|b| b.door_px());
+                        if door.is_some_and(|d| (n.x - d.0).hypot(n.y - d.1) < BARN_DOOR_NEAR) && self.route_spot(n, n.job, spot) {
+                            n.state = State::ToSpot;
+                        }
                     }
                     Some(_) => {}
                     None => {
@@ -4743,9 +4761,12 @@ impl Game {
         let wood = self.fell(n.tx, n.ty);
         if wood > 0 {
             n.take_up(Cargo::Wood, wood);
+            let farm_land = self.farm_wanting_room(spot.0, spot.1).is_some();
             if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.count_made(Cargo::Wood, wood as u32);
-                b.note_work(spot.0, spot.1);
+                if !farm_land {
+                    b.note_work(spot.0, spot.1);
+                }
             }
         }
         // (A farmer takes it in, and back to the farm for the next.)

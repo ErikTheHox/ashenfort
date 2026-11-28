@@ -202,6 +202,15 @@ impl Sweep {
         self.crop < CATTLE && self.sown + self.cleared < FIELD_CAP
     }
 
+    /// Is the farm short of room for a full field, with trees to fell for
+    /// it: in the sowing, forest where this year's field is to go; after it,
+    /// less sown and cleared than a full field. Then whoever fells for the
+    /// stores fells on its land first (`Game::farm_tree`), and more hands
+    /// are let work there (`open_places`).
+    pub fn wants_room(&self) -> bool {
+        if self.task == Task::Sow { self.forest_ahead } else { self.short_of_land() }
+    }
+
     /// A livestock farm has no sowing: this marks the year's choice as made.
     /// How well the bees at the barn reach this farm's fields, 0..=1: the
     /// nearer the average sown pixel is to the hives, the better. A compact
