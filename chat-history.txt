@@ -4221,6 +4221,9 @@ Lets move the "stone road" building from town hall to its own building, can be p
   How should the stone roads work once they belong to the new building? -> Player builds it; no yard, no roads (Recommended)
 Make sure the testing stil builds it, but not in real games, player are the only builder of this building
 run simulations, find food industries that are to weak or to strong. farms shoulds on average be stronger than any other food producer. do simulations also how the game progresser with fewer citisens at the start like remove 10 people from the start, is it survivable?. check for other bugs npc stuck on doors during the day or other path finding bugs.
+continue
+do the forager fix, the famr fix, and check 3. then start simulatin
+  (The forager fix: 3 -> 2 food a find. The farm fix: villagers found farms on open land first. Check 3: why towns the villagers build found too few food buildings and starve from year 2.)
 
 == What came of it: pull requests merged into main ==
 
@@ -4769,3 +4772,5 @@ run simulations, find food industries that are to weak or to strong. farms shoul
 2026-11-28 09:49 UTC  PR #629: The website moved to a repository of its own (ashenfort-site); its page built there (website phase 2)
 2026-11-28 10:11 UTC  PR #630: ARM64 Windows gets mouse and keys: miniquad vendored, its window state stored by pointer width (0.4.11 did it for x86 only)
 2026-11-28 11:01 UTC  PR #632: The game in a browser (tools/build.sh web, the website's demo) and the trailer (tools/trailer.sh) - website phases 3 and 4
+2026-11-28 11:19 UTC  PR #633: Foragers a third weaker (2 food a find), farms founded on open land first, and the town's reach counted right - town houses with the houses, half the build area at most - so farms and lodges are founded again; the food buildings measured again
+2026-11-28 17:04 UTC  PR #635: website-plan - the site is live at ashenfort.com, served from the owner's homelab (docs)

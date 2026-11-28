@@ -218,6 +218,59 @@ fn land_tells_what_a_farm_could_be() {
     assert!(game.farm_potential(256.0, 256.0, None).share < 0.05, "nothing grows on rock");
 }
 
+/// Villagers found a farm on open land before forest (the owner,
+/// 2026-11-28: by soil alone most farms stood in thick forest, and their
+/// hands felled for years before the field was sown).
+#[test]
+fn villagers_found_farms_on_open_land_first() {
+    for seed in 1..=8 {
+        let mut game = bare_game(seed);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        game.plan_by_hall();
+        // (Till the villagers know their way about.)
+        while game.far.is_none() {
+            game.tick();
+        }
+        // Woods west of the hall, the same soil open east of it.
+        let size = game.world.size;
+        for y in 0..size {
+            for x in 0..246 {
+                game.world.canopy[y * size + x] = 1;
+            }
+        }
+        assert!(game.found_farm((256.0, 256.0), 60.0, 0.45), "seed {seed}: a farm is founded");
+        let (i, x, y) = game.all_farms()[0];
+        let land = game.farm_potential(x, y, Some(i));
+        assert!(land.forest < 0.25, "seed {seed}: the farm at {x},{y} stands in the open: {land:?}");
+    }
+}
+
+/// How far the town reaches is the same whichever homes it is built of
+/// (fixed 2026-11-28: town houses were summed but not divided by, so the
+/// town "reached" many times further and no farm was founded in the build
+/// area again) - and never past half of its build area.
+#[test]
+fn a_town_of_town_houses_reaches_no_further() {
+    let reach = |kind: Kind| {
+        let mut game = bare_game(1);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::House, 256.0, 156.0, 0.0, 1.0)).unwrap();
+        for x in [136.0, 196.0, 316.0, 376.0] {
+            game.place_built(pose(kind, x, 356.0, 0.0, 1.0)).unwrap();
+        }
+        let free = game.town_reach((256.0, 256.0));
+        // In a build area 200 px wide the town reaches half way out at most:
+        // the outer half is left to the farms and lodges.
+        let planner = game.plan_by_hall().unwrap();
+        game.buildings[planner as usize].as_mut().unwrap().zone[0] = 20;
+        assert_eq!(game.town_reach((256.0, 256.0)), PLAN_REACH * 0.2 / 2.0);
+        free
+    };
+    let (houses, town_houses) = (reach(Kind::House), reach(Kind::TownHouse));
+    assert!((150.0..210.0).contains(&houses), "five homes 100 to 156 px out: {houses}");
+    assert_eq!(houses, town_houses);
+}
+
 /// Woodcutters, hunters and miners go out for what the village lacks and bring
 /// it back to the town hall - the hunters by way of their lodge, where the
 /// meat and the hides wait for the haulers.
