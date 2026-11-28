@@ -4,7 +4,9 @@
 //! further. Game is small game, counted per region, never single animals:
 //! hunters take it, foragers gather mushrooms, berries and roots.
 
+use super::building::{Building, Kind};
 use super::nav::Field;
+use super::sweep::Task;
 use super::Game;
 use crate::config::*;
 use crate::rng::hash2;
@@ -321,6 +323,68 @@ impl Game {
             return Some((t.cx(), t.cy()));
         }
         best.map(|(_, spot)| spot)
+    }
+
+    /// The farm whose land (x, y) lies on, if it is short of room for a full
+    /// field (`Sweep::wants_room`): the nearest barn within FIELD_RADIUS.
+    pub(super) fn farm_wanting_room(&self, x: f32, y: f32) -> Option<u16> {
+        let d2 = |b: &Building| (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2);
+        let (i, b) = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.kind() == Kind::Farm).map(|b| (i, b))).min_by(|a, b| d2(a.1).total_cmp(&d2(b.1)))?;
+        (d2(b) < (FIELD_RADIUS * FIELD_RADIUS) as f32 && b.built && b.sweep.as_ref().is_some_and(|s| s.wants_room())).then_some(i as u16)
+    }
+
+    /// A tree cut up at (x, y), its crown `r` wide: land cleared for the farm
+    /// it stood on, whoever felled it (`Sweep::short_of_land`) - but in the
+    /// sowing, when its ground is sown at once and counted as that.
+    pub(super) fn note_cleared(&mut self, x: f32, y: f32, r: f32) {
+        if let Some(farm) = self.farm_wanting_room(x, y)
+            && let Some(sweep) = self.buildings[farm as usize].as_mut().and_then(|b| b.sweep.as_mut())
+            && sweep.task != Task::Sow
+        {
+            sweep.cleared += (std::f32::consts::PI * r * r) as u32;
+        }
+    }
+
+    /// A tree for a forester from the hut `hut` at `from` to fell on the
+    /// land of a farm short of room (the owner, 2026-11-28: forest farms
+    /// get more hands to clear the forest, "even taking foresters"): the
+    /// nearest such farm within FARM_FELL_REACH, and on its land the tree
+    /// nearest its barn that the hut's ways reach - looked for as
+    /// `find_tree` looks, whatever stands. (Free hands felling for the
+    /// stores were sent so too, for a day: each log went back to a store
+    /// across the fields between, and an open farm on their way lost more
+    /// than half its crop under their feet - 1,480 meals to 570, measured.
+    /// A farm's helpers are the free hands' way to its trees.)
+    pub(super) fn farm_tree(&self, from: (f32, f32), hut: u16) -> Option<(f32, f32)> {
+        let field = self.fields.get(hut as usize)?.as_ref()?;
+        let away = |b: &Building| (b.pose.x - from.0).hypot(b.pose.y - from.1);
+        let mut farms: Vec<(f32, u16, (f32, f32))> = self
+            .buildings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| b.as_ref().map(|b| (i, b)))
+            .filter(|(_, b)| b.built && b.kind() == Kind::Farm && away(b) < FARM_FELL_REACH && b.sweep.as_ref().is_some_and(|s| s.wants_room()))
+            .map(|(i, b)| (away(b), i as u16, (b.pose.x, b.pose.y)))
+            .collect();
+        farms.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let t = (hash2(from.0 as u32, from.1 as u32, self.clock.tick as u32) & 255) as f32 / 255.0 * 0.38 - 0.19;
+        let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
+        farms.into_iter().find_map(|(_, farm, barn)| {
+            let mut best: Option<(f32, (f32, f32))> = None;
+            for (rx, ry) in RAYS {
+                let (ux, uy) = (rx * c - ry * s, rx * s + ry * c);
+                let mut r = 10.0;
+                while r < best.map_or(FIELD_RADIUS as f32 - 1.0, |(best_r, _)| best_r) {
+                    let (x, y) = (barn.0 + ux * r, barn.1 + uy * r);
+                    if self.tree_at(x as i32, y as i32, true) && field.reaches(x, y) && self.farm_wanting_room(x, y) == Some(farm) {
+                        best = Some((r, (x, y)));
+                        break;
+                    }
+                    r += 3.0;
+                }
+            }
+            best.map(|(_, spot)| spot)
+        })
     }
 
     /// The nearest loose stone that can be reached from a hub (its middle):

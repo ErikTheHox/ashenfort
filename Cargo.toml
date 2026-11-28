@@ -2,6 +2,8 @@
 name = "ashenfort"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+# (The code. The art and the sound: ASSETS.md. What it is built from: THIRD-PARTY.md.)
 
 [dependencies]
 # Shell only: window, input, upscaling. (Its own audio is too plain: kira plays the sound.)

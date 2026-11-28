@@ -135,6 +135,7 @@ cargo test --release
 | `AF_NAME`, `AF_ONLY`, `AF_SIZE` | some tests | The same, for tests |
 | `PIXELLAB_SECRET` | `tools/pixellab.py` | Making new art with PixelLab. Not needed to build: the art is in the repository |
 | `ELEVENLABS_API_KEY` | `tools/elevenlabs.py` | Making new sound with ElevenLabs. Not needed to build: the sound is in the repository |
+| `STABILITY_API_KEY` | `tools/stability.py` | Making sound with Stability AI's Stable Audio instead, whose terms let the files be given away (a trial so far: [`audio-plan.md`](dokumentation/audio-plan.md)) |
 
 ## What it is made with
 
@@ -200,7 +201,11 @@ prompts call it that.
 
 ## Licence
 
-Ashenfort is to be free and open source under the **MIT licence**: do what you want with it.
-The licence file is added when the repository is made public
-([website-plan.md](dokumentation/website-plan.md), *Going open source*). It is built on
-open-source Rust crates under their own licences, to be listed then.
+Ashenfort's code and its art are free and open source under the **MIT licence**
+([`LICENSE`](LICENSE)): do what you want with them.
+
+- **The sound and the music are not under it.** They were generated with ElevenLabs, whose
+  terms allow them in the game but not as files on their own: [`ASSETS.md`](ASSETS.md). (The
+  repository is private till that is settled.)
+- The game is built on open-source Rust crates, each under its own licence:
+  [`THIRD-PARTY.md`](THIRD-PARTY.md).

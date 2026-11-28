@@ -293,3 +293,58 @@ is to judge with F8.
 - **Removed, 2026-11-25** (the owner: "they are just bad"): `axe_3`, `bow_2` and `spade_1` - files
   and their lines in `tools/sounds.txt`. Axes keep two takes, the bow one; digging is silent until
   a better spade is made.
+
+## Sound that can be given away (2026-11-28)
+
+**Why.** The game is to be open source, its repository public. ElevenLabs' terms allow its
+sound in the game but not as files anyone can take (`ASSETS.md`), so the 84 files cannot lie
+in a public repository. (Packing them into one file that the source unpacks changes nothing:
+the files are still given out on their own. A pack kept private, built into the official
+builds only, would do - but then nobody else can build the game with its sound.) The owner
+asked which makers of sound allow it.
+
+**What their terms say** (read 2026-11-28; "silent" means standalone files are not forbidden,
+which is less than being allowed in so many words; nothing here is a lawyer's word):
+
+| Source | What | The files given away | Cost |
+|---|---|---|---|
+| Stable Audio 3.0 (Stability AI, the API) | music and effects | yes: what is made is assigned to the maker; silent on standalone files | 8 credits ($0.08) a generation, any length |
+| Stable Audio's open models, run at home (3.0 Small and Medium, a Small for effects) | music and effects | yes: "You own any outputs" (the Community License; free under $1M revenue) | none |
+| ACE-Step, YuE (open models, run at home) | music | yes (MIT, Apache-2.0; no service's terms) | none |
+| AIVA Pro | music | the copyright is the user's, but no "large scale upload or licensing to any third party" | about EUR 49 a month |
+| Sonilo, Mirelo | effects | on paid plans | $12 to $20 a month |
+| Kenney, Freesound (CC0 only), OpenGameArt (CC0 only) | recorded sounds | yes (public domain) | none |
+| incompetech | music | yes, with credit (CC BY 4.0) | none |
+| SFX Engine, Beatoven.ai, Udio, Mubert, Soundraw, Loudly, Pixabay, Sonniss | | **no** - as ElevenLabs | |
+| Suno, Adobe Firefly, MusicGen and AudioGen, OptimizerAI | | unclear | |
+
+**The trial** (the owner's key in `STABILITY_API_KEY`; `tools/stability.py`, made beside
+`tools/elevenlabs.py`, reads the same two lists). Seven sounds made from the game's own words -
+the title's tune, the horn, a sword, an axe, thunder, the forest loop, a cow - into
+`shots/audio-trial/` (not committed) with a page that plays each beside the game's own:
+`shots/audio-trial/index.html`. **Nobody has listened yet; the owner's ear decides.** What the
+spectrograms show, which is not hearing: the tune and the forest are of the same kind as ours;
+the horn and the cow have far fewer overtones than ours (duller, less of a horn, less of a
+cow); the thunder comes with a hiss over the whole band; the axe came as two chops.
+
+**What the tool does that the API does not** (all with `ffmpeg`, `tools/stability.py`):
+
+- **Short sounds.** The API's shortest is a second and the model fills it. A sound of a second
+  or less - a blow, played on the stroke of a tool - starts where the blow does (10 ms before
+  it first comes within 12 dB of its peak), and should a second blow as loud follow once the
+  first has died away, the sound ends before it (`--whole` keeps it: a saw going back and
+  forth). The line the tool prints says when it cut.
+- **Loops.** There is no loop setting: the sound is made 2 s longer and its end faded over its
+  start, so the end runs into the beginning as the sound ran when made.
+- **Loudness.** A sound is made as loud (LUFS) as the game's file of its name, so the mix set
+  by ear stays; a sound with none before it gets -16 (effects) or -20 (music). Peaks are
+  held 1.5 dB under full scale before the Ogg is written (which can add a decibel).
+- **The seed.** The result does not say which seed it came from, so the tool picks it and
+  prints it; `--seed N` makes the same sound again (it did, twice). What the API made is kept
+  in `~/.cache/ashenfort-audio`, so shaping it another way costs nothing.
+
+**If the owner takes it:** the 77 others made the same way (about 620 credits, more for those
+made twice), animals and perhaps weather from recordings instead (Freesound's and Kenney's
+CC0), each listened to with F8; the sound's folder under CC0 with a note that it is made by a
+machine (Stability's terms forbid passing it off as a person's work); and the ElevenLabs files
+out of the repository's history before it is public, whatever takes their place.

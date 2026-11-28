@@ -4190,6 +4190,21 @@ lets make the website in its on repository, i want to keep it seperate, but with
 continue with phase 3
 when you are done start with phase 4, are now the owner of ashenfort.com but will need to set the dnx records before it links to my ip adress
 Now the dns record is set can take some time before working, but please get with the website now, and fixing everything. go at full speed and do everything you can at once
+tell me how to make this GITOPS_TOKEN
+The secret should now be set
+make the 3 merges, just to be on the safe side make the game public
+  How should ArgoCD get access to the private ashenfort-site repository? -> I add a deploy key (Recommended)
+  You wrote "make the game public". Which did you mean? -> Only the site's image, if needed (Recommended)
+can you move the repository to the new name
+search the whole history for keys, add the MIT licence file, and check the PixelLab and ElevenLabs terms.
+Is there any 3rd audio party that allow redistribution of there audio creations?
+check for sites like elevenlabs labs as well regarding there sounds
+check for sites like elevenlabs labs as well regarding there sounds licensings
+what if we package the sounds into a custom "sound build" like we do when building the executables, we ten provide that with the source code and have code to pull out the combined assetes
+stable audio 3 what is the url for it
+give me command to set in WSL, and to remove the other key in a single command
+i mean just to delete the other audio library, want to keep the key for pixellab
+it is now set check it, might have to refresh
 
 == Session 77664e06 (2026-11-27) ==
 Plan on how to make the wast gray mountain ranges look more apealing, by using height maps, but still keeping the area "unusable".
@@ -4227,6 +4242,11 @@ run simulations, find food industries that are to weak or to strong. farms shoul
 continue
 do the forager fix, the famr fix, and check 3. then start simulatin
   (The forager fix: 3 -> 2 food a find. The farm fix: villagers found farms on open land first. Check 3: why towns the villagers build found too few food buildings and starve from year 2.)
+how did it go
+can we make so "forest farms" get a few more hands to clear the forest, even takeing foreseters in th early game, having people who decide to "chop wood" as normal npc prefer to chop wood around forest farms first, if more space is neded
+how did it go?
+  What should "even taking foresters in the early game" mean for forest farms that need room? -> Fell on farm land (Recommended)
+  How many helpers should a farm get while it clears forest? Today it is 4 workers plus 4 helpers. -> 8 helpers (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -4776,3 +4796,8 @@ do the forager fix, the famr fix, and check 3. then start simulatin
 2026-11-28 10:11 UTC  PR #630: ARM64 Windows gets mouse and keys: miniquad vendored, its window state stored by pointer width (0.4.11 did it for x86 only)
 2026-11-28 11:01 UTC  PR #632: The game in a browser (tools/build.sh web, the website's demo) and the trailer (tools/trailer.sh) - website phases 3 and 4
 2026-11-28 11:19 UTC  PR #633: Foragers a third weaker (2 food a find), farms founded on open land first, and the town's reach counted right - town houses with the houses, half the build area at most - so farms and lodges are founded again; the food buildings measured again
+2026-11-28 17:04 UTC  PR #635: website-plan - the site is live at ashenfort.com, served from the owner's homelab (docs)
+2026-11-28 17:18 UTC  PR #636: The repository renamed on GitHub - ErikTheHox/ashenfort (docs)
+2026-11-28 17:36 UTC  PR #637: The MIT licence, THIRD-PARTY.md and ASSETS.md; the history searched for keys (none); ElevenLabs' terms keep the sound out of a public repository
+2026-11-28 19:16 UTC  PR #638: Forest farms clear their land - 8 helpers while felling, foresters fell on a forest farm's land first, cleared land counted when the tree is cut up, a planned way from the barn's door to the tree (free hands sent there trod the fields between: not in)
+2026-11-28 19:47 UTC  PR #640: tools/stability.py - sound made with Stable Audio, whose terms let the files be given away; the sources that allow it and those that do not; seven trial sounds for the owner to hear (nothing in the game)
