@@ -132,7 +132,7 @@ villagers walking (wear underfoot) and the children's play, which phases 2 and 3
 ## Phases 2 and 3 built (2026-11-19)
 
 Bench, daytime: 10,400 villagers 1.8 ms a tick (median 1.4) - 3.8x the start; 30,900 villagers
-4.1 ms (median 3.6) - 5.1x. Without the off-screen stepping (`FD_LOD=0`) 3.2 and 8.4 ms. At
+4.1 ms (median 3.6) - 5.1x. Without the off-screen stepping (`AF_LOD=0`) 3.2 and 8.4 ms. At
 this rate 100,000 would take about 13 ms: phase 4 (all cores) and villagers off screen kept as
 rows in a table (lie 1 carried further) are next.
 - **Dozing (phase 2):** at home or in a tent by night, chatting, waiting out a pause - nothing
@@ -184,7 +184,7 @@ set margin. What is tried and is not faster is taken out again.
 **How it was found.** `perf` on the bench (`sudo perf record -e cpu-clock --call-graph fp -p PID`
 on a build with `-C force-frame-pointers=yes`; the VM has no hardware counters). The first
 bench's town has work for nobody but its farmers (8,900 of 10,400 jobless), which hid most of
-the cost: `FD_WORK=1` (`headless::ready_town`) puts stores and workplaces among the houses - 527
+the cost: `AF_WORK=1` (`headless::ready_town`) puts stores and workplaces among the houses - 527
 of them - and that town cost 5.7 ms a tick against the idle one's 1.0.
 
 **What was slow, and is now a list:**
@@ -226,9 +226,9 @@ four layers a step.
 ## The villagers' speed, round 2 (2026-11-22)
 
 The same rule: a test for each, the plain way kept behind a switch. Measured as the game is
-played - the screen on the town's middle, those off it stepped every 8th tick (`FD_VIEW=1`) -
+played - the screen on the town's middle, those off it stepped every 8th tick (`AF_VIEW=1`) -
 since that is where nearly everyone is: off screen. `the_figures` now times a whole day and its
-mid-morning hour, and takes `FD_ONLY=16,32` to measure a few switches alone.
+mid-morning hour, and takes `AF_ONLY=16,32` to measure a few switches alone.
 
 | What | The plain way | Now | Alone |
 |---|---|---|---|
@@ -241,7 +241,7 @@ The last is not in the tick's every-turn work but in what the villagers found (`
 the ghost under the pointer; it also takes the 10,000 town's setting up from 27 s to 4 s, so
 every figure below is quicker to take.
 
-**On the whole tick** (10,635 villagers, as played, a day: `FD_VIEW=1`, `the_figures`): 0.89 ms
+**On the whole tick** (10,635 villagers, as played, a day: `AF_VIEW=1`, `the_figures`): 0.89 ms
 a tick with everything fast, 3.37 ms with everything the plain way (3.8x; 7.6x at mid-morning,
 0.85 against 6.46 ms) - the same game. Nearly all of it is round 1's lists by kind (3.5x alone)
 and the stores' room (1.3x); round 2's four, each faster alone, are 0-3% of a tick each, within
@@ -297,7 +297,7 @@ Measured, 4 cores (the VM; the owner's 16 not measured):
 | 8,000 walking, every tick (`walkers_are_moved_ahead_on_all_cores`) | 224 ms | 69-76 ms | 3.0-3.4x |
 | Town of 10,635, as played, a day | 0.90 ms a tick | 0.91 | the same (too few walk at once to wake the threads) |
 | Town of 10,635, everyone stepped | 1.22-1.23 | 1.15 | 1.06x |
-| Town of 31,590, as played (`FD_SIZE=8192 FD_HOUSES=6000`) | 2.37 | 2.21 | 1.07x |
+| Town of 31,590, as played (`AF_SIZE=8192 AF_HOUSES=6000`) | 2.37 | 2.21 | 1.07x |
 
 So it pays from some 20,000-30,000 villagers up, as the plan's target needs, and costs nothing
 below. A town of 31,590 at 2.2 ms a tick is 70 ns a villager; 100,000 would be about 7 ms.
@@ -332,7 +332,7 @@ Windows, about 1,000 under WSL):
 | Windows, moved ahead | 668 ms | 387 | **268** | 290 | 286 | 304 |
 | WSL, moved ahead | 934 ms | 518 | **447** | 556 | 697 | 982 |
 
-**The town of 31,590, as played, a day** (`FD_SIZE=8192 FD_HOUSES=6000 FD_VIEW=1 FD_ONLY=128`,
+**The town of 31,590, as played, a day** (`AF_SIZE=8192 AF_HOUSES=6000 AF_VIEW=1 AF_ONLY=128`,
 `the_figures`):
 
 | | each in turn | moved ahead | |
@@ -443,7 +443,7 @@ year at two zooms; `map`, all six zooms and the four seasons; `gallery`, with it
 changed.
 
 **Measured on the owner's Windows itself**, not under WSL: the Windows build's `--scenario
-frames` run from WSL (`running.md`) on a town made ready (`FD_TOWN=100`: 560 people on a 4,096
+frames` run from WSL (`running.md`) on a town made ready (`AF_TOWN=100`: 560 people on a 4,096
 map), 600 frames at x8, as on a 1920 x 1080 screen at pixel size 4. (Under WSL a pass over a
 small frame on all 24 threads took 2 ms where Windows takes 0.3: the section above, measured
 there, overstated the near views' drawing.)
@@ -457,7 +457,7 @@ there, overstated the near views' drawing.)
 | Four (1:4) | 15.5 | 9.1 | 10.3 to 6.9 | 4.8 to 1.8 | 56 to 4 |
 | Five (1:8) | 10.4 | 5.6 | 5.4 to 3.7 | 4.7 to 1.6 | 10 to 1 |
 
-At night (`FD_SKIP=4200`): the nearest 7.8 to 3.7 ms, two steps out 18.4 to 9.3, three 19.0 to
+At night (`AF_SKIP=4200`): the nearest 7.8 to 3.7 ms, two steps out 18.4 to 9.3, three 19.0 to
 10.6. (On a 4,096 map the two furthest views are mostly the dark beyond the map's edges.)
 
 **The world** - three passes go over every pixel of the frame, on all cores:

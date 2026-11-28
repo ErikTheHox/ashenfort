@@ -1,4 +1,4 @@
-# Final Defense - notes for Claude
+# Ashenfort - notes for Claude
 
 A top-down, extremely pixelated, gritty end-of-the-world city builder in Rust. The owner plays it
 on Windows; development runs in WSL on the owner's machine and on a Linux VM. The full
@@ -74,7 +74,7 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   a season of a town of its own, failing on a stall, about 16 s).
 - Windows build: `cargo xwin build --release --target x86_64-pc-windows-msvc` (only on the
   owner's machine; this VM has no `xwin`).
-- Look at changes, do not guess: `./target/release/final-defense --headless --scenario NAME --out
+- Look at changes, do not guess: `./target/release/ashenfort --headless --scenario NAME --out
   DIR` writes PNGs (scenarios: `map`, `ui`, `farms`, `carts`, `gallery`, `walls`, `market`, ...;
   see `running.md`). Use `--size 2048` for a quick `ui` run. Read the PNGs before calling a visual
   change done.

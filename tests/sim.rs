@@ -1,15 +1,15 @@
 //! The few tests that guard what the game is built on: roads that wear in,
 //! fields that spread, people who find their way, and a simulation that repeats.
 
-use final_defense::config::*;
-use final_defense::headless::build_village;
-use final_defense::sim::building::{Flow, Kind, Pose, FARM_LAYOUT, NONE};
-use final_defense::sim::land::{owns, Soil};
-use final_defense::sim::npc::{Cargo, State};
-use final_defense::sim::nav::build_field;
-use final_defense::sim::war::Arm;
-use final_defense::sim::{Command, Game, Setup};
-use final_defense::world::*;
+use ashenfort::config::*;
+use ashenfort::headless::build_village;
+use ashenfort::sim::building::{Flow, Kind, Pose, FARM_LAYOUT, NONE};
+use ashenfort::sim::land::{owns, Soil};
+use ashenfort::sim::npc::{Cargo, State};
+use ashenfort::sim::nav::build_field;
+use ashenfort::sim::war::Arm;
+use ashenfort::sim::{Command, Game, Setup};
+use ashenfort::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { mirror: false, span: 0, kind, x, y, dx, dy }
@@ -22,7 +22,7 @@ fn bare_game(seed: u64) -> Game {
     // (No trader: its caravan, people and settlers are tests of their own.)
     // (Even shares, as a game started till 2026-11-26: the tests' figures
     // are worked out on them, not on the Growth plan a game starts on now.)
-    game.plan = final_defense::sim::plan::EVEN;
+    game.plan = ashenfort::sim::plan::EVEN;
     game
 }
 
@@ -556,7 +556,7 @@ fn the_work_order_decides_who_works_where() {
     assert_eq!(workers(&game, farm), 5, "the farm should be filled first");
     assert_eq!(workers(&game, mine), 0);
     for _ in 0..game.order.len() {
-        game.apply(final_defense::sim::Command::Promote(Kind::Mine)).unwrap();
+        game.apply(ashenfort::sim::Command::Promote(Kind::Mine)).unwrap();
     }
     assert_eq!(game.order[0], Kind::Mine);
     run(&mut game, DAY_TICKS / 3);
@@ -612,7 +612,7 @@ fn a_workplace_put_first_is_filled_first_and_full() {
 /// not wanted, with its pair unfed short of hay - never full.
 #[test]
 fn a_horse_farm_breeding_is_never_full() {
-    use final_defense::sim::why::Why;
+    use ashenfort::sim::why::Why;
     let mut game = bare_game(5);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     let farm = game.place_built(pose(Kind::Stable, 380.0, 256.0, -1.0, 0.0)).unwrap();
@@ -655,7 +655,7 @@ fn a_mines_yard_holds_four_slots() {
     assert!(!waiting(&mut game, 4), "four: full, waiting for carriers");
     // With no miners wanted, a slot's worth left in the yard is not full
     // (2026-11-24: it read as full); four slots are.
-    use final_defense::sim::why::Why;
+    use ashenfort::sim::why::Why;
     let why_with = |g: &mut Game, slots: u8| {
         let b = g.buildings[mine as usize].as_mut().unwrap();
         (b.workers, b.wanted, b.stored) = (0, 0, slots * SLOT_UNITS);
@@ -691,7 +691,7 @@ fn an_upgraded_mine_takes_twice_the_miners() {
     assert!(game.apply(Command::Upgrade(mine)).is_err(), "only once");
     let b = game.buildings[mine as usize].as_ref().unwrap();
     assert_eq!(b.jobs(), 2 * Kind::Mine.jobs());
-    assert_eq!(b.pose.span, final_defense::sim::building::MINE_SHEDS, "room for the sheds on the open rock");
+    assert_eq!(b.pose.span, ashenfort::sim::building::MINE_SHEDS, "room for the sheds on the open rock");
     let (sx, sy) = b.pose.world(15.0, -13.0);
     assert!(game.world.cover[game.world.idx(sx as usize, sy as usize)] >= C_BUILDING, "a shed stands behind it");
     for _ in 0..game.order.len() {
@@ -851,7 +851,7 @@ fn people_find_their_way() {
     let start = (330.0, 256.0);
     let door = game.buildings[hall as usize].as_ref().unwrap().door_px();
     let mut path = Vec::new();
-    assert!(game.nav.route(field, start, door, false, 1, final_defense::config::STRAY, &mut path), "there is a way to the hall");
+    assert!(game.nav.route(field, start, door, false, 1, ashenfort::config::STRAY, &mut path), "there is a way to the hall");
     let mut from = start;
     let mut length = 0.0;
     // (Ways are planned on 4-pixel cells: a corner may be clipped by a pixel
@@ -929,11 +929,11 @@ fn a_pasture_is_never_fenced_round_a_house() {
     let beyond = (100..220).map(|k| k as f32 / 100.0).map(|t| (350.0 + (h.pose.x - 350.0) * t, 256.0 + (h.pose.y - 256.0) * t)).any(|(x, y)| (-1..=1).any(|d| game.world.cover[game.world.idx((x as i32 + d) as usize, y as usize)] == C_FENCE));
     assert!(!beyond, "no fence on the far side of the house");
     // And its door is walked to from the hall.
-    let nav = final_defense::sim::nav::Nav::new(&game.world);
+    let nav = ashenfort::sim::nav::Nav::new(&game.world);
     let cell = |d: (u16, u16)| (d.0 as i32 / CELL as i32, d.1 as i32 / CELL as i32);
     let hall = game.buildings.iter().flatten().find(|b| b.kind() == Kind::TownHall).unwrap().door;
     let mut way = Vec::new();
-    assert!(nav.search(cell(hall), cell(h.door), 50_000, &mut way) == final_defense::sim::nav::Search::Found, "the house's door is open to the town, no fence before it");
+    assert!(nav.search(cell(hall), cell(h.door), 50_000, &mut way) == ashenfort::sim::nav::Search::Found, "the house's door is open to the town, no fence before it");
 }
 
 /// On poor grazing land a farm chooses by itself to keep animals: the farmers
@@ -1144,7 +1144,7 @@ fn farms_clear_forest_off_season() {
         let farmers = game.npcs.iter().filter(|n| n.job == farm);
         felling |= farmers.clone().any(|n| matches!(n.state, State::Chop | State::Buck));
         mining |= farmers.clone().any(|n| matches!(n.state, State::ToStones | State::Stones));
-        if game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().is_some_and(|s| s.task == final_defense::sim::sweep::Task::Clear) {
+        if game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().is_some_and(|s| s.task == ashenfort::sim::sweep::Task::Clear) {
             hands = hands.max(game.buildings[farm as usize].as_ref().unwrap().workers);
         }
     }
@@ -1353,7 +1353,7 @@ fn remote_woodcutter_gets_a_storage_yard() {
     assert!(yards.iter().any(|&(x, y)| (x - 400.0).hypot(y - 256.0) < 100.0), "a storage yard should stand by the woodcutter: {yards:?}");
     // Houses and farms founded out there may get a warehouse of their own,
     // but the woodcutter's store - the nearest to it - is a yard.
-    let d = |b: &final_defense::sim::building::Building| (b.pose.x - 400.0).hypot(b.pose.y - 256.0);
+    let d = |b: &ashenfort::sim::building::Building| (b.pose.x - 400.0).hypot(b.pose.y - 256.0);
     let nearest = game.buildings.iter().flatten().filter(|b| b.kind().is_store() && b.kind() != Kind::Woodcutter).min_by(|a, b| d(a).total_cmp(&d(b))).map(|b| b.kind());
     assert!(nearest.is_some_and(|k| k.is_yard()), "the woodcutter gets a yard, not a warehouse: {nearest:?}");
 }
@@ -1690,7 +1690,7 @@ fn a_tent_city_goes_nearest_by_the_way_walked() {
 /// next homeless pitch theirs on it again, felling nothing.
 #[test]
 fn a_tent_city_in_the_forest_is_cleared_and_used_again() {
-    use final_defense::sim::npc::State;
+    use ashenfort::sim::npc::State;
     let mut world = World::blank(1024);
     for y in (0..1024).step_by(6) {
         for x in (0..1024).step_by(6) {
@@ -2007,7 +2007,7 @@ fn a_pig_farm_turns_any_food_but_meat_into_meat_and_hides() {
     let sty = game.place_built(pose(Kind::PigFarm, 380.0, 400.0, 0.0, 1.0)).unwrap();
     game.npcs.clear();
     game.add_settlers(10);
-    for c in final_defense::sim::npc::PIG_FEED {
+    for c in ashenfort::sim::npc::PIG_FEED {
         game.set_stock(c, 0);
     }
     game.set_stock(Cargo::Meat, 400);
@@ -2015,7 +2015,7 @@ fn a_pig_farm_turns_any_food_but_meat_into_meat_and_hides() {
     // (Food the town brings in - forage at midnight - is cleared away each
     // hour: only meat is left.)
     for _ in 0..3 * 24 {
-        for c in final_defense::sim::npc::PIG_FEED {
+        for c in ashenfort::sim::npc::PIG_FEED {
             game.set_stock(c, 0);
             game.buildings[sty as usize].as_mut().unwrap().goods[c as usize] = 0;
         }
@@ -2554,8 +2554,8 @@ fn wooden_arrows_without_iron() {
 /// The weaponsmith counts a sword for every bowman without one.
 #[test]
 fn bowmen_take_swords_and_strike_the_dead_beside_them() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
-    use final_defense::sim::war::Arm;
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::war::Arm;
     let mut game = bare_game(46);
     game.camping = false;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -2604,7 +2604,7 @@ fn bowmen_take_swords_and_strike_the_dead_beside_them() {
 /// villagers again, their kit back in the store.
 #[test]
 fn a_company_is_hired_and_meets_at_its_rally_point() {
-    use final_defense::sim::war::{Duty, Order};
+    use ashenfort::sim::war::{Duty, Order};
     let mut game = bare_game(33);
     game.camping = false;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -2914,7 +2914,7 @@ fn a_company_drawn_out_in_a_line() {
 /// `shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it`.)
 #[test]
 fn hounds_run_down_the_living_but_not_over_a_wall() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     // In the woods, far from shelter: caught.
     let mut world = World::blank(512);
     for y in (300..512).step_by(5) {
@@ -2964,7 +2964,7 @@ fn hounds_run_down_the_living_but_not_over_a_wall() {
 /// it, and the bowmen's arrows bring it down.
 #[test]
 fn crows_fly_over_walls_and_fall_only_to_shots() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let (mut game, _, company) = walled_company(76);
     assert_eq!((game.crows_in(CROWS_FROM - 1), game.crows_in(CROWS_FROM), game.crows_in(99)), (0, CROW_FLOCK, CROW_FLOCK_MOST), "none before the fifth raid, then more");
     let quivers: Vec<(u8, u8)> = game.soldiers.iter().map(|s| (s.arrows, s.iron_arrows)).collect();
@@ -3003,8 +3003,8 @@ fn crows_fly_over_walls_and_fall_only_to_shots() {
 /// soldiers come near.
 #[test]
 fn a_necromancer_raises_the_fallen() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
-    use final_defense::sim::remember::Body;
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::remember::Body;
     let mut game = bare_game(77);
     // (None in Y1's raids; from Y2 by the year, `raids_and_newcomers_grow_with_the_town`.)
     assert_eq!(game.necros_in(NECROS_FROM - 1), 0, "none before the eighth raid");
@@ -3047,8 +3047,8 @@ fn a_necromancer_raises_the_fallen() {
 /// skeleton half the time; iron arrows bite about one time in three.
 #[test]
 fn the_armoured_dead_shrug_off_arrows() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
-    use final_defense::sim::war::Arrow;
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::war::Arrow;
     let mut game = bare_game(79);
     assert_eq!((game.armoured_in(ARMOURED_FROM - 1, 20), game.armoured_in(ARMOURED_FROM, 20), game.armoured_in(99, 20)), (0, 2, 10), "none before the tenth raid, then up to half");
     let mut hits = |kind: DeadKind, iron: bool| {
@@ -3073,8 +3073,8 @@ fn the_armoured_dead_shrug_off_arrows() {
 /// from a skeleton it misses (ARROW_HIT).
 #[test]
 fn arrows_strike_a_hound_a_little_farther_off() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
-    use final_defense::sim::war::Arrow;
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::war::Arrow;
     let mut game = bare_game(79);
     let mut hits = |kind: DeadKind| {
         game.skeletons.clear();
@@ -3098,7 +3098,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
 /// near a house bursts where it falls and sets the house alight.
 #[test]
 fn the_bloated_dead_burst() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut world = World::blank(512);
     for y in 180..320usize {
         for x in (0..80usize).chain(432..512) {
@@ -3153,7 +3153,7 @@ fn a_garrison_is_fed_from_small_stores() {
     for (c, n) in [(Cargo::Bread, 15), (Cargo::Fish, 15), (Cargo::Potatoes, 200)] {
         game.put(hall, c, n);
     }
-    let meals = |game: &Game| final_defense::sim::npc::MEALS.iter().map(|&c| game.buildings[g as usize].as_ref().unwrap().goods[c as usize]).sum::<u32>();
+    let meals = |game: &Game| ashenfort::sim::npc::MEALS.iter().map(|&c| game.buildings[g as usize].as_ref().unwrap().goods[c as usize]).sum::<u32>();
     let mut most = 0;
     for _ in 0..DAY_TICKS {
         game.tick();
@@ -3167,7 +3167,7 @@ fn a_garrison_is_fed_from_small_stores() {
 /// at any distance.
 #[test]
 fn haulers_weigh_need_against_the_walk() {
-    use final_defense::sim::haul::Haul;
+    use ashenfort::sim::haul::Haul;
     let mut game = bare_game(83);
     let hall = game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     let near = game.place_built(pose(Kind::FirePit, 256.0, 330.0, 0.0, 1.0)).unwrap();
@@ -3268,7 +3268,7 @@ fn soldiers_eat_from_pantries_when_the_stores_are_empty() {
     run(&mut game, DAY_TICKS / 2);
     assert_eq!(game.soldiers.len(), 5, "five bowmen");
     // Every meal out of the stores and the garrison; a pantry's worth in the house.
-    for c in final_defense::sim::npc::MEALS {
+    for c in ashenfort::sim::npc::MEALS {
         game.set_stock(c, 0);
     }
     game.buildings[house as usize].as_mut().unwrap().goods[Cargo::Bread as usize] = 40;
@@ -3283,7 +3283,7 @@ fn soldiers_eat_from_pantries_when_the_stores_are_empty() {
 /// dead are about, and fewer in peace.
 #[test]
 fn in_war_the_arrowsmiths_are_staffed_first() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let wanted = |war: bool| {
         let mut game = bare_game(87);
         game.raids = false;
@@ -3395,7 +3395,7 @@ fn raids_and_newcomers_grow_with_the_town() {
 /// its record. The table keeps the ten longest-held towns, longest first.
 #[test]
 fn the_town_falls_when_no_one_is_left() {
-    use final_defense::sim::score::{rank, Score, BEST};
+    use ashenfort::sim::score::{rank, Score, BEST};
     let mut game = bare_game(74);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.add_settlers(4);
@@ -3480,7 +3480,7 @@ fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
     let nearest = |g: &Game| g.skeletons.iter().map(|s| (s.x - hx).hypot(s.y - hy)).fold(f32::MAX, f32::min);
     // In sight, at their pace.
     game.lod = true;
-    game.view = Some(final_defense::sim::View::of(from.0, from.1, 600.0, 600.0, 1));
+    game.view = Some(ashenfort::sim::View::of(from.0, from.1, 600.0, 600.0, 1));
     let was = nearest(&game);
     run(&mut game, 100);
     assert!(was - nearest(&game) < 100.0 * SKELETON_SPEED * 1.5, "seen, they walk: {:.0} px in 100 ticks", was - nearest(&game));
@@ -3518,7 +3518,7 @@ fn the_dead_rise_on_the_edge_even_with_their_side_shut() {
     let mut world = World::blank(1024);
     for y in 0..1024 {
         for x in 800..1024 {
-            world.ground[y * 1024 + x] = final_defense::world::G_MOUNTAIN;
+            world.ground[y * 1024 + x] = ashenfort::world::G_MOUNTAIN;
         }
     }
     let mut game = Game::with_world(world, 36);
@@ -3546,7 +3546,7 @@ fn the_dead_rise_on_the_edge_even_with_their_side_shut() {
 /// and then go back to their posts. Nobody jumps.
 #[test]
 fn companies_put_down_the_dead() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let mut game = bare_game(37);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
@@ -3597,7 +3597,7 @@ fn companies_put_down_the_dead() {
 /// with the tower's own arrows.
 #[test]
 fn guards_man_the_towers() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
@@ -3628,7 +3628,7 @@ fn guards_man_the_towers() {
 /// the tower, who shoot from them with its arrows (the owner, 2026-11-26).
 #[test]
 fn a_towers_crew_is_set_and_its_refugees_take_the_open_places() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
     let t = game.place_built(pose(Kind::Tower, 300.0, 320.0, 0.0, -1.0)).unwrap();
@@ -3671,7 +3671,7 @@ fn a_towers_crew_is_set_and_its_refugees_take_the_open_places() {
 /// ever (the owner, 2026-11-24).
 #[test]
 fn from_crows_villagers_run_to_shelter_under_a_tower() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = bare_game(43);
     let hall = game.place_built(pose(Kind::TownHall, 256.0, 90.0, 0.0, 1.0)).unwrap();
     let t = game.place_built(pose(Kind::Tower, 256.0, 200.0, 0.0, -1.0)).unwrap();
@@ -3774,8 +3774,8 @@ fn bowmen_are_raised_while_the_swordsmen_wait_for_swords() {
 /// them - spears first, then shields - and they put down the dead.
 #[test]
 fn militia_are_raised_with_wooden_arms_and_fight() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
-    use final_defense::sim::war::Arm;
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::war::Arm;
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
@@ -3812,7 +3812,7 @@ fn militia_are_raised_with_wooden_arms_and_fight() {
 /// is what comes (the owner, 2026-11-27: the enemies listed on hover).
 #[test]
 fn the_raid_told_ahead_is_the_raid_that_comes() {
-    use final_defense::sim::dead::{DeadKind, RaidMix};
+    use ashenfort::sim::dead::{DeadKind, RaidMix};
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.add_settlers(30);
@@ -3841,7 +3841,7 @@ fn the_raid_told_ahead_is_the_raid_that_comes() {
 /// the garrison.
 #[test]
 fn the_dead_make_for_a_garrison_first() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 150.0, 400.0, 0.0, 1.0)).unwrap();
     for x in [110.0, 190.0] {
@@ -3999,7 +3999,7 @@ fn newcomers_stream_in_every_day_even_in_winter() {
     game.set_stock(Cargo::Food, 50_000);
     // Into winter, a crowd of a hundred said to be waiting as the day turns
     // at midnight.
-    while game.clock.season() != final_defense::time::WINTER {
+    while game.clock.season() != ashenfort::time::WINTER {
         game.clock.tick += DAY_TICKS as u64;
     }
     game.clock.tick = (game.clock.tick / DAY_TICKS as u64 + 1) * DAY_TICKS as u64 - 1;
@@ -4093,11 +4093,11 @@ fn groups_near_each_other_camp_together() {
 /// nobody works at shows it; one with no trouble shows nothing.
 #[test]
 fn the_status_overlay_shows_troubles() {
-    use final_defense::render::art::Sign;
-    use final_defense::settings::{Action, Settings};
-    use final_defense::ui::status::Trouble;
-    use final_defense::render::Camera;
-    use final_defense::ui::Session;
+    use ashenfort::render::art::Sign;
+    use ashenfort::settings::{Action, Settings};
+    use ashenfort::ui::status::Trouble;
+    use ashenfort::render::Camera;
+    use ashenfort::ui::Session;
     let mut session = Session::with_game(bare_game(66), Camera { x: 256.0, y: 256.0, zoom: 1 });
     let game = &mut session.game;
     let c = 256.0;
@@ -4191,7 +4191,7 @@ fn villagers_sit_by_the_fire_and_take_breaks() {
     let (mut seated, mut breaks) = (0, 0);
     for _ in 0..3 * DAY_TICKS {
         game.tick();
-        let on_seat = |n: &&final_defense::sim::npc::Npc| n.state == State::Loiter && seats.iter().any(|s| (s.0 - n.x).abs() < 0.7 && (s.1 - n.y).abs() < 0.7);
+        let on_seat = |n: &&ashenfort::sim::npc::Npc| n.state == State::Loiter && seats.iter().any(|s| (s.0 - n.x).abs() < 0.7 && (s.1 - n.y).abs() < 0.7);
         seated = seated.max(game.npcs.iter().filter(on_seat).count());
         breaks += game.npcs.iter().filter(|n| n.state == State::Rest).count();
     }
@@ -4236,7 +4236,7 @@ fn a_finished_building_draws_a_crowd() {
         // An hour after sunset, the children still up are by their own door.
         let (day, t, (_, set)) = (game.clock.day(), game.clock.day_frac(), game.clock.sun());
         if (set + 0.04..set + 0.05).contains(&t) {
-            let door = |n: &final_defense::sim::npc::Npc| game.buildings[n.home as usize].as_ref().unwrap().door_px();
+            let door = |n: &ashenfort::sim::npc::Npc| game.buildings[n.home as usize].as_ref().unwrap().door_px();
             strays += game.npcs.iter().filter(|n| !n.adult(day) && n.state == State::Play && (door(n).0 - n.x).hypot(door(n).1 - n.y) > 9.0).count();
         }
     }
@@ -4317,8 +4317,8 @@ fn a_cart_triples_a_load() {
 /// children hold one: on average under one in ten.
 #[test]
 fn kites_go_up_over_a_meadow_and_only_a_few() {
-    use final_defense::sim::npc::Play;
-    use final_defense::time::{Clock, AUTUMN};
+    use ashenfort::sim::npc::Play;
+    use ashenfort::time::{Clock, AUTUMN};
     // Forest all round, but a clearing for the town and a meadow to the east.
     let mut world = World::blank(512);
     for y in (2..510).step_by(6) {
@@ -4490,7 +4490,7 @@ fn the_dead_far_from_any_graveyard_are_carted_in_and_buried() {
     game.set_stock(Cargo::Food, 1_000);
     game.put(center, Cargo::Carts, 4);
     for k in 0..2 {
-        game.bodies.push(final_defense::sim::remember::Body { x: 3700.0 + k as f32 * 8.0, y: 2048.0, day: 0 });
+        game.bodies.push(ashenfort::sim::remember::Body { x: 3700.0 + k as f32 * 8.0, y: 2048.0, day: 0 });
     }
     let mut most = 0;
     for _ in 0..4 * DAY_TICKS / 20 {
@@ -4527,7 +4527,7 @@ fn haulers_cart_the_dead_and_villagers_found_a_graveyard() {
     game.autonomy = true;
     // Four of the dead lying close together in the street.
     for k in 0..4 {
-        game.bodies.push(final_defense::sim::remember::Body { x: 180.0 + k as f32 * 10.0, y: 300.0, day: 0 });
+        game.bodies.push(ashenfort::sim::remember::Body { x: 180.0 + k as f32 * 10.0, y: 300.0, day: 0 });
     }
     let mut carted = false;
     for _ in 0..6 * DAY_TICKS / 20 {
@@ -4786,7 +4786,7 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
 /// night everything rests; a bakery with bakers and no flour is short of it.
 #[test]
 fn every_building_says_why_it_is_not_working() {
-    use final_defense::sim::why::Why;
+    use ashenfort::sim::why::Why;
     let mut game = bare_game(5);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     game.npcs.clear();
@@ -4982,7 +4982,7 @@ fn foresters_keep_to_their_own_area() {
 /// With the stores full of wood it plants on a felling day too.
 #[test]
 fn foresters_fell_two_days_then_plant_one() {
-    use final_defense::sim::plan::Aim;
+    use ashenfort::sim::plan::Aim;
     let mut world = World::blank(512);
     for y in (60..460).step_by(5) {
         for x in (300..500).step_by(5) {
@@ -5270,7 +5270,7 @@ fn horse_farms_deliver_horses_to_mines() {
     let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
     // Trees where the horse farm's pen will be.
     let stable_at = pose(Kind::Stable, 220.0, 380.0, 0.0, 1.0);
-    let (px, py) = stable_at.world(final_defense::sim::building::STABLE_PEN.0, final_defense::sim::building::STABLE_PEN.1);
+    let (px, py) = stable_at.world(ashenfort::sim::building::STABLE_PEN.0, ashenfort::sim::building::STABLE_PEN.1);
     for dy in (-15..=15).step_by(3) {
         for dx in (-15..=15).step_by(3) {
             game.world.plant(px + dx as f32, py + dy as f32, 3.0);
@@ -5388,7 +5388,7 @@ fn villagers_set_up_market_stalls_one_by_one_among_the_houses() {
     game.set_stock(Cargo::Wood, 1_000);
     game.autonomy = true;
     run(&mut game, 4 * DAY_TICKS);
-    let stalls: Vec<&final_defense::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).collect();
+    let stalls: Vec<&ashenfort::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).collect();
     let at: Vec<(f32, f32)> = stalls.iter().map(|b| (b.pose.x, b.pose.y)).collect();
     // (The houses set out here: more the villagers build later, fewer than
     // MARKET_UNSERVED out of reach, need none.)
@@ -5526,8 +5526,8 @@ fn on_a_walled_map_the_dead_come_by_its_ways_in() {
 /// soldiers go in; ordered out again, they meet at the rally point.
 #[test]
 fn a_company_keeps_its_order() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    use final_defense::sim::war::{Duty, Order};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::war::{Duty, Order};
     let setup = || {
         let mut game = Game::with_world(World::blank(2048), 47);
         game.autonomy = false;
@@ -5608,8 +5608,8 @@ fn a_company_keeps_its_order() {
 /// goes out after it.
 #[test]
 fn a_company_sent_somewhere_goes_there_first() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
-    use final_defense::sim::war::Order;
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::war::Order;
     let mut game = Game::with_world(World::blank(2048), 47);
     (game.autonomy, game.camping) = (false, false);
     game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
@@ -5702,7 +5702,7 @@ fn a_company_waits_for_its_stragglers() {
 /// until it is rehired; rehired, it fills back to the size it was raised to.
 #[test]
 fn companies_join_and_fill_again() {
-    use final_defense::sim::war::Duty;
+    use ashenfort::sim::war::Duty;
     let mut game = Game::with_world(World::blank(1024), 49);
     game.autonomy = false;
     game.camping = false;
@@ -5795,7 +5795,7 @@ fn stationed_soldiers_camp_and_are_supplied() {
             game.tick();
         }
         for b in game.buildings.iter_mut().flatten().filter(|b| matches!(b.kind(), Kind::FieldCamp | Kind::Garrison)) {
-            for k in final_defense::sim::npc::MEALS {
+            for k in ashenfort::sim::npc::MEALS {
                 b.goods[k as usize] = 0;
             }
         }
@@ -5892,7 +5892,7 @@ fn flipped_buildings_stand_mirrored() {
 /// still "far off", hurried up to them in a few game minutes).
 #[test]
 fn the_dead_walk_the_last_of_the_way_to_a_town_grown_far_from_its_hall() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = Game::with_world(World::blank(2048), 61);
     game.autonomy = false;
     game.settlers_due = -1000.0;
@@ -5962,7 +5962,7 @@ fn not_everyone_runs_for_the_stones_at_the_start() {
 /// a lake's corner held eight and a giant a whole day).
 #[test]
 fn a_raid_does_not_wait_for_its_stuck() {
-    use final_defense::sim::dead::{DeadKind, Muster, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Muster, Skeleton};
     let mut world = World::blank(2048);
     // (A pond's ring round an island at (1024, 560).)
     for y in 480..640usize {
@@ -6005,7 +6005,7 @@ fn a_raid_does_not_wait_for_its_stuck() {
 /// together".)
 #[test]
 fn a_raid_gathers_out_of_bowshot_and_storms_together() {
-    use final_defense::sim::dead::{DeadKind, Muster, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Muster, Skeleton};
     let mut game = Game::with_world(World::blank(2048), 61);
     game.autonomy = false;
     // (No newcomers: their tents would be the town's edge.)
@@ -6121,7 +6121,7 @@ fn goods_are_carried_to_where_they_are_used() {
 /// Lightning strikes the ground about once a year, no more.
 #[test]
 fn lightning_is_rare() {
-    let strikes = (0..50 * YEAR_DAYS).filter(|&d| final_defense::time::Clock::strike_tick(d).is_some()).count();
+    let strikes = (0..50 * YEAR_DAYS).filter(|&d| ashenfort::time::Clock::strike_tick(d).is_some()).count();
     assert!((20..=90).contains(&strikes), "{strikes} strikes in fifty years");
 }
 
@@ -6129,9 +6129,9 @@ fn lightning_is_rare() {
 /// ground by the crack of the strike - once, not thunder as well.
 #[test]
 fn thunder_follows_lightning() {
-    use final_defense::sim::noise::Noise;
-    let day = (0..10 * YEAR_DAYS).find(|&d| final_defense::time::Clock::strike_tick(d).is_some()).unwrap();
-    let at = final_defense::time::Clock::strike_tick(day).unwrap();
+    use ashenfort::sim::noise::Noise;
+    let day = (0..10 * YEAR_DAYS).find(|&d| ashenfort::time::Clock::strike_tick(d).is_some()).unwrap();
+    let at = ashenfort::time::Clock::strike_tick(day).unwrap();
     let mut game = bare_game(36);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.clock.tick = at - DAY_TICKS as u64 / 3;
@@ -6378,7 +6378,7 @@ fn fields_go_on_past_a_path() {
     for _ in 0..DAY_TICKS {
         game.tick();
         let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
-        if s.task == final_defense::sim::sweep::Task::Sow {
+        if s.task == ashenfort::sim::sweep::Task::Sow {
             sowers = sowers.max(game.npcs.iter().filter(|n| n.job == farm && n.state == State::Work).count());
         }
     }
@@ -6558,7 +6558,7 @@ fn a_workshops_ring_is_one_batch_for_all_its_workers() {
     for _ in 0..DAY_TICKS {
         let (before, ring_before) = (made(&game), ring(&game).unwrap_or(0.0));
         game.tick();
-        most_at_work = most_at_work.max(game.npcs.iter().filter(|n| n.job == bakery && n.state == final_defense::sim::npc::State::Work).count());
+        most_at_work = most_at_work.max(game.npcs.iter().filter(|n| n.job == bakery && n.state == ashenfort::sim::npc::State::Work).count());
         let after = ring(&game).unwrap_or(0.0);
         if made(&game) > before {
             batches += 1;
@@ -6702,7 +6702,7 @@ fn far_food_gets_a_barn_and_a_far_workshop_a_yard() {
 /// is put right.
 #[test]
 fn the_war_map_flags_breaches_kit_food_and_arrows() {
-    use final_defense::render::{war_alerts, WarAlert};
+    use ashenfort::render::{war_alerts, WarAlert};
     let mut game = bare_game(47);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [150.0, 180.0, 330.0, 360.0] {
@@ -6734,7 +6734,7 @@ fn the_war_map_flags_breaches_kit_food_and_arrows() {
 /// unhappy; a tavern near by keeps a household from it.
 #[test]
 fn households_grow_happy_or_unhappy_by_their_needs() {
-    use final_defense::sim::content::{HouseNeed, Mood};
+    use ashenfort::sim::content::{HouseNeed, Mood};
     let mut game = bare_game(53);
     game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
     let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap()).collect();
@@ -6808,7 +6808,7 @@ fn an_inn_serves_the_houses_a_walk_away() {
             assert_eq!(b(h).inn, inn, "a house near by drinks at the alehouse");
         }
     }
-    assert!(b(far).residents > 0 && b(far).inn == NONE && b(far).needs & final_defense::sim::content::TAVERN_BIT == 0, "the far house is lived in, and has no inn");
+    assert!(b(far).residents > 0 && b(far).inn == NONE && b(far).needs & ashenfort::sim::content::TAVERN_BIT == 0, "the far house is lived in, and has no inn");
     // Of an evening, some are at the alehouse.
     let mut seen = 0;
     for _ in 0..DAY_TICKS / 20 {
@@ -6826,7 +6826,7 @@ fn an_inn_serves_the_houses_a_walk_away() {
     let wait = (((end - 0.01 + 2.0 - game.clock.day_frac()) % 1.0) * DAY_TICKS as f32) as u32;
     run(&mut game, wait);
     let n = game.npcs.iter().find(|n| n.id == goer).unwrap();
-    use final_defense::sim::npc::State;
+    use ashenfort::sim::npc::State;
     assert!(!matches!(n.state, State::Home | State::ToHome | State::Porch), "{} INN_LATE past their own bedtime, still out: {:?} at {:.3}", n.id, n.state, game.clock.day_frac());
     assert_eq!(Kind::Alehouse.inn_beds(), 4);
     assert_eq!(Kind::Alehouse.seats().len() * 2, Kind::Tavern.seats().len(), "half the tavern's drinkers");
@@ -6908,7 +6908,7 @@ fn a_happy_household_earns_its_house_a_shingled_roof() {
 /// nobody leaves while any of the dead are on the map.
 #[test]
 fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = bare_game(62);
     // (Two seasons in, so a streak can have begun on a real day.)
     game.clock.tick = (LEAVE_DAYS as u64 + 1) * DAY_TICKS as u64;
@@ -6976,7 +6976,7 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
 /// town, not while they are near (the owner, 2026-11-26).
 #[test]
 fn a_building_burnt_down_is_marked_out_again() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = bare_game(83);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     for x in [180.0, 210.0, 300.0, 330.0] {
@@ -7206,7 +7206,7 @@ fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
 /// met for three years. A cottage does not need any.
 #[test]
 fn a_potter_makes_pottery_that_a_tier_two_house_fetches() {
-    use final_defense::sim::content::HouseNeed;
+    use ashenfort::sim::content::HouseNeed;
     let mut game = bare_game(64);
     game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
     let potter = game.place_built(pose(Kind::Potter, 330.0, 340.0, 0.0, 1.0)).unwrap();
@@ -7287,8 +7287,8 @@ fn walls_are_built_into_the_evening() {
 /// hand a right click only puts it away (the owner, 2026-11-26).
 #[test]
 fn a_right_click_sets_the_open_garrisons_rally_point() {
-    use final_defense::render::Frame;
-    use final_defense::ui::{Input, Session, Tool};
+    use ashenfort::render::Frame;
+    use ashenfort::ui::{Input, Session, Tool};
     let mut session = Session::new(64, 64);
     session.game = bare_game(64);
     session.game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -7365,7 +7365,7 @@ fn a_narrow_pass_is_walled_off() {
         assert!(passage(&game, 0.0, 511.0), "a {gap} px pass open");
         let wall = lay(&mut game, Kind::StoneWall, (l as f32, 250.0), None, (r as f32, 250.0));
         let ends = game.lines[wall as usize].as_ref().unwrap().ends;
-        assert!(ends.iter().all(|e| *e == final_defense::sim::wall::End::Ground), "sealed into the rock at both ends: {ends:?}");
+        assert!(ends.iter().all(|e| *e == ashenfort::sim::wall::End::Ground), "sealed into the rock at both ends: {ends:?}");
         assert!(!passage(&game, 0.0, 511.0), "the {gap} px pass shut");
     }
 }
@@ -7457,7 +7457,7 @@ fn a_wall_seals_against_the_mountain() {
     game.place_built(pose(Kind::TownHall, 100.0, 440.0, 0.0, -1.0)).unwrap();
     // From the map's west edge (sealed by the edge rows) to 14 px short of the rock, a little askew.
     let line = lay(&mut game, Kind::StoneWall, (40.0, 200.0), None, (286.0, 214.0));
-    assert_eq!(game.lines[line as usize].as_ref().unwrap().ends[1], final_defense::sim::wall::End::Ground, "the end is sealed");
+    assert_eq!(game.lines[line as usize].as_ref().unwrap().ends[1], ashenfort::sim::wall::End::Ground, "the end is sealed");
     assert!((0..512 * 512).all(|i| !is_wall(game.world.cover[i]) || game.world.ground[i] != G_MOUNTAIN), "no wall painted on the rock");
     game.nav.rebuild(&game.world);
     // From the north of the wall, nothing reaches the south between the wall's end and the rock.
@@ -7514,7 +7514,7 @@ fn wall_placement_rules_and_joins() {
     let first = lay(&mut game, Kind::StoneWall, (60.0, 80.0), None, (200.0, 80.0));
     let second = lay(&mut game, Kind::StoneWall, (206.0, 85.0), None, (300.0, 160.0));
     let s = game.lines[second as usize].as_ref().unwrap();
-    assert_eq!(s.ends[0], final_defense::sim::wall::End::Line(first), "joined to the first wall");
+    assert_eq!(s.ends[0], ashenfort::sim::wall::End::Line(first), "joined to the first wall");
     let start = s.samples.iter().find(|p| p.s == 0.0).unwrap();
     assert!((start.x - 200.0).abs() < 1.0 && (start.y - 80.0).abs() < 1.0, "starting exactly on its end: {:.1},{:.1}", start.x, start.y);
 }
@@ -7555,8 +7555,8 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
 /// left.
 #[test]
 fn a_wall_is_drawn_out_and_bent_by_its_marker() {
-    use final_defense::render::Frame;
-    use final_defense::ui::{Input, Key, Session, Tool};
+    use ashenfort::render::Frame;
+    use ashenfort::ui::{Input, Key, Session, Tool};
     let mut session = Session::new(64, 63);
     session.game = bare_game(63);
     session.game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
@@ -7595,8 +7595,8 @@ fn a_wall_is_drawn_out_and_bent_by_its_marker() {
 /// nothing is laid until a right click builds all of it. Esc drops it all.
 #[test]
 fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
-    use final_defense::render::Frame;
-    use final_defense::ui::{Input, Key, Session, Tool};
+    use ashenfort::render::Frame;
+    use ashenfort::ui::{Input, Key, Session, Tool};
     let mut session = Session::new(64, 63);
     session.game = bare_game(63);
     session.game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
@@ -7669,8 +7669,8 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
 /// none there: only off the wall is the next length drawn on to the cursor.
 #[test]
 fn no_next_length_is_offered_on_a_wall_being_drawn() {
-    use final_defense::render::Frame;
-    use final_defense::ui::{Input, Session, Tool};
+    use ashenfort::render::Frame;
+    use ashenfort::ui::{Input, Session, Tool};
     let mut session = Session::new(64, 63);
     session.game = bare_game(63);
     session.game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
@@ -7719,8 +7719,8 @@ fn no_next_length_is_offered_on_a_wall_being_drawn() {
 /// X dismisses it (the owner, 2026-11-20).
 #[test]
 fn the_dead_coming_raises_a_notice_that_can_be_dismissed() {
-    use final_defense::render::Frame;
-    use final_defense::ui::{note_close, note_rects, Input, Session};
+    use ashenfort::render::Frame;
+    use ashenfort::ui::{note_close, note_rects, Input, Session};
     let mut session = Session::new(64, 68);
     let c = session.game.world.size as f32 / 2.0;
     session.game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
@@ -7744,8 +7744,8 @@ fn the_dead_coming_raises_a_notice_that_can_be_dismissed() {
 /// and +).
 #[test]
 fn a_figure_is_typed_in() {
-    use final_defense::render::Frame;
-    use final_defense::ui::{Input, Key, Session, CAP_TYPING};
+    use ashenfort::render::Frame;
+    use ashenfort::ui::{Input, Key, Session, CAP_TYPING};
     let mut session = Session::new(64, 67);
     let c = session.game.world.size as f32 / 2.0;
     session.game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
@@ -7765,9 +7765,9 @@ fn a_figure_is_typed_in() {
 /// Q/E turn it at TURN_SPEED, about a quarter turn a second.
 #[test]
 fn the_wheel_zooms_and_f_flips() {
-    use final_defense::render::Frame;
-    use final_defense::settings::Settings;
-    use final_defense::ui::{Input, Key, Session, Tool};
+    use ashenfort::render::Frame;
+    use ashenfort::settings::Settings;
+    use ashenfort::ui::{Input, Key, Session, Tool};
     let mut session = Session::new(64, 66);
     // (With no town hall, the hall is all there is to build.)
     let c = session.game.world.size as f32 / 2.0;
@@ -7794,7 +7794,7 @@ fn the_wheel_zooms_and_f_flips() {
     assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
     // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
-    assert!(Settings::default().keys.iter().all(|(a, k)| !k.iter().any(|k| k == "R") || *a == final_defense::settings::Action::Status), "no R for turning");
+    assert!(Settings::default().keys.iter().all(|(a, k)| !k.iter().any(|k| k == "R") || *a == ashenfort::settings::Action::Status), "no R for turning");
     // Q/E: a press turns it a step (of TURNS) at once; held a second, on at
     // twice TURN_SPEED after TURN_DELAY.
     let step = std::f32::consts::TAU / TURNS;
@@ -7818,8 +7818,8 @@ fn the_wheel_zooms_and_f_flips() {
 /// or of the finest allowed keeps the step.
 #[test]
 fn zooming_out_keeps_the_pixels() {
-    use final_defense::render::{view_ladder, Frame};
-    use final_defense::ui::{Input, Session};
+    use ashenfort::render::{view_ladder, Frame};
+    use ashenfort::ui::{Input, Session};
     assert_eq!(view_ladder(4, 1), [(4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8)]);
     assert_eq!(view_ladder(4, 2), [(4, 1), (2, 1), (2, 2), (2, 4), (2, 8), (2, 16)]);
     assert_eq!(view_ladder(5, 1), [(5, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8)]);
@@ -7855,7 +7855,7 @@ fn zooming_out_keeps_the_pixels() {
 /// basics), in the food, in the arms, or among the other goods.
 #[test]
 fn every_good_has_one_place_in_the_top_bar() {
-    use final_defense::ui::{TOP_ARMS, TOP_BASICS, TOP_OTHERS};
+    use ashenfort::ui::{TOP_ARMS, TOP_BASICS, TOP_OTHERS};
     // (Water is no good of the town's since 2026-11-20, nor hops and barley
     // since 2026-11-26: nowhere.)
     for c in Cargo::ALL.into_iter().filter(|&c| !matches!(c, Cargo::Water | Cargo::Hops | Cargo::Barley)) {
@@ -7869,7 +7869,7 @@ fn every_good_has_one_place_in_the_top_bar() {
 /// "the cheering when finishing needs to stop"): two houses built, no cheer.
 #[test]
 fn no_cheer_when_a_building_is_finished() {
-    use final_defense::sim::noise::Noise;
+    use ashenfort::sim::noise::Noise;
     let mut game = bare_game(21);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.add_settlers(10);
@@ -7910,7 +7910,7 @@ fn wall_ends_are_remembered_for_snapping() {
 /// the stone alight (the owner, 2026-11-23). It costs stone, not wood.
 #[test]
 fn shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     assert_eq!((Kind::StoneWall.stone_cost(), Kind::StoneWall.wood_cost()), (20, 0));
     let mut world = World::blank(512);
     for y in 0..512 {
@@ -7922,7 +7922,7 @@ fn shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it() {
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 256.0, 360.0, 0.0, -1.0)).unwrap();
     let line = lay(&mut game, Kind::StoneWall, (70.0, 160.0), None, (442.0, 160.0));
-    assert_eq!(game.lines[line as usize].as_ref().unwrap().ends, [final_defense::sim::wall::End::Ground; 2], "sealed at both ends");
+    assert_eq!(game.lines[line as usize].as_ref().unwrap().ends, [ashenfort::sim::wall::End::Ground; 2], "sealed at both ends");
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
     assert!(!game.far.as_ref().unwrap().reaches(256.0, 80.0), "the living cannot get past the wall");
     assert!(game.dead_far.as_ref().unwrap().reaches(256.0, 80.0), "the dead still have a way to it");
@@ -7956,7 +7956,7 @@ fn shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it() {
 /// the builders raise it again (the owner, 2026-11-23).
 #[test]
 fn a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let mut game = bare_game(49);
     let hall = game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
     // (Nothing else to burn: the skeleton stays at the wall.)
@@ -8040,7 +8040,7 @@ fn a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again() {
 /// drawn there does not join it.
 #[test]
 fn a_wall_pulled_down_moves_its_ends() {
-    use final_defense::sim::wall::End;
+    use ashenfort::sim::wall::End;
     let mut game = bare_game(12);
     game.place_built(pose(Kind::TownHall, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.apply(Command::PlaceLine(Kind::StoneWall, (100.0, 200.0), None, (250.0, 200.0), false)).unwrap();
@@ -8112,7 +8112,7 @@ fn a_carpenter_makes_its_order_then_goes_back_to_the_town() {
     for _ in 0..6 * DAY_TICKS {
         game.tick();
         let now = game.buildings[carpenter as usize].as_ref().unwrap().orders;
-        made.extend((0..3).filter(|&k| now[k] < was[k]).map(|k| final_defense::sim::CARPENTRY[k]));
+        made.extend((0..3).filter(|&k| now[k] < was[k]).map(|k| ashenfort::sim::CARPENTRY[k]));
         was = now;
         if now == [0; 4] {
             break;
@@ -8256,7 +8256,7 @@ fn a_full_mine_is_fetched_from_by_the_haulers() {
 /// every turn.
 #[test]
 fn work_yard_spots_and_legs_are_open() {
-    use final_defense::sim::building::Labour;
+    use ashenfort::sim::building::Labour;
     let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Tannery, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery, Kind::Stable, Kind::Mine, Kind::CoalMine, Kind::IronMine];
     for (kind, span) in kinds.into_iter().flat_map(|k| (0..k.layouts()).map(move |s| (k, s))) {
         for mirror in [false, true] {
@@ -8349,7 +8349,7 @@ fn smiths_walk_their_round_of_the_work_yard() {
     let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
     for _ in 0..TOOL_TICKS * 2 {
         game.tick();
-        let at: Vec<&final_defense::sim::npc::Npc> = game.npcs.iter().filter(|n| smiths.contains(&n.id) && n.state == State::Work).collect();
+        let at: Vec<&ashenfort::sim::npc::Npc> = game.npcs.iter().filter(|n| smiths.contains(&n.id) && n.state == State::Work).collect();
         for n in &at {
             if let Some(&(x, y)) = last.get(&n.id) {
                 assert!((n.x - x).hypot(n.y - y) <= 1.0, "a smith jumped");
@@ -8377,9 +8377,9 @@ fn smiths_walk_their_round_of_the_work_yard() {
 /// another company's soldier brings that company's soldiers into it.
 #[test]
 fn companies_are_hired_and_ordered_from_their_panels() {
-    use final_defense::render::Frame;
-    use final_defense::sim::war::{Duty, Order};
-    use final_defense::ui::{Input, Session};
+    use ashenfort::render::Frame;
+    use ashenfort::sim::war::{Duty, Order};
+    use ashenfort::ui::{Input, Session};
     let mut session = Session::new(64, 64);
     session.game = bare_game(64);
     let game = &mut session.game;
@@ -8489,9 +8489,9 @@ fn companies_are_hired_and_ordered_from_their_panels() {
 /// each soldier stands where the line drawn out showed it would.
 #[test]
 fn companies_are_boxed_moved_and_drawn_out_together() {
-    use final_defense::render::Frame;
-    use final_defense::sim::war::Duty;
-    use final_defense::ui::{Input, Session};
+    use ashenfort::render::Frame;
+    use ashenfort::sim::war::Duty;
+    use ashenfort::ui::{Input, Session};
     let mut session = Session::new(64, 64);
     session.game = bare_game(64);
     let game = &mut session.game;
@@ -8580,8 +8580,8 @@ fn companies_are_boxed_moved_and_drawn_out_together() {
 /// second click the company is gone and its soldiers are villagers again.
 #[test]
 fn the_war_panel_finds_rehires_and_disbands() {
-    use final_defense::render::Frame;
-    use final_defense::ui::{Input, Session};
+    use ashenfort::render::Frame;
+    use ashenfort::ui::{Input, Session};
     let mut session = Session::new(64, 66);
     session.game = bare_game(66);
     let game = &mut session.game;
@@ -8646,7 +8646,7 @@ fn the_war_panel_finds_rehires_and_disbands() {
 /// standing on a building or in a kitchen garden.
 #[test]
 fn soldiers_are_not_lost_among_houses() {
-    use final_defense::sim::war::Duty;
+    use ashenfort::sim::war::Duty;
     let mut game = Game::with_world(World::blank(1024), 61);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 300.0, 300.0, 0.0, 1.0)).unwrap();
@@ -8799,7 +8799,7 @@ fn soldiers_take_the_stairs_onto_the_wall() {
                 let step = (x - px).hypot(y - py);
                 assert!(step <= s.pace() + 0.01, "soldier {} jumped {step:.2} px", s.id);
             }
-            if s.duty == final_defense::sim::war::Duty::Line {
+            if s.duty == ashenfort::sim::war::Duty::Line {
                 last.insert(s.id, (x, y));
             } else {
                 last.remove(&s.id);
@@ -8832,7 +8832,7 @@ fn soldiers_take_the_stairs_onto_the_wall() {
 /// ground: at the dead WALL_REACH times BOW_RANGE off.
 #[test]
 fn up_on_the_wall_out_of_reach() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let (mut game, line, c) = walled_company(82);
     game.apply(Command::Move(c, (300.0, 292.0))).unwrap();
     run(&mut game, 2500);
@@ -8900,7 +8900,7 @@ fn soldiers_on_foot_go_by_the_gatehouse() {
 /// back in the line. Nobody jumps.
 #[test]
 fn a_company_makes_camp_at_nightfall() {
-    use final_defense::sim::war::Duty;
+    use ashenfort::sim::war::Duty;
     let mut game = Game::with_world(World::blank(2048), 91);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
@@ -9000,7 +9000,7 @@ fn posted_company(seed: u64, ground: impl Fn(&mut World)) -> (Game, u32) {
 /// this bank, round by the bridge 270 px off to their place.
 #[test]
 fn soldiers_find_their_way_round_and_keep_to_their_side() {
-    use final_defense::sim::war::Duty;
+    use ashenfort::sim::war::Duty;
     let mut world = World::blank(1024);
     for y in 0..1024 {
         for x in 640..662 {
@@ -9127,7 +9127,7 @@ fn a_camp_is_never_in_an_animal_pen() {
 /// before it leaves its post. And none is made with the dead in reach.
 #[test]
 fn a_camp_is_struck_before_the_company_moves() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let (mut game, c) = posted_company(94, |_| {});
     to_midnight(&mut game);
     assert!(game.war_camps.first().is_some_and(|k| k.pitched() && k.standing()), "in camp");
@@ -9148,7 +9148,7 @@ fn a_camp_is_struck_before_the_company_moves() {
     // The dead 300 px off: no camp.
     let (mut game, _) = posted_company(95, |_| {});
     game.skeletons.push(Skeleton { id: 0, x: 1200.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
-    game.companies[0].order = final_defense::sim::war::Order::Hold;
+    game.companies[0].order = ashenfort::sim::war::Order::Hold;
     let day = game.clock.day();
     while game.clock.day() == day {
         game.skeletons[0].x = 1200.0;
@@ -9236,8 +9236,8 @@ fn a_camp_that_stays_grows_and_rots_when_left() {
 /// no crew is manned by the bowmen of a company posted by it, not the guards.
 #[test]
 fn a_tower_has_its_own_crew() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    use final_defense::sim::war::Order;
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::war::Order;
     let town = |seed: u64| {
         let mut game = Game::with_world(World::blank(2048), seed);
         game.autonomy = false;
@@ -9466,7 +9466,7 @@ fn a_dock_smokehouse_stands_on_the_bank() {
 /// counts only those at work just now: none at night.
 #[test]
 fn woodcutters_ease_off_around_the_wood_target() {
-    use final_defense::sim::plan::Aim;
+    use ashenfort::sim::plan::Aim;
     let mut game = bare_game(21);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     for (x, y) in [(200.0, 330.0), (240.0, 345.0), (280.0, 345.0), (320.0, 330.0)] {
@@ -9508,7 +9508,7 @@ fn woodcutters_ease_off_around_the_wood_target() {
 /// 100; and short of hands, the places wanted are filled by the shares.
 #[test]
 fn plan_shares_move_together_and_share_out_the_hands() {
-    use final_defense::sim::plan::{reshare, share_out, EVEN, PRESETS};
+    use ashenfort::sim::plan::{reshare, share_out, EVEN, PRESETS};
     for (_, preset) in PRESETS {
         assert_eq!(preset.iter().map(|&s| s as u32).sum::<u32>(), 100, "a preset adds up to 100");
     }
@@ -9527,7 +9527,7 @@ fn plan_shares_move_together_and_share_out_the_hands() {
 /// forager to the woodcutters: in the forecast at once, then in the town.
 #[test]
 fn raising_a_share_moves_workers_to_it() {
-    use final_defense::sim::plan::{reshare, Group};
+    use ashenfort::sim::plan::{reshare, Group};
     let mut game = bare_game(31);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     for (x, y) in [(200.0, 330.0), (256.0, 345.0)] {
@@ -9565,7 +9565,7 @@ fn raising_a_share_moves_workers_to_it() {
 /// what they are made of: wood, iron, coal - and the ore to smelt the iron.
 #[test]
 fn a_war_focus_raises_the_aims_for_what_arms_take() {
-    use final_defense::sim::plan::{Aim, PRESETS};
+    use ashenfort::sim::plan::{Aim, PRESETS};
     let mut game = bare_game(41);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Warehouse, 256.0, 180.0, 0.0, 1.0)).unwrap();
@@ -9622,7 +9622,7 @@ fn a_smithy_is_built_of_bricks_fired_for_it() {
 /// garrison wants: the villagers found a second, while there are free hands.
 #[test]
 fn villagers_found_another_workshop_the_plan_is_short_of() {
-    use final_defense::sim::plan::PRESETS;
+    use ashenfort::sim::plan::PRESETS;
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     for (x, y) in [(190.0, 320.0), (225.0, 340.0), (260.0, 350.0), (295.0, 340.0), (330.0, 320.0), (160.0, 290.0)] {
@@ -9666,7 +9666,7 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
 /// once they are gone the builders raise it again.
 #[test]
 fn a_giant_breaks_through_a_wall_raised_again_once_it_is_gone() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     // A wall across the way in, its ends carried into rock on either side:
     // there is no going round it.
     let mut world = World::blank(512);
@@ -9736,7 +9736,7 @@ fn giants_come_by_the_field_from_the_second_year() {
     assert!(want >= 3, "a few giants wanted by mid Y3: {want}");
     assert_eq!(game.giants_in(w), want, "onto an empty field, all of them");
     for k in 0..want {
-        let mut g = final_defense::sim::dead::Skeleton::new(k, 10.0, 10.0, final_defense::sim::dead::DeadKind::Giant);
+        let mut g = ashenfort::sim::dead::Skeleton::new(k, 10.0, 10.0, ashenfort::sim::dead::DeadKind::Giant);
         g.hp = 1;
         game.skeletons.push(g);
     }
@@ -9747,7 +9747,7 @@ fn giants_come_by_the_field_from_the_second_year() {
 /// bring it down.
 #[test]
 fn swords_and_arrows_bring_a_giant_down() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let mut game = bare_game(17);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     let barracks = game.place_built(pose(Kind::Garrison, 180.0, 400.0, 0.0, -1.0)).unwrap();
@@ -9817,7 +9817,7 @@ fn workers_living_by_each_others_work_swap() {
 /// shoots. The town guards never take it up.
 #[test]
 fn a_staffed_ballista_brings_down_a_giant_from_afar() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     for bolts in [BALLISTA_BOLTS, 0] {
         let mut game = bare_game(61);
         game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
@@ -9863,7 +9863,7 @@ fn a_staffed_ballista_brings_down_a_giant_from_afar() {
 /// giant coming in.
 #[test]
 fn a_company_posted_by_a_ballista_works_it() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let mut game = bare_game(63);
     game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
@@ -10127,8 +10127,8 @@ fn a_group_at_dusk_camps_in_a_clearing_it_finds() {
 /// dead falling. With no window to empty it, only the latest are kept.
 #[test]
 fn the_sim_notes_what_there_is_to_hear() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    use final_defense::sim::noise::Noise;
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::noise::Noise;
     let mut game = bare_game(65);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     let archery = game.place_built(pose(Kind::Garrison, 340.0, 400.0, 0.0, -1.0)).unwrap();
@@ -10236,7 +10236,7 @@ fn a_site_in_the_forest_is_cleared_before_it_is_built() {
 /// building.
 #[test]
 fn the_war_is_calm_then_a_threat_then_a_battle() {
-    use final_defense::sim::dead::{DeadKind, Skeleton, War};
+    use ashenfort::sim::dead::{DeadKind, Skeleton, War};
     let mut game = Game::with_world(World::blank(1024), 5);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
@@ -10492,7 +10492,7 @@ fn a_villager_who_has_not_eaten_for_days_starves() {
     // The loss remembered, why and about where - what the player is shown
     // (the owner, 2026-11-26: "right now it is a black box").
     let lost = game.losses.last().expect("the loss remembered");
-    assert_eq!(lost.cause, final_defense::sim::remember::Loss::Starved);
+    assert_eq!(lost.cause, ashenfort::sim::remember::Loss::Starved);
     assert!((lost.x - at.0).hypot(lost.y - at.1) < 30.0, "where they starved: {:?} from {at:?}", (lost.x, lost.y));
 }
 
@@ -10741,7 +10741,7 @@ fn a_garrison_raises_companies_of_up_to_sixty_each() {
 /// an armory; with none, into the garrison all the same, over its room.
 #[test]
 fn a_disbanded_company_hands_in_all_its_gear() {
-    use final_defense::sim::war::Duty;
+    use ashenfort::sim::war::Duty;
     let setup = |armory: bool| {
         let mut game = bare_game(78);
         game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -10845,8 +10845,8 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
 /// dead in sight, and not from a store further off than KIT_REACH.
 #[test]
 fn soldiers_better_their_kit_from_a_store_close_by() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    use final_defense::sim::war::{Duty, Order};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::war::{Duty, Order};
     let (mut game, id) = posted_company(81, |_| {});
     // (The swordsmen's garrison gathers no leather or arrows here, as before
     // 2026-11-26: one garrison for both since, it drew the armory's off
@@ -10978,7 +10978,7 @@ fn a_mass_grave_takes_the_fallen_twenty_at_a_time() {
     let day = game.clock.day();
     for k in 0..23 {
         let (x, y) = (330.0 + (k % 6) as f32 * 9.0, 430.0 + (k / 6) as f32 * 9.0);
-        game.foes.push(final_defense::sim::remember::Body { x, y, day });
+        game.foes.push(ashenfort::sim::remember::Body { x, y, day });
     }
     let mut most = 0;
     let mut covered = false;
@@ -11059,7 +11059,7 @@ fn a_town_planner_takes_the_zones_it_is_given() {
         let mut got = [0u32; 2];
         for tick in 0..1000 {
             game.clock.tick = 53 + tick * 100;
-            let turn = game.zone_turn(final_defense::sim::building::Zone::Homes);
+            let turn = game.zone_turn(ashenfort::sim::building::Zone::Homes);
             got[0] += (turn == Some(hall)) as u32;
             got[1] += (turn == Some(planner)) as u32;
             assert_eq!(game.zoned(&house), turn == Some(planner), "a house by the planner only on its turn");
@@ -11281,7 +11281,7 @@ fn made_goods_wait_on_the_shelf_while_no_store_has_room() {
 /// they went, a band of it, not a line.
 #[test]
 fn the_dead_spread_out_and_wear_a_wide_way() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = bare_game(81);
     game.place_built(pose(Kind::TownHall, 256.0, 440.0, 0.0, -1.0)).unwrap();
     // On until the dead's way in is known.
@@ -11316,7 +11316,7 @@ fn the_dead_spread_out_and_wear_a_wide_way() {
 /// off its way stand.
 #[test]
 fn a_giant_tramples_the_trees_in_its_way() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut world = World::blank(512);
     let mut planted = Vec::new();
     // (A tree to each square of the tree map: one planted in a square
@@ -11458,8 +11458,8 @@ fn villagers_fetch_spare_bows_and_arrows() {
 /// 2026-11-23) - and is not struck down where they stood.
 #[test]
 fn a_villager_shoots_the_dead_then_goes_on() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
-    use final_defense::sim::npc::State;
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::npc::State;
     // (arrows, the skeleton's blows to fell, how far off it rises: the last
     // within its sight of them, so it comes straight on)
     for (seed, arrows, hp, off) in [(93u64, VILLAGER_ARROWS, 1u8, 80.0), (94, 2, 50, 80.0), (96, VILLAGER_ARROWS, 200, 44.0)] {
@@ -11520,7 +11520,7 @@ fn an_arrowsmith_arms_the_villagers() {
     run(&mut game, 6 * DAY_TICKS);
     let day = game.clock.day();
     let hall = game.hall.unwrap();
-    let due: Vec<_> = game.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.home != final_defense::sim::building::NONE && n.job != hall).collect();
+    let due: Vec<_> = game.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.home != ashenfort::sim::building::NONE && n.job != hall).collect();
     let armed = due.iter().filter(|n| n.bow && n.arrows == VILLAGER_ARROWS).count();
     assert!(due.len() >= 6 && armed * 4 >= due.len() * 3, "most grown villagers armed: {armed} of {}", due.len());
     assert!(game.buildings[fletcher as usize].as_ref().unwrap().made[0] > 0, "made at the arrowsmith's");
@@ -11620,7 +11620,7 @@ fn a_foresters_hut_by_a_planner_stands_out_of_its_town() {
 /// gone, all are back in their places.
 #[test]
 fn swordsmen_break_the_line_to_fight() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let (mut game, _) = posted_company(99, |_| {});
     game.camping = false;
     let k = 0;
@@ -11693,7 +11693,7 @@ fn a_fishery_is_no_way_across_the_river() {
 /// eat once they have gone a day without food, and nobody starves.
 #[test]
 fn the_hungry_slip_out_of_hiding_to_eat() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut world = World::blank(512);
     // An islet before the hall's door, water all round it.
     let (ix, iy) = (258.0f32, 276.0f32);
@@ -11970,7 +11970,7 @@ fn a_site_whose_tree_cannot_be_walked_to_is_built() {
 /// the same pit, two pixels from it, and starved there).
 #[test]
 fn a_mass_grave_is_neither_tinder_nor_shelter() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = Game::with_world(World::blank(512), 35);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 256.0, 150.0, 0.0, 1.0)).unwrap();
@@ -12005,7 +12005,7 @@ fn a_mass_grave_is_neither_tinder_nor_shelter() {
 /// villagers hiding inside; two starved).
 #[test]
 fn a_hound_in_the_town_roams_from_building_to_building() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = Game::with_world(World::blank(512), 36);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 256.0, 150.0, 0.0, 1.0)).unwrap();
@@ -12240,7 +12240,7 @@ fn what_spoils_is_counted() {
 /// nothing, on attack anywhere; in its garrison, GUARD_REACH round that.
 #[test]
 fn a_bow_companys_reach_is_told() {
-    use final_defense::sim::war::Order;
+    use ashenfort::sim::war::Order;
     let mut game = Game::with_world(World::blank(2048), 48);
     game.autonomy = false;
     game.camping = false;
@@ -12299,7 +12299,7 @@ fn a_bow_companys_reach_is_told() {
 /// near, unless one stands at its very gap ("breaches repaired at once").
 #[test]
 fn a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let mut game = bare_game(50);
     let hall = game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
     // (Nothing else to burn: the skeleton stays at the wall.)
@@ -12366,7 +12366,7 @@ fn a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended() {
 /// of bed too (the owner, 2026-11-26).
 #[test]
 fn attacked_every_guard_mans_the_towers() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = bare_game(43);
     let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
@@ -12406,7 +12406,7 @@ fn attacked_every_guard_mans_the_towers() {
 /// their houses too, and come down once it is gone (the owner, 2026-11-26).
 #[test]
 fn villagers_near_a_tower_go_up_it_against_flyers() {
-    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = bare_game(43);
     let hall = game.place_built(pose(Kind::TownHall, 256.0, 90.0, 0.0, 1.0)).unwrap();
     for x in [200.0, 240.0, 280.0, 320.0] {
@@ -12470,7 +12470,7 @@ fn from_the_first_winter_villagers_found_a_tower_among_the_houses() {
 /// 2026-11-26).
 #[test]
 fn no_crows_before_the_third_year() {
-    use final_defense::sim::dead::DeadKind;
+    use ashenfort::sim::dead::DeadKind;
     let mut game = bare_game(35);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     game.set_stock(Cargo::Food, 100_000);
@@ -12571,8 +12571,8 @@ fn a_woodwright_before_the_weaponsmith() {
     assert_eq!(game.locked(Kind::Weaponsmith), None);
     let bricks = (ARMS_BRICKS as f32 * COST_RAISE).ceil() as u32;
     assert_eq!((Kind::Weaponsmith.brick_cost(), Kind::Smelter.brick_cost()), (bricks, bricks));
-    assert_eq!(final_defense::sim::order_goods(Kind::Woodwright), &[Cargo::WoodSpears, Cargo::WoodShields]);
-    assert!(!final_defense::sim::order_goods(Kind::Weaponsmith).contains(&Cargo::WoodSpears));
+    assert_eq!(ashenfort::sim::order_goods(Kind::Woodwright), &[Cargo::WoodSpears, Cargo::WoodShields]);
+    assert!(!ashenfort::sim::order_goods(Kind::Weaponsmith).contains(&Cargo::WoodSpears));
     assert_eq!(Kind::Arrowsmith.name(), "FLETCHER");
 }
 
@@ -12580,7 +12580,7 @@ fn a_woodwright_before_the_weaponsmith() {
 /// without each need - with the reckoning before kept, for the trend.
 #[test]
 fn the_days_figures_for_the_top_bar() {
-    use final_defense::sim::content::HouseNeed;
+    use ashenfort::sim::content::HouseNeed;
     let mut game = bare_game(37);
     // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
     game.settlers_due = -1_000.0;
@@ -12621,7 +12621,7 @@ fn a_tavern_keeps_its_ground() {
 /// twentieth more damage and defence, all of it TRAIN_MOST, and no more.
 #[test]
 fn soldiers_drill_at_a_training_ground_by_day() {
-    use final_defense::sim::war::Duty;
+    use ashenfort::sim::war::Duty;
     let mut game = bare_game(33);
     game.camping = false;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -12676,7 +12676,7 @@ fn soldiers_drill_at_a_training_ground_by_day() {
 /// houses by it are, as before (their grown-ups now TAVERN_PACE faster).
 #[test]
 fn an_alehouse_rallies_the_garrisons_within_a_walk() {
-    use final_defense::sim::content::TAVERN_BIT;
+    use ashenfort::sim::content::TAVERN_BIT;
     // (A 20 s walk is some 560 px over open ground: a map wider than that.)
     let mut game = Game::with_world(World::blank(2048), 61);
     game.autonomy = false;
@@ -12852,7 +12852,7 @@ fn a_carpenter_keeps_its_first_cart() {
 /// off goes before a lone villager 20 px off.
 #[test]
 fn crows_go_for_grouped_soldiers() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     let (mut game, _, company) = walled_company(79);
     // The company out in the south-east corner, far from the town the
     // crows wheel round; the crow comes in from the south-west.
@@ -12905,7 +12905,7 @@ fn a_mass_grave_fetches_the_fallen_by_horse_cart() {
         let day = game.clock.day();
         for k in 0..18 {
             let (x, y) = (240.0 + (k % 6) as f32 * 9.0, 440.0 + (k / 6) as f32 * 9.0);
-            game.foes.push(final_defense::sim::remember::Body { x, y, day });
+            game.foes.push(ashenfort::sim::remember::Body { x, y, day });
         }
         // (The pit dug first: from when it is open, how long the fetching takes.)
         let ticks = 4 * DAY_TICKS as u64;

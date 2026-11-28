@@ -7,13 +7,13 @@
 //! The figures, by hand, on a town of about 10,000:
 //! `cargo test --release --test npc_speed -- --ignored --nocapture`.
 
-use final_defense::config::*;
-use final_defense::headless::ready_town;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::npc::{Cargo, Npc, State};
-use final_defense::sim::land::farm_land_among;
-use final_defense::world::Mark;
-use final_defense::sim::{Game, PLAIN_CORES, PLAIN_FARMS, PLAIN_KINDS, PLAIN_MADE, PLAIN_ROOM, PLAIN_ROUTE, PLAIN_STEPS, PLAIN_STOCK};
+use ashenfort::config::*;
+use ashenfort::headless::ready_town;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::npc::{Cargo, Npc, State};
+use ashenfort::sim::land::farm_land_among;
+use ashenfort::world::Mark;
+use ashenfort::sim::{Game, PLAIN_CORES, PLAIN_FARMS, PLAIN_KINDS, PLAIN_MADE, PLAIN_ROOM, PLAIN_ROUTE, PLAIN_STEPS, PLAIN_STOCK};
 use std::time::Instant;
 
 /// Every switch, with its name.
@@ -498,23 +498,23 @@ fn walkers_are_moved_ahead_on_all_cores() {
 /// The figures on a town of about 10,000 with work, each switch thrown in
 /// turn, over a day - the whole of it, and its hour of mid-morning with
 /// everyone at work: by hand, for the record in
-/// `dokumentation/performance-plan.md`. (FD_ONLY=16,32 measures those
-/// switches alone; FD_VIEW=1 as in play, the screen on the town's middle
+/// `dokumentation/performance-plan.md`. (AF_ONLY=16,32 measures those
+/// switches alone; AF_VIEW=1 as in play, the screen on the town's middle
 /// and those off it stepped every few ticks.)
 #[test]
 #[ignore]
 fn the_figures() {
-    let view = std::env::var("FD_VIEW").is_ok_and(|v| v != "0");
-    let only: Option<Vec<u32>> = std::env::var("FD_ONLY").ok().map(|v| v.split(',').filter_map(|b| b.parse().ok()).collect());
-    // (FD_HOUSES=6000 FD_SIZE=8192: a town of 30,000.)
+    let view = std::env::var("AF_VIEW").is_ok_and(|v| v != "0");
+    let only: Option<Vec<u32>> = std::env::var("AF_ONLY").ok().map(|v| v.split(',').filter_map(|b| b.parse().ok()).collect());
+    // (AF_HOUSES=6000 AF_SIZE=8192: a town of 30,000.)
     let env = |name: &str, or: usize| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
-    let (size, houses) = (env("FD_SIZE", 4096), env("FD_HOUSES", 2000) as u32);
+    let (size, houses) = (env("AF_SIZE", 4096), env("AF_HOUSES", 2000) as u32);
     let measure = |plain: u32| {
         let mut game = town(size, houses, plain);
         if view {
             let hall = game.buildings[game.hall.unwrap() as usize].as_ref().unwrap().pose;
             game.lod = true;
-            game.view = Some(final_defense::sim::View::of(hall.x, hall.y, 480.0, 270.0, 1));
+            game.view = Some(ashenfort::sim::View::of(hall.x, hall.y, 480.0, 270.0, 1));
         }
         let hour = DAY_TICKS / 24;
         let hours: Vec<f64> = (0..24)

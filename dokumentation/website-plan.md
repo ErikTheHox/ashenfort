@@ -25,7 +25,7 @@ In short:
 was:
 
 - **The library compiles unchanged** - the sim, the world, the renderer, the interface, saves
-  and the headless scenarios (`final_defense`, everything but `app.rs` and `audio.rs`).
+  and the headless scenarios (`ashenfort`, everything but `app.rs` and `audio.rs`).
 - **One error**, in the window's `audio.rs`: `kira` has no streaming sounds in a browser
   (`kira::sound::streaming` is left out there).
 - The window is `macroquad`, which runs in a browser as it is (WebGL through its own small
@@ -69,7 +69,7 @@ The page says what the demo is: *try it here; download the real thing*.
 
 ### Pictures
 
-Built 2026-11-28: `final-defense --headless --scenario promo --out site/img` (`src/promo.rs`,
+Built 2026-11-28: `ashenfort --headless --scenario promo --out site/img` (`src/promo.rs`,
 about two minutes; the list in [running.md](running.md), *Headless scenarios*). Nothing is drawn
 for them that the game does not draw.
 
@@ -93,7 +93,7 @@ for them that the game does not draw.
 **Small files, enlarged by the page.** All but `play`, `card` and the maps are written at 480
 x 270 - the frame of a 1920 x 1080 screen at the default pixel size - for the page to enlarge
 with hard edges (`image-rendering: pixelated`), by whole numbers: a third of a megabyte each
-where 1920 x 1080 is half a megabyte and no sharper. `FD_FULL=1` writes each at 1920 x 1080 as
+where 1920 x 1080 is half a megabyte and no sharper. `AF_FULL=1` writes each at 1920 x 1080 as
 well (`full/`, not committed), to post where nothing enlarges them.
 
 **When the game changes** the town grows otherwise, and a view chosen today may show less: run
@@ -110,7 +110,7 @@ About 40 seconds:
 
 | Seconds | Shown | Words on screen (the game's letters) |
 |---|---|---|
-| 0-5 | The town at dusk, rain coming | FINAL DEFENSE |
+| 0-5 | The town at dusk, rain coming | ASHENFORT |
 | 5-15 | From a town hall alone to a town, days in seconds, the view drawing back | The town builds itself |
 | 15-22 | A wall drawn as a line, going up, a gate, soldiers on the walkway | You hold the wall |
 | 22-34 | The dead out of the wood, the giant's club on the wall, a ballista, the fight by night | The dead are coming |
@@ -158,7 +158,7 @@ For those who link it: a title, a description and the card picture (`og:image`).
 
 ### Where it is served
 
-**GitHub Pages**, free for a public repository: `https://erikthehox.github.io/final-defense/`.
+**GitHub Pages**, free for a public repository: `https://erikthehox.github.io/ashenfort/`.
 A workflow on every push to `main` builds the browser game, puts it with `site/` and publishes.
 Its limits (1 GB a site, 100 MB a file) are far off. A name of its own (about $12 a year) can be
 pointed at it any day.

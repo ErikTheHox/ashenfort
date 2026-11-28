@@ -31,7 +31,7 @@ def call(path, body=None):
         sys.exit("PIXELLAB_SECRET is not set")
     req = urllib.request.Request(API + path, method="POST" if body is not None else "GET")
     req.add_header("Authorization", "Bearer " + token)
-    req.add_header("User-Agent", "final-defense-assets")
+    req.add_header("User-Agent", "ashenfort-assets")
     data = None
     if body is not None:
         req.add_header("Content-Type", "application/json")

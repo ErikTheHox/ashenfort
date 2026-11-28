@@ -4,10 +4,10 @@
 mod app;
 mod audio;
 
-use final_defense::config::WORLD_SIZE;
-use final_defense::sim::Setup;
-use final_defense::world::{Layout, MapKind};
-use final_defense::headless;
+use ashenfort::config::WORLD_SIZE;
+use ashenfort::sim::Setup;
+use ashenfort::world::{Layout, MapKind};
+use ashenfort::headless;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -15,8 +15,8 @@ fn main() {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
 
     if flag("--help") {
-        println!("final-defense [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains] [--layout valley|passes|open]   (no --seed: a new map every game)");
-        println!("final-defense --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
+        println!("ashenfort [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains] [--layout valley|passes|open]   (no --seed: a new map every game)");
+        println!("ashenfort --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
     // A new map every game, unless one is asked for; the headless scenarios

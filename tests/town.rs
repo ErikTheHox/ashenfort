@@ -3,11 +3,11 @@
 //! test asks every workplace and site why it is not working (`sim::why`);
 //! what holds for a whole working day is a stall.
 
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::npc::Cargo;
-use final_defense::sim::why::Why;
-use final_defense::sim::Game;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::npc::Cargo;
+use ashenfort::sim::why::Why;
+use ashenfort::sim::Game;
 use std::collections::BTreeMap;
 
 #[test]

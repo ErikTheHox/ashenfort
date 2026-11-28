@@ -13,12 +13,12 @@
 //! --ignored --nocapture` (LAYOUT valley, passes or open) prints each one
 //! found stuck: where, what it stands on, what
 //! lies straight on to the town, and its last steps.
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::nav::{DIR_GOAL, DIR_NONE};
-use final_defense::sim::Setup;
-use final_defense::ui::Session;
-use final_defense::world::*;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::nav::{DIR_GOAL, DIR_NONE};
+use ashenfort::sim::Setup;
+use ashenfort::ui::Session;
+use ashenfort::world::*;
 use std::collections::HashMap;
 
 /// Standing still this long is stuck: longer than the muster's wait and the

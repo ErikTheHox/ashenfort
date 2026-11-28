@@ -3,8 +3,8 @@
 //! round where it is not far - and where they must, by a short bridge at a
 //! narrow place.
 
-use final_defense::config::OLD_ROADS;
-use final_defense::world::*;
+use ashenfort::config::OLD_ROADS;
+use ashenfort::world::*;
 
 /// The water each of a map's old bridges spans, a pixel at a time.
 fn spans(w: &World) -> Vec<usize> {

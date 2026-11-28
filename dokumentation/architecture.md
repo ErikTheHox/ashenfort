@@ -182,7 +182,7 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   with the build under test - at least 80% of its buildings standing, all its people - and run
   half a day. A change that fails it breaks old saves: read more leniently or mend in
   `after_load`. After a large change to what a save holds, add one:
-  `FD_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
+  `AF_NAME=YYYY-MM-DD cargo test --release --test old_saves -- --ignored`.
 - **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
   spoils the one before. Encoding goes into memory first (writing into the deflater is slower),
   then through the deflater. In a town of 562 people (2026-11-24): taking it 5 ms (2 as

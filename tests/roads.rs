@@ -1,10 +1,10 @@
 //! Stone roads in a town of the villagers' own (the owner, 2026-11-24:
 //! the first by midsummer).
 
-use final_defense::config::*;
-use final_defense::sim::building::{Kind, Pose};
-use final_defense::sim::Game;
-use final_defense::world::G_PAVED;
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::Game;
+use ashenfort::world::G_PAVED;
 
 #[test]
 fn the_first_stone_roads_are_laid_by_midsummer() {

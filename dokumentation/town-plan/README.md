@@ -1,6 +1,6 @@
 # The town plan panel
 
-Screenshots from the headless `ui` scenario (`final-defense --headless --scenario ui --seed 1
+Screenshots from the headless `ui` scenario (`ashenfort --headless --scenario ui --seed 1
 --size 2048`), four days into a village. The rules: [gameplay.md](../gameplay.md) (*The town
 plan*); the plan: [town-plan-plan.md](../town-plan-plan.md).
 

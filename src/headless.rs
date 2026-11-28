@@ -411,7 +411,7 @@ pub fn run(args: &Args) {
                 }
             }
             // The town as a save, for the inspector and the tests to start from.
-            if let Some(path) = std::env::var_os("FD_SAVE_OUT") {
+            if let Some(path) = std::env::var_os("AF_SAVE_OUT") {
                 let session = Session::with_game(game, Camera { x: c, y: c, zoom: 1 });
                 std::fs::write(&path, crate::save::encode(&session)).expect("write the save");
                 println!("saved {}", Path::new(&path).display());
@@ -2329,11 +2329,11 @@ pub fn ready_town(game: &mut Game, houses: u32, work: bool) -> Option<((f32, f32
 }
 
 /// A town of about ten thousand: measures how long ticks and frames take.
-/// (FD_HOUSES sets the town's size: 2,000 houses, about 10,000 people, by
-/// default; FD_WORK=1 gives its people work, `ready_town`.)
+/// (AF_HOUSES sets the town's size: 2,000 houses, about 10,000 people, by
+/// default; AF_WORK=1 gives its people work, `ready_town`.)
 fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
-    let want: u32 = std::env::var("FD_HOUSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
-    let work = std::env::var("FD_WORK").is_ok_and(|v| v != "0");
+    let want: u32 = std::env::var("AF_HOUSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
+    let work = std::env::var("AF_WORK").is_ok_and(|v| v != "0");
     let Some(((cx, cy), radius)) = ready_town(game, want, work) else {
         println!("no ground for a town hall within 1,900 px of the map's middle");
         return;
@@ -2346,7 +2346,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     // and with the screen on the town's middle at 1:1, those off it are
     // stepped as the window steps them.)
     game.never_wait = true;
-    game.lod = std::env::var("FD_LOD").map_or(true, |v| v != "0");
+    game.lod = std::env::var("AF_LOD").map_or(true, |v| v != "0");
     game.view = Some(crate::sim::View::of(cx, cy, 480.0, 270.0, 1));
     let total = if args.ticks == 0 { DAY_TICKS as u64 } else { args.ticks };
     let pace = std::time::Duration::from_secs_f64(1.0 / (TICKS_PER_SEC * SPEEDS[SPEEDS.len() - 1]) as f64);
@@ -3541,9 +3541,9 @@ fn gallery(args: &Args) {
     }
 }
 
-/// The save in FD_SAVE, or the save slot.
+/// The save in AF_SAVE, or the save slot.
 fn load_save() -> Result<Session, String> {
-    match std::env::var_os("FD_SAVE") {
+    match std::env::var_os("AF_SAVE") {
         Some(path) => crate::save::read_file(Path::new(&path)),
         None => crate::save::read(crate::save::Slot::Save),
     }
@@ -3551,18 +3551,18 @@ fn load_save() -> Result<Session, String> {
 
 /// The window's loop on a save (`load_save`), as on a 1920 x 1080 screen at
 /// the pixel size 4: `--ticks` frames (1,200 by default) a 60th of a second
-/// apart, the mouse over the world, at the view's step FD_VIEW out (0, the
-/// nearest, by default) and the speed FD_SPEED (the fastest by default).
+/// apart, the mouse over the world, at the view's step AF_VIEW out (0, the
+/// nearest, by default) and the speed AF_SPEED (the fastest by default).
 /// Prints how long the frames took - the ticks, the drawing of the world,
 /// and the rest (the interface) - how many ran over a 60th of a second, and
 /// the slowest; then how long a save takes, and how much of it the
 /// autosave leaves on the frame's thread (`save::write_behind`).
-/// With FD_TOWN (so many houses) it loads no save but makes a world and a
-/// town ready on it; FD_SKIP steps the game so many ticks first.
+/// With AF_TOWN (so many houses) it loads no save but makes a world and a
+/// town ready on it; AF_SKIP steps the game so many ticks first.
 fn frames(args: &Args) {
     let env = |name: &str, or: usize| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
-    // (FD_TOWN: no save, but a town of so many houses made ready, `ready_town`.)
-    let mut session = match env("FD_TOWN", 0) {
+    // (AF_TOWN: no save, but a town of so many houses made ready, `ready_town`.)
+    let mut session = match env("AF_TOWN", 0) {
         0 => match load_save() {
             Ok(s) => s,
             Err(e) => return println!("cannot load the save: {e}"),
@@ -3574,12 +3574,12 @@ fn frames(args: &Args) {
         }
     };
     let ladder = crate::render::view_ladder(4, 1);
-    let (scale, zoom) = ladder[env("FD_VIEW", 0).min(ladder.len() - 1)];
+    let (scale, zoom) = ladder[env("AF_VIEW", 0).min(ladder.len() - 1)];
     session.set_view(4, 1);
     (session.scale, session.cam.zoom) = (scale, zoom);
-    (session.speed, session.paused) = (env("FD_SPEED", SPEEDS.len() - 1).min(SPEEDS.len() - 1), false);
-    // (FD_SKIP: so many ticks stepped first - 3,600 from a new town's dawn is dusk.)
-    for _ in 0..env("FD_SKIP", 0) {
+    (session.speed, session.paused) = (env("AF_SPEED", SPEEDS.len() - 1).min(SPEEDS.len() - 1), false);
+    // (AF_SKIP: so many ticks stepped first - 3,600 from a new town's dawn is dusk.)
+    for _ in 0..env("AF_SKIP", 0) {
         session.game.tick();
     }
     // (As in the window: no tick waits for the fields, the unseen stepped less often.)
@@ -3630,7 +3630,7 @@ fn frames(args: &Args) {
 }
 
 /// The save inspector (`dokumentation/testing-plan.md`): loads a save - the
-/// file in FD_SAVE, or the save slot - and steps it on for `--ticks` (a day
+/// file in AF_SAVE, or the save slot - and steps it on for `--ticks` (a day
 /// by default), printing the town's health every three hours: the grown-ups
 /// by what they are doing, those without work, the stores, and every site
 /// and workplace not at work with the reason why (`sim::why`).
