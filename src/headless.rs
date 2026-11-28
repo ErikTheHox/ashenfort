@@ -98,7 +98,7 @@ pub fn run(args: &Args) {
         _ => {}
     }
     let t0 = Instant::now();
-    let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed });
+    let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed, wave_later: 0 });
     println!("world {}x{} generated in {:.0} ms", args.size, args.size, t0.elapsed().as_secs_f64() * 1000.0);
     let mut renderer = Renderer::new();
     let c = args.size as f32 / 2.0;
@@ -489,6 +489,10 @@ pub fn run(args: &Args) {
             ui.clear();
             SetupPage { pick: SETUP_FIRST }.draw(&mut ui, Some(SetupHit::Start));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game.png"), 1);
+            // And with the first wave 12 days later, the mouse on +6 DAYS.
+            ui.clear();
+            SetupPage { pick: [0, 1, 2] }.draw(&mut ui, Some(SetupHit::Pick(2, 1)));
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game_later.png"), 1);
             // The sound list (F8): two sounds locked, a bed and the tune
             // going on, and what was heard, the newest sounding still.
             ui.clear();
@@ -511,8 +515,8 @@ pub fn run(args: &Args) {
             let settings = crate::settings::Settings::default();
             // A town fallen after 2 years and 5 days, the third longest held.
             use crate::sim::score::Score;
-            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "VALLEY, NORMAL".to_string() };
-            let mut table: Vec<Score> = [(131, "VALLEY, EASY", 77012, 655), (90, "PASSES, EASY", 3301, 520), (52, "OPEN LAND, NORMAL", 918, 300), (21, "OPEN LAND, HARD", 12, 90)]
+            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "Valley".to_string() };
+            let mut table: Vec<Score> = [(131, "Valley, +12 days", 77012, 655), (90, "Passes, +6 days", 3301, 520), (52, "Open land, +12 days", 918201, 300), (21, "Open land", 12, 90)]
                 .into_iter()
                 .map(|(days, map, seed, peak)| Score { days, peak, seed, map: map.to_string(), ..Score::default() })
                 .collect();
@@ -3576,7 +3580,7 @@ fn frames(args: &Args) {
             Err(e) => return println!("cannot load the save: {e}"),
         },
         houses => {
-            let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed });
+            let mut game = Game::start(&crate::sim::Setup { layout: args.layout, size: args.size, seed: args.seed, wave_later: 0 });
             let Some(((x, y), _)) = ready_town(&mut game, houses as u32, true) else { return println!("no ground for a town") };
             Session::with_game(game, Camera { x, y, zoom: 1 })
         }

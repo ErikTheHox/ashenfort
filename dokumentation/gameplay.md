@@ -84,8 +84,9 @@ what is in the stores and on the stalls: what is on a shelf across the map feeds
 
 A new game picks its map (since 2026-11-23): how the mountains stand (*Map layouts* below), its
 size - small 4096, normal 8192 or large 16384 pixels a side, each a quarter of the next - and
-how hard the dead press ([military.md](military.md), *The dead*). It opens on a valley of the
-normal size with easy raids. A small map of open land is too small for a sea.
+when the first wave comes (since 2026-11-28; how hard the dead press from 2026-11-23 to
+2026-11-25): DEFAULT, +6 DAYS or +12 DAYS, all the dead do that many days later
+([military.md](military.md), *The dead*). It opens on a valley of the normal size, DEFAULT. A small map of open land is too small for a sea.
 
 Forest is the land's default state: dense, closed forest covers more than half of the
 map, with open land where it happens to fall - nothing special about the middle, where the
@@ -405,11 +406,12 @@ time or a few days after the first wave", so the first wave is met by the militi
 and no end tech "before first day of the next year"). While the raids are on, three buildings and
 one good wait for a day, for the player and the villagers alike; the button is dimmed as any
 locked one and says when and in how many days ("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5
-DAYS"). The day comes before whatever else the building needs.
+DAYS"). The day comes before whatever else the building needs. With the first wave later (the new
+game's FIRST WAVE) each opens that many days later.
 
-| What | Opens | Day of a game begun in spring |
+| What | Opens | Day of a game begun in spring, DEFAULT |
 |---|---|---|
-| Iron mine | The first day of the autumn the first wave comes in, 4 days before it (`IRON_BEFORE_WAVE`) | 16 |
+| Iron mine | 4 days before the first wave (`IRON_BEFORE_WAVE`): on DEFAULT the first day of its autumn ("OPENS BEFORE THE FIRST WAVE"; "OPENS IN AUTUMN" till 2026-11-28) | 16 |
 | Weaponsmith | The day the first wave comes (`WEAPONSMITH_WAVE`) | 20 |
 | Ballista | The day the third wave comes (`LATE_WAVE`) | 32, the first day of the second year |
 | Mail | The same day: none is wanted, and none made to order, before it; the weaponsmith's card says "MAIL IS MADE FROM THE THIRD WAVE - IN 12 DAYS" | 32 |
@@ -1489,7 +1491,7 @@ The game pauses under the **game over** page: how long the town held, and its re
 who lived in it at once, the newcomers, the born, the raids, the dead slain, the buildings burnt
 and smashed, and the deaths by cause (cut down by the dead, soldiers fallen, starved, frozen, of
 old age) - and the ten longest-held towns on this machine, this one in red if it is
-among them, each with its map's layout and the map's number (the difficulty too from 2026-11-23 to 2026-11-25;
+among them, each with its map's layout and the map's number (and the first wave's days late when not DEFAULT, "Valley, +6 days", since 2026-11-28; the difficulty from 2026-11-23 to 2026-11-25;
 its kind before). `NEW GAME`, `KEEP WATCHING` (the game runs on
 among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
 (`dokumentation/menus/game_over.png`)
@@ -2001,7 +2003,8 @@ town plan, a garrison's panel, a company's order menu, the trade panel, the war 
 screen, statistics, help, the list of where a good is made and a watched villager's note. The X
 on the town hall's card closes the town plan with it; the plan's own X closes only the plan, and
 it opens again with the card. A new game opens on the start message as a window - where to put
-the town hall, F1 for help, the map (its number, layout and kind) and how hard the dead press -
+the town hall, F1 for help, the map (its number, layout and kind) and the first wave (DEFAULT, +6
+or +12 DAYS) -
 with an X and a green OK. In a valley it opens with what the town is for (2026-11-23): "This
 town is the last defense of the safe land to the west. The dead come only from the east, to
 attack the nation. Hold at any cost." Elsewhere its first line is "The last people need a home".

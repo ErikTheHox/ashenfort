@@ -264,7 +264,7 @@ fn maps(out: &str) {
     for key in ["fjord", "highlands", "lakes", "plains"] {
         let Some(kind) = MapKind::named(key) else { continue };
         let seed = (1..).find(|&s| MapKind::of(s).key == kind.key).unwrap_or(1);
-        let game = Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: MAP_SIZE, seed });
+        let game = Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: MAP_SIZE, seed, wave_later: 0 });
         let path = Path::new(out).join(format!("map-{key}.png"));
         atlas(&game.world, &path);
         shrink(&path);
@@ -319,7 +319,7 @@ pub fn run(args: &Args) {
     maps(out);
     let (c, mut renderer) = (SIZE as f32 / 2.0, Renderer::new());
     let hall = (c, c);
-    let mut session = Session::with_game(Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: SIZE, seed: SEED }), Camera { x: c, y: c, zoom: 1 });
+    let mut session = Session::with_game(Game::start(&crate::sim::Setup { layout: crate::world::Layout::Open, size: SIZE, seed: SEED, wave_later: 0 }), Camera { x: c, y: c, zoom: 1 });
     session.game.stand_in = true;
     let _ = session.game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
     // (A town planner by it: only a planner's ring is built in of the

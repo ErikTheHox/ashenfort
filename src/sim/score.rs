@@ -133,7 +133,7 @@ impl Game {
             burnt: self.burnt,
             smashed: self.smashed,
             seed: self.world.seed as u64,
-            map: self.world.layout.name().to_string(),
+            map: if self.wave_later == 0 { self.world.layout.name().to_string() } else { format!("{}, +{} days", self.world.layout.name(), self.wave_later) },
         }
     }
 }

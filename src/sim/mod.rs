@@ -368,6 +368,11 @@ pub struct Game {
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
     pub raids: bool,
+    /// The days the dead come later than in a default game: the new game
+    /// page's FIRST WAVE (`config::WAVE_LATER`, `Game::first_raid`,
+    /// `Game::years_in`).
+    #[serde(default)]
+    pub wave_later: u32,
     /// Villagers and soldiers the dead have killed, buildings burnt down,
     /// and buildings and wall sections giants have smashed.
     pub killed: u32,
@@ -759,12 +764,14 @@ pub struct Setup {
     pub layout: Layout,
     pub size: usize,
     pub seed: u64,
+    /// The days the first wave comes late (`config::WAVE_LATER`).
+    pub wave_later: u32,
 }
 
 impl Setup {
     /// Open land and easy raids: the game as it was before there was a choice.
     pub fn plain(size: usize, seed: u64) -> Setup {
-        Setup { layout: Layout::Open, size, seed }
+        Setup { layout: Layout::Open, size, seed, wave_later: 0 }
     }
 }
 
@@ -788,6 +795,7 @@ impl Game {
         // (After `find_nodes`, which loading a save does again: `save::decode`.)
         game.world.made = game.world.chunk_hashes();
         game.raids = true;
+        game.wave_later = setup.wave_later;
         game
     }
 
@@ -834,6 +842,7 @@ impl Game {
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
+            wave_later: 0,
             killed: 0,
             fallen: 0,
             burnt: 0,
@@ -2341,7 +2350,7 @@ impl Game {
             return None;
         }
         match kind {
-            Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS IN AUTUMN")),
+            Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS BEFORE THE FIRST WAVE")),
             Kind::Weaponsmith => Some((self.raid_day(WEAPONSMITH_WAVE - 1), "OPENS WITH THE FIRST WAVE")),
             Kind::Ballista => Some((self.raid_day(LATE_WAVE - 1), "OPENS WITH THE THIRD WAVE")),
             _ => None,

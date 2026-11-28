@@ -1481,6 +1481,7 @@ impl Session {
             (String::new(), true),
             ("F1 FOR HELP".to_string(), true),
             (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
+            (if g.wave_later == 0 { "FIRST WAVE: DEFAULT".to_string() } else { format!("FIRST WAVE: +{} DAYS", g.wave_later) }, true),
         ]);
         lines
     }
