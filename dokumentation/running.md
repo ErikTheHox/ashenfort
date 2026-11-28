@@ -35,6 +35,7 @@ sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2
 | Where | Command |
 |---|---|
 | Windows (the real target) | `cargo xwin build --release --target x86_64-pc-windows-msvc`, then run the `.exe` |
+| Windows on ARM64 (a Snapdragon laptop) | `cargo xwin build --release --target aarch64-pc-windows-msvc`; the `.exe` under `aarch64-pc-windows-msvc/release/` |
 | WSL window (development) | `cargo run --release` (Linux builds need `libasound2-dev` for the sound) |
 
 The Windows `.exe` lands in the cargo target directory under

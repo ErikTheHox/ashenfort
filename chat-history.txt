@@ -4154,6 +4154,11 @@ make so massgraves can pick up bodies with a horse cart, so it can be done even 
   Where should the mass grave's horse cart come from? -> Its own cart (Recommended)
   How many enemy dead should one horse-cart trip take? -> 6 (Recommended)
 make it so town hall does not support auto build. only the "town planner" building allows automatic building.
+continue computer creashed
+now arm64 games clicking does not work, cant click on the main menu but it works on the x64
+snapdragon laptop, nothing lights up, 150% scale, touchpad, with mouse over
+it is this laptop that has this issue
+  miniquad never registers the window's state on ARM64 Windows. How should the fix go in? -> Vendor patched copy (Recommended)
 
 == Session 7a0d4c01 (2026-11-27) ==
 now itsinstalled, try to build it

@@ -4,6 +4,11 @@ One cargo package: a library with everything, and a small binary. Only `src/app.
 macroquad, so the simulation and the renderer run the same with or without a window. That is
 what makes headless screenshots and tests possible.
 
+miniquad (macroquad's window) is a patched copy in `vendor/miniquad` (`[patch.crates-io]` in
+`Cargo.toml`): 0.4.11 stored the window's state for its message handler only on x86 and
+x86_64, so on ARM64 Windows every mouse and key message was dropped (the menus could not be
+clicked). The two lines now go by pointer width. Drop the copy once a release does the same.
+
 The rules of the game are in [gameplay.md](gameplay.md); this file is about how the code does it.
 
 ## The window's screens
