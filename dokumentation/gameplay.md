@@ -775,6 +775,34 @@ reaping or clearing its land (clearing since 2026-11-26, the owner: "4 extra han
 to chop down the trees") takes four more hands than its jobs, so in the busy seasons the jobless work the fields
 (only the jobless: nobody leaves other work for a helper's place);
 when the work is done it lets them go again, to fetch and carry or take other work.
+
+**A farm in the forest** (the owner, 2026-11-28: "forest farms get a few more hands to clear the
+forest, even taking foresters ... people who decide to chop wood prefer to chop wood around
+forest farms first, if more space is needed"). A farm *short of room* is one with trees where
+this year's field is to go, while it sows, or with less sown and cleared than a full field,
+after. While it is:
+
+- it takes **eight more hands** than its jobs, not four, as long as it has trees to fell -
+  clearing, or sowing with forest where the field is to go;
+- **whoever fells for the stores fells on its land first**: a forester setting out from the
+  hut, a free hand from the hub they stand at, if the barn is within 400 px of where they set
+  out - the nearest such farm, the tree nearest its barn. Their wood goes to the stores as
+  ever. No more than four of them are sent to one farm's land at a time (a crowd treads the
+  crop down and fells the whole of the land in a spring), and a forester plants nothing again
+  on such land;
+- its land counts as **cleared when a tree is cut up**, whoever felled it. Till 2026-11-28 it
+  was counted when a hand was *sent* to a tree, felled or not, and in the sowing too, where
+  the ground is sown and counted as that: a few tries, or a spring's sowing, made a full
+  field of half a one, and the farm cleared nothing from summer to spring;
+- its hands go from the barn's door to a tree by a **planned way**, round the barn. They went
+  straight at it, and with the tree behind the barn stopped at the wall and came back to try
+  again - 3,700 times a year on a farm in thick forest.
+
+Measured on a farm with woods all round it and eight hands to begin with: 2,850, 3,400-4,100
+and 5,000 px sown in its first three springs before (of 7,200), and 250, 300-420 and 510-580
+meals; 3,800-4,800, 7,200 and 7,200 px after, and 45, 540-1,030 and 960-1,100 meals. The
+first year gives less: the field is sown later, behind the felling, and more feet are about
+on it.
 Marking a site leaves its trees standing: clearing them is work. Builders - whoever takes up
 the site, idle villagers among them - fell every tree on it and 2 px round it first, with axes,
 and the logs lie on the site as its first timber (a town hall's go into its yards); nothing goes
