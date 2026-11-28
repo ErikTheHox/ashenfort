@@ -40,3 +40,4 @@ bricks|a small stack of red clay bricks, rectangular, laid in rows (seed 21; roo
 pottery|a red-brown clay jug beside a bowl and a small pot
 wood_spears|a long wooden spear with a fire-hardened sharpened point, plain wooden shaft, diagonal (seed 21)
 wood_shields|a round wooden shield of planks bound with a rope rim, no metal (seed 21)
+eggs|three pale brown hen's eggs in a little nest of straw

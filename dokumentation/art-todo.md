@@ -22,6 +22,13 @@ down the list. When an image is done, take its entry off this list in the same c
 
 ## Waiting
 
+- **The eggs** (`assets/ui/goods/eggs.png`, 2026-11-28): a stand-in drawn by hand (no key on the
+  VM). Description in `tools/goods_icons.txt` (`eggs`); the command in the skill's *Goods icons*.
+
+- **The build menu's henhouse** (`assets/ui/buildings/henhouse.png`, 2026-11-28): a stand-in, a
+  copy of the pig farm's (no key on the VM). Description in `tools/building_icons.txt`
+  (`henhouse`), its command on the file's first lines.
+
 - **The build menu's woodwright** (`assets/ui/buildings/woodwright.png`, 2026-11-26): a stand-in,
   a copy of the carpenter's (no key on the VM). Description in `tools/building_icons.txt`
   (`woodwright`), its command on the file's first lines.

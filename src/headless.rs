@@ -2566,11 +2566,12 @@ fn title_scene(args: &Args) {
 }
 
 /// Every kind with places to work at (`Kind::jobs`).
-const WORKPLACES: [Kind; 32] = [
+const WORKPLACES: [Kind; 33] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
     Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
     Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::Graveyard, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner, Kind::MassGrave,
+    Kind::Henhouse,
 ];
 
 /// The workplaces audited (the owner, 2026-11-24: "test each building"):
@@ -3425,7 +3426,7 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place TOWN HALL: {e}");
     }
-    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm, Kind::PavingYard];
+    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm, Kind::PavingYard, Kind::Henhouse];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
@@ -3512,8 +3513,8 @@ fn gallery(args: &Args) {
             game.put(y, cargo, (Kind::StorageYard.store_room(cargo as usize) as f32 * share) as u32);
         }
     }
-    for (name, x, y) in [("gallery_top", 240.0, 135.0)] {
-        let mut frame = Frame::new(480, 270);
+    for (name, x, y) in [("gallery_top", 268.0, 135.0)] {
+        let mut frame = Frame::new(536, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
     }

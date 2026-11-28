@@ -222,7 +222,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 32] = [
+pub const TRADES: [Kind; 33] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -235,6 +235,7 @@ pub const TRADES: [Kind; 32] = [
     Kind::HayCutter,
     Kind::SheepFarm,
     Kind::PigFarm,
+    Kind::Henhouse,
     Kind::Dock,
     // The mines before the foresters (owner, 2026-11-21).
     Kind::CoalMine,
@@ -495,6 +496,8 @@ pub struct Game {
     pub wood_spears: u32,
     #[serde(default)]
     pub wood_shields: u32,
+    #[serde(default)]
+    pub eggs: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -909,6 +912,7 @@ impl Game {
             pottery: 0,
             wood_spears: 0,
             wood_shields: 0,
+            eggs: 0,
             carts_out: [0, 0],
             carting: 0,
             ground_of: Vec::new(),
@@ -1302,6 +1306,7 @@ impl Game {
             Cargo::Pottery => self.pottery,
             Cargo::WoodSpears => self.wood_spears,
             Cargo::WoodShields => self.wood_shields,
+            Cargo::Eggs => self.eggs,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1349,6 +1354,7 @@ impl Game {
             Cargo::Pottery => &mut self.pottery,
             Cargo::WoodSpears => &mut self.wood_spears,
             Cargo::WoodShields => &mut self.wood_shields,
+            Cargo::Eggs => &mut self.eggs,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -1987,7 +1993,7 @@ impl Game {
         let mut made = 0;
         for b in self.buildings.iter().flatten().filter(|b| b.built) {
             let share = match b.kind() {
-                Kind::Hunter | Kind::Dock | Kind::Forager => (1, 1),
+                Kind::Hunter | Kind::Dock | Kind::Forager | Kind::Henhouse => (1, 1),
                 // (A slaughtered pig gives MEAT_PER_PIG meat and a hide.)
                 Kind::PigFarm => (MEAT_PER_PIG as u32, MEAT_PER_PIG as u32 + 1),
                 _ => continue,
@@ -2559,6 +2565,7 @@ impl Game {
             flock: match pose.kind {
                 Kind::SheepFarm => FLOCK_START,
                 Kind::PigFarm => PIGS_START,
+                Kind::Henhouse => HENS,
                 _ => 0,
             },
             tier: 1,
@@ -3634,6 +3641,30 @@ impl Game {
         self.tally(Cargo::Meat, meat, 0);
         self.tally(Cargo::Hides, hides, 0);
         self.tend_pigs();
+        self.tend_hens();
+    }
+
+    /// Each day, at every henhouse with a hen keeper: the hens eat HEN_FEED
+    /// of the feed carried there (`feed_pigs`: what pigs eat) and, fed, lay
+    /// HEN_EGGS eggs - winter too - set by for the haulers (`stored`), as
+    /// many as there is room for. Unfed, they lay nothing.
+    fn tend_hens(&mut self) {
+        const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
+        let mut laid = 0;
+        for i in 0..self.buildings.len() {
+            if !self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Henhouse && b.workers > 0 && b.flock > 0) {
+                continue;
+            }
+            if self.feed_pigs(i as u16, HEN_FEED) < HEN_FEED {
+                continue;
+            }
+            let Some(b) = self.buildings[i].as_mut() else { continue };
+            let eggs = HEN_EGGS.min(FULL.saturating_sub(b.stored));
+            b.stored += eggs;
+            b.count_made(Cargo::Eggs, eggs as u32);
+            laid += eggs as u32;
+        }
+        self.tally(Cargo::Eggs, laid, 0);
     }
 
     /// Pigs at building `i` eat up to `want` of the feed carried there, any

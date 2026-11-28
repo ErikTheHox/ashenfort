@@ -210,6 +210,8 @@ pub enum Cargo {
     /// of planks, the militia's if there is one.
     WoodSpears,
     WoodShields,
+    /// Laid at the henhouse (the owner, 2026-11-28): food, eaten as any.
+    Eggs,
 }
 
 impl Cargo {
@@ -256,6 +258,7 @@ impl Cargo {
         Cargo::Pottery,
         Cargo::WoodSpears,
         Cargo::WoodShields,
+        Cargo::Eggs,
     ];
 
     /// Arms and armour, kept in the armory.
@@ -265,7 +268,7 @@ impl Cargo {
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
 
     /// Everything that can be eaten.
-    pub const EDIBLE: [Cargo; 7] = [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat];
+    pub const EDIBLE: [Cargo; 8] = [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat, Cargo::Eggs];
 
     /// The figure the player is shown for `n` of this good: arrows by the
     /// arrow, a unit being a sheaf of ARROW_SHEAF (the owner, 2026-11-24:
@@ -603,6 +606,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         // (The wool shorn, waiting in the shed.)
         Kind::SheepFarm => Some(Cargo::Wool),
         Kind::PigFarm => Some(Cargo::Meat),
+        Kind::Henhouse => Some(Cargo::Eggs),
         Kind::Carpenter => Some(b.making),
         // (Only ever arms: a smith that has made nothing yet holds the
         // default - barrels - which is never its.)
@@ -718,7 +722,7 @@ const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 /// What is eaten, in the order it is eaten: what keeps least first - meat
 /// and fish, then bread, then whatever else is in store - wheat and flour as
 /// porridge. (Honey is for the brewery, no longer eaten.)
-pub const MEALS: [Cargo; 7] = [Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour];
+pub const MEALS: [Cargo; 8] = [Cargo::Meat, Cargo::Fish, Cargo::Eggs, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour];
 
 /// What pigs eat: any food but meat (owner, 2026-11-20), in the order it is
 /// fed to them - the plainest first.
@@ -1922,6 +1926,8 @@ impl Game {
             Kind::SheepFarm => !b.yard_clear || b.flock > 0,
             // Pigs are tended while there are pigs - fed or not.
             Kind::PigFarm => !b.yard_clear || b.flock > 0,
+            // Hens are kept all day, all year.
+            Kind::Henhouse => b.flock > 0,
             // The dead to bury, and room to bury them - once the ground is cleared.
             Kind::Graveyard => !b.yard_clear || (!self.bodies.is_empty() && self.free_plot(b).is_some()),
             // The pit to dig or to cover, or the fallen dead to throw in.
@@ -3609,7 +3615,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Henhouse | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard | Kind::MassGrave => {
                         n.path.clear();
@@ -4549,7 +4555,8 @@ impl Game {
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)
-            Some(Kind::Market | Kind::TownPlanner) if phase == Phase::Day => return,
+            // (And a hen keeper tends the hens at the coop.)
+            Some(Kind::Market | Kind::TownPlanner | Kind::Henhouse) if phase == Phase::Day => return,
             _ => {}
         }
         if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) || !self.farm_hand(n) {

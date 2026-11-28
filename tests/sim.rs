@@ -13288,3 +13288,34 @@ fn fishers_fish_through_the_ice_in_winter() {
     assert!(winter > 0, "fishers should catch something through the ice (summer {summer})");
     assert!(winter * 2 < summer, "a winter's catch is about a quarter of a summer's: winter {winter}, summer {summer}");
 }
+
+/// A henhouse's hens, fed, lay HEN_EGGS eggs a day - winter too - and eat
+/// HEN_FEED of the feed carried to it; unfed, they lay nothing (the owner,
+/// 2026-11-28).
+#[test]
+fn hens_lay_when_fed_winter_too() {
+    let laid = |feed: u32| {
+        let mut game = bare_game(9);
+        game.place_built(pose(Kind::TownHall, 256.5, 256.5, 0.0, 1.0)).unwrap();
+        let hen = game.place_built(pose(Kind::Henhouse, 330.5, 256.5, 0.0, 1.0)).unwrap();
+        // (Mid-winter, so it is laid in winter: the clock turned before anyone comes.)
+        game.clock.tick = (YEAR_TICKS as f32 * 0.8) as u64;
+        game.npcs.clear();
+        game.add_settlers(4);
+        game.npcs[0].job = hen;
+        let b = game.buildings[hen as usize].as_mut().unwrap();
+        b.goods[Cargo::Grain as usize] = feed;
+        b.workers = 1;
+        // (The people fed on meat, which hens do not eat: no feed in the
+        // stores for the haulers to bring.)
+        game.set_stock(Cargo::Food, 0);
+        game.set_stock(Cargo::Meat, 500);
+        run(&mut game, DAY_TICKS);
+        let b = game.buildings[hen as usize].as_ref().unwrap();
+        (b.made[0], b.goods[Cargo::Grain as usize])
+    };
+    let (eggs, left) = laid(HEN_FEED * 3);
+    assert_eq!(eggs, HEN_EGGS as u32, "a day's eggs, fed");
+    assert_eq!(left, HEN_FEED * 2, "a day's feed eaten");
+    assert_eq!(laid(0).0, 0, "unfed, they lay nothing");
+}
