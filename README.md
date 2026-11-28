@@ -20,7 +20,8 @@ army and hold the line against the dead.
 - **It uses the whole machine.** The world is drawn on the CPU across every core, and the town
   is meant to grow until the machine is the limit.
 
-Status: in development, playable. There are no releases to download yet - build it (below).
+Status: in development, playable. The newest release is on [ashenfort.com](https://ashenfort.com)
+to download (Windows and Linux, x64 and ARM64) and to try in a browser - or build it (below).
 The rules of the world are in [`dokumentation/gameplay.md`](dokumentation/gameplay.md).
 
 ## Supported systems and builds
