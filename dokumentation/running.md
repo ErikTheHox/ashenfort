@@ -111,7 +111,10 @@ repositories (Settings > Secrets and variables > Actions): a fine-grained token 
 `ashenfort-site` only, permissions *Contents* and *Pull requests*, read and write. Without it
 the release is still made and the last job fails, saying so; set it and run that job again.
 
-Tried 2026-11-28 with the tag `v0.1.0-test1` (deleted since, with its release).
+Tried 2026-11-28 with the tag `v0.1.0-test1` (deleted since, with its release). **The first
+release, `v0.1.0`, was made this way the same day:** tagged 20:57 UTC, all five built and
+released by 21:04, on ashenfort.com at 21:05 - the four builds answering under `/download/`
+as files to keep, the one fetched back with the release's checksum, the demo the release's.
 
 **A town ready made** (since 2026-11-28): `ashenfort --town HOUSES [--size PIXELS] [--seed N]`
 opens the window on a town of so many houses with work for its people (`ready_town`, as the

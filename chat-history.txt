@@ -4260,6 +4260,9 @@ how did it go?
 Look int o how we can build this project on merges into main branches, or that i do a tagged version, probably on tags is better so i can work on new branches. and then deploy thse files to the website for download we will need the arm64, x64 for windows and linux, and a webbuild for the webgame. there is another agent working in this folder as well so you might need to clone it into a new temp folder
   The game repo is private, so visitors cannot fetch files from its GitHub releases. Where should ashenfort.com get the four downloads (about 42 MB each) and the web build from? -> Baked into site image (Recommended)
   The site's main branch is the live site. When you push a tag vX.Y.Z on the game, how should the new release reach ashenfort.com? -> Automatic (Recommended)
+tell me more on this token you need, what should it be named in the web
+its now done
+  The token is in place in both repositories. Shall I tag v0.1.0 on the game's main now? That is the first release: the four builds become downloadable on ashenfort.com and the web demo is replaced, about 15 minutes after the tag. -> Tag v0.1.0 now (Recommended)
 
 == What came of it: pull requests merged into main ==
 

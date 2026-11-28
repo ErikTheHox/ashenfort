@@ -312,7 +312,7 @@ Each merged on its own.
 | 2 | **The site:** `index.html` in its own repository, its look, the pictures in; download and play buttons waiting (built 2026-11-28) | Read in a browser on a wide screen and a phone |
 | 3 | **The browser demo:** the window for `wasm32`, the site's `play/`; size, loading and frame times measured (built 2026-11-28) | A town grows in Edge and Firefox - or the numbers say it cannot, and the owner decides |
 | 4 | **The trailer:** the `trailer` scenario, `tools/trailer.sh`, the loops; into the site (built 2026-11-28) | Watched from start to end |
-| 5 | **Public:** the terms read, the history searched, `LICENSE`, `THIRD-PARTY.md`, the README (all done 2026-11-28; the sound is in the way: *Going open source*); the owner makes the repository public; the Pages and release workflows; `v0.1.0` | The site answers at its address and the downloads start |
+| 5 | **Public:** the terms read, the history searched, `LICENSE`, `THIRD-PARTY.md`, the README (all done 2026-11-28; the sound is in the way: *Going open source*); the owner makes the repository public; the Pages and release workflows; `v0.1.0` (released 2026-11-28, with the repository still private: the downloads are on ashenfort.com, *Downloads*) | The site answers at its address and the downloads start |
 | 6 | **Later:** sound and saves in the browser; a name of its own; an itch.io page (free, where players look; it takes the same browser build); a played video | - |
 
 Telling people, once it is up: itch.io, the Rust game development newsletter and its forum,
