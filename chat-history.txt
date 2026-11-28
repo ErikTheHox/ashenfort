@@ -4775,3 +4775,4 @@ do the forager fix, the famr fix, and check 3. then start simulatin
 2026-11-28 11:01 UTC  PR #632: The game in a browser (tools/build.sh web, the website's demo) and the trailer (tools/trailer.sh) - website phases 3 and 4
 2026-11-28 11:19 UTC  PR #633: Foragers a third weaker (2 food a find), farms founded on open land first, and the town's reach counted right - town houses with the houses, half the build area at most - so farms and lodges are founded again; the food buildings measured again
 2026-11-28 17:04 UTC  PR #635: website-plan - the site is live at ashenfort.com, served from the owner's homelab (docs)
+2026-11-28 17:18 UTC  PR #636: The repository renamed on GitHub - ErikTheHox/ashenfort (docs)
