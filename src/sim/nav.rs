@@ -349,6 +349,19 @@ fn block_costs(base: &[u8], wear: &[u8], n: usize, xs: std::ops::Range<usize>, y
     out
 }
 
+/// A cell's cost to the dead (`Nav::dead_costs`), from its cost to the
+/// living, its base cost and its wear - a shut cell's wear its mark.
+#[inline]
+fn dead_cost(cost: u8, base: u8, wear: u8) -> u8 {
+    match (base, wear) {
+        (0, CLIMB_MARK) => COST_CLIMB as u8,
+        (0, STONE_MARK) => COST_STONE as u8,
+        (0, WADE_MARK) => COST_WADE as u8,
+        (0, _) => cost,
+        _ => COST_GRASS as u8,
+    }
+}
+
 /// How a search for a way (`Nav::search`) ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Search {
@@ -601,17 +614,21 @@ impl Nav {
     /// shut by a stone wall COST_STONE, a stream's COST_WADE.
     pub fn dead_costs(&self) -> Vec<u8> {
         // (On every core: a map's 16 million cells took the tick some 10 ms.)
-        self.cost
-            .par_iter()
-            .zip(self.base.par_iter().zip(self.wear.par_iter()))
-            .map(|(&c, (&b, &w))| match (b, w) {
-                (0, CLIMB_MARK) => COST_CLIMB as u8,
-                (0, STONE_MARK) => COST_STONE as u8,
-                (0, WADE_MARK) => COST_WADE as u8,
-                (0, _) => c,
-                _ => COST_GRASS as u8,
-            })
-            .collect()
+        self.cost.par_iter().zip(self.base.par_iter().zip(self.wear.par_iter())).map(|(&c, (&b, &w))| dead_cost(c, b, w)).collect()
+    }
+
+    /// `dead_costs` over a window of the grid alone - `w` by `h` cells from
+    /// (x0, y0) - row by row (`tide::TideAsk`).
+    pub fn dead_costs_in(&self, (x0, y0, w, h): (usize, usize, usize, usize)) -> Vec<u8> {
+        let n = self.n;
+        let mut out = vec![0u8; w * h];
+        out.par_chunks_mut(w.max(1)).enumerate().for_each(|(ly, row)| {
+            let from = (y0 + ly) * n + x0;
+            for (lx, c) in row.iter_mut().enumerate() {
+                *c = dead_cost(self.cost[from + lx], self.base[from + lx], self.wear[from + lx]);
+            }
+        });
+        out
     }
 
     #[inline]
@@ -1103,10 +1120,78 @@ impl FieldWork {
         FieldWork { at: (x0, y0, w, h), pw, local, pdir, dist, buckets, queued: 1, d: 0 }
     }
 
+    /// The work set up for a field with many goals (`tide::TideAsk`): over
+    /// `cost`, the costs of a window of the grid alone - `at`, its corner
+    /// and size in cells - toward the nearest of `seeds`, cells of the
+    /// window (row by row) that are open.
+    pub fn seeded(cost: &[u8], at: (usize, usize, usize, usize), seeds: impl Iterator<Item = usize>) -> FieldWork {
+        let (_, _, w, h) = at;
+        let pw = w + 2;
+        let mut local = vec![0u8; pw * (h + 2)];
+        for ly in 0..h {
+            local[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w].copy_from_slice(&cost[ly * w..(ly + 1) * w]);
+        }
+        let mut pdir = vec![DIR_NONE; local.len()];
+        let mut dist = vec![u32::MAX; local.len()];
+        let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); BUCKETS];
+        let mut queued = 0;
+        for k in seeds {
+            let g = (k / w + 1) * pw + k % w + 1;
+            if local[g] != 0 && dist[g] != 0 {
+                (dist[g], pdir[g]) = (0, DIR_GOAL);
+                buckets[0].push(g as u32);
+                queued += 1;
+            }
+        }
+        FieldWork { at, pw, local, pdir, dist, buckets, queued, d: 0 }
+    }
+
+    /// How far each cell of the window is from the goal, as the field goes
+    /// (the costs of the cells stepped from and onto, 5 times straight, 7
+    /// aslant: 50 a pixel over open ground to the dead); u32::MAX where no
+    /// way leads.
+    pub fn heights(&self) -> Vec<u32> {
+        let ((_, _, w, h), pw) = (self.at, self.pw);
+        let mut out = vec![u32::MAX; w * h];
+        if self.dist.is_empty() {
+            return out;
+        }
+        for ly in 0..h {
+            out[ly * w..(ly + 1) * w].copy_from_slice(&self.dist[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w]);
+        }
+        out
+    }
+
     /// Works on, through at most `most` cells and then to the end of the
     /// distance it is at. How many cells it went through; none left when
     /// the field is whole (`done`).
     pub fn work(&mut self, most: usize) -> usize {
+        self.work_on(most, u32::MAX)
+    }
+
+    /// Works on till every cell nearer the goals than `stop` has its way:
+    /// further goals, `stop` from the first (`goal_from_here`), are then
+    /// set (`tide::TideAsk`: a wall's face, as far from the town as the
+    /// wall takes to climb).
+    pub fn work_to(&mut self, stop: u32) {
+        self.work_on(usize::MAX, stop);
+        self.d = self.d.max(stop);
+    }
+
+    /// A further goal: cell `k` of the window (row by row), as far from
+    /// the first goals as the work has come (`work_to`), its way `dir` -
+    /// if no way found till now is as short.
+    pub fn goal_from_here(&mut self, k: usize, dir: u8) {
+        let (_, _, w, _) = self.at;
+        let g = (k / w + 1) * self.pw + k % w + 1;
+        if !self.local.is_empty() && self.local[g] != 0 && self.dist[g] > self.d {
+            (self.dist[g], self.pdir[g]) = (self.d, dir);
+            self.buckets[self.d as usize & (BUCKETS - 1)].push(g as u32);
+            self.queued += 1;
+        }
+    }
+
+    fn work_on(&mut self, most: usize, stop: u32) -> usize {
         let pw = self.pw;
         // Each way's step, and its two parts (for the corners it passes).
         let across: [isize; 8] = DIRS.map(|(dx, _)| dx as isize);
@@ -1114,7 +1199,7 @@ impl FieldWork {
         let step: [isize; 8] = std::array::from_fn(|k| across[k] + down[k]);
         let (local, pdir, dist, buckets) = (&self.local, &mut self.pdir, &mut self.dist, &mut self.buckets);
         let (mut queued, mut d, mut worked) = (self.queued, self.d, 0usize);
-        while queued > 0 && worked < most {
+        while queued > 0 && worked < most && d < stop {
             let slot = d as usize & (BUCKETS - 1);
             let mut items = std::mem::take(&mut buckets[slot]);
             worked += items.len();

@@ -96,6 +96,7 @@ pub fn run(args: &Args) {
         "title" => return title_scene(args),
         "tools" => return tools_shots(args),
         "assault" => return assault(args),
+        "wave" => return wave(args),
         "promo" => return crate::promo::run(args),
         #[cfg(not(target_arch = "wasm32"))]
         "trailer" => return crate::trailer::run(args),
@@ -1351,7 +1352,7 @@ pub fn run(args: &Args) {
             game.skeletons.push(crate::sim::dead::Skeleton::new(99, 384.0, 40.0, crate::sim::dead::DeadKind::Giant));
             // (Arrayed, as a raid comes: `dead::Muster`.)
             let ids: Vec<u32> = game.skeletons.iter().map(|s| s.id).collect();
-            game.musters.push(crate::sim::dead::Muster::arrayed(1, &ids));
+            game.array_raid(1, &ids);
             for (ticks, name) in [(350, "horde_coming"), (500, "horde_forest"), (700, "horde_through")] {
                 for _ in 0..ticks {
                     game.tick();
@@ -3771,12 +3772,23 @@ fn tools_shots(args: &Args) {
 /// the wall or inside it - and at the end when the first came to the wall,
 /// when half and nine in ten of them had, and the tick's cost. Pictures of
 /// the east face as the first arrive, and 300, 900 and 2,400 ticks on.
+///
+/// With `AF_SIDE=1` the wall is the middle half of that east side alone,
+/// 320 px of it, before a town three times as broad: two rows of houses
+/// 960 px from end to end. It then also prints how many of the dead went
+/// over the wall and how many passed it by on their way to the town (the
+/// owner, 2026-11-29: "if there is a straight line to town, enemies should
+/// not go out of their way to hit it"). (The wave rises 670 px out: it has
+/// the time to spread to some 630 px across, no more.) With `AF_BREACH=1` a section of the ring's east side
+/// 160 px north of its middle is knocked down as the first come to the
+/// wall, and it prints how many went through the gap.
 fn assault(args: &Args) {
     use crate::sim::dead::RaidMix;
     use crate::sim::debug::Side;
     use crate::sim::Command;
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (dead, giants, gate, bows) = (env("AF_DEAD", 300), env("AF_GIANTS", 0), env("AF_GATE", 1) != 0, env("AF_BOWS", 0));
+    let (side, breach) = (env("AF_SIDE", 0) != 0, env("AF_BREACH", 0) != 0);
     let size = 2048;
     let mut game = Game::with_world(World::blank(size), args.seed);
     (game.autonomy, game.locks_off) = (false, true);
@@ -3784,12 +3796,22 @@ fn assault(args: &Args) {
     let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c + 0.5, y: c + 0.5, dx: 0.0, dy: 1.0 });
     (game.debug.instant_build, game.debug.instant_garrison) = (true, true);
     let corners = [(c - r, c - r), (c + r, c - r), (c + r, c + r), (c - r, c + r)];
-    for k in 0..4 {
-        if let Err(why) = game.apply(Command::PlaceLine(Kind::StoneWall, corners[k], None, corners[(k + 1) % 4], false)) {
+    // (The length of the east side's wall either way of its middle.)
+    let half = if side { r / 2.0 } else { r };
+    for k in if side { 1..2 } else { 0..4 } {
+        let (a, b) = if side { ((c + r, c - half), (c + r, c + half)) } else { (corners[k], corners[(k + 1) % 4]) };
+        if let Err(why) = game.apply(Command::PlaceLine(Kind::StoneWall, a, None, b, false)) {
             return println!("the wall's side {k} could not be laid: {why}");
         }
     }
-    if gate && let Err(why) = game.apply(Command::CutGate(c + r, c)) {
+    if side {
+        for k in 0..13 {
+            for x in [c - 60.5, c + 60.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: c - 480.0 + 80.0 * k as f32 + 0.5, dx: 1.0, dy: 0.0 });
+            }
+        }
+    }
+    if gate && !side && let Err(why) = game.apply(Command::CutGate(c + r, c)) {
         return println!("no gatehouse could be cut: {why}");
     }
     if bows > 0 {
@@ -3831,6 +3853,11 @@ fn assault(args: &Args) {
     let mut renderer = Renderer::new();
     let mut touched: std::collections::HashMap<u32, u64> = Default::default();
     let (mut first, mut shots, t0) = (None, 0, Instant::now());
+    // (Those who were up on the east side's wall, went through the gap
+    // knocked in it, or came west of its line beyond its ends.)
+    let (mut over, mut through, mut past, mut west): (std::collections::HashSet<u32>, std::collections::HashSet<u32>, std::collections::HashSet<u32>, std::collections::HashSet<u32>) = Default::default();
+    let gap = (c + r, c - 160.0);
+    let mut fallen = false;
     println!("tick   left  at the wall  east face  whole ring  by the gate  on the wall  inside");
     let mut tick = 0u64;
     while tick < 9000 && !game.skeletons.is_empty() {
@@ -3839,6 +3866,20 @@ fn assault(args: &Args) {
         let mut bins = [false; 160];
         let (mut at, mut by_gate, mut on, mut inside) = (0, 0, 0, 0);
         for s in game.skeletons.iter().filter(|s| !s.kind.flies()) {
+            if (s.x - (c + r)).abs() <= 8.0 && (s.y - c).abs() <= half + 8.0 {
+                if breach && fallen && (s.y - gap.1).abs() < 20.0 {
+                    through.insert(s.id);
+                } else {
+                    over.insert(s.id);
+                }
+            }
+            // (By where it first came west of the wall's line.)
+            if side && s.x < c + r - 8.0 && !over.contains(&s.id) && !west.contains(&s.id) {
+                west.insert(s.id);
+                if (s.y - c).abs() > half + 8.0 {
+                    past.insert(s.id);
+                }
+            }
             let d = out(s.x, s.y);
             if d > 12.0 {
                 continue;
@@ -3853,6 +3894,15 @@ fn assault(args: &Args) {
             at += 1;
             bins[((along(s.x, s.y) / 16.0) as usize).min(159)] = true;
             by_gate += ((s.x - (c + r)).hypot(s.y - c) < 48.0) as u32;
+        }
+        if breach && !fallen && first.is_some() {
+            if let Some(b) = game.building_at(gap.0, gap.1) {
+                for _ in 0..8 {
+                    game.batter(b, GIANT_BLOW);
+                }
+                fallen = true;
+                println!("a section knocked down at tick {tick}");
+            }
         }
         if tick.is_multiple_of(100) && first.is_some() {
             let face = bins[..40].iter().filter(|&&b| b).count() as f32 / 40.0;
@@ -3871,7 +3921,111 @@ fn assault(args: &Args) {
     let mut ticks: Vec<u64> = touched.values().copied().collect();
     ticks.sort_unstable();
     let nth = |share: f32| ticks.get(((all as f32 * share) as usize).saturating_sub(1)).map_or("never".to_string(), |t| (t - ticks[0]).to_string());
+    if side || breach {
+        let only_over = over.difference(&through).filter(|id| !past.contains(id)).count();
+        println!("{} went over the wall, {} through the gap, {} passed it by", only_over, through.len(), past.len());
+    }
     println!("{all} rose; {} came to the wall - the first {} ticks after rising, half of all {} ticks after the first, nine in ten {}; {} left, {} slain; {:.2} ms a tick", ticks.len(), ticks.first().copied().unwrap_or(0), nth(0.5), nth(0.9), game.skeletons.len(), game.slain, t0.elapsed().as_secs_f64() * 1000.0 / tick.max(1) as f64);
+}
+
+/// A wave on a saved town (`load_save`: `AF_SAVE`, else the save slot), to
+/// see the tide on a real map (`dokumentation/horde-plan.md`): `AF_DEAD`
+/// skeletons (300) and `AF_GIANTS` giants spawned from the side `AF_FROM`
+/// (1 east, 2 south, 3 west, 4 north; 0, where the next raid would come
+/// from), followed for `--ticks` (12,000). Prints the tide's window and how
+/// long it takes to make; every 500 ticks how many of the dead are far off
+/// (beyond the tide), on their way, within the gathering's 300 px, and in
+/// the town, how many buildings burn, and whether the raid has halted and
+/// stormed; any of them that stood still 1,500 ticks short of the town,
+/// neither gathered nor in it (and, for the first of those still there,
+/// its way as it stands and a picture, `wave_stuck.png`); and the tick's
+/// cost. Pictures of their middle at the horn and 600 ticks on
+/// (`wave_horn.png`, `wave_storm.png`).
+fn wave(args: &Args) {
+    use crate::sim::dead::RaidMix;
+    use crate::sim::debug::Side;
+    let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    let mut session = match load_save() {
+        Ok(s) => s,
+        Err(e) => return println!("cannot load the save: {e}"),
+    };
+    let game = &mut session.game;
+    println!("{} people, {} buildings ({} wall sections, {} gatehouses, {} towers), {} soldiers", game.pop, game.buildings.iter().flatten().count(), game.buildings.iter().flatten().filter(|b| b.kind() == Kind::StoneWall).count(), game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Gate).count(), game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Tower).count(), game.soldiers.len());
+    while game.dead_far.is_none() {
+        game.tick();
+    }
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2]) = (env("AF_DEAD", 300), env("AF_GIANTS", 0));
+    let side = [Side::Next, Side::East, Side::South, Side::West, Side::North][env("AF_FROM", 1).min(4) as usize];
+    if let Err(why) = game.spawn_wave(RaidMix::of(mix), side) {
+        return println!("no wave: {why}");
+    }
+    let t0 = Instant::now();
+    game.make_tide();
+    let made = t0.elapsed().as_secs_f64() * 1000.0;
+    match game.tide.as_ref() {
+        Some(t) => println!("the tide: {} x {} cells from ({}, {}), made in {made:.0} ms", t.way.w, t.way.h, t.way.x0 * CELL, t.way.y0 * CELL),
+        None => return println!("no tide"),
+    }
+    let ticks = if args.ticks == 0 { 12_000 } else { args.ticks };
+    let start = game.clock.tick;
+    let mut last: std::collections::HashMap<u32, ((f32, f32), u64)> = Default::default();
+    let mut stuck: Vec<(u32, i32, i32, u64)> = Vec::new();
+    let (mut horn, mut shots, t0) = (None, 0, Instant::now());
+    println!("tick   left  far off  on the way  gathering  in the town  burning  halted  stormed");
+    for _ in 0..ticks {
+        session.game.tick();
+        let game = &session.game;
+        let tick = game.clock.tick - start;
+        let muster = game.musters.last();
+        let (halted, stormed) = (muster.is_some_and(|m| m.halted.is_some()), muster.is_some_and(|m| m.storm.is_some()));
+        if stormed && horn.is_none() {
+            horn = Some(tick);
+        }
+        let near = |s: &crate::sim::dead::Skeleton| game.tide.as_ref().and_then(|t| t.near_at(s.x, s.y));
+        for s in game.skeletons.iter().filter(|s| !s.kind.flies()) {
+            let e = last.entry(s.id).or_insert(((s.x, s.y), tick));
+            if (s.x - e.0 .0).hypot(s.y - e.0 .1) > 2.0 || s.reached || near(s).is_some_and(|d| d < 100.0) || (halted && !stormed) {
+                *e = ((s.x, s.y), tick);
+            } else if tick - e.1 == 1_500 {
+                stuck.push((s.id, s.x as i32, s.y as i32, tick));
+            }
+        }
+        if tick.is_multiple_of(500) {
+            let (mut far, mut way, mut gathering, mut town) = (0, 0, 0, 0);
+            for s in game.skeletons.iter().filter(|s| !s.kind.flies()) {
+                match near(s) {
+                    _ if s.reached => town += 1,
+                    None => far += 1,
+                    Some(d) if d <= RAID_MUSTER + 8.0 => gathering += 1,
+                    Some(_) => way += 1,
+                }
+            }
+            println!("{tick:>5}  {:>5}  {far:>7}  {way:>10}  {gathering:>9}  {town:>11}  {:>7}  {halted:>6}  {stormed:>7}", game.skeletons.len(), game.buildings.iter().flatten().filter(|b| b.burning > 0).count());
+        }
+        for (k, (at, name)) in [(0u64, "wave_horn"), (600, "wave_storm")].into_iter().enumerate() {
+            if shots == k && horn.is_some_and(|h| tick == h + at) {
+                let n = game.skeletons.len().max(1) as f32;
+                let (mx, my) = game.skeletons.iter().fold((0.0, 0.0), |(x, y), s| (x + s.x / n, y + s.y / n));
+                shot(game, &mut session.renderer, mx, my, 2, name, &args.out);
+                shots += 1;
+            }
+        }
+        if game.skeletons.is_empty() {
+            break;
+        }
+    }
+    let game = &session.game;
+    println!("stood still 1,500 ticks short of the town: {stuck:?}");
+    // (The first of them still there, as it stands: its way, and a picture.)
+    if let Some(s) = stuck.iter().find_map(|st| game.skeletons.iter().find(|s| s.id == st.0)) {
+        let c = CELL as f32;
+        let (cx, cy) = ((s.x / c) as i32, (s.y / c) as i32);
+        let t = game.tide.as_ref();
+        println!("  {:?} {} at ({:.0}, {:.0}): reached {}, prey {:?}, aim {}; the tide's way {:?}, side {:?}, near {:?}, straight {:?}; the hall's way {:?}", s.kind, s.id, s.x, s.y, s.reached, s.prey, s.aim, t.map(|t| t.way.dir_at(cx, cy)), t.map(|t| t.side(s.x, s.y)), t.and_then(|t| t.near_at(s.x, s.y)), t.and_then(|t| t.aim_at(s.x, s.y)), game.dead_far.as_ref().map(|f| f.dir_at(cx, cy)));
+        shot(game, &mut session.renderer, s.x, s.y, 1, "wave_stuck", &args.out);
+    }
+    println!("{} left, {} slain, {} buildings burnt; the horn {horn:?}; {:.2} ms a tick", game.skeletons.len(), game.slain, game.burnt, t0.elapsed().as_secs_f64() * 1000.0 / (game.clock.tick - start).max(1) as f64);
 }
 
 /// The save in AF_SAVE, or the save slot.

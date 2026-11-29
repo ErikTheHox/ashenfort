@@ -1,0 +1,222 @@
+//! The tide (the owner, 2026-11-29: the dead should "swarm the walls like a
+//! flow of water", "engage the entire defense system at the same time like a
+//! tidal wave" - `dokumentation/horde-plan.md`, `sim::tide`): a wave risen
+//! at the east edge against a town hall inside a square of stone wall 640 px
+//! a side on flat open ground, as the `assault` headless scenario measures
+//! it. Each figure held to here was a fraction of it before: a wave met a
+//! sealed wall on 15% of its face, nine in ten of it 483 ticks behind the
+//! first, and with a gatehouse went through it in one file.
+
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::dead::RaidMix;
+use ashenfort::sim::debug::Side;
+use ashenfort::sim::{Command, Game};
+use ashenfort::world::World;
+use std::collections::{HashMap, HashSet};
+
+const SIZE: usize = 2048;
+const C: f32 = SIZE as f32 / 2.0;
+const R: f32 = 320.0;
+
+/// How the town is walled.
+#[derive(Clone, Copy, PartialEq)]
+enum Works {
+    /// The whole square, sealed.
+    Ring,
+    /// The square, a gatehouse in the middle of its east side.
+    Gated,
+    /// The middle half of the east side alone, 320 px, before two rows of
+    /// houses 960 px from end to end.
+    Stretch,
+}
+
+/// The town, its works standing and the ways mapped; dawn.
+fn town(works: Works) -> Game {
+    let mut game = Game::with_world(World::blank(SIZE), 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: C + 0.5, y: C + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.debug.instant_build = true;
+    let corners = [(C - R, C - R), (C + R, C - R), (C + R, C + R), (C - R, C + R)];
+    if works == Works::Stretch {
+        game.apply(Command::PlaceLine(Kind::StoneWall, (C + R, C - R / 2.0), None, (C + R, C + R / 2.0), false)).unwrap();
+        for k in 0..13 {
+            for x in [C - 60.5, C + 60.5] {
+                game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: C - 480.0 + 80.0 * k as f32 + 0.5, dx: 1.0, dy: 0.0 }).unwrap();
+            }
+        }
+    } else {
+        for k in 0..4 {
+            game.apply(Command::PlaceLine(Kind::StoneWall, corners[k], None, corners[(k + 1) % 4], false)).unwrap();
+        }
+    }
+    if works == Works::Gated {
+        game.apply(Command::CutGate(C + R, C)).unwrap();
+    }
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    game
+}
+
+/// What a wave did at the east side's wall.
+#[derive(Default, Debug)]
+struct Storm {
+    /// The most of the east face's forty 16 px stretches with one of the
+    /// dead at it (within 12 px of its outer face, or on it) at one time.
+    face: usize,
+    /// The largest share of those at the wall who were within 48 px of the
+    /// east side's middle - where the gatehouse stands, if there is one.
+    by_gate: f32,
+    /// The tick each walker first came to the wall, sorted.
+    came: Vec<u64>,
+    /// When each giant did.
+    giants: Vec<u64>,
+    /// Those who were up on the east wall, went through the gap knocked in
+    /// it (`breach`), or came west of its line beyond its ends.
+    over: usize,
+    through: usize,
+    past: usize,
+}
+
+/// `dead` skeletons and `giants` giants risen in the east, followed till
+/// `ticks` after the first is at the wall (or 9,000 in all). With `breach`
+/// the section 160 px north of the east side's middle is knocked down as
+/// the first comes to the wall. `half`: the wall's length either way of
+/// the east side's middle.
+fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half: f32) -> Storm {
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2]) = (dead, giants);
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    // How far outside the ring's outer face a point is; under 0 on or inside it.
+    let out = |x: f32, y: f32| {
+        let (dx, dy) = ((x - C).abs() - (R + 8.0), (y - C).abs() - (R + 8.0));
+        if dx <= 0.0 && dy <= 0.0 { dx.max(dy) } else { dx.max(0.0).hypot(dy.max(0.0)) }
+    };
+    let gap = (C + R, C - 160.0);
+    let mut s = Storm::default();
+    let (mut came, mut giant_came): (HashMap<u32, u64>, HashMap<u32, u64>) = Default::default();
+    let (mut over, mut through, mut past, mut west): (HashSet<u32>, HashSet<u32>, HashSet<u32>, HashSet<u32>) = Default::default();
+    let (mut first, mut fallen) = (None, false);
+    for tick in 0..9_000u64 {
+        game.tick();
+        let mut bins = [false; 40];
+        let (mut at, mut by_gate) = (0u32, 0u32);
+        for d in &game.skeletons {
+            if (d.x - (C + R)).abs() <= 8.0 && (d.y - C).abs() <= half + 8.0 {
+                if fallen && (d.y - gap.1).abs() < 20.0 {
+                    through.insert(d.id);
+                } else {
+                    over.insert(d.id);
+                }
+            }
+            if d.x < C + R - 8.0 && !over.contains(&d.id) && !through.contains(&d.id) && west.insert(d.id) && (d.y - C).abs() > half + 8.0 {
+                past.insert(d.id);
+            }
+            // (At the east side: within 12 px of its outer face, or on it.)
+            if d.x - C < R - 8.0 || out(d.x, d.y) > 12.0 || (d.y - C).abs() > R + 8.0 {
+                continue;
+            }
+            if d.giant() { &mut giant_came } else { &mut came }.entry(d.id).or_insert(tick);
+            first.get_or_insert(tick);
+            at += 1;
+            bins[(((d.y - C + R) / 16.0) as usize).min(39)] = true;
+            by_gate += ((d.y - C).abs() < 48.0) as u32;
+        }
+        s.face = s.face.max(bins.iter().filter(|&&b| b).count());
+        if at >= 40 {
+            s.by_gate = s.by_gate.max(by_gate as f32 / at as f32);
+        }
+        if breach && !fallen && first.is_some() {
+            let b = game.building_at(gap.0, gap.1).expect("a section there");
+            for _ in 0..8 {
+                game.batter(b, GIANT_BLOW);
+            }
+            fallen = true;
+        }
+        if first.is_some_and(|f| tick >= f + ticks) {
+            break;
+        }
+    }
+    s.came = came.into_values().collect();
+    s.came.sort_unstable();
+    s.giants = giant_came.into_values().collect();
+    (s.over, s.through, s.past) = (over.difference(&through).count(), through.len(), past.len());
+    s
+}
+
+/// How long after the first the `share` of `all` had come to the wall.
+fn after(s: &Storm, all: u32, share: f32) -> u64 {
+    s.came.get(((all as f32 * share) as usize).saturating_sub(1)).map_or(u64::MAX, |t| t - s.came[0])
+}
+
+/// A wave meets a sealed wall along its whole face, and all at once: four
+/// fifths of the face's stretches with one of the dead at them (a sixth
+/// before), nine in ten of the wave at the wall within 250 ticks of the
+/// first (483 before) - and every one of them over it, each where it came.
+#[test]
+fn a_wave_meets_a_sealed_wall_along_its_whole_face_at_once() {
+    let mut game = town(Works::Ring);
+    let s = storm(&mut game, 300, 0, 1_500, false, R);
+    assert!(s.face >= 32, "of the east face's 40 stretches, {} with one of the dead at them", s.face);
+    assert!(after(&s, 300, 0.9) <= 250, "nine in ten at the wall {} ticks after the first (half {})", after(&s, 300, 0.9), after(&s, 300, 0.5));
+    assert!(s.over >= 290, "over the wall where they came to it: {}", s.over);
+    assert!(game.skeletons.iter().filter(|d| (d.x - C).abs() < R - 16.0 && (d.y - C).abs() < R - 16.0).count() >= 290, "and in the town 1,500 ticks on");
+}
+
+/// A gatehouse is one more stretch of the wall (the owner, 2026-11-29):
+/// the wave takes the whole face, no more than a quarter of those at the
+/// wall before the gatehouse (a third to nearly half before, the rest in a
+/// file along the wall to it).
+#[test]
+fn a_gatehouse_is_one_more_stretch_of_the_wall() {
+    let mut game = town(Works::Gated);
+    let s = storm(&mut game, 600, 0, 400, false, R);
+    assert!(s.face >= 32, "of the east face's 40 stretches, {} with one of the dead at them", s.face);
+    assert!(s.by_gate <= 0.25, "{:.0}% of those at the wall before the gatehouse", s.by_gate * 100.0);
+    assert!(after(&s, 600, 0.9) <= 300, "nine in ten at the wall {} ticks after the first", after(&s, 600, 0.9));
+}
+
+/// A wall before a part of the town is stormed by those it lies before,
+/// and passed by the rest, who have a straight way to the town (the owner,
+/// 2026-11-29: "part of the horde yes, but not all"): of a wave some 630 px
+/// broad against 320 px of wall, a good share each way - none walks round
+/// the wall's end to get in behind it, none along it to climb it.
+#[test]
+fn a_wall_before_part_of_the_town_is_stormed_by_those_it_faces() {
+    let mut game = town(Works::Stretch);
+    let s = storm(&mut game, 300, 0, 1_500, false, R / 2.0);
+    assert!(s.over >= 75 && s.past >= 75, "{} over the wall, {} past it", s.over, s.past);
+    assert!(s.over + s.past >= 290, "and hardly one neither: {} over, {} past, of 300", s.over, s.past);
+}
+
+/// A section knocked out as the wave comes to the wall is a hole in the
+/// dam: those near it go through, the rest still over the wall where they
+/// stand.
+#[test]
+fn a_breach_draws_those_near_it_and_the_rest_keep_to_the_wall() {
+    let mut game = town(Works::Ring);
+    let s = storm(&mut game, 300, 0, 1_500, true, R);
+    assert!(s.through >= 25, "through the gap: {}", s.through);
+    assert!(s.over >= 150, "over the wall all the same: {}", s.over);
+    assert!(s.face >= 32, "and the face still taken: {} of 40 stretches", s.face);
+}
+
+/// Giants come up with the wave, each to its own stretch of the wall (till
+/// 2026-11-29 the skeletons of a raid shut out by a wall crowded before the
+/// nearest giant): the face is taken as without them, and the four giants
+/// stand along it far apart, at the wall no later than 300 ticks after
+/// half the skeletons.
+#[test]
+fn giants_come_up_with_the_wave_each_to_its_own_stretch() {
+    let mut game = town(Works::Ring);
+    let s = storm(&mut game, 300, 4, 600, false, R);
+    assert!(s.face >= 32, "of the east face's 40 stretches, {} with one of the dead at them", s.face);
+    assert_eq!(s.giants.len(), 4, "every giant at the wall");
+    let half = s.came[149];
+    assert!(s.giants.iter().all(|&g| g <= half + 300), "the giants at the wall with the wave: {:?}, half the skeletons by {half}", s.giants);
+    let mut ys: Vec<f32> = game.skeletons.iter().filter(|d| d.giant()).map(|d| d.y).collect();
+    ys.sort_by(f32::total_cmp);
+    assert!(ys.windows(2).all(|w| w[1] - w[0] > 80.0), "each its own stretch: at y {ys:?}");
+}

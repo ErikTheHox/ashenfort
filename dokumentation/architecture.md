@@ -891,36 +891,100 @@ new pixel (a footstep a cell along a far-off hop), and for a giant `flatten`: ev
 map still upright whose crown comes within `GIANT_TRAMPLE` is felled to lie the way it went
 (`World::fell_tree` with a fall), and canopy within `GIANT_TRAMPLE` of its feet is cleared.
 
-**A raid arrayed** (since 2026-11-25; `dead::Muster`, kept in `Game::musters`): `raise_dead`
-gives all it raises but hounds and crows a slot (`Muster::arrayed`): bands of `RAID_BAND`,
-`RAID_FILES` abreast `RAID_FILE` apart and ranks `RAID_RANK` deep, side by side `RAID_GAP`
-apart - an offset across the way it goes and a rank. Each tick `keep_musters` (before the dead
+**A raid arrayed** (since 2026-11-25; `dead::Muster`, kept in `Game::musters`): `raise_wave`
+gives all it raises but hounds and crows a slot (`Muster::fronted`, since 2026-11-29: bands of
+25 side by side till then) - an offset across the way it goes and a rank - in a front as broad
+as the town seen from where the raid rises (`Game::breadth_from`: its buildings' middles across
+the straight line to the hall): the skeletons in ranks `RAID_RANK` deep, as many abreast as the
+breadth holds `RAID_FILE` apart, fewer than that further apart but never beyond `RAID_THIN`,
+no fewer files than twice the square root of their number; then a rank each of the giants, the bloated and the
+necromancers, spread evenly over the front's width. Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
 in sight and not at the town yet, the way the dead's field leads there (`heading`: `smooth_way`,
 else the cell's own way, else straight for the town - the cell's way since 2026-11-26) and their
 mean rank, leaving out any **stuck** behind its rank: by `RAID_RANK` where it cannot march at all
-(no way on from its cell, or shut out of `wade_far`), by `DEAD_STUCK_BEHIND` ranks once it stood
+(no way on from its cell; till 2026-11-29 also one shut out of `wade_far` by a wall - but it
+climbs the wall now, and counted so every skeleton before a sealed wall fell out of its front, the
+front's middle became that of the few left, and the lane push carried the whole raid 340 px
+along the wall while it gathered), by `DEAD_STUCK_BEHIND` ranks once it stood
 still last tick on the march (`DEAD_STILL`; not while gathering or storming, when those waiting
 stand still) - since 2026-11-26, when two skeletons in a lake's corner held the rest of their raid
 a whole day - and keeps its **muster**: the tick the first
-of it came within `RAID_MUSTER` of the town's works (`Game::muster_reach`, squares of
-`TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach`; the works are `Kind::work` -
-walls, gatehouses, towers, ballistas - or every building if the town has none), and the horn
+of it came within `RAID_MUSTER` of the town (`at_muster`: by the tide's `near_at`, to the cell,
+of the nearest standing work or building's door; with no tide made, by `Game::muster_reach`,
+squares of `TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach` - of the works,
+`Kind::work`, or of every building if the town has none), and the horn
 once `RAID_MUSTER_SHARE` of it and all its giants are there, `RAID_MUSTER_TICKS` after the first
-halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn each walker gathered gets the tick
-it sets off: from the longest walk for its pace to the nearest work (`speed_of`), the rest as
-much later, at most `RAID_STORM_WAIT`. In `step_skeleton`, an arrayed walker on the march in
+halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn each walker gets the tick
+it sets off: from the longest walk for its pace (`speed_of`) of those gathered - by `near_at`
+again - the rest as much later, at most `RAID_STORM_WAIT`; one not gathered but in the tide's
+window by its own walk, so one a pace short of the rest does not run on alone. In `step_skeleton`, an arrayed walker on the march in
 sight and not yet at the town takes a step of at most `RAID_LANE_PUSH` across toward its place
 (`keeps_rank`) - only while its own way (`heading` at itself) is within sixty degrees of the
 front's: since 2026-11-26, when a giant whose way led round a stream, the raid beyond it, was
-pushed back as far as it walked and stood for good - and stands this tick if it is ahead of its rank by `RAID_RANK`, in the muster
-before the horn, or after it before its tick. A raid whose front's middle falls where none of it
+pushed back as far as it walked and stood for good - and stands this tick if it is ahead of its rank by `RAID_RANK` (only
+till the first of the raid has halted: then each closes up to where it halts itself), in the muster
+before the horn, or after it before its tick. Once its tick has come it keeps no rank and is
+pushed to no lane (`keeps_rank` is false at once): it goes down the tide by itself. A raid whose front's middle falls where none of it
 can go (`barred` for a skeleton, or a cell `dead_far` does not reach) - split round a lake or a
 mountain - has no front that tick (`keep_musters`): each walker goes its own way till the middle
 is on open ground again (since 2026-11-26: kept to a front out on a lake, both halves were held
 at its ends and pushed to its shores, a raid standing a day and more; `tests/pathing.rs`). A raid's prey (the living within sight) it goes
 for as before. Hounds and crows have no slot and run free; a save from before has no musters,
 and its dead march as they did.
+
+**The tide** (`sim/tide.rs`, since 2026-11-29; the owner's "swarm the walls like a flow of
+water", [horde-plan.md](horde-plan.md)): while the dead are about, `Game::tide` holds the land's
+*height* to them over a window round the town (its buildings within `TIDE_REACH` of the hall,
+and `TIDE_MARGIN` more), on the 4 px walking grid. `Game::keep_tide` (first thing in
+`step_dead`) takes a mark of every building's place, kind and standing (`tide_mark`) every ten
+ticks, and when it is no longer the tide's own hands what the tide is made from (`tide_ask`: the
+window's dead costs, `Nav::dead_costs_in`, and the cells of the walls and gatehouses, of the
+standing works and of the buildings' doors) to the fields' threads, no oftener than every
+`TIDE_EVERY` ticks; `TideAsk::make` makes it there and it is put in force `TIDE_INSTALL` ticks
+on (a test waits for it; the window takes it when it is ready; a browser makes it on its one
+thread, and far less often). It is dropped when the last of the dead is gone and not saved.
+`make`, in order:
+
+1. **Sides** (`Tide::side`): the cells walls and gatehouses lie on, standing or not, are
+   `ON_WORKS`; what can be walked to from the window's edge without crossing one (a flood by
+   steps straight, never aslant) is `OUTSIDE`; the open ground that cannot is `INSIDE` - the
+   ground behind the works - and so are shut cells beside it (a house's edge).
+2. **Over the walls** (a first field, `FieldWork::seeded`): over the standing works alone, the
+   way to the nearest ground behind them. A standing wall with such ground within `TIDE_THICK`
+   through it *shuts the town off*.
+3. **The town**: the ground behind the works, and outside them the open cells within
+   `TIDE_TOWN` of a door or of the straight line between two doors no more than `TIDE_CLOSE`
+   apart (`nearest`, below).
+4. **The height** (the second field): from the town over the dead's costs - walls that shut
+   the town off *shut*, any other standing wall `TIDE_FREE` a cell (hardly more than open
+   ground), a section down or going up open where it is open. Worked till every cell nearer
+   than `TIDE_WALL` has its way (`FieldWork::work_to`); then each open cell at the foot of a
+   wall that shuts the town off is made a goal at that height, its way into the wall
+   (`goal_from_here`), and the work goes on. So before such a wall every way leads straight to
+   the nearest of its face, unless a way through a hole in it is shorter than climbing. On the
+   wall's own cells the first field's way is put in: on over it.
+5. **The straight way** (`Tide::aim_at`): for each cell the step to the nearest of the town's
+   ground and the walls' feet as the crow flies (`nearest`: the nearest handed on from
+   neighbour to neighbour, down the grid and up again, in whole numbers), kept as a unit step.
+   The field's own ways are steps from cell to cell, eight of them, and run together into
+   lines before every corner and bump of the town's edge; in the first cut a raid came on in
+   as many files as the town had houses.
+6. **How near** (`Tide::near_at`): pixels to the nearest standing work or door, the same way.
+
+In `step_skeleton` one of the dead in the window goes by the tide's field, not the hall's
+(`way_field`, `way_at`): on open ground straight along `aim_at` where the field's way agrees
+with it within some fifty degrees, else by the field as on the way to the hall (`smooth_way`,
+then cell by cell); at a stone wall its way leads into, a skeleton or one of the armoured
+steps onto it and crawls over (`WALL_CLIMB_PACE`) - anywhere, not only shut out with no giant
+about. Whom it goes for must be on its side of the works (`Tide::side`, in `step_skeleton` for
+the living and in `pulled_to`, `nearest_tinder` and `roam_to` for buildings, `within_works`);
+the pull to a garrison from afar is off while it is on the tide. In `spread` a giant gives way
+to giants alone, one of the others pushed by a walking giant steps aside from the line it
+walks (the `Crowd` keeps each one's last step), and nobody is pushed off ground its way leads
+over onto ground with no way on (at a pond's edge four of a broad front pushed one another
+off a stream's cell into the pond's, stepped back, and stood there for good). `tests/tide.rs`
+holds the measured figures; the `wave` headless scenario sends a wave at a saved town.
 
 ## Villagers with bows (`sim/archers.rs`, 2026-11-23)
 
