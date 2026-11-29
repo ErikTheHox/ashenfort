@@ -2038,7 +2038,7 @@ we should hide behind its own menu like food"): all the food as one figure; the 
 and the other goods (a barrel), each a group shown by its icon and the total of its goods (since
 2026-11-22, the owner: "add a total sum to the side of them so they look like the other fields"),
 green or red by yesterday's change like the others, amber when one of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
-figure or a group shows a table: each good, how much is AVAILABLE (the count: in the stores, where it was made, on its way - "The count"), how that changed YESTERDAY
+figure or a group shows a table (a line a good with the top bar's small icons since 2026-11-29, the owner: "tighter"; 16 px icons in rows twice as tall before): each good, how much is AVAILABLE (the count: in the stores, where it was made, on its way - "The count"), how that changed YESTERDAY
 - green up, red down - and its PRODUCTION and CONSUMPTION: what came into the stores and what was
 used a day, on average over the last four days (`FLOW_DAYS`), each with a small arrow when the
 latest two days were above or below the two before (since 2026-11-21, the owner's; green when

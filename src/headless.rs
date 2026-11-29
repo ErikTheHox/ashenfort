@@ -2884,6 +2884,18 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: px + pw / 2, my: py + ph / 2, left_pressed: true, left_down: true, ..Default::default() }, "stats_pinned");
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats_pinned");
     }
+    // With a line for every good: too tall, scrolled two notches down by
+    // the wheel, its scrollbar at its right (2026-11-29).
+    let none: Vec<Cargo> = Cargo::ALL.into_iter().filter(|&c| session.game.stock(c) == 0).collect();
+    for &c in &none {
+        session.game.set_stock(c, 1);
+    }
+    for _ in 0..2 {
+        snap(&mut session, Input { mx: 120, my: 120, wheel: -1, ..Default::default() }, "stats_scrolled");
+    }
+    for &c in &none {
+        session.game.set_stock(c, 0);
+    }
     session.stats = false;
     // Cards as Whisker Wood's: a workshop's (in > time > out, the batch's
     // ring) and a store's (its tabs, its capacity, what it holds).

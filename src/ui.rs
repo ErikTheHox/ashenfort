@@ -739,10 +739,6 @@ pub(crate) fn draw_tip(frame: &mut Frame, mx: i32, my: i32, lines: &[String]) {
     }
 }
 
-fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
-    art::goods_icon(frame, cargo, x, y);
-}
-
 /// A build menu entry's picture: its place among `art::BUILDING_NAMES`, by
 /// the name `picture_name` gives it (the owner, 2026-11-26: by their place
 /// in the menu, a reordered menu showed the bridge a graveyard).
@@ -1037,7 +1033,8 @@ fn arrows_item(g: &Game) -> (TopPic, String, [u8; 3], Tip) {
         Some(t) if t < 20 => WARN,
         _ => INK,
     };
-    (TopPic::Good(Cargo::Arrows as usize), label, colour, Tip::Goods(vec![Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts]))
+    // (Bolts first, wooden arrows last: the owner, 2026-11-29.)
+    (TopPic::Good(Cargo::Arrows as usize), label, colour, Tip::Goods(vec![Cargo::Bolts, Cargo::Arrows, Cargo::WoodArrows]))
 }
 
 /// A top bar figure's colour by yesterday's change: green up, red down.
@@ -1273,6 +1270,11 @@ pub struct Session {
     /// scrollbar's thumb is held, how far below its top.
     card_scroll: Vec<(u16, usize)>,
     card_grab: Option<(u16, i32)>,
+    /// The statistics scrolled as a card is, when taller than the room
+    /// under their top (the owner, 2026-11-29: at 1920 x 1080 they ran off
+    /// the screen); and their thumb held, how far below its top.
+    stats_first: usize,
+    stats_grab: Option<i32>,
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
@@ -1484,6 +1486,8 @@ impl Session {
             plan_at: None,
             card_scroll: Vec::new(),
             card_grab: None,
+            stats_first: 0,
+            stats_grab: None,
             plan_shut: false,
             no_card: Vec::new(),
             no_panel: Vec::new(),
@@ -2041,6 +2045,24 @@ impl Session {
             };
             self.scroll_card(i, first);
         }
+        // The statistics, too tall for the room: scrolled as a card is.
+        let stats = self.stats_panel(fw as i32, fh as i32);
+        let on_stats = stats.as_ref().is_some_and(|(x, y, card, bar)| over((*x, *y, card.size().0, bar.map_or(card.size().1, |b| b.shown as i32))));
+        if !input.left_down {
+            self.stats_grab = None;
+        }
+        if let Some((.., Some(bar))) = stats {
+            self.stats_first = match (self.stats_grab, bar.hit(input.mx, input.my)) {
+                (Some(grab), _) => bar.dragged(input.my - grab),
+                (None, Some(scroll::Hit::Thumb(grab))) if input.left_pressed => {
+                    self.stats_grab = Some(grab);
+                    bar.first
+                }
+                (None, Some(scroll::Hit::Page(down))) if input.left_pressed => bar.paged(down),
+                _ if on_stats => (bar.first as i32 - input.wheel * CARD_WHEEL).clamp(0, bar.last() as i32) as usize,
+                _ => bar.first,
+            };
+        }
         let pinned = at.map(|k| {
             let (_, (x, y, card)) = &slots[k];
             (*x, *y - bars[k].map_or(0, |b| b.first as i32), card)
@@ -2154,7 +2176,7 @@ impl Session {
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let top_card_box = self.top_card_box.get().filter(|_| self.top_card.is_some());
         let on_top_card = top_card_box.is_some_and(|r| inside(r));
-        let over_ui = on_welcome || on_wall_box || on_top_card || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let over_ui = on_welcome || on_wall_box || on_top_card || on_stats || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(..) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -2311,7 +2333,7 @@ impl Session {
             let m = if self.magnified { 2 } else { 1 };
             self.form_from = Some(self.cam.to_world(vw / m, vh / m, wmx / m as i32, wmy / m as i32));
         }
-        let wheel = if on_card && card_bar.is_some() { 0 } else { input.wheel };
+        let wheel = if (on_card && card_bar.is_some()) || on_stats { 0 } else { input.wheel };
         let in_hand = self.tool != Tool::None || self.draft.is_some();
         let right_click = self.move_camera(input, (wmx, wmy), wheel, dt, vw, vh);
 
@@ -4305,11 +4327,33 @@ impl Session {
         card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
     }
 
-    fn draw_stats(&self, frame: &mut Frame, x: i32, y: i32) {
+    /// The statistics while open: where, the card, and its scrollbar if it
+    /// is taller than the room under it.
+    fn stats_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, card::Card, Option<scroll::Bar>)> {
+        if !self.stats || self.game.hall.is_none() {
+            return None;
+        }
         let card = self.stats_card();
-        self.draw_card(frame, &card, x, y, None);
-        self.close_x(frame, x, y, card.size().0, Close::Stats);
-        if let Some(lines) = self.card_tip(&card, x, y, self.mouse.0, self.mouse.1) {
+        let (w, h) = card.size();
+        let (x, y) = (self.left_x(Left::Stats, fw, fh).min((fw - w).max(0)), TOP_BAR + 2);
+        let bar = card_bar(x, y, (w, h), self.card_foot(x, w, fw, fh), self.stats_first);
+        Some((x, y, card, bar))
+    }
+
+    fn draw_stats(&self, frame: &mut Frame) {
+        let Some((x, y, card, bar)) = self.stats_panel(frame.w as i32, frame.h as i32) else { return };
+        let (w, h) = card.size();
+        // (A band of it, scrolled, in its frame, as a pinned card.)
+        let band @ (_, _, _, bh) = (x, y, w, bar.map_or(h, |b| b.shown as i32));
+        let cy = y - bar.map_or(0, |b| b.first as i32);
+        frame.clipped(band, |frame| self.draw_card(frame, &card, x, cy, None));
+        if let Some(bar) = bar {
+            art::library_frame(frame, x, y, w, bh, 3);
+            bar.draw(frame, self.stats_grab.is_some());
+        }
+        self.close_x(frame, x, y, w, Close::Stats);
+        let over = (x..x + w).contains(&self.mouse.0) && (y..y + bh).contains(&self.mouse.1);
+        if over && let Some(lines) = self.card_tip(&card, x, cy, self.mouse.0, self.mouse.1) {
             draw_tip(frame, self.mouse.0, self.mouse.1, &lines);
         }
     }
@@ -4947,13 +4991,15 @@ impl Session {
         // (each to the right). Too many rows for the screen: two such
         // columns side by side. Where a good is, when not all of it lies
         // in the stores, is written under the table, a line a good.
-        let name_x = art::ICON + 4;
+        // (The top bar's icons and a line a row: the owner, 2026-11-29 -
+        // 16 px icons and 18 px rows till then.)
+        let name_x = art::TOP_ICON + 3;
         let have_x = name_x + name_w + gap;
         let change_x = have_x + have_w + gap;
         let made_x = change_x + change_w + gap;
         let used_x = made_x + made_w + gap;
         let col_w = used_x + used_w;
-        let row_h = art::ICON + 2;
+        let row_h = LINE + 1;
         let ty = TOP_BAR + 3;
         // The food: whether it sees the town through winter (the owner,
         // 2026-11-21; `Game::food_outlook`) - red if not till spring.
@@ -4996,9 +5042,9 @@ impl Session {
         for (k, (cargo, have, d, _, made, used)) in rows.iter().enumerate() {
             let x0 = left + (k / per) as i32 * (col_w + gap);
             let y = y0 + LINE + (k % per) as i32 * row_h;
-            let ty = y + (art::ICON - CHAR_H) / 2;
+            let ty = y + (art::TOP_ICON - CHAR_H) / 2;
             let held = if have == "0" { DIM } else { INK };
-            draw_icon(frame, *cargo as usize, x0, y);
+            art::goods_icon_small(frame, *cargo as usize, x0, y);
             text(frame, x0 + name_x, ty, cargo.name(), held);
             text(frame, x0 + have_x + have_w - text_width(have), ty, have, held);
             let (c, colour) = change(*d);
@@ -5418,10 +5464,7 @@ impl Session {
                 }
             }
             self.draw_minimap(frame, minimap_rect(fw, fh));
-            if self.stats {
-                let w = self.stats_card().size().0;
-                self.draw_stats(frame, self.left_x(Left::Stats, fw, fh).min((fw - w).max(0)), TOP_BAR + 2);
-            }
+            self.draw_stats(frame);
         }
         let layout = if rows[0].is_empty() { layouts[1] } else { layouts[0] };
 
@@ -6015,6 +6058,34 @@ mod tests {
         go(&mut s, people, true, vec![]);
         go(&mut s, (300, 200), true, vec![]);
         assert!(s.top_card.is_none(), "a click elsewhere too");
+    }
+
+    /// The statistics, taller than the room under them, scroll as a pinned
+    /// card does (the owner, 2026-11-29: at 1920 x 1080 they ran off the
+    /// screen): a scrollbar, the wheel over them scrolling them to the end
+    /// and no further, and not zooming the map.
+    #[test]
+    fn the_statistics_scroll_when_too_tall() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        // (Some of every good: a line each.)
+        for c in Cargo::ALL {
+            game.set_stock(c, 5);
+        }
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.stats = true;
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let (x, y, card, bar) = s.stats_panel(w as i32, h as i32).expect("open");
+        let bar = bar.expect("too tall for the room: a scrollbar");
+        assert!(y + bar.shown as i32 <= s.card_foot(x, card.size().0, w as i32, h as i32), "the band above the build menu");
+        let zoom = s.cam.zoom;
+        for _ in 0..card.size().1 {
+            s.frame(&Input { mx: x + 30, my: y + 40, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
+        }
+        assert_eq!((s.stats_first, s.cam.zoom), (bar.last(), zoom), "scrolled to the end, the map not zoomed");
     }
 
     /// A tower pointed at shows every tower's reach: its own in gold, the

@@ -1,0 +1,13 @@
+# The top bar
+
+Shots from the `ui` headless scenario (`--scenario ui --size 2048`), 2026-11-29: the first four
+figures open on a click, a small gold arrow hangs under every figure that opens something, and
+the goods' tables are tighter.
+
+| File | What it shows |
+|---|---|
+| `people_card.png` | The people's card, opened by a click (`ui_losses`): everyone, the children and the soldiers; yesterday's change, at work, free beds; travellers and those on their way; one starved, by a loaf; the line that takes the view to where the latest was lost. The loss's skull floats up on the map. |
+| `contentment_card.png` | The contentment's card (`ui_contentment`): 80, up 8 since yesterday; the happy, content and unhappy houses as faces; every need met. |
+| `goods_table.png` | The other goods pointed at (`ui_top_goods`): a line a good with the top bar's icons - one column now, two before. |
+| `arrows_table.png` | The arrows pointed at (`ui_top_arrows`): bolts first, wooden arrows last. |
+| `stats_scrolled.png` | The statistics with a line for every good, scrolled two notches (`ui_stats_scrolled`): the band in its frame, the scrollbar at its right. |
