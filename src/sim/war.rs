@@ -1565,7 +1565,12 @@ impl Game {
 
     /// Is this point up on a tower?
     fn up_tower(&self, x: f32, y: f32) -> bool {
-        self.towers.iter().any(|&t| self.buildings[t as usize].as_ref().is_some_and(|b| b.pose.contains(x, y, 0.0)))
+        self.tower_under(x, y).is_some()
+    }
+
+    /// The tower (or ballista) this pixel is on, if any: where it stands.
+    fn tower_under(&self, x: f32, y: f32) -> Option<Pose> {
+        self.towers.iter().filter_map(|&t| self.buildings[t as usize].as_ref()).map(|b| b.pose).find(|p| p.contains(x, y, 0.0))
     }
 
     /// The tower a guard on duty is standing at, if any.
@@ -2584,10 +2589,19 @@ impl Game {
         };
         // (A blade cannot reach the dead in the air; only shots do.)
         let shoots = s.arm.bow() && !sword;
-        let Some(k) = self.nearest_dead(s.x, s.y, reach, shoots) else { return };
+        // A bowman up on a tower their company is posted by shoots as its
+        // own crew does (`man_tower`): on the beat of their place, at one
+        // of the dead of their own (the owner, 2026-11-29).
+        let slot = place.saturating_sub(company.front);
+        let tower = if shoots { self.tower_under(s.x, s.y) } else { None };
+        let mark = match tower {
+            Some(pose) => self.tower_mark(&self.tower_marks(pose), slot),
+            None => self.nearest_dead(s.x, s.y, reach, shoots),
+        };
+        let Some(k) = mark else { return };
         let (tx, ty) = (self.skeletons[k].x, self.skeletons[k].y);
         s.look = (tx, ty);
-        if s.cool > 0 {
+        if if tower.is_some() { !self.tower_beat(slot) } else { s.cool > 0 } {
             return;
         }
         let more = self.fights_harder(s);

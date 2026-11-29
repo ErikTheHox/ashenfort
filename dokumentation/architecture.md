@@ -656,7 +656,10 @@ the 50), from where its bowman stands, and at one of the dead of its own - `towe
 the ten nearest the tower within its reach (one pass over the dead for a tower's guards,
 where each looked for the nearest before), `tower_mark` gives place `k` the `k`th of them, round
 again when they are fewer than the bowmen. Before, a crew loosed all ten at once
-(`Soldier::cool`, which a tower no longer asks) and everyone at the nearest. With no crew
+(`Soldier::cool`, which a tower no longer asks) and everyone at the nearest. The bowmen of a
+company posted by a tower with no crew, once up on it, shoot the same way (`fight`:
+`tower_under` finds the tower they stand on, their place among the company's bowmen is their
+place on it). With no crew
 (`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
 the door and up to those places. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
 `man_towers`) off a tower soldiers man.
