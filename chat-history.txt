@@ -4296,6 +4296,7 @@ clicking "default" in the settings menu also gives "The game has stopped: TypeEr
 Reload the page to start again."
 a way to close such errors would also be nice
 sounds can be saved in individual files, that are continuesly downloaded once the egame is started
+for the README.md under Environment variables, just list the API / SECRET for PIXELLAB and  STABILITY_API_KEY. the other is more special case and not for a normal developer. under Recommended tools put calude code at the top, the agent to do everything. above the header "Building" place "AI First" somthing on the line this project was entierly built with **claude code** the author of this repository has never writen a single line of rust code in his life, but 10+ years of developer experience.
 
 == Session 70908df9 (2026-11-29) ==
 wipe the final-defense,that featue can be ignored. your next taksis to make arrow towers more dynamic, we want them to fire in a stream of arrows, staggered, so the 10 npcs will fire at there own pace, the arrow needs to be fired from the npcs location, so it does not look like a single point where the arrow arrives from. make it a even flow stream, also, the 10 can target different npcs, we dont want tem to target the exact same npc, if they shoot at 10 different targets thats the best, once fwer enemies are in range yes they will target the same enemies

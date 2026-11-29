@@ -42,6 +42,13 @@ the finished picture on screen.
 
 Each build is **one file**: the art and the sound are built into it.
 
+## AI first
+
+This project was built entirely with **[Claude Code](https://claude.com/claude-code)**. The
+author of this repository has never written a single line of Rust in his life - but has more
+than ten years of experience as a developer. Every prompt is kept, and what it cost
+([How it is made](#how-it-is-made)).
+
 ## Building
 
 You need **Rust, stable, 1.88 or later** (from [rustup](https://rustup.rs)).
@@ -127,16 +134,13 @@ cargo test --release
 
 ## Environment variables
 
-**None is needed to build or to play.** These are read if set:
+**None is needed to build or to play.** Two keys are read if set, by the tools that make new
+art and sound - what they made is in the repository:
 
 | Variable | Read by | For |
 |---|---|---|
-| `CARGO_TARGET_DIR` | cargo, `tools/build.sh` | Where the build folder is (see WSL, above) |
-| `APPDATA` (Windows); `XDG_DATA_HOME`, `HOME` (elsewhere) | the game | Where saves and settings are kept |
-| `AF_SAVE`, `AF_SAVE_OUT`, `AF_TOWN`, `AF_VIEW`, `AF_SPEED`, `AF_SKIP`, `AF_HOUSES`, `AF_WORK`, `AF_LOD`, `AF_FULL`, `RAIDS`, `PLAN` | the headless scenarios | Their knobs: a save to load or write, a town's size, the view ([`running.md`](dokumentation/running.md)) |
-| `AF_NAME`, `AF_ONLY`, `AF_SIZE` | some tests | The same, for tests |
-| `PIXELLAB_SECRET` | `tools/pixellab.py` | Making new art with PixelLab. Not needed to build: the art is in the repository |
-| `STABILITY_API_KEY` | `tools/stability.py` | Making new sound with Stability AI's Stable Audio (it also needs `ffmpeg` and `c2patool`). Not needed to build: the sound is in the repository |
+| `PIXELLAB_SECRET` | `tools/pixellab.py` | Making new art with PixelLab |
+| `STABILITY_API_KEY` | `tools/stability.py` | Making new sound with Stability AI's Stable Audio (it also needs `ffmpeg` and `c2patool`) |
 
 ## What it is made with
 
@@ -156,6 +160,7 @@ cargo test --release
 
 | Tool | For |
 |---|---|
+| [Claude Code](https://claude.com/claude-code) | The agent that does everything: the code, the builds and tests, the art and sound through their tools, the pull requests |
 | [rustup](https://rustup.rs) | Rust, and the targets for the other builds |
 | [cargo-xwin](https://github.com/rust-cross/cargo-xwin) | The Windows builds from Linux or WSL |
 | `build-essential`, `pkg-config`, `libasound2-dev` | Building on Linux |
