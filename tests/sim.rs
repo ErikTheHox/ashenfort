@@ -13607,3 +13607,92 @@ fn a_hen_keeper_works_the_rounds_and_is_free_between() {
     assert!(game.count(Cargo::Eggs) > 0 && game.buildings[hen as usize].as_ref().unwrap().made[0] >= HEN_EGGS as u32, "the hens lay");
     assert!(game.stock(Cargo::Eggs) > 0 || game.npcs.iter().any(|n| n.cargo == Cargo::Eggs && n.carry > 0), "and the eggs are carried in");
 }
+
+/// Foresters clear the loose stones round their hut (the owner,
+/// 2026-11-29): after every eighth tree felled the next one out mines the
+/// nearest stone within FORESTER_STONE_REACH of the hut, till none is left
+/// there; one further out is not theirs. The stone goes to the stores.
+#[test]
+fn foresters_clear_the_stones_round_the_hut() {
+    let mut world = World::blank(512);
+    for y in (60..460).step_by(5) {
+        for x in (300..500).step_by(5) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 9);
+    game.settlers_due = -1_000.0;
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 280.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 200.0, 120.0, 0.0, 1.0)).unwrap();
+    let near = [(250.5, 210.5), (255.5, 320.5), (320.5, 200.5)];
+    let far = (280.5, 470.5);
+    for &(x, y) in near.iter().chain([&far]) {
+        assert!(game.world.lay_stone(x, y, 3));
+    }
+    let cells: Vec<usize> = near.iter().chain([&far]).map(|&(x, y)| game.world.stone_at(x as i32, y as i32).unwrap()).collect();
+    let gives: u32 = cells[..3].iter().map(|&c| game.world.stone(c).unwrap().size as u32).sum();
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    // (Plenty of stone, so nobody else goes for it.)
+    game.set_stock(Cargo::Stone, 100);
+    let made = |game: &Game| game.buildings[hut as usize].as_ref().map_or(0, |b| b.made[0]);
+    let mut first_trip_after = None;
+    for _ in 0..16 * DAY_TICKS {
+        game.tick();
+        let out = game.npcs.iter().any(|n| n.job == hut && matches!(n.state, State::ToStones | State::Stones));
+        if out && first_trip_after.is_none() {
+            first_trip_after = Some(made(&game));
+        }
+        if cells[..3].iter().all(|&c| game.world.stone(c).is_none()) && game.npcs.iter().all(|n| n.carry == 0 || n.cargo != Cargo::Stone) {
+            break;
+        }
+    }
+    // (The count's carried part is taken once a tick: one more.)
+    game.tick();
+    assert!(first_trip_after.is_some_and(|m| m > 0), "a stone only after trees are felled: {first_trip_after:?}");
+    assert!(cells[..3].iter().all(|&c| game.world.stone(c).is_none()), "the stones round the hut are mined");
+    assert!(game.world.stone(cells[3]).is_some(), "the one beyond the reach is left");
+    assert_eq!(game.count(Cargo::Stone), 100 + gives, "all of it in the count");
+    assert_eq!(game.stock(Cargo::Stone), 100 + gives, "in the stores");
+}
+
+/// A forester with a stone no store has room for sets it on the hut's
+/// pile, for the haulers - still in the count (the owner, 2026-11-29).
+#[test]
+fn a_foresters_stone_waits_at_the_hut_when_the_stores_are_full() {
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    let hut = game.place_built(pose(Kind::Woodcutter, 280.0, 256.0, 1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(1);
+    game.set_stock(Cargo::Food, 1_000);
+    // (Every store full of stone - a yard's room is shared, so no wood.)
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Stone, 0);
+    let mut all = 0;
+    for b in game.buildings.iter_mut().flatten().filter(|b| b.built && b.kind().is_store()) {
+        b.goods[Cargo::Stone as usize] = b.room(Cargo::Stone as usize);
+        all += b.goods[Cargo::Stone as usize];
+    }
+    game.stone = all;
+    let n = &mut game.npcs[0];
+    n.job = hut;
+    // (Out at a stone, not standing at a store: `at` none.)
+    (n.x, n.y, n.at, n.dest) = (250.5, 210.5, NONE, NONE);
+    n.take_up(Cargo::Stone, 4);
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        if game.buildings[hut as usize].as_ref().unwrap().stone_pile > 0 {
+            break;
+        }
+    }
+    game.tick();
+    assert_eq!(game.buildings[hut as usize].as_ref().unwrap().stone_pile, 4, "the stone on the hut's pile");
+    assert_eq!(game.count(Cargo::Stone), all + 4, "and in the count");
+}

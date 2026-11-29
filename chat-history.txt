@@ -4417,6 +4417,9 @@ If you say build a sheep farm, on forest and on some stone, then all those resor
 The henhouse needs to be slightly bigger, and the staff does not need to work permentaly, can do other shores during the day, large part of the time. But the building footprint needs to be slightly bigger and the "pen" for the hens need to be in the planing tool when placing the building
   How much bigger should the henhouse be? Today the coop is 9x7 px with a 13x13 px run behind it. -> Coop 13x9, run 19x17 (Recommended)
   How should the hen keeper's day look? -> Morning + evening rounds (Recommended)
+Make foresters clear stones, for 1 out of every 8 felled tree untill the stone is gone from ther eclose area
+  Which "close area" should a forester clear of stones? Their trees can be up to ~1,500 px from the hut. -> Within 150 px of the hut (Recommended)
+  Should a forester still go for a stone when the stores are full of stone? -> Always, stone piles at hut
 
 == Session 4331dcca (2026-11-29) ==
 the arrow down in the top menus should should have the arrow down on hover, as it is a modal. LIke if i click the "food" icon then the hover will disaper, and the modal will be visible, click again modal is down and hower is back, test this out. FOr item row use the icon + name like in the build menus at the bottom
