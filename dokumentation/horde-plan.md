@@ -1,0 +1,335 @@
+# The horde as a tide (research and plan, 2026-11-29)
+
+Status: research and plan only. Nothing of it is built; the questions at the end are the
+owner's to answer first. What is built is the measure it starts from: the `assault` headless
+scenario (section 2).
+
+The owner's ask (2026-11-29): "make the enemy swarm the walls like a flow of water, they
+should try to match up to the wall, but when they get engaged they will swarm like a flow of
+water, try to push them apart, but we want stupid charge against the walls, like a mindless
+horde of skeletons. [...] if buildings are targetable and no real enemies to the skeleton then
+they go for buildings, npc, if no real threat to them are close. they should try to aim for
+large concentrations of military might based on player density but still. if we can make them
+engage an entire wall line at the same time that would be optimal, walk close then engage the
+entire defense system at the same time like a tidal wave. check for physics and method to do
+this."
+
+In short, five things: **a front as wide as the wall**, **all of it arriving at once**,
+**flowing like water once engaged**, **mindless**, and **drawn to where the soldiers are
+thickest - with buildings and villagers for when no soldier is near**.
+
+## 1. How the dead move today
+
+All of it is `src/sim/dead.rs`; the figures are `config.rs`.
+
+- **One goal.** Every walker follows one flow field, `Game::dead_far`: the way to the *town
+  hall's door* over the dead's own costs (`Nav::dead_costs`: every open cell alike, a wall's
+  or a moat's cell dear, not shut), made anew every 1,800 ticks. On open ground the field's
+  eight directions are smoothed (`smooth_way`).
+- **Arrayed on the march.** A raid comes in bands of 25, five abreast, the bands side by side
+  24 px apart (`Muster::arrayed`): its width is set by its numbers, not by what it attacks.
+  Each walker is pushed sideways to its place across the front, 0.25 px a tick
+  (`keeps_rank`).
+- **A halt, a horn, a storm.** Within 256 px of the town's works (`RAID_MUSTER`; by squares of
+  64 px, `muster_reach`) the raid halts till four fifths and every giant are up, or 1,500
+  ticks have passed; at the horn each sets off after a delay worked out from its straight
+  distance to the nearest work's middle, so that they come up together (`keep_musters`).
+- **Pushed apart.** Each is pushed away from the others within 8 px (`spread`, a grid of
+  squares: `Crowd`).
+- **Whom they go for.** Every 10 ticks each looks for the nearest villager or soldier within
+  48 px - over every villager and soldier on the map (`nearest_prey`) - and goes for that one;
+  else it keeps to the field. In the town it goes to the building that pulls hardest (a
+  garrison 50, a home 1 for each living there, over the distance: `pulled_to`, over every
+  building) and sets it alight.
+- **At a wall.** A stone wall stops a skeleton. With a way in for the living somewhere (a
+  gate) it follows the field to that gate and batters it. With none (`cut_off`) it crowds in
+  front of the nearest giant, which clubs a section down - or, with no giant, climbs over at a
+  crawl where it stands (6% of its pace). The bloated burst at the wall; hounds run along it.
+
+So much of the ask is half there already: they are pushed apart, they gather, they storm on a
+horn. What is missing is in the first line: **one goal, a point.**
+
+## 2. Measured: a queue, not a tide
+
+`--headless --scenario assault` (running.md): a town hall inside a closed square of stone
+wall, 640 px a side, on flat open ground; a wave rises at the east edge, 670 px out. Nobody
+defends unless asked for. Every 100 ticks it counts the dead at the wall and how much of the
+east face they cover (its forty 16 px stretches).
+
+| Case | East face covered, at most | Within 48 px of its middle, at most | From the first at the wall to half of them / nine in ten | What became of them |
+|---|---|---|---|---|
+| No gate, 300 skeletons | **15%** | **292 of 300** | 235 / 483 ticks | all over the wall at one spot, 1,600 ticks on |
+| No gate, 3,000 | 65% | 2,032 of 3,000 | 325 / 634 | all over at the middle, 2,000 ticks on |
+| A gate, 300 | 58% | 117 of the 261 at the wall | 630 / 898 | the first inside some 750 ticks after the first at the wall, the gatehouse battered down; 288 through it |
+| A gate, 1,000 | 58% | 268 of 772 | 929 / 1,335 | 832 through the gate |
+| A gate, 300, bowmen up on one stretch (27 of a company of 40) | 42% | 33 of 135 | 2,056 / never | 191 shot, 109 through the gate |
+| No gate, 300 and four giants | 12% | - | 614 / 2,064 | came to another side of the ring behind the giants (why was not looked into); 212 inside |
+
+(`dokumentation/horde/`: the first and the fourth in pictures.)
+
+Against a sealed wall the whole wave walks in **one column** and meets the wall on a sixth of
+its face. With a gate it is **a queue**: one file through the gatehouse, a thin line
+shuffling along the face to join it, half the wall never touched. A defender needs men at one
+spot. And it does not come together: nine in ten take 500 to 1,300 ticks from the first.
+
+The cost, on the same runs (an empty town, one thread for the dead): 0.8 to 1.1 ms a tick
+with 300 of the dead, 3.2 with 1,000, **17.8 with 3,000** - five to six times the cost for
+three times the dead. A wave of 20,000 would not run.
+
+## 3. The methods there are
+
+- **Flow fields** (a Dijkstra map from the goal, every walker reading its cell): what the game
+  has, and what large-crowd strategy games use - the cost is by the map's cells, not by the
+  walkers. Emerson's flow-field tiles (*Game AI Pro*, 2013; Supreme Commander 2) add local
+  steering on top. Nothing in it says the goal must be one cell: seeded from *every* cell of a
+  wall, the same pass gives each walker the way to the stretch nearest it. That is the one
+  change that makes a column a front.
+- **Continuum crowds** (Treuille, Cooper, Popović, SIGGRAPH 2006): the crowd as a fluid - a
+  potential field made anew each step from the goal *and the crowd's own density*, everyone
+  walking down its slope. Lanes form, crowds part round each other, and nobody is caught in a
+  dead end, since the potential has no pits but the goals. Its weakness is the cost of making
+  the field anew every step, and very dense crowds.
+- **Aggregate dynamics** (Narain et al., SIGGRAPH Asia 2009): for the dense case - a cap on
+  how many a cell holds, and the crowd squeezed sideways where it is full, as water that
+  cannot be compressed.
+- **The social force model** (Helbing, Molnár, 1995) and **boids** (Reynolds, 1987): each
+  walker a particle - a pull toward its goal, a push from its neighbours and from walls. The
+  game's `spread` is the push. Helbing, Farkas and Vicsek (Nature, 2000) showed what such
+  crowds do at a narrow opening: they clog in an arch before it and come through in bursts,
+  slower the harder they press. That is a breach in a wall, and it is wanted.
+- **Influence maps** (the usual tool of strategy-game AI): a coarse grid of how much of
+  something is near each spot - here soldiers - spread out by a blur; cheap, and read like any
+  field.
+
+**The picture that joins them is water.** Give the land round the town a height: zero at the
+defences, rising with the walking distance from them. The dead are poured on at the edge and
+run downhill. Water does not aim at a point: it meets a dam along its whole length, rises
+against it evenly, and where the dam has a hole it pours through - as fast as the hole lets
+it, the rest still standing against the dam. Every part of the ask is one property of that
+height:
+
+| The ask | In the water picture | In the game |
+|---|---|---|
+| A front as wide as the wall | The dam is the goal, all of it | One field seeded from every work's face (4.1) |
+| Engage the whole line at once | The water stands along a contour, then is let go | The raid halts on the 256 px contour, and the horn's delays are read off the same field (4.2) |
+| Flow like water once engaged | It runs downhill, and levels | Down the slope, and aside where it is crowded (4.3) |
+| Push them apart | It does not compress | `spread`, as now, and the crowding term |
+| Mindless | Water does not plan | No retreat, no going round: each takes the next step downhill |
+| Toward the soldiers | The ground dips where they stand | A coarse map of soldiers lowers the height there (4.4) |
+| A breach | A hole in the dam | The field made anew round it: the town behind is lower still (4.5) |
+
+## 4. The design
+
+### 4.1 The assault field: the whole defence is the goal
+
+A second field beside `dead_far`, over a window round the town (its buildings' bounds and
+600 px more), on the 4 px walking grid, made by the same bucket-queue Dijkstra
+(`nav::FieldWork`) with two differences:
+
+- **Many seeds.** Every open cell beside a standing work - a wall's section, a gatehouse, a
+  tower, a ballista (`Kind::work`) - starts at 0. With no works at all, every building's edge
+  does: an open town is flooded from all sides as it is.
+- **The distance is kept** (a `u16` a cell, in walking cost), not only the direction: the
+  contours and the arrival times of 4.2 are read off it.
+
+Standing works are *shut* in it, not dear: from outside, the nearest goal is always the
+stretch of wall straight ahead, never the hall behind it. Inside the works the same pass
+seeds the town's own prizes (4.5).
+
+It changes only when a work is built, breached or pulled down, so it is made on the fields'
+threads when that happens and installed at a set tick, as every field is. Beyond the window
+the dead come by `dead_far` as now (far off and unseen they still hop eight cells a tick).
+
+### 4.2 Matched to the wall, and all at once
+
+- **Width from the wall, not from the numbers.** When a raid comes within the window, the
+  stretch of the 256 px contour that lies between it and the town is measured (the contour's
+  cells, sorted by how far to the side of the raid's way they lie - a cross product; no
+  angles, so every machine agrees). The raid's width is that stretch, but never thinner than
+  one walker every 16 px. Its bands are given up: each walker's place across the front
+  (`Muster::slots`, the `across` it already has) is set from that width, those already to the
+  left staying left so no two cross. The push that takes them there is the one they have
+  today; the march in is long enough for it (a raid rises at the map's edge - 670 px out even
+  on the small ground of the measure, where a walker has 1,900 ticks to come 480 px aside).
+- **Halting on the contour.** A walker halts where the assault field reads 256 px, to the
+  cell - not by 64 px squares. The halted line then has the wall's own shape, whatever that
+  is: straight before a straight wall, bent round a corner, drawn in where a tower stands
+  forward.
+- **The horn by the field.** At the horn each walker's delay is its own walking time to the
+  wall, read off the field, against the slowest's. Today's is a straight line to a section's
+  middle, which is wrong by half a section's length.
+- **After the horn, no ranks.** The rank-keeping that held them stops there. It is also what
+  has made them stand for good, more than once (military.md, *The dead stuck on their way
+  in*).
+
+From 256 px a skeleton walks 731 ticks to the wall, the armoured 853, the bloated 1,024, a
+giant 1,422 - the giants must set off 690 ticks before the skeletons, inside the 900 the horn
+allows. Each rank comes 20 ticks behind the one before it (7 px at 0.35 px a tick), so a wave
+ten ranks deep breaks on the wall over 200 ticks: ten seconds at the game's own pace. That is
+the tidal wave, in figures.
+
+### 4.3 Flowing: down the slope, and aside
+
+After the horn a walker's step is the same every tick: of the nine cells round it, to the one
+where **height plus crowding** is least. Height is the assault field. Crowding is how many of
+the dead stand in a cell and its neighbours (a grid counted afresh each tick from where they
+stood as the tick began, as `spread` reads them), times a weight set so that one more walker
+ahead costs as much as one cell's walk: it then steps to the emptier side rather than queue.
+
+- On open ground the slope wins: straight for the nearest stretch of wall.
+- At the wall's face every cell is at height nought, so only the crowding counts: they slide
+  along the face till it is evenly lined, as water levels against a dam.
+- Before a breach they clog and come through in bursts, and those who cannot get in slide on
+  along the wall - no rule needed for it.
+
+Evenly matched cells would make them step to and fro; a walker keeps the side it last chose
+unless the other is better by a margin, and ties go by its id (as `spread` does today).
+
+### 4.4 Whom they go for: threat first, then the town
+
+- **A soldier within sight (48 px) before anything**, the nearest - as now, but found on a
+  grid of where the living stand, not by a pass over every one of them.
+- **Shot at from a work**: bowmen up on a wall, a tower's or a ballista's crew within their
+  range of it. They cannot be reached, so the *work* is the prey: the walker makes for its
+  face and does there what its kind does (4.6). Today the dead walk on past a tower that is
+  killing them.
+- **Else a villager within sight**; **else the building beside it**, set alight; **else the
+  slope.**
+- **Toward the soldiers, from afar.** A coarse grid (32 px) counts the soldiers out of doors
+  and up on the works, blurred over 100 px, made anew every 20 ticks. It is used twice: when
+  the raid's places along the contour are dealt out (4.2), half as many again stand opposite
+  where the defenders are thickest - still someone at every stretch; and in the flow it
+  lowers the height a little where they stand. A company out in the field so draws a part of
+  the wave onto itself.
+
+### 4.5 A breach is a hole in the dam
+
+Inside the works the field is seeded too, lower than the wall's face: the hall, the
+garrisons, each home by how many live in it (today's pulls, as starting heights). While the
+wall stands whole none of that can be reached and it changes nothing. When a section or a
+gatehouse falls, the field is made anew round it (a few milliseconds for a town's window),
+and from the hole a valley opens into the town: the dead within some 300 px of it turn and
+pour through, as fast as its width lets them (two abreast through a 16 px gap, some two a
+second at the game's own pace), and the rest keep to the wall. Once inside they are in an open town, flooded as in
+4.1.
+
+### 4.6 At the wall: what each kind does
+
+| Kind | At a standing stone wall |
+|---|---|
+| Skeletons, the armoured | Climb it where they stand, at the crawl they climb at now (a 16 px wall in some 760 ticks) - today only when the wall has no way in at all; a gatehouse they batter, as now |
+| Giants | Club the section before them, as now - but each its own stretch, spread along the front, so several breaches open |
+| The bloated | Burst at it, as now |
+| Hounds | Along it, as now; through a breach first of all |
+| Necromancers | Stay at the contour |
+| Crows | As now: they have their own way to the soldiers already |
+
+## 5. Does the physics hold?
+
+- **Room at the wall.** A walker takes 8 px of face. A 640 px face holds 80 in its first
+  rank: 300 are four ranks deep, 3,000 forty. The crowding term keeps the ranks behind from
+  pushing into the first.
+- **Never stuck.** A Dijkstra field has no pit but its goals: from every cell that can reach
+  the defence at all, some next cell is lower. Crowding moves and so can only hold a walker
+  for a moment. Where the field does not reach (an island, a pocket) the walker falls back on
+  `dead_far`. `tests/dead_stuck.rs` and `tests/pathing.rs` stay as they are and must pass.
+- **The same on every machine.** The fields are whole numbers; the counts are whole numbers;
+  nothing is worked out with angles; ties go by id. Each walker reads only how things stood
+  as the tick began, so the order they are stepped in does not matter - which is also what
+  lets them be stepped on every core.
+- **Under fire.** A tower's bows reach 175 px: the wave is under them for 500 ticks, all
+  along the wall at once and not one column after another. The same arrows are spread over
+  the whole front. **This makes a wave of the same size a good deal harder to hold** - the
+  waves' sizes will want looking at again (section 8).
+- **Where they gather.** At 256 px they stand inside a ballista's reach (270 px) for up to
+  1,500 ticks. Today too; question 4.
+
+## 6. What it costs
+
+Today's cost grows faster than the dead do (section 2) because each walker looks over the
+whole town: every villager and soldier for its prey, every building for what pulls it. The
+tide reads fields instead:
+
+| Part | Work | When |
+|---|---|---|
+| The assault field | The window's cells once: some 600,000 for a large town, about 80 ms on a field thread (the hall's map-wide field: 16.7 million cells in 2.2 s) | When a work is built or falls |
+| Crowding | One count a walker | Each tick |
+| A step | Nine cells read (today's smoothed way reads twenty-five) | Each tick |
+| Prey | The squares round the walker on the grid of the living | Every 10 ticks |
+| Soldiers' map | 4,000 cells for a large town | Every 20 ticks |
+
+All of it is by the walker, none by walker times town. A target, to be measured on the
+owner's 24 threads once it is built: 5,000 of the dead in under 2 ms a tick, 20,000 in under
+8. (Running at ×8 and 60 frames a second wants 2.7 ticks a frame.)
+
+## 7. Phases (one pull request each: tests, documents, pictures)
+
+0. **The measure** - done: the `assault` scenario and the table in section 2. Each phase
+   below is held to it, and a test is made of its figure.
+1. **A front as wide as the wall, all at once** (4.1, 4.2): the assault field; the raid's
+   width from the contour; halting on it; the horn by it. *Held to:* no gate, 300 - the east
+   face 80% covered (15% today), nine in ten at the wall within 250 ticks of the first (483).
+2. **The flow** (4.3, 4.6): down the slope and aside after the horn; climbing where they
+   stand; no ranks after the horn. *Held to:* a gate, 1,000 - no more than a quarter of those
+   at the wall within 48 px of the gate (a third to nearly half today), 80% of the face
+   covered.
+3. **Threat first** (4.4): prey by rank, the grid of the living, the shooters' work as prey,
+   the soldiers' map. *Held to:* forty bowmen on one stretch - half as many again of the dead
+   before it as before the rest, the face still 80% covered.
+4. **The breach** (4.5): the field anew when a work falls; the giants along the front.
+   *Held to:* a section knocked out mid-assault - the dead within 300 px through it, the rest
+   still on the wall; none standing still.
+5. **Speed**: the dead stepped on every core, the passes over the whole town gone. *Held to:*
+   the figures of section 6, on the owner's machine.
+6. **The balance, played**: the waves' sizes against the broad front, on the peaceful town
+   with the debug tools (F8), and with two unattended towns as before. The owner's.
+
+Each phase can be tried in a minute: load the peaceful town, place a wall with instant
+build, raise the companies with instant garrison, spawn a wave from ENEMIES.
+
+## 8. Risks
+
+- **Harder, at once.** A broad front that arrives together splits the defenders' fire and
+  finds every unmanned stretch. With today's sizes towns will fall earlier. Phase 6 is not
+  optional, and phases 1 to 4 should each be played before the next.
+- **The dead standing for good.** The fault this code has had most. The field cannot cause
+  it (section 5), but the halt and the places across the front can, as they have: the halt
+  keeps its 1,500 ticks' end, and a walker that cannot come to its place gives it up.
+- **Walled maps.** In the valley the wall may run from range to range, a couple of thousand
+  pixels: one walker every 16 px there takes 125 and more, so early waves stand thin, or
+  short of the whole wall (question 3).
+- **Saves.** The new fields are made anew on loading, as the others are; `Muster` keeps its
+  shape, so a save made in the middle of a raid loads.
+
+## 9. Questions for the owner (the recommended answer first)
+
+1. **At a standing stone wall with no hole in it, do skeletons climb?**
+   *Climb it everywhere, at a crawl* (recommended): it is what they do today when a wall has
+   no way in, and it is what gives a broad front something to do - the soldiers on the
+   walkway cut them down as they come over. Or: only giants and the bloated open a wall, and
+   skeletons stand before it till they do.
+2. **Does a gatehouse still draw them from afar?**
+   *No* (recommended): it is one more stretch of the face, battered by those who come to it -
+   300 of them are through it within 800 ticks as it is. Or: as now, the whole wave to the gate.
+3. **How thin may the front stand?**
+   *Never thinner than one every 16 px* (recommended): a small wave takes a part of a long
+   wall, a large one all of it. Or: always the whole wall, however thin.
+4. **Do they still gather before they charge, and where?**
+   *Yes, just outside a ballista's reach* (recommended: 288 px, not 256), 1,500 ticks at the
+   most. Or: as now, inside its reach. Or: no gathering at all - straight in as they come.
+5. **How hard are they drawn to the soldiers?**
+   *Half as many again opposite the thickest defence* (recommended): the whole line is still
+   engaged. Or: evenly along the wall. Or: as much as onto the strongest point alone.
+
+## Sources
+
+- Treuille, Cooper, Popović, "Continuum Crowds", ACM Transactions on Graphics 25(3), SIGGRAPH
+  2006: <https://grail.cs.washington.edu/projects/continuum-crowds>
+- Narain, Golas, Curtis, Lin, "Aggregate Dynamics for Dense Crowd Simulation", SIGGRAPH Asia
+  2009.
+- Emerson, "Crowd Pathfinding and Steering Using Flow Field Tiles", *Game AI Pro* (2013), also
+  in *Game AI Pro 360: Guide to Movement and Pathfinding* (2019).
+- Helbing, Molnár, "Social Force Model for Pedestrian Dynamics", Physical Review E 51 (1995):
+  <https://arxiv.org/abs/cond-mat/9805244>
+- Helbing, Farkas, Vicsek, "Simulating Dynamical Features of Escape Panic", Nature 407 (2000).
+- Reynolds, "Flocks, Herds, and Schools: A Distributed Behavioral Model", SIGGRAPH 1987.
