@@ -4316,6 +4316,7 @@ clone down the ashenfort-site the url like "https://ashenfort.com/#download" sho
 clone down the ashenfort-site the url like "https://ashenfort.com/#download" should show the entire card. actualy make download its entire own new page!. CHange the town builds itself, to more when the town gets to big to handlelet the villagers lose to buiild it self. it is not the promotion you think it is, itslike saying the game plays iteslef
 lets update the sub pages they need a way to get back, a top menu bar would be nice. but the landing page for ashenfort.com should look like it does now, the menu bar at the top can be beneth the promotion video, or above the trailer header
 The button "play in your browser" should be its own line, adda play icon to the left of it, can even be thicker to inform the user this is a key feature.
+Lets introduce a new building "ramparts", this can only be built onto the wall. this will give soldiers a way up on the wall wehre none already exist. is the same as current ramparts.
 
 == What came of it: pull requests merged into main ==
 
@@ -4900,3 +4901,4 @@ The button "play in your browser" should be its own line, adda play icon to the 
 2026-11-29 09:15 UTC  PR #18: A menu button acts when the mouse button is let go, and a press held from the page before does nothing (SETTINGS pressed no longer drags the volume under it)
 2026-11-29 09:21 UTC  PR #19: Soldiers stay up on the walkway beside a tower - on the walkway the wall standing at its middle holds them up, not the pixel under them (at a tower's side the edge of its logs is drawn over the walkway: three bowmen of sixty fell off there, went back to the stair and climbed it again without end)
 2026-11-29 09:28 UTC  PR #20: A garrison's card and its panel close one at a time, each by its own X (a town planner's and a paving yard's too)
+2026-11-29 09:44 UTC  PR #21: Ramparts - a building set onto a wall by the player (MILITARY 8 9, 10 wood): the stair a wall is laid with, where it has none, built by the villagers and used by the soldiers as the wall's own are; pulled down with the wall under them
