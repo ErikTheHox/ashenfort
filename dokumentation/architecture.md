@@ -1291,8 +1291,15 @@ The country trades - farms, lodges, foragers - are looked for in a ring beyond t
 `Game::town_reach` (since 2026-11-28 a function of its own, tested) is one and a half times the
 homes' mean way from the hall, houses and town houses alike, and at most half the reach of the
 build area the hall stands in (`planner_at`), so the ring never leaves the area. `found_farm`
-takes of its 16 places the one with the most `Potential::share * (1 - FARM_FOREST_SHY *
-Potential::forest)` among those whose soil alone is good enough: open land first.
+takes of its 16 places (`FARM_LOOKS`) the one with the most `Potential::green * (1 -
+FARM_FOREST_SHY * Potential::forest)`, then the most `Potential::share` by the same measure,
+among those whose field is worth enough and whose ground round the barn is green enough
+(`FARM_GREEN`; the last resort, after the lodges, asks no green): green land, and open land
+first. `Potential::green` (since 2026-11-29) is the share of `farm_potential`'s sample points
+within the disc a full field would fill (`FIELD_CAP` pixels, 48 px out) that are the farm's
+own and of `SOIL_GREEN` or more, barren ground and a neighbour's counting as not green - the
+farm aura's green (`ui::draw_aura` reads the same constant). On eight 2048 px maps 46-91% of
+the places in the ring round a new town pass it, so a look of 16 finds one.
 
 A farm short of room (`Sweep::wants_room`: `forest_ahead` in the sowing, else `sown + cleared <
 FIELD_CAP`) is helped three ways. `open_places` gives it `FARM_CLEARERS` hands more, not

@@ -238,11 +238,47 @@ fn villagers_found_farms_on_open_land_first() {
                 game.world.canopy[y * size + x] = 1;
             }
         }
-        assert!(game.found_farm((256.0, 256.0), 60.0, 0.45), "seed {seed}: a farm is founded");
+        assert!(game.found_farm((256.0, 256.0), 60.0, 0.45, FARM_GREEN), "seed {seed}: a farm is founded");
         let (i, x, y) = game.all_farms()[0];
         let land = game.farm_potential(x, y, Some(i));
         assert!(land.forest < 0.25, "seed {seed}: the farm at {x},{y} stands in the open: {land:?}");
     }
+}
+
+/// Villagers found a farm where the ground round the barn is green (the
+/// owner, 2026-11-29: "at least half their area directly around the farm
+/// building"): with dry grass west of the hall and lush east of it, half or
+/// more of the ground directly round the barn is lush, on eight seeds (by
+/// the field's worth alone, all dry grass passed). On land all dry grass no
+/// farm is founded so - only as the last resort, which takes what there is.
+#[test]
+fn villagers_found_farms_on_green_land() {
+    let hall = |seed: u64, lush_from: usize| {
+        let mut game = bare_game(seed);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        game.plan_by_hall();
+        while game.far.is_none() {
+            game.tick();
+        }
+        let size = game.world.size;
+        for y in 0..size {
+            for x in 0..lush_from.min(size) {
+                game.world.ground[y * size + x] = G_GRASS_DRY;
+            }
+        }
+        game
+    };
+    for seed in 1..=8 {
+        let mut game = hall(seed, 300);
+        assert!(game.found_farm((256.0, 256.0), 60.0, 0.45, FARM_GREEN), "seed {seed}: a farm is founded");
+        let (_, x, y) = game.all_farms()[0];
+        // (As the villagers saw it: the same land with no barn on it yet.)
+        let land = hall(seed, 300).farm_potential(x, y, None);
+        assert!(land.green >= FARM_GREEN, "seed {seed}: the farm at {x},{y} has green round its barn: {land:?}");
+    }
+    let mut game = hall(1, usize::MAX);
+    assert!(!game.found_farm((256.0, 256.0), 60.0, 0.45, FARM_GREEN), "no farm on land all dry grass while there is the wild to try");
+    assert!(game.found_farm((256.0, 256.0), 60.0, 0.2, 0.0), "the last resort takes dry grass");
 }
 
 /// How far the town reaches is the same whichever homes it is built of
