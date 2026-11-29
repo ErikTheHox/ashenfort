@@ -14,6 +14,7 @@ mod settle;
 pub mod sweep;
 pub mod dead;
 pub mod debug;
+pub mod tide;
 pub mod fire;
 pub mod remember;
 pub mod war;
@@ -680,6 +681,17 @@ pub struct Game {
     /// The food the markets hold, counted once a tick.
     #[serde(skip)]
     market_food: u32,
+    /// The land's height to the dead (`tide`), while they are about; the
+    /// next being made; and the tick before which no other is begun.
+    #[serde(skip)]
+    pub tide: Option<tide::Tide>,
+    /// Where the soldiers stand, for the dead's pull toward them.
+    #[serde(skip)]
+    pub might: Option<tide::Might>,
+    #[serde(skip)]
+    tide_job: Option<tide::TideJob>,
+    #[serde(skip)]
+    tide_next: u64,
     /// The buildings' mark the town's reach (`muster_reach`, `town_near`)
     /// was last worked out for (`Game::keep_town_reach`).
     #[serde(skip)]
@@ -990,6 +1002,10 @@ impl Game {
             rooms: [0; GOODS],
             market_food: 0,
             town_reach: None,
+            tide: None,
+            might: None,
+            tide_job: None,
+            tide_next: 0,
             muster_reach: Vec::new(),
             town_near: Vec::new(),
             alarm: false,

@@ -3639,20 +3639,25 @@ fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
         game.tick();
         ticks += 1;
     }
-    assert!(ticks < 300, "unseen, in the town's reach in {ticks} ticks");
-    // And on to the town: at the hall within the day, and setting the town
-    // alight - when, hangs on who steps out past a house for them to chase
-    // (some 6,500 ticks on with each walker moved in turn, 15,300 with the
-    // walkers moved ahead, 2026-11-22), so within three days.
-    let mut at_hall = None;
+    // (Some 300 ticks, the last hundred pixels at their pace, in line
+    // abreast since 2026-11-29: walked, it is 1,600.)
+    assert!(ticks < 400, "unseen, in the town's reach in {ticks} ticks");
+    // And on to the town: at the nearest of its buildings within the day
+    // (the hall or a house, whichever lies before them, since 2026-11-29 -
+    // till then all to the hall first), and setting the town alight - when,
+    // hangs on who steps out past a house for them to chase (some 6,500
+    // ticks on with each walker moved in turn, 15,300 with the walkers
+    // moved ahead, 2026-11-22), so within three days.
+    let to_town = |g: &Game| g.skeletons.iter().flat_map(|s| g.buildings.iter().flatten().map(move |b| (s.x - b.pose.x).hypot(s.y - b.pose.y))).fold(f32::MAX, f32::min);
+    let mut at_town = None;
     let alight = (0..3 * DAY_TICKS).any(|t| {
         game.tick();
-        if at_hall.is_none() && nearest(&game) < 60.0 {
-            at_hall = Some(t);
+        if at_town.is_none() && to_town(&game) < 60.0 {
+            at_town = Some(t);
         }
         game.buildings.iter().flatten().any(|b| b.burning > 0)
     });
-    assert!(at_hall.is_some_and(|t| t < DAY_TICKS), "on to the town hall within the day: {at_hall:?}");
+    assert!(at_town.is_some_and(|t| t < DAY_TICKS), "on to the town within the day: {at_town:?}");
     assert!(alight, "and setting the town alight");
 }
 
@@ -6246,7 +6251,7 @@ fn not_everyone_runs_for_the_stones_at_the_start() {
 /// a lake's corner held eight and a giant a whole day).
 #[test]
 fn a_raid_does_not_wait_for_its_stuck() {
-    use ashenfort::sim::dead::{DeadKind, Muster, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut world = World::blank(2048);
     // (A pond's ring round an island at (1024, 560).)
     for y in 480..640usize {
@@ -6275,7 +6280,7 @@ fn a_raid_does_not_wait_for_its_stuck() {
         game.skeletons.push(Skeleton::new(k, 1018.0 + (k - 20) as f32 * 12.0, 560.0, DeadKind::Skeleton));
         ids.push(k);
     }
-    game.musters.push(Muster::arrayed(1, &ids));
+    game.array_raid(1, &ids);
     run(&mut game, DAY_TICKS);
     let near = game.skeletons.iter().filter(|s| s.id < 20 && (s.x - at.x).hypot(s.y - at.y) < 400.0).count();
     assert!(near >= 15, "the raid came on without its stuck: {near} of 20 near the town after a day");
@@ -6283,13 +6288,15 @@ fn a_raid_does_not_wait_for_its_stuck() {
 
 /// A raid comes on arrayed: spread across a broad front, halting short of
 /// the town - out of a tower's bowshot - till it is gathered, then storming
-/// together, its giant set off first so that it comes up with the rest.
+/// together, its giant set off first so that it comes up to the town's
+/// first building with the rest (to the nearest of the town, by the tide's
+/// measure, since 2026-11-29 - not to the hall's middle).
 /// (Until 2026-11-25 the dead came in a file and were shot down a few at a
 /// time: the owner's "spread out, hold together, and try to engage
 /// together".)
 #[test]
 fn a_raid_gathers_out_of_bowshot_and_storms_together() {
-    use ashenfort::sim::dead::{DeadKind, Muster, Skeleton};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
     let mut game = Game::with_world(World::blank(2048), 61);
     game.autonomy = false;
     // (No newcomers: their tents would be the town's edge.)
@@ -6308,8 +6315,10 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
     }
     game.skeletons.push(Skeleton::new(99, 1024.0, 640.0, DeadKind::Giant));
     ids.push(99);
-    game.musters.push(Muster::arrayed(1, &ids));
+    game.array_raid(1, &ids);
     let off = |s: &Skeleton| (s.x - at.x).hypot(s.y - at.y);
+    // (How far one of them is from the nearest of the town's buildings.)
+    let short = |g: &Game, s: &Skeleton| g.tide.as_ref().and_then(|t| t.near_at(s.x, s.y)).unwrap_or(f32::MAX);
     let (mut nearest, mut width, mut horn) = (f32::MAX, 0.0f32, None);
     let (mut first_in, mut giant_in) = (None, None);
     for t in 0..(3 * DAY_TICKS) {
@@ -6323,10 +6332,10 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
         if horn.is_none() {
             nearest = game.skeletons.iter().map(off).fold(nearest, f32::min);
         }
-        if first_in.is_none() && game.skeletons.iter().any(|s| !s.giant() && off(s) < 170.0) {
+        if first_in.is_none() && game.skeletons.iter().any(|s| !s.giant() && short(&game, s) < 24.0) {
             first_in = Some(t);
         }
-        if giant_in.is_none() && game.skeletons.iter().any(|s| s.giant() && off(s) < 170.0) {
+        if giant_in.is_none() && game.skeletons.iter().any(|s| s.giant() && short(&game, s) < 24.0) {
             giant_in = Some(t);
         }
         if first_in.is_some() && giant_in.is_some() {
@@ -6337,7 +6346,7 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
     assert!(nearest > RAID_MUSTER - 2.0 * TOWN_SQUARE as f32, "none came nearer than {nearest:.0} px before the horn");
     assert!(width > 100.0, "on a broad front: {width:.0} px across");
     let (first_in, giant_in) = (first_in.expect("the dead at the hall"), giant_in.expect("the giant at the hall"));
-    assert!(first_in > horn, "nobody at the hall before the horn");
+    assert!(first_in > horn, "nobody at the town before the horn");
     assert!(giant_in.abs_diff(first_in) < 400, "the giant up with the rest: {giant_in} and {first_in}");
 }
 
@@ -8196,12 +8205,14 @@ fn wall_ends_are_remembered_for_snapping() {
 }
 
 /// A stone wall sealed into the rock at both ends with no gatehouse shuts
-/// the way for the living; the dead still have a way to it. Shut out there,
-/// a skeleton goes to the nearest giant and crowds in front of it, never
-/// onto the wall; with no giant it climbs over at a crawl. It never sets
-/// the stone alight (the owner, 2026-11-23). It costs stone, not wood.
+/// the way for the living; the dead still have a way to it. A skeleton
+/// come to it climbs over at a crawl, where it stands - with a giant on
+/// the field too (the owner, 2026-11-29: "yes they climb"; till then it
+/// went to the nearest giant and crowded in front of it, never onto the
+/// wall). It never sets the stone alight (the owner, 2026-11-23). It costs
+/// stone, not wood.
 #[test]
-fn shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it() {
+fn at_a_stone_wall_a_skeleton_climbs_it_where_it_stands() {
     use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
     assert_eq!((Kind::StoneWall.stone_cost(), Kind::StoneWall.wood_cost()), (20, 0));
     let mut world = World::blank(512);
@@ -8219,27 +8230,24 @@ fn shut_out_by_a_wall_a_skeleton_crowds_by_a_giant_or_climbs_it() {
     assert!(!game.far.as_ref().unwrap().reaches(256.0, 80.0), "the living cannot get past the wall");
     assert!(game.dead_far.as_ref().unwrap().reaches(256.0, 80.0), "the dead still have a way to it");
     let dead = |x: f32, y: f32, kind: DeadKind| Skeleton { id: kind as u32, x, y, hp: if kind == DeadKind::Giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind, step: (0.0, 0.0) };
-    // A giant held short of the wall, out of its club's reach of it.
+    // A giant held short of the wall, out of its club's reach of it: the
+    // skeleton goes on to the wall all the same, and over it where it came.
     let giant = (150.0, 138.0);
     game.skeletons = vec![dead(256.0, 100.0, DeadKind::Skeleton), dead(giant.0, giant.1, DeadKind::Giant)];
-    let mut deepest = 0.0f32;
-    for _ in 0..3000 {
+    let (mut deepest, mut aside) = (0.0f32, 0.0f32);
+    for _ in 0..4000 {
         game.tick();
         let g = game.skeletons.iter_mut().find(|s| s.giant()).unwrap();
         (g.x, g.y) = giant;
-        deepest = deepest.max(game.skeletons[0].y);
+        let s = &game.skeletons[0];
+        if s.y < 170.0 {
+            aside = aside.max((s.x - 256.0).abs());
+        }
+        deepest = deepest.max(s.y);
     }
-    let s = &game.skeletons[0];
-    assert!(deepest < 152.5, "with a giant there, never on or over the wall (got to y {deepest:.1})");
-    assert!((s.x - giant.0).hypot(s.y - giant.1) < GIANT_GUARD + DEAD_SPREAD, "but by the giant: at ({:.0},{:.0})", s.x, s.y);
-    assert!(game.buildings.iter().flatten().all(|b| b.burning == 0) && game.burnt == 0, "stone is never set alight");
-    // No giant: over the wall.
-    game.skeletons.retain(|s| !s.giant());
-    for _ in 0..4000 {
-        game.tick();
-        deepest = deepest.max(game.skeletons[0].y);
-    }
-    assert!(deepest > 175.0, "with none, it climbs over (got to y {deepest:.1})");
+    assert!(deepest > 175.0, "over the wall (got to y {deepest:.1})");
+    assert!(aside < 40.0, "where it came to it, not by the giant: {aside:.0} px aside");
+    assert!(game.buildings.iter().flatten().all(|b| b.kind() != Kind::StoneWall || b.burning == 0), "stone is never set alight");
 }
 
 /// A wall going up: the road runs on through its gatehouse's site from
@@ -8289,8 +8297,11 @@ fn a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again() {
     // (Nobody to mend it meanwhile: a breach is mended with the dead near,
     // since 2026-11-26.)
     game.npcs.clear();
+    // (Held beside it: with a way to the town it would go on round the
+    // wall's end, striking as it passed.)
     for _ in 0..40 * STRIKE_TICKS as u32 {
         game.tick();
+        (game.skeletons[0].x, game.skeletons[0].y) = (sx, sy);
     }
     let b = game.buildings[section as usize].as_ref().unwrap();
     assert!(!b.built && b.progress == 0, "torn down to its trench: {} of {work}", b.progress);

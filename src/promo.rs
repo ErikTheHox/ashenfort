@@ -222,7 +222,7 @@ pub(crate) fn man(game: &mut Game, fort: &Fort) {
 /// telling them apart: 150 in ranks, some armoured, and three giants,
 /// arrayed as a raid comes. The first of their ids.
 pub(crate) fn raise(game: &mut Game, fort: &Fort, wave: u32) -> u32 {
-    use crate::sim::dead::{DeadKind, Muster, Skeleton};
+    use crate::sim::dead::{DeadKind, Skeleton};
     let first = 10_000 + wave * 2_000;
     let start = (fort.mid.0 + 150.0, fort.mid.1);
     let mut horde = Vec::new();
@@ -235,7 +235,7 @@ pub(crate) fn raise(game: &mut Game, fort: &Fort, wave: u32) -> u32 {
         game.skeletons.push(Skeleton::new(first + 1_000 + k, start.0 + 50.0, start.1 + (k as f32 - 1.0) * 60.0, DeadKind::Giant));
         horde.push(first + 1_000 + k);
     }
-    game.musters.push(Muster::arrayed(99 + wave, &horde));
+    game.array_raid(99 + wave, &horde);
     first
 }
 

@@ -1,8 +1,11 @@
 # The horde as a tide (research and plan, 2026-11-29)
 
-Status: research and plan only. Nothing of it is built; the questions at the end are the
-owner's to answer first. What is built is the measure it starts from: the `assault` headless
-scenario (section 2).
+Status: the owner has answered the questions (section 9), and the front, the halt, the horn,
+the charge, the climbing, the breach and whom they go for are **built** (phases 1 to 4:
+section 10, *As built*, with what was measured after). Still to come: the speed (phase 5),
+the balance (phase 6). Sections 1 to
+8 are the research and the plan as written before any of it was built; where what was built
+differs, section 10 says so.
 
 The owner's ask (2026-11-29): "make the enemy swarm the walls like a flow of water, they
 should try to match up to the wall, but when they get engaged they will swarm like a flow of
@@ -65,7 +68,7 @@ east face they cover (its forty 16 px stretches).
 | A gate, 300, bowmen up on one stretch (27 of a company of 40) | 42% | 33 of 135 | 2,056 / never | 191 shot, 109 through the gate |
 | No gate, 300 and four giants | 12% | - | 614 / 2,064 | came to another side of the ring behind the giants (why was not looked into); 212 inside |
 
-(`dokumentation/horde/`: the first and the fourth in pictures.)
+(`dokumentation/horde/`: the first and the fourth in pictures, `before_*.png`.)
 
 Against a sealed wall the whole wave walks in **one column** and meets the wall on a sixth of
 its face. With a gate it is **a queue**: one file through the gatehouse, a thin line
@@ -301,7 +304,15 @@ build, raise the companies with instant garrison, spawn a wave from ENEMIES.
 - **Saves.** The new fields are made anew on loading, as the others are; `Muster` keeps its
   shape, so a save made in the middle of a raid loads.
 
-## 9. Questions for the owner (the recommended answer first)
+## 9. Questions for the owner (the recommended answer first) - answered 2026-11-29
+
+The owner: "1, yes they climb. 2. just another stretch of the wall. 3 never thinner than 16
+px. 4 yes 30px outside ballista range. 5 just a slight pull, a wall and soldiers should not
+really differ, if a wall then that is a good target, but if there is a straight line to town,
+enemies should not go out of their way to hit it, part of the horde yes, but not all, straight
+line to town part will go to town." So: 1 climb everywhere; 2 no; 3 one every 16 px at the
+thinnest; 4 gather, 300 px out (a ballista reaches 270); 5 a slight pull only - and a wall is
+stormed by those it lies before, never sought out.
 
 1. **At a standing stone wall with no hole in it, do skeletons climb?**
    *Climb it everywhere, at a crawl* (recommended): it is what they do today when a wall has
@@ -320,6 +331,78 @@ build, raise the companies with instant garrison, spawn a wave from ENEMIES.
 5. **How hard are they drawn to the soldiers?**
    *Half as many again opposite the thickest defence* (recommended): the whole line is still
    engaged. Or: evenly along the wall. Or: as much as onto the strongest point alone.
+
+## 10. As built (2026-11-29)
+
+`src/sim/tide.rs`, and in `src/sim/dead.rs` the formation (`Muster::fronted`), the halt
+(`at_muster`), the horn (`keep_musters`) and the step (`step_skeleton`); architecture.md, *The
+tide*, says how; military.md, *The tide*, what the player sees. Where it differs from the plan:
+
+- **The town is the goal, not the works' faces alone** (4.1). The owner's fifth answer: with a
+  straight line to the town nobody goes out of the way to hit a wall. So the height is how far
+  it is *into the town* - the ground behind its walls, or about its buildings' doors - and only
+  a wall that shuts the town off is a dam, its foot at one height all along. A wall that shuts
+  nothing off hardly counts: it is climbed where it lies across the straight way, and passed
+  where it does not. (Tried first with such a wall dear to cross, as on the way to the hall:
+  the whole raid walked round its ends - too clever for a mindless horde.)
+- **The raid's width from the town's breadth** seen from where it rises (4.2), not from the
+  contour: simpler, and the same for a walled town.
+- **A straight charge** (4.3): on open ground each goes straight for the nearest of the town
+  or of the wall's foot, as the crow flies (`Tide::aim_at`). The field's own eight ways run
+  together into lines before every corner and bump of the town's edge - a first cut came on in
+  as many files as the town had houses, in blocks with gaps before a wall's stairs. The
+  crowding term of 4.3 is not built: with the straight charge the wave lines the wall evenly
+  as it is (below), and `spread` does the rest.
+- **The halt is short of the works and of the houses alike** (4.2): short of the works alone,
+  the wings of a front broader than a wall walked on into the town while its middle waited.
+- **A hole draws from 256 px** (4.5; `TIDE_WALL`), about what a wall takes to climb.
+- **Giants** (4.6): spread along the front by the formation; the skeletons step out of a
+  walking giant's way (they were driven on before it), and a giant gives way to giants alone
+  (it could not get through the ranks waiting for the horn). Necromancers still walk with the
+  raid; staying at the contour is not built.
+
+- **Whom they go for** (4.4, phase 3): a soldier in sight before a villager; a tower or a
+  ballista before the town is part of the town's ground (a door, as a house has), so it is
+  gone for and burnt, not walked past - simpler than making the shooters' work the prey of
+  those it shoots at, and the same to see; and the pull toward the soldiers is the owner's
+  "slight" one: no places dealt out along the front by where the defenders stand, only each
+  walker's charge bent by up to a seventh of its step toward where they stand thickest within
+  some 250 px (`tide::Might`). Forty swordsmen on one stretch draw 113 of 300 to it, against 92
+  to the stretch opposite. The grid of the living for finding prey is phase 5's.
+
+Measured again, the same scenario (`assault`; pictures in `dokumentation/horde/`):
+
+| Case | East face covered, at most | Within 48 px of its middle, at most | From the first at the wall to half of them / nine in ten | What became of them |
+|---|---|---|---|---|
+| No gate, 300 skeletons | **100%** (15%) | 40 of 300 (292) | **59 / 93** ticks (235 / 483) | all up on the wall at once, over it 800 ticks on |
+| No gate, 3,000 | 100% (65%) | 428 of 3,000 (2,032) | 173 / 296 (325 / 634) | all over |
+| A gate, 1,000 | 100% (58%) | 141 of 1,000 (268 of 772) | 107 / 184 (929 / 1,335) | over the wall all along; the gatehouse battered down 900 ticks on, a stream through it |
+| A gate, 300, bowmen up on one stretch (27) | 98% (42%) | 39 | 53 / 95 (2,056 / never) | 129 shot (191), 171 over the wall (109 through the gate) |
+| No gate, 300 and four giants | 100% (12%) | 39 | 391 / 421 after the first few; the wave and the giants within 100 ticks | each giant at its own stretch, 170 px apart |
+| No gate, 300, a section knocked out as they arrive | 100% | 39 | 59 / 93 | 53 through the gap, 247 over the wall |
+| A wall before a third of the town's breadth, 300 | 95% of the wall | - | - | 109 over the wall, 191 past it to the town |
+
+The cost on these runs: 1.0 ms a tick with 300 of the dead, 3.9 with 1,000, 13.8 with 3,000
+(0.8 to 1.1, 3.2 and 17.8 before) - still by the walker times the town once they are in it:
+phase 5.
+
+On a real map (the `wave` scenario on the peaceful town: 767 people, 443 buildings, 7 towers,
+no walls, an 8,192 px map): the tide's window is 3,096 by 3,168 px and is made in some 100 ms
+on a thread of its own; 300 from the east halt in one long line along the town's own outline,
+300 px out, storm 250 ticks after the last came up, and are all in the town 1,250 ticks after
+the horn, none left standing on the way; 600 and three giants from the south the same, at the
+giants' pace (the horn a day after they rose). 2.0 to 2.8 ms a tick, the town's own life in
+it. One fault it found: four skeletons pushed one another into a pond and stood there
+(architecture.md, *The tide*, `spread`).
+
+**It is harder to hold**, as section 8 said it would be: with 27 bowmen on one stretch of the
+wall, 171 of 300 got over it where 109 got through the gate before. The waves' sizes have not
+been touched (phase 6, the owner's).
+
+Known limits: a town inside two rings is stormed as a tide at the outer one only - once behind
+it, the dead go for the inner one as they did before, by its gatehouse; the tide is made for
+the buildings within 4,096 px of the hall (east-west and north-south), a town broader than
+that is come at by the way to the hall beyond it.
 
 ## Sources
 
