@@ -4303,6 +4303,7 @@ wipe the final-defense,that featue can be ignored. your next taksis to make arro
 how long is the reloadtime for abowmeninatower in secondson a base game speed
 they target different enemis?
 make the posted company at a tower follow the same rule.
+button should not trigger until mouse up, right now events can go thruew multiple screens. like esc > settings > master volume change as they overlapped on my 1920x1200 fullscreen game.
 
 == Session 87107f5d (2026-11-29) ==
 clone down git@github.com:ErikTheHox/ashenfort.git forget / remove anything from the final-defense version. my real or name email should not be commited on this ashenfort game
