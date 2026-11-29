@@ -17,7 +17,7 @@
 # web: the browser demo (dokumentation/website-plan.md) - ashenfort.wasm, the page
 # that starts it (web/index.html, web/ashenfort.js) and miniquad's loader (gl.js,
 # from the cargo registry), together in dist/web/. One thread, the small map, no
-# sound, no saves. A browser will not start it from a file: serve the folder
+# sound, one save (kept by the browser, IndexedDB). A browser will not start it from a file: serve the folder
 # (python3 -m http.server -d dist/web 8000) and open http://localhost:8000.
 set -euo pipefail
 cd "$(dirname "$0")/.."

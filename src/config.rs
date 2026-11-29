@@ -3,7 +3,8 @@
 // --- Where it runs ---------------------------------------------------------
 /// The game is running in a browser (the `wasm32` build, the website's
 /// demo; `dokumentation/website-plan.md`): one thread, no files.
-/// There it has the small map only, saves nothing and cannot quit.
+/// There it has the small map only, one save (kept by the page:
+/// `save.rs`) and cannot quit.
 pub const IN_BROWSER: bool = cfg!(target_arch = "wasm32");
 
 /// In a browser there is one thread, and the flow fields are worked out on

@@ -34,7 +34,7 @@ The rules of the world are in [`dokumentation/gameplay.md`](dokumentation/gamepl
 | Linux x64 | `x86_64-unknown-linux-gnu` | Builds and runs; where most of it is written (WSL, Ubuntu) |
 | Linux ARM64 | `aarch64-unknown-linux-gnu` | Builds and runs (WSL on ARM) |
 | macOS | - | Not tried |
-| Browser (WebAssembly) | `wasm32-unknown-unknown` | A demo: one thread, the small map, no saves; the sound fetched as it plays (`tools/build.sh web`) |
+| Browser (WebAssembly) | `wasm32-unknown-unknown` | A demo: one thread, the small map, one save kept by the browser; the sound fetched as it plays (`tools/build.sh web`) |
 
 To run it: a 64-bit Windows 10 or 11, or a Linux with ALSA sound. The more cores the better;
 the largest map (16,384 x 16,384 px) takes about 1.1 GB of memory. The graphics card only puts

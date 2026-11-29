@@ -39,9 +39,54 @@
           if (asked && asked.catch) asked.catch(function () {});
         } catch (e) { /* a browser with no fullscreen: the game stays in its page */ }
       };
+      imports.env.af_save_len = function () { return saved ? saved.length : 0; };
+      imports.env.af_save_read = function (at) { new Uint8Array(wasm_memory.buffer, at, saved.length).set(saved); };
+      imports.env.af_save_put = function (at, len) {
+        if (!store) return 0;
+        saved = new Uint8Array(wasm_memory.buffer, at, len).slice();
+        keep(saved);
+        return 1;
+      };
       sound(imports.env);
     }
   });
+
+  // The save (src/save.rs): one, the player's, kept in this browser's IndexedDB - not
+  // localStorage, which holds a few MB of text where a town's save is MB of bytes. It is
+  // read before the game starts (below), so the game has it at once; SAVE hands the game's
+  // bytes over, and they are written while the game goes on. The browser is asked to keep
+  // the site's storage (persist) when it is first used, so it is not cleared to make room.
+  var saved = null, store = null;
+  function keep(bytes) {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    var put = store.transaction('saves', 'readwrite');
+    put.objectStore('saves').put(bytes, 'save');
+    put.onerror = put.onabort = function () {
+      say('the game could not be kept in this browser (' + (put.error ? put.error.name : 'no room') + '). It is still running: play on, and try SAVE again later.', false);
+    };
+  }
+  function open_saves(then) {
+    var done = false, go = function () { if (!done) { done = true; then(); } };
+    // A browser that keeps nothing (some private windows) or answers late: the game starts
+    // without a save, and SAVE says it could not save.
+    setTimeout(go, 3000);
+    try {
+      var ask = indexedDB.open('ashenfort', 1);
+      ask.onupgradeneeded = function () { ask.result.createObjectStore('saves'); };
+      ask.onerror = go;
+      ask.onsuccess = function () {
+        var db = ask.result, get;
+        try { get = db.transaction('saves').objectStore('saves').get('save'); } catch (e) { return go(); }
+        get.onsuccess = function () {
+          if (done) return;
+          store = db;
+          if (get.result) saved = new Uint8Array(get.result);
+          go();
+        };
+        get.onerror = go;
+      };
+    } catch (e) { go(); }
+  }
 
   // The sound (src/audio_web.rs asks; what is heard when is the game's to decide,
   // src/audio.rs). Three tracks - effects, ambience, music - into one way out.
@@ -280,5 +325,5 @@
     say('this browser has no WebAssembly or no WebGL.', true);
     return;
   }
-  load('ashenfort.wasm');
+  open_saves(function () { load('ashenfort.wasm'); });
 })();
