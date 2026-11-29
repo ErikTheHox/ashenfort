@@ -707,7 +707,9 @@ slower), so the dead's map-wide field and the tide lead through it - a raid no l
 over a bridge, it comes through the river as broad as it is; `Nav::river_at` says which cells
 they are and `dead_at` which cells are open to the dead on foot (`off_the_way`). On the pixels
 `Game::wades` takes a river's water, shallow or deep, as it takes a stream's, and `climb_pace`
-slows them to `MOAT_WADE_PACE` in it. A lake is broader and is no river; but a pond, or a
+slows them to `MOAT_WADE_PACE` in it - but a giant, which strides through a river or a stream
+at `GIANT_WADE_PACE` (0.78 of its pace: the owner, "giants can keep there speed threw rivers,
+or just like 20-25% slower"; `Game::pace`). A lake is broader and is no river; but a pond, or a
 lake's end, no broader than 48 px is waded as one. A wall crosses water up to
 `WALL_WATER_SPAN` (60 px), standing in it, and its cells there are stone to the dead as
 anywhere (`scan_cell` counts what stands on a pixel before the water under it): every river
@@ -1027,14 +1029,36 @@ itself over, till its way meets the line where it fits.)
 Where some of a raid are slower than the rest by a twentieth and more - its giants, at half a
 skeleton's pace - `Front::slow` is the middle and mean rank of those, and `keeps_rank` holds
 each walker by them, not by the middle of all: nobody gets further ahead of the giants than
-its place is ahead of theirs. And a giant's place is at the column's head and in the first
-rank (its rank is 0 whatever `Fold::place` says). Till then each held only to the middle of
-them all, which a few giants hardly moved: the skeletons were at the halt 1,500 ticks before a
-giant that had 1,700 px to walk, waited out `RAID_MUSTER_TICKS` and stormed without it, and it
-came on alone. Now the first halts with its giants there and the horn blows 140 to 290 ticks
-later. A raid just risen has its giants in its midst and their place at its head: while they
-are two ranks and more behind it (`Front::hurry`) they go as fast as its fastest
-(`Game::hurry`), where else the whole raid stood where it rose till they had walked there.
+its place is ahead of theirs. And on the march a giant's place is `RAID_VAN` (4) ranks behind
+the column's head - skeletons before it, but not the column's depth behind, where `Fold`
+would fold it; as the raid opens it drops back to its place in the front, behind the ranks.
+Till then each held only to the middle of them all, which a few giants hardly moved: the
+skeletons were at the halt 1,500 ticks before a giant that had 1,700 px to walk, waited out
+`RAID_MUSTER_TICKS` and stormed without it, and it came on alone. Now the first halts with its
+giants close behind and the horn blows a few hundred ticks later. A raid just risen has its
+giants in its midst: while they are two ranks and more behind their place (`Front::hurry`)
+they go as fast as its fastest (`Game::hurry`), where else the whole raid stood where it rose
+till they had walked there.
+
+*The skeletons go in first* (since 2026-11-29, the owner: "high end units should not go
+first ... make the base skeleton hit the meat grinder first"). In the front `fronted` puts
+the skeletons in the first ranks and the armoured in those behind (they rise the other way
+round), the giants, the bloated and the necromancers in their ranks behind those; each halts
+by its own rank. At the horn the skeletons' tick to set off is the horn's; everyone else's
+is such that it comes to the town's works `RAID_AFTER` (200) ticks behind the last of the
+skeletons gathered - at once, if its own walk is longer than that already, as a giant's is -
+and no later than `RAID_STORM_WAIT`. (Till then the slowest set off first, so that all came
+to the walls at once: a giant walked the 300 px ahead of everyone, into every bow and
+ballista.) `tests/raid_march.rs`: of 300 skeletons, 60 armoured and four giants, 240 and more
+of the skeletons are at the wall before any of the rest.
+
+*The step aside* toward a walker's place is not made while it wades or climbs, nor straight
+back against its own way (more than some 140 degrees from it): a giant in a river, its way out
+along the stream and the front's across it, went two steps on and was pushed three back, tick
+after tick, and its raid, keeping to its slowest, stood behind it for good - 13,000 ticks in
+a raid trial. (Aslant of its way the push is left whole: the field's ways are eight, and on a
+column's flank the cells lead in at a slant; with those pushes cut too the column closed up
+to a third of its breadth.)
 
 *Halted, nobody is pushed inside the line.* The step aside toward a walker's place is across a
 straight line, and the halt's line bends with the wall: before the horn `keeps_rank` refuses a

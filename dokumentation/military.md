@@ -668,14 +668,22 @@ other castle-building games; the rules are our own.
      - *Halted, it stands in its ranks*, each its own depth further out than the one before
        (all on the one line, till then); a giant on the first rank's line.
      - *It keeps to its slowest* (since 2026-11-29): a raid with giants marches at their pace,
-       the giants at its head, so all of it comes before the town together and the horn blows
-       a few hundred ticks after the first halts. (Till then the skeletons were there 1,500
-       ticks before a giant, waited out their time, stormed without it, and the giant came on
-       alone.)
+       the giants four ranks behind its head, so all of it comes before the town together and
+       the horn blows a few hundred ticks after the first halts. (Till then the skeletons were
+       there 1,500 ticks before a giant, waited out their time, stormed without it, and the
+       giant came on alone.)
+     - *The skeletons go in first* (since 2026-11-29, the owner: "high end units should not
+       go first ... make the base skeleton hit the meat grinder first"): in the ranks the
+       skeletons stand before the armoured, the giants, the bloated and the necromancers
+       behind those; at the horn the skeletons set off and the rest follow so as to come to
+       the works some 200 ticks behind them (a giant, slower, later still). Till then the
+       slowest set off first so that all came up at once, and a giant walked the 300 px
+       before everyone.
      - *It wades the rivers* (since 2026-11-29, the owner): no longer in a file over a
        bridge, but through the water as broad as it is, at 30% of its pace - a river is a
-       place to shoot them in, not a wall. A lake still stops them. **A town's wall has to go
-       over its rivers now** (it may: a wall crosses water up to 60 px).
+       place to shoot them in, not a wall; a giant strides through at 78% of its own. A lake
+       still stops them. **A town's wall has to go over its rivers now** (it may: a wall
+       crosses water up to 60 px).
      Each walker is kept to its place across it, and none runs ahead of its rank - but none
      waits for one stuck behind (since 2026-11-26: two skeletons cut off in a lake's corner, and a
      giant pushed back into its lane as it went round the water, held a whole raid a day in the

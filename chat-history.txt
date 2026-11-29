@@ -4303,7 +4303,6 @@ lets check in the current save there is a wave toward town. they line up in a st
 you can kill the current test as well
 now pull latest create a new tag 0.2.1 so it releases the game. Then run tests for end game, check that the enemies holds together before they hit the wal, run tests, simulations. I say that we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats. walls needs to be build over the rivers now. make it so, the wall gate needs to be stone. then run the simulatiosn check that enemies hold togher so no enemy runs ahead and dies alone, make sure they dont ahve strange lines, crows the mountains, dont get stuck. run may simulatiosn for this. DO it all alone, i accept your recomendations ahead of time
 continue, i accept all recomendations
-giants can keep there speed threw rivers, or just like 20-25% slower
 now pull latest create a new tag 0.2.1 so it releases the game. Then run tests for end game, check that the enemies holds together before they hit the wal, run tests, simulations. I say that we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats. walls needs to be build over the rivers now. make it so, the wall gate needs to be stone. then run the simulatiosn check that enemies hold togher so no enemy runs ahead and dies alone, make sure they dont ahve strange lines, crows the mountains, dont get stuck. run may simulatiosn for this. DO it all alone, i accept your recomendations ahead of time
 
 == Session 70908df9 (2026-11-29) ==
@@ -4336,6 +4335,12 @@ clear out any final-defense old stuff on this wm. we are gonna work with the new
 Make it so that death of old age does not show up with a deth icon in game. also if clicked open the window and close the one that is on the ground. i mena remove the icon from the world
   When the player clicks a death skull in the world, the skull is removed. Which window should the click open? -> No window, only remove it
   Villagers who die of old age will get no skull in the world. Should their death notice go too? -> Keep the notice (Recommended)
+== Session 73407db9 (2026-11-29) ==
+(The session above, 3223b32c, carried on.)
+giants can keep there speed threw rivers, or just like 20-25% slower
+before attack, make sure that the giants, high end units go fist, make the base skeleton hit the meat grinder first
+high end units should not go first
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
