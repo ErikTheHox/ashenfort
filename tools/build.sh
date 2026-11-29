@@ -111,7 +111,14 @@ for name in "${WANTED[@]}"; do
         [[ -f "$loader" ]] || { echo "miniquad's gl.js not found (vendor/miniquad/js, or the cargo registry)" >&2; exit 1; }
         rm -rf dist/web && mkdir -p dist/web
         cp "$TARGET_DIR/$triple/release/ashenfort.wasm" "$loader" web/index.html web/ashenfort.js dist/web/
-        MADE+=("dist/web/ashenfort.wasm")
+        # The sound: not in the program there, but files beside it that the page fetches
+        # once the game runs (web/ashenfort.js) - each Ogg with its Content Credentials
+        # beside it, as in the source (ASSETS.md).
+        for kind in sfx music; do
+            mkdir -p "dist/web/audio/$kind"
+            cp assets/audio/"$kind"/*.ogg assets/audio/"$kind"/*.c2pa "dist/web/audio/$kind/"
+        done
+        MADE+=("dist/web/ashenfort.wasm" "dist/web/audio")
         continue
     fi
     case "$name" in
@@ -126,5 +133,5 @@ done
 echo
 echo "built:"
 for out in "${MADE[@]}"; do
-    printf '  %s  (%s)\n' "$out" "$(du -h "$out" | cut -f1)"
+    printf '  %s  (%s)\n' "$out" "$(du -sh "$out" | cut -f1)"
 done

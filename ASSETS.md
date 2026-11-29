@@ -51,7 +51,9 @@ What that asks of whoever takes these files - passed on as requests, as PixelLab
 - Do not train audio models on it.
 
 In the built game the sound is inside the program, not files of its own: there the comments
-in each Ogg still say what made it, and the `.c2pa` files stay with the source.
+in each Ogg still say what made it, and the `.c2pa` files stay with the source. The browser
+build is the other way: its sound is files beside the game, as they are in the source, and
+each Ogg has its `.c2pa` beside it there too (`tools/build.sh web`).
 
 The `.c2pa` files are signed with `c2patool`'s test certificate: that part says only who cut
 and levelled the file, which nobody need trust. That the sound is Stability's is signed by
