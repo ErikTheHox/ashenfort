@@ -3236,6 +3236,10 @@ fn ui_shots(game: Game, args: &Args) {
     session.game.losses.push(lost);
     session.game.starved += 1;
     snap(&mut session, Input { mx: 14, my: 6, ..Default::default() }, "losses");
+    // Its skull pointed at, then clicked away (the owner, 2026-11-29).
+    let (sx, sy) = session.cam.to_frame(480, 270, lost.x, lost.y);
+    snap(&mut session, Input { mx: sx, my: sy, ..Default::default() }, "loss_pointed");
+    snap(&mut session, Input { mx: sx, my: sy, left_pressed: true, left_down: true, ..Default::default() }, "loss_clicked");
     session.game.losses.pop();
     session.game.starved -= 1;
     // The build menu's tip: costs by icon, what it makes as its card's band.

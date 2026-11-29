@@ -4318,6 +4318,13 @@ lets update the sub pages they need a way to get back, a top menu bar would be n
 The button "play in your browser" should be its own line, adda play icon to the left of it, can even be thicker to inform the user this is a key feature.
 Lets introduce a new building "ramparts", this can only be built onto the wall. this will give soldiers a way up on the wall wehre none already exist. is the same as current ramparts.
 
+== Session 9d1afe05 (2026-11-29) ==
+clear out any final-defense old stuff on this wm. we are gonna work with the new ashenfort. here i dont want my real email to leak, erik is fins as my account is ErikTheHox but no (the old login and the surname, left out here). clone the new git@github.com:ErikTheHox/ashenfort.git
+  Which final-defense leftovers should I delete? -> The old checkout, the old game sessions' scratch, update the VM memory note
+  The gh CLI's local config still stores the old login: rename it? -> Rename it (Recommended)
+Make it so that death of old age does not show up with a deth icon in game. also if clicked open the window and close the one that is on the ground. i mena remove the icon from the world
+  When the player clicks a death skull in the world, the skull is removed. Which window should the click open? -> No window, only remove it
+  Villagers who die of old age will get no skull in the world. Should their death notice go too? -> Keep the notice (Recommended)
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -4902,3 +4909,4 @@ Lets introduce a new building "ramparts", this can only be built onto the wall. 
 2026-11-29 09:21 UTC  PR #19: Soldiers stay up on the walkway beside a tower - on the walkway the wall standing at its middle holds them up, not the pixel under them (at a tower's side the edge of its logs is drawn over the walkway: three bowmen of sixty fell off there, went back to the stair and climbed it again without end)
 2026-11-29 09:28 UTC  PR #20: A garrison's card and its panel close one at a time, each by its own X (a town planner's and a paving yard's too)
 2026-11-29 09:44 UTC  PR #21: Ramparts - a building set onto a wall by the player (MILITARY 8 9, 10 wood): the stair a wall is laid with, where it has none, built by the villagers and used by the soldiers as the wall's own are; pulled down with the wall under them
+2026-11-29 10:14 UTC  PR #22: Loss skulls - none for one who died of old age (the notice, the list and the count stay); any other, clicked, is taken away, the loss still listed and counted
