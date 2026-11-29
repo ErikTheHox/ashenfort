@@ -24,7 +24,13 @@ the work done and the stage's name, which `World::generate_as` and `Game::with_w
 they go (`world::progress`). Each stage's share is its share of the time on a 16384 px map;
 the per-pixel ground loop, about 70% of it, moves the bar row by row. The menus are drawn by
 `ui/menu.rs` (`Menu`: a paper panel of plank buttons; `draw_loading`; `draw_backdrop`) into the
-UI layer, the same way as the game's panels. Loading a save goes the same way: the thread
+UI layer, the same way as the game's panels. **A menu's button acts when the mouse button is
+let go on it** (`menu::Clicks`, `Input::left_released`; the owner, 2026-11-29): the window
+hands every menu page its input through `Clicks::take` with the page's number, which lets
+through a letting-go and a held button only of a press begun while that page was showing - a
+press on SETTINGS used to open the page and, still held, drag the volume slider that lay under
+the mouse there. Only a scrollbar's thumb is taken hold of on the press. The game's own
+panels still act on the press. Loading a save goes the same way: the thread
 sends `save::read`'s result, and a refused save puts the title menu back with the reason under
 its title.
 

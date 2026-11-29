@@ -20,7 +20,7 @@ use ashenfort::ui::sounds::SoundList;
 use ashenfort::ui::tools::Tools;
 use ashenfort::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
-use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
+use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, is_mouse_button_released, mouse_position, mouse_wheel, KeyCode, MouseButton};
 use macroquad::math::vec2;
 use macroquad::shapes::draw_line;
 use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams, FilterMode, Texture2D};
@@ -107,6 +107,7 @@ fn read_input(scale: f32, s: &Settings) -> Input {
         my: (my * dpi / UI_SCALE as f32) as i32,
         world_mouse: Some(((mx * dpi / scale) as i32, (my * dpi / scale) as i32)),
         left_pressed: is_mouse_button_pressed(MouseButton::Left),
+        left_released: is_mouse_button_released(MouseButton::Left),
         left_down: is_mouse_button_down(MouseButton::Left),
         right_down: is_mouse_button_down(MouseButton::Right),
         middle_down: is_mouse_button_down(MouseButton::Middle),
@@ -149,6 +150,22 @@ enum Page {
     Keys(usize, Option<(usize, usize)>, Option<i32>),
     /// The town has fallen: the ten longest-held towns, and where this one came.
     Over(Vec<ashenfort::sim::score::Score>, Option<usize>),
+}
+
+impl Page {
+    /// A number of its own for each page (`menu::Clicks`).
+    fn number(&self) -> u32 {
+        match self {
+            Page::Main => 0,
+            Page::NewGame => 1,
+            Page::Load(_) => 2,
+            Page::Settings(_) => 3,
+            Page::Confirm(_) => 4,
+            Page::Saved(_) => 5,
+            Page::Keys(..) => 6,
+            Page::Over(..) => 7,
+        }
+    }
 }
 
 /// What the window shows: the title menu, the loading screen while a world
@@ -233,7 +250,8 @@ enum Ask {
 /// settings and the key list. Draws `page` and acts on the input.
 fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Settings, audio: &mut Audio, store: bool) -> Ask {
     let esc = input.keys.contains(&Key::Cancel);
-    let click = input.left_pressed;
+    // (A button acts when the mouse button is let go on it: `Clicks`.)
+    let click = input.left_released;
     let changed = |s: &Settings| {
         if store && let Err(e) = s.store() {
             eprintln!("settings not kept: {e}");
@@ -356,6 +374,11 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                 changed(settings);
                 return Ask::Nothing;
             }
+            // (The thumb is taken hold of as the button goes down.)
+            if let (true, Some(KeyHit::Bar(ScrollHit::Thumb(grab)))) = (input.left_pressed, over) {
+                *drag = Some(grab);
+                return Ask::Nothing;
+            }
             match (esc, click.then_some(over).flatten()) {
                 (true, _) | (_, Some(KeyHit::Back)) => Ask::Back,
                 (_, Some(KeyHit::Reset)) => {
@@ -367,8 +390,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     *picking = Some((r, j));
                     Ask::Nothing
                 }
-                (_, Some(KeyHit::Bar(ScrollHit::Thumb(grab)))) => {
-                    *drag = Some(grab);
+                (_, Some(KeyHit::Bar(ScrollHit::Thumb(_)))) => {
                     Ask::Nothing
                 }
                 (_, Some(KeyHit::Bar(ScrollHit::Page(down)))) => {
@@ -399,6 +421,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     // The debug tools (F8): the sound list - what is heard - and the
     // commands and enemies; kept from game to game.
     let mut tools = Tools::new(SoundList::new(Audio::files()));
+    let mut clicks = ashenfort::ui::menu::Clicks::default();
     if settings.fullscreen {
         set_fullscreen(true);
     }
@@ -513,8 +536,16 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 audio.hush();
             }
         }
+        // The menus' mouse: a button acts when let go, on its own page only.
+        let menu_page = match &screen {
+            Screen::Title { page, .. } => 1 + page.number(),
+            Screen::Playing { menu: Some(page), .. } => 100 + page.number(),
+            _ => 0,
+        };
+        let menu_input = clicks.take(&input, menu_page);
         match &mut screen {
             Screen::Title { saves, note, page, best } => {
+                let input = menu_input;
                 // The scene behind the menu (the owner, 2026-11-24): a little
                 // town at dusk, rain and thunder half the time; heard as a
                 // town is, with the tavern's tunes.
@@ -530,7 +561,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                     let menu = title_menu(saves, note, best.as_deref());
                     let over = menu.hit(&ui, input.mx, input.my);
                     menu.draw(&mut ui, over);
-                    match input.left_pressed.then_some(over).flatten() {
+                    match input.left_released.then_some(over).flatten() {
                         Some(CONTINUE) => next = newest(saves).map(|slot| Some(load(slot))),
                         Some(NEW_GAME) => *page = Page::NewGame,
                         Some(LOAD) => *page = Page::Load(saves.clone()),
@@ -543,7 +574,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                     let setup_page = SetupPage { pick: picks };
                     let over = setup_page.hit(&ui, input.mx, input.my);
                     setup_page.draw(&mut ui, over);
-                    match (input.keys.contains(&Key::Cancel), input.left_pressed.then_some(over).flatten()) {
+                    match (input.keys.contains(&Key::Cancel), input.left_released.then_some(over).flatten()) {
                         (true, _) | (_, Some(SetupHit::Back)) => *page = Page::Main,
                         (_, Some(SetupHit::Pick(row, k))) => picks[row] = k,
                         (_, Some(SetupHit::Start)) => next = Some(Some(new_game(setup_page.setup(if fixed { setup.seed } else { fresh_seed() })))),
@@ -649,6 +680,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 }
             }
             Screen::Playing { session, menu: Some(page), note, was_paused, .. } => {
+                let input = menu_input;
                 // The game drawn, still, under the menu (no input reaches it).
                 let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
                 session.frame(&still, 0.0, &mut frame, &mut ui);
@@ -660,7 +692,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                     let board = Board { score: &score, table, rank: *rank };
                     let over = board.hit(&ui, input.mx, input.my);
                     board.draw(&mut ui, over);
-                    let pressed = input.left_pressed.then_some(over).flatten();
+                    let pressed = input.left_released.then_some(over).flatten();
                     if input.keys.contains(&Key::Cancel) || pressed == Some(OVER_WATCH) {
                         close(session, false);
                         next = Some(None);
@@ -678,7 +710,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         close(session, *was_paused);
                         next = Some(None);
                     }
-                    match input.left_pressed.then_some(over).flatten() {
+                    match input.left_released.then_some(over).flatten() {
                         Some(RESUME) => {
                             close(session, *was_paused);
                             next = Some(None);
@@ -708,7 +740,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                     };
                     let over = notice.hit(&ui, input.mx, input.my);
                     notice.draw(&mut ui, over);
-                    if input.keys.contains(&Key::Cancel) || input.keys.contains(&Key::Confirm) || (input.left_pressed && over) {
+                    if input.keys.contains(&Key::Cancel) || input.keys.contains(&Key::Confirm) || (input.left_released && over) {
                         *page = Page::Main;
                     }
                 } else if let Page::Confirm(what) = *page {
@@ -720,7 +752,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                     };
                     let over = ask.hit(&ui, input.mx, input.my);
                     ask.draw(&mut ui, over);
-                    match (input.keys.contains(&Key::Cancel), input.left_pressed.then_some(over).flatten()) {
+                    match (input.keys.contains(&Key::Cancel), input.left_released.then_some(over).flatten()) {
                         (true, _) | (_, Some(NO)) => *page = Page::Main,
                         (_, Some(YES)) if what == QUIT_GAME => return,
                         (_, Some(YES)) => next = Some(Some(title(""))),
