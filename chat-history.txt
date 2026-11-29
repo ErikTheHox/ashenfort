@@ -4414,6 +4414,15 @@ continue ask questions again
 If you say build a sheep farm, on forest and on some stone, then all those resoruces must be cleared before starting the building. right now i have a stone in one of my sheep farms
   Sheep/pig farm pens, the stable pen, the mine horse gin and the graveyard pen are cleared after the building is finished: the worker fells the trees and nobody mines the stones. How should it work? -> Builders clear all first (Recommended)
   Farms in existing saves already have stones in their pens. What should happen to them? -> Worker mines them (Recommended)
+The henhouse needs to be slightly bigger, and the staff does not need to work permentaly, can do other shores during the day, large part of the time. But the building footprint needs to be slightly bigger and the "pen" for the hens need to be in the planing tool when placing the building
+  How much bigger should the henhouse be? Today the coop is 9x7 px with a 13x13 px run behind it. -> Coop 13x9, run 19x17 (Recommended)
+  How should the hen keeper's day look? -> Morning + evening rounds (Recommended)
+
+== Session 4331dcca (2026-11-29) ==
+the arrow down in the top menus should should have the arrow down on hover, as it is a modal. LIke if i click the "food" icon then the hover will disaper, and the modal will be visible, click again modal is down and hower is back, test this out. FOr item row use the icon + name like in the build menus at the bottom
+  What should hover and click do on a goods figure in the top bar (food, arms, other goods, wood/stone/coal/iron, arrows)? -> Hover table, click panel (Recommended)
+  Where should the 'where it is made' panel open? -> Under the figure (Recommended)
+  What should the small arrow under a figure do? -> Only shown on hover
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
@@ -5021,3 +5030,5 @@ Remove how much a fisher produces a day on the fish icon in the bottom under the
 2026-11-29 18:08 UTC  PR #39: The fallen dead lie a day and are gone by themselves, the ground they fell on black for eight (a ragged blotch to every 16 px); the mass grave is gone - its diggers, its horse cart, its founding, its picture, its tests - and one in a save is pulled down as it loads (siege-plan C)
 2026-11-29 18:22 UTC  PR #40: Ragged ranks - each of a raid up to 3 px off its place, its own way, and swaying 2 px across it: the first rank of 300 at the horn 1.84 px uneven (0.61); a lag and pace for each group at the horn and a push along the wall's face not built, with why; the siege plan done but its R4 and the balance (siege-plan F)
 2026-11-29 20:32 UTC  PR #42: A site is cleared whole before it is built - its builders fell the trees and mine the loose stones on a sheep, pig or horse farm's pen, a mine's horse gin and pen and a graveyard's ground too, not only on its buildings; a stone left in a pen (an old save's) is mined by its worker
+2026-11-29 20:54 UTC  PR #44: A bigger henhouse - the coop 13 x 9 px and its run 19 x 17 (9 x 7 and 13 x 13 before), the run shown with the coop when placing and cleared with the site; the hen keeper tends the hens on two rounds, the first two hours of the working day and the last before the evening, a free hand between
+2026-11-29 21:05 UTC  PR #46: The top bar's goods - pointed at, the goods table; clicked, where it is made under the figure in the table's place, each row the building's picture and name as in the build menu; clicked again, shut and the table back; the small arrow under a figure only while it is pointed at, bright while what it opens is open
