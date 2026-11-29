@@ -837,6 +837,42 @@ fn two_cottages_in_a_row_are_joined_into_a_town_house() {
     assert!(homes(&game) >= housed, "nobody lost a home: {} before, {} after", housed, homes(&game));
 }
 
+/// The pair of cottages at the end of a row is joined into a town house
+/// turned across the row's end, its door out of the block (the owner,
+/// 2026-11-29: "3x2 with a corner building rotated 90 deg ish (close
+/// enough, slightly off)"): on the end cottage's plot, a quarter turn and
+/// two to five degrees; the row's other pair is joined as it stands - one
+/// turned to a block.
+#[test]
+fn the_end_pair_of_a_row_is_joined_into_a_town_house_turned_across_it() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    // (Facing down the map, a row runs across it: wall to wall, 20 apart.)
+    for k in 0..4 {
+        game.place_built(pose(Kind::House, 200.5 + 20.0 * k as f32, 300.5, 0.0, 1.0)).unwrap();
+    }
+    game.add_settlers(TOWN_HOUSE_PEOPLE as _);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 500);
+    let town_houses = |g: &Game| g.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownHouse).map(|b| b.pose).collect::<Vec<_>>();
+    for _ in 0..14 {
+        run(&mut game, DAY_TICKS);
+        if town_houses(&game).len() == 2 {
+            break;
+        }
+    }
+    let mut homes = town_houses(&game);
+    assert_eq!(homes.len(), 2, "both pairs joined");
+    homes.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let (turned, straight) = (homes[0], homes[1]);
+    // Across the row's west end: on the end cottage's plot, its door west.
+    assert!(turned.dx < -0.99 && (0.03..0.1).contains(&turned.dy.abs()), "a quarter turn and a little, facing out of the row: ({}, {})", turned.dx, turned.dy);
+    assert!((turned.x - 200.5).abs() <= 1.0 && (turned.y - 292.0).abs() <= 1.0, "across the end cottage's plot: ({}, {})", turned.x, turned.y);
+    assert!((straight.x - 250.5).abs() <= 1.0 && (straight.y - 300.5).abs() <= 1.0 && straight.dy > 0.99, "the other pair joined as it stood: ({}, {}) facing ({}, {})", straight.x, straight.y, straight.dx, straight.dy);
+    assert!(game.buildings.iter().flatten().all(|b| b.kind() != Kind::House), "no cottage left");
+    assert!(game.npcs.iter().filter(|n| n.home != NONE).count() >= 16, "the households still housed");
+}
+
 /// The spinner spins yarn in summer as in winter - wool first, keeping
 /// WOOL_KEEP for the coats, then hemp - and the farmers spin no more in
 /// winter (the owner, 2026-11-29).
@@ -6357,9 +6393,14 @@ fn a_raid_does_not_wait_for_its_stuck() {
 
 /// A raid comes on arrayed: spread across a broad front, halting short of
 /// the town - out of a tower's bowshot - till it is gathered, then storming
-/// together, its giant set off first so that it comes up to the town's
-/// first building with the rest (to the nearest of the town, by the tide's
-/// measure, since 2026-11-29 - not to the hall's middle).
+/// together: the skeletons first, at their giant's pace, and the giant
+/// behind them - at the town's first building after the first of them and
+/// no more than 700 ticks later (to the nearest of the town, by the tide's
+/// measure, since 2026-11-29 - not to the hall's middle; and the giant
+/// behind, not with the first, since later that day: the owner's "high end
+/// units should not go first" and "the skeletons can keep the same speed
+/// as the giants stay with them while getting closer". Five ranks, the
+/// giant's own and RAID_AFTER ticks' walk are some 400 ticks at its pace).
 /// (Until 2026-11-25 the dead came in a file and were shot down a few at a
 /// time: the owner's "spread out, hold together, and try to engage
 /// together".)
@@ -6416,7 +6457,7 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
     assert!(width > 100.0, "on a broad front: {width:.0} px across");
     let (first_in, giant_in) = (first_in.expect("the dead at the hall"), giant_in.expect("the giant at the hall"));
     assert!(first_in > horn, "nobody at the town before the horn");
-    assert!(giant_in.abs_diff(first_in) < 400, "the giant up with the rest: {giant_in} and {first_in}");
+    assert!(giant_in > first_in && giant_in - first_in < 700, "the giant up behind the skeletons, and with them: {giant_in} and {first_in}");
 }
 
 /// The war panel's forecast: the next raid's day and the side it comes
@@ -9783,6 +9824,33 @@ fn a_tower_has_its_own_crew() {
     let up = game.soldiers.iter().filter(|s| tp.contains(s.x, s.y, 0.0)).count();
     assert_eq!(up, TOWER_ARCHERS, "TOWER_ARCHERS of the bowmen posted by it up on the tower");
     assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(t)), "no guard on it");
+}
+
+/// A gatehouse is of stone, as its wall (the owner, 2026-11-29: "the wall
+/// gate needs to be stone"; of timber till then): it costs 30 stone and no
+/// wood, and what stands of it round the passage is the wall's own masonry
+/// and flagstones - no stake, plank or post.
+#[test]
+fn a_gatehouse_is_of_stone() {
+    assert_eq!((Kind::Gate.stone_cost(), Kind::Gate.wood_cost()), (30, 0));
+    let (game, ..) = walled_company(81);
+    let gate = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Gate).expect("the gatehouse");
+    let (mut stone, mut passage, mut timber) = (0, 0, Vec::new());
+    for y in (gate.pose.y - 20.0) as usize..(gate.pose.y + 20.0) as usize {
+        for x in (gate.pose.x - 20.0) as usize..(gate.pose.x + 20.0) as usize {
+            if !gate.pose.contains(x as f32 + 0.5, y as f32 + 0.5, -1.0) {
+                continue;
+            }
+            match game.world.cover[game.world.idx(x, y)] {
+                M_GATE => passage += 1,
+                c if is_stone_wall(c) => stone += 1,
+                c if matches!(c, M_STAKE | M_STAKE_LIT | M_FRAME | M_RIDGE | M_WALK | M_LOGS) => timber.push((x, y, c)),
+                _ => {}
+            }
+        }
+    }
+    assert!(stone > 150 && passage > 60, "towers of stone either side of the passage: {stone} px of stone, {passage} of passage");
+    assert!(timber.is_empty(), "nothing of it timber: {timber:?}");
 }
 
 /// A tower set down by a wall goes onto it: over its middle, its door on

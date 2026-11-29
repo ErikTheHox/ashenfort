@@ -323,10 +323,25 @@ impl Game {
         })
     }
 
+    /// The cottage `a` is to be joined with, the town house the two make
+    /// and its door: turned across the end of their block where they end
+    /// one (`join_turned`) and it stands there with nobody's door shut,
+    /// else at their middle.
+    fn join_of(&mut self, a: u16) -> Option<(u16, Pose, (u16, u16))> {
+        let (b, pose) = self.join_partner(a)?;
+        if let Some(turned) = self.join_turned(&pose)
+            && let Some(door) = self.join_fits(a, b, &turned, true)
+        {
+            return Some((b, turned, door));
+        }
+        Some((b, pose, self.join_fits(a, b, &pose, false)?))
+    }
+
     /// Would the town house stand where the two cottages are, were they
-    /// gone? Its door, if so. (They are lifted off the map to see, and put
+    /// gone - with `lanes`, on no lane before a door, and nothing on its
+    /// own? Its door, if so. (They are lifted off the map to see, and put
     /// back.)
-    fn join_fits(&mut self, a: u16, b: u16, pose: &Pose) -> Option<(u16, u16)> {
+    fn join_fits(&mut self, a: u16, b: u16, pose: &Pose, lanes: bool) -> Option<(u16, u16)> {
         let (ba, bb) = (self.buildings[a as usize].take()?, self.buildings[b as usize].take());
         let Some(bb) = bb else {
             self.buildings[a as usize] = Some(ba);
@@ -334,7 +349,7 @@ impl Game {
         };
         ba.pose.unstamp_as(&mut self.world, false);
         bb.pose.unstamp_as(&mut self.world, false);
-        let door = pose.can_place(&self.world, &self.buildings).ok();
+        let door = pose.can_place(&self.world, &self.buildings).ok().filter(|_| !lanes || !self.blocks_a_door(pose));
         ba.restamp(&mut self.world);
         bb.restamp(&mut self.world);
         (self.buildings[a as usize], self.buildings[b as usize]) = (Some(ba), Some(bb));
@@ -355,10 +370,7 @@ impl Game {
             if !self.buildings[a as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::House && !b.roofing && b.joining.is_none()) {
                 continue;
             }
-            let Some((b, pose)) = self.join_partner(a) else { continue };
-            if self.join_fits(a, b, &pose).is_none() {
-                continue;
-            }
+            let Some((b, ..)) = self.join_of(a) else { continue };
             if let Some(h) = self.buildings[a as usize].as_mut() {
                 (h.joining, h.roofing, h.roof_work) = (Some(b), true, 0);
             }
@@ -385,8 +397,7 @@ impl Game {
         self.roofs.retain(|&r| r != a);
         let Some(b) = self.buildings[a as usize].as_mut().and_then(|h| { let b = h.joining.take(); (h.roofing, h.roof_work) = (false, 0); b }) else { return };
         let partner = self.buildings.get(b as usize).and_then(|x| x.as_ref()).is_some_and(|x| x.built && x.kind() == Kind::House);
-        let Some(pose) = self.join_partner(a).filter(|&(j, _)| partner && j == b).map(|(_, p)| p) else { return };
-        let Some(door) = self.join_fits(a, b, &pose) else { return };
+        let Some((_, pose, door)) = self.join_of(a).filter(|&(j, ..)| partner && j == b) else { return };
         // The second's people and goods to the first; the second gone.
         let gone = self.buildings[b as usize].as_ref().unwrap();
         let (goods, residents) = (gone.goods, gone.residents);

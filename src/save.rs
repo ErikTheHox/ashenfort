@@ -402,6 +402,7 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
     // or built over since are gone from it (`recount_stones`).
     (world.stones, world.stone_count) = (made.stones, made.stone_count);
     world.peaks = made.peaks;
+    world.raid_sizes = made.raid_sizes;
     for Chunk { at, layer, px } in body.chunks.iter().filter(|_| !map_changed) {
         if *at as usize >= world.made.len() || *layer >= 4 || px.len() != CHUNK * CHUNK {
             return Err(damaged());

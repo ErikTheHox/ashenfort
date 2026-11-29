@@ -206,28 +206,40 @@ fn out_of_place(game: &Game, id: u32) -> Vec<(u32, f32, f32, (f32, f32))> {
 
 /// Ground nobody stands on: a mountain, deep water, the sea, or water
 /// wider than a stream (no wading there: not in a stream's cell or beside
-/// one, as `Game::wades`) - more than its outermost pixel.
+/// one, as `Game::wades`) - more than its outermost pixel. For one of the
+/// `dead` a river is not such ground, shallow or deep (since 2026-11-29:
+/// they wade water no wider than RIVER_WIDEST; a lake stops them still).
 /// (The walking grid is in cells of 4 px, and a cell with a few such
 /// pixels in it is open: one going by treads the edge, as
 /// `one_strayed_onto_a_mountain_walks_off_it` allows. Further in is a fault.)
-fn shut_ground(game: &Game, x: f32, y: f32) -> Option<u8> {
+fn shut_ground(game: &Game, x: f32, y: f32, dead: bool) -> Option<u8> {
     let w = &game.world;
     let (px, py) = (x as i32, y as i32);
     let g = w.ground[w.idx(px as usize, py as usize)];
     let c = CELL as i32;
+    if dead && by_river(game, x, y) && matches!(g, G_WATER | G_DEEP) {
+        return None;
+    }
     let by_stream = (-1..=1).any(|dy| (-1..=1).any(|dx| game.nav.stream_at(px / c + dx, py / c + dy)));
     let wide_water = g == G_WATER && !by_stream && game.nav.cost_at(px / c, py / c) == 0;
     let edge = (-1..=1).any(|dy| (-1..=1).any(|dx| w.inside(px + dx, py + dy) && passable(w.ground[w.idx((px + dx) as usize, (py + dy) as usize)])));
     ((matches!(g, G_MOUNTAIN | G_DEEP | G_SEA) || wide_water) && !edge).then_some(g)
 }
 
+/// In a river's cell or beside one (`Nav::river_at`).
+fn by_river(game: &Game, x: f32, y: f32) -> bool {
+    let c = CELL as i32;
+    (-1..=1).any(|dy| (-1..=1).any(|dx| game.nav.river_at(x as i32 / c + dx, y as i32 / c + dy)))
+}
+
 /// Ground no one stands on for long: not open to walking (a mountain, any
 /// water) and no bridge over it - its edge trodden, or a stream waded, only
-/// in passing.
-fn hard_ground(game: &Game, x: f32, y: f32) -> bool {
+/// in passing. (Not a river to one of the `dead`: 48 px of it at a third
+/// of a giant's pace is 900 ticks.)
+fn hard_ground(game: &Game, x: f32, y: f32, dead: bool) -> bool {
     let w = &game.world;
     let i = w.idx(x as usize, y as usize);
-    !passable(w.ground[i]) && !is_bridge(w.cover[i])
+    !passable(w.ground[i]) && !is_bridge(w.cover[i]) && !(dead && by_river(game, x, y))
 }
 
 /// How long one may be on hard ground at a time: a stream of 6 px waded
@@ -243,9 +255,9 @@ struct Lingering {
 }
 
 impl Lingering {
-    fn see(&mut self, game: &Game, id: u32, x: f32, y: f32) {
+    fn see(&mut self, game: &Game, id: u32, x: f32, y: f32, dead: bool) {
         let n = self.on.entry(id).or_insert(0);
-        *n = if hard_ground(game, x, y) { *n + 1 } else { 0 };
+        *n = if hard_ground(game, x, y, dead) { *n + 1 } else { 0 };
         if *n == LINGER {
             self.over.push((id, x as i32, y as i32));
         }
@@ -271,9 +283,9 @@ fn march(game: &mut Game, id: u32, to: (f32, f32), ticks: u32) -> March {
             m.arrived = Some(t);
         }
         for s in game.soldiers.iter().filter(|s| s.company == id) {
-            linger.see(game, s.id, s.x, s.y);
+            linger.see(game, s.id, s.x, s.y, false);
             m.spread = m.spread.max((s.x - anchor.0).hypot(s.y - anchor.1));
-            if let Some(g) = shut_ground(game, s.x, s.y) {
+            if let Some(g) = shut_ground(game, s.x, s.y, false) {
                 if seen_shut.insert(s.id) {
                     m.on_shut.push((s.id, s.x as i32, s.y as i32, g));
                 }
@@ -360,11 +372,11 @@ fn follow(game: &mut Game, ticks: u32) -> Raid {
             if d.kind.flies() {
                 continue;
             }
-            linger.see(game, d.id, d.x, d.y);
+            linger.see(game, d.id, d.x, d.y, true);
             if r.first_in.is_none() && (d.x - hall.0).hypot(d.y - hall.1) < 150.0 {
                 r.first_in = Some(t);
             }
-            if let Some(g) = shut_ground(game, d.x, d.y) {
+            if let Some(g) = shut_ground(game, d.x, d.y, true) {
                 if seen_shut.insert(d.id) {
                     r.on_shut.push((d.id, d.x as i32, d.y as i32, g));
                 }
@@ -492,8 +504,8 @@ fn attack(scene: Scene) -> Result<(), String> {
             done = Some(t);
         }
         for s in game.soldiers.iter().filter(|s| ids.contains(&s.company)) {
-            linger.see(&game, s.id, s.x, s.y);
-            if let Some(g) = shut_ground(&game, s.x, s.y) {
+            linger.see(&game, s.id, s.x, s.y, false);
+            if let Some(g) = shut_ground(&game, s.x, s.y, false) {
                 on_shut.push((s.id, s.x as i32, s.y as i32, g));
             }
             let e = last.entry(s.id).or_insert(((s.x, s.y), t));
@@ -528,6 +540,32 @@ fn attack(scene: Scene) -> Result<(), String> {
 fn soldiers_and_the_dead_cross_every_ground() {
     let bad: Vec<String> = [Scene::Ridge, Scene::Lake, Scene::Stream, Scene::Ditch, Scene::River, Scene::All].into_iter().flat_map(scene_checks).collect();
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The dead wade a river, but not a lake (the owner, 2026-11-29: "we make
+/// the enemy be able to walk rivers, but not lakes, they will just be slow
+/// like in the moats"). With no bridge over a river 24 px across, a raid
+/// of every kind from beyond it comes to the town all the same - none
+/// stuck, none on ground the dead do not cross - while a company of
+/// soldiers still halts on its own bank
+/// (`with_no_way_over_a_company_halts_on_its_own_bank`). A river's cells
+/// are the dead's to wade and not the soldiers'; a lake's are nobody's -
+/// its rim and its ends neither.
+#[test]
+fn the_dead_wade_a_river_but_not_a_lake() {
+    let mut game = scene_game(Scene::Wide, 6);
+    let r = raid(&mut game, (960.0, 512.0), &EVERY_KIND, 2 * DAY_TICKS);
+    let bad = check_raid("over a river with no bridge", &r);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert!(r.first_in.is_some(), "the first of them at the town");
+    let c = CELL as i32;
+    assert!(game.nav.river_at(512 / c, 512 / c) && !game.nav.stream_at(512 / c, 512 / c), "a river's cell: the dead's to wade, not a stream to the soldiers");
+    assert!(game.nav.cost_at(512 / c, 512 / c) == 0 && game.nav.wade_at(512 / c, 512 / c) == 0, "shut to the living and to those who wade a stream");
+    let lake = scene_game(Scene::Lake, 6);
+    assert!(!lake.nav.river_at(512 / c, 512 / c) && !lake.nav.river_at(400 / c, 512 / c) && !lake.nav.river_at(512 / c, 300 / c), "a lake 320 px across is no river, in its middle or toward its shores");
+    // (Nor its rim or its end, however short a run through them: a river is a channel, RIVER_COURSE.)
+    let rim = (0..SIZE as i32 / c).flat_map(|cy| (0..SIZE as i32 / c).map(move |cx| (cx, cy))).filter(|&(cx, cy)| lake.nav.river_at(cx, cy)).count();
+    assert_eq!(rim, 0, "no cell of the lake is a river's, its rim and its ends neither");
 }
 
 /// With no way over a river, a company sent to the far side halts in order

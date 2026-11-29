@@ -400,6 +400,11 @@ pub struct World {
     /// On a walled map, where the dead come in, at the map's edge: the
     /// eastmost first (empty: from any side, `Game::raid_bearing`).
     pub raid_ways: Vec<(f32, f32)>,
+    /// How broad each of them is at its mouth, in px (`Way::half` twice):
+    /// a wave's numbers are shared out by it (`Game::wave_bodies`). Empty
+    /// in a save from before 2026-11-29 till its map is made again.
+    #[serde(default)]
+    pub raid_sizes: Vec<f32>,
     /// The kind of map it was made as (empty for a blank one).
     #[serde(skip)]
     pub kind: &'static str,
@@ -1146,6 +1151,7 @@ impl World {
             fjord_heads: Vec::new(),
             layout: Layout::Open,
             raid_ways: Vec::new(),
+            raid_sizes: Vec::new(),
             kind: "",
             map_seed: 0,
             made: Vec::new(),
@@ -1191,6 +1197,7 @@ impl World {
         if !ways.is_empty() {
             w.gates = ways.iter().filter(|w| w.road).map(|w| w.at(size as f32)).collect();
             w.raid_ways = ways.iter().filter(|w| w.raid).map(|w| w.at(size as f32)).collect();
+            w.raid_sizes = ways.iter().filter(|w| w.raid).map(|w| 2.0 * w.half).collect();
         }
         // The old roads' lines, from their gates to the start: the mountains
         // leave passes along them, and no lake or fjord lies on them - on a

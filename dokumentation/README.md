@@ -37,6 +37,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [top-bar/](top-bar/README.md) | Screenshots of the top bar (2026-11-29): the people's and the contentment's cards opened by a click, the arrows under the figures, the tighter goods tables, bolts first, the statistics scrolled |
 | [town-hall/](town-hall/README.md) | Screenshots of the town hall (2026-11-29): its barn and yard, the town plan alone when it is clicked, the town screen shown by the house button |
 | [town-plan/](town-plan/README.md) | Screenshots of the town plan panel: even shares and at war |
+| [town-houses/](town-houses/README.md) | Town houses in a town of the villagers' own: the joined rows as they were, and a block with one turned across its end |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [debug-tools/](debug-tools/README.md) | Screenshots of the debug tools (F8, 2026-11-29): COMMANDS and ENEMIES, a garrison, a wall and a company there at once, a wave spawned by hand |
 | [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |
@@ -60,6 +61,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [giants-plan.md](giants-plan.md) | Plan (2026-11-18): giants that break walls, ballistas and their bolts, repairs |
 | [horde-plan.md](horde-plan.md) | The dead as a tide (2026-11-29): a front as wide as the wall, all of it arriving at once, a straight charge, a breach as a hole in a dam - the research, the plan, the owner's answers, what was built and what was measured before and after; still to come: the pull toward the soldiers, the speed, the balance |
 | [horde/](horde/README.md) | Screenshots of a wave at a wall, before (one column against a sealed wall, one file through a gate) and as built (the whole face at once, a stream through a breach, a wall before part of a town) |
+| [siege-plan.md](siege-plan.md) | Plan (2026-11-29, a play tester's list and the owner's rulings): the dead kept clear of rock and shores, the far way blind to walls, a wave in several bodies on one horn and by several ways from 200 strong, packs that lean to stretches of their own, buildings with health torn down by hand, the town lost with its hall, bones that fade and black ground, the mass grave gone; what makes them beasts |
 | [enemies-plan.md](enemies-plan.md) | Plan (2026-11-19): more kinds of dead (hounds, carrion crows, the necromancer, armoured and bloated dead, demons in the trees) and raids that grow with the town |
 | [save-load-plan.md](save-load-plan.md) | Plan (2026-11-18): save and load (one save, one autosave), the Esc menu with settings and key bindings, the title menu and the loading screen |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |

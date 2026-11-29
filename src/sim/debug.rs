@@ -91,8 +91,18 @@ impl Game {
         if mix.total() > WAVE_BY_HAND_MOST {
             return Err("TOO MANY AT ONCE");
         }
+        // (Where the next raid would: by its ways, in bodies, as it would.)
+        if side == Side::Next {
+            let bodies = self.wave_bodies(self.raids_sent, mix.total());
+            if bodies.is_empty() {
+                return Err("THE WAYS IN ARE NOT MAPPED YET");
+            }
+            self.raise_bodies(&bodies, mix, self.raids_sent);
+            self.debug.used = true;
+            return Ok(mix.total());
+        }
         let from = match side {
-            Side::Next => self.find_raid_from(),
+            Side::Next => None,
             Side::East => self.raid_from_by((1.0, 0.0)),
             Side::South => self.raid_from_by((0.0, 1.0)),
             Side::West => self.raid_from_by((-1.0, 0.0)),
