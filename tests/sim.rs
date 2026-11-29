@@ -2162,7 +2162,7 @@ fn buildings_are_locked_until_what_they_need_stands() {
     let mut game = bare_game(7);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     // The industry starts with a forester (owner, 2026-11-21).
-    assert_eq!(game.locked(Kind::Mine), Some("BUILD A FORESTER BEFORE A STONE MINE"));
+    assert_eq!(game.locked(Kind::Mine), Some("BUILD A FORESTER BEFORE A STONE QUARRY"));
     assert_eq!(game.locked(Kind::Stable), Some("BUILD A FORESTER BEFORE A HORSE FARM"));
     game.place(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
     assert_eq!(game.locked(Kind::Mine), None);
@@ -4053,7 +4053,7 @@ fn the_dead_make_for_a_garrison_first() {
     assert!(near, "the skeleton went to the garrison: at {s:?}");
 }
 
-/// Coal and iron mines wait for a stone mine (the owner, 2026-11-26),
+/// Coal and iron mines wait for a stone quarry (the owner, 2026-11-26),
 /// open as soon as one is marked.
 #[test]
 fn coal_and_iron_mines_wait_for_a_stone_mine() {
@@ -4062,12 +4062,12 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
     for kind in [Kind::CoalMine, Kind::IronMine] {
         let why = game.locked(kind);
-        assert!(why.is_some_and(|w| w.contains(Kind::Mine.name())), "{kind:?} locked with no stone mine: {why:?}");
+        assert!(why.is_some_and(|w| w.contains(Kind::Mine.name())), "{kind:?} locked with no stone quarry: {why:?}");
     }
-    assert!(game.locked(Kind::Mine).is_none(), "a stone mine is not");
+    assert!(game.locked(Kind::Mine).is_none(), "a stone quarry is not");
     game.world.nodes.push((380.0, 380.0, Kind::Mine.quarries().unwrap()));
     game.place(pose(Kind::Mine, 380.0, 380.0, 0.0, -1.0)).unwrap();
-    assert!(game.locked(Kind::CoalMine).is_none(), "a coal mine open once a stone mine is marked");
+    assert!(game.locked(Kind::CoalMine).is_none(), "a coal mine open once a stone quarry is marked");
     // And the iron mine once a coal mine is marked too (the owner, 2026-11-27).
     assert_eq!(game.locked(Kind::IronMine), Some("BUILD A COAL MINE BEFORE AN IRON MINE"));
     game.world.nodes.push((120.0, 380.0, Kind::CoalMine.quarries().unwrap()));
@@ -7339,7 +7339,7 @@ fn arms_town() -> Game {
 
 /// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
 /// garrison to arm, the first arrowsmith is marked before summer's 5th day,
-/// and by its 7th a weaponsmith - its stone mine, coal mine, iron mine and
+/// and by its 7th a weaponsmith - its stone quarry, coal mine, iron mine and
 /// smelter marked first, so that it is unlocked by then. (With the raids
 /// off: with them on the iron waits for the waves, the next test.)
 #[test]

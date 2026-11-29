@@ -854,7 +854,7 @@ impl Kind {
             Kind::Hunter => "HUNTER'S LODGE",
             Kind::Tannery => "TANNERY",
             Kind::Ballista => "BALLISTA",
-            Kind::Mine => "STONE MINE",
+            Kind::Mine => "STONE QUARRY",
             Kind::CoalMine => "COAL MINE",
             Kind::IronMine => "IRON MINE",
             Kind::Warehouse => "BARN",
@@ -1227,7 +1227,7 @@ impl Kind {
             Kind::Forager => "FORAGER",
             Kind::Hunter => "HUNTER",
             Kind::Tannery => "TANNER",
-            Kind::Mine => "STONE MINER",
+            Kind::Mine => "QUARRIER",
             Kind::CoalMine => "COAL MINER",
             Kind::IronMine => "IRON MINER",
             Kind::Mill => "MILLER",
@@ -1487,7 +1487,7 @@ impl Kind {
             Kind::Tavern | Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
             Kind::IronMine => (IRON_SEARCH / CELL as f32) as usize + 24,
-            // So may a coal or stone mine be, up to MINE_SEARCH out: its field
+            // So may a coal or stone quarry be, up to MINE_SEARCH out: its field
             // reaches the hall, so its miners can come by way of it.
             Kind::Mine | Kind::CoalMine => (MINE_SEARCH / CELL as f32) as usize + 24,
             _ => HUB_RADIUS,
@@ -2740,7 +2740,7 @@ impl Pose {
                         // (A fence before the door - a neighbour's pen, a
                         // pasture - and there is no door: the cell past it
                         // is on its far side. 2026-11-24: a house was
-                        // founded with its door on a stone mine's horse
+                        // founded with its door on a stone quarry's horse
                         // pen, a fence being no building.)
                         if world.cover[i] == C_FENCE {
                             return None;
@@ -4277,7 +4277,7 @@ impl Kind {
         match self {
             // The industry starts with a forester (owner, 2026-11-21).
             Mine | CharcoalBurner | ClayPit => &[&[Woodcutter]],
-            // A stone mine before coal and iron (the owner, 2026-11-26).
+            // A stone quarry before coal and iron (the owner, 2026-11-26).
             CoalMine => &[&[Woodcutter], &[Mine]],
             // (A coal mine placed before it - a site will do: the owner,
             // 2026-11-27.)

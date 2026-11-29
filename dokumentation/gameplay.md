@@ -108,7 +108,7 @@ ground behaves differently.
 | Lush grass | Best soil (100%) | Normal | |
 | Dry grass | Poor soil (50%) | Normal | Large dry regions |
 | Bare earth | Middling soil (75%) | Normal | |
-| Rock | Nothing grows | Slower | Solid masses of stone; stone mines quarry it |
+| Rock | Nothing grows | Slower | Solid masses of stone; stone quarries work it |
 | Coal seam | Nothing grows | Slower | Black veins in rocky ground - only at a coal node, where a mine can stand |
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
 | Sand | Nothing grows | Slow | Beaches and lake shores |
@@ -176,7 +176,7 @@ on the map.
   old road's line:** the mountains leave a pass about 240 px wide for each road, so the old roads
   always lead from the start out to the map's edges.
 - **Only the crests are mountain** (impassable). Below them the sides are bare rock, scree and dry
-  grass above a treeline, then forest; they can be built on, and stone mines find rock there.
+  grass above a treeline, then forest; they can be built on, and stone quarries find rock there.
   Lakes lie in the troughs between ranges, but none high up in the mountains.
 - **The look:** cold grey rock lit strongly on the faces turned toward the light and dark on the
   others; crevices and strata; a dark line of cliff where they meet the land; snow on the highest
@@ -423,7 +423,7 @@ the raids off (the headless scenes, most tests) nothing waits.
 
 | Building | Needs one of |
 |---|---|
-| Stone, coal and iron mines, charcoal burner, clay pit | forester (the industry starts with one, 2026-11-21); coal and iron mines a stone mine too (2026-11-26) |
+| Stone quarries, coal and iron mines, charcoal burner, clay pit | forester (the industry starts with one, 2026-11-21); coal and iron mines a stone quarry too (2026-11-26) |
 | Iron mine | and a coal mine - its site is enough (since 2026-11-27, the owner: "coal mine must be placed before the iron mine"); the villagers mark one first even with a charcoal burner for coal |
 | Horse farm | forester, and a hay cutter built (since 2026-11-26; before, its site was enough) |
 | Mill | farm |
@@ -508,9 +508,9 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 | Forester | `3 1` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 20 (free before 2026-11-21, the owner's; idle villagers fell trees for it meanwhile) | Fells trees, as far away as it takes, and replants; its foresters fell and chop up 30% slower than other work goes (since 2026-11-25, the owner's: about 28% less wood from a hut, its walks unhurried as before); chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
 | Forager | `2 2` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods within 250 px of the hut for mushrooms, berries and roots (food); not in winter, when there is nothing to gather. They grow only under trees, so a hut among fields, grass or houses finds little or nothing. Huts whose 250 px areas overlap share what grows there, as docks share their water: a second hut beside the first adds little (the owner, 2026-11-20). Placing one, or pointing at one, shows its area as a gold ring, and the other foragers' areas paler; placing one also says how good the spot is (since 2026-11-21): EFFICIENCY 63% - the share of its area under trees, woods another hut also works counted at its share, so 100% is all woods and its own - and how many others it shares with. A hunter's lodge the same |
 | Hunter's lodge | `2 3` | A log cabin under shingles, a frame of hides stretched to dry beside it, and by the door a rack of meat smoking over a low fire | 2 | 10 | Its hunters hunt within 250 px of the lodge, all year, under trees only: game lives in the woods, so a lodge among fields, grass or houses brings in little or nothing, and lodges whose areas overlap share the game (the owner, 2026-11-20: hunters do not stack; three side by side make about 1.25 times one). Placing one, or pointing at one, shows its area as a gold ring, and the other lodges' areas paler (a fishery likewise, 200 px round its pier's tip). Small game: 3 meat a kill, and a hide from about every other kill. They carry their kills home to the lodge, where the meat and hides wait for the haulers, and stop while 36 meat waits there |
-| Stone mine | `3 3` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 | Digs stone at a stone node Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. What they dig comes up into the yard five units at a time (`MINE_BATCH`, since 2026-11-21, the owner: the card's ring fills over the batch), at the same pace as before; the units of a batch dug so far count against the yard's room. Four miners since 2026-11-24 (the owner's; three before): each digs at their own pace, so a mine digs a third more, and its yard holds 20 units (`MINE_YARD_SLOTS`: four slots of five, drawn two by two; 15 in three slots before), so it fills no sooner. Coal and iron mines alike. |
-| Coal mine | `3 4` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 | Digs coal at a coal node, three times as fast as a stone or iron mine digs. Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. Needs a stone mine first, marked or built (since 2026-11-26, the owner's) |
-| Iron mine | `3 5` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 | Digs iron ore at an iron node, for the smelter Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. Needs a stone mine first, marked or built (since 2026-11-26, the owner's) |
+| Stone quarry | `3 3` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 | Digs stone at a stone node Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. What they dig comes up into the yard five units at a time (`MINE_BATCH`, since 2026-11-21, the owner: the card's ring fills over the batch), at the same pace as before; the units of a batch dug so far count against the yard's room. Four miners since 2026-11-24 (the owner's; three before): each digs at their own pace, so a mine digs a third more, and its yard holds 20 units (`MINE_YARD_SLOTS`: four slots of five, drawn two by two; 15 in three slots before), so it fills no sooner. Coal and iron mines alike. |
+| Coal mine | `3 4` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 | Digs coal at a coal node, three times as fast as a stone or iron mine digs. Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. Needs a stone quarry first, marked or built (since 2026-11-26, the owner's) |
+| Iron mine | `3 5` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 | Digs iron ore at an iron node, for the smelter Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. Needs a stone quarry first, marked or built (since 2026-11-26, the owner's) |
 
 Any mine can be upgraded on its card (since 2026-11-21; for 100 gold until 2026-11-26, since then for 30 wood and 40 stone, and since 2026-11-27 twice that, 60 wood and 80 stone - the owner: "make upgrades 2x expensive, that will promote new buildings instead of just upgrading" - and 40 bricks, `MINE_UPGRADE` - see *Upgrades* below; its upgrade button is a thick one with an up arrow, since 2026-11-26): it then takes twice the miners (eight; six until 2026-11-24), and two more sheds go up behind it, either side, where the ground is free (else it is upgraded without them). Once only.
 
@@ -527,8 +527,17 @@ none comes before a brick kiln.
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one
-of iron near the start. A mine must stand on a node of its kind, one mine to a node; while one is
-being placed, each node of its kind in view is drawn as a patch of rock - a jagged outline round
+of iron near the start. None of stone lies in the opening the first town stands in (within 320
+px of the start, where the forest's ragged edge has closed at its farthest; the owner,
+2026-11-29: the rock of the two outcrops by the start had put a quarry's spot in it on 8 maps of
+18 looked at) - the richest spot outside it stands for that rock. **Every node shows in the
+ground as cracks** (since 2026-11-29, the owner: "a in game indication where the mines/quarry
+can be built"), whatever is in hand and at every zoom: a few dark fissures out from its middle,
+about 30 px long, wandering and forking, wide at the middle, a pale lip along each so they show
+on a coal seam's black too - the same for that node every time. A tree's crown, water and a
+building hide them, so a worked node shows only what its mine leaves bare. A mine (the stone
+quarry is one, called STONE MINE until 2026-11-29, its worker QUARRIER) must stand on a node of
+its kind, one mine to a node; while one is being placed, each node of its kind in view is drawn as a patch of rock - a jagged outline round
 it, faintly filled, the same for that node every time - green if free, amber with a mine site
 going up on it, red worked by a mine, and over a worked one how much its mine still digs for its
 age (100% new, down to 50%; since 2026-11-27, the owner: "not a perfect circle but something to
@@ -619,8 +628,8 @@ faster houses). In order of urgency:
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
 | Summer's 4th day, no arrowsmith yet (since 2026-11-26, the owner's) | The first arrowsmith, ahead of the other sites - by a garrison or tower it would serve, else with the industry - so it stands marked out before summer's 5th |
 | Summer's 6th day, no woodwright yet (since 2026-11-26) | The first woodwright, ahead of the other sites, so it stands marked out by the 7th: the militia's wooden arms for the first wave |
-| From the first day of summer, no weaponsmith yet (since 2026-11-26) | What the first weaponsmith needs, ahead of the other sites, each as it opens: a stone mine (the coal and iron mines' lock), a coal mine (or from summer's 3rd a charcoal burner, if none could be marked); with the raids on, the iron mine from the first day of autumn, a smelter once that stands (the brick kilns come then too), and the weaponsmith from the day the first wave comes (since 2026-11-27, *Iron arms come with the waves*; with the raids off, as till then, all of it in summer). The player's own counted; stone waited for on site |
-| 40 people | A stone mine on a stone node first (60 people until 2026-11-26, 80 until 2026-11-24), then a coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No coal or iron mine until a stone mine is marked, for the villagers or the player (since 2026-11-26, the owner's), and no iron mine until a coal mine is marked (since 2026-11-20) - for the plan's iron too |
+| From the first day of summer, no weaponsmith yet (since 2026-11-26) | What the first weaponsmith needs, ahead of the other sites, each as it opens: a stone quarry (the coal and iron mines' lock), a coal mine (or from summer's 3rd a charcoal burner, if none could be marked); with the raids on, the iron mine from the first day of autumn, a smelter once that stands (the brick kilns come then too), and the weaponsmith from the day the first wave comes (since 2026-11-27, *Iron arms come with the waves*; with the raids off, as till then, all of it in summer). The player's own counted; stone waited for on site |
+| 40 people | A stone quarry on a stone node first (60 people until 2026-11-26, 80 until 2026-11-24), then a coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No coal or iron mine until a stone quarry is marked, for the villagers or the player (since 2026-11-26, the owner's), and no iron mine until a coal mine is marked (since 2026-11-20) - for the plan's iron too |
 | Iron ore in store and an iron mine | A smelter by the iron mine, and a storage yard beside it at the same time. With a coal mine on the same bank within 300 px of the iron mine, midway between the two; else 40-100 px from the iron mine, as near it as there is room (since 2026-11-22, the owner's; before, anywhere 40-100 px from it) |
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |
 | Iron ingots in store | A smithy where its tools are wanted (since 2026-11-23, the owner's; before, beside a smelter, one for every 150 people): 40-100 px from a store that takes tools and iron (the hall, a barn, a storage yard), at the one with the most places of work that use tools - at farms, foresters and mines - within 400 px, counting only those with no smithy within 400 px of them. Never within 400 px of another smithy, built or a site; and after the first only where 12 such places stand together (a smithy forges for some 400 hands, so more of them only shorten the carry) |
@@ -828,7 +837,7 @@ left at every stump they set one on bare ground near by after each tree felled -
 about as long again - so the forest spreads onto land that had none. Anyone else who fells
 trees takes whatever stands and plants nothing.
 
-They do not open stone mines; stone has no use yet.
+They do not open stone quarries; stone has no use yet.
 
 ## How much is made
 
@@ -1029,7 +1038,7 @@ toward that rather than stopping dead at a fixed stock (the plan and what is sti
 |---|---|---|---|
 | Food | the lean days' worth and six more, per villager | 100 | foragers, hunters, docks |
 | Wood | 4 per villager | 200 | foresters |
-| Stone | 1 per villager | 80 | stone mines |
+| Stone | 1 per villager | 80 | stone quarries |
 | Metal | half a coal, half an iron ore and half an ingot per villager | 30 of each | coal and iron mines, smelters |
 | War | what the garrisons want: a reserve of kit for their free places (one of each weapon for every tenth villager), arrows for every bowman, armour for every soldier without | - | weaponsmiths, arrowsmiths, leatherworkers |
 
@@ -1519,7 +1528,7 @@ lane to walk between.
 a fence - a neighbour's pen, a pasture - or on a mountain's rock (the place is refused, "NO ROOM
 FOR THE DOOR", or the villagers found elsewhere), and every twenty ticks whatever lies loose on
 any door's cell - a neighbour's woodbox, a crate, a garden's posts, a pen's fence - is taken up.
-Before, a house could be founded with its door on a stone mine's horse pen, a fire brigade's
+Before, a house could be founded with its door on a stone quarry's horse pen, a fire brigade's
 door could end under the woodbox of the town house joined beside it, and a farm's under one of
 its own crates: built, never staffed or lived in right.
 
@@ -2048,7 +2057,7 @@ green house-to-work lines of 2026-11-18.)
 **Why a villager does what they do** (2026-11-20, the owner's): clicking any villager also opens
 a note at the top left, laid out like a building's card, kept up to date as they go, till `Esc`
 or a click elsewhere. Its title is what they are: their trade (`Kind::worker`: FARMER, FORESTER,
-STONE MINER, HAULER, SMITH...), TEMPORARY HAULER, GUARD, FREE HAND with no job, CHILD or
+QUARRIER, HAULER, SMITH...), TEMPORARY HAULER, GUARD, FREE HAND with no job, CHILD or
 TRAVELLER (since 2026-11-22, the owner: "make it a title like Farmer"; before, "WORKS AT THE
 FARM"), with a rule under it. Then what they are doing; why - the choice behind it, with the places and figures (a load
 for the barn because it has run out of wood, a site needing hands, felling because wood is 120 of
@@ -2066,7 +2075,7 @@ A hand cart or a horse cart its hauler still has at nightfall stands parked in t
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
 its picture, its name and its key. The name is the building's one name, the same as on its card
 and in every message (since 2026-11-21, the owner: one change renames it everywhere; so "Forester",
-not "Woodcut", and "Stone mine", "Horse farm", "Garrison" and so on), and the key is the one
+not "Woodcut", and "Stone quarry", "Horse farm", "Garrison" and so on), and the key is the one
 it is bound to in the settings. The list keeps clear of the minimap. Pointing at a building shows what it costs, who it houses or
 employs and what it makes, beside the list. After each building's name, how many of it stand, built or going up ("Smithy (2)").
 

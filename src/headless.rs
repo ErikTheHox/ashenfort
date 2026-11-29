@@ -3047,7 +3047,7 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, "pinned_work");
     }
     // A mine's card with its upgrade, and the mine upgraded (centred on it:
-    // its two more sheds) - a stone mine put on the nearest node if the
+    // its two more sheds) - a stone quarry put on the nearest node if the
     // village has none.
     let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable())).map(|i| i as u16).or_else(|| {
         let mut nodes: Vec<(f32, f32, u8)> = session.game.world.nodes.iter().copied().filter(|n| n.2 == crate::world::G_ROCK).collect();

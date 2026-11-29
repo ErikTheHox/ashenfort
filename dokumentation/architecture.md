@@ -1088,7 +1088,7 @@ nearest free place whose way-field reaches their door - or, since 2026-11-19, wh
 the hall's door while the hall's map-wide field reaches theirs, the way the walk to work then goes
 (`nearest` with `via`). Before, a workshop out past its field's reach from the newer houses stood
 empty with dozens jobless: a horse farm reached 1 of 20 such doors, a weaponsmith none of 30. Coal and
-stone mines get a field as wide as `MINE_SEARCH` (as the iron mine's is `IRON_SEARCH`), and a
+stone quarries get a field as wide as `MINE_SEARCH` (as the iron mine's is `IRON_SEARCH`), and a
 charcoal burner a lodge's, so theirs reaches the hall.
 - **Planned industries** (`plan::aim`): woodcutters for wood, foragers, hunters and docks for food (the
   town's edible total), stone, coal and iron mines, and smelters for ingots. `Game::target` is the
@@ -1429,7 +1429,7 @@ PAVE_EDGE (packed road), so lightly walked paths stay unpaved. A look that finds
 `decide` sends a free hand to `go_pave` before `claim_errand` while `Game::pavers` (counted with
 the periodic stock-take) is under ROAD_PAVERS + pop / PEOPLE_PER_PAVER; `stop_paving` gives the
 stone still in hand back to the day's `paved_today`; `pave` lays, beside each pixel, the packed
-neighbours with two paved sides (`paved_beside`). `tests/roads.rs`: seed 2's town has a stone mine
+neighbours with two paved sides (`paved_beside`). `tests/roads.rs`: seed 2's town has a stone quarry
 and 300 px of stone road by midsummer (it had none).
 
 ## Horses
@@ -2288,6 +2288,13 @@ Per frame:
    The shading of the slopes and the snow line go by the land's height: `world_pass` works
    it out for a whole row of the frame at once (`World::height_row`) and hands each pixel its
    own (`world_pixel`'s `hill` and `slope`).
+   Straight after it `cracks_pass` (`render/mod.rs`, since 2026-11-29) draws each node in view
+   (`World::nodes`) as cracks: fissures walked out from the node pixel by pixel, their turns and
+   forks hashed from its place, blended only on a pixel with no cover, no crown and no water. It
+   is drawn, not stamped into the map: a save's map and its chunk hashes are as they were, and a
+   save from before shows them too. (`World::find_nodes` passes over a stone spot within
+   `START_OPENING` of the start before it thins the spots to `NODE_SPACING`, so the next
+   richest outside takes its place; it changes no ground, so `MAP_TURN` stays.)
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned

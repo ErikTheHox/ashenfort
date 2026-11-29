@@ -2505,10 +2505,10 @@ impl Game {
                     return Err(match pose.kind {
                         Kind::CoalMine => "A COAL MINE MUST STAND ON A COAL NODE",
                         Kind::IronMine => "AN IRON MINE MUST STAND ON AN IRON NODE",
-                        _ => "A STONE MINE MUST STAND ON A STONE NODE",
+                        _ => "A STONE QUARRY MUST STAND ON A STONE NODE",
                     });
                 }
-                Some((_, true)) => return Err("THIS NODE ALREADY HAS A MINE"),
+                Some((_, true)) => return Err(if pose.kind == Kind::Mine { "THIS NODE ALREADY HAS A QUARRY" } else { "THIS NODE ALREADY HAS A MINE" }),
                 Some(_) => {}
             }
         }

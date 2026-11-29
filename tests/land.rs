@@ -212,3 +212,51 @@ fn the_start_is_a_steppe() {
         assert!(crowns(300.0, 600.0) > 0, "{layout:?}: forest further out");
     }
 }
+
+/// No stone node in the opening the first town stands in (the owner,
+/// 2026-11-29: the coal and iron outcrops by the start, plain rock where
+/// they are no node of their own, had put a quarry's spot in it on 8 maps
+/// of 18) - and stone still within the villagers' reach of the start.
+#[test]
+fn no_quarry_in_the_starting_opening() {
+    for layout in LAYOUTS {
+        for seed in 1..=3u64 {
+            let mut w = World::generate_laid(4096, seed, MapKind::of(seed), layout);
+            w.find_nodes();
+            let (sx, sy) = w.start();
+            let nearest = w.nodes.iter().filter(|n| n.2 == G_ROCK).map(|n| (n.0 - sx).hypot(n.1 - sy)).fold(f32::MAX, f32::min);
+            assert!(nearest > START_OPENING, "{} seed {seed}: a stone node {nearest:.0} px from the start, in the opening", layout.name());
+            assert!(nearest < ashenfort::config::MINE_SEARCH, "{} seed {seed}: the nearest stone node is {nearest:.0} px from the start, out of reach", layout.name());
+        }
+    }
+}
+
+/// A node shows as cracks in the ground with nothing in hand, the same
+/// every time; a building over it hides them.
+#[test]
+fn a_node_cracks_the_ground() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = ashenfort::sim::Game::with_world(World::blank(256), 1);
+    let picture = |game: &ashenfort::sim::Game| {
+        let mut frame = Frame::new(96, 96);
+        Renderer::new().render(game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+        frame.px
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let bare = picture(&game);
+    assert_eq!(differ(&bare, &picture(&game)), 0, "the same land drawn twice differs");
+    game.world.nodes.push((128.0, 128.0, G_ROCK));
+    let cracked = picture(&game);
+    assert!(differ(&bare, &cracked) > 60, "a node left {} pixels of cracks", differ(&bare, &cracked));
+    assert_eq!(differ(&cracked, &picture(&game)), 0, "a node's cracks differ from one frame to the next");
+    // Under a building's floor: nothing of them.
+    for y in 90..166 {
+        for x in 90..166 {
+            let i = game.world.idx(x, y);
+            game.world.cover[i] = C_BUILDING;
+        }
+    }
+    let built = picture(&game);
+    game.world.nodes.clear();
+    assert_eq!(differ(&built, &picture(&game)), 0, "cracks show through a building");
+}
