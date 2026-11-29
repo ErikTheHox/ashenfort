@@ -1381,6 +1381,16 @@ pub const TIDE_TOWN: f32 = 48.0;
 pub const TIDE_CLOSE: f32 = 128.0;
 pub const TIDE_THICK: f32 = 48.0;
 pub const TIDE_FREE: u8 = 60;
+/// The dead are drawn a little toward where the town's soldiers stand
+/// thickest (the owner, 2026-11-29: "just a slight pull"): counted by
+/// squares of MIGHT_SQUARE px every MIGHT_TICKS and smoothed over three
+/// squares round, the way toward more of them bends a charge by up to
+/// DEAD_DRAWN of its own step (some seventeen degrees) - half of that
+/// where there are MIGHT_HALF more of them a square that way.
+pub const MIGHT_SQUARE: f32 = 64.0;
+pub const MIGHT_TICKS: u64 = 20;
+pub const MIGHT_HALF: f32 = 0.1;
+pub const DEAD_DRAWN: f32 = 0.15;
 pub const TIDE_REACH: f32 = 4096.0;
 pub const TIDE_MARGIN: f32 = 600.0;
 pub const TIDE_EVERY: u64 = if IN_BROWSER { 600 } else { 50 };

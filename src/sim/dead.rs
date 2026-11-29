@@ -1032,12 +1032,22 @@ impl Game {
         // fifty degrees. (Where it does not - round a lake, along a wall's
         // foot to a hole in it - by the height's own way, as below.)
         if let Some((ux, uy)) = self.tide.as_ref().filter(|_| tided).and_then(|t| t.aim_at(s.x, s.y)).filter(|&(ux, uy)| (ux * dx as f32 + uy * dy as f32) / ((dx * dx + dy * dy) as f32).sqrt() > 0.64) {
-            let (nx, ny) = (s.x + ux * pace, s.y + uy * pace);
             // (Onto ground with a way on, and a cell's length of it ahead:
             // never onto rock or into deep water its straight way crosses,
             // where the height's own way goes round - by a pass's side the
             // first to try stood on the mountain for good, 2026-11-29.)
             let on = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && !self.barred(s.kind, x, y) && self.way_at((x / c).floor() as i32, (y / c).floor() as i32) != DIR_NONE;
+            // (Bent a little toward where the soldiers stand thickest: the
+            // owner's "slight pull". Not a necromancer, which keeps off.)
+            let (ux, uy) = match self.might.as_ref().filter(|_| !necro).and_then(|m| m.pull_at(s.x, s.y)) {
+                Some(((gx, gy), w)) => {
+                    let (x, y) = (ux + gx * w * DEAD_DRAWN, uy + gy * w * DEAD_DRAWN);
+                    let l = (x * x + y * y).sqrt().max(0.01);
+                    (x / l, y / l)
+                }
+                None => (ux, uy),
+            };
+            let (nx, ny) = (s.x + ux * pace, s.y + uy * pace);
             if on(nx, ny) && on(nx + ux * c, ny + uy * c) {
                 s.look = (s.x + ux * 8.0, s.y + uy * 8.0);
                 (s.x, s.y) = (nx, ny);
@@ -1982,22 +1992,27 @@ impl Game {
             .find(|&b| self.buildings[b as usize].as_ref().is_some_and(breaks))
     }
 
-    /// The nearest villager or soldier out in the open within `sight`
-    /// (soldiers up on a wall only for the dead climbing it).
+    /// Whom one of the dead goes for: the nearest soldier out in the open
+    /// within `sight` (one up on a wall only for the dead climbing it) -
+    /// and only with none, the nearest villager (the owner, 2026-11-29:
+    /// they go for buildings and villagers "if no real threat to them are
+    /// close"; till then the nearest of either).
     fn nearest_prey(&self, x: f32, y: f32, sight: f32) -> Prey {
-        let mut best = (Prey::None, sight * sight);
-        let mut consider = |px: f32, py: f32, prey: Prey| {
+        let near = |best: &mut (Prey, f32), px: f32, py: f32, prey: Prey| {
             let d = (px - x).powi(2) + (py - y).powi(2);
             if d < best.1 {
-                best = (prey, d);
+                *best = (prey, d);
             }
         };
-        for n in self.npcs.iter().filter(|n| n.visible()) {
-            consider(n.x, n.y, Prey::Villager(n.id));
-        }
+        let mut best = (Prey::None, sight * sight);
         let up_too = self.climbing(x, y);
         for m in self.soldiers.iter().filter(|m| m.visible() && (m.up.is_none() || up_too)) {
-            consider(m.x, m.y, Prey::Soldier(m.id));
+            near(&mut best, m.x, m.y, Prey::Soldier(m.id));
+        }
+        if best.0 == Prey::None {
+            for n in self.npcs.iter().filter(|n| n.visible()) {
+                near(&mut best, n.x, n.y, Prey::Villager(n.id));
+            }
         }
         best.0
     }
