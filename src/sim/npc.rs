@@ -3975,8 +3975,10 @@ impl Game {
 
     /// Until the ground for a mine's horse gin and pen, or a horse farm's
     /// pen, is clear: a tick of felling the trees there, a patch at a time,
-    /// standing at the tree. The trees are wood for the village. False once
-    /// it is clear.
+    /// standing at the tree, then of mining its loose stones. The trees are
+    /// wood for the village. False once it is clear. (Its builders clear it
+    /// before the building goes up, `Game::site_tree`/`site_stone`; this is
+    /// for what they left, a building put up whole, and old saves.)
     fn clearing_yard(&mut self, n: &mut Npc) -> bool {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
         if b.yard_clear {
@@ -3987,8 +3989,31 @@ impl Game {
             self.drift(n, 0.8);
             return true;
         }
-        let tree = b.pose.tree_in_gin(&self.world);
+        let pose = b.pose;
+        let tree = pose.tree_in_gin(&self.world);
         let Some((x, y)) = tree else {
+            // Then the loose stones lying there - left by its builders, or
+            // from before sites were cleared of them (2026-11-29): each one
+            // mined and carried to a store. One that cannot be got to stays.
+            if let Some(cell) = pose.stone_in_gin(&self.world) {
+                if n.carry > 0 {
+                    return false;
+                }
+                let Some(stone) = self.world.stone(cell) else { return false };
+                if self.world.stone_at(n.tx as i32, n.ty as i32) != Some(cell) {
+                    (n.tx, n.ty, n.timer) = (stone.cx(), stone.cy(), stone.size as u32 * STONE_UNIT_TICKS);
+                    return true;
+                }
+                if (n.tx - n.x).hypot(n.ty - n.y) <= CLEAR_REACH {
+                    let got = self.world.mine_stone(cell, false);
+                    n.take_up(Cargo::Stone, got);
+                    (n.state, n.timer, n.at) = (State::Wait, 0, NONE);
+                    return true;
+                }
+                if !self.drift(n, 0.8) {
+                    return true;
+                }
+            }
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.yard_clear = true;
             }

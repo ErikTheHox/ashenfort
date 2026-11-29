@@ -3606,9 +3606,12 @@ impl Pose {
         Some(grass as f32 >= all as f32 * PEN_GRASS)
     }
 
-    /// A tree standing where a mine's horse gin and pen, or a horse farm's
-    /// pen, are to be: the ground its people clear before anything else.
-    pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
+    /// The ground of its yard beyond its own parts, as world pixels: a
+    /// mine's horse gin and pen, an animal farm's pen, a graveyard's fenced
+    /// ground. Nothing for a building without one. Cleared of trees and
+    /// loose stones with the rest of the site (`Game::site_tree`,
+    /// `Game::site_stone`; the owner's, 2026-11-29).
+    pub fn yard_ground(&self, mut f: impl FnMut(i32, i32) -> bool) -> Option<(i32, i32)> {
         let pen = self.pen_box();
         let ((u0, u1), (v0, v1)) = match (pen, self.kind) {
             (Some(p), _) => (p.u, p.v),
@@ -3616,7 +3619,8 @@ impl Pose {
                 let (pu, pv) = GRAVE_PEN;
                 ((pu - GRAVE_PEN_HALF, pu + GRAVE_PEN_HALF), (pv - GRAVE_PEN_HALF, pv + GRAVE_PEN_HALF))
             }
-            _ => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0)),
+            (None, k) if k.quarries().is_some() => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0)),
+            _ => return None,
         };
         for v in v0 as i32..=v1 as i32 {
             for u in u0 as i32..=u1 as i32 {
@@ -3625,12 +3629,29 @@ impl Pose {
                 }
                 let (x, y) = self.world(u as f32, v as f32);
                 let (x, y) = (x.floor() as i32, y.floor() as i32);
-                if world.inside(x, y) && world.canopy[world.idx(x as usize, y as usize)] != 0 {
+                if f(x, y) {
                     return Some((x, y));
                 }
             }
         }
         None
+    }
+
+    /// A tree standing where a mine's horse gin and pen, or a horse farm's
+    /// pen, are to be: the ground its people clear before anything else.
+    pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
+        self.yard_ground(|x, y| world.inside(x, y) && world.canopy[world.idx(x as usize, y as usize)] != 0)
+    }
+
+    /// A loose stone lying on its yard's ground: the square of the stone map
+    /// it is in.
+    pub fn stone_in_gin(&self, world: &World) -> Option<usize> {
+        let mut cell = None;
+        self.yard_ground(|x, y| {
+            cell = (world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] == C_STONES).then(|| world.stone_at(x, y)).flatten();
+            cell.is_some()
+        });
+        cell
     }
 
     /// Where a dock's fisher stands on the pier, by their boat (`k`: which of

@@ -2821,7 +2821,8 @@ impl Game {
         Ok(idx as u16)
     }
 
-    /// The middle of the loose stone on site `i`'s ground nearest `from`, and
+    /// The middle of the loose stone on site `i`'s ground (its yard's too:
+    /// `Pose::yard_ground`) nearest `from`, and
     /// the stone it gives, if any (since 2026-11-26). A wall's or a moat's
     /// takes its stones as it is laid: none.
     pub(crate) fn site_stone(&self, i: u16, from: (f32, f32)) -> Option<((f32, f32), u8)> {
@@ -2836,6 +2837,13 @@ impl Game {
                 cells.push(c);
             }
         });
+        // (And on its yard's ground: a pen, a horse gin, a graveyard's.)
+        b.pose.yard_ground(|x, y| {
+            if w.inside(x, y) && w.cover[w.idx(x as usize, y as usize)] == C_STONES && let Some(c) = w.stone_at(x, y) && !cells.contains(&c) {
+                cells.push(c);
+            }
+            false
+        });
         cells.into_iter().filter_map(|c| w.stone(c)).map(|s| ((s.cx(), s.cy()), s.size)).min_by(|a, b| {
             let d = |p: (f32, f32)| (p.0 - from.0).powi(2) + (p.1 - from.1).powi(2);
             d(a.0).total_cmp(&d(b.0))
@@ -2843,7 +2851,8 @@ impl Game {
     }
 
     /// The nearest point to `from` of a tree still standing on site `i` (its
-    /// footprint and SITE_MARGIN round it; a wall's own pixels), if any.
+    /// footprint and SITE_MARGIN round it, and its yard's ground:
+    /// `Pose::yard_ground`; a wall's own pixels), if any.
     pub(crate) fn site_tree(&self, i: u16, from: (f32, f32)) -> Option<(f32, f32)> {
         let b = self.buildings.get(i as usize)?.as_ref()?;
         let w = &self.world;
@@ -2859,7 +2868,13 @@ impl Game {
         };
         match b.line.as_deref() {
             Some(p) => p.px.iter().for_each(|&(x, y, ..)| look(x as i32, y as i32)),
-            None => b.pose.pixels(SITE_MARGIN, |x, y, _, _| look(x, y)),
+            None => {
+                b.pose.pixels(SITE_MARGIN, |x, y, _, _| look(x, y));
+                b.pose.yard_ground(|x, y| {
+                    look(x, y);
+                    false
+                });
+            }
         }
         best.map(|(_, p)| p)
     }

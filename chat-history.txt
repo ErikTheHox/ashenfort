@@ -4410,6 +4410,11 @@ continue ask questions again
 "Statistics" window needs scrollvar for my 1920x1080 screen run
   Start wood: with your 500, a town growing on its own no longer gets a stone quarry by midsummer (the roads test, your 2026-11-24 goal). With 600, exactly what the hall's one yard holds, it does. Which start wood? -> 600 (Recommended)
 
+== Session fea375f8 (2026-11-29) ==
+If you say build a sheep farm, on forest and on some stone, then all those resoruces must be cleared before starting the building. right now i have a stone in one of my sheep farms
+  Sheep/pig farm pens, the stable pen, the mine horse gin and the graveyard pen are cleared after the building is finished: the worker fells the trees and nobody mines the stones. How should it work? -> Builders clear all first (Recommended)
+  Farms in existing saves already have stones in their pens. What should happen to them? -> Worker mines them (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

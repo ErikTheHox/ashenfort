@@ -1222,8 +1222,14 @@ nothing to haul they wait at the center; they never go felling or foraging. Spar
 with a cart stand tied at its rail, eight to a center, noses in the hay. A logistics center
 gathers carts, horse carts and hay from the other stores.
 
-A new mine's first work is clearing the ground for its horse gin and pen: until no tree stands
-there, its miners fell trees instead of digging, and the trees are wood for the village.
+**A site is cleared whole before anything goes up** (the owner's, 2026-11-29): its builders fell
+every tree and mine every loose stone on all of its ground - its buildings and, beyond them, a
+mine's horse gin and pen, a sheep, pig or horse farm's pen, a graveyard's fenced ground (only
+the buildings themselves before; a pen's stones were never mined). What they leave (a stone
+they cannot get to), a building put up whole, and an old save's are cleared by its people
+first: a new mine's miners, a shepherd, a horse breeder, a gravedigger fell the trees there and
+then mine the stones (carried to a store) before their own work, and the trees are wood for the
+village.
 
 Every horse belongs somewhere: to a mine, to a horse farm, or - one
 that came with settlers - to the nearest horse farm, else a logistics center (farms kept two in a pen
