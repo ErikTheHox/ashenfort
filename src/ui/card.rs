@@ -22,9 +22,6 @@ pub(super) struct Cell {
     pub off: Option<bool>,
     /// Shown as "have/room" (what a site has left to use of all it costs).
     pub of: bool,
-    /// What the building makes of it a day (`Building::per_day`), on a
-    /// production list.
-    pub per_day: Option<f32>,
 }
 
 /// A good in a block: its icon, what a batch takes or gives (or a tool's
@@ -708,7 +705,7 @@ impl Session {
             .iter()
             .filter(|&&c| b.room(c as usize) > 0 && (pinned || b.goods[c as usize] > 0 || b.flow[c as usize] == Flow::Pull))
             // (Arrows by the arrow, as everywhere: `Cargo::shown`.)
-            .map(|&c| Cell { cargo: c, have: c.shown(b.goods[c as usize]), room: c.shown(b.room(c as usize)), flow: Some(b.flow[c as usize]), off: None, of: false, per_day: None })
+            .map(|&c| Cell { cargo: c, have: c.shown(b.goods[c as usize]), room: c.shown(b.room(c as usize)), flow: Some(b.flow[c as usize]), off: None, of: false })
             .collect();
         // Pinned, the goods in their groups, each under its name, as Whisker
         // Wood's warehouse; pointed at, what it holds first.
@@ -884,8 +881,8 @@ impl Session {
             rows.push(Row::Signs(signs));
         }
         rows.push(Row::Rule);
-        let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false, per_day: None }).collect();
-        cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false, per_day: None });
+        let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false }).collect();
+        cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false });
         Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() }
     }
 
@@ -917,7 +914,7 @@ impl Session {
             if have == 0 && left(cost) > 0 {
                 signs.push((Trouble::Short(c), format!("WAITING FOR {}", c.name())));
             }
-            cells.push(Cell { cargo: c, have: left(cost), room: cost, flow: None, off: None, of: true, per_day: None });
+            cells.push(Cell { cargo: c, have: left(cost), room: cost, flow: None, off: None, of: true });
         }
         if self.game.why(i) == Some(crate::sim::why::Why::NoBuilder) {
             signs.push((Trouble::Sign(art::Sign::NoWorkers), crate::sim::why::Why::NoBuilder.line()));
@@ -978,7 +975,7 @@ impl Session {
                 }
             }
             if total > 0 {
-                cells.push(Cell { cargo: c, have: left, room: total, flow: None, off: None, of: true, per_day: None });
+                cells.push(Cell { cargo: c, have: left, room: total, flow: None, off: None, of: true });
             }
         }
         rows.push(Row::Rule);
@@ -1096,7 +1093,7 @@ impl Session {
             problems.push((Some(Trouble::Sign(art::Sign::Fire)), "ON FIRE".to_string()));
         }
         let mut cells = Vec::new();
-        let cell = |cargo: Cargo, have: u32, room: u32| Cell { cargo, have, room, flow: None, off: None, of: false, per_day: None };
+        let cell = |cargo: Cargo, have: u32, room: u32| Cell { cargo, have, room, flow: None, off: None, of: false };
         // A workshop: its sacks to work on, and what it has made.
         if let Some((from, to, need, _, _)) = g.recipe_of(i) {
             if need > 0 {
@@ -1175,8 +1172,9 @@ impl Session {
         // Pinned: one page under headings (owner, 2026-11-21): work -
         // workers, the recipe, problems; statistics - what it made, and how
         // many the plan wants here; then its goods as lists: production -
-        // all it makes, each with what it made a day over the past week -
-        // and needs, what it uses and keeps on hand (a market: its stalls).
+        // all it makes (no rate a day since 2026-11-29, the owner's: the
+        // chart above has it) - and needs, what it uses and keeps on hand
+        // (a market: its stalls).
         let mut made: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().chain(products(kind).iter().copied()).chain((kind == Kind::Farm && cleared > 0).then_some(Cargo::Wood)).collect();
         for &(c, _) in &b.made_week {
             if !made.contains(&c) {
@@ -1226,9 +1224,6 @@ impl Session {
             }
         }
         makes.retain(|c| !orderable.contains(&c.cargo));
-        for cell in &mut makes {
-            cell.per_day = Some(b.per_day(cell.cargo));
-        }
         let mut groups = Vec::new();
         if blocked {
             // (One grid.)
@@ -1543,14 +1538,10 @@ impl Session {
             let near_full = cell.room > 0 && cell.have * 10 >= cell.room * 9;
             let colour = if cell.of { INK } else if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
             // (Arrows by the arrow: `Cargo::shown`.)
-            let (have, room, per) = (cell.cargo.shown(cell.have), cell.cargo.shown(cell.room), cell.cargo.shown(1) as f32);
+            let (have, room) = (cell.cargo.shown(cell.have), cell.cargo.shown(cell.room));
             let figure = if cell.of { format!("{have}/{room}") } else { have.to_string() };
             text(frame, cx + art::ICON + 2, cy + 1, &figure, colour);
-            if let Some(day) = cell.per_day.filter(|_| cell.off != Some(true)).map(|d| d * per) {
-                // (What it makes: the rate a day, in gold, under its figure.)
-                let r = if day >= 10.0 { format!("+{}", day.round() as u32) } else { format!("+{day:.1}") };
-                text(frame, cx + art::ICON + 2, cy + LINE + 1, &r, if day > 0.0 { GOLD } else { DIM });
-            } else if cell.room > 0 && !cell.of {
+            if cell.room > 0 && !cell.of {
                 let bw = CELL_W - art::ICON - 6;
                 let (bx, by) = (cx + art::ICON + 2, cy + LINE);
                 frame.rect(bx, by, bw, 3, BAR_BACK);
@@ -1582,17 +1573,16 @@ impl Session {
     /// `card_tip` for the card of building `at`.
     pub(super) fn card_tip_for(&self, at: Option<u16>, card: &Card, x: i32, y: i32, mx: i32, my: i32) -> Option<Vec<String>> {
         if let Some(cell) = card.cell_at(x, y, mx, my) {
-            let (have, per) = (cell.cargo.shown(cell.have), cell.cargo.shown(1) as f32);
+            let have = cell.cargo.shown(cell.have);
             let room = if cell.room > 0 { format!("/{}", cell.cargo.shown(cell.room)) } else { String::new() };
-            let day = cell.per_day.filter(|&d| d > 0.0).map_or(String::new(), |d| format!(" - {:.1} A DAY", d * per));
             let line = match (cell.flow, at.and_then(|p| self.game.buildings[p as usize].as_ref())) {
                 (Some(flow), Some(b)) => {
                     let how = if b.policy[cell.cargo as usize] == Flow::Auto { " (AUTO)" } else { " (SET)" };
                     format!("{} {have}{room} - {}{how}", cell.cargo.name(), flow_word(flow))
                 }
                 _ if cell.off == Some(true) => format!("{} - NOT MADE HERE: CLICK TO MAKE IT AGAIN", cell.cargo.name()),
-                _ if cell.off == Some(false) => format!("{} {have}{room}{day} - CLICK TO STOP MAKING IT HERE", cell.cargo.name()),
-                _ => format!("{} {have}{room}{day}", cell.cargo.name()),
+                _ if cell.off == Some(false) => format!("{} {have}{room} - CLICK TO STOP MAKING IT HERE", cell.cargo.name()),
+                _ => format!("{} {have}{room}", cell.cargo.name()),
             };
             return Some(vec![line]);
         }
