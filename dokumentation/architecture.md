@@ -996,6 +996,40 @@ neighbours; `Might::pull_at` gives the way toward more of them and how hard it d
 `MIGHT_HALF` more a square that way), and a charging walker's straight step is bent by
 `DEAD_DRAWN` times that (`step_skeleton`; not a necromancer's).
 
+**The dead by the thousand** (since 2026-11-29; [horde-plan.md](horde-plan.md), phase 5). A
+raid's cost grew faster than its numbers - 3,000 of the dead cost 17.8 ms a tick against 3.2
+for 1,000 - because each of them looked over the whole town or the whole raid. Now:
+
+- `sim/squares.rs`, `Squares`: a list of points put by squares of a side in one pass - a flat
+  table with the points' numbers square by square, each square's in the order given - so "who
+  is near here" asks the few squares round a place. Used for the push apart (`Crowd`: all of
+  the dead by squares of `DEAD_SPREAD`, the giants by squares twice that; a `HashMap` of lists
+  till then, half a raid's cost), for whom one of the dead goes for (`Living`, by squares of
+  48 px, made each tick while the dead are 128 or more) and for `dead_near` (`DeadBy`, squares
+  of 64 px, made as each tick begins - `Game::keep_dead_by` - and asked for reaches up to
+  200 px: a villager's fear).
+- `dead::Built`, `Game::building_by`: the buildings by squares of 32 px (`keep_built`, made
+  anew when one is put up or gone), so the building beside one of the dead is looked for among
+  those of its square. `building_at` goes over every building of the town; asked by each of
+  the dead at a wall every tick, that was 46 ms of a tick with 3,000 of them at a wall of 80
+  sections.
+- One of the dead in the town with nothing left to go for looks again on its turn (every
+  `DEAD_PULL_TICKS`), not every tick.
+- `dead::Lay`: what one of the dead reads of the game - the ground, the ways, where the town
+  is - as a view every core may share; `Lay::spread` pushes them apart on every core at once
+  from `DEAD_AT_ONCE` of them on (each stepped in its turn first; the push reads only where
+  each stood as the tick began, so it comes out the same however it is shared out), and their
+  footsteps are gathered and put on the ground together (`World::mark_all`).
+- `keep_musters` finds each walker's place in the list by halving over their ids, which stand
+  in the order they rose (a map only when a test has set them down out of order), and keeps
+  each one's slot by that place.
+
+Measured, the `assault` scenario, one tick with the dead's part and an empty town's: 0.6 ms
+with 300 of them, 1.5 with 1,000, 3.1 with 3,000 - a microsecond each, in step with their
+number (1.0, 3.9 and 13.8 before). On the peaceful town (767 people), 3,000 of the dead cost
+some 6 ms a tick, a third of it their footsteps on the ground. Still each in its turn: the
+step itself (a half to a third of what is left).
+
 ## Villagers with bows (`sim/archers.rs`, 2026-11-23)
 
 `Npc::bow`, `arrows`, `iron_arrows` (saved, default none); `Game::half_sheaves` the half sheaves

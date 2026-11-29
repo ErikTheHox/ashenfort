@@ -1293,6 +1293,9 @@ pub const DEAD_FAR_CELLS: u32 = 8;
 /// steps wear the ground DEAD_WEAR times as hard as a villager's, so a way
 /// the raids come by widens, turns to dirt and loses its trees.
 pub const DEAD_SPREAD: f32 = 8.0;
+/// From this many of the dead on, they are pushed apart on every core at
+/// once (`Game::step_dead`); fewer are not worth waking the threads for.
+pub const DEAD_AT_ONCE: usize = 256;
 pub const DEAD_PUSH: f32 = 0.3;
 pub const DEAD_WEAR: u8 = 2;
 /// A giant tramples every tree in its way (the owner, 2026-11-23): one
