@@ -30,6 +30,11 @@ impl Session {
         if b.broken {
             return sign(Sign::Damaged, "KNOCKED DOWN - WAITING TO BE RAISED AGAIN");
         }
+        // (Torn at by the dead, or clubbed: what is left of it - its sign
+        // over the town hall too, which has no card. siege-plan.md, B.)
+        if b.built && b.progress < kind.build_work() {
+            return sign(Sign::Damaged, &format!("DAMAGED: {}% LEFT", b.progress * 100 / kind.build_work().max(1)));
+        }
         if !b.built {
             // A site with nothing to build with.
             return kind

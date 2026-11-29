@@ -5907,6 +5907,38 @@ mod tests {
         assert!(!card.cells.iter().any(|c| c.cargo == Cargo::Tools));
     }
 
+    /// A building's health shows (siege-plan.md, B: "give helth bar to
+    /// buildings, when clicked"): HEALTH on its pinned card, in hundredths;
+    /// and torn at, the damaged sign over it with how much is left - over
+    /// the town hall too, which has no card to say it.
+    #[test]
+    fn a_buildings_health_is_on_its_card_and_damage_is_its_sign() {
+        use crate::sim::building::Pose;
+        // (A hall and a house, each struck so hard; the house's bar, and both their signs.)
+        let health = |house_blow: f32, hall_blow: f32| {
+            let mut game = Game::with_world(crate::world::World::blank(512), 3);
+            game.autonomy = false;
+            let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+            let house = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
+            if house_blow > 0.0 {
+                game.batter(house, house_blow);
+                game.batter(hall, hall_blow);
+            }
+            let s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+            let bar = s.card(house, true).expect("the house's card").rows.iter().find_map(|r| match r {
+                card::Row::Bar(l, have, room) if l == "HEALTH" => Some((*have, *room)),
+                _ => None,
+            });
+            let sign = |i: u16| s.trouble(i, s.game.buildings[i as usize].as_ref().unwrap()).map(|t| t.1);
+            (bar, sign(house), sign(hall))
+        };
+        assert_eq!(health(0.0, 0.0), (Some((100, 100)), None, None), "whole: no sign");
+        let (bar, house_sign, hall_sign) = health(0.5, 0.25);
+        assert_eq!(bar, Some((50, 100)));
+        assert_eq!(house_sign.as_deref(), Some("DAMAGED: 50% LEFT"));
+        assert_eq!(hall_sign.as_deref(), Some("DAMAGED: 99% LEFT"), "the hall's first blow takes what a tick allows");
+    }
+
     /// A house's card: its people as pips, an empty pantry as the no-food
     /// sign; pointed at, the pips and the words. A site's: its builders as
     /// pips and how far built, both on its hover card too.

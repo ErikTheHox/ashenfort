@@ -765,8 +765,9 @@ other castle-building games; the rules are our own.
      there, goes straight for it - at the raid's pace, and not out of its rank before the
      horn - so a knot of them peels off to a farmhouse by the way while the rest go on. What
      they tear down is marked out again once they are gone, as what burnt down is. **A
-     building's health** is on its card (HEALTH, in hundredths; pointed at, DAMAGED while it
-     is), and **a damaged building mends** by itself, all of it in four days, while none of
+     building's health** is on its card (HEALTH, in hundredths), and while it is damaged it
+     has the damaged sign over it with how much is left - the town hall too, which has no
+     card. **A damaged building mends** by itself, all of it in four days, while none of
      the dead are within 64 px and it is not on fire.
    - **The town hall can fall, and the town with it** (the owner, 2026-11-29). The dead tear
      at it as at any building (it does not burn). However many are at it, it stands **two

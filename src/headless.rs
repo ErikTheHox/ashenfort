@@ -4540,6 +4540,7 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
     let rose: HashMap<u32, (f32, f32)> = game.skeletons.iter().map(|s| (s.id, (s.x, s.y))).collect();
     let (mut came, mut inside, mut at_rock, mut stuck): (HashMap<u32, u64>, HashSet<u32>, HashSet<u32>, HashSet<u32>) = Default::default();
     let (mut lined, mut horn_at) = (false, None::<u64>);
+    let mut at_horn: HashMap<u32, (f32, f32, f32)> = HashMap::new();
     let t0 = Instant::now();
     for t in 0..cap {
         game.tick();
@@ -4558,6 +4559,9 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
             // behind it, and the tail of a column is closing up.)
             let of: Vec<f32> = game.skeletons.iter().filter(|s| ids.contains(&s.id)).filter_map(|s| game.tide.as_ref().and_then(|t| t.far_from(s.x, s.y))).collect();
             (r.at_horn, r.together) = (of.len(), of.iter().filter(|&&d| d <= RAID_MUSTER + 250.0).count());
+            // (Where each stood then, and how far from the works as they
+            // stood: what it has to cover to have come to them, below.)
+            at_horn = game.skeletons.iter().filter(|s| ids.contains(&s.id)).filter_map(|s| game.tide.as_ref().and_then(|t| t.far_from(s.x, s.y)).map(|d| (s.id, (s.x, s.y, d)))).collect();
         }
         if horn_at.is_some_and(|h| t == h + 600) {
             map(game, "storm");
@@ -4590,7 +4594,13 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
                 r.formed = r.formed.max(still);
             }
             (sx, sy) = (sx + step.0, sy + step.1);
-            if far < 24.0 || reached {
+            // (At the works - or as far on as they stood when the horn
+            // blew: since 2026-11-29 the dead tear down what they come to,
+            // siege-plan.md B, and the town's edge draws back before those
+            // behind; measured to the works of the moment they looked
+            // strung out, at the works a thousand ticks apart.)
+            let covered = at_horn.get(&id).is_some_and(|&(x0, y0, far0)| (x - x0).hypot(y - y0) >= far0 - 24.0);
+            if far < 24.0 || reached || covered {
                 came.entry(id).or_insert(t);
             }
             if reached {

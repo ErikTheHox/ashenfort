@@ -1247,7 +1247,12 @@ fell (`pull_down` refuses it, and nothing tears at what has nothing left). The p
 as one burnt out is. `mend` (by the game hour, from `tick`): a built building with health
 missing, not on fire and with none of the dead within `FEAR_RADIUS`, gains a
 `MEND_DAYS * 24`th of its whole. `BURN_TICKS` is 4,200 (7,200). The card (`ui/card.rs`): a
-`Row::Bar` HEALTH in hundredths on the pinned card; pointed at, a warning line while damaged.
+`Row::Bar` HEALTH in hundredths on the pinned card; and `status::trouble` gives a damaged
+building the `Sign::Damaged` with what is left (after fire and a breach) - the sign over it in
+the world, the town hall's too, which has no card since the same day. The raid trials
+(`headless::follow_raid`) count a walker as come to the works when it has covered what it
+had to go when the horn blew: measured to the works of the moment the raids looked strung
+out, the town's edge drawing back before those behind as the first tear it down.
 Measured (`tests/siege.rs`): ten skeletons round a house have it down in 224 ticks; forty at
 the hall, twenty of them on it, in 601 from the first blow.
 
