@@ -12,8 +12,8 @@ pub mod palette;
 mod particles;
 
 use crate::peaks;
-use crate::config::{ZOOMS, HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
-use crate::rng::{hash2, smoothstep, tile_noise};
+use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
+use crate::rng::{hash01, hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, Labour, NONE};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
@@ -309,6 +309,7 @@ impl Renderer {
         self.gust = ((self.gust.0 + wx * dt * GUST_SPEED).rem_euclid(GUST_WRAP), (self.gust.1 + wy * dt * GUST_SPEED).rem_euclid(GUST_WRAP));
         let gust = self.gust;
         world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), frame);
+        cracks_pass(&game.world, cam, frame);
         life::clutter_pass(game, cam, &pal, frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
         animals_pass(game, cam, self.time, frame);
@@ -901,6 +902,82 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
             *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx]);
         }
     });
+}
+
+/// Cracks in the ground at every node a mine or a quarry can stand on (the
+/// owner, 2026-11-29: "a in game indication where the mines/quarry can be
+/// built"), whatever is in hand: a few fissures out from the node's middle
+/// to about NODE_REACH, each wandering and some forking, widest and darkest
+/// at the middle - the same for that node every time (by its place). A pale
+/// lip along each (its lit edge) shows them on a coal seam's black as the
+/// dark does on rock. Only on open ground: a building, a tree's crown and
+/// water hide them, so a worked node shows what its mine leaves bare.
+fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
+    use std::f32::consts::TAU;
+    const CRACK: Rgb = [20, 18, 20];
+    const LIP: Rgb = [176, 170, 158];
+    // (How far a fissure runs at most, how often it turns, and the share
+    // of its length it is two pixels wide.)
+    const LONGEST: f32 = NODE_REACH + 6.0;
+    const TURN_EVERY: u32 = 4;
+    const WIDE: f32 = 0.45;
+    let (fw, fh) = (frame.w, frame.h);
+    let margin = (LONGEST / cam.zoom as f32).ceil() as i32 + 1;
+    let open_ground = |x: i32, y: i32| {
+        w.inside(x, y) && {
+            let i = w.idx(x as usize, y as usize);
+            w.cover[i] == C_NONE && w.canopy[i] == 0 && !is_water(w.ground[i])
+        }
+    };
+    let mut marks: Vec<(i32, i32, u32)> = Vec::new();
+    for &(x, y, _) in &w.nodes {
+        let (cx, cy) = cam.to_frame(fw, fh, x, y);
+        if cx < -margin || cy < -margin || cx > fw as i32 + margin || cy > fh as i32 + margin {
+            continue;
+        }
+        let roll = |k: u32| hash01(x as u32, y as u32, 0xC4AC + k);
+        let arms = 5 + (roll(0) * 3.0) as u32;
+        // Each fissure still to draw: where it starts, its heading, how
+        // long, how dark at its start, and whether it is one from the
+        // middle (which is wide at first, and may fork).
+        let mut open: Vec<((f32, f32), f32, f32, f32, bool)> =
+            (0..arms).map(|a| ((x, y), (a as f32 + roll(1 + a)) / arms as f32 * TAU, LONGEST * (0.55 + 0.45 * roll(20 + a)), 1.0, true)).collect();
+        marks.clear();
+        let mut drawn = 0;
+        while let Some(((mut px, mut py), mut heading, long, dark, main)) = open.pop() {
+            drawn += 1;
+            let salt = 100 * drawn;
+            for step in 0..long as u32 {
+                if step % TURN_EVERY == 0 {
+                    heading += (roll(salt + step) - 0.5) * 1.3;
+                }
+                if main && step == (long * 0.45) as u32 && roll(salt + 97) < 0.7 {
+                    let side = if roll(salt + 98) < 0.5 { -0.9 } else { 0.9 };
+                    open.push(((px, py), heading + side, long * 0.4, dark * 0.8, false));
+                }
+                px += heading.cos();
+                py += heading.sin();
+                let alpha = (dark * (236.0 - 96.0 * step as f32 / long)) as u32;
+                marks.push((px.floor() as i32, py.floor() as i32, alpha));
+                if main && (step as f32) < long * WIDE {
+                    marks.push(((px - heading.sin()).floor() as i32, (py + heading.cos()).floor() as i32, alpha));
+                }
+            }
+        }
+        // The lips first, so no fissure's lip lies over another's dark.
+        for (lip, &(dx, dy)) in [(true, &(1, 1)), (false, &(0, 0))] {
+            for &(mx, my, alpha) in &marks {
+                if open_ground(mx, my) && open_ground(mx + dx, my + dy) {
+                    let (fx, fy) = cam.to_frame(fw, fh, (mx + dx) as f32 + 0.5, (my + dy) as f32 + 0.5);
+                    if lip {
+                        frame.blend(fx, fy, LIP, alpha / 3);
+                    } else {
+                        frame.blend(fx, fy, CRACK, alpha);
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// How fast the rain's heavy bands blow over, against the wind's speed

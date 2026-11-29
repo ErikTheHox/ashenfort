@@ -656,7 +656,10 @@ the 50), from where its bowman stands, and at one of the dead of its own - `towe
 the ten nearest the tower within its reach (one pass over the dead for a tower's guards,
 where each looked for the nearest before), `tower_mark` gives place `k` the `k`th of them, round
 again when they are fewer than the bowmen. Before, a crew loosed all ten at once
-(`Soldier::cool`, which a tower no longer asks) and everyone at the nearest. With no crew
+(`Soldier::cool`, which a tower no longer asks) and everyone at the nearest. The bowmen of a
+company posted by a tower with no crew, once up on it, shoot the same way (`fight`:
+`tower_under` finds the tower they stand on, their place among the company's bowmen is their
+place on it). With no crew
 (`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
 the door and up to those places. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
 `man_towers`) off a tower soldiers man.
@@ -1119,7 +1122,7 @@ nearest free place whose way-field reaches their door - or, since 2026-11-19, wh
 the hall's door while the hall's map-wide field reaches theirs, the way the walk to work then goes
 (`nearest` with `via`). Before, a workshop out past its field's reach from the newer houses stood
 empty with dozens jobless: a horse farm reached 1 of 20 such doors, a weaponsmith none of 30. Coal and
-stone mines get a field as wide as `MINE_SEARCH` (as the iron mine's is `IRON_SEARCH`), and a
+stone quarries get a field as wide as `MINE_SEARCH` (as the iron mine's is `IRON_SEARCH`), and a
 charcoal burner a lodge's, so theirs reaches the hall.
 - **Planned industries** (`plan::aim`): woodcutters for wood, foragers, hunters and docks for food (the
   town's edible total), stone, coal and iron mines, and smelters for ingots. `Game::target` is the
@@ -1322,8 +1325,15 @@ The country trades - farms, lodges, foragers - are looked for in a ring beyond t
 `Game::town_reach` (since 2026-11-28 a function of its own, tested) is one and a half times the
 homes' mean way from the hall, houses and town houses alike, and at most half the reach of the
 build area the hall stands in (`planner_at`), so the ring never leaves the area. `found_farm`
-takes of its 16 places the one with the most `Potential::share * (1 - FARM_FOREST_SHY *
-Potential::forest)` among those whose soil alone is good enough: open land first.
+takes of its 16 places (`FARM_LOOKS`) the one with the most `Potential::green * (1 -
+FARM_FOREST_SHY * Potential::forest)`, then the most `Potential::share` by the same measure,
+among those whose field is worth enough and whose ground round the barn is green enough
+(`FARM_GREEN`; the last resort, after the lodges, asks no green): green land, and open land
+first. `Potential::green` (since 2026-11-29) is the share of `farm_potential`'s sample points
+within the disc a full field would fill (`FIELD_CAP` pixels, 48 px out) that are the farm's
+own and of `SOIL_GREEN` or more, barren ground and a neighbour's counting as not green - the
+farm aura's green (`ui::draw_aura` reads the same constant). On eight 2048 px maps 46-91% of
+the places in the ring round a new town pass it, so a look of 16 finds one.
 
 A farm short of room (`Sweep::wants_room`: `forest_ahead` in the sowing, else `sown + cleared <
 FIELD_CAP`) is helped three ways. `open_places` gives it `FARM_CLEARERS` hands more, not
@@ -1460,7 +1470,7 @@ PAVE_EDGE (packed road), so lightly walked paths stay unpaved. A look that finds
 `decide` sends a free hand to `go_pave` before `claim_errand` while `Game::pavers` (counted with
 the periodic stock-take) is under ROAD_PAVERS + pop / PEOPLE_PER_PAVER; `stop_paving` gives the
 stone still in hand back to the day's `paved_today`; `pave` lays, beside each pixel, the packed
-neighbours with two paved sides (`paved_beside`). `tests/roads.rs`: seed 2's town has a stone mine
+neighbours with two paved sides (`paved_beside`). `tests/roads.rs`: seed 2's town has a stone quarry
 and 300 px of stone road by midsummer (it had none).
 
 ## Horses
@@ -2319,6 +2329,13 @@ Per frame:
    The shading of the slopes and the snow line go by the land's height: `world_pass` works
    it out for a whole row of the frame at once (`World::height_row`) and hands each pixel its
    own (`world_pixel`'s `hill` and `slope`).
+   Straight after it `cracks_pass` (`render/mod.rs`, since 2026-11-29) draws each node in view
+   (`World::nodes`) as cracks: fissures walked out from the node pixel by pixel, their turns and
+   forks hashed from its place, blended only on a pixel with no cover, no crown and no water. It
+   is drawn, not stamped into the map: a save's map and its chunk hashes are as they were, and a
+   save from before shows them too. (`World::find_nodes` passes over a stone spot within
+   `START_OPENING` of the start before it thins the spots to `NODE_SPACING`, so the next
+   richest outside takes its place; it changes no ground, so `MAP_TURN` stays.)
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned

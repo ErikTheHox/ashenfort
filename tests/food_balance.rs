@@ -69,7 +69,7 @@ fn year_of(kind: Kind, seed: u64, layout: Layout) -> Option<(u32, u8, f32, u32, 
     let found = match kind {
         Kind::Forager | Kind::Hunter | Kind::SheepFarm | Kind::PigFarm => game.found_lodge(kind, centre, 200.0),
         Kind::Dock => game.found_dock(centre),
-        Kind::Farm => game.found_farm(centre, 200.0, 0.0),
+        Kind::Farm => game.found_farm(centre, 200.0, 0.0, 0.0),
         _ => false,
     };
     let i = (before..game.buildings.len()).rev().find(|&i| game.buildings[i].as_ref().is_some_and(|b| b.kind() == kind))? as u16;

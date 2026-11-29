@@ -30,6 +30,11 @@ pub struct Potential {
     pub forest: f32,
     /// 0..=1: how much of the field is poor soil.
     pub poor: f32,
+    /// 0..=1: how much of the ground directly round the barn - the disc a
+    /// full field of unbroken ground would fill, FIELD_CAP pixels - is the
+    /// farm's own and green in the farm aura (soil of SOIL_GREEN or more,
+    /// open or under trees).
+    pub green: f32,
 }
 
 /// What water does for a farm's fields, in percent: more the nearer it is,
@@ -121,12 +126,16 @@ impl Game {
         const STEP: i32 = 3;
         let (others, radius) = self.farm_land(x, y, except);
         let mut ground: Vec<(i32, u32, bool, bool)> = Vec::new();
+        // (Directly round the barn: all the ground there, and the green of it.)
+        let disc = (FIELD_CAP as f32 / std::f32::consts::PI) as i32;
+        let (mut around, mut green) = (0u32, 0u32);
         for dy in (-radius..=radius).step_by(STEP as usize) {
             for dx in (-radius..=radius).step_by(STEP as usize) {
                 let d2 = dx * dx + dy * dy;
                 if d2 >= (radius - 1) * (radius - 1) {
                     continue;
                 }
+                around += (d2 < disc) as u32;
                 let (px, py) = (x as i32 + dx, y as i32 + dy);
                 // Land nearer another barn is that farm's.
                 if !owns(x, y, &others, px as f32, py as f32) {
@@ -137,6 +146,7 @@ impl Game {
                     Soil::Forest(f) => (f, true),
                     Soil::Open(f) => (f, false),
                 };
+                green += (d2 < disc && worth >= SOIL_GREEN) as u32;
                 ground.push((d2, worth, forest, worth < 60));
             }
         }
@@ -150,6 +160,7 @@ impl Game {
             feeds: (share * FIELD_CAP as f32 / (HARVEST_PER_FOOD as f32 / 100.0) / YEAR_DAYS as f32) as u32,
             forest: field.iter().filter(|g| g.2).count() as f32 / full as f32,
             poor: field.iter().filter(|g| g.3).count() as f32 / field.len().max(1) as f32,
+            green: green as f32 / around.max(1) as f32,
         }
     }
 
