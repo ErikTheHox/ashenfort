@@ -704,7 +704,7 @@ pub struct Game {
     #[serde(skip)]
     pub(crate) town_reach: Option<u64>,
     /// The same squares within RAID_MUSTER of a building: where a raid
-    /// gathers no nearer (`Game::at_muster`), worked out with `town_reach`.
+    /// gathers no nearer (`Game::mustered`), worked out with `town_reach`.
     #[serde(skip)]
     pub(crate) muster_reach: Vec<bool>,
     /// And those within RAID_DISTANCE of a building: where the dead no

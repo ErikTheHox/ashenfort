@@ -956,12 +956,42 @@ map still upright whose crown comes within `GIANT_TRAMPLE` is felled to lie the 
 
 **A raid arrayed** (since 2026-11-25; `dead::Muster`, kept in `Game::musters`): `raise_wave`
 gives all it raises but hounds and crows a slot (`Muster::fronted`, since 2026-11-29: bands of
-25 side by side till then) - an offset across the way it goes and a rank - in a front as broad
-as the town seen from where the raid rises (`Game::breadth_from`: its buildings' middles across
-the straight line to the hall): the skeletons in ranks `RAID_RANK` deep, as many abreast as the
-breadth holds `RAID_FILE` apart, fewer than that further apart but never beyond `RAID_THIN`,
-no fewer files than twice the square root of their number; then a rank each of the giants, the bloated and the
-necromancers, spread evenly over the front's width. Each tick `keep_musters` (before the dead
+25 side by side till then) - an offset across the way it goes and a rank: its place in **the
+front it has before the town**, at most as broad as the town seen from where the raid rises
+(`Game::breadth_from`: its buildings' middles across the straight line to the hall). Deep
+before broad (since later on 2026-11-29, [horde-plan.md](horde-plan.md) section 11: till then
+as many abreast as the breadth held, one every 16 px at the thinnest - 99 dead one rank
+1,552 px long): the skeletons in ranks `RAID_RANK` apart, `RAID_FILE` apart in each,
+`RAID_DEEP` ranks at the least, no fewer files than twice the square root of their number, a
+gap of `RAID_GROUP_GAP` after every group of files, a last rank not full in its middle; then a
+rank each of the giants, the bloated and the necromancers, spread evenly over the front's width.
+
+*The march* (`dead::Fold`, made each tick from the slots). The raid marches as a **column** -
+as many abreast as the square root of its number, no deeper than `RAID_COLUMN_DEEP` ranks -
+which is the front folded: cut into that many slices side by side, each slice's files one
+behind another in the column's file, so that opening every walker steps out sideways from
+behind its neighbour and none crosses another's way. `Fold::place` gives a walker's place
+(across, rank) for how far **open** it is, from 0, the column's, to 1, the front's; `Fold::open`
+makes that of how far the walker itself has to go to where it halts (`Tide::far_from`, which
+answers beyond the tide's window too): open at the halt, and from `fan` px before it - `RAID_FAN`
+px for each px the outermost has to step aside, `RAID_FAN_MAX` at the most. The head of the
+column is nearer and so opens before its tail: the drop. `keep_musters` hands each walker that
+place for the tick (`Arrays::slots`), with the rank its place in the front has, by which it
+halts (`mustered`: `RAID_MUSTER` out and its rank more, so the ranks halt one behind another;
+a giant on the first rank's line).
+
+*The ground* (`Game::room_before`, every `RAID_ROOM_TICKS` till the horn). From the front's
+middle down the dead's way to the halt's line; then out along that line both ways, cell by
+cell (a band of it 28 px across, the cells the dead can stand on outside the works), as far as
+it goes unbroken and no further than half the broadest front there could be. The front is made
+anew (`fronted`'s `room`) when that is a good deal other than it was made for - narrower and
+deeper before a wall between a mountain and a lake - and `Muster::room` keeps how far **aside**
+the raid has to move to stand clear: nothing with room for its half each way, else over by what
+is short on the one side, added to every walker's place as it opens. (A front's places are
+across from the middle of its own walkers, so a push that all of them share moves the raid
+itself over, till its way meets the line where it fits.)
+
+Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
 in sight and not at the town yet, the way the dead's field leads there (`heading`: `smooth_way`,
 else the cell's own way, else straight for the town - the cell's way since 2026-11-26) and their
@@ -973,7 +1003,7 @@ along the wall while it gathered), by `DEAD_STUCK_BEHIND` ranks once it stood
 still last tick on the march (`DEAD_STILL`; not while gathering or storming, when those waiting
 stand still) - since 2026-11-26, when two skeletons in a lake's corner held the rest of their raid
 a whole day - and keeps its **muster**: the tick the first
-of it came within `RAID_MUSTER` of the town (`at_muster`: by the tide's `near_at`, to the cell,
+of it came within `RAID_MUSTER` of the town (`mustered`: by the tide's `near_at`, to the cell,
 of the nearest standing work or building's door; with no tide made, by `Game::muster_reach`,
 squares of `TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach` - of the works,
 `Kind::work`, or of every building if the town has none), and the horn

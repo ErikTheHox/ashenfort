@@ -1,0 +1,175 @@
+//! How a raid comes on (the owner, 2026-11-29, of 99 dead in one rank
+//! 1,552 px long, laid across a river and up against a mountain: "i want a
+//! nice flow of the enemy trops ... when they run over a bridge they should
+//! all continue straight toward the wall and then spread out, still bunched
+//! and not individuals on a long line. more like a shape of a drop that
+//! expands toward the wall, maybe some groupings"): bunched on the march,
+//! opening like a drop before the town, deep before broad, and no broader
+//! than the open ground where it halts (`sim::dead::Muster::fronted`,
+//! `Fold`, `Game::room_before`). A town hall inside a square of stone wall
+//! 640 px a side in the middle of a map 4,096 px across, the wave risen at
+//! the east edge, 1,700 px from the wall.
+
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::dead::{DeadKind, Muster, RaidMix};
+use ashenfort::sim::debug::Side;
+use ashenfort::sim::{Command, Game};
+use ashenfort::world::*;
+
+const SIZE: usize = 4096;
+const C: f32 = SIZE as f32 / 2.0;
+const R: f32 = 320.0;
+
+/// The walled town, the ways mapped; dawn. `rock`: mountain to the north
+/// and to the south of a strip of open ground `rock` px broad before the
+/// east wall, from 40 px outside it to the map's edge.
+fn town(rock: Option<f32>) -> Game {
+    let mut world = World::blank(SIZE);
+    if let Some(open) = rock {
+        for y in 0..SIZE {
+            if (y as f32 - C).abs() > open / 2.0 {
+                for x in (C + R + 40.0) as usize..SIZE {
+                    world.ground[y * SIZE + x] = G_MOUNTAIN;
+                }
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: C + 0.5, y: C + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.debug.instant_build = true;
+    let corners = [(C - R, C - R), (C + R, C - R), (C + R, C + R), (C - R, C + R)];
+    for k in 0..4 {
+        game.apply(Command::PlaceLine(Kind::StoneWall, corners[k], None, corners[(k + 1) % 4], false)).unwrap();
+    }
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    game
+}
+
+/// Of the raid's skeletons: how far their middle is from the east wall's
+/// face, and how broad (north to south) and how deep (east to west) they
+/// stand - all but the outermost twentieth each way; and how broad the
+/// third of them nearest the wall, and the third furthest.
+fn shape(game: &Game) -> (f32, f32, f32, f32, f32) {
+    let mut at: Vec<(f32, f32)> = game.skeletons.iter().filter(|s| s.kind == DeadKind::Skeleton).map(|s| (s.x, s.y)).collect();
+    let span = |v: &mut Vec<f32>| {
+        v.sort_by(f32::total_cmp);
+        v[v.len() * 19 / 20] - v[v.len() / 20]
+    };
+    let far = at.iter().map(|p| p.0).sum::<f32>() / at.len() as f32 - (C + R + 8.0);
+    let (broad, deep) = (span(&mut at.iter().map(|p| p.1).collect()), span(&mut at.iter().map(|p| p.0).collect()));
+    at.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let third = at.len() / 3;
+    (far, broad, deep, span(&mut at[..third].iter().map(|p| p.1).collect()), span(&mut at[at.len() - third..].iter().map(|p| p.1).collect()))
+}
+
+/// `dead` skeletons risen in the east and followed to the wall: the raid's
+/// shape (`shape`) each tick, and the ticks it halted and the horn blew.
+fn march(game: &mut Game, dead: u32) -> (Vec<(f32, f32, f32, f32, f32)>, usize, usize) {
+    let mut mix = [0u32; 7];
+    mix[0] = dead;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let (mut shapes, mut halted, mut horn) = (Vec::new(), None, None);
+    for t in 0..9_000 {
+        game.tick();
+        shapes.push(shape(game));
+        let muster = game.musters.first();
+        if halted.is_none() && muster.is_some_and(|m| m.halted.is_some()) {
+            halted = Some(t);
+        }
+        if horn.is_none() && muster.is_some_and(|m| m.storm.is_some()) {
+            horn = Some(t);
+        }
+        if horn.is_some() && shapes[t].0 < 40.0 {
+            break;
+        }
+    }
+    (shapes, halted.expect("the raid halted before the town"), horn.expect("the horn blew"))
+}
+
+/// A raid marches bunched - a body about as deep as it is broad, a third of
+/// its front's breadth - and opens like a drop over the last stretch before
+/// the halt, its head before its tail, to a front some 480 px broad and
+/// still ranks deep when the horn blows. (Till 2026-11-29 it was that broad
+/// from where it rose, and all in one line once it stood.)
+#[test]
+fn a_raid_marches_bunched_and_opens_like_a_drop_before_the_town() {
+    let mut game = town(None);
+    let (shapes, halted, horn) = march(&mut game, 300);
+    let on_the_way: Vec<_> = shapes.iter().filter(|s| s.0 < 1_300.0 && s.0 > 800.0).collect();
+    assert!(on_the_way.len() > 500, "followed on its way: {} ticks", on_the_way.len());
+    let (broad, deep) = (on_the_way.iter().map(|s| s.1).fold(0.0, f32::max), on_the_way.iter().map(|s| s.2).fold(0.0, f32::max));
+    let narrow = on_the_way.iter().map(|s| s.1).fold(f32::MAX, f32::min);
+    assert!(broad <= 160.0 && deep <= 160.0, "bunched on the march: {broad:.0} px broad, {deep:.0} deep");
+    assert!(narrow >= 60.0, "a body, not a file: never under {narrow:.0} px broad");
+    // (The drop: while it opens, those nearest the town stand broader than those behind.)
+    let drop = shapes[..halted].iter().filter(|s| s.0 < 620.0 && s.0 > 450.0).map(|s| s.3 / s.4).fold(0.0, f32::max);
+    assert!(drop >= 1.4, "opening, its head is broader than its tail: {drop:.2} times at the most");
+    let (_, front, ranks, ..) = shapes[horn];
+    assert!(front >= 400.0 && front >= 3.0 * broad, "open before the town: {front:.0} px broad at the horn, {broad:.0} on the march");
+    assert!(ranks >= 30.0, "and still in ranks, not all on one line: {ranks:.0} px deep at the horn");
+}
+
+/// A small raid is a bunch before a part of the wall, not a line along all
+/// of it: 99 dead before a wall 640 px long stand under 200 px broad and
+/// ranks deep at the horn (one rank 672 px long, till 2026-11-29), and came
+/// there half as broad.
+#[test]
+fn a_small_raid_is_a_bunch_not_a_long_line() {
+    let mut game = town(None);
+    let (shapes, _, horn) = march(&mut game, 99);
+    let broad = shapes.iter().filter(|s| s.0 < 1_300.0 && s.0 > 800.0).map(|s| s.1).fold(0.0, f32::max);
+    assert!(broad <= 100.0, "bunched on the march: {broad:.0} px broad");
+    let (_, front, ranks, ..) = shapes[horn];
+    assert!(front <= 200.0 && front >= 120.0, "a bunch at the horn: {front:.0} px broad");
+    assert!(ranks >= 30.0, "ranks deep: {ranks:.0} px");
+}
+
+/// Before a wall with rock close on both sides - 400 px of open ground - a
+/// raid of a thousand stands as broad as the ground and so much the deeper,
+/// not out on the rock: its front made anew for the room there is as soon
+/// as that is known, and all of it comes to the wall.
+#[test]
+fn a_raid_is_no_broader_than_the_ground_before_the_wall() {
+    let mut game = town(Some(400.0));
+    let (shapes, _, horn) = march(&mut game, 1_000);
+    let slots = &game.musters[0].slots;
+    let (lo, hi) = slots.iter().fold((f32::MAX, f32::MIN), |a, s| (a.0.min(s.1), a.1.max(s.1)));
+    assert!(hi - lo <= 520.0, "its front made for the ground between the rock: {:.0} px broad", hi - lo);
+    let (_, front, ranks, ..) = shapes[horn];
+    assert!(front <= 430.0, "as broad as the ground at the horn: {front:.0} px");
+    assert!(ranks >= 100.0, "and deep: {ranks:.0} px");
+    assert!(shapes.last().unwrap().0 < 40.0, "it comes to the wall: its middle {:.0} px out at the last", shapes.last().unwrap().0);
+}
+
+/// The front a raid is given: deep before broad, in groups, no broader than
+/// the breadth it is made for and no fewer abreast than twice the square
+/// root of its number.
+#[test]
+fn a_front_is_deep_before_it_is_broad() {
+    let front = |n: u32, breadth: f32, room: f32| {
+        let walkers: Vec<(u32, DeadKind)> = (0..n).map(|id| (id, DeadKind::Skeleton)).collect();
+        let slots = Muster::fronted(1, &walkers, breadth, room).slots;
+        let (lo, hi) = slots.iter().fold((f32::MAX, f32::MIN), |a, s| (a.0.min(s.1), a.1.max(s.1)));
+        let ranks = (slots.iter().map(|s| s.2).fold(0.0, f32::max) / RAID_RANK).round() as usize + 1;
+        let mut first: Vec<f32> = slots.iter().filter(|s| s.2 == 0.0).map(|s| s.1).collect();
+        first.sort_by(f32::total_cmp);
+        let gaps = first.windows(2).filter(|w| w[1] - w[0] > RAID_FILE + 1.0).count();
+        (hi - lo + RAID_FILE, ranks, first.len(), gaps)
+    };
+    let (width, ranks, files, gaps) = front(99, 1_552.0, f32::MAX);
+    assert!(width <= 200.0 && ranks == RAID_DEEP && files == 20, "99 before a long wall: {width:.0} px broad, {ranks} ranks of {files}");
+    assert!(gaps >= 1, "in groups: {gaps} gaps");
+    let (width, ranks, ..) = front(1_000, 1_552.0, f32::MAX);
+    assert!(width > 1_400.0 && width <= 1_560.0 && ranks >= RAID_DEEP, "a thousand fill it: {width:.0} px broad, {ranks} ranks");
+    let (width, ranks, ..) = front(1_000, 1_552.0, 400.0);
+    assert!(width <= 408.0 && ranks >= 20, "and stand deep where the ground is narrow: {width:.0} px broad, {ranks} ranks");
+    let (width, ranks, files, _) = front(30, 1_000.0, f32::MAX);
+    assert!(files == 11 && ranks == 3 && width <= 120.0, "thirty: {files} abreast, {ranks} ranks, {width:.0} px broad");
+    let (width, _, files, _) = front(100, 40.0, f32::MAX);
+    assert!(files == 20 && width > 150.0, "before a town of one house, still a band and no file: {files} abreast, {width:.0} px");
+}

@@ -1,7 +1,9 @@
 # The horde as a tide (research and plan, 2026-11-29)
 
 Status: the owner has answered the questions (section 9), and all of it is **built** but the
-balance (phases 1 to 5: section 10, *As built*, with what was measured after). Still to come:
+balance (phases 1 to 5: section 10, *As built*, with what was measured after). **How a raid
+comes on was changed the same day** (section 11, *The march as a drop*): the owner saw it in
+his own town and did not like the long line. Still to come:
 the balance, played (phase 6, the owner's) - the waves' sizes are untouched, and a broad
 front that arrives together is harder to hold. Sections 1 to
 8 are the research and the plan as written before any of it was built; where what was built
@@ -412,6 +414,68 @@ Known limits: a town inside two rings is stormed as a tide at the outer one only
 it, the dead go for the inner one as they did before, by its gatehouse; the tide is made for
 the buildings within 4,096 px of the hall (east-west and north-south), a town broader than
 that is come at by the way to the hall beyond it.
+
+## 11. The march as a drop (2026-11-29, later the same day)
+
+The owner, of a raid on his own town - a wall across a gap between a mountain and a lake, the
+dead coming over a stream by its bridge: "they line up in a strange angel, follow the river, if
+its a mountain they will do the same. i want a nice flow of the enemy trops, then creating this
+strange line, if the line was the shape of the wall, i could see a reason, but whn they run
+over a bridge they should all continue straight toward the wall and then spread out, still
+bunched and not individuals on a long line. more like a shape of a drop that expands toward
+the wall, maybe some groupings, think out why we get this strange line that intersects with
+mountains and rivers".
+
+**Why the line.** Section 10's front was as broad as the town *from the moment the raid rose*,
+and thin where the raid was small (question 3: never thinner than one every 16 px). His raid
+was 99 dead: one rank, 1,552 px from end to end. And the front was a **ruler**: each walker
+kept to a place across *the way the raid's middle was heading*, the middle that of all of
+them. So the line lay across whatever land the middle was passing - over the stream, up
+against the mountain, 400 px longer than the gap the wall stands in - and turned with every
+bend of the way, at an angle that had nothing to do with the wall. It took the wall's shape
+only once it stood, 300 px out; and standing, every rank closed up to that one line.
+(`march_before_99.png`.)
+
+**What it is now** (`dead::Muster::fronted`, `dead::Fold`, `Game::room_before`, `mustered`):
+
+| | Till then | Now |
+|---|---|---|
+| The front | As broad as the town; a small raid one walker every 16 px | **Deep before broad:** `RAID_DEEP` (5) ranks at the least, 8 px apart - only a raid with the numbers fills the breadth; no fewer abreast than twice the square root of their number; in groups, a 16 px gap after every so many files |
+| On the march | That front, from where it rose | **A column:** as many abreast as the square root of its number (no deeper than 24 ranks) - the front folded, each slice's files one behind another |
+| Before the town | The same | **It opens like a drop:** each walker from the column's place to the front's over the last stretch before the halt (2 px of the way for each px the outermost steps aside, 480 px at the most), by how far it has to go itself - the head before the tail |
+| How broad | The town's buildings, across the line to the hall | No broader than **the open ground where it halts**: the stretch of the halt's line unbroken by water and rock, through where the raid's way meets it; and as it opens it moves aside as far as it needs to stand clear of what is close on one side |
+| The halt | All ranks on the one line, 300 px out | Each rank its own depth further out: **ranks, one behind another**, the first on the line (a giant too: the slowest, it has the longest walk from there) |
+
+**Measured** (`tests/raid_march.rs`: the square of wall 640 px a side, the wave risen 1,700 px
+east of it):
+
+| | Broad on the march | Deep on the march | Broad at the horn | Deep at the horn |
+|---|---|---|---|---|
+| 99 | 54 px | 92 px | 163 px | 48 px |
+| 300 | 108 px | 119 px | 472 px | 55 px |
+| 1,000, the ground before the wall 400 px broad between rock | 127 px | 263 px | 400 px | 131 px |
+
+Opening, the 300 stood 248 px broad at their head and 123 at their tail. Against the sealed
+wall (the `assault` scenario) 300 still take 88% of its face, nine in ten of them within 93
+ticks of the first (100% and 93 with the broad front); a thousand before the gated wall take
+all of it. A tick costs what it did (0.80, 1.78 and 3.39 ms with 300, 1,000 and 3,000 dead;
+0.74, 1.66 and 3.30 before).
+
+**In the owner's town** (`raidmap` scenario on his save: `march_after_99.png`,
+`march_after_1000.png`): the 99 cross the bridge, march as a body some 80 px across, open
+before the halt's line and stand there 184 px broad in five ranks. A thousand cross as one
+mass, fan out from the bridge and stand along the halt's line - the wall's own shape - from
+the mountain's foot down, nine ranks deep, 1,168 px of ground between the mountain and the
+lake found for them (1,736 px as broad as the town: up on the rock).
+
+**A raid on its way when a save was written** by a build before this is given its new front
+when the save is loaded, if it has not halted yet (`Muster::shaped`).
+
+**What it does not do.** The opening front is still a straight line across the way the raid
+is heading, moved aside as a whole: it takes the wall's curve only as it halts, rank by rank.
+A raid with giants still outruns them on a long march, halts and waits for them (1,500 ticks
+at the most) - as before. And the groups are gaps in one front, not bodies that go for
+stretches of their own.
 
 ## Sources
 
