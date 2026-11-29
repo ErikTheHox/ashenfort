@@ -1082,7 +1082,9 @@ at the halt their whole 1,500 ticks.)
 *Halted, nobody is pushed inside the line.* The step aside toward a walker's place is across a
 straight line, and the halt's line bends with the wall: before the horn `keeps_rank` refuses a
 push that would take a walker nearer the town than where it halts (`RAID_MUSTER` and its rank
-out) - along the line, or back out to it, only. (Of a thousand halted before a round town
+out) - along the line, or back out to it, only. And one that the press behind has pushed in
+6 px and more steps back out, straight away from the town (against `Tide::aim_at`), at its
+pace. (Of a thousand halted before a round town
 seventy had been slid 40 px and more inside it, into bowshot: the raid trials.)
 
 Each tick `keep_musters` (before the dead

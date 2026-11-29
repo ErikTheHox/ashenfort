@@ -3,7 +3,9 @@
 Status: the owner has answered the questions (section 9), and all of it is **built** but the
 balance (phases 1 to 5: section 10, *As built*, with what was measured after). **How a raid
 comes on was changed the same day** (section 11, *The march as a drop*): the owner saw it in
-his own town and did not like the long line. Still to come:
+his own town and did not like the long line; **and again** (section 12): the dead wade rivers,
+the skeletons go in first, and forty raids at a time are run to see that they hold together.
+Still to come:
 the balance, played (phase 6, the owner's) - the waves' sizes are untouched, and a broad
 front that arrives together is harder to hold. Sections 1 to
 8 are the research and the plan as written before any of it was built; where what was built
@@ -476,6 +478,60 @@ is heading, moved aside as a whole: it takes the wall's curve only as it halts, 
 A raid with giants still outruns them on a long march, halts and waits for them (1,500 ticks
 at the most) - as before. And the groups are gaps in one front, not bodies that go for
 stretches of their own.
+
+## 12. Rivers, who goes first, and the raid trials (2026-11-29, the same day again)
+
+The owner: "run tests for end game, check that the enemies holds together before they hit the
+wal, run tests, simulations. I say that we make the enemy be able to walk rivers, but not
+lakes, they will just be slow like in the moats. walls needs to be build over the rivers now.
+make it so, the wall gate needs to be stone. then run the simulatiosn check that enemies hold
+togher so no enemy runs ahead and dies alone, make sure they dont ahve strange lines, crows
+the mountains, dont get stuck. run may simulatiosn for this." And while it was being done:
+"giants can keep there speed threw rivers, or just like 20-25% slower"; "high end units should
+not go first ... make the base skeleton hit the meat grinder first"; "make sure that moat
+works, that they can traverse them".
+
+**What was changed**
+
+| | Till then | Now |
+|---|---|---|
+| Rivers | Crossed by bridge alone (a stream up to 6 px waded) | **The dead wade a river** - water up to 48 px across, shallow or deep, at 30% of their pace; a giant at 78% of its own. A lake stops them, its rim and its ends too: a river is a channel (`nav::narrow`, `RIVER_COURSE`). Soldiers and villagers keep to the bridges. A town's wall has to go over its rivers (it may: up to 60 px) |
+| The gatehouse | Timber towers, 15 wood | **Of stone**, the wall's own masonry: 30 stone, no wood; a skeleton climbs its towers as it does the wall, and batters its leaves as before |
+| A moat | Its muddy banks stopped the dead: of 300 before a moated wall some 250 stood on the outer bank | **Waded**, by all of them (`walled`, `moat_bank`) |
+| The march | Each held to the middle of all: the skeletons were before the town 1,500 ticks ahead of a giant, waited their time out and stormed without it | **It keeps to its slowest** (`Front::slow`): a raid with giants marches at their pace and comes before the town together |
+| Who goes first | The slowest set off first at the horn, so that all came to the walls at once - a giant walked the 300 px before everyone; the armoured stood in the first ranks | **The skeletons**: in the first ranks, off at the horn; the armoured, the giants, the bloated and the necromancers behind them and some 200 ticks after (a giant, slower, later still); on the march a giant goes four ranks behind the column's head |
+| The halt | A walker could be pushed inside the line; the horn waited for the last giant to the pixel | Nobody is pushed inside it, and one pressed in steps back out; a giant within 100 px of its place is not waited for |
+
+**What the trials found** (`raidtrials`: `running.md`). Forty raids at a time - 300 and 1,000
+skeletons with what a late raid brings (a fifth as many armoured, giants, the bloated,
+necromancers) - on twelve maps made for it, three of each kind, a walled and garrisoned town
+of 1,700 on each, and on the owner's two saved towns from all four sides. Each fault below
+was found by them, in this order, and is mended:
+
+1. **The horn after the whole wait, in every raid with a giant.** The skeletons outran it.
+   Hence *it keeps to its slowest*; and the giants hurry to their place while a raid just
+   risen forms up (`Front::hurry`), where else all of it stood there a thousand ticks.
+2. **A raid that never came** (Fjord coast, seed 3: 13,000 ticks before a stream). Its giant
+   in the water went two steps on and was pushed three back by the step aside toward its
+   place in the front - and the raid was keeping to its giant. The step aside is no longer
+   made while a walker wades or climbs, nor straight back against its own way.
+3. **Seventy of a thousand inside the halt's line before the horn.** The step aside is across
+   a straight line and the line bends with the wall; and the press behind pushes the first
+   ranks in. Neither now.
+4. **A tenth of a raid gone into the town alone, in the owner's town.** The rim of every lake
+   passed for a river (a run through it, cutting the shore's curve, is as short as a river is
+   broad): they waded along the shores, stood in the water where no way led on, were taken
+   for arrived, and went on by themselves. A river is a channel now.
+5. **The horn after the whole wait again, a thousand before the owner's town.** One giant,
+   bound for the far wing of the front and walking aslant, was the one waited for.
+6. **Moats** (the owner asked): not waded at all, but for a trickle.
+
+**Still so.** The opened front of a large raid is a straight band until it halts (it takes the
+line's shape rank by rank as it stands); on a way with a narrow place - between two outcrops
+of rock, over a stream - the raid stands while its slowest come through, a thousand ticks and
+more (the trials print how many were so held up; it is not counted a fault when they all come
+on). Hounds and crows run free, as they always did. A raid's giants reach the wall some
+thousand ticks after its skeletons: they are half as fast, and set off with them.
 
 ## Sources
 
