@@ -4417,12 +4417,16 @@ If you say build a sheep farm, on forest and on some stone, then all those resor
 The henhouse needs to be slightly bigger, and the staff does not need to work permentaly, can do other shores during the day, large part of the time. But the building footprint needs to be slightly bigger and the "pen" for the hens need to be in the planing tool when placing the building
   How much bigger should the henhouse be? Today the coop is 9x7 px with a 13x13 px run behind it. -> Coop 13x9, run 19x17 (Recommended)
   How should the hen keeper's day look? -> Morning + evening rounds (Recommended)
+Make foresters clear stones, for 1 out of every 8 felled tree untill the stone is gone from ther eclose area
+  Which "close area" should a forester clear of stones? Their trees can be up to ~1,500 px from the hut. -> Within 150 px of the hut (Recommended)
+  Should a forester still go for a stone when the stores are full of stone? -> Always, stone piles at hut
 
 == Session 4331dcca (2026-11-29) ==
 the arrow down in the top menus should should have the arrow down on hover, as it is a modal. LIke if i click the "food" icon then the hover will disaper, and the modal will be visible, click again modal is down and hower is back, test this out. FOr item row use the icon + name like in the build menus at the bottom
   What should hover and click do on a goods figure in the top bar (food, arms, other goods, wood/stone/coal/iron, arrows)? -> Hover table, click panel (Recommended)
   Where should the 'where it is made' panel open? -> Under the figure (Recommended)
   What should the small arrow under a figure do? -> Only shown on hover
+Woodwright breaks the rule of layout shift. test build building instant after completion order somthing, everything now shifts down, fix this
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
@@ -5040,4 +5044,6 @@ Also the paver, does he try to build on the most walked road with highest wear o
 2026-11-29 20:54 UTC  PR #44: A bigger henhouse - the coop 13 x 9 px and its run 19 x 17 (9 x 7 and 13 x 13 before), the run shown with the coop when placing and cleared with the site; the hen keeper tends the hens on two rounds, the first two hours of the working day and the last before the evening, a free hand between
 2026-11-29 21:05 UTC  PR #46: The top bar's goods - pointed at, the goods table; clicked, where it is made under the figure in the table's place, each row the building's picture and name as in the build menu; clicked again, shut and the table back; the small arrow under a figure only while it is pointed at, bright while what it opens is open
 2026-11-29 22:33 UTC  PR #48: No figure a day under a building's PRODUCTION goods - the gold +X.X under a product on a pinned card and the X.X A DAY in its tip are gone (only the raw-good makers drew it: foresters, farms, fisheries, hunters...; a workshop's product is in its block); the STATISTICS chart shows each day, a product with yard room its fill bar
+2026-11-29 23:00 UTC  PR #50: Foresters clear the loose stones round their hut - after every 8 trees felled one mines the nearest stone within 150 px of the hut, till none is left there; into a store, or with no room for stone, onto a pile at the hut for the haulers
+2026-11-29 23:17 UTC  PR #51: A workshop's card keeps its layout when an order is given - one that makes to order (carpenter, weaponsmith, arrowsmith, woodwright) shows its work band and chart from the start, the recipe it made last or its first good's with the ring empty, so the first order no longer pushes the order rows down
 2026-11-29 23:24 UTC  PR #54: Unwalked roads fade in some 10 days, not 13-14 - wear from 192 (WEAR_FAST_DECAY) loses 2 a decay turn on open ground, 1 from 160 as before (a road worn to 255 stops being one after 10.1 days, gone after 17.9); a building's heat in the wear layer beneath it decays as before

@@ -2478,6 +2478,15 @@ pub const WORK_SHARE: f32 = 0.45;
 /// Villagers found a woodcutter when there are more hearths than this per hut,
 /// and a hunter when farms and hunters together cannot feed everyone.
 pub const HEARTHS_PER_WOODCUTTER: usize = 10;
+/// A forester's hut clears the loose stones round it (the owner,
+/// 2026-11-29): after every FORESTER_STONE_EVERY trees its foresters fell,
+/// the next one out mines the nearest stone within FORESTER_STONE_REACH px
+/// of the hut instead, till none is left there. The stone goes to a store,
+/// or with no room in any, onto a pile at the hut for the haulers.
+pub const FORESTER_STONE_EVERY: u8 = 8;
+pub const FORESTER_STONE_REACH: f32 = 150.0;
+/// The most a forester's hut piles of stone (`Building::stone_pile`).
+pub const STONE_PILE_MAX: u8 = 40;
 pub const PEOPLE_PER_HUNTER: usize = 8;
 /// A woodcutter or forager remembers this many of the places worked lately.
 pub const TRAIL_LENGTH: usize = 40;
