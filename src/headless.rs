@@ -4024,8 +4024,8 @@ fn wave(args: &Args) {
         session.game.tick();
         let game = &session.game;
         let tick = game.clock.tick - start;
-        let muster = game.musters.last();
-        let (halted, stormed) = (muster.is_some_and(|m| m.halted.is_some()), muster.is_some_and(|m| m.storm.is_some()));
+        // (A wave in several bodies: any of them halted; they storm on one horn.)
+        let (halted, stormed) = (game.musters.iter().any(|m| m.halted.is_some()), game.musters.iter().any(|m| m.storm.is_some()));
         if stormed && horn.is_none() {
             horn = Some(tick);
         }

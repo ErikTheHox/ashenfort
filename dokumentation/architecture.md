@@ -1102,7 +1102,8 @@ of the skeletons are at the wall before any of the rest.
 
 *After the horn it comes on at the pace of its slowest* (since later on 2026-11-29, the owner:
 "the skeletons can keep the same speed as the giants stay with them while getting closer").
-All of it sets off at the horn's tick. `Game::hurry` - the factor on a walker's pace in
+All of a body sets off at the one tick - the horn's, or for a wave in several bodies as
+much later as brings them all to the works at once (*One horn*, below). `Game::hurry` - the factor on a walker's pace in
 `step_skeleton` - is then, for one faster than the raid's slowest still on the way
 (`Front::storm`: their own pace, and how far from the town's works they are in the mean, by
 `Tide::near_at`), `least / own`: no faster than they. That holds while the walker is as far
@@ -1186,6 +1187,40 @@ is on open ground again (since 2026-11-26: kept to a front out on a lake, both h
 at its ends and pushed to its shores, a raid standing a day and more; `tests/pathing.rs`). A raid's prey (the living within sight) it goes
 for as before. Hounds and crows have no slot and run free; a save from before has no musters,
 and its dead march as they did.
+
+**A wave in several bodies (2026-11-29, [siege-plan.md](siege-plan.md), R2).** `Game::wave_bodies(wave,
+strength)` is a wave's plan: a `dead::Body` for each way it comes by - where it rises
+(`raid_from_by`), its share, whether its way is a small one - the largest first. One way till
+`RAID_WAYS_FROM` (200, 600, 2,000 for two, three, four), as `raid_bearing` ever gave it. On a
+walled map the ways are `World::raid_ways`, taken round from the one the bearing rule picks,
+each sized by its mouth's breadth (`World::raid_sizes`, `Way::half` twice, kept by the
+generator and laid back from the map made anew on a load - empty in an old save's world till
+then, all alike); on open land more sides are drawn by the wave's dice (`hash01` pairs
+rejected to the unit disc: no angles), each `RAID_WAYS_APART` from those taken. A share is
+size times `RAID_SHARE_MOST` times a roll, made parts of one; bodies under `RAID_BODY_LEAST`
+walkers fold into the largest. All of it stateless but for the rests: a small way
+(`RAID_SMALL_WAY` of the sizes together) used by a raid is written into `Game::path_rests`
+(spot, the first raid that may use it again: `RAID_WAY_RESTS` raids on, by the dice) and
+passed over till then - not during the first `RAIDS_SIDES` raids, which keep their ways in
+turn. `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
+once, `waves_risen` up by one, `raid_from` (the largest body's spot) and `raid_spots` (all of
+them) set, the mix dealt out by `RaidMix::split` (largest remainder: to the head), each body
+raised by `raise_body` as a `Muster` carrying the wave's number and its `part`. `raise_wave`
+is a wave of one body (a hand-spawned wave from a named side; from where the next would rise,
+`debug::spawn_wave` asks for the plan as a raid does). `next_bodies` is the next raid's plan by
+the town as it is (`next_wave_spots`, `next_raid` - "SEVERAL SIDES" - and `raid_starts`, the
+routes the war map draws, read it). **One horn:** `keep_musters` no longer decides body by
+body. It notes for each whether it is gathered or shot, then decides by wave (`Muster::wave`;
+nought, a save from before, is a wave of its own): every body gathered, or one shot, or
+`RAID_MUSTER_TICKS` after the last came to its halt, or `RAID_WAVE_TICKS` after the first
+(with one body: exactly what it was). All its bodies get the same `storm` tick; each body
+then sets off as one (*After the horn it comes on at the pace of its slowest*, above), the
+body with the longest walk - its nearest walker's, at the pace of its slowest kind - at the
+horn and the others as much later, so the bodies come to the works together (till later that
+day the slowest gathered walker of the whole wave set every walker's own start). Measured
+(`tests/raid_ways.rs`): 300 by two ways before a town walled 640 px a side - the horn 4,957
+ticks after they rose, the first of each body at the wall 824 and 844 ticks after it (874 and
+889 while each walker had its own start).
 
 **The tide** (`sim/tide.rs`, since 2026-11-29; the owner's "swarm the walls like a flow of
 water", [horde-plan.md](horde-plan.md)): while the dead are about, `Game::tide` holds the land's
@@ -1670,6 +1705,18 @@ house there, so both rows end at the same cross street (`ROW_GAP`); `row_max` is
 for cottages, TOWN_ROW_LENGTH (3) for town houses. `Game::garden_side` keeps a cottage's garden
 behind it unless the ground there mostly does not grow and no home is within 46 px. The town
 house is 39 px wide, so two cottages a pixel apart join into one (`join_partner`, `join_fits`).
+**The turned one (2026-11-29).** A plot of town houses at the end of a block of full length
+(`row_sides`: the plots with a house either way; `row_max`) with none turned yet is founded as
+`corner_house` gives it: `across_end` - a quarter turn, door out of the block, at the far end of
+the plot, its front 1.5 px out past the row's - turned on by `skew`, and scored as a block's other
+row is (`BACK_WORTH`). `row_sides` counts it as filling its plot (a house of the kind across a
+plot, within 15 px of its middle), and counts as far as a whole block beyond a plot (a plot
+short of that before: one set at a full block's end from across the street passed). For a
+town house `found_house` draws two anchors in three from the town houses alone. A join asks
+`join_of`: the pair's town house turned (`join_turned`: the row going on one way, no home within
+47 px the other, none turned in the block; its small turn by where it stands, so the same when
+asked again as the work is done) if it fits with the two cottages lifted off and shuts no door
+(`join_fits` with `lanes`), else at their middle as before.
 `found_scored` draws every town building in against its nearest neighbour (`snug`, a pixel a
 step, `free_ground_tight` a pixel round it) but a market, well, fire pit, storage yard or wheeled
 mill. That fitting is most of a search's time, so a spot the `pull` rules out where it was

@@ -42,6 +42,29 @@ impl RaidMix {
         self.skeletons + self.armoured + self.giants + self.hounds + self.crows + self.bloated + self.necros
     }
 
+    /// The mix dealt out by `shares` (taken as parts of their sum), one for
+    /// each: every kind by largest remainder, so the parts together are the
+    /// mix to the head.
+    pub fn split(&self, shares: &[f32]) -> Vec<RaidMix> {
+        let all: f32 = shares.iter().sum();
+        if shares.len() < 2 || all <= 0.0 {
+            return vec![*self; shares.len().min(1)];
+        }
+        let deal = |n: u32| -> Vec<u32> {
+            let exact: Vec<f32> = shares.iter().map(|s| n as f32 * s / all).collect();
+            let mut out: Vec<u32> = exact.iter().map(|e| e.floor() as u32).collect();
+            let mut order: Vec<usize> = (0..shares.len()).collect();
+            order.sort_by(|&a, &b| (exact[b] - exact[b].floor()).total_cmp(&(exact[a] - exact[a].floor())).then(a.cmp(&b)));
+            let short = n.saturating_sub(out.iter().sum()) as usize;
+            for &k in order.iter().cycle().take(short) {
+                out[k] += 1;
+            }
+            out
+        };
+        let dealt = [self.skeletons, self.armoured, self.giants, self.hounds, self.crows, self.bloated, self.necros].map(deal);
+        (0..shares.len()).map(|k| RaidMix { skeletons: dealt[0][k], armoured: dealt[1][k], giants: dealt[2][k], hounds: dealt[3][k], crows: dealt[4][k], bloated: dealt[5][k], necros: dealt[6][k] }).collect()
+    }
+
     /// Each kind there is any of: how many, and its name.
     pub fn kinds(&self) -> Vec<(u32, &'static str)> {
         [(self.skeletons, "SKELETONS"), (self.armoured, "ARMOURED"), (self.giants, "GIANTS"), (self.hounds, "HOUNDS"), (self.crows, "CROWS"), (self.bloated, "BLOATED"), (self.necros, "NECROMANCERS")].into_iter().filter(|&(n, _)| n > 0).collect()
@@ -138,6 +161,14 @@ pub struct Muster {
     /// town - and made anew if it is still on the march (`keep_musters`).
     #[serde(default)]
     pub shaped: u8,
+    /// The wave it rose with (`Game::waves_risen` then; since 2026-11-29)
+    /// and which of that wave's bodies it is: the bodies of a wave storm
+    /// on one horn (`Game::keep_musters`). Nought in a save from before:
+    /// a raid alone.
+    #[serde(default)]
+    pub wave: u32,
+    #[serde(default)]
+    pub part: u8,
     /// The open ground where it will halt (`Game::room_before`): when it
     /// was last looked at, how broad the front was made for, and how far
     /// its middle lies to the right of where the raid's way meets the
@@ -547,6 +578,16 @@ impl Lay<'_> {
     }
 }
 
+/// A body of a wave (`Game::wave_bodies`): where it rises on the map's
+/// edge, its share of the wave's numbers, and whether its way is a small
+/// one - which rests the waves after it was used.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Body {
+    pub at: (f32, f32),
+    pub share: f32,
+    pub small: bool,
+}
+
 impl Game {
     /// The lie of the land to the dead, as it is now (`Lay`).
     pub(super) fn lay(&self) -> Lay<'_> {
@@ -601,20 +642,138 @@ impl Game {
         if day < self.raid_day(self.raids_sent) {
             return;
         }
-        // From a side of its own for each raid (`find_raid_from`).
-        let Some((x, y)) = self.find_raid_from() else { return };
-        self.raid_from = Some((x, y));
+        // By a way of its own for each raid, and from RAID_WAYS_FROM
+        // strong by several (`wave_bodies`).
+        let mix = self.raid_mix(self.raids_sent + 1, day);
+        let bodies = self.wave_bodies(self.raids_sent, mix.total());
+        if bodies.is_empty() {
+            return;
+        }
+        // (A small way a body comes by rests the next waves.)
+        let wave = self.raids_sent;
+        self.path_rests.retain(|r| r.2 > wave);
+        for (k, b) in bodies.iter().enumerate().filter(|(_, b)| b.small) {
+            let rest = RAID_WAY_RESTS.0 + (hash01(self.world.seed, wave, 0x2E57 + k as u32) * (RAID_WAY_RESTS.1 - RAID_WAY_RESTS.0 + 1) as f32) as u32;
+            self.path_rests.push((b.at.0, b.at.1, wave + 1 + rest.min(RAID_WAY_RESTS.1)));
+        }
         self.raids_sent += 1;
-        let mix = self.raid_mix(self.raids_sent, day);
         self.last_wave = mix.total();
-        self.raise_wave((x, y), mix, self.raids_sent);
+        self.raise_bodies(&bodies, mix, self.raids_sent);
+    }
+
+    /// The ways raid `wave` (the next to come is `raids_sent`) comes by,
+    /// `strength` strong: where each body rises on the map's edge and its
+    /// share of the wave, the largest first (the owner, 2026-11-29: "select
+    /// one way, but split first when the wave are 200+ in size";
+    /// siege-plan.md, R2). One way till RAID_WAYS_FROM, as ever
+    /// (`raid_bearing`); then as many as that allows, each RAID_WAYS_APART
+    /// and more from the others. A way's share is its size - a walled
+    /// map's mouth by its breadth (`World::raid_sizes`), on open land
+    /// every side alike - times a roll of nought to RAID_SHARE_MOST, the
+    /// same for a map and a wave every time; a body of fewer than
+    /// RAID_BODY_LEAST walks with the largest. A small way that a wave
+    /// came by rests (`path_rests`): it is passed over, the next taken.
+    /// Empty while the ways in are not mapped.
+    pub fn wave_bodies(&self, wave: u32, strength: u32) -> Vec<Body> {
+        let seed = self.world.seed;
+        let most = 1 + RAID_WAYS_FROM.iter().filter(|&&n| strength >= n).count();
+        let (cx, cy) = self.centre();
+        // (The first raids come by their ways in turn, resting or not: so
+        // the first defences can be planned, `raid_bearing`.)
+        let resting = |at: (f32, f32)| wave >= RAIDS_SIDES && self.path_rests.iter().any(|&(x, y, till)| wave < till && (x - at.0).abs() + (y - at.1).abs() < 200.0);
+        let apart = |at: (f32, f32), taken: &[Body]| taken.iter().all(|b| (b.at.0 - at.0).hypot(b.at.1 - at.1) >= RAID_WAYS_APART);
+        // (Each as its spot, its size and whether it is a small one.)
+        let mut ways: Vec<Body> = Vec::new();
+        let mapped = &self.world.raid_ways;
+        if !mapped.is_empty() {
+            // A walled map: its ways in, from the one `raid_bearing` takes
+            // round, those resting left out (all of them resting: none is).
+            let sizes: Vec<f32> = (0..mapped.len()).map(|k| self.world.raid_sizes.get(k).copied().unwrap_or(1.0).max(1.0)).collect();
+            let all: f32 = sizes.iter().sum();
+            let pick = hash01(seed, wave, 0xDEAD);
+            let first = if wave < RAIDS_EAST { 0 } else if wave < RAIDS_SIDES { 1 } else { (pick * mapped.len() as f32) as usize } % mapped.len();
+            let spot = |k: usize| {
+                let (dx, dy) = (mapped[k].0 - cx, mapped[k].1 - cy);
+                let d = (dx * dx + dy * dy).sqrt().max(1.0);
+                self.raid_from_by((dx / d, dy / d))
+            };
+            let order: Vec<usize> = (0..mapped.len()).map(|j| (first + j) % mapped.len()).collect();
+            let rested = order.iter().all(|&k| spot(k).is_none_or(resting));
+            for &k in &order {
+                let Some(at) = spot(k) else { continue };
+                if ways.len() < most && (rested || !resting(at)) && apart(at, &ways) {
+                    ways.push(Body { at, share: sizes[k], small: mapped.len() > 1 && sizes[k] < RAID_SMALL_WAY * all });
+                }
+            }
+        } else {
+            // Open land: the side `raid_bearing` gives, and more sides by
+            // the wave's dice (a point in the unit disc is a way to look).
+            let toward = self.raid_bearing(wave).0;
+            if let Some(at) = self.raid_from_by((toward.cos(), toward.sin())) {
+                ways.push(Body { at, share: 1.0, small: false });
+            }
+            for roll in 0..32 {
+                if ways.len() >= most || ways.is_empty() {
+                    break;
+                }
+                let (ux, uy) = (2.0 * hash01(seed, wave, 0x3A70 + 2 * roll) - 1.0, 2.0 * hash01(seed, wave, 0x3A71 + 2 * roll) - 1.0);
+                let d = (ux * ux + uy * uy).sqrt();
+                if !(0.1..=1.0).contains(&d) {
+                    continue;
+                }
+                if let Some(at) = self.raid_from_by((ux / d, uy / d)).filter(|&at| apart(at, &ways)) {
+                    ways.push(Body { at, share: 1.0, small: false });
+                }
+            }
+        }
+        // Shares: size by the roll; one way alone takes all.
+        if ways.len() > 1 {
+            for (k, b) in ways.iter_mut().enumerate() {
+                b.share *= RAID_SHARE_MOST * hash01(seed, wave, 0xB0D1 + k as u32);
+            }
+            let all: f32 = ways.iter().map(|b| b.share).sum();
+            if all <= 0.0 {
+                ways.truncate(1);
+            } else {
+                ways.iter_mut().for_each(|b| b.share /= all);
+                // (Largest first - the first found, of two alike.)
+                ways.sort_by(|a, b| b.share.total_cmp(&a.share));
+                let least = RAID_BODY_LEAST / strength.max(1) as f32;
+                let kept = ways.iter().filter(|b| b.share >= least).count().max(1);
+                let gone: f32 = ways[kept..].iter().map(|b| b.share).sum();
+                ways.truncate(kept);
+                ways[0].share += gone;
+            }
+        }
+        if let [only] = ways.as_mut_slice() {
+            only.share = 1.0;
+        }
+        ways
+    }
+
+    /// A wave rises in its bodies (`wave_bodies`), each by its own spot on
+    /// the map's edge with its share of `mix`, on one horn: raid `raid`.
+    pub(super) fn raise_bodies(&mut self, bodies: &[Body], mix: RaidMix, raid: u32) {
+        self.hear_all(Noise::Horn);
+        self.waves_risen += 1;
+        self.raid_from = bodies.first().map(|b| b.at);
+        self.raid_spots = bodies.iter().map(|b| b.at).collect();
+        let shares: Vec<f32> = bodies.iter().map(|b| b.share).collect();
+        for (k, (b, part)) in bodies.iter().zip(mix.split(&shares)).enumerate() {
+            self.raise_body(b.at, part, raid, k as u8);
+        }
     }
 
     /// A wave rises by the spot (x, y) on the map's edge, the horn blown:
-    /// `mix` of each kind, arrayed as raid `raid` (`Muster`). The raids'
-    /// own (`raise_dead`), and one spawned by hand (`Game::spawn_wave`).
-    pub(super) fn raise_wave(&mut self, (x, y): (f32, f32), mix: RaidMix, raid: u32) {
-        self.hear_all(Noise::Horn);
+    /// `mix` of each kind, arrayed as raid `raid` (`Muster`) - a wave in
+    /// one body, as one spawned by hand from a side is (`Game::spawn_wave`).
+    pub(super) fn raise_wave(&mut self, at: (f32, f32), mix: RaidMix, raid: u32) {
+        self.raise_bodies(&[Body { at, share: 1.0, small: false }], mix, raid);
+    }
+
+    /// One body of the wave rising now (`waves_risen`), its `part`: `mix`
+    /// raised by the spot (x, y), its walkers arrayed (`Muster`).
+    fn raise_body(&mut self, (x, y): (f32, f32), mix: RaidMix, raid: u32, part: u8) {
         let raise = |game: &mut Game, k: u32, r: f32, kind: DeadKind| {
             let id = game.next_skeleton;
             game.next_skeleton += 1;
@@ -649,7 +808,9 @@ impl Game {
         // All but the hounds and crows come on arrayed (`Muster`), in a
         // front as broad as the town seen from here.
         let walkers: Vec<(u32, DeadKind)> = self.skeletons.iter().filter(|s| s.id >= first && !matches!(s.kind, DeadKind::Hound | DeadKind::Crow)).map(|s| (s.id, s.kind)).collect();
-        self.musters.push(Muster::fronted(raid, &walkers, self.breadth_from((x, y)), f32::MAX));
+        if !walkers.is_empty() {
+            self.musters.push(Muster { wave: self.waves_risen, part, ..Muster::fronted(raid, &walkers, self.breadth_from((x, y)), f32::MAX) });
+        }
     }
 
     /// The dead with these ids arrayed as raid `raid` where they stand, as
@@ -943,30 +1104,43 @@ impl Game {
             return None;
         }
         let (cx, cy) = self.centre();
-        let toward = self.find_raid_from().map_or(self.raid_bearing(self.raids_sent).0, |(x, y)| (y - cy).atan2(x - cx));
+        let bodies = self.next_bodies();
+        let toward = bodies.first().map_or(self.raid_bearing(self.raids_sent).0, |b| (b.at.1 - cy).atan2(b.at.0 - cx));
         // Eighths of a turn, clockwise from the east (y grows southward).
         let k = ((toward.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 8.0).round() as usize) % 8;
-        let side = ["THE EAST", "THE SOUTH-EAST", "THE SOUTH", "THE SOUTH-WEST", "THE WEST", "THE NORTH-WEST", "THE NORTH", "THE NORTH-EAST"][k];
+        // (By several ways at once: the war map marks each.)
+        let side = if bodies.len() > 1 { "SEVERAL SIDES" } else { ["THE EAST", "THE SOUTH-EAST", "THE SOUTH", "THE SOUTH-WEST", "THE WEST", "THE NORTH-WEST", "THE NORTH", "THE NORTH-EAST"][k] };
         // (No sooner than the next dawn: one behind its day comes then.)
         let dawn = self.clock.day() + (self.clock.day_frac() > 0.25) as u32;
         Some((self.raid_day(self.raids_sent).max(dawn), side))
     }
 
     /// Where the next wave will rise, while raids are on and the hall
-    /// stands: a spot on the map's edge for each place it rises at - today
-    /// one (`find_raid_from`), its crowd spread along the edge round it
-    /// (`edge_place`). The war map marks each with a skull.
+    /// stands: a spot on the map's edge for each way it comes by
+    /// (`wave_bodies`: one, and from RAID_WAYS_FROM strong several), its
+    /// crowd spread along the edge round it (`edge_place`). The war map
+    /// marks each with a skull.
     pub fn next_wave_spots(&self) -> Vec<(f32, f32)> {
         if !self.raids || self.hall.is_none() {
             return Vec::new();
         }
-        self.find_raid_from().into_iter().collect()
+        self.next_bodies().iter().map(|b| b.at).collect()
     }
 
-    /// Where the dead come from: those about now, while there are any; else
-    /// where the next raid will.
-    pub fn raid_start(&self) -> Option<(f32, f32)> {
-        self.raid_from.filter(|_| !self.skeletons.is_empty()).or_else(|| self.find_raid_from())
+    /// The bodies the next raid will come in, by the town as it is now
+    /// (`wave_bodies`; its numbers grow with the people till it rises).
+    pub fn next_bodies(&self) -> Vec<Body> {
+        let wave = self.raids_sent;
+        self.wave_bodies(wave, self.raid_mix(wave + 1, self.raid_day(wave)).total())
+    }
+
+    /// Where the dead come from, a spot for each way: those about now,
+    /// while there are any; else where the next raid will.
+    pub fn raid_starts(&self) -> Vec<(f32, f32)> {
+        if !self.skeletons.is_empty() && (self.raid_from.is_some() || !self.raid_spots.is_empty()) {
+            return if self.raid_spots.is_empty() { self.raid_from.into_iter().collect() } else { self.raid_spots.clone() };
+        }
+        self.next_bodies().iter().map(|b| b.at).collect()
     }
 
     /// Where this raid comes from: the first RAIDS_EAST from the east, then
@@ -979,8 +1153,7 @@ impl Game {
     /// one nearest that way. Far out and out of sight they hurry
     /// (`step_skeleton`), so they come about when they did.
     pub(super) fn find_raid_from(&self) -> Option<(f32, f32)> {
-        let toward = self.raid_bearing(self.raids_sent).0;
-        self.raid_from_by((toward.cos(), toward.sin()))
+        self.next_bodies().first().map(|b| b.at)
     }
 
     /// `find_raid_from`, for a raid coming the way (ux, uy) from the middle
@@ -1496,6 +1669,8 @@ impl Game {
             self.musters[m].shaped = 1;
         }
         let (tick, mut horn) = (self.clock.tick, false);
+        // (Each body still to storm: is it gathered, is it shot down.)
+        let mut state = vec![(false, false); self.musters.len()];
         for m in 0..self.musters.len() {
             let (mut n, mut here, mut giants, mut giants_here) = (0u32, 0u32, 0u32, 0u32);
             // How its front folds into the column of the march; and how far
@@ -1655,36 +1830,89 @@ impl Game {
             if here > 0 && mu.halted.is_none() {
                 (mu.halted, mu.strength) = (Some(tick), n);
             }
-            if let Some(since) = mu.halted {
+            if mu.halted.is_some() {
                 let gathered = here as f32 >= RAID_MUSTER_SHARE * n as f32 && giants_here == giants;
                 let shot = (n as f32) < mu.strength as f32 * (1.0 - RAID_MUSTER_LOSS);
-                if gathered || shot || tick >= since + RAID_MUSTER_TICKS {
-                    mu.storm = Some(tick);
-                    horn = true;
+                state[m] = (gathered, shot);
+            }
+        }
+        // One horn for a wave (siege-plan.md, R2; the play tester,
+        // 2026-11-29: "all enemy is attacking in a cordinated way"): its
+        // bodies storm together - when every one of them is gathered, or
+        // one is shot down, or the time is out: RAID_MUSTER_TICKS after
+        // the last of them came to its halt, and RAID_WAVE_TICKS after
+        // the first at the most (a body still on its way then storms as
+        // it comes). A raid alone - one body, or from a save before
+        // bodies - is its own wave, as ever.
+        for m in 0..self.musters.len() {
+            if self.musters[m].storm.is_some() {
+                continue;
+            }
+            let wave = self.musters[m].wave;
+            let group: Vec<usize> = if wave == 0 { vec![m] } else { (0..self.musters.len()).filter(|&k| self.musters[k].wave == wave && self.musters[k].storm.is_none()).collect() };
+            let halts: Vec<u64> = group.iter().filter_map(|&k| self.musters[k].halted).collect();
+            let (Some(&first), Some(&last)) = (halts.iter().min(), halts.iter().max()) else { continue };
+            let all_halted = halts.len() == group.len();
+            let gathered = all_halted && group.iter().all(|&k| state[k].0);
+            let shot = group.iter().any(|&k| state[k].1);
+            let out = tick >= first + RAID_WAVE_TICKS || (all_halted && tick >= last + RAID_MUSTER_TICKS);
+            if gathered || shot || out {
+                for &k in &group {
+                    self.musters[k].storm = Some(tick);
                 }
+                horn = true;
             }
         }
         if horn {
             self.hear_all(Noise::Horn);
-            for m in 0..self.musters.len() {
-                if self.musters[m].storm != Some(tick) {
-                    continue;
-                }
-                // All of it sets off at the horn. **The skeletons go in
-                // first** (the owner, 2026-11-29: "make the base skeleton
-                // hit the meat grinder first") by where they stand - the
-                // first ranks - and the rest - the armoured, the giants,
-                // the bloated, the necromancers - RAID_AFTER ticks' walk
-                // behind the last of them, the whole of it at the pace of
-                // its slowest (`Game::hurry`: the owner, the same day, "the
-                // skeletons can keep the same speed as the giants stay with
-                // them while getting closer"). (Till then each of the rest
-                // was given the tick to set off that brought it to the
-                // works RAID_AFTER behind the skeletons at its own pace - a
-                // giant, half as fast, at once, and it came some thousand
-                // ticks behind them.)
+            // (What they storm: the town's works, or with none, any building.)
+            let works = self.buildings.iter().flatten().any(|b| b.kind().work());
+            let targets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| !works || b.kind().work()).map(|b| (b.pose.x, b.pose.y)).collect();
+            // How far one of them has to walk to the nearest of them: by
+            // the tide's own measure, to the cell (`Tide::near_at` - the
+            // owner, 2026-11-29: the whole line engaged at once); without
+            // one, straight to the nearest's middle.
+            let far = |s: &Skeleton| self.tide.as_ref().and_then(|t| t.near_at(s.x, s.y)).unwrap_or_else(|| targets.iter().map(|t| (s.x - t.0).hypot(s.y - t.1)).fold(f32::MAX, f32::min));
+            // **All of a body sets off at the one tick.** The skeletons go
+            // in first (the owner, 2026-11-29: "make the base skeleton hit
+            // the meat grinder first") by where they stand - the first
+            // ranks - and the rest - the armoured, the giants, the
+            // bloated, the necromancers - RAID_AFTER ticks' walk behind
+            // the last of them, the whole of it at the pace of its slowest
+            // (`Game::hurry`: the owner, the same day, "the skeletons can
+            // keep the same speed as the giants stay with them while
+            // getting closer"). (Till then each walker had its own tick,
+            // the slowest first so that all came up at once - a giant
+            // walked the 300 px before everyone - and then, for a few
+            // hours, the rest so as to come RAID_AFTER behind the
+            // skeletons at their own pace: a giant came some thousand
+            // ticks behind them.)
+            // **The bodies of a wave so as to come to the works at once**
+            // (siege-plan.md, R2): each body's walk is its nearest's, at
+            // the pace of its slowest; the body of them with the longest
+            // walk - of those with any gathered - sets off at the horn,
+            // the others as much later, RAID_STORM_WAIT at the most; a
+            // body further off than that one sets off at once. A raid
+            // alone at the horn.
+            let storming: Vec<usize> = (0..self.musters.len()).filter(|&m| self.musters[m].storm == Some(tick)).collect();
+            let walks: Vec<(u64, bool)> = storming
+                .iter()
+                .map(|&m| {
+                    let (mut least, mut near, mut gathered) = (f32::MAX, f32::MAX, false);
+                    for &(id, _, rank, _) in &self.musters[m].slots {
+                        let Some(s) = index.get(id).map(|i| &self.skeletons[i]).filter(|s| !s.reached) else { continue };
+                        (least, near) = (least.min(speed_of(s.kind)), near.min(far(s)));
+                        gathered |= self.mustered(s.x, s.y, rank);
+                    }
+                    (if near == f32::MAX { 0 } else { (near.min(1.0e6) / least) as u64 }, gathered)
+                })
+                .collect();
+            for (k, &m) in storming.iter().enumerate() {
+                let wave = self.musters[m].wave;
+                let last = if wave == 0 { walks[k].0 } else { storming.iter().enumerate().filter(|&(j, &o)| self.musters[o].wave == wave && walks[j].1).map(|(j, _)| walks[j].0).max().unwrap_or(walks[k].0) };
+                let go = tick + last.saturating_sub(walks[k].0).min(RAID_STORM_WAIT);
                 for slot in self.musters[m].slots.iter_mut() {
-                    slot.3 = tick;
+                    slot.3 = go;
                 }
             }
             // (Each walker's tick, as now set, for this tick too.)

@@ -1071,6 +1071,30 @@ pub const GARRISON_FOOD: u32 = 40;
 /// south or the north until RAIDS_SIDES, then from any side.
 pub const RAIDS_EAST: u32 = 2;
 pub const RAIDS_SIDES: u32 = 4;
+/// A wave comes by one way till it is RAID_WAYS_FROM[0] strong, by two from
+/// there, by three from the next and by four from the last (the owner,
+/// 2026-11-29: "select one way, but split first when the wave are 200+ in
+/// size"; siege-plan.md, R2) - each way's body rising RAID_WAYS_APART and
+/// more from the others on the map's edge.
+pub const RAID_WAYS_FROM: [u32; 3] = [200, 600, 2000];
+pub const RAID_WAYS_APART: f32 = 600.0;
+/// A way's share of its wave: its size times a roll of nought to
+/// RAID_SHARE_MOST (the play tester: "the smallest path can take up to 4x
+/// one wave, next 0x"); a body of fewer than RAID_BODY_LEAST walks with the
+/// largest.
+pub const RAID_SHARE_MOST: f32 = 4.0;
+pub const RAID_BODY_LEAST: f32 = 12.0;
+/// A small way - under RAID_SMALL_WAY of all the ways' sizes together -
+/// used by a wave then rests RAID_WAY_RESTS.0 to .1 waves (the owner,
+/// 2026-11-29: "on small paths, dont send thing there every time having
+/// 2-4 wave holds on small paths is logical").
+pub const RAID_SMALL_WAY: f32 = 0.2;
+pub const RAID_WAY_RESTS: (u32, u32) = (2, 4);
+/// One horn for a wave in several bodies: blown RAID_MUSTER_TICKS after the
+/// last of them came to its halt, and no later than RAID_WAVE_TICKS after
+/// the first did (a body the player watches walks where one unseen
+/// hurries, and comes late: it storms as it arrives).
+pub const RAID_WAVE_TICKS: u64 = 3000;
 /// A company on guard goes out against the dead within GUARD_REACH of its
 /// post; one at home turns out against those within GUARD_REACH of its
 /// garrison.

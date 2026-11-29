@@ -35,6 +35,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [carts/](carts/README.md) | Screenshots of carts and horses: the logistics center's rail, a timber wagon |
 | [readme/](readme/README.md) | The four pictures the repository's README shows, from the `promo` scenario |
 | [town-plan/](town-plan/README.md) | Screenshots of the town plan panel: even shares and at war |
+| [town-houses/](town-houses/README.md) | Town houses in a town of the villagers' own: the joined rows as they were, and a block with one turned across its end |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [debug-tools/](debug-tools/README.md) | Screenshots of the debug tools (F8, 2026-11-29): COMMANDS and ENEMIES, a garrison, a wall and a company there at once, a wave spawned by hand |
 | [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |

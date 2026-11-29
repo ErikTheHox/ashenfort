@@ -826,6 +826,42 @@ fn two_cottages_in_a_row_are_joined_into_a_town_house() {
     assert!(homes(&game) >= housed, "nobody lost a home: {} before, {} after", housed, homes(&game));
 }
 
+/// The pair of cottages at the end of a row is joined into a town house
+/// turned across the row's end, its door out of the block (the owner,
+/// 2026-11-29: "3x2 with a corner building rotated 90 deg ish (close
+/// enough, slightly off)"): on the end cottage's plot, a quarter turn and
+/// two to five degrees; the row's other pair is joined as it stands - one
+/// turned to a block.
+#[test]
+fn the_end_pair_of_a_row_is_joined_into_a_town_house_turned_across_it() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    // (Facing down the map, a row runs across it: wall to wall, 20 apart.)
+    for k in 0..4 {
+        game.place_built(pose(Kind::House, 200.5 + 20.0 * k as f32, 300.5, 0.0, 1.0)).unwrap();
+    }
+    game.add_settlers(TOWN_HOUSE_PEOPLE as _);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 500);
+    let town_houses = |g: &Game| g.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownHouse).map(|b| b.pose).collect::<Vec<_>>();
+    for _ in 0..14 {
+        run(&mut game, DAY_TICKS);
+        if town_houses(&game).len() == 2 {
+            break;
+        }
+    }
+    let mut homes = town_houses(&game);
+    assert_eq!(homes.len(), 2, "both pairs joined");
+    homes.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let (turned, straight) = (homes[0], homes[1]);
+    // Across the row's west end: on the end cottage's plot, its door west.
+    assert!(turned.dx < -0.99 && (0.03..0.1).contains(&turned.dy.abs()), "a quarter turn and a little, facing out of the row: ({}, {})", turned.dx, turned.dy);
+    assert!((turned.x - 200.5).abs() <= 1.0 && (turned.y - 292.0).abs() <= 1.0, "across the end cottage's plot: ({}, {})", turned.x, turned.y);
+    assert!((straight.x - 250.5).abs() <= 1.0 && (straight.y - 300.5).abs() <= 1.0 && straight.dy > 0.99, "the other pair joined as it stood: ({}, {}) facing ({}, {})", straight.x, straight.y, straight.dx, straight.dy);
+    assert!(game.buildings.iter().flatten().all(|b| b.kind() != Kind::House), "no cottage left");
+    assert!(game.npcs.iter().filter(|n| n.home != NONE).count() >= 16, "the households still housed");
+}
+
 /// The spinner spins yarn in summer as in winter - wool first, keeping
 /// WOOL_KEEP for the coats, then hemp - and the farmers spin no more in
 /// winter (the owner, 2026-11-29).

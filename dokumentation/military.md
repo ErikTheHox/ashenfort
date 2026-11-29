@@ -718,6 +718,27 @@ other castle-building games; the rules are our own.
      the town at once). **After the horn no rank is kept**: each charges straight at what is
      before it. With 120 skeletons that is several points of a wall
      struck at once, not one after another. A raid in a game saved before then comes as it did.
+   - **By several ways from 200 strong** (since 2026-11-29, the owner: "select one way, but
+     split first when the wave are 200+ in size"; [siege-plan.md](siege-plan.md), R2). A wave
+     under 200 comes by one way, as above. From 200 it may come by two, from 600 by three, from
+     2,000 by four at the most, each body rising at its own spot on the map's edge 600 px and
+     more from the others - on a walled map by its ways in. How the numbers are shared out is
+     the dice's: each way's size (a walled map's mouth by its breadth; on open land every side
+     alike) times a roll of nought to four, the same for a map and a wave every time - so the
+     smaller way may take most of a wave one time and nothing the next (a body of fewer than
+     twelve walks with the largest). The war map marks every spot with its skull, and the horn
+     plaque says FROM SEVERAL SIDES. **One horn for the wave:** each body halts before its own
+     side of the town and waits for the others; the horn blows for all of them when every
+     body is gathered (four in five and its giants, each), or one has lost a tenth, or 1,500
+     ticks after the last of them came to its halt - 3,000 after the first at the most, a
+     body still on its way then storming as it comes. Each body sets off as one, timed against
+     the body with the longest walk, so that they come to the works together: 300 before a
+     walled town by two ways were at their two sides of the wall 20 ticks apart.
+   - **Small ways rest** (the owner, 2026-11-29: "on small paths, dont send thing there every
+     time having 2-4 wave holds on small paths is logical"). On a map of passes a pass is a
+     small way - under a fifth of the ways' breadths together. A raid that came by one leaves
+     it out of the next two to four raids (by the dice) and takes the next way round; then it
+     may come by it again. The first four raids keep to their ways in turn, resting or not.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
      villager; a soldier falls to 3.
    - **Fire:** every building they pass within reach is set alight, except stone (the town hall,
