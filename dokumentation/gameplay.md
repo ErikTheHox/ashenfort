@@ -2021,10 +2021,11 @@ the view to where the latest was lost, again to the one before. The contentment'
 how far it moved since yesterday (the tip says from what, and why when no need changed), the
 happy, content and unhappy houses as faces, and what the houses go without, a picture each with
 how many, four to a row, the most wanted first. The soldiers': those with swords and those with
-bows. The figure clicked again, a click anywhere else, or `Esc` closes the card. Under every
-figure that opens something - a card, a table of goods, the work order - a small gold arrow hangs
-below the plaque, bright while its card is open. (What follows tells what the figures showed on
-hover before.)
+bows. The figure clicked again, a click anywhere else, or `Esc` closes the card. Under a
+figure that opens something - a card, the work order, where a good is made - a small gold arrow
+hangs below the plaque while the mouse is on it (**since 2026-11-29, later**, the owner's: only
+on hover; before, under every such figure always), and stays, bright, while what it opens is
+open. (What follows tells what the figures showed on hover before.)
 The first holds the people: everyone, the soldiers among them (since 2026-11-26, the owner's: one
 who joins the army is "a 0 sum change", not a fall in the people; pointing at it gives grown-ups,
 children and soldiers, who is at work, the travellers and who is on the way, and **what the town
@@ -2118,7 +2119,7 @@ not "Woodcut", and "Stone quarry", "Horse farm", "Garrison" and so on), and the 
 it is bound to in the settings. The list keeps clear of the minimap. Pointing at a building shows what it costs, who it houses or
 employs and what it makes, beside the list. After each building's name, how many of it stand, built or going up ("Smithy (2)").
 
-Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) opens a list at the left of where it is made: every building that made some this year, most first, with how much and how far and which way from the middle of the village (the kitchen gardens together as one row); a row clicked shows that building; `Esc` closes it.
+Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) opens a list of where it is made under the figure, in the place of its goods table (**since 2026-11-29**, the owner's: a modal - the table is not shown while it is open; clicked again, it shuts and pointing at the figure shows the table again; till then the list stood at the left, beside the other panels, with the table over it): every building that made some this year, most first, each row its picture and name as in the build menu, then how much and how far and which way from the middle of the village (the kitchen gardens together as one row, by the house's picture); a row clicked shows that building; `Esc` or its X closes it. Opening a top bar card closes it - one thing open under the bar at a time.
 
 A workshop that makes several things (the carpenter's: barrels, carts, horse carts; the weaponsmith's; the arrowsmith's) shows each of them on its pinned card; clicking one switches it off there - it is crossed out and not made there - or on again.
 

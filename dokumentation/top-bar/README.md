@@ -11,3 +11,5 @@ the goods' tables are tighter.
 | `goods_table.png` | The other goods pointed at (`ui_top_goods`): a line a good with the top bar's icons - one column now, two before. |
 | `arrows_table.png` | The arrows pointed at (`ui_top_arrows`): bolts first, wooden arrows last. |
 | `stats_scrolled.png` | The statistics with a line for every good, scrolled two notches (`ui_stats_scrolled`): the band in its frame, the scrollbar at its right. |
+| `food_table.png` | The food pointed at (`ui_top_food`), 2026-11-29 later: its table, and the small arrow only under the figure pointed at. |
+| `food_made_panel.png` | The food clicked (`ui_made_food`, the mouse still on it): where it is made, under the figure in the table's place, each row a building's picture and name as in the build menu; the arrow bright. |

@@ -2865,8 +2865,10 @@ fn ui_shots(game: Game, args: &Args) {
     // Where the wood is made, and the food.
     session.detail = Some(vec![Cargo::Wood]);
     snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_wood");
+    // (The mouse on the food's figure: the panel under it in the table's
+    // place, its arrow bright.)
     session.detail = Some(Cargo::EDIBLE.to_vec());
-    snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_food");
+    snap(&mut session, Input { mx: food.unwrap_or(600), my: 8, ..Default::default() }, "made_food");
     session.detail = None;
     // Notices under the top bar: the dead.
     session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None, left: Some(crate::ui::DEAD_NOTE_SECS * 0.6) });
