@@ -183,7 +183,17 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
 - **The page** (`web/index.html`, `web/ashenfort.js`; miniquad's loader `gl.js`) starts the
   game and hands it its address as the command line (`browser.rs`: `play/?seed=7&map=fjord` is
   `--seed 7 --map fjord`; what cannot be read is left out). What goes wrong is written on the
-  page.
+  page, in a line with a CLOSE button (since 2026-11-29; the next thing to go wrong shows once
+  it is closed): "the game has stopped" for an error that ends it (a Rust panic), "something
+  went wrong" for a promise of the page's that nobody caught, which need not have stopped
+  anything.
+- **Fullscreen** is the page's to give (since 2026-11-29). `ashenfort.js` puts its own switch
+  in the place of the loader's: it asks for nothing that is already so, and lets a refusal be
+  (a browser lets a page take the screen only just after a click or a key). The loader's own
+  asked to leave a fullscreen the page was not in - DEFAULTS in the settings did - and the
+  browser's refusal showed as "the game has stopped". And the setting follows the page
+  (`browser::fullscreen`, looked at each frame): left by the browser's own Esc, the box is
+  unticked at once; asked for and not given, after a second.
 
 ## Settings and key bindings (`settings.rs`)
 
