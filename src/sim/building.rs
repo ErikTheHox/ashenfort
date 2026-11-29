@@ -1424,7 +1424,6 @@ impl Kind {
     /// made of it, and the speed tests set it against the table).
     pub fn store_room_plain(self, cargo: usize) -> u32 {
         match self {
-            Kind::TownHall => HALL_STORE[cargo],
             // (Carts in slots of their own, outside its total.)
             Kind::StorageYard | Kind::Warehouse if is_cart(cargo) => {
                 let slots = CART_SLOTS[[Kind::StorageYard, Kind::Warehouse].iter().position(|&k| k == self).unwrap_or(0)];

@@ -95,8 +95,9 @@ it): you pick where to settle, and the first houses are built of the trees stand
 town will be. But where the camera starts there is always a steppe (since 2026-11-26, the
 owner's): no forest within 200 px of the start, the trees coming in over 80 px beyond, the edge
 ragged - room for a small town - and no seedling takes root there either. With no trees on the
-first sites to fell for their wood, the town starts with 900 wood (300 before; 300 on a blank
-test map, which has no steppe), and villagers
+first sites to fell for their wood, the town starts with 600 wood with the 60 for placing the
+hall - what its one yard holds (since 2026-11-29; 960 before, 360 before 2026-11-26; 360 on a
+blank test map, which has no steppe), and villagers
 felling for the stores leave off whenever a site with its materials has nobody building it
 (builders first: on the steppe the trees are far, and such sites waited days) - and a site
 nobody is building counts as four times as near to a free hand, so each has a builder before a
@@ -449,7 +450,7 @@ Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Keys (tab, entry; since 2026-11-23) | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
-| Town hall | `1` (first) | Cross of tiled roofs within coursed stone walls, windows lit at night, benches by the door | Guards | 0 | The centre, and the store for food (forage, fish, potatoes, grain, flour, bread, meat), barley and barrels - no materials. Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first; and two storage yards stand with it in the back corners of the cross, holding the settlers' wood and hay. Its own fire burns coal or wood from the stores nearest |
+| Town hall | `1` (first) | Cross of tiled roofs within coursed stone walls, windows lit at night, benches by the door | Guards | 0 | The centre. It stores nothing since 2026-11-29 (the owner: its capacity is the stores' around it, each clicked for its own; until then it kept about 4,700 food, barley, water and barrels). Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first; and a barn and a storage yard stand with it in the back corners of the cross (two yards until 2026-11-29): the barn, facing away from the hall, holds the settlers' 1,000 food, their hay and barrels, the yard their wood. Its own fire burns coal or wood from the stores nearest |
 | House | `1 1` | 19 px square, roofed by its tier (since 2026-11-19: thatch, wood shingles, clay tiles; before, thatch or shingles at random), in one of three shapes: an L - a gabled house across the back and a gabled wing down to the door, a garden bed in the corner between; a T - the same house across the back and the wing down the middle, beds in both front corners; or narrow and gabled, a bed all down one side (mirrored for some). The plot is the same square for all. Windows in its walls lit at night; a porch with a bench and a firewood box; a kitchen garden behind it - beside it only where the ground behind mostly does not grow and no home stands within 46 px (since 2026-11-23; before, on whichever side had the most free ground that grows) - fenced where it meets a road or path; some have crates stacked behind, a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn; a third more with the L's corner bed, half again with the T's two, twice as much with the narrow house's side bed. Pointing at it shows everything it holds by name (each kind of food, water), its fuel in days of winter, and its garden's food this year and last |
 | Farm | `2 1` | Planked barn, hay bales before its door, a round silo and a shingled shed: every farm alike since 2026-11-25 (the owner), the silo at the barn's side and the shed behind it, as the ghost shows it (before, the silo at one side or behind and the shed at the other side or behind, whichever fitted the ground best; farms standing in older saves keep theirs). By the shed a water barrel, always, and two to four crates and barrels | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `1 3` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 0 (5 stone since 2026-11-27, the owner's; 5 wood before) | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
@@ -1757,7 +1758,7 @@ None of this changes what anyone does.
 
 ## People
 
-The village starts with 32 adults and 6 children, wood for fifteen houses (300, 200 until 2026-11-21; 60 more when the player places the hall), and water for the first days (120).
+The village starts with 32 adults and 6 children, wood for fifteen houses (300, 200 until 2026-11-21; 60 more when the player places the hall; on a generated map 600 in all, see *The land*), 1,000 food in the barn beside the hall, and water for the first days (120).
 
 - **Routine:** by day their job (since 2026-11-19 the homeless take any work, from where they
   are - at a logistics center a temp's place, not its staff's; before, only as logistics

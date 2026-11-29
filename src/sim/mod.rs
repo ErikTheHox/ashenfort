@@ -1214,7 +1214,7 @@ impl Game {
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref() else { continue };
             // (Only a store has room: the rest are passed over at once.)
-            if b.kind().is_store() && ((b.built && self.hall != Some(i as u16)) || self.hall == Some(i as u16)) {
+            if b.kind().is_store() && b.built {
                 if self.plain & PLAIN_STOCK == 0 {
                     let rooms = b.rooms();
                     for c in 0..GOODS {
@@ -1228,11 +1228,6 @@ impl Game {
             }
             if b.kind() == Kind::Market {
                 self.market_food += Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum::<u32>();
-            }
-        }
-        if self.hall.is_none() {
-            for c in 0..GOODS {
-                self.rooms[c] += HALL_STORE[c];
             }
         }
         self.count_the_rest();
@@ -1496,10 +1491,15 @@ impl Game {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.kind().is_store()) {
             b.goods[cargo as usize] = 0;
         }
-        // In the hall if it keeps that good, else in the store nearest it that does.
+        // A barn's good in the hall, over its room, as when the hall kept
+        // them - barrels aside, in the barn, where they add room for food;
+        // anything else in the store nearest it that keeps it. (In one barn,
+        // a scripted set-up's thousands of food would fill the room it shares
+        // with what is made there. In play the hall holds nothing since
+        // 2026-11-29.)
         let c = cargo as usize;
         let at = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y));
-        let keeper = self.hall.filter(|&h| self.buildings[h as usize].as_ref().is_some_and(|b| b.kind().store_room(c) > 0)).or_else(|| {
+        let keeper = self.hall.filter(|_| barn_takes(c) && cargo != Cargo::Barrels).or_else(|| {
             let (x, y) = at?;
             (0..self.buildings.len())
                 .filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind().store_room(c) > 0 && matches!(b.kind(), Kind::StorageYard | Kind::Warehouse)))
@@ -2173,17 +2173,18 @@ impl Game {
             .max_by_key(|&(_, amount)| amount)
     }
 
-    /// How much of something the town hall and the warehouses can hold.
+    /// How much of something the stores can hold, each once it is built.
+    /// (The town hall holds nothing since 2026-11-29, the owner's: the barn
+    /// and the yard beside it do. It takes only what no store has room for,
+    /// `put_whole`.)
     pub fn capacity(&self, cargo: Cargo) -> u32 {
-        // The hall's room counts from the start; every other store's once it is built.
         let c = cargo as usize;
-        let hall = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map_or(HALL_STORE[c], |b| b.room(c));
         // (Only a store has room: over the list of them, each checked still
         // to stand - or, the plain way, over every building.)
         if self.kinds_ready && self.plain & PLAIN_ROOM == 0 {
-            return hall + self.roomy.iter().filter_map(|&i| self.buildings[i as usize].as_ref()).filter(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall).map(|b| b.room(c)).sum::<u32>();
+            return self.roomy.iter().filter_map(|&i| self.buildings[i as usize].as_ref()).filter(|b| b.built && b.kind().is_store()).map(|b| b.room(c)).sum::<u32>();
         }
-        hall + self.buildings.iter().flatten().filter(|b| b.built && b.kind() != Kind::TownHall).map(|b| b.room(c)).sum::<u32>()
+        self.buildings.iter().flatten().filter(|b| b.built).map(|b| b.room(c)).sum::<u32>()
     }
 
     /// Days of food per head the village wants in store: enough to reach the
@@ -2758,13 +2759,14 @@ impl Game {
             self.hall = Some(idx as u16);
             self.start = true;
             self.founded = self.clock.day();
-            // Their wagons are unloaded into two storage yards in the back
-            // corners of the hall: it keeps only food, water and barrels.
-            self.found_hall_yards(idx as u16);
-            self.put(idx as u16, Cargo::Food, START_FOOD);
-            self.put_near(idx as u16, Cargo::Wood, START_WOOD + if self.world.natural_forest { STEPPE_WOOD } else { 0 });
+            // Their wagons are unloaded into a barn and a storage yard in
+            // the back corners of the hall, which keeps nothing itself. (The
+            // barrels first: they make the barn's room for the food.)
+            self.found_hall_stores(idx as u16);
+            self.put_near(idx as u16, Cargo::Barrels, START_BARRELS);
             self.put_near(idx as u16, Cargo::Hay, START_HAY);
-            self.put(idx as u16, Cargo::Barrels, START_BARRELS);
+            self.put_near(idx as u16, Cargo::Food, START_FOOD);
+            self.put_near(idx as u16, Cargo::Wood, START_WOOD + if self.world.natural_forest { STEPPE_WOOD } else { 0 });
             self.next_far = self.clock.tick;
             self.add_settlers(START_SETTLERS);
             // And their children, of every age short of grown.
@@ -2897,18 +2899,22 @@ impl Game {
             .unwrap_or(pose)
     }
 
-    /// Two storage yards, standing at once, in the back corners of the town
-    /// hall's cross, against its wings - or as near there as there is room.
-    fn found_hall_yards(&mut self, hall: u16) {
+    /// A barn and a storage yard, standing at once, in the back corners of
+    /// the town hall's cross, against its wings - or as near there as there
+    /// is room (two yards until 2026-11-29, when the hall kept the food).
+    fn found_hall_stores(&mut self, hall: u16) {
         let Some(pose) = self.buildings[hall as usize].as_ref().map(|b| b.pose) else { return };
-        for side in [1.0, -1.0] {
-            'tries: for out in [23.5f32, 26.5, 30.5] {
-                for v in [-21.5f32, -24.5, -28.5] {
-                    let (x, y) = pose.world(side * out, v);
-                    let yard = Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: pose.dx, dy: pose.dy };
-                    if self.place_built(yard).is_ok() {
-                        break 'tries;
-                    }
+        // (The barn, longer than the yard, as tight against the wing as it
+        // goes: it reaches 48 px out to the side and 34 back. It faces away
+        // from the hall, its door and crates on the open ground behind.)
+        const BARN_SPOTS: [(f32, f32); 7] = [(29.5, -23.5), (29.5, -24.5), (29.5, -26.5), (30.5, -24.5), (30.5, -28.5), (33.5, -24.5), (33.5, -28.5)];
+        const YARD_SPOTS: [(f32, f32); 9] = [(23.5, -21.5), (23.5, -24.5), (23.5, -28.5), (26.5, -21.5), (26.5, -24.5), (26.5, -28.5), (30.5, -21.5), (30.5, -24.5), (30.5, -28.5)];
+        for (side, kind, spots, (dx, dy)) in [(-1.0, Kind::Warehouse, &BARN_SPOTS[..], (-pose.dx, -pose.dy)), (1.0, Kind::StorageYard, &YARD_SPOTS[..], (pose.dx, pose.dy))] {
+            for &(out, v) in spots {
+                let (x, y) = pose.world(side * out, v);
+                let store = Pose { mirror: false, span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
+                if self.place_built(store).is_ok() {
+                    break;
                 }
             }
         }

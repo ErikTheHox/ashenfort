@@ -664,7 +664,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
     }
     let lines: &[&str] = match kind {
-        Kind::TownHall => &["STORES FOOD - THE VILLAGE EATS HERE - TWO YARDS COME WITH IT", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
+        Kind::TownHall => &["A BARN AND A STORAGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES OR HEMP - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
@@ -6325,6 +6325,12 @@ mod tests {
         assert!(!s.game.pop_locked, "opened again");
     }
 
+    /// The barn put up beside a town hall when it is founded (the hall
+    /// itself holds nothing since 2026-11-29).
+    fn barn_by_hall(game: &Game) -> u16 {
+        game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Warehouse)).expect("the hall's barn") as u16
+    }
+
     /// A building's card pinned is held (the owner, 2026-11-24): pinned by
     /// the pin beside its X, the hall's card stays; a store clicked opens
     /// its card beside it, the two apart; a good clicked on the held card
@@ -6335,39 +6341,40 @@ mod tests {
         use crate::sim::building::Pose;
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
         game.autonomy = false;
-        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let barn = barn_by_hall(&game);
         let yard = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 380.0, y: 300.0, dx: -1.0, dy: 0.0 }).unwrap();
         let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
         let (fw, fh) = (640, 360);
         let (mut world, mut ui) = (Frame::new(fw, fh), Frame::layer(fw, fh, crate::config::UI_DETAIL));
         let mut at = |s: &mut Session, mx: i32, my: i32, press: bool, keys: Vec<Key>| s.frame(&Input { mx, my, left_pressed: press, left_down: press, keys, ..Default::default() }, 0.0, &mut world, &mut ui);
         let mid = |(x, y, w, h): (i32, i32, i32, i32)| (x + w / 2, y + h / 2);
-        s.pinned = Some(hall);
+        s.pinned = Some(barn);
         at(&mut s, 5, 300, false, vec![]);
-        let pin = s.pins.borrow().iter().find(|r| r.1 == Close::Pinned).map(|r| r.0).expect("the hall card's pin");
+        let pin = s.pins.borrow().iter().find(|r| r.1 == Close::Pinned).map(|r| r.0).expect("the barn card's pin");
         let (px, py) = mid(pin);
         at(&mut s, px, py, true, vec![]);
-        assert_eq!((s.held, s.pinned), (Some(hall), None), "pinned: held");
+        assert_eq!((s.held, s.pinned), (Some(barn), None), "pinned: held");
         // A store clicked: its card opens beside the held one.
         s.pinned = Some(yard);
         at(&mut s, 5, 300, false, vec![]);
         let (hx, hy, held) = s.held_card(fw as i32, fh as i32).expect("the held card");
         let (ox, _, other) = s.pinned_card(fw as i32, fh as i32).expect("the yard's card");
         assert!(ox + other.size().0 <= hx, "the yard's card beside the held one, not over it: {ox} + {} > {hx}", other.size().0);
-        // A good on the held card clicked: its flow set at the hall.
+        // A good on the held card clicked: its flow set at the barn.
         let (hw, hh) = held.size();
         let (mx, my) = (hx..hx + hw).flat_map(|mx| (hy..hy + hh.min(fh as i32 - hy - 4)).map(move |my| (mx, my))).find(|&(mx, my)| held.cell_at(hx, hy, mx, my).is_some()).expect("a good on the held card");
         let cargo = held.cell_at(hx, hy, mx, my).unwrap().cargo;
-        let policy = |s: &Session| s.game.buildings[hall as usize].as_ref().unwrap().policy[cargo as usize];
+        let policy = |s: &Session| s.game.buildings[barn as usize].as_ref().unwrap().policy[cargo as usize];
         let before = policy(&s);
         at(&mut s, mx, my, true, vec![]);
         assert_ne!(policy(&s), before, "a click on the held card works it");
-        assert_eq!((s.held, s.pinned), (Some(hall), Some(yard)), "both still open");
+        assert_eq!((s.held, s.pinned), (Some(barn), Some(yard)), "both still open");
         // Esc closes the other card; the held one stays.
         at(&mut s, 5, 300, false, vec![Key::Cancel]);
-        assert_eq!((s.held, s.pinned), (Some(hall), None), "Esc: the other card closed, the held one not");
+        assert_eq!((s.held, s.pinned), (Some(barn), None), "Esc: the other card closed, the held one not");
         at(&mut s, 5, 300, false, vec![Key::Cancel]);
-        assert_eq!(s.held, Some(hall), "nor on Esc again");
+        assert_eq!(s.held, Some(barn), "nor on Esc again");
         // Its X closes it.
         let (cx, cy) = mid(close_spot(hx, hy, hw));
         at(&mut s, cx, cy, true, vec![]);
@@ -6457,10 +6464,11 @@ mod tests {
         use crate::sim::building::Pose;
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
         game.autonomy = false;
-        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let barn = barn_by_hall(&game);
         let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
-        s.pinned = Some(hall);
-        let (x, y, card) = s.pinned_card(480, 270).expect("the hall's card");
+        s.pinned = Some(barn);
+        let (x, y, card) = s.pinned_card(480, 270).expect("the barn's card");
         let (w, h) = card.size();
         let spot = (x..x + w).flat_map(|mx| (y..y + h).map(move |my| (mx, my))).find(|&(mx, my)| card.cell_at(x, y, mx, my).is_some());
         let (mx, my) = spot.expect("a good on the card");
@@ -6481,12 +6489,13 @@ mod tests {
         use crate::sim::building::Pose;
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
         game.autonomy = false;
-        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let barn = barn_by_hall(&game);
         let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
-        s.pinned = Some(hall);
+        s.pinned = Some(barn);
         let (fw, fh) = (320, 180);
         let (mut world, mut ui) = (Frame::new(fw, fh), Frame::layer(fw, fh, crate::config::UI_DETAIL));
-        let (x, y, card) = s.pinned_card(fw as i32, fh as i32).expect("the hall's card");
+        let (x, y, card) = s.pinned_card(fw as i32, fh as i32).expect("the barn's card");
         let (w, h) = card.size();
         let last = card_bar(x, y, (w, h), s.card_foot(x, w, fw as i32, fh as i32), 0).expect("taller than the room").last();
         let zoom = s.cam.zoom;
@@ -6496,14 +6505,14 @@ mod tests {
         for _ in 0..h {
             at(&mut s, x + w / 2, y + 40, -1, false, false);
         }
-        assert_eq!(s.scrolled(hall), last, "the wheel scrolls it to the end");
+        assert_eq!(s.scrolled(barn), last, "the wheel scrolls it to the end");
         assert_eq!(s.cam.zoom, zoom, "and does not zoom");
         // A good drawn in the band now that was below the room before.
-        let room = fh as i32 - 2 - y;
+        let room = s.card_foot(x, w, fw as i32, fh as i32) - y;
         let spot = (y + 20..y + room - 4).flat_map(|my| (x..x + w - PANEL_PAD).map(move |mx| (mx, my))).find(|&(mx, my)| my + last as i32 >= y + room && card.cell_at(x, y - last as i32, mx, my).is_some());
         let (mx, my) = spot.expect("a good scrolled into view");
         let cargo = card.cell_at(x, y - last as i32, mx, my).unwrap().cargo;
-        let policy = |s: &Session| s.game.buildings[hall as usize].as_ref().unwrap().policy[cargo as usize];
+        let policy = |s: &Session| s.game.buildings[barn as usize].as_ref().unwrap().policy[cargo as usize];
         let before = policy(&s);
         at(&mut s, mx, my, 0, true, true);
         at(&mut s, mx, my, 0, false, false);
@@ -6513,7 +6522,7 @@ mod tests {
         at(&mut s, tx + 2, ty + 2, 0, true, true);
         at(&mut s, tx + 2, ty - 200, 0, false, true);
         at(&mut s, tx + 2, ty - 200, 0, false, false);
-        assert_eq!(s.scrolled(hall), 0, "the thumb dragged to the top");
+        assert_eq!(s.scrolled(barn), 0, "the thumb dragged to the top");
     }
 
     /// No build menu tab under the minimap or the left-hand buttons, from a

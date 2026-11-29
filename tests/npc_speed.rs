@@ -183,7 +183,8 @@ fn the_stores_room_is_added_up_over_the_stores() {
         Cargo::ALL.map(|c| game.capacity(c))
     };
     assert_eq!(all(&mut game, 0), all(&mut game, PLAIN_ROOM), "the same room either way");
-    assert!(game.capacity(Cargo::Wood) > 10_000, "a town with stores");
+    // (9,600 since the hall came with a barn and one yard, not two yards.)
+    assert!(game.capacity(Cargo::Wood) > 9_000, "a town with stores: {}", game.capacity(Cargo::Wood));
     let ask = |game: &Game| (0..20).map(|_| Cargo::ALL.iter().map(|&c| game.capacity(c)).sum::<u32>()).sum::<u32>();
     let (mut plain, mut fast) = (f64::MAX, f64::MAX);
     for _ in 0..5 {
