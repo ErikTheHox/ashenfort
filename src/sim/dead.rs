@@ -169,24 +169,11 @@ pub struct Muster {
     pub wave: u32,
     #[serde(default)]
     pub part: u8,
-    /// A pack's lean (`Game::raise_bodies`, siege-plan.md, R3): how far
-    /// to the right (to the left under nought) of where its body would
-    /// stand its own stretch of the ground lies, in px; nought, none - a
-    /// body alone, or a lean given up. And the point it found there
-    /// (`Game::keep_musters`), once the ground was looked at.
+    /// The dice its front's packs are laid out by (`Muster::fronted`,
+    /// siege-plan.md, R3): nought, no packs - a raid before the fourth, or
+    /// from a save before them.
     #[serde(default)]
-    pub lean: f32,
-    /// How broad the row of its body's packs is, side by side with their
-    /// gaps: where the ground is narrower the row is drawn together to
-    /// fit it, the leans with it.
-    #[serde(default)]
-    pub row: f32,
-    #[serde(default)]
-    pub goal: Option<(f32, f32)>,
-    /// When its point was last no nearer than before, and how far it was
-    /// then (RAID_LEAN_TICKS without gain: given up). Not saved.
-    #[serde(skip)]
-    leaning: Option<(u64, f32)>,
+    pub dice: u32,
     /// The open ground where it will halt (`Game::room_before`): when it
     /// was last looked at, how broad the front was made for, and how far
     /// its middle lies to the right of where the raid's way meets the
@@ -210,7 +197,17 @@ impl Muster {
     /// Behind them a rank of the giants, one of the bloated and one of the
     /// necromancers, each spread along the whole front. (How it marches
     /// there: `Fold`.)
-    pub fn fronted(raid: u32, walkers: &[(u32, DeadKind)], breadth: f32, room: f32) -> Muster {
+    ///
+    /// With `dice` (not nought: a raid from the fourth on, siege-plan.md,
+    /// R3) the front stands in packs in place of those groups: one to
+    /// every RAID_PACK on foot, RAID_PACKS_MOST at the most, each so many
+    /// files abreast as the dice give it - none under a third of another -
+    /// and a gap of RAID_PACK_GAP to three times that between two of them,
+    /// the gaps together no more than a third of the ground. So a wave
+    /// strikes the wall in several places with ground between them, and
+    /// its weight lies before another stretch another wave. Too few for
+    /// two files to a pack: the groups, as ever.
+    pub fn fronted(raid: u32, walkers: &[(u32, DeadKind)], breadth: f32, room: f32, dice: u32) -> Muster {
         let of = |pick: &dyn Fn(DeadKind) -> bool| walkers.iter().filter(|w| pick(w.1)).map(|w| w.0).collect::<Vec<u32>>();
         let behind = |k: DeadKind| matches!(k, DeadKind::Giant | DeadKind::Bloated | DeadKind::Necromancer);
         // (The skeletons in the first ranks, the armoured behind them: the
@@ -235,6 +232,24 @@ impl Muster {
         let files = n.div_ceil(RAID_DEEP).min(fill(breadth)).max(square).min(fill(room)).min(n);
         let group = group(files);
         let left = |file: usize| file as f32 * RAID_FILE + (file / group) as f32 * RAID_GROUP_GAP;
+        // In packs: the gaps first (they take from the ground the files
+        // have), then how many files stand in each.
+        let packs = if dice == 0 { 1 } else { ((n as u32 + RAID_PACK / 2) / RAID_PACK).clamp(1, RAID_PACKS_MOST) as usize };
+        let mut gaps: Vec<f32> = (1..packs).map(|j| RAID_PACK_GAP * (1.0 + 2.0 * hash01(dice, j as u32, 0x1EA0))).collect();
+        let (all, most) = (gaps.iter().sum::<f32>(), breadth.min(room).min(1.0e6) / 3.0);
+        if all > most {
+            gaps.iter_mut().for_each(|g| *g *= most / all);
+        }
+        let gapped: f32 = gaps.iter().sum();
+        let abreast = n.div_ceil(RAID_DEEP).max(square).min(((breadth.min(room).min(1.0e6) - gapped) / RAID_FILE).max(1.0) as usize).min(n);
+        let in_packs = packs > 1 && abreast >= 2 * packs;
+        let files = if in_packs { abreast } else { files };
+        // (Where each pack ends, in files: by its share of the dice, one
+        // file at the least.)
+        let shares: Vec<f32> = (0..packs).map(|j| 0.5 + hash01(dice, j as u32, 0x9AC0)).collect();
+        let whole: f32 = shares.iter().sum();
+        let ends: Vec<usize> = (0..packs).scan(0.0f32, |acc, j| { *acc += shares[j]; Some(((files as f32 * *acc / whole).round() as usize).clamp(j + 1, files.saturating_sub(packs - 1 - j).max(j + 1))) }).collect();
+        let left = |file: usize| if in_packs { file as f32 * RAID_FILE + gaps.iter().zip(&ends).filter(|&(_, &end)| file >= end).map(|(g, _)| g).sum::<f32>() } else { left(file) };
         let width = left(files - 1) + RAID_FILE;
         let mut slots = Vec::with_capacity(walkers.len());
         let mut rank = 0.0;
@@ -257,7 +272,7 @@ impl Muster {
                 rank += 2.0 * RAID_RANK;
             }
         }
-        Muster { raid, slots, shaped: 1, ..Default::default() }
+        Muster { raid, slots, shaped: 1, dice, ..Default::default() }
     }
 }
 
@@ -328,9 +343,6 @@ struct Arrays {
     /// first rank its place in the front is, where it halts (`mustered`).
     slots: Vec<Option<(usize, f32, f32, u64, f32)>>,
     fronts: Vec<Option<Front>>,
-    /// By raid: the way a pack goes straight for its own stretch before
-    /// the town, while it is on its way there (`Muster::goal`).
-    leans: Vec<Option<(f32, f32)>>,
     /// The living out of doors, by square, when the dead are many
     /// (`Living`).
     living: Option<Living>,
@@ -599,27 +611,6 @@ impl Lay<'_> {
     }
 }
 
-/// The open ground where a raid halts (`Game::room_before`): how far it
-/// reaches to the left and to the right of where the raid's way meets the
-/// halt's line, that point, the way across there (to the right), and the
-/// line's cells with how far along it each lies from the point (to the
-/// left under nought).
-struct Room {
-    left: f32,
-    right: f32,
-    meet: (f32, f32),
-    across: (f32, f32),
-    cells: Vec<((i32, i32), f32)>,
-}
-
-impl Room {
-    /// The line's cell nearest `along` px from the point, as a pixel.
-    fn at(&self, along: f32) -> Option<(f32, f32)> {
-        let c = CELL as f32;
-        self.cells.iter().min_by(|a, b| (a.1 - along).abs().total_cmp(&(b.1 - along).abs())).map(|&((cx, cy), _)| ((cx as f32 + 0.5) * c, (cy as f32 + 0.5) * c))
-    }
-}
-
 /// A body of a wave (`Game::wave_bodies`): where it rises on the map's
 /// edge, its share of the wave's numbers, and whether its way is a small
 /// one - which rests the waves after it was used.
@@ -801,43 +792,8 @@ impl Game {
         self.raid_from = bodies.first().map(|b| b.at);
         self.raid_spots = bodies.iter().map(|b| b.at).collect();
         let shares: Vec<f32> = bodies.iter().map(|b| b.share).collect();
-        let (seed, wave) = (self.world.seed, self.waves_risen);
         for (k, (b, part)) in bodies.iter().zip(mix.split(&shares)).enumerate() {
-            // From raid RAID_PACKS_FROM a body comes in packs, each for a
-            // stretch of its own before the town (the owner, 2026-11-29;
-            // siege-plan.md, R3): of uneven numbers - by the dice, none
-            // under half another - to stand side by side, a gap of
-            // RAID_PACK_GAP to three times that between two of them (the
-            // dice again); a pack's lean is where its middle lies in
-            // that row. They rise and march as one body and part before
-            // the town (`keep_musters`): far out every way leads to the
-            // hall's door, and a pack sent aside there is led back onto
-            // the one line (tried, 2026-11-29).
-            let packs = if self.raids_sent >= RAID_PACKS_FROM { ((part.skeletons + part.armoured + RAID_PACK / 2) / RAID_PACK).clamp(1, RAID_PACKS_MOST) } else { 1 };
-            if packs < 2 {
-                self.raise_body(b.at, part, raid, (k * 8) as u8, 0.0);
-                continue;
-            }
-            let roll = |j: u32, salt: u32| hash01(seed, wave, salt + k as u32 * 16 + j);
-            let sizes: Vec<f32> = (0..packs).map(|j| 0.5 + roll(j, 0x9AC0)).collect();
-            let dealt = part.split(&sizes);
-            // (How broad each will stand: deep before broad, as `Muster::fronted` has it.)
-            let broad = |m: &RaidMix| {
-                let n = (m.skeletons + m.armoured).max(1) as usize;
-                n.div_ceil(RAID_DEEP).max((2.0 * (n as f32).sqrt()).ceil() as usize).min(n) as f32 * RAID_FILE
-            };
-            let gaps: Vec<f32> = (1..packs).map(|j| RAID_PACK_GAP * (1.0 + 2.0 * roll(j, 0x1EA0))).collect();
-            let row = dealt.iter().map(broad).sum::<f32>() + gaps.iter().sum::<f32>();
-            let mut left = -row / 2.0;
-            for (j, pack) in dealt.into_iter().enumerate() {
-                let lean = left + broad(&pack) / 2.0;
-                left += broad(&pack) + gaps.get(j).copied().unwrap_or(0.0);
-                // (Nought is no lean at all: the middle one a hair aside.)
-                self.raise_body(b.at, pack, raid, (k * 8 + j) as u8, if lean == 0.0 { 0.01 } else { lean });
-                if let Some(mu) = self.musters.last_mut().filter(|mu| mu.wave == wave && mu.part == (k * 8 + j) as u8) {
-                    mu.row = row;
-                }
-            }
+            self.raise_body(b.at, part, raid, k as u8);
         }
     }
 
@@ -849,9 +805,8 @@ impl Game {
     }
 
     /// One body of the wave rising now (`waves_risen`), its `part`: `mix`
-    /// raised by the spot (x, y), its walkers arrayed (`Muster`) - a pack
-    /// with its `lean`.
-    fn raise_body(&mut self, (x, y): (f32, f32), mix: RaidMix, raid: u32, part: u8, lean: f32) {
+    /// raised by the spot (x, y), its walkers arrayed (`Muster`).
+    fn raise_body(&mut self, (x, y): (f32, f32), mix: RaidMix, raid: u32, part: u8) {
         let raise = |game: &mut Game, k: u32, r: f32, kind: DeadKind| {
             let id = game.next_skeleton;
             game.next_skeleton += 1;
@@ -887,7 +842,9 @@ impl Game {
         // front as broad as the town seen from here.
         let walkers: Vec<(u32, DeadKind)> = self.skeletons.iter().filter(|s| s.id >= first && !matches!(s.kind, DeadKind::Hound | DeadKind::Crow)).map(|s| (s.id, s.kind)).collect();
         if !walkers.is_empty() {
-            self.musters.push(Muster { wave: self.waves_risen, part, lean, ..Muster::fronted(raid, &walkers, self.breadth_from((x, y)), f32::MAX) });
+            // (From raid RAID_PACKS_FROM its front stands in packs, by its own dice.)
+            let dice = if self.raids_sent >= RAID_PACKS_FROM { crate::rng::hash2(self.world.seed, self.waves_risen, 0x9AC5 + part as u32) | 1 } else { 0 };
+            self.musters.push(Muster { wave: self.waves_risen, part, ..Muster::fronted(raid, &walkers, self.breadth_from((x, y)), f32::MAX, dice) });
         }
     }
 
@@ -899,7 +856,7 @@ impl Game {
         let n = walkers.len().max(1) as f32;
         let middle = (walkers.iter().map(|w| w.2).sum::<f32>() / n, walkers.iter().map(|w| w.3).sum::<f32>() / n);
         let kinds: Vec<(u32, DeadKind)> = walkers.iter().map(|w| (w.0, w.1)).collect();
-        self.musters.push(Muster::fronted(raid, &kinds, self.breadth_from(middle), f32::MAX));
+        self.musters.push(Muster::fronted(raid, &kinds, self.breadth_from(middle), f32::MAX, 0));
     }
 
     /// How broad the town is, seen from (x, y): its buildings within
@@ -1649,23 +1606,6 @@ impl Game {
         let (dx, dy) = DIRS[dir as usize];
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
         let pace = self.pace(s) * self.hurry(s, k, arrays);
-        // A pack on its way to its own stretch before the town
-        // (siege-plan.md, R3): straight for its point, all of it the same
-        // way - where its own way goes on that way too, within sixty
-        // degrees, the ground ahead is open with a way on, and the step
-        // takes it no deeper into the margin they keep from rock and
-        // water. Else on by its way, as ever.
-        let lean = arrays.slots.get(k).copied().flatten().and_then(|slot| arrays.leans.get(slot.0).copied().flatten());
-        if let Some((ux, uy)) = lean.filter(|&(ux, uy)| tided && !s.reached && !giant && (ux * dx as f32 + uy * dy as f32) / ((dx * dx + dy * dy) as f32).sqrt() > 0.5) {
-            let cell = |x: f32, y: f32| ((x / c).floor() as i32, (y / c).floor() as i32);
-            let on = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && !self.barred(s.kind, x, y) && self.way_at(cell(x, y).0, cell(x, y).1) != DIR_NONE;
-            let (nx, ny) = (s.x + ux * pace, s.y + uy * pace);
-            if on(nx, ny) && on(nx + ux * c, ny + uy * c) && self.nav.clear_at(cell(nx, ny).0, cell(nx, ny).1) <= self.nav.clear_at(cx, cy) {
-                s.look = (s.x + ux * 8.0, s.y + uy * 8.0);
-                (s.x, s.y) = (nx, ny);
-                return;
-            }
-        }
         // On the tide, on open ground: straight for the nearest of the town
         // or of the wall before it (`Tide::aim_at`) - a mindless charge -
         // where the way down the height goes that way too, within some
@@ -1739,7 +1679,7 @@ impl Game {
     /// that all came up together; then for a few hours the skeletons at
     /// once and the rest later). And where each raid's front is.
     fn keep_musters(&mut self) -> Arrays {
-        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), leans: Vec::new(), living: None };
+        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), living: None };
         if self.musters.is_empty() {
             return arrays;
         }
@@ -1759,7 +1699,7 @@ impl Game {
                 let n = walkers.len().max(1) as f32;
                 let middle = (walkers.iter().map(|w| w.2).sum::<f32>() / n, walkers.iter().map(|w| w.3).sum::<f32>() / n);
                 let kinds: Vec<(u32, DeadKind)> = walkers.iter().map(|w| (w.0, w.1)).collect();
-                self.musters[m].slots = Muster::fronted(self.musters[m].raid, &kinds, self.breadth_from(middle), f32::MAX).slots;
+                self.musters[m].slots = Muster::fronted(self.musters[m].raid, &kinds, self.breadth_from(middle), f32::MAX, self.musters[m].dice).slots;
             }
             self.musters[m].shaped = 1;
         }
@@ -1895,14 +1835,13 @@ impl Game {
                 // one house: round a town in the open the line goes all the
                 // way round.)
                 let town = self.breadth_from(f.c);
-                if let Some(room) = self.room_before(f.c, town.max(fold.width) / 2.0 + RAID_FILE) {
-                    let (left, right) = (room.left, room.right);
+                if let Some((left, right)) = self.room_before(f.c, town.max(fold.width) / 2.0 + RAID_FILE) {
                     let breadth = left + right;
                     let mut made_for = self.musters[m].room.map(|r| r.1);
                     let mut width = fold.width;
                     if on_the_march && made_for.is_none_or(|was| (breadth - was).abs() > 0.15 * was.min(breadth)) {
                         let kinds: Vec<(u32, DeadKind)> = self.musters[m].slots.iter().filter_map(|&(id, ..)| index.get(id)).map(|i| (self.skeletons[i].id, self.skeletons[i].kind)).collect();
-                        let made = Muster::fronted(self.musters[m].raid, &kinds, town, breadth);
+                        let made = Muster::fronted(self.musters[m].raid, &kinds, town, breadth, self.musters[m].dice);
                         let new = Fold::of(&made.slots).width;
                         if (new - width).abs() > 0.15 * width {
                             (self.musters[m].slots, width) = (made.slots, new);
@@ -1915,64 +1854,10 @@ impl Game {
                     // far as the other side has it to spare); with too
                     // little on both, to the middle of what there is.
                     let (lo, hi) = (width / 2.0 - left, right - width / 2.0);
-                    // A pack's own stretch (siege-plan.md, R3): a point on
-                    // the line, as far along the ground the front can
-                    // stand on as its lean says - found once, and kept:
-                    // looked for anew each time, round a town in the open
-                    // (the line all the way round it) the point would go
-                    // on before the pack for good. The pack walks
-                    // straight for it once it is on the tide (`leans`,
-                    // below); here, aside is how far the point still lies
-                    // across its way where it halts, as far as the ground
-                    // lets it stand. A pack no nearer its point after
-                    // RAID_LEAN_TICKS - rock or a shore between - gives
-                    // it up.
-                    let near = self.tide.as_ref().is_some_and(|t| t.covers(f.c.0, f.c.1));
-                    let mu = &mut self.musters[m];
-                    if mu.lean != 0.0 && mu.goal.is_none() && lo <= hi {
-                        // (From where it would stand anyway, its lean to
-                        // the side - the row drawn together where the
-                        // ground is narrower than it.)
-                        let fit = if mu.row > 0.0 { (breadth / mu.row).min(1.0) } else { 1.0 };
-                        mu.goal = room.at((0.0f32.clamp(lo, hi) + mu.lean * fit).clamp(lo, hi));
-                    }
-                    let to_goal = mu.goal.filter(|_| mu.lean != 0.0).map(|g| (g.0 - room.meet.0) * room.across.0 + (g.1 - room.meet.1) * room.across.1);
-                    match (mu.goal.filter(|_| near && mu.lean != 0.0 && mu.halted.is_none()), mu.leaning) {
-                        (None, _) => mu.leaning = None,
-                        (Some(g), watch) => {
-                            let far = (g.0 - f.c.0).hypot(g.1 - f.c.1);
-                            match watch {
-                                Some((since, then)) if far > then - RAID_LEAN_GAIN => {
-                                    if tick >= since + RAID_LEAN_TICKS {
-                                        (mu.lean, mu.goal, mu.leaning) = (0.0, None, None);
-                                    }
-                                }
-                                _ => mu.leaning = Some((tick, far)),
-                            }
-                        }
-                    }
-                    let to_goal = to_goal.filter(|_| mu.lean != 0.0);
-                    let plain = if lo <= hi { 0.0f32.clamp(lo, hi) } else { (right - left) / 2.0 };
-                    let aside = match to_goal {
-                        Some(d) if lo <= hi => d.clamp(lo, hi),
-                        _ => plain,
-                    };
-                    mu.room = Some((tick, made_for.unwrap_or(breadth), aside));
+                    let aside = if lo <= hi { 0.0f32.clamp(lo, hi) } else { (right - left) / 2.0 };
+                    self.musters[m].room = Some((tick, made_for.unwrap_or(breadth), aside));
                 }
             }
-            // A pack on its way to its own stretch goes straight for its
-            // point (`step_skeleton`): once it is on the tide - there the
-            // ways run side by side to the town's face, where far out
-            // they all lead to the one door - while the point lies
-            // before it and more than a file or two aside; nearer than
-            // that, on by its way as ever.
-            let lean = front.zip(self.musters[m].goal).filter(|_| self.musters[m].lean != 0.0 && self.musters[m].storm.is_none()).and_then(|(f, g)| {
-                let near = self.tide.as_ref().is_some_and(|t| t.covers(f.c.0, f.c.1));
-                let (tx, ty) = (g.0 - f.c.0, g.1 - f.c.1);
-                let (on, aside, far) = (tx * f.h.0 + ty * f.h.1, tx * -f.h.1 + ty * f.h.0, (tx * tx + ty * ty).sqrt());
-                (near && on > 0.0 && aside.abs() > 2.0 * RAID_FILE).then(|| (tx / far, ty / far))
-            });
-            arrays.leans.push(lean);
             let mu = &mut self.musters[m];
             if mu.storm.is_some() {
                 continue;
@@ -2183,7 +2068,7 @@ impl Game {
     /// the mountain.) To the left and to the right of that point, in px,
     /// no further each way than `limit`. None with no tide, or no way to
     /// the line.
-    fn room_before(&self, from: (f32, f32), limit: f32) -> Option<Room> {
+    fn room_before(&self, from: (f32, f32), limit: f32) -> Option<(f32, f32)> {
         let t = self.tide.as_ref()?;
         let c = CELL as f32;
         // Down their way from there to the line.
@@ -2217,11 +2102,9 @@ impl Game {
         let mut seen = std::collections::HashSet::from([start]);
         let mut queue = std::collections::VecDeque::from([(start, 0u32)]);
         let mut reach = [0u32; 2];
-        let mut cells: Vec<((i32, i32), f32)> = Vec::new();
         while let Some(((cx, cy), far)) = queue.pop_front() {
             let side = (h.0 * (cy - start.1) as f32 - h.1 * (cx - start.0) as f32 > 0.0) as usize;
             reach[side] = reach[side].max(far);
-            cells.push(((cx, cy), if side == 1 { far as f32 * c } else { -(far as f32) * c }));
             if seen.len() > 20_000 {
                 break;
             }
@@ -2235,7 +2118,7 @@ impl Game {
                 }
             }
         }
-        Some(Room { left: (reach[0] as f32 * c).min(limit), right: (reach[1] as f32 * c).min(limit), meet: ((start.0 as f32 + 0.5) * c, (start.1 as f32 + 0.5) * c), across: (-h.1, h.0), cells })
+        Some(((reach[0] as f32 * c).min(limit), (reach[1] as f32 * c).min(limit)))
     }
 
     /// Has a walker come to where it halts - within RAID_MUSTER of one of

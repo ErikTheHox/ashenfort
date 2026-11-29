@@ -87,9 +87,9 @@ fn a_mix_is_dealt_out_to_the_head() {
 }
 
 /// The bodies of a wave storm on one horn: 300 risen by two ways before a
-/// walled town halt each before its own side (each in its packs), wait for
-/// one another, and the horn blows for all on the same tick; the first of
-/// each body is at the wall within 300 ticks of the other's.
+/// walled town halt each before its own side, wait for one another, and
+/// the horn blows for both on the same tick; the first of each body is at
+/// the wall within 300 ticks of the other's.
 #[test]
 fn the_bodies_of_a_wave_storm_on_one_horn() {
     let mut game = town();
@@ -98,12 +98,10 @@ fn the_bodies_of_a_wave_storm_on_one_horn() {
     let mut mix = [0u32; 7];
     mix[0] = 300;
     game.spawn_wave(RaidMix::of(mix), Side::Next).unwrap();
-    // (From the fourth raid each body comes in packs: a body is its packs, `part` by eights.)
-    let body = |m: &ashenfort::sim::dead::Muster| (m.part / 8) as usize;
+    assert_eq!(game.musters.len(), 2, "two bodies, each arrayed");
     assert_eq!(game.raid_spots.len(), 2);
-    assert!(game.musters.iter().any(|m| body(m) == 0) && game.musters.iter().any(|m| body(m) == 1) && game.musters.iter().all(|m| body(m) < 2), "two bodies, each arrayed");
-    assert!(game.musters[0].wave != 0 && game.musters.iter().all(|m| m.wave == game.musters[0].wave), "all of one wave");
-    let ids: Vec<Vec<u32>> = (0..2).map(|k| game.musters.iter().filter(|m| body(m) == k).flat_map(|m| m.slots.iter().map(|s| s.0)).collect()).collect();
+    assert!(game.musters[0].wave != 0 && game.musters[0].wave == game.musters[1].wave && game.musters[0].part != game.musters[1].part);
+    let ids: Vec<Vec<u32>> = game.musters.iter().map(|m| m.slots.iter().map(|s| s.0).collect()).collect();
     // How near the wall's ring the nearest of a body is.
     let ring = |x: f32, y: f32| ((x - C).abs().max((y - C).abs()) - R).abs();
     let nearest = |game: &Game, k: usize| game.skeletons.iter().filter(|s| ids[k].contains(&s.id) && s.kind == DeadKind::Skeleton).map(|s| ring(s.x, s.y)).fold(f32::MAX, f32::min);
@@ -112,7 +110,7 @@ fn the_bodies_of_a_wave_storm_on_one_horn() {
         game.tick();
         if horn.is_none() && game.musters.iter().any(|m| m.storm.is_some()) {
             let storms: Vec<Option<u64>> = game.musters.iter().map(|m| m.storm).collect();
-            assert!(storms.iter().all(|s| *s == storms[0]), "one horn for both: {storms:?}");
+            assert!(storms.len() == 2 && storms[0] == storms[1], "one horn for both: {storms:?}");
             assert!(game.musters.iter().all(|m| m.halted.is_some()), "both had come to their halt");
             horn = Some(t);
         }

@@ -1095,22 +1095,17 @@ pub const RAID_WAY_RESTS: (u32, u32) = (2, 4);
 /// the first did (a body the player watches walks where one unseen
 /// hurries, and comes late: it storms as it arrives).
 pub const RAID_WAVE_TICKS: u64 = 3000;
-/// From raid RAID_PACKS_FROM on a body comes in packs (the owner,
+/// From raid RAID_PACKS_FROM on a body's front stands in packs (the owner,
 /// 2026-11-29: "if it is the same valley spreading them out when the pathts
-/// are close would look realy good, from wave 4"; siege-plan.md, R3): one
-/// to every RAID_PACK on foot, RAID_PACKS_MOST at the most. They march as
-/// one body; before the town each pack goes for a point of its own on the
-/// ground it halts on, once it is on the tide - the packs side by side
-/// there, RAID_PACK_GAP to three times that between two of them (the play
-/// tester: "many many atack paths maybe 20-30px apart"), as far as the
-/// ground goes; one that has not come RAID_LEAN_GAIN px nearer its point
-/// in RAID_LEAN_TICKS (rock or a shore in between) gives it up.
+/// are close would look realy good, from wave 4"; the play tester: "many
+/// many atack paths maybe 20-30px apart"; siege-plan.md, R3): one to every
+/// RAID_PACK on foot, RAID_PACKS_MOST at the most, of uneven breadth, a gap
+/// of RAID_PACK_GAP to three times that between two of them - both by the
+/// wave's dice - and no more than a third of the ground in gaps.
 pub const RAID_PACKS_FROM: u32 = 4;
 pub const RAID_PACK: u32 = 40;
 pub const RAID_PACKS_MOST: u32 = 6;
 pub const RAID_PACK_GAP: f32 = 24.0;
-pub const RAID_LEAN_TICKS: u64 = 600;
-pub const RAID_LEAN_GAIN: f32 = 16.0;
 /// A company on guard goes out against the dead within GUARD_REACH of its
 /// post; one at home turns out against those within GUARD_REACH of its
 /// garrison.

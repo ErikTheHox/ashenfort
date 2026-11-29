@@ -736,14 +736,13 @@ other castle-building games; the rules are our own.
      walled town by two ways were at their two sides of the wall 20 ticks apart.
    - **In packs from the fourth raid** (the owner, 2026-11-29: "if it is the same valley
      spreading them out when the pathts are close would look realy good, from wave 4"; the play
-     tester: "many many atack paths maybe 20-30px apart"; siege-plan.md, R3). A body of 60 and
-     more comes as packs, one to every 40 on foot and six at the most, of uneven strength. They
-     march as one mass, and before the town - over the last 300 px or so before they halt -
-     they part, each to a stretch of its own of the ground they halt on: side by side there
-     with gaps of 24 to 72 px between them, drawn together where the ground is narrow. So a
-     wave strikes the wall in several places at once, and where its strongest pack stands is
-     the dice's, another stretch another wave. 99 stand as two bunches 165 px apart; 300 as
-     six along some 470 px. One horn for all of them, as for a wave by several ways.
+     tester: "many many atack paths maybe 20-30px apart"; siege-plan.md, R3). A raid of 60 and
+     more on foot stands in packs before the town: one to every 40 and six at the most, of
+     uneven breadth, with 24 to 72 px of ground between two of them (less where the ground is
+     narrow). It is one raid still - it marches and storms together - but it strikes the
+     wall in several places with gaps between, over more of it than the front of before (300:
+     698 px against 544), and which stretch its broadest pack stands before is the dice's,
+     another one another wave.
    - **Small ways rest** (the owner, 2026-11-29: "on small paths, dont send thing there every
      time having 2-4 wave holds on small paths is logical"). On a map of passes a pass is a
      small way - under a fifth of the ways' breadths together. A raid that came by one leaves

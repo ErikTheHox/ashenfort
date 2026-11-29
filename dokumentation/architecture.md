@@ -1224,39 +1224,30 @@ ticks after they rose, the first of each body at the wall 824 and 844 ticks afte
 
 **Packs (2026-11-29, [siege-plan.md](siege-plan.md), R3; the owner: "if it is the same valley
 spreading them out when the pathts are close would look realy good, from wave 4").** From raid
-`RAID_PACKS_FROM` (`raids_sent` as the wave rises) `raise_bodies` deals each body into packs -
-one to every `RAID_PACK` on foot, `RAID_PACKS_MOST` at the most, of uneven numbers (a roll of
-a half to one and a half each, `RaidMix::split`) - each a `Muster` of the same wave (so one
-horn), `part` the body's eight times and the pack's. The packs are laid out as a row, side by
-side as broad as each will stand (deep before broad), a gap of `RAID_PACK_GAP` to three times
-that between two of them by the dice: `Muster::lean` is where a pack's middle lies in the row
-(px, to the right of the way in; nought is none), `Muster::row` how broad the row is. They
-rise and march as one body. `keep_musters`, the first time a pack's ground is looked at
-(`room_before`, which now gives a `Room`: how far the ground goes each way, where the way
-meets the halt's line, the way across, the line's cells), finds its `goal`: the cell of the
-line its lean to the side of where it would stand anyway - the row drawn together where the
-ground is narrower than it - and keeps it (looked for anew each time, round a town in the
-open the point would go on before the pack for good). **How a pack gets there:** once its
-front is on the tide (`Tide::covers`), `Arrays::leans` gives its walkers the straight way to
-the point and `step_skeleton` takes it - all of the pack the same way, where a walker's own
-way goes on that way too (within sixty degrees), the ground ahead is open with a way on, and
-the step leads no deeper into the margin from rock and water - else on by its way as ever;
-where it halts, `aside` is what is left across to the point, within the ground. A pack no
-`RAID_LEAN_GAIN` px nearer its point in `RAID_LEAN_TICKS` gives the lean up (rock or a shore
-between). **Why only on the tide** (tried and measured, 2026-11-29): far out every way of
-`dead_far` leads to the one door, in eight directions that run together into a line; a pack
-walked aside there - by the push across a front, or by the straight step - was led back onto
-that line (the push across is refused where the field's direction changes, and it changes
-all round the line), and packs risen in line with their stretches came together on it 700 px
-before the town all the same. On the tide the ways run side by side to the town's face.
-Measured: 99 in raid 4 before the walled town (`tests/raid_march.rs`) stand at the horn as two
-bunches 165 px apart, each within 7 px of its point (one body: one bunch); the horn 257
-ticks after the first halted (84 for one body: it waits for the pack with further to go). On
-the peaceful town (valley, 8,192, seed 1) 300 from each of the four sides, as six packs:
-halted, one horn, all in the town, none left standing short of it; 0.87 to 0.90 ms a tick.
-What it does not do: a pack's point lies within the ground one body's front could stand on
-(half the town's breadth each way), and what the 300 px of the tide before the halt do not
-give a far pack it makes up along the line while it waits for the horn, or not at all.
+`RAID_PACKS_FROM` (`raids_sent` as the wave rises) a body's front stands in packs. It is one
+`Muster` still - it marches, keeps to its slowest, halts and storms as one - and only
+`Muster::fronted` is other: given `dice` (`Muster::dice`, a hash of the map's seed, the wave
+and the body's part, nought before the fourth raid and in an old save) it lays the files out
+as packs in place of the groups of `RAID_GROUP_GAP`: one to every `RAID_PACK` on foot,
+`RAID_PACKS_MOST` at the most, each so many files abreast as its roll gives it (a half to
+one and a half shares), and between two of them a gap of `RAID_PACK_GAP` to three times that
+by another roll - the gaps together a third of the ground at the most, so on narrow ground
+they are drawn in. Too few for two files to a pack: the groups as ever. The dice are kept
+with the muster, so a front made anew for other ground (`keep_musters`) has the same packs.
+300 are 60 files in six packs with five gaps: 698 px broad (544 in its groups, as before).
+**What was tried first and taken out** (the same day): packs as bodies of their own, each
+walking to a point of its own on the halt's line. Far out that cannot be done - every way of
+`dead_far` leads to the hall's one door, in eight directions that run together into a line,
+and a pack walked aside (by the push across a front, by a straight step, or risen in line
+with its stretch) was led back onto it; near the town it worked, a pack going straight for
+its point once on the tide. But a body in packs of their own does not keep to its slowest:
+packs without a giant were at the halt a thousand ticks and more before the rest and
+waited there. One body with gaps in its front does all of it with the code there was.
+Measured: 160 before the walled town (`tests/raid_march.rs`) stand at the horn 332 px broad
+with a gap of 53 px showing north to south, the third raid's 160 278 px with none. The raid
+trials (`raidtrials` with `AF_RAID=4`, which now follow every body of a wave) on the peaceful
+town (valley, 8,192, seed 1): 300 and 1,000 from each of the four sides, eight raids, none
+with a fault, the horn 480 to 1,000 ticks after the first halted, as for raids not in packs.
 
 **The tide** (`sim/tide.rs`, since 2026-11-29; the owner's "swarm the walls like a flow of
 water", [horde-plan.md](horde-plan.md)): while the dead are about, `Game::tide` holds the land's
