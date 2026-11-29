@@ -6583,6 +6583,25 @@ mod tests {
         assert_eq!(seen, vec![(800.0, 200.0), (200.0, 800.0)], "a click goes to each");
     }
 
+    /// A workshop that makes to order keeps its card's layout when an order
+    /// is given (the owner, 2026-11-29: a woodwright built, an order made,
+    /// everything shifted down): the band and the chart are there before
+    /// the first order, so the order rows under them stay where they were.
+    #[test]
+    fn an_order_does_not_shift_the_workshops_card() {
+        use crate::sim::building::Pose;
+        for kind in [Kind::Woodwright, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Carpenter] {
+            let mut game = Game::with_world(crate::world::World::blank(512), 3);
+            game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+            let shop = game.place_built(Pose { mirror: false, span: 0, kind, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
+            let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+            let size = |s: &Session| s.card(shop, true).expect("its card").size();
+            let before = size(&s);
+            let _ = s.game.apply(Command::MakeOrder(shop, crate::sim::order_goods(kind)[0], 5));
+            assert_eq!(size(&s), before, "{kind:?}: the card as it was, an order given");
+        }
+    }
+
     /// Arrows are shown and typed by the arrow, kept by the sheaf (the
     /// owner, 2026-11-24): 45 typed into an arrowsmith's order is three
     /// sheaves, shown as 60; a store's three sheaves are 60 in its tip.
@@ -6976,3 +6995,4 @@ mod tests {
         }
     }
 }
+

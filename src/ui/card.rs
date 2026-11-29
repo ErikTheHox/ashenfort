@@ -1031,7 +1031,9 @@ impl Session {
         if let Some((name, have, most)) = pen {
             rows.push(Row::Pair(name.to_string(), format!("{have}/{most}"), INK));
         }
-        let output = charted(b);
+        // (One that makes to order charts its first good till it has made
+        // something: the chart is there before the first order, as the band is.)
+        let output = charted(b).or(crate::sim::order_goods(kind).first().copied());
         // What it made a day over the last six days and today so far,
         // today's lit, and over the past year (`made_days`), as a chart.
         let week = |per_day: &[u32; crate::config::YEAR_DAYS as usize], now: u32| week_and_today(per_day, g.clock.day(), now);
@@ -1064,7 +1066,8 @@ impl Session {
             }
             // (A brewery's barrel for each brew.)
             let barrel = (kind == Kind::Brewery).then_some((Cargo::Barrels, 1));
-            for &(c, per) in g.extras_of(i).iter().chain(barrel.as_ref()) {
+            // (The extras of the batch shown: an idle smith's too, `Game::batch`.)
+            for &(c, per) in crate::sim::npc::extras(to).iter().chain(barrel.as_ref()) {
                 ins.push(stock(c, per, b.goods[c as usize], keep(c)));
             }
             let most = if kind == Kind::CharcoalBurner { crate::config::KILN_COAL } else { made_room };

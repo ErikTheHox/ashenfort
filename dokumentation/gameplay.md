@@ -2148,6 +2148,12 @@ one of each ordered good in turn, carrying off what is on its benches before it 
 - each made counting its order down (a barrel batch is two). With everything ordered made, it
 goes back to making what the town wants, as before. An ordered good the stores have no room for
 waits, and the town's wants are made meanwhile. The order is each carpenter's own.
+**Its card keeps its layout when an order is given** (since 2026-11-29, the owner's: a woodwright
+built and an order made, everything shifted down). A workshop that makes to order (the
+carpenter's, the weaponsmith's, the arrowsmith's, the woodwright's) shows its work band and its
+chart from the start, before anything is ordered: with nothing to make, the band is the recipe it
+made last, or its first good's, with an empty ring, and the chart its first good's. An order then
+changes only the figures in them; the ORDER rows under them stay where they were.
 
 **A weaponsmith's and an arrowsmith's order** (since 2026-11-21, the owner's) work the same way,
 a row per item: shields, swords and mail; bows, arrows, wooden arrows and bolts. Ordered,
