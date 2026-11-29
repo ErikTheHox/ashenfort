@@ -1051,6 +1051,34 @@ pub fn run(args: &Args) {
             renderer.war_map = false;
             println!("{} soldiers, {} companies, camp: {}", game.soldiers.len(), game.companies.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
         }
+        "tower" => {
+            // A tower's crew of ten and a party of the dead in its reach:
+            // a stream of arrows, each bowman at one of their own.
+            let mut game = Game::with_world(World::blank(1024), args.seed);
+            (game.autonomy, game.locks_off, game.debug.instant_garrison) = (false, true, true);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.5, y: 512.5, dx: 0.0, dy: 1.0 });
+            let tower = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Tower, x: 500.5, y: 500.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
+            game.put(tower, Cargo::Arrows, 20);
+            let _ = game.apply(crate::sim::Command::Crew(tower, TOWER_ARCHERS as u8));
+            for _ in 0..200 {
+                game.tick();
+            }
+            for k in 0..14 {
+                let mut d = crate::sim::dead::Skeleton::new(900 + k, 400.0 + k as f32 * 15.0, 640.0 + (k % 3) as f32 * 8.0, crate::sim::dead::DeadKind::Skeleton);
+                d.hp = 200;
+                game.skeletons.push(d);
+            }
+            let mut frame = Frame::new(240, 135);
+            let cam = Camera { x: 500.0, y: 560.0, zoom: 1 };
+            for shot in 0..3 {
+                for _ in 0..SHOOT_TICKS / 2 {
+                    game.tick();
+                }
+                renderer.render(&game, &cam, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("tower_stream_{shot}.png")), 6);
+                println!("tick {}: {} arrows in the air", game.clock.tick, game.arrows_flying.len());
+            }
+        }
         "training" => {
             // The training ground (2026-11-27): built and empty, then by day
             // the swordsmen and bowmen of the garrison by it drilling there
