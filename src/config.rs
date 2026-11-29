@@ -1329,7 +1329,8 @@ pub const WAVE_LATER: [u32; 3] = [0, 6, 12];
 /// rank behind rank RAID_RANK apart, in each as many abreast as the breadth
 /// holds RAID_FILE apart - fewer than that, further apart, but never
 /// further than RAID_THIN: a small raid takes a part of a long wall, a
-/// large one all of it; its giants, its bloated and its necromancers each
+/// large one all of it - and, however small the town, no fewer abreast
+/// than twice the square root of their number; its giants, its bloated and its necromancers each
 /// in a rank behind, spread along the whole front. Each is kept to its
 /// place by a step aside of at most RAID_LANE_PUSH a tick. They halt
 /// RAID_MUSTER short of the town's nearest work - 30 px beyond a
@@ -1367,8 +1368,19 @@ pub const RAID_STORM_WAIT: u64 = 900;
 /// time it walks 266 px): it goes round to a hole in the wall that is no
 /// further out of its way. And a standing wall shuts the town off where
 /// the ground behind it is within TIDE_THICK through the wall.
+/// Any other standing wall - one that stands free, or shuts off nothing -
+/// costs TIDE_FREE a cell to cross, open ground's 20: some 30 px of
+/// walking for the whole wall, so the way to the town bends round its end
+/// from no further off than that.
+/// Before the works, the town is the ground within TIDE_TOWN of a
+/// building's door, or of the straight line between two doors no further
+/// apart than TIDE_CLOSE: come there, one of the dead goes on from house
+/// to house by itself.
 pub const TIDE_WALL: f32 = 256.0;
+pub const TIDE_TOWN: f32 = 48.0;
+pub const TIDE_CLOSE: f32 = 128.0;
 pub const TIDE_THICK: f32 = 48.0;
+pub const TIDE_FREE: u8 = 60;
 pub const TIDE_REACH: f32 = 4096.0;
 pub const TIDE_MARGIN: f32 = 600.0;
 pub const TIDE_EVERY: u64 = if IN_BROWSER { 600 } else { 50 };

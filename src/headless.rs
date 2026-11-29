@@ -3743,12 +3743,23 @@ fn tools_shots(args: &Args) {
 /// the wall or inside it - and at the end when the first came to the wall,
 /// when half and nine in ten of them had, and the tick's cost. Pictures of
 /// the east face as the first arrive, and 300, 900 and 2,400 ticks on.
+///
+/// With `AF_SIDE=1` the wall is the middle half of that east side alone,
+/// 320 px of it, before a town three times as broad: two rows of houses
+/// 960 px from end to end. It then also prints how many of the dead went
+/// over the wall and how many passed it by on their way to the town (the
+/// owner, 2026-11-29: "if there is a straight line to town, enemies should
+/// not go out of their way to hit it"). (The wave rises 670 px out: it has
+/// the time to spread to some 630 px across, no more.) With `AF_BREACH=1` a section of the ring's east side
+/// 160 px north of its middle is knocked down as the first come to the
+/// wall, and it prints how many went through the gap.
 fn assault(args: &Args) {
     use crate::sim::dead::RaidMix;
     use crate::sim::debug::Side;
     use crate::sim::Command;
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (dead, giants, gate, bows) = (env("AF_DEAD", 300), env("AF_GIANTS", 0), env("AF_GATE", 1) != 0, env("AF_BOWS", 0));
+    let (side, breach) = (env("AF_SIDE", 0) != 0, env("AF_BREACH", 0) != 0);
     let size = 2048;
     let mut game = Game::with_world(World::blank(size), args.seed);
     (game.autonomy, game.locks_off) = (false, true);
@@ -3756,12 +3767,22 @@ fn assault(args: &Args) {
     let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c + 0.5, y: c + 0.5, dx: 0.0, dy: 1.0 });
     (game.debug.instant_build, game.debug.instant_garrison) = (true, true);
     let corners = [(c - r, c - r), (c + r, c - r), (c + r, c + r), (c - r, c + r)];
-    for k in 0..4 {
-        if let Err(why) = game.apply(Command::PlaceLine(Kind::StoneWall, corners[k], None, corners[(k + 1) % 4], false)) {
+    // (The length of the east side's wall either way of its middle.)
+    let half = if side { r / 2.0 } else { r };
+    for k in if side { 1..2 } else { 0..4 } {
+        let (a, b) = if side { ((c + r, c - half), (c + r, c + half)) } else { (corners[k], corners[(k + 1) % 4]) };
+        if let Err(why) = game.apply(Command::PlaceLine(Kind::StoneWall, a, None, b, false)) {
             return println!("the wall's side {k} could not be laid: {why}");
         }
     }
-    if gate && let Err(why) = game.apply(Command::CutGate(c + r, c)) {
+    if side {
+        for k in 0..13 {
+            for x in [c - 60.5, c + 60.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: c - 480.0 + 80.0 * k as f32 + 0.5, dx: 1.0, dy: 0.0 });
+            }
+        }
+    }
+    if gate && !side && let Err(why) = game.apply(Command::CutGate(c + r, c)) {
         return println!("no gatehouse could be cut: {why}");
     }
     if bows > 0 {
@@ -3803,6 +3824,11 @@ fn assault(args: &Args) {
     let mut renderer = Renderer::new();
     let mut touched: std::collections::HashMap<u32, u64> = Default::default();
     let (mut first, mut shots, t0) = (None, 0, Instant::now());
+    // (Those who were up on the east side's wall, went through the gap
+    // knocked in it, or came west of its line beyond its ends.)
+    let (mut over, mut through, mut past, mut west): (std::collections::HashSet<u32>, std::collections::HashSet<u32>, std::collections::HashSet<u32>, std::collections::HashSet<u32>) = Default::default();
+    let gap = (c + r, c - 160.0);
+    let mut fallen = false;
     println!("tick   left  at the wall  east face  whole ring  by the gate  on the wall  inside");
     let mut tick = 0u64;
     while tick < 9000 && !game.skeletons.is_empty() {
@@ -3811,6 +3837,20 @@ fn assault(args: &Args) {
         let mut bins = [false; 160];
         let (mut at, mut by_gate, mut on, mut inside) = (0, 0, 0, 0);
         for s in game.skeletons.iter().filter(|s| !s.kind.flies()) {
+            if (s.x - (c + r)).abs() <= 8.0 && (s.y - c).abs() <= half + 8.0 {
+                if breach && fallen && (s.y - gap.1).abs() < 20.0 {
+                    through.insert(s.id);
+                } else {
+                    over.insert(s.id);
+                }
+            }
+            // (By where it first came west of the wall's line.)
+            if side && s.x < c + r - 8.0 && !over.contains(&s.id) && !west.contains(&s.id) {
+                west.insert(s.id);
+                if (s.y - c).abs() > half + 8.0 {
+                    past.insert(s.id);
+                }
+            }
             let d = out(s.x, s.y);
             if d > 12.0 {
                 continue;
@@ -3825,6 +3865,15 @@ fn assault(args: &Args) {
             at += 1;
             bins[((along(s.x, s.y) / 16.0) as usize).min(159)] = true;
             by_gate += ((s.x - (c + r)).hypot(s.y - c) < 48.0) as u32;
+        }
+        if breach && !fallen && first.is_some() {
+            if let Some(b) = game.building_at(gap.0, gap.1) {
+                for _ in 0..8 {
+                    game.batter(b, GIANT_BLOW);
+                }
+                fallen = true;
+                println!("a section knocked down at tick {tick}");
+            }
         }
         if tick.is_multiple_of(100) && first.is_some() {
             let face = bins[..40].iter().filter(|&&b| b).count() as f32 / 40.0;
@@ -3843,6 +3892,10 @@ fn assault(args: &Args) {
     let mut ticks: Vec<u64> = touched.values().copied().collect();
     ticks.sort_unstable();
     let nth = |share: f32| ticks.get(((all as f32 * share) as usize).saturating_sub(1)).map_or("never".to_string(), |t| (t - ticks[0]).to_string());
+    if side || breach {
+        let only_over = over.difference(&through).filter(|id| !past.contains(id)).count();
+        println!("{} went over the wall, {} through the gap, {} passed it by", only_over, through.len(), past.len());
+    }
     println!("{all} rose; {} came to the wall - the first {} ticks after rising, half of all {} ticks after the first, nine in ten {}; {} left, {} slain; {:.2} ms a tick", ticks.len(), ticks.first().copied().unwrap_or(0), nth(0.5), nth(0.9), game.skeletons.len(), game.slain, t0.elapsed().as_secs_f64() * 1000.0 / tick.max(1) as f64);
 }
 

@@ -4,9 +4,10 @@
 //! round the town given a height, which the dead run down as water does.
 //!
 //! The height of a cell is how far one of the dead has to go from it to be
-//! *in the town*: at one of its buildings' doors, or on the ground behind
-//! its works - what the walls and gatehouses shut off from the land outside
-//! (`Tide::side`). A wall that shuts the town off is the dam: the ground at
+//! *in the town*: on the ground about its buildings' doors (TIDE_TOWN
+//! round them and round the lines between neighbours), or on the ground
+//! behind its works - what the walls
+//! and gatehouses shut off from the land outside (`Tide::side`). A wall that shuts the town off is the dam: the ground at
 //! its foot is as high as the wall takes to climb (TIDE_WALL), all along
 //! it, and a standing gatehouse is no lower than the wall it stands in (the
 //! owner: "just another stretch of the wall"). So:
@@ -20,12 +21,14 @@
 //! - with no wall between them and the town they go straight for it, and
 //!   for no wall off to the side (the owner: "if there is a straight line
 //!   to town, enemies should not go out of their way to hit it"): a wall
-//!   that shuts nothing off is only dear to cross, as it is on the way to
-//!   the hall, and is crossed where it lies across the straight way.
+//!   that shuts nothing off hardly counts in the height (TIDE_FREE), so
+//!   it is climbed where it lies across the straight way to the town, and
+//!   passed by where it does not.
 //!
-//! Beside the height, how far each cell is from the nearest standing work
-//! (`Tide::near_at`): where a raid halts to gather, and what the horn's
-//! delays are worked out from (`Game::keep_musters`).
+//! Beside the height, how far each cell is from the nearest of the town -
+//! a standing work, or a building's door (`Tide::near_at`): where a raid
+//! halts to gather, and what the horn's delays are worked out from
+//! (`Game::keep_musters`).
 //!
 //! Made over a window round the town when its buildings change, on the
 //! fields' threads, and put in force at a set tick as every field is
@@ -35,22 +38,22 @@ use super::building::Kind;
 use super::nav::{Field, FieldWork};
 use super::*;
 
-/// The height's unit: so many of the field's own (50 a pixel of open
-/// ground) to one, to fit a `u16` - 6.25 a pixel.
-const HEIGHT_UNIT: u32 = 8;
-
 /// On which side of the town's works a place lies (`Tide::side`).
 pub const OUTSIDE: u8 = 0;
 pub const INSIDE: u8 = 1;
 pub const ON_WORKS: u8 = 2;
 
 pub struct Tide {
-    /// The way down, cell by cell, over the window: DIR_GOAL in the town.
+    /// The way down the height, cell by cell, over the window: DIR_GOAL in
+    /// the town, DIR_NONE where no way leads to it. (The height itself is
+    /// not kept: only the ways it gives.)
     pub way: Field,
-    /// The height (HEIGHT_UNIT); u16::MAX where no way leads to the town.
-    height: Vec<u16>,
-    /// Pixels to the nearest standing work - or, with no works, to the
-    /// nearest of the town's buildings; u16::MAX with neither.
+    /// The straight way to the nearest of what the height leads to - the
+    /// face of a wall that shuts the town off, the town's own ground - as
+    /// a step of length 127; nought there, or with none (`aim_at`).
+    aim: Vec<[i8; 2]>,
+    /// Pixels to the nearest of the town: a standing work, or a
+    /// building's door; u16::MAX with neither.
     near: Vec<u16>,
     /// OUTSIDE, INSIDE or ON_WORKS.
     side: Vec<u8>,
@@ -71,10 +74,25 @@ impl Tide {
         self.cell(x, y).is_some()
     }
 
-    /// How far a pixel is from the nearest standing work (or building, with
-    /// no works), in pixels: None outside the window, or with none.
+    /// How far a pixel is from the nearest of the town - a standing work or
+    /// a building's door - in pixels: None outside the window, or with none.
     pub fn near_at(&self, x: f32, y: f32) -> Option<f32> {
         self.cell(x, y).map(|k| self.near[k]).filter(|&d| d != u16::MAX).map(|d| d as f32)
+    }
+
+    /// The straight way from a pixel to the nearest of what the height
+    /// leads to, as a unit step: what one of the dead charges along on
+    /// open ground, where its way down the height goes that way too
+    /// (`Game::step_skeleton`). The height's own ways are steps from cell
+    /// to cell, eight of them, and run together into lines before every
+    /// corner and bump of the town's edge; the straight way does not.
+    /// None outside the window, in the town, up on its works, or with no
+    /// town to go to.
+    pub fn aim_at(&self, x: f32, y: f32) -> Option<(f32, f32)> {
+        let k = self.cell(x, y).filter(|&k| self.side[k] == OUTSIDE)?;
+        let (ax, ay) = (self.aim[k][0] as f32, self.aim[k][1] as f32);
+        let l = (ax * ax + ay * ay).sqrt();
+        (l > 1.0).then(|| (ax / l, ay / l))
     }
 
     /// The side of the town's works a pixel lies on: INSIDE on the ground
@@ -83,17 +101,6 @@ impl Tide {
     /// everything beyond the window is.
     pub fn side(&self, x: f32, y: f32) -> u8 {
         self.cell(x, y).map_or(OUTSIDE, |k| self.side[k])
-    }
-
-    /// The height of cell (cx, cy) of the map, in pixels of open ground
-    /// walked: None outside the window, or where no way leads to the town.
-    pub fn height_at(&self, cx: i32, cy: i32) -> Option<f32> {
-        let f = &self.way;
-        let (lx, ly) = (cx - f.x0 as i32, cy - f.y0 as i32);
-        if lx < 0 || ly < 0 || lx >= f.w as i32 || ly >= f.h as i32 {
-            return None;
-        }
-        Some(self.height[ly as usize * f.w + lx as usize]).filter(|&h| h != u16::MAX).map(|h| h as f32 * HEIGHT_UNIT as f32 / 50.0)
     }
 }
 
@@ -186,21 +193,53 @@ impl TideAsk {
         // the open ground at its foot is as high as the wall takes to climb
         // (TIDE_WALL of walking), all along it - so before it every way
         // leads straight to the nearest of its face, and round to a hole in
-        // it only from as near as that. Any other standing wall is dear, as
-        // to the way to the hall; a section down or not yet up, open ground.
+        // it only from as near as that. Any other standing wall hardly
+        // counts (TIDE_FREE): the way to the town goes straight on over it,
+        // and round its end only from a few steps off - a mindless charge,
+        // the owner's "stupid charge against the walls"; dear, as on the
+        // way to the hall, the whole raid walked round it. A section down
+        // or not yet up is open ground.
         let mut cost = self.cost;
         for &k in &self.ring {
             let k = k as usize;
             cost[k] = match (standing[k], cost[k]) {
                 (true, _) if shuts(k) => 0,
-                (true, _) => COST_STONE as u8,
+                (true, _) => TIDE_FREE,
                 (false, 0) => 0,
                 (false, c) if c == COST_STONE as u8 => c,
                 (false, _) => plain,
             };
         }
-        let town = (0..n).filter(|&k| behind[k]).chain(self.doors.iter().map(|&k| k as usize));
-        let mut work = FieldWork::seeded(&cost, self.at, town);
+        // The town: the ground behind the works, and before them the ground
+        // about its buildings' doors - within TIDE_TOWN of them, and of the
+        // straight lines between doors no further apart than TIDE_CLOSE: a
+        // row of houses has one even edge, as a wall has. (Each door alone
+        // a goal, or a round of ground about each, every way ran together
+        // into one line before it: a raid came on in as many files as the
+        // town had houses.)
+        let open_doors: Vec<(i32, i32)> = self.doors.iter().filter(|&&k| side[k as usize] == OUTSIDE).map(|&k| ((k as usize % w) as i32, (k as usize / w) as i32)).collect();
+        let close = (TIDE_CLOSE / CELL as f32) as i32;
+        let mut by_square: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+        for (i, &(x, y)) in open_doors.iter().enumerate() {
+            by_square.entry((x / close, y / close)).or_default().push(i);
+        }
+        let mut lines: Vec<u32> = Vec::new();
+        for (i, &(ax, ay)) in open_doors.iter().enumerate() {
+            lines.push((ay * w as i32 + ax) as u32);
+            for (sx, sy) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (ax / close + dx, ay / close + dy))) {
+                for &j in by_square.get(&(sx, sy)).into_iter().flatten().filter(|&&j| j > i) {
+                    let (dx, dy) = (open_doors[j].0 - ax, open_doors[j].1 - ay);
+                    let steps = dx.abs().max(dy.abs());
+                    if dx * dx + dy * dy <= close * close {
+                        lines.extend((1..=steps).map(|t| ((ay + dy * t / steps) * w as i32 + ax + dx * t / steps) as u32));
+                    }
+                }
+            }
+        }
+        let about = nearest(lines.iter().copied(), w, h);
+        let mut town: Vec<bool> = (0..n).map(|k| behind[k] || side[k] == OUTSIDE && cost[k] != 0 && px(about[k]) <= TIDE_TOWN).collect();
+        drop((about, lines));
+        let mut work = FieldWork::seeded(&cost, self.at, (0..n).filter(|&k| town[k]));
         work.work_to((TIDE_WALL * 50.0) as u32);
         for k in (0..n).filter(|&k| side[k] == OUTSIDE && cost[k] != 0) {
             let (x, y) = (k % w, k / w);
@@ -208,50 +247,91 @@ impl TideAsk {
             let foot = [(x + 1 < w, k + 1, 0u8), (y + 1 < h, k + w, 2), (x > 0, k.wrapping_sub(1), 4), (y > 0, k.wrapping_sub(w), 6)];
             if let Some(&(_, _, dir)) = foot.iter().find(|&&(ok, j, _)| ok && shuts(j)) {
                 work.goal_from_here(k, dir);
+                town[k] = true;
             }
         }
         work.work(usize::MAX);
         let mut way = work.field();
-        let mut height: Vec<u16> = work.heights().into_iter().map(|d| if d == u32::MAX { u16::MAX } else { (d / HEIGHT_UNIT).min(u16::MAX as u32 - 1) as u16 }).collect();
         drop(work);
         // (Up on a wall that shuts the town off: on over it.)
         for k in (0..n).filter(|&k| shuts(k)) {
-            (way.dir[k], height[k]) = (over_way.dir[k], (over_far[k] / HEIGHT_UNIT) as u16);
+            way.dir[k] = over_way.dir[k];
         }
-        let near = spread_out(if self.works.is_empty() { &self.doors } else { &self.works }, w, h);
-        Tide { way, height, near, side, mark: self.mark }
+        // The straight way to the nearest of all that: the town's ground,
+        // and the foot of the walls that shut it off.
+        let aim = nearest((0..n as u32).filter(|&k| town[k as usize]), w, h)
+            .into_iter()
+            .map(|v| {
+                let l = ((v[0] as f32).powi(2) + (v[1] as f32).powi(2)).sqrt();
+                if v == NOWHERE || l == 0.0 { [0, 0] } else { [(v[0] as f32 / l * 127.0) as i8, (v[1] as f32 / l * 127.0) as i8] }
+            })
+            .collect();
+        // (From the works and the doors alike: where no wall stands before
+        // the town its first houses are what a raid halts short of. Short
+        // of the works alone, the wings of a front broader than the wall
+        // walked on into the town while its middle waited for the horn.)
+        let near = nearest(self.works.iter().chain(&self.doors).copied(), w, h).into_iter().map(|v| if v == NOWHERE { u16::MAX } else { px(v).min(u16::MAX as f32 - 1.0) as u16 }).collect();
+        Tide { way, aim, near, side, mark: self.mark }
     }
 }
 
-/// How far each cell of a `w` by `h` grid is from the nearest of `seeds`,
-/// in pixels as the crow flies (within a fiftieth: two sweeps of steps
-/// straight, aslant and a knight's move - 5, 7 and 11 for a cell's side);
-/// u16::MAX with no seeds.
-fn spread_out(seeds: &[u32], w: usize, h: usize) -> Vec<u16> {
-    const FAR: u32 = u32::MAX / 2;
-    let mut d = vec![FAR; w * h];
-    for &k in seeds {
-        d[k as usize] = 0;
+/// No seed at all (`nearest`).
+const NOWHERE: [i16; 2] = [i16::MAX, i16::MAX];
+
+/// How long such a step is, in pixels (f32::MAX for NOWHERE).
+fn px(v: [i16; 2]) -> f32 {
+    if v == NOWHERE { f32::MAX } else { ((v[0] as f32).powi(2) + (v[1] as f32).powi(2)).sqrt() * CELL as f32 }
+}
+
+/// For each cell of a `w` by `h` grid, the step to the nearest of `seeds`
+/// as the crow flies, in cells across and down; NOWHERE with no seeds. (By
+/// handing the nearest on from neighbour to neighbour, down the grid and
+/// up it again, each row both ways: all but exact, and whole numbers - the
+/// same on every machine.)
+fn nearest(seeds: impl Iterator<Item = u32>, w: usize, h: usize) -> Vec<[i16; 2]> {
+    let mut v = vec![NOWHERE; w * h];
+    for k in seeds {
+        v[k as usize] = [0, 0];
     }
-    if seeds.is_empty() {
-        return vec![u16::MAX; w * h];
-    }
-    const STEPS: [(i32, i32, u32); 8] = [(-1, 0, 5), (0, -1, 5), (-1, -1, 7), (1, -1, 7), (-2, -1, 11), (2, -1, 11), (-1, -2, 11), (1, -2, 11)];
+    let len = |a: [i16; 2]| if a == NOWHERE { i64::MAX } else { a[0] as i64 * a[0] as i64 + a[1] as i64 * a[1] as i64 };
+    // (Cell `j` lies (dx, dy) from cell `k`: its nearest is that much
+    // further from `k`.)
+    let pass = |v: &mut [[i16; 2]], k: usize, j: usize, dx: i16, dy: i16| {
+        if v[j] != NOWHERE {
+            let c = [v[j][0] + dx, v[j][1] + dy];
+            if len(c) < len(v[k]) {
+                v[k] = c;
+            }
+        }
+    };
     for back in [false, true] {
-        for k in 0..w * h {
-            let k = if back { w * h - 1 - k } else { k };
-            let (x, y) = ((k % w) as i32, (k / w) as i32);
-            let mut best = d[k];
-            for &(dx, dy, step) in &STEPS {
-                let (nx, ny) = if back { (x - dx, y - dy) } else { (x + dx, y + dy) };
-                if nx >= 0 && ny >= 0 && nx < w as i32 && ny < h as i32 {
-                    best = best.min(d[ny as usize * w + nx as usize] + step);
+        for row in 0..h {
+            let y = if back { h - 1 - row } else { row };
+            // (The row before this one, as the sweep goes.)
+            let (other, dy) = if back { (y + 1 < h, 1i16) } else { (y > 0, -1i16) };
+            let above = |k: usize| if back { k + w } else { k - w };
+            for x in 0..w {
+                let k = y * w + x;
+                if other {
+                    pass(&mut v, k, above(k), 0, dy);
+                    if x > 0 {
+                        pass(&mut v, k, above(k) - 1, -1, dy);
+                    }
+                    if x + 1 < w {
+                        pass(&mut v, k, above(k) + 1, 1, dy);
+                    }
+                }
+                if x > 0 {
+                    pass(&mut v, k, k - 1, -1, 0);
                 }
             }
-            d[k] = best;
+            for x in (0..w.saturating_sub(1)).rev() {
+                let k = y * w + x;
+                pass(&mut v, k, k + 1, 1, 0);
+            }
         }
     }
-    d.into_iter().map(|v| (v * CELL as u32 / 5).min(u16::MAX as u32 - 1) as u16).collect()
+    v
 }
 
 /// The tide being made on another thread: the tick it is put in force,
