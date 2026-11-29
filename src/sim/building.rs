@@ -1112,7 +1112,8 @@ impl Kind {
     /// material cost of buildings by 20-40%, houses should be 0% change").
     fn raised(self, cost: u32) -> u32 {
         // (Nor the training ground's: the owner's own figures, 2026-11-27.)
-        if self.is_home() || matches!(self, Kind::StoneWall | Kind::TrainingGround | Kind::Rampart) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
+        // (Nor a gatehouse's, which is a part of the wall: 2026-11-29.)
+        if self.is_home() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
     }
 
     fn base_wood(self) -> u32 {

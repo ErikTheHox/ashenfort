@@ -9763,6 +9763,33 @@ fn a_tower_has_its_own_crew() {
     assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(t)), "no guard on it");
 }
 
+/// A gatehouse is of stone, as its wall (the owner, 2026-11-29: "the wall
+/// gate needs to be stone"; of timber till then): it costs 30 stone and no
+/// wood, and what stands of it round the passage is the wall's own masonry
+/// and flagstones - no stake, plank or post.
+#[test]
+fn a_gatehouse_is_of_stone() {
+    assert_eq!((Kind::Gate.stone_cost(), Kind::Gate.wood_cost()), (30, 0));
+    let (game, ..) = walled_company(81);
+    let gate = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Gate).expect("the gatehouse");
+    let (mut stone, mut passage, mut timber) = (0, 0, Vec::new());
+    for y in (gate.pose.y - 20.0) as usize..(gate.pose.y + 20.0) as usize {
+        for x in (gate.pose.x - 20.0) as usize..(gate.pose.x + 20.0) as usize {
+            if !gate.pose.contains(x as f32 + 0.5, y as f32 + 0.5, -1.0) {
+                continue;
+            }
+            match game.world.cover[game.world.idx(x, y)] {
+                M_GATE => passage += 1,
+                c if is_stone_wall(c) => stone += 1,
+                c if matches!(c, M_STAKE | M_STAKE_LIT | M_FRAME | M_RIDGE | M_WALK | M_LOGS) => timber.push((x, y, c)),
+                _ => {}
+            }
+        }
+    }
+    assert!(stone > 150 && passage > 60, "towers of stone either side of the passage: {stone} px of stone, {passage} of passage");
+    assert!(timber.is_empty(), "nothing of it timber: {timber:?}");
+}
+
 /// A tower set down by a wall goes onto it: over its middle, its door on
 /// the inside. The wall under it is cut away, the way through stays shut,
 /// and the walkway runs on through the tower.

@@ -667,6 +667,15 @@ other castle-building games; the rules are our own.
        stand clear of what is close on one side.
      - *Halted, it stands in its ranks*, each its own depth further out than the one before
        (all on the one line, till then); a giant on the first rank's line.
+     - *It keeps to its slowest* (since 2026-11-29): a raid with giants marches at their pace,
+       the giants at its head, so all of it comes before the town together and the horn blows
+       a few hundred ticks after the first halts. (Till then the skeletons were there 1,500
+       ticks before a giant, waited out their time, stormed without it, and the giant came on
+       alone.)
+     - *It wades the rivers* (since 2026-11-29, the owner): no longer in a file over a
+       bridge, but through the water as broad as it is, at 30% of its pace - a river is a
+       place to shoot them in, not a wall. A lake still stops them. **A town's wall has to go
+       over its rivers now** (it may: a wall crosses water up to 60 px).
      Each walker is kept to its place across it, and none runs ahead of its rank - but none
      waits for one stuck behind (since 2026-11-26: two skeletons cut off in a lake's corner, and a
      giant pushed back into its lane as it went round the water, held a whole raid a day in the

@@ -70,8 +70,13 @@ fn shape(game: &Game) -> (f32, f32, f32, f32, f32) {
 /// `dead` skeletons risen in the east and followed to the wall: the raid's
 /// shape (`shape`) each tick, and the ticks it halted and the horn blew.
 fn march(game: &mut Game, dead: u32) -> (Vec<(f32, f32, f32, f32, f32)>, usize, usize) {
+    march_with(game, dead, 0)
+}
+
+/// `march`, with so many giants in the raid.
+fn march_with(game: &mut Game, dead: u32, giants: u32) -> (Vec<(f32, f32, f32, f32, f32)>, usize, usize) {
     let mut mix = [0u32; 7];
-    mix[0] = dead;
+    (mix[0], mix[2]) = (dead, giants);
     game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
     let (mut shapes, mut halted, mut horn) = (Vec::new(), None, None);
     for t in 0..9_000 {
@@ -144,6 +149,40 @@ fn a_raid_is_no_broader_than_the_ground_before_the_wall() {
     assert!(front <= 430.0, "as broad as the ground at the horn: {front:.0} px");
     assert!(ranks >= 100.0, "and deep: {ranks:.0} px");
     assert!(shapes.last().unwrap().0 < 40.0, "it comes to the wall: its middle {:.0} px out at the last", shapes.last().unwrap().0);
+}
+
+/// A raid keeps to its slowest: with giants in it - half as fast as the
+/// skeletons, and 1,700 px to go - the giants walk at its head and all of
+/// it comes before the town together: every giant no more than 150 px
+/// short of the halt's line as the first of the raid halts, and the horn
+/// within 700 ticks of that. (Till 2026-11-29 the skeletons were there
+/// 1,500 ticks and more before a giant, waited out their time for it and
+/// stormed without it; it came on alone.)
+#[test]
+fn a_raid_keeps_to_its_slowest() {
+    let mut game = town(None);
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2]) = (300, 4);
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let (mut halted, mut horn) = (None, None);
+    let mut short = Vec::new();
+    for t in 0..12_000u32 {
+        game.tick();
+        let muster = &game.musters[0];
+        if halted.is_none() && muster.halted.is_some() {
+            halted = Some(t);
+            // (How far out of the halt's line each giant is: the line is RAID_MUSTER from the wall's face.)
+            short = game.skeletons.iter().filter(|s| s.giant()).map(|s| s.x - (C + R + 8.0) - RAID_MUSTER).collect();
+        }
+        if muster.storm.is_some() {
+            horn = Some(t);
+            break;
+        }
+    }
+    let (halted, horn) = (halted.expect("the raid halted"), horn.expect("the horn blew"));
+    assert_eq!(short.len(), 4, "its giants with it");
+    assert!(short.iter().all(|&d| d < 150.0), "each giant up with the first to halt: {short:?} px short of the line");
+    assert!(horn - halted <= 700, "gathered soon: the horn {} ticks after the first halted", horn - halted);
 }
 
 /// The front a raid is given: deep before broad, in groups, no broader than

@@ -696,6 +696,24 @@ to stand in a stream. The hall's third map-wide field, `Game::wade_far` (over `N
 refreshed with `far` and `dead_far`), is what `cut_off` asks: a skeleton across a stream from
 the town is not taken for shut out by a wall.
 
+**Rivers waded by the dead (2026-11-29;** the owner: "we make the enemy be able to walk
+rivers, but not lakes, they will just be slow like in the moats. walls needs to be build over
+the rivers now"**).** A cell shut by water alone - shallow or deep, but no sea and no mountain
+in it - where the water is no wider across than `RIVER_WIDEST` (48 px: the same `nav::narrow`,
+with its width and deep water let in; the broadest river a map makes is 40) is marked
+`RIVER_MARK` in its wear. It stays shut in `cost` and in `wade`: the living and the soldiers do
+not cross it. `dead_cost` gives it `COST_RIVER` (68: as much dearer than open ground as it is
+slower), so the dead's map-wide field and the tide lead through it - a raid no longer files
+over a bridge, it comes through the river as broad as it is; `Nav::river_at` says which cells
+they are and `dead_at` which cells are open to the dead on foot (`off_the_way`). On the pixels
+`Game::wades` takes a river's water, shallow or deep, as it takes a stream's, and `climb_pace`
+slows them to `MOAT_WADE_PACE` in it. A lake is broader and is no river; but a pond, or a
+lake's end, no broader than 48 px is waded as one. A wall crosses water up to
+`WALL_WATER_SPAN` (60 px), standing in it, and its cells there are stone to the dead as
+anywhere (`scan_cell` counts what stands on a pixel before the water under it): every river
+can be walled. What still goes by `wade`: the dead's own search for a way inside a town
+(`Nav::search`, a hound's) and `wade_far`.
+
 **Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
 `place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
@@ -1004,6 +1022,17 @@ the raid has to move to stand clear: nothing with room for its half each way, el
 is short on the one side, added to every walker's place as it opens. (A front's places are
 across from the middle of its own walkers, so a push that all of them share moves the raid
 itself over, till its way meets the line where it fits.)
+
+*It keeps to its slowest* (since 2026-11-29, the raid trials: `running.md`, `raidtrials`).
+Where some of a raid are slower than the rest by a twentieth and more - its giants, at half a
+skeleton's pace - `Front::slow` is the middle and mean rank of those, and `keeps_rank` holds
+each walker by them, not by the middle of all: nobody gets further ahead of the giants than
+its place is ahead of theirs. And a giant's place is at the column's head and in the first
+rank (its rank is 0 whatever `Fold::place` says). Till then each held only to the middle of
+them all, which a few giants hardly moved: the skeletons were at the halt 1,500 ticks before a
+giant that had 1,700 px to walk, waited out `RAID_MUSTER_TICKS` and stormed without it, and it
+came on alone. Now the first halts with its giants there and the horn blows 140 to 290 ticks
+later.
 
 Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
