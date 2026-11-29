@@ -110,7 +110,7 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   (farm fields), `haul.rs` (what is carried where), `settle.rs` (what villagers found on their
   own), `war.rs`, `nav.rs` (4 px cost grid and flow fields).
 - `src/render/` compositor and passes; `src/ui.rs` and `src/ui/card.rs` the interface;
-  `src/ui/menu.rs` the title, game, settings and key menus; `src/scene.rs` the title's scene; `src/ui/scroll.rs` the scrollbar; `src/ui/sounds.rs` the sound list (F8); `src/save.rs` saves; `src/clock.rs` the time (a browser's too); `src/browser.rs`, `src/audio_silent.rs` and `web/` the browser build;
+  `src/ui/menu.rs` the title, game, settings and key menus; `src/scene.rs` the title's scene; `src/ui/scroll.rs` the scrollbar; `src/ui/tools.rs` the debug tools (F8: the sound list `src/ui/sounds.rs`, COMMANDS, ENEMIES; the game's side `src/sim/debug.rs`, the peaceful town `running.md`); `src/save.rs` saves; `src/clock.rs` the time (a browser's too); `src/browser.rs`, `src/audio_silent.rs` and `web/` the browser build;
   `src/settings.rs` settings and key bindings (`settings.txt`).
 - A new building kind touches: `Kind` enum and `KINDS`, `name`, `parts`, `build_work`,
   `wood_cost`/`stone_cost`, `jobs`, `material`, `ui.rs` (menu, `kind_makes`,

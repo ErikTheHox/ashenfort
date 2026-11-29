@@ -10,7 +10,7 @@ use crate::audio::Audio;
 use ashenfort::config::*;
 use ashenfort::headless::{build_village, ready_town};
 use ashenfort::render::Frame;
-use ashenfort::save::{self, Header, Slot};
+use ashenfort::save::{self, Slot};
 use ashenfort::settings::{Action, Settings};
 use ashenfort::scene::Scene;
 use ashenfort::sim::Setup;
@@ -136,7 +136,7 @@ enum Page {
     Main,
     /// The new game page, on the title (its picks are the window's, kept from game to game).
     NewGame,
-    Load([Option<Header>; 2]),
+    Load(Saves),
     /// The settings; whether the pixel size's dropdown is open.
     Settings(bool),
     /// Asking before leaving the game for the title (`TO_TITLE`) or the desktop (`QUIT_GAME`).
@@ -156,15 +156,15 @@ enum Page {
 enum Screen {
     /// The saves there are, a line under the title (why a load failed), and the page open.
     /// (`best`: the longest a town has held on this machine, for the title menu.)
-    Title { saves: [Option<Header>; 2], note: String, page: Page, best: Option<String> },
+    Title { saves: Saves, note: String, page: Page, best: Option<String> },
     Loading(std::sync::mpsc::Receiver<Result<Session, String>>),
     /// The game; the day it was last autosaved on; the game menu's page and
     /// its note, if it is open; and whether the game was paused before.
     Playing { session: Box<Session>, saved_day: u32, menu: Option<Page>, note: String, was_paused: bool },
 }
 
-fn saves() -> [Option<Header>; 2] {
-    [save::peek(Slot::Save), save::peek(Slot::Autosave)]
+fn saves() -> Saves {
+    [save::peek(Slot::Save), save::peek(Slot::Autosave), save::peek(Slot::Peaceful)]
 }
 
 /// How long the longest-held town on this machine held, in words.
@@ -245,9 +245,10 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
             let menu = load_menu(saves);
             let over = menu.hit(ui, input.mx, input.my);
             menu.draw(ui, over);
+            let slots = load_slots(saves);
             match (esc, click.then_some(over).flatten()) {
-                (true, _) | (_, Some(BACK)) => Ask::Back,
-                (_, Some(k)) => Ask::Load([Slot::Save, Slot::Autosave][k]),
+                (true, _) => Ask::Back,
+                (_, Some(k)) => slots.get(k).map_or(Ask::Back, |&slot| Ask::Load(slot)),
                 _ => Ask::Nothing,
             }
         }

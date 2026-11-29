@@ -39,11 +39,17 @@ pub const MAP_TURN: u32 = 6;
 const MAGIC: &[u8; 8] = b"FDSAVE\x00\x02";
 const MAGIC_BINCODE: &[u8; 8] = b"FDSAVE\x00\x01";
 
-/// The player's save and the one made each day.
+/// The player's save and the one made each day - and the peaceful town
+/// (the owner, 2026-11-29): a town left to itself for two years with no
+/// raids, to try defences and waves on with the debug tools (F8). The game
+/// never writes that one: it is made by the headless scenario `peaceful`
+/// and laid in the save folder, and the LOAD list offers it while it lies
+/// there; saved while played, it goes to the player's save as any game.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Slot {
     Save,
     Autosave,
+    Peaceful,
 }
 
 impl Slot {
@@ -51,6 +57,7 @@ impl Slot {
         folder().join(match self {
             Slot::Save => "save.fd",
             Slot::Autosave => "autosave.fd",
+            Slot::Peaceful => "peaceful.fd",
         })
     }
 }

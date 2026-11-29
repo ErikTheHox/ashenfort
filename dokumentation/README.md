@@ -36,6 +36,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [readme/](readme/README.md) | The four pictures the repository's README shows, from the `promo` scenario |
 | [town-plan/](town-plan/README.md) | Screenshots of the town plan panel: even shares and at war |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
+| [debug-tools/](debug-tools/README.md) | Screenshots of the debug tools (F8, 2026-11-29): COMMANDS and ENEMIES, a garrison, a wall and a company there at once, a wave spawned by hand |
 | [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |
 | [carts-and-camps-plan.md](carts-and-camps-plan.md) | Plan (2026-11-18): a bigger logistics center, timber, harvest and traders' wagons; travellers camping in clearings they find or fell |
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |

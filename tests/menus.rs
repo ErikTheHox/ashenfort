@@ -560,6 +560,29 @@ fn the_sound_list_keeps_what_was_heard_and_what_is_locked() {
     assert!(!list.open);
 }
 
+/// The peaceful town (the owner, 2026-11-29): a third row of the load
+/// list while its file lies in the save folder, loaded from its own slot;
+/// CONTINUE never takes it for the game left off.
+#[test]
+fn the_load_list_offers_the_peaceful_town_when_it_is_there() {
+    use ashenfort::save::{Header, Slot, MAP_TURN};
+    use ashenfort::ui::menu::{load_menu, load_slots, newest, title_menu, CONTINUE, LOAD};
+    let header = |label: &str, written| Some(Header { label: label.to_string(), written, map: MAP_TURN, build: String::new(), old: false });
+    let without = [header("Y1 SUMMER 4, 42 PEOPLE", 5), None, None];
+    let names = |m: &ashenfort::ui::menu::Menu| m.items.iter().map(|i| i.0.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&load_menu(&without)), ["SAVE: Y1 SUMMER 4, 42 PEOPLE", "AUTOSAVE: NONE", "BACK"]);
+    assert_eq!(load_slots(&without), [Slot::Save, Slot::Autosave]);
+    let with = [header("Y1 SUMMER 4, 42 PEOPLE", 5), None, header("Y3 SPRING 1, 767 PEOPLE", 9)];
+    assert_eq!(names(&load_menu(&with)), ["SAVE: Y1 SUMMER 4, 42 PEOPLE", "AUTOSAVE: NONE", "PEACEFUL TOWN: Y3 SPRING 1, 767 PEOPLE", "BACK"]);
+    assert_eq!(load_slots(&with), [Slot::Save, Slot::Autosave, Slot::Peaceful]);
+    assert_eq!(newest(&with), Some(Slot::Save), "CONTINUE loads the player's own, though the peaceful town is newer");
+    // With the peaceful town alone there is something to LOAD, nothing to CONTINUE.
+    let alone = [None, None, header("Y3 SPRING 1, 767 PEOPLE", 9)];
+    let title = title_menu(&alone, "", None);
+    assert!(title.items[LOAD].1 && !title.items[CONTINUE].1 && newest(&alone).is_none());
+    assert!(Slot::Peaceful.path().ends_with("peaceful.fd"));
+}
+
 /// The debug tools' window (the owner, 2026-11-29; F8): three tabs, the
 /// sound list the first of them, still pressed as before. COMMANDS'
 /// switches set the game's; ENEMIES spawns a default wave or the player's

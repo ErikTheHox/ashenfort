@@ -481,6 +481,8 @@ pub fn run(args: &Args) {
             let saves = [
                 Some(Header { label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2, map: MAP_TURN, build: String::new(), old: false }),
                 Some(Header { label: "FROM BEFORE SAVES CARRIED OVER".to_string(), written: 0, map: 0, build: String::new(), old: true }),
+                // (And the peaceful town, its file in the save folder.)
+                Some(Header { label: "Y3 SPRING 1, 767 PEOPLE".to_string(), written: 1, map: MAP_TURN, build: String::new(), old: false }),
             ];
             draw_backdrop(&mut frame);
             ui.clear();
@@ -2548,7 +2550,7 @@ fn title_scene(args: &Args) {
                 let (mut frame, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
                 scene.draw(&mut frame, 1.0 / 30.0);
                 ui.clear();
-                title_menu(&[None, None], "", None).draw(&mut ui, Some(CONTINUE));
+                title_menu(&[None, None, None], "", None).draw(&mut ui, Some(CONTINUE));
                 let file = format!("title_{}_{name}_{w}.png", if rain { "rain" } else { "dry" });
                 save_png(&under(&frame, &ui), &Path::new(&args.out).join(file), 1);
             }

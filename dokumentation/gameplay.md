@@ -1603,6 +1603,13 @@ its kind before). `NEW GAME`, `KEEP WATCHING` (the game runs on
 among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
 (`dokumentation/menus/game_over.png`)
 
+A town the **debug tools** were used in (`F8`: instant build, instant garrison, the dead
+switched off or on, a wave spawned by hand - [running.md](running.md), *The debug tools*) is
+marked for good, the mark kept in its save: its fall is shown on the game over page but not
+written into the table. None of the tools is the game's own doing: with them off and unused
+the rules are as they were. The **peaceful town** (a town two years old that no raid has come
+to, loaded from a row of its own in the LOAD list) is where they are meant to be tried.
+
 ## Weather
 
 Some days bring a shower: four in ten in spring, three in ten in summer, half the days of autumn,
