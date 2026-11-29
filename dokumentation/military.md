@@ -652,6 +652,13 @@ other castle-building games; the rules are our own.
      Since 2026-11-19 every shot - a bowman's, a tower's, a ballista's - is aimed where its
      target will be when it comes down, going on as it went the tick before: before, a running
      hound was all but never hit (six raiders spent some 40 arrows each on one).
+     **A tower's ten loose a stream, not a volley** (since 2026-11-29, the owner: "fire in a
+     stream of arrows, staggered ... if they shoot at 10 different targets thats the best"): each
+     bowman on it once in 50 ticks as before, but one after another, an arrow every 5 ticks,
+     each from where they stand and each at one of the dead of their own - the ten nearest the
+     tower; with fewer of the dead in reach than bowmen they share them out evenly. As many
+     arrows as before, but no longer all at the nearest: the foremost of a wave is shot at by
+     one bow, not ten.
    - **Refilling:** a bowman with an empty quiver fetches more from the nearest store with arrows
      within 400 px - the arrow supply is for this - and refills at the garrison on getting back.
    - **Standing down:** when the dead are gone, the lances go back to their garrisons.

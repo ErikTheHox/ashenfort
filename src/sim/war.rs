@@ -483,6 +483,10 @@ const TOWER_PLACES: [(f32, f32); TOWER_ARCHERS] = [
     (0.0, -12.5),
     (0.0, 0.0),
 ];
+/// When in every SHOOT_TICKS each place on a tower looses, in tenths of it:
+/// ten up, an arrow every tenth - a stream, not a volley (the owner,
+/// 2026-11-29) - and with fewer up, theirs still spread over the time.
+const TOWER_BEAT: [u64; TOWER_ARCHERS] = [0, 5, 2, 7, 1, 6, 3, 8, 4, 9];
 /// Where a ballista's crew stand: either side of the stock, behind the bow.
 const BALLISTA_PLACES: [(f32, f32); BALLISTA_CREW] = [(-3.0, -2.5), (3.0, -2.5)];
 
@@ -1380,6 +1384,7 @@ impl Game {
             let up: Vec<usize> = hiding.into_iter().chain(guards).take(TOWER_ARCHERS - crew).collect();
             let ids: Vec<u32> = up.iter().map(|&i| self.npcs[i].id).collect();
             self.tower_up.extend(ids);
+            let marks = self.tower_marks(pose);
             for (place, &i) in up.iter().enumerate() {
                 let corner = TOWER_PLACES[crew + place];
                 let at = pose.world(corner.0, corner.1);
@@ -1391,10 +1396,12 @@ impl Game {
                     (n.x, n.y) = (n.x + (at.0 - n.x) / d * step, n.y + (at.1 - n.y) / d * step);
                 }
                 (n.tx, n.ty) = at;
-                let Some(k) = self.nearest_dead(at.0, at.1, BOW_RANGE * TOWER_REACH, true) else { continue };
+                let Some(k) = self.tower_mark(&marks, crew + place) else { continue };
                 self.npcs[i].look = (self.skeletons[k].x, self.skeletons[k].y);
+                // (From where they stand, not from a place not yet reached.)
+                let at = (self.npcs[i].x, self.npcs[i].y);
                 let target = self.lead(k, at, ARROW_SPEED);
-                if !(self.clock.tick + self.npcs[i].id as u64).is_multiple_of(SHOOT_TICKS as u64) {
+                if !self.tower_beat(crew + place) {
                     continue;
                 }
                 let Some(iron) = self.draw_arrow(tower) else { continue };
@@ -1464,12 +1471,47 @@ impl Game {
             let g = s.garrison;
             self.fill_quiver(s, g);
         }
-        let Some(d) = self.nearest_dead(s.x, s.y, BOW_RANGE * TOWER_REACH, true) else { return };
+        let marks = self.tower_marks(pose);
+        let Some(d) = self.tower_mark(&marks, place) else { return };
         let at = (self.skeletons[d].x, self.skeletons[d].y);
         s.look = at;
-        if s.cool == 0 && s.arrows > 0 {
+        if self.tower_beat(place) && s.arrows > 0 {
             self.loose(s, at);
         }
+    }
+
+    /// The dead a tower's bowmen shoot at: the TOWER_ARCHERS nearest it
+    /// within its reach, the nearest first, and how many they are.
+    fn tower_marks(&self, pose: Pose) -> ([usize; TOWER_ARCHERS], usize) {
+        let reach = (BOW_RANGE * TOWER_REACH).powi(2);
+        let (mut near, mut n) = ([(0.0f32, 0usize); TOWER_ARCHERS], 0);
+        for (k, d) in self.skeletons.iter().enumerate() {
+            let far = (d.x - pose.x).powi(2) + (d.y - pose.y).powi(2);
+            if far >= reach || (n == TOWER_ARCHERS && far >= near[n - 1].0) {
+                continue;
+            }
+            n = (n + 1).min(TOWER_ARCHERS);
+            near[n - 1] = (far, k);
+            let mut j = n - 1;
+            while j > 0 && near[j].0 < near[j - 1].0 {
+                near.swap(j, j - 1);
+                j -= 1;
+            }
+        }
+        (near.map(|(_, k)| k), n)
+    }
+
+    /// Whom the bowman in `place` on a tower shoots at: each one of their
+    /// own while there are as many of the dead in reach as bowmen, and
+    /// shared out evenly when there are fewer (the owner, 2026-11-29).
+    fn tower_mark(&self, (marks, n): &([usize; TOWER_ARCHERS], usize), place: usize) -> Option<usize> {
+        (*n > 0).then(|| marks[place % n])
+    }
+
+    /// Is it the turn of the bowman in `place` on a tower to loose? Once in
+    /// SHOOT_TICKS each, on their own beat (`TOWER_BEAT`).
+    fn tower_beat(&self, place: usize) -> bool {
+        (self.clock.tick + TOWER_BEAT[place % TOWER_ARCHERS] * SHOOT_TICKS as u64 / TOWER_ARCHERS as u64).is_multiple_of(SHOOT_TICKS as u64)
     }
 
     /// The tower or ballista a soldier of company `k`, in `place`, mans -
