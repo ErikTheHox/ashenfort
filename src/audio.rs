@@ -1,10 +1,15 @@
-//! The window's sound (`kira`): the effects of what the sim notes
+//! The window's sound: the effects of what the sim notes
 //! (`Game::sounds`), heard where the camera is - those on screen only, quieter
 //! the further out it is zoomed and toward the edges, panned to their side,
 //! each a little varied. A sound with several takes (`axe_1`,
 //! `axe_2` ...) plays one of them in turn; a noise with none (the spade's,
 //! since 2026-11-25) is not heard. With no sound device the game runs
 //! silent.
+//!
+//! What is heard is decided here, the same in every build; what plays it is
+//! the `device` (since 2026-11-29): `kira` over the system's sound in the
+//! Windows and Linux builds (`audio_kira.rs`), the page's own Web Audio in
+//! a browser (`audio_web.rs`).
 
 use ashenfort::render::figure::Act;
 use ashenfort::render::Camera;
@@ -12,17 +17,17 @@ use ashenfort::sim::building::Kind;
 use ashenfort::sim::dead::War;
 use ashenfort::sim::Game;
 use ashenfort::world::{is_water, CATTLE, SHEEP};
-use kira::sound::static_sound::StaticSoundHandle;
-use kira::sound::streaming::{StreamingSoundData, StreamingSoundHandle};
-use kira::sound::{FromFileError, PlaybackState};
 use ashenfort::settings::Settings;
 use ashenfort::sim::noise::{Heard, Noise};
 use ashenfort::ui::sounds::{Played, Voice};
-use kira::sound::static_sound::StaticSoundData;
-use kira::track::{TrackBuilder, TrackHandle};
-use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Panning, PlaybackRate, Tween};
-use std::io::Cursor;
 
+#[cfg_attr(not(target_arch = "wasm32"), path = "audio_kira.rs")]
+#[cfg_attr(target_arch = "wasm32", path = "audio_web.rs")]
+mod device;
+use device::Device;
+
+// (SFX and MUSIC: every sound file's name - and, but in a browser, where
+// the page fetches them, its bytes: `build.rs`.)
 include!(concat!(env!("OUT_DIR"), "/sounds.rs"));
 
 /// The file name (before any `_1`, `_2`) each noise is played from.
@@ -177,13 +182,10 @@ const BUILDING_GAP: f32 = 7.0;
 const NIGHT_ANIMAL_DB: f32 = -10.0;
 
 pub struct Audio {
-    /// Kept while the game runs: the sound stops when it goes.
-    _manager: Option<AudioManager<DefaultBackend>>,
-    effects: Option<TrackHandle>,
-    /// The town's life: the beds, work and animals, on a track of their own.
-    ambience: Option<TrackHandle>,
-    /// Each bed playing, and the level (0 to 1) it was last faded to.
-    beds: Vec<(StaticSoundHandle, f32)>,
+    /// What plays it: the system's sound, or the page's.
+    device: Device,
+    /// The level (0 to 1) each bed was last faded to.
+    beds: [f32; BEDS.len()],
     /// Seconds to the next animal heard, and to the next stroke of work.
     animal_in: f32,
     /// Seconds to the next building heard at work.
@@ -199,47 +201,34 @@ pub struct Audio {
     indoors: std::collections::HashSet<u32>,
     /// Tunes started, to take each set's (the day's, the night's) in turn.
     played: usize,
-    /// The music: its track, the tune playing (its place in MUSIC) and
-    /// seconds of quiet left before the next.
-    music_track: Option<TrackHandle>,
-    tune: Option<(usize, StreamingSoundHandle<FromFileError>)>,
+    /// The music: the tune playing (its place in MUSIC) and seconds of
+    /// quiet left before the next.
+    tune: Option<usize>,
     quiet: f32,
     /// The war as the music has it, seconds to the next look at it, and how
     /// long it has been easier than that (`WAR_COOL`).
     war: War,
     war_in: f32,
     cooling: f32,
-    /// Every sound effect built in, by name.
-    sounds: Vec<(&'static str, StaticSoundData)>,
     /// Which take of each comes next, and a little randomness.
     turn: u32,
     seed: u32,
     /// The sounds started since the sound list last took them (`ui::sounds`).
     pub notes: Vec<Played>,
     /// The file the sound list is playing, to stop it for the next.
-    audition: Option<(&'static str, StaticSoundHandle)>,
+    audition: Option<&'static str>,
 }
 
 impl Audio {
     /// The sound device and the effects, at the settings' volume; silent if there is no device.
     pub fn new(settings: &Settings) -> Audio {
-        let mut manager = AudioManager::<DefaultBackend>::new(AudioManagerSettings::default()).ok();
-        let effects = manager.as_mut().and_then(|m| m.add_sub_track(TrackBuilder::new()).ok());
-        let mut ambience = manager.as_mut().and_then(|m| m.add_sub_track(TrackBuilder::new()).ok());
-        let music_track = manager.as_mut().and_then(|m| m.add_sub_track(TrackBuilder::new()).ok());
-        let sounds: Vec<(&'static str, StaticSoundData)> = SFX.iter().filter_map(|&(name, bytes)| Some((name, StaticSoundData::from_cursor(Cursor::new(bytes)).ok()?))).collect();
+        let mut device = Device::new();
         // The beds start at once, silent, looped, each at its own point so they never line up.
-        let mut beds = Vec::new();
-        if let Some(track) = ambience.as_mut() {
-            for (k, name) in BEDS.iter().enumerate() {
-                let Some((_, data)) = sounds.iter().find(|(n, _)| n == name) else { continue };
-                let start = data.duration().as_secs_f64() * k as f64 / BEDS.len() as f64;
-                if let Ok(h) = track.play(data.clone().loop_region(..).start_position(start).volume(Decibels::SILENCE)) {
-                    beds.push((h, 0.0));
-                }
-            }
+        for (k, name) in BEDS.iter().enumerate() {
+            // (Every bed has its sound: `the_town_has_its_sounds`.)
+            device.bed(SFX.iter().position(|(n, _)| n == name).unwrap_or(usize::MAX), k as f64 / BEDS.len() as f64);
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, saw_in: 0.0, cart_in: 3.0, door_in: 5.0, march_in: 0.0, indoors: std::collections::HashSet::new(), played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9, notes: Vec::new(), audition: None };
+        let mut audio = Audio { device, beds: [0.0; BEDS.len()], animal_in: 4.0, building_in: 2.0, work_in: 0.0, saw_in: 0.0, cart_in: 3.0, door_in: 5.0, march_in: 0.0, indoors: std::collections::HashSet::new(), played: 0, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, turn: 0, seed: 0x9E37_79B9, notes: Vec::new(), audition: None };
         audio.set_volumes(settings);
         audio
     }
@@ -247,17 +236,9 @@ impl Audio {
     /// The tracks' volumes from the settings (0 to 10; 0 is silence).
     pub fn set_volumes(&mut self, settings: &Settings) {
         // (Each track's slider and the master's, linear in the sound's
-        // level, multiplied: `slider_db`.)
-        let db = |v: u8| if v == 0 || settings.master == 0 { Decibels::SILENCE } else { Decibels(slider_db(v) + slider_db(settings.master)) };
-        if let Some(t) = self.effects.as_mut() {
-            t.set_volume(db(settings.effects), Tween::default());
-        }
-        if let Some(t) = self.ambience.as_mut() {
-            t.set_volume(db(settings.ambience), Tween::default());
-        }
-        if let Some(t) = self.music_track.as_mut() {
-            t.set_volume(if settings.music == 0 || settings.master == 0 { Decibels::SILENCE } else { Decibels(db(settings.music).0 + MUSIC_GAIN_DB) }, Tween::default());
-        }
+        // level, multiplied: `slider_db`. None: silence.)
+        let db = |v: u8| (v != 0 && settings.master != 0).then(|| slider_db(v) + slider_db(settings.master));
+        self.device.volumes(db(settings.effects), db(settings.ambience), db(settings.music).map(|db| db + MUSIC_GAIN_DB));
     }
 
     /// The music for the hour: the day's tunes by day (`town_day`,
@@ -268,7 +249,6 @@ impl Audio {
     /// tunes come in at once (a quick fade) and follow each other with no
     /// quiet; the threat's leave 3 s between.
     fn music(&mut self, want: Option<&str>, dt: f32, out: f32) {
-        let fade = |s: f32| Tween { duration: std::time::Duration::from_secs_f32(s), ..Default::default() };
         let battle = want == Some("battle");
         let gap = match want {
             Some("battle") => 0.0,
@@ -276,12 +256,12 @@ impl Audio {
             _ => MUSIC_QUIET,
         };
         let set: Vec<usize> = want.map_or(Vec::new(), |w| (0..MUSIC.len()).filter(|&k| MUSIC[k].0 == w || MUSIC[k].0.strip_prefix(w).is_some_and(|r| r.starts_with('_'))).collect());
-        if let Some((k, h)) = self.tune.as_mut() {
-            if h.state() == PlaybackState::Stopped {
+        if let Some(k) = self.tune {
+            if self.device.tune_over() {
                 self.tune = None;
                 self.quiet = gap;
-            } else if !set.contains(k) {
-                h.stop(fade(if battle { 1.5 } else { out }));
+            } else if !set.contains(&k) {
+                self.device.tune_stop(if battle { 1.5 } else { out });
                 self.tune = None;
                 self.quiet = if battle { 0.0 } else { out * 0.6 };
             }
@@ -290,13 +270,14 @@ impl Audio {
             return;
         }
         self.quiet -= dt;
-        // (The battle back while its tune fades out: it comes in at once.)
-        let (false, true, Some(track)) = (set.is_empty(), self.quiet <= 0.0 || battle, self.music_track.as_mut()) else { return };
+        // (The battle back while its tune fades out: it comes in at once.
+        // And nothing while nothing can be heard - no device; a page not
+        // clicked yet: the tune is begun when it can be.)
+        let (false, true, true) = (set.is_empty(), self.quiet <= 0.0 || battle, self.device.ready()) else { return };
         let k = set[self.played % set.len()];
         self.played += 1;
-        let Ok(data) = StreamingSoundData::from_cursor(Cursor::new(MUSIC[k].1)) else { return };
-        if let Ok(h) = track.play(data.fade_in_tween(Some(fade(if battle { 0.5 } else { 4.0 })))) {
-            self.tune = Some((k, h));
+        if self.device.tune(k, if battle { 0.5 } else { 4.0 }) {
+            self.tune = Some(k);
         }
     }
 
@@ -314,11 +295,11 @@ impl Audio {
 
     /// Fades each bed toward its level (0 to 1) over a second, if it has moved.
     fn fade(&mut self, levels: &[f32; BEDS.len()]) {
-        for (((h, was), &to), &bed_db) in self.beds.iter_mut().zip(levels).zip(&BED_DB) {
-            if (to - *was).abs() > 0.03 || (to == 0.0 && *was != 0.0) {
-                let db = if to <= 0.01 { Decibels::SILENCE } else { Decibels(-36.0 * (1.0 - to.min(1.0)) + bed_db) };
-                h.set_volume(db, Tween { duration: std::time::Duration::from_secs(1), ..Default::default() });
-                *was = to;
+        for (bed, (&to, &bed_db)) in levels.iter().zip(&BED_DB).enumerate() {
+            let was = self.beds[bed];
+            if (to - was).abs() > 0.03 || (to == 0.0 && was != 0.0) {
+                self.device.bed_volume(bed, (to > 0.01).then(|| -36.0 * (1.0 - to.min(1.0)) + bed_db), 1.0);
+                self.beds[bed] = to;
             }
         }
     }
@@ -534,18 +515,21 @@ impl Audio {
 
     /// As `play`, on the ambience's track or the effects'.
     fn play_on(&mut self, ambience: bool, name: &str, db: f32, pan: f32) -> bool {
-        let takes: Vec<&(&'static str, StaticSoundData)> = self.sounds.iter().filter(|(n, _)| *n == name || n.strip_prefix(name).is_some_and(|r| r.starts_with('_') && r[1..].bytes().all(|b| b.is_ascii_digit()))).collect();
-        let track = if ambience { self.ambience.as_mut() } else { self.effects.as_mut() };
-        let (Some(track), false) = (track, takes.is_empty()) else { return false };
+        // The takes that can be played, each with its length (in a browser
+        // not those still to be fetched).
+        let is_take = |n: &str| n == name || n.strip_prefix(name).is_some_and(|r| r.starts_with('_') && r[1..].bytes().all(|b| b.is_ascii_digit()));
+        let takes: Vec<(usize, f32)> = (0..SFX.len()).filter(|&k| is_take(SFX[k].0)).filter_map(|k| Some((k, self.device.secs(k)?))).collect();
+        if takes.is_empty() || !self.device.ready() {
+            return false;
+        }
         self.turn = self.turn.wrapping_add(1);
         self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         let wobble = |k: u32| ((self.seed >> k) & 255) as f32 / 255.0 - 0.5;
-        let (take, data) = takes[self.turn as usize % takes.len()];
+        let (take, secs) = takes[self.turn as usize % takes.len()];
         let rate = 1.0 + 0.08 * wobble(16) as f64;
-        let sound = data.volume(Decibels(db + 2.0 * wobble(8))).panning(Panning(pan)).playback_rate(PlaybackRate(rate));
-        let played = track.play(sound).is_ok();
+        let played = self.device.play(ambience, take, db + 2.0 * wobble(8), pan, rate);
         if played {
-            self.notes.push(Played { name: take, voice: if ambience { Voice::Town } else { Voice::Effect }, db, secs: (data.duration().as_secs_f64() / rate) as f32 });
+            self.notes.push(Played { name: SFX[take].0, voice: if ambience { Voice::Town } else { Voice::Effect }, db, secs: (secs as f64 / rate) as f32 });
         }
         played
     }
@@ -559,22 +543,18 @@ impl Audio {
     /// What goes on sounding, for the sound list: the beds that are heard,
     /// each as loud as it is faded to, and the tune.
     pub fn playing(&self) -> Vec<Played> {
-        let beds = self.beds.iter().zip(BEDS).zip(BED_DB).filter(|(((_, level), _), _)| *level > 0.01).map(|(((_, level), name), db)| Played { name, voice: Voice::Bed, db: -36.0 * (1.0 - level.min(1.0)) + db, secs: 0.0 });
-        beds.chain(self.tune.iter().map(|(k, _)| Played { name: MUSIC[*k].0, voice: Voice::Music, db: 0.0, secs: 0.0 })).collect()
+        let beds = self.beds.iter().zip(BEDS).zip(BED_DB).filter(|((level, _), _)| **level > 0.01).map(|((level, name), db)| Played { name, voice: Voice::Bed, db: -36.0 * (1.0 - level.min(1.0)) + db, secs: 0.0 });
+        beds.chain(self.tune.iter().map(|k| Played { name: MUSIC[*k].0, voice: Voice::Music, db: 0.0, secs: 0.0 })).collect()
     }
 
     /// The sound list's play button: the file `name` as it is - full, in
     /// the middle, unvaried - instead of the one it played before; pressed
     /// again while it sounds, it only stops.
     pub fn audition(&mut self, name: &str) {
-        let again = self.audition.take().is_some_and(|(was, mut h)| {
-            let sounding = h.state() == PlaybackState::Playing;
-            h.stop(Tween::default());
-            sounding && was == name
-        });
-        let (false, Some(track), Some((take, data))) = (again, self.effects.as_mut(), self.sounds.iter().find(|(n, _)| *n == name)) else { return };
-        if let Ok(h) = track.play(data.clone()) {
-            self.audition = Some((take, h));
+        let again = self.audition.take().is_some_and(|was| self.device.audition_stop() && was == name);
+        let (false, Some(k)) = (again, SFX.iter().position(|(n, _)| *n == name)) else { return };
+        if self.device.audition(k) {
+            self.audition = Some(SFX[k].0);
         }
     }
 }
@@ -685,6 +665,9 @@ mod tests {
     }
 
     use super::*;
+    use kira::sound::static_sound::StaticSoundData;
+    use kira::sound::streaming::StreamingSoundData;
+    use std::io::Cursor;
 
     /// Every sound built in reads as Ogg, and every noise has a take to play.
     #[test]

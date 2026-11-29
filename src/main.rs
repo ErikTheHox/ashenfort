@@ -2,11 +2,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
-// (In a browser the game is silent: `audio_silent.rs`.)
-#[cfg(not(target_arch = "wasm32"))]
-mod audio;
-#[cfg(target_arch = "wasm32")]
-#[path = "audio_silent.rs"]
+// (What is heard; played by the system's sound, or in a browser the page's.)
 mod audio;
 #[cfg(target_arch = "wasm32")]
 mod browser;
