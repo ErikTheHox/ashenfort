@@ -227,14 +227,13 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 34] = [
+pub const TRADES: [Kind; 33] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
     Kind::Farm,
     // One hand each, who does other work while nobody waits to be buried.
     Kind::Graveyard,
-    Kind::MassGrave,
     Kind::Forager,
     Kind::Hunter,
     Kind::HayCutter,
@@ -680,10 +679,14 @@ pub struct Game {
     pub bodies: Vec<remember::Body>,
     /// The last LOSSES_KEPT lost to the town, why, when and where (`lose`).
     pub losses: Vec<remember::Lost>,
-    /// The fallen dead (the enemy) lying where they were cut down, till a
-    /// mass grave's diggers throw them in - or a necromancer raises them.
+    /// The fallen dead (the enemy) lying where they were cut down, a day
+    /// (`remember::fade_bones`) - or till a necromancer raises them.
     #[serde(default)]
-    pub foes: Vec<remember::Body>,
+    pub foes: Vec<remember::Fallen>,
+    /// The ground stained dark where they fell: the square (of
+    /// STAIN_SQUARE px) and the day of the last to fall there.
+    #[serde(default)]
+    pub stains: Vec<(i16, i16, u32)>,
     pub graves: Vec<(Pose, (f32, f32), u32)>,
     pub remains: Vec<remember::Remains>,
     /// Logs left lying where a group felled the trees to camp.
@@ -1030,6 +1033,7 @@ impl Game {
             bodies: Vec::new(),
             losses: Vec::new(),
             foes: Vec::new(),
+            stains: Vec::new(),
             graves: Vec::new(),
             remains: Vec::new(),
             logs_lying: Vec::new(),
@@ -1199,6 +1203,7 @@ impl Game {
         }
         if tick % 60 == 37 {
             self.keep_score();
+            self.fade_bones();
         }
         // (A damaged building mends by the hour: `dead::mend`.)
         if tick % (DAY_TICKS as u64 / 24) == 53 {
@@ -1589,7 +1594,6 @@ impl Game {
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
                     Kind::FireBrigade => BRIGADE_HORSES,
-                    Kind::MassGrave => MINE_CART_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     _ => return None,
                 };
@@ -2685,9 +2689,6 @@ impl Game {
             kiln: 0,
             line: piece,
             deck: Vec::new(),
-            pit_dug: 0,
-            pit_dead: 0,
-            pit_fill: 0,
             tool_wear: 0,
             seat_next: 0,
             rally: None,

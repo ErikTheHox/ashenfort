@@ -2392,19 +2392,22 @@ The graveyard's fenced ground is square (`GRAVE_PEN_HALF`, since 2026-11-22): `P
 three rows of seven inside it, `in_ground` and `reach_all` test the square, the fence is drawn
 side by side in `decor`.
 
-A destroyed skeleton (not a crow, not a bloated one) is pushed onto `Game::foes` (`Game::fall`),
-where it lies, drawn as bones (`render::life`), till a mass grave takes it; a necromancer's
-`conjure` looks over `bodies` and `foes` together (an index past `bodies.len()` is a foe). A mass
-grave (`Kind::MassGrave`, its pit `MASS_GRAVE`, 16 x 22 px) keeps its pit's state on the building
-(`pit_dug`, `pit_dead`, `pit_fill`). Its two diggers (`Game::mass_bury`) each stand at their own
-place on the pit's long sides (by their id): digging adds to `pit_dug` up to `MASS_GRAVE_DIG`;
-then each fetches the nearest foe in the field's reach and throws them in (`pit_dead`, and
-`made[0]`); at `MASS_GRAVE_HOLDS` they shovel `pit_fill` up to `MASS_GRAVE_FILL`, and the pit is
-reset to be dug again (`made[1]` counts pits covered). A digger called away with a foe lays it
-down as a foe again. `render::life::mass_grave` draws, over the pit's `M_TRENCH` floor, the earth
-not dug yet, the bones by `pit_dead` in rows of three from the far end, and the earth shovelled
-back. Villagers found one by `found_graveyard_kind` when `MASS_GRAVE_FOUND` foes lie out and
-there is none, another for every `MASS_GRAVE_MORE` more.
+A destroyed skeleton (not a crow, not a bloated one) is pushed onto `Game::foes` (`Game::fall`)
+as a `remember::Fallen` - where, and the tick it fell - and lies there, drawn as bones
+(`render::life`), for `BONES_TICKS` (a day): `fade_bones` drops the older ones every 60 ticks
+(since 2026-11-29, [siege-plan.md](siege-plan.md), C; a save's from before have no tick and
+are gone at once). A necromancer's `conjure` looks over `bodies` and `foes` together (an
+index past `bodies.len()` is a foe) meanwhile, as before. `fall` also stains the ground:
+`Game::stains`, the square of `STAIN_SQUARE` px it fell in with the day (one stain to a
+square, the day made new by the next to fall there - so a field of the fallen is as many
+stains as its ground, however many fell), dropped by `remember` after `STAIN_DAYS`.
+`clutter_pass` draws each as 96 dark points thick about the square's middle and thinning
+past its edges, on bare ground only, fading with its age: nothing in the world's layers, the
+walking grid or the saved chunks. **The mass grave is gone** (`Kind::MassGrave`, its diggers'
+`mass_bury` and horse cart, its founding in `settle`, its pit's state on a building, its
+picture): the owner's ruling of the same day - with raids by the thousand nobody could cart
+them. A save's mass graves are pulled down as it loads, as any building of a kind gone
+(`lenient`, `Game::after_load`).
 
 Bones and blood (`Game::remains`) are pushed where a skeleton is destroyed, a villager is struck
 down or a soldier falls; burned buildings' poses go into `Game::ruins` before they are

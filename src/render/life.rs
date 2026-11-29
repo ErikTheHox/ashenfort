@@ -7,9 +7,9 @@
 
 use super::palette::{Pal, Rgb};
 use super::{figure, hand_cart, horse, sprite, wagon, Camera, Frame};
-use crate::config::{DAY_TICKS, MASS_GRAVE_DIG, MASS_GRAVE_FILL, MASS_GRAVE_HOLDS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS};
+use crate::config::{DAY_TICKS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS, STAIN_DAYS, STAIN_SQUARE};
 use crate::rng::hash2;
-use crate::sim::building::{Building, Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, GRAVE_PEN, MASS_GRAVE_HALF, RAIL_OUT};
+use crate::sim::building::{Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, GRAVE_PEN, RAIL_OUT};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
@@ -76,50 +76,6 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
 
 /// Marks on the ground, woodpiles, carts standing at the stores, the
 /// stocks; the shells of burned buildings; bones and blood.
-/// What lies in a mass grave's pit, over its dark floor: earth not dug
-/// out yet (from the gate end back, as it is dug the far end opens first);
-/// the dead thrown in, bones in rows from the far end; earth shovelled back
-/// over them, from the far end, once it is full.
-fn mass_grave(frame: &mut Frame, cam: &Camera, b: &Building) {
-    const EARTH: [Rgb; 2] = [[104, 80, 56], [90, 68, 48]];
-    const BONE: [Rgb; 2] = [[224, 218, 200], [190, 184, 166]];
-    let p = &b.pose;
-    let (hu, hv) = (MASS_GRAVE_HALF.0 - 1.0, MASS_GRAVE_HALF.1 - 1.0);
-    let len = 2.0 * hv;
-    // How far from the far end (v = -2 MASS_GRAVE_HALF.1) the pit is open,
-    // and how far the earth is back over it.
-    let dug = len * b.pit_dug.min(MASS_GRAVE_DIG) as f32 / MASS_GRAVE_DIG as f32;
-    let covered = len * b.pit_fill.min(MASS_GRAVE_FILL) as f32 / MASS_GRAVE_FILL as f32;
-    let (fw, fh) = (frame.w, frame.h);
-    let (cx, cy) = cam.to_frame(fw, fh, p.x, p.y);
-    let r = ((2.0 * MASS_GRAVE_HALF.1 + 2.0) / cam.zoom as f32).ceil() as i32 + 1;
-    if cx < -r || cy < -r || cx > fw as i32 + r || cy > fh as i32 + r {
-        return;
-    }
-    for py in cy - r..=cy + r {
-        for px in cx - r..=cx + r {
-            let (wx, wy) = cam.to_world(fw, fh, px, py);
-            let (u, v) = p.local(wx, wy);
-            let from_far = v + 2.0 * MASS_GRAVE_HALF.1 - 1.0;
-            if u.abs() >= hu || from_far < 0.0 || from_far >= len {
-                continue;
-            }
-            let h = hash2(wx as u32, wy as u32, 0x6A) as usize;
-            if from_far >= dug || from_far < covered {
-                frame.put(px, py, EARTH[h % 2]);
-                continue;
-            }
-            // The dead: three across, a row of them every 3 px, each a
-            // skull and a few bones, the far rows first.
-            let (col, row) = (((u + hu) / (2.0 * hu / 3.0)).floor() as i32, (from_far / 3.0).floor() as i32);
-            let k = row * 3 + col;
-            if k < b.pit_dead as i32 && k < MASS_GRAVE_HOLDS as i32 && (h % 3 != 0) {
-                frame.put(px, py, BONE[(h / 3) % 2]);
-            }
-        }
-    }
-}
-
 pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
@@ -132,9 +88,6 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
         let reach = p.radius() + 30.0;
         if seen(cam, frame, p.x, p.y, (reach / cam.zoom as f32) as i32).is_none() {
             continue;
-        }
-        if b.built && b.kind() == Kind::MassGrave {
-            mass_grave(frame, cam, b);
         }
         // A site being built: chips and offcuts all round it.
         let spec = if b.built { marks(b.kind(), p.front()) } else { Some(((0.0, 0.0), (p.radius() + 1.0, p.radius() + 7.0), 40, CHIPS)) };
@@ -345,7 +298,29 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             }
         }
     }
-    // The fallen dead, lying till a mass grave takes them: bones.
+    // Where the dead fell the ground is black (a play tester, 2026-11-29:
+    // "make the ground black, darker"): each stained square mottled dark,
+    // fading over STAIN_DAYS - on open ground only.
+    let sq = STAIN_SQUARE as i32;
+    for &(sx, sy, since) in &game.stains {
+        let (x0, y0) = (sx as i32 * sq, sy as i32 * sq);
+        if seen(cam, frame, (x0 + sq / 2) as f32, (y0 + sq / 2) as f32, sq / cam.zoom + 2).is_none() {
+            continue;
+        }
+        let fade = 1.0 - (day.saturating_sub(since)) as f32 / STAIN_DAYS as f32;
+        // (A blotch round the square's middle, thick there and thinning
+        // out past its edges into the next: no square shows.)
+        for j in 0..96u32 {
+            let h = hash2(sx as u32, sy as u32, 0x57A1 + j);
+            let off = |a: u32, b: u32| ((a % 29 + b % 29) as i32 - 28) / 2;
+            let (x, y) = (x0 + sq / 2 + off(h, h >> 5), y0 + sq / 2 + off(h >> 10, h >> 15));
+            if bare(w, x as f32, y as f32) {
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x as f32, y as f32);
+                frame.blend(fx, fy, [[22, 19, 18], [34, 30, 28]][(h >> 20) as usize % 2], (200.0 * fade) as u32);
+            }
+        }
+    }
+    // The fallen dead, lying a day: bones.
     for f in &game.foes {
         let Some((fx, fy)) = seen(cam, frame, f.x, f.y, 6) else { continue };
         for (dx, dy, c) in [(0, 0, [232, 228, 212]), (1, 0, [232, 228, 212]), (0, 1, [196, 190, 172]), (1, 1, [40, 36, 34]), (3, 1, [210, 204, 186]), (4, 2, [210, 204, 186]), (-2, 2, [210, 204, 186]), (-1, 3, [210, 204, 186])] {

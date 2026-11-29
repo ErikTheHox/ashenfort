@@ -3313,14 +3313,14 @@ fn burns(kind: Kind) -> bool {
     // batter it down. It burned like a cottage, and the roads led them to
     // it - the walled towns' way in, in two days.)
     // (Nor ramparts, which are of their wall as its own stairs are.)
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::MassGrave | Kind::Rampart)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart)
 }
 
 /// A place to hide from the dead in: a hub, but not among the graves
 /// (2026-11-24: seven villagers "hid" in a mass grave, one of the dead two
 /// pixels off, and starved there).
 fn shelters(kind: Kind) -> bool {
-    kind.is_hub() && !matches!(kind, Kind::Graveyard | Kind::MassGrave)
+    kind.is_hub() && kind != Kind::Graveyard
 }
 
 /// The dead by square, as a tick began (`Game::keep_dead_by`).

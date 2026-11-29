@@ -45,9 +45,6 @@ down the list. When an image is done, take its entry off this list in the same c
   wooden gatehouse's picture, though the gatehouse is of stone since that day (no key in the
   session that changed it). Description in `tools/building_icons.txt` (`gatehouse`), its
   command on the file's second line with NAME `gatehouse`.
-- **The build menu's mass grave** (`assets/ui/buildings/mass_grave.png`, 2026-11-22): a stand-in, a copy of
-  the graveyard's. Description in `tools/building_icons.txt` (`mass_grave`), its command on the
-  file's second line with NAME `mass_grave`.
 - **The build menu's Resources tab** (`assets/ui/tabs/resources.png`, 2026-11-21): a stand-in, the
   stone goods icon halved (`tools/halve.py`). Description in `tools/tab_icons.txt`:
   `python3 tools/pixellab.py pixflux assets/ui/tabs/resources.png 32 32 "pixel art game icon of a grey stone block and a log crossed with a pickaxe, single subject, large, centered, dark outline, no background, no text" 7`

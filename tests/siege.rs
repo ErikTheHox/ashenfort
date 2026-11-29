@@ -186,3 +186,38 @@ fn hounds_and_crows_harm_no_building() {
     assert_eq!((health(&game, hall), health(&game, house)), whole);
     assert!(game.buildings.iter().flatten().all(|b| b.burning == 0) && game.over.is_none());
 }
+
+/// The fallen dead lie a day and are gone by themselves, and the ground
+/// they fell on stays black eight days (a play tester, 2026-11-29: "Stop
+/// cleaning up enemy skeletons, make them disapear after 24h, make the
+/// ground black, darker"; the owner: the mass grave goes - siege-plan.md,
+/// C): six skeletons cut down by a house - their bones lie, one stain to a
+/// square of ground; the bones are there most of a day and gone after it;
+/// the stains after eight days. Nobody carts them: there is no building
+/// for it.
+#[test]
+fn the_fallen_dead_lie_a_day_and_the_ground_stays_black() {
+    let (mut game, _, house) = town(Kind::House);
+    let at = game.buildings[house as usize].as_ref().unwrap().pose;
+    ring(&mut game, DeadKind::Skeleton, 6, (at.x + 80.0, at.y), 3.0);
+    for s in game.skeletons.iter_mut() {
+        s.hp = 0;
+    }
+    game.tick();
+    assert!(game.skeletons.is_empty() && game.foes.len() == 6, "cut down: their bones lie ({})", game.foes.len());
+    assert!((1..=4).contains(&game.stains.len()), "the ground stained, a stain to a square: {}", game.stains.len());
+    let fell = game.clock.tick;
+    while game.clock.tick < fell + BONES_TICKS - 120 {
+        game.tick();
+    }
+    assert_eq!(game.foes.len(), 6, "there most of a day");
+    for _ in 0..240 {
+        game.tick();
+    }
+    assert!(game.foes.is_empty(), "gone after their day");
+    assert!(!game.stains.is_empty(), "the ground black still");
+    for _ in 0..(STAIN_DAYS + 1) * DAY_TICKS {
+        game.tick();
+    }
+    assert!(game.stains.is_empty(), "and grown over after eight days");
+}

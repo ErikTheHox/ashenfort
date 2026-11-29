@@ -2133,6 +2133,15 @@ pub const SNOWMEN: usize = 40;
 /// grows over GRAVE_GREEN_DAYS after it is dug and is gone after
 /// GRAVE_DAYS (sinking in its last season), its plot free again.
 pub const REMAINS_DAYS: u32 = 4;
+/// The fallen dead (the enemy) lie BONES_TICKS - a day - and are gone by
+/// themselves: nobody carts them off (a play tester, 2026-11-29: "Stop
+/// cleaning up enemy skeletons, make them disapear after 24h, make the
+/// ground black, darker"; the owner: the mass grave goes - siege-plan.md,
+/// C). Where one fell the ground is stained dark, a square of STAIN_SQUARE
+/// px at a time, fading over STAIN_DAYS.
+pub const BONES_TICKS: u64 = DAY_TICKS as u64;
+pub const STAIN_DAYS: u32 = 8;
+pub const STAIN_SQUARE: f32 = 16.0;
 pub const RUIN_DAYS: u32 = 16;
 pub const GRAVE_GREEN_DAYS: u32 = 8;
 pub const GRAVE_DAYS: u32 = 2 * YEAR_DAYS;
@@ -2141,16 +2150,6 @@ pub const GRAVE_DAYS: u32 = 2 * YEAR_DAYS;
 /// houses' reach.
 pub const DIG_TICKS: u32 = 900;
 pub const GRAVEYARD_OUT: f32 = 120.0;
-/// A mass grave takes MASS_GRAVE_HOLDS of the fallen dead; its pit takes
-/// MASS_GRAVE_DIG ticks of digging (its two diggers together) and
-/// MASS_GRAVE_FILL of shovelling earth back over them once full. The
-/// villagers found one when MASS_GRAVE_FOUND of the dead lie out and none
-/// is there, another for every MASS_GRAVE_MORE more.
-pub const MASS_GRAVE_HOLDS: u8 = 20;
-pub const MASS_GRAVE_DIG: u32 = DAY_TICKS / 2;
-pub const MASS_GRAVE_FILL: u32 = DAY_TICKS / 4;
-pub const MASS_GRAVE_FOUND: usize = 5;
-pub const MASS_GRAVE_MORE: usize = 60;
 /// A hauler carting the dead picks up another lying within CART_GATHER, while
 /// the cart has room (a hand cart holds CART_LOADS of the dead, a horse cart
 /// HORSE_CART_LOADS).

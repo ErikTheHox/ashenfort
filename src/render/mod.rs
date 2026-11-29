@@ -1883,7 +1883,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 Some(Kind::Smithy) => (hair, [70 + tint, 54 + tint, 44]),
                 Some(Kind::Market) => (hair, [150 + tint, 70 + tint, 60]),
                 // The gravedigger in black.
-                Some(Kind::Graveyard | Kind::MassGrave) => (hair, [48 + tint / 2, 46 + tint / 2, 50]),
+                Some(Kind::Graveyard) => (hair, [48 + tint / 2, 46 + tint / 2, 50]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
             // The homeless in rags.
@@ -1905,10 +1905,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 let s = b.pose.spot_at(n.tx, n.ty)?;
                 Some((s.labour, (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6))
             });
-            let digging = (trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0)
-                // A mass grave's diggers at the pit, digging it or covering it.
-                || (trade == Some(Kind::MassGrave) && n.state == State::Work && n.corpses == 0 && n.work > 0);
-            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && matches!(trade, Some(Kind::Graveyard | Kind::MassGrave)))) {
+            let digging = trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0;
+            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
                 (Act::Walk, Some(p))
             } else if digging {
                 (Act::Dig, Some(n.look))

@@ -77,7 +77,6 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         // A fire brigade's wagon horse.
         Kind::FireBrigade => horses(BRIGADE_HORSES),
         // A mass grave's cart horse (since 2026-11-27).
-        Kind::MassGrave => horses(MINE_CART_HORSES),
         Kind::Farm => {
             let mut v = horses(b.horses as u32);
             if let Some(s) = b.sweep.as_ref() {
