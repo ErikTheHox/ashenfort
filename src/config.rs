@@ -1323,33 +1323,56 @@ pub const WAVE_LATER: [u32; 3] = [0, 6, 12];
 /// A raid comes on arrayed, gathers, and storms together (the owner,
 /// 2026-11-25: "they should spread out, hold together, and try to engage
 /// together" - they came in a file by one road and were shot down a few at
-/// a time). Its walkers stand in bands of RAID_BAND - RAID_FILES abreast,
-/// RAID_FILE apart, RAID_RANK between ranks - side by side with RAID_GAP
-/// between bands: a broad front, each kept to its place in it by a step
-/// aside of at most RAID_LANE_PUSH a tick. They halt RAID_MUSTER short of
-/// the town's nearest building (a tower's bowshot is 175 px) till
-/// RAID_MUSTER_SHARE of them and every giant are up - or RAID_MUSTER_TICKS
-/// have gone by since the first halted, or RAID_MUSTER_LOSS of them have
-/// fallen there - and then storm: the slowest setting off at the horn, the
-/// faster as much later as brings them all to the walls at once.
-pub const RAID_BAND: u32 = 25;
-pub const RAID_FILES: u32 = 5;
+/// a time), in a front as broad as the town's defences seen from where it
+/// rises (the owner, 2026-11-29: "match up to the wall" - till then in
+/// bands of 25 side by side, as wide as its numbers made it): its skeletons
+/// rank behind rank RAID_RANK apart, in each as many abreast as the breadth
+/// holds RAID_FILE apart - fewer than that, further apart, but never
+/// further than RAID_THIN: a small raid takes a part of a long wall, a
+/// large one all of it; its giants, its bloated and its necromancers each
+/// in a rank behind, spread along the whole front. Each is kept to its
+/// place by a step aside of at most RAID_LANE_PUSH a tick. They halt
+/// RAID_MUSTER short of the town's nearest work - 30 px beyond a
+/// ballista's reach (the owner, 2026-11-29; 256 px till then, inside it) -
+/// till RAID_MUSTER_SHARE of them and every giant are up - or
+/// RAID_MUSTER_TICKS have gone by since the first halted, or
+/// RAID_MUSTER_LOSS of them have fallen there - and then storm: the
+/// slowest setting off at the horn, the faster as much later as brings them
+/// all to the walls at once.
 pub const RAID_FILE: f32 = 8.0;
+pub const RAID_THIN: f32 = 16.0;
 pub const RAID_RANK: f32 = 7.0;
-pub const RAID_GAP: f32 = 24.0;
 pub const RAID_LANE_PUSH: f32 = 0.25;
 /// One of the dead that moved less than this last tick on the march stood
 /// still: DEAD_STUCK_BEHIND ranks or more behind its rank, it is stuck, and
 /// left out of its raid's front (`keep_musters`).
 pub const DEAD_STILL: f32 = 0.02;
 pub const DEAD_STUCK_BEHIND: f32 = 4.0;
-pub const RAID_MUSTER: f32 = 256.0;
+pub const RAID_MUSTER: f32 = BALLISTA_RANGE + 30.0;
 pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;
 pub const RAID_MUSTER_LOSS: f32 = 0.1;
 /// After the horn none waits its turn longer than RAID_STORM_WAIT ticks,
 /// and only those gathered are waited for.
 pub const RAID_STORM_WAIT: u64 = 900;
+/// The tide (`sim::tide`): the land's height to the dead, made over a
+/// window round the town - its buildings within TIDE_REACH of the hall
+/// (straight east-west and north-south), and TIDE_MARGIN more: a raid halts
+/// RAID_MUSTER out, well inside it. Made anew when the buildings change,
+/// while the dead are about - no oftener than every TIDE_EVERY ticks (in a
+/// browser, where it is made on the game's one thread, far less often) -
+/// and put in force TIDE_INSTALL ticks after it was asked for.
+/// A wall that shuts the town off counts as TIDE_WALL px of walking to
+/// one of the dead at its foot (a skeleton is some 760 ticks over one, the
+/// time it walks 266 px): it goes round to a hole in the wall that is no
+/// further out of its way. And a standing wall shuts the town off where
+/// the ground behind it is within TIDE_THICK through the wall.
+pub const TIDE_WALL: f32 = 256.0;
+pub const TIDE_THICK: f32 = 48.0;
+pub const TIDE_REACH: f32 = 4096.0;
+pub const TIDE_MARGIN: f32 = 600.0;
+pub const TIDE_EVERY: u64 = if IN_BROWSER { 600 } else { 50 };
+pub const TIDE_INSTALL: u64 = 20;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes

@@ -1323,7 +1323,7 @@ pub fn run(args: &Args) {
             game.skeletons.push(crate::sim::dead::Skeleton::new(99, 384.0, 40.0, crate::sim::dead::DeadKind::Giant));
             // (Arrayed, as a raid comes: `dead::Muster`.)
             let ids: Vec<u32> = game.skeletons.iter().map(|s| s.id).collect();
-            game.musters.push(crate::sim::dead::Muster::arrayed(1, &ids));
+            game.array_raid(1, &ids);
             for (ticks, name) in [(350, "horde_coming"), (500, "horde_forest"), (700, "horde_through")] {
                 for _ in 0..ticks {
                     game.tick();
