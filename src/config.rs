@@ -178,6 +178,18 @@ pub const COST_WADE: u32 = 56;
 /// 5.6 px, rivers 7 and up. Slowly, at MOAT_WADE_PACE; a cell of it costs
 /// them COST_WADE. Villagers keep to the bridges and fords.
 pub const WADE_WIDEST: u32 = 6;
+/// The dead wade a river too (the owner, 2026-11-29: "we make the enemy be
+/// able to walk rivers, but not lakes, they will just be slow like in the
+/// moats. walls needs to be build over the rivers now"): water no wider
+/// across than RIVER_WIDEST px - the broadest river is 40, a wall crosses
+/// water up to WALL_WATER_SPAN - shallow or deep, but not the sea; a lake,
+/// broader than that, stops them as before (a pond no broader is waded).
+/// At MOAT_WADE_PACE; a cell of it costs them COST_RIVER on their way, as
+/// much dearer than open ground as it is slower. Soldiers and villagers
+/// keep to the bridges: a river no longer shuts a town off, and its wall
+/// has to go over it.
+pub const RIVER_WIDEST: u32 = 48;
+pub const COST_RIVER: u32 = 68;
 pub const COST_FIELD: u32 = 32;
 pub const COST_FOREST: u32 = 34;
 /// Cell-average wear at which ground is as cheap as it gets.

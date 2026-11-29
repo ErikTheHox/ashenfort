@@ -302,12 +302,18 @@ impl Living {
 }
 
 /// A raid on the march: the middle of those of it in sight, the way it
-/// goes, and their mean rank.
+/// goes, and their mean rank. And, where some of it are slower than the
+/// rest - its giants - the middle and mean rank of those: the raid keeps
+/// to its slowest (`keeps_rank`), so it comes before the town together.
+/// (Till 2026-11-29 each held only to the middle of them all: the
+/// skeletons were at the halt 1,500 ticks and more before a giant, waited
+/// out their time for it and stormed without it, and it came on alone.)
 #[derive(Clone, Copy)]
 struct Front {
     c: (f32, f32),
     h: (f32, f32),
     rank: f32,
+    slow: Option<((f32, f32), f32)>,
 }
 
 /// A walker's own pace on open ground.
@@ -394,13 +400,19 @@ impl Lay<'_> {
         self.walled(x, y) || matches!(kind, DeadKind::Giant | DeadKind::Hound | DeadKind::Bloated) && is_wall(self.world.cover[self.world.idx(x as usize, y as usize)])
     }
 
-    /// `Game::wades`.
+    /// `Game::wades`: a stream's shallow water, as soldiers wade it - or a
+    /// river's, shallow or deep, which the dead alone do (since 2026-11-29:
+    /// RIVER_WIDEST). In the cell or beside it: its edge in a cell left open.
     fn wades(&self, x: f32, y: f32) -> bool {
-        if !self.world.inside(x as i32, y as i32) || self.world.ground[self.world.idx(x as usize, y as usize)] != G_WATER {
+        if !self.world.inside(x as i32, y as i32) {
+            return false;
+        }
+        let g = self.world.ground[self.world.idx(x as usize, y as usize)];
+        if g != G_WATER && g != G_DEEP {
             return false;
         }
         let (cx, cy) = (x as i32 / CELL as i32, y as i32 / CELL as i32);
-        (-1..=1).any(|dy| (-1..=1).any(|dx| self.nav.stream_at(cx + dx, cy + dy)))
+        (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && self.nav.stream_at(cx + dx, cy + dy) || self.nav.river_at(cx + dx, cy + dy)))
     }
 
     /// `Game::barred`.
@@ -1456,7 +1468,7 @@ impl Game {
             // waiting stand still; and a rear rank stands a moment in the
             // press); else never.)
             let on_the_march = self.musters[m].halted.is_none() && self.musters[m].storm.is_none();
-            let mut marching: Vec<(f32, f32, f32, f32)> = Vec::new();
+            let mut marching: Vec<(f32, f32, f32, f32, f32)> = Vec::new();
             for &(id, across, rank, go) in &self.musters[m].slots {
                 let Some(i) = index.get(id) else { continue };
                 let s = &self.skeletons[i];
@@ -1473,6 +1485,12 @@ impl Game {
                 let open = fold.open(self.tide.as_ref().and_then(|t| t.far_from(s.x, s.y)).map(|d| d - halt));
                 let (across, rank) = fold.place(across, rank, open);
                 let across = across + aside * open;
+                // (A giant goes at the column's head and stands in the
+                // first rank: the raid keeps to its slowest, `Front::slow`,
+                // and with its giants behind, the column's depth behind its
+                // first, the rest stood at the halt a thousand ticks
+                // waiting for them.)
+                let rank = if s.giant() { 0.0 } else { rank };
                 let at = !s.reached && self.mustered(s.x, s.y, halt);
                 (n, here) = (n + 1, here + at as u32);
                 if s.giant() {
@@ -1491,7 +1509,7 @@ impl Game {
                     // gathered, its giants coming up.)
                     let still = on_the_march && s.step.0.hypot(s.step.1) < DEAD_STILL;
                     let leeway = if no_way { RAID_RANK } else if still { DEAD_STUCK_BEHIND * RAID_RANK } else { f32::MAX };
-                    marching.push((s.x, s.y, rank, leeway));
+                    marching.push((s.x, s.y, rank, leeway, speed_of(s.kind)));
                 }
                 arrays.slots[i] = Some((m, across, rank, go, halt));
             }
@@ -1501,17 +1519,24 @@ impl Game {
             // waiting. Else those ahead, holding for them, stood for
             // good, and the raid with them (the owner's save, 2026-11-26:
             // two skeletons in a lake's corner held eight and a giant a day).
-            let front_of = |list: &[&(f32, f32, f32, f32)]| {
+            type Walks = (f32, f32, f32, f32, f32);
+            let middle = |list: &[&Walks]| {
                 let n = list.len() as f32;
-                (n > 0.0).then(|| {
-                    let c = (list.iter().map(|w| w.0).sum::<f32>() / n, list.iter().map(|w| w.1).sum::<f32>() / n);
-                    Front { c, h: self.heading(c), rank: list.iter().map(|w| w.2).sum::<f32>() / n }
+                ((list.iter().map(|w| w.0).sum::<f32>() / n, list.iter().map(|w| w.1).sum::<f32>() / n), list.iter().map(|w| w.2).sum::<f32>() / n)
+            };
+            let front_of = |list: &[&Walks]| {
+                (!list.is_empty()).then(|| {
+                    let (c, rank) = middle(list);
+                    // (Its slowest, where some are slower than the rest by a twentieth and more.)
+                    let (least, most) = list.iter().fold((f32::MAX, 0.0f32), |a, w| (a.0.min(w.4), a.1.max(w.4)));
+                    let slow = (most > least * 1.05).then(|| middle(&list.iter().copied().filter(|w| w.4 <= least * 1.05).collect::<Vec<_>>()));
+                    Front { c, h: self.heading(c), rank, slow }
                 })
             };
-            let all: Vec<&(f32, f32, f32, f32)> = marching.iter().collect();
+            let all: Vec<&Walks> = marching.iter().collect();
             let front = front_of(&all).and_then(|f| {
-                let stuck = |w: &&(f32, f32, f32, f32)| (w.0 - f.c.0) * f.h.0 + (w.1 - f.c.1) * f.h.1 < f.rank - w.2 - w.3;
-                let going: Vec<&(f32, f32, f32, f32)> = all.iter().copied().filter(|w| !stuck(w)).collect();
+                let stuck = |w: &&Walks| (w.0 - f.c.0) * f.h.0 + (w.1 - f.c.1) * f.h.1 < f.rank - w.2 - w.3;
+                let going: Vec<&Walks> = all.iter().copied().filter(|w| !stuck(w)).collect();
                 if going.len() == all.len() { Some(f) } else { front_of(&going) }
             });
             // (A raid split round water or a mountain - half by each end
@@ -1657,7 +1682,15 @@ impl Game {
         let gathering = self.musters[m].halted.is_some();
         match self.musters[m].storm {
             Some(_) => self.clock.tick < go,
-            None => self.mustered(s.x, s.y, halt) || !gathering && front.is_some_and(|f| (s.x - f.c.0) * f.h.0 + (s.y - f.c.1) * f.h.1 > f.rank - rank + RAID_RANK),
+            // (Ahead of its rank: by where its raid's slowest are, if some are slower.)
+            None => {
+                self.mustered(s.x, s.y, halt)
+                    || !gathering
+                        && front.is_some_and(|f| {
+                            let ((cx, cy), by) = f.slow.unwrap_or((f.c, f.rank));
+                            (s.x - cx) * f.h.0 + (s.y - cy) * f.h.1 > by - rank + RAID_RANK
+                        })
+            }
         }
     }
 
@@ -2162,8 +2195,8 @@ impl Game {
     /// A gatehouse still stops them, and a wall those that do not climb.)
     fn off_the_way(&self, kind: DeadKind, x: f32, y: f32) -> bool {
         let c = CELL as f32;
-        // (A stream's cell is open: the dead wade it.)
-        if !self.world.inside(x as i32, y as i32) || self.nav.wade_at((x / c).floor() as i32, (y / c).floor() as i32) == 0 {
+        // (A stream's cell is open, and a river's: the dead wade them.)
+        if !self.world.inside(x as i32, y as i32) || !self.nav.dead_at((x / c).floor() as i32, (y / c).floor() as i32) {
             return true;
         }
         let m = self.world.cover[self.world.idx(x as usize, y as usize)];
@@ -2316,6 +2349,16 @@ impl Game {
     /// mountain.
     fn barred(&self, kind: DeadKind, x: f32, y: f32) -> bool {
         self.lay().barred(kind, x, y)
+    }
+
+    /// May one of the dead stand on this pixel of ground - not rock, nor
+    /// water it does not wade (and no bridge over it)? For a scenario's map
+    /// and count.
+    pub fn dead_may_stand(&self, x: f32, y: f32) -> bool {
+        self.world.inside(x as i32, y as i32) && {
+            let i = self.world.idx(x as usize, y as usize);
+            passable(self.world.ground[i]) || is_bridge(self.world.cover[i]) || self.lay().wades(x, y)
+        }
     }
 
     /// The buildings listed by square again, if one has been put up or is

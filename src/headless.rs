@@ -93,6 +93,7 @@ pub fn run(args: &Args) {
     match args.scenario.as_str() {
         "inspect" => return inspect(args),
         "raidmap" => return raid_map(args),
+        "raidtrials" => return raid_trials(args),
         "frames" => return frames(args),
         "title" => return title_scene(args),
         "tools" => return tools_shots(args),
@@ -4232,18 +4233,110 @@ impl IntoMiddle for (f32, f32, f32) {
     }
 }
 
+/// The window of a raid's map: the dead and the town's buildings with a
+/// margin, as (first cell across, first cell down, cells across, cells down).
+fn raid_window(game: &Game) -> (usize, usize, usize, usize) {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for (x, y) in game.skeletons.iter().map(|s| (s.x, s.y)).chain(game.buildings.iter().flatten().map(|b| (b.pose.x, b.pose.y))) {
+        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+    }
+    let size = game.world.size as f32;
+    let (x0, y0, x1, y1) = ((x0 - 200.0).max(0.0), (y0 - 200.0).max(0.0), (x1 + 200.0).min(size - 1.0), (y1 + 200.0).min(size - 1.0));
+    (x0 as usize / CELL, y0 as usize / CELL, ((x1 - x0) as usize / CELL).max(1), ((y1 - y0) as usize / CELL).max(1))
+}
+
+/// A raid's map: a pixel of it a walking cell (4 px), `k` times as large -
+/// open ground, forest, water (shut water darker), rock grey, walls black,
+/// buildings brown, the line a raid halts on yellow (RAID_MUSTER from the
+/// town's works), soldiers cyan, the dead red (in the town orange), giants
+/// magenta.
+fn raid_plan(g: &Game, (cx0, cy0, cw, ch): (usize, usize, usize, usize), k: usize) -> image::RgbImage {
+    let c = CELL;
+    let mut img = image::RgbImage::new((cw * k) as u32, (ch * k) as u32);
+    for j in 0..ch {
+        for i in 0..cw {
+            let (wx, wy) = ((cx0 + i) * c + c / 2, (cy0 + j) * c + c / 2);
+            let idx = g.world.idx(wx, wy);
+            let cover = g.world.cover[idx];
+            let cost = g.nav.cost[(cy0 + j) * g.nav.n + cx0 + i];
+            let mut px = if crate::world::is_wall(cover) {
+                [20, 20, 20]
+            } else if cover >= crate::world::C_BUILDING {
+                [150, 100, 60]
+            } else if crate::world::is_water(g.world.ground[idx]) {
+                if g.dead_may_stand(wx as f32, wy as f32) { [120, 170, 230] } else { [60, 100, 200] }
+            } else if cost == 0 {
+                [110, 110, 110]
+            } else if g.world.canopy[idx] != 0 {
+                [70, 120, 70]
+            } else {
+                [150, 180, 120]
+            };
+            if g.tide.as_ref().and_then(|t| t.near_at(wx as f32, wy as f32)).is_some_and(|d| (d - RAID_MUSTER).abs() < 4.0) {
+                px = [240, 220, 60];
+            }
+            for dy in 0..k {
+                for dx in 0..k {
+                    img.put_pixel((i * k + dx) as u32, (j * k + dy) as u32, image::Rgb(px));
+                }
+            }
+        }
+    }
+    let mut dot = |x: f32, y: f32, r: i32, col: [u8; 3]| {
+        let (ix, iy) = (((x - (cx0 * c) as f32) / c as f32 * k as f32) as i32, ((y - (cy0 * c) as f32) / c as f32 * k as f32) as i32);
+        for dy in -r..=r {
+            for dx in -r..=r {
+                let (px, py) = (ix + dx, iy + dy);
+                if px >= 0 && py >= 0 && (px as usize) < cw * k && (py as usize) < ch * k {
+                    img.put_pixel(px as u32, py as u32, image::Rgb(col));
+                }
+            }
+        }
+    };
+    for s in &g.soldiers {
+        dot(s.x, s.y, 0, [0, 230, 230]);
+    }
+    for s in &g.skeletons {
+        let (r, col) = if s.giant() { (2, [255, 0, 255]) } else if s.reached { (0, [255, 140, 0]) } else { (0, [230, 0, 0]) };
+        dot(s.x, s.y, r, col);
+    }
+    img
+}
+
+/// A wave risen on a game for a scenario: `dead` skeletons - and, `mixed`,
+/// what a late raid brings with them: a fifth as many armoured, a giant for
+/// every 250, one of the bloated for every 100, a necromancer for every 200
+/// - from the side `from` (0 where the next raid would come from, 1 east,
+/// 2 south, 3 west, 4 north), any dead and raids there were taken away
+/// first; the tide made for it.
+fn rise(game: &mut Game, dead: u32, giants: u32, mixed: bool, from: u32) -> Result<u32, &'static str> {
+    use crate::sim::dead::RaidMix;
+    use crate::sim::debug::Side;
+    while game.dead_far.is_none() {
+        game.tick();
+    }
+    game.skeletons.clear();
+    game.musters.clear();
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2]) = (dead, giants);
+    if mixed {
+        (mix[1], mix[2], mix[5], mix[6]) = (dead / 5, giants.max(dead / 250), dead / 100, dead / 200);
+    }
+    let side = [Side::Next, Side::East, Side::South, Side::West, Side::North][from.min(4) as usize];
+    let n = game.spawn_wave(RaidMix::of(mix), side)?;
+    game.make_tide();
+    Ok(n)
+}
+
 /// A raid on a saved town (`load_save`: `AF_SAVE`, else the save slot),
 /// drawn as a map every `AF_EVERY` ticks (200) for `--ticks` (2,000): how
 /// it marches, opens and halts on a real map (`dokumentation/horde-plan.md`,
 /// *The march as a drop*). The raid is the save's own - or, with `AF_DEAD`,
 /// that many skeletons and `AF_GIANTS` giants risen from the side
-/// `AF_FROM`, as the `wave` scenario's. Each map (`raid_NN.png`, a pixel of
-/// it a walking cell, 4 px, times `AF_SCALE`) covers the dead and the
-/// town: open ground, forest, water (deep water darker), rock grey, walls
-/// black, buildings brown, the line the raid halts on yellow (RAID_MUSTER
-/// from the town's works), soldiers cyan, the dead red (in the town
-/// orange), giants magenta. Prints for each how many are left, how broad
-/// and deep the raid's front is, and when it halted and stormed.
+/// `AF_FROM`, as the `wave` scenario's. Each map (`raid_NN.png`:
+/// `raid_plan`, times `AF_SCALE`) covers the dead and the town. Prints for
+/// each how many are left, how broad and deep the raid's front is, and
+/// when it halted and stormed.
 pub fn raid_map(args: &Args) {
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let mut session = match load_save() {
@@ -4253,88 +4346,19 @@ pub fn raid_map(args: &Args) {
     let game = &mut session.game;
     let (every, total) = (env("AF_EVERY", 200) as u64, if args.ticks == 0 { 2_000 } else { args.ticks });
     if env("AF_DEAD", 0) > 0 {
-        use crate::sim::dead::RaidMix;
-        use crate::sim::debug::Side;
-        while game.dead_far.is_none() {
-            game.tick();
-        }
-        game.skeletons.clear();
-        game.musters.clear();
-        let mut mix = [0u32; 7];
-        (mix[0], mix[2]) = (env("AF_DEAD", 0), env("AF_GIANTS", 0));
-        let side = [Side::Next, Side::East, Side::South, Side::West, Side::North][env("AF_FROM", 1).min(4) as usize];
-        if let Err(why) = game.spawn_wave(RaidMix::of(mix), side) {
+        if let Err(why) = rise(game, env("AF_DEAD", 0), env("AF_GIANTS", 0), false, env("AF_FROM", 1)) {
             return println!("no wave: {why}");
         }
-        game.make_tide();
     }
     let hall = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y)).unwrap_or((0.0, 0.0));
     println!("tick {}, day {} {:.1} h; {} dead, {} musters, {} soldiers; the hall at ({:.0}, {:.0}); world {}", game.clock.tick, game.clock.day(), game.clock.day_frac() * 24.0, game.skeletons.len(), game.musters.len(), game.soldiers.len(), hall.0, hall.1, game.world.size);
-    // The window: the dead and the town's buildings, with a margin.
-    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for (x, y) in game.skeletons.iter().map(|s| (s.x, s.y)).chain(game.buildings.iter().flatten().map(|b| (b.pose.x, b.pose.y))) {
-        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
-    }
-    let size = game.world.size as f32;
-    let (x0, y0, x1, y1) = ((x0 - 200.0).max(0.0), (y0 - 200.0).max(0.0), (x1 + 200.0).min(size - 1.0), (y1 + 200.0).min(size - 1.0));
-    let c = CELL as usize;
-    let (cx0, cy0, cw, ch) = (x0 as usize / c, y0 as usize / c, ((x1 - x0) as usize / c).max(1), ((y1 - y0) as usize / c).max(1));
+    let window = raid_window(game);
     let k = env("AF_SCALE", 1) as usize;
-    println!("window ({x0:.0}, {y0:.0}) to ({x1:.0}, {y1:.0}): {} x {} px", cw * k, ch * k);
+    println!("window ({}, {}), {} x {} px", window.0 * CELL, window.1 * CELL, window.2 * k, window.3 * k);
     for step in 0..=total / every {
         let g = &session.game;
-        let mut img = image::RgbImage::new((cw * k) as u32, (ch * k) as u32);
-        for j in 0..ch {
-            for i in 0..cw {
-                let (wx, wy) = ((cx0 + i) * c + c / 2, (cy0 + j) * c + c / 2);
-                let idx = g.world.idx(wx, wy);
-                let cover = g.world.cover[idx];
-                let cost = g.nav.cost[(cy0 + j) * g.nav.n + cx0 + i];
-                let mut px = if crate::world::is_wall(cover) {
-                    [20, 20, 20]
-                } else if cover >= crate::world::C_BUILDING {
-                    [150, 100, 60]
-                } else if crate::world::is_water(g.world.ground[idx]) {
-                    if cost == 0 { [60, 100, 200] } else { [120, 170, 230] }
-                } else if cost == 0 {
-                    [110, 110, 110]
-                } else if g.world.canopy[idx] != 0 {
-                    [70, 120, 70]
-                } else {
-                    [150, 180, 120]
-                };
-                if let Some(d) = g.tide.as_ref().and_then(|t| t.near_at(wx as f32, wy as f32)) {
-                    if (d - RAID_MUSTER).abs() < 4.0 {
-                        px = [240, 220, 60];
-                    }
-                }
-                for dy in 0..k {
-                    for dx in 0..k {
-                        img.put_pixel((i * k + dx) as u32, (j * k + dy) as u32, image::Rgb(px));
-                    }
-                }
-            }
-        }
-        let mut dot = |x: f32, y: f32, r: i32, col: [u8; 3]| {
-            let (ix, iy) = (((x - (cx0 * c) as f32) / c as f32 * k as f32) as i32, ((y - (cy0 * c) as f32) / c as f32 * k as f32) as i32);
-            for dy in -r..=r {
-                for dx in -r..=r {
-                    let (px, py) = (ix + dx, iy + dy);
-                    if px >= 0 && py >= 0 && (px as usize) < cw * k && (py as usize) < ch * k {
-                        img.put_pixel(px as u32, py as u32, image::Rgb(col));
-                    }
-                }
-            }
-        };
-        for s in &g.soldiers {
-            dot(s.x, s.y, 0, [0, 230, 230]);
-        }
-        for s in &g.skeletons {
-            let (r, col) = if s.giant() { (2, [255, 0, 255]) } else if s.reached { (0, [255, 140, 0]) } else { (0, [230, 0, 0]) };
-            dot(s.x, s.y, r, col);
-        }
         let name = format!("raid_{:02}.png", step);
-        img.save(Path::new(&args.out).join(&name)).unwrap();
+        raid_plan(g, window, k).save(Path::new(&args.out).join(&name)).unwrap();
         for m in &g.musters {
             let alive: Vec<&(u32, f32, f32, u64)> = m.slots.iter().filter(|sl| g.skeletons.iter().any(|s| s.id == sl.0)).collect();
             let (lo, hi) = alive.iter().fold((f32::MAX, f32::MIN), |a, sl| (a.0.min(sl.1), a.1.max(sl.1)));
@@ -4345,4 +4369,332 @@ pub fn raid_map(args: &Args) {
             session.game.tick();
         }
     }
+}
+
+/// What a raid did, as `follow_raid` saw it.
+#[derive(Default)]
+struct RaidReport {
+    /// Its walkers (all but hounds and crows) as it rose.
+    n: usize,
+    /// Ticks after it rose that the first halted before the town, the horn
+    /// blew, and each walker first came within 24 px of the town's works.
+    halted: Option<u64>,
+    horn: Option<u64>,
+    came: Vec<u64>,
+    /// Those who were inside the halt's line before the horn - ahead of
+    /// the raid, in reach of the wall's bows: how many in all, and at once.
+    inside: usize,
+    inside_most: usize,
+    /// Those slain: in all, before the horn, with fewer than three others
+    /// of the dead within 100 px (alone), and alone more than 150 px
+    /// nearer the town than the raid's middle (ahead of it).
+    died: u32,
+    died_before: u32,
+    died_alone: u32,
+    died_ahead: u32,
+    /// On the march, far out: how broad it stood across its way at the
+    /// most, how broad its column is meant to be, and for how many ticks it
+    /// stood more than 2.5 times that (and 300 px) broad - a line.
+    march_broad: f32,
+    column: f32,
+    line_ticks: u32,
+    /// Ticks one of them stood where the dead may not stand: on rock, and
+    /// in water they do not wade; those that stood still 400 ticks and more within
+    /// 12 px of rock while the raid marched; and those that stood still
+    /// 1,500 ticks short of the town.
+    on_rock: u32,
+    in_water: u32,
+    at_rock: usize,
+    stuck: usize,
+    /// At the end: left, of them in the town; ticks followed, ms a tick.
+    left: usize,
+    in_town: usize,
+    ticks: u64,
+    ms: f64,
+}
+
+impl RaidReport {
+    /// What is wrong with it, if anything.
+    fn faults(&self) -> Vec<String> {
+        let n = self.n.max(1) as f32;
+        let mut out = Vec::new();
+        if self.inside as f32 > 0.02 * n {
+            out.push(format!("{} inside the halt's line before the horn", self.inside));
+        }
+        if self.died_ahead as f32 > 0.02 * n {
+            out.push(format!("{} slain alone ahead of the raid", self.died_ahead));
+        }
+        if self.line_ticks > 100 {
+            out.push(format!("a line {:.0} px broad on the march for {} ticks", self.march_broad, self.line_ticks));
+        }
+        if self.on_rock > 0 {
+            out.push(format!("{} ticks on rock", self.on_rock));
+        }
+        if self.in_water as f32 > 2.0 * n {
+            out.push(format!("{} ticks in water the dead do not wade", self.in_water));
+        }
+        if self.at_rock as f32 > 0.01 * n {
+            out.push(format!("{} stood at rock", self.at_rock));
+        }
+        if self.stuck > 0 {
+            out.push(format!("{} stuck", self.stuck));
+        }
+        match (self.halted, self.horn) {
+            (_, None) => out.push("no horn".to_string()),
+            (Some(halted), Some(horn)) if horn >= halted + RAID_MUSTER_TICKS - 5 => out.push(format!("the horn only after {} ticks of waiting", horn - halted)),
+            _ => {}
+        }
+        // (Strung out: the last tenth more than 600 ticks behind the first.)
+        if let (Some(&first), Some(&last)) = (self.came.get(self.came.len() / 10), self.came.get(self.came.len() * 9 / 10))
+            && last > first + 600
+        {
+            out.push(format!("strung out: nine in ten at the works {} ticks after the first tenth", last - first));
+        }
+        if (self.came.len() as f32) < 0.8 * (self.n as f32 - self.died as f32) {
+            out.push(format!("only {} of {} came to the works", self.came.len(), self.n));
+        }
+        out
+    }
+}
+
+/// Follows the raid there is on `game` (its first, `Game::musters[0]`) for
+/// `cap` ticks at the most, or till 3,000 ticks after its horn, or till
+/// none of it is left outside the town. With `maps`, a folder and a name:
+/// its map (`raid_plan`) as it halts, at the horn, 600 ticks on, and at the
+/// first tick it is a line on the march.
+fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidReport {
+    use crate::sim::dead::DeadKind;
+    use std::collections::{HashMap, HashSet};
+    let ids: HashSet<u32> = game.musters.first().map(|m| m.slots.iter().map(|s| s.0).collect()).unwrap_or_default();
+    let mut r = RaidReport { n: ids.len(), column: (ids.len() as f32).sqrt().ceil() * RAID_FILE, ..Default::default() };
+    let window = raid_window(game);
+    let map = |game: &Game, what: &str| {
+        if let Some((out, name)) = maps {
+            let _ = raid_plan(game, window, 1).save(Path::new(out).join(format!("{name}_{what}.png")));
+        }
+    };
+    // (Each walker: where it was, how long it has stood still, and what was noted of it.)
+    let mut last: HashMap<u32, (f32, f32, u32, f32)> = HashMap::new();
+    let (mut came, mut inside, mut at_rock, mut stuck): (HashMap<u32, u64>, HashSet<u32>, HashSet<u32>, HashSet<u32>) = Default::default();
+    let (mut lined, mut horn_at) = (false, None::<u64>);
+    let t0 = Instant::now();
+    for t in 0..cap {
+        game.tick();
+        r.ticks = t + 1;
+        let muster = game.musters.first();
+        let (halted, storm) = (muster.is_some_and(|m| m.halted.is_some()), muster.is_some_and(|m| m.storm.is_some()));
+        if halted && r.halted.is_none() {
+            r.halted = Some(t);
+            map(game, "halt");
+        }
+        if storm && r.horn.is_none() {
+            (r.horn, horn_at) = (Some(t), Some(t));
+            map(game, "horn");
+        }
+        if horn_at.is_some_and(|h| t == h + 600) {
+            map(game, "storm");
+        }
+        let Some(tide) = game.tide.as_ref() else { continue };
+        // Those of the raid there are: where, and how far from the town.
+        let now: Vec<(u32, f32, f32, f32, bool, DeadKind)> = game.skeletons.iter().filter(|s| ids.contains(&s.id)).map(|s| (s.id, s.x, s.y, tide.far_from(s.x, s.y).unwrap_or(f32::MAX), s.reached, s.kind)).collect();
+        let mut out: Vec<f32> = now.iter().filter(|w| !w.4).map(|w| w.3).collect();
+        out.sort_by(f32::total_cmp);
+        let middle = out.get(out.len() / 2).copied().unwrap_or(0.0);
+        // The slain: those there were and are no more.
+        let here: HashSet<u32> = now.iter().map(|w| w.0).collect();
+        let gone: Vec<(u32, (f32, f32, u32, f32))> = last.iter().filter(|(id, _)| !here.contains(id)).map(|(id, w)| (*id, *w)).collect();
+        for (id, (x, y, _, far)) in gone {
+            last.remove(&id);
+            let near = now.iter().filter(|w| (w.1 - x) * (w.1 - x) + (w.2 - y) * (w.2 - y) < 100.0 * 100.0).count();
+            r.died += 1;
+            r.died_before += !storm as u32;
+            r.died_alone += (near < 3) as u32;
+            r.died_ahead += (near < 3 && middle - far > 150.0) as u32;
+        }
+        let mut within = 0;
+        let (mut sx, mut sy) = (0.0f32, 0.0f32);
+        for &(id, x, y, far, reached, kind) in &now {
+            let was = last.get(&id).copied();
+            let step = was.map_or((0.0, 0.0), |w| (x - w.0, y - w.1));
+            let still = if was.is_some() && step.0.abs() + step.1.abs() < 0.05 { was.map_or(0, |w| w.2) + 1 } else { 0 };
+            last.insert(id, (x, y, still, far));
+            (sx, sy) = (sx + step.0, sy + step.1);
+            if far < 24.0 || reached {
+                came.entry(id).or_insert(t);
+            }
+            if reached {
+                continue;
+            }
+            if !storm && far < RAID_MUSTER - 40.0 {
+                within += 1;
+                inside.insert(id);
+            }
+            // (Not where a cell open to them has a pixel of water or rock in it: a trickle, a mountain's ragged foot.)
+            if !kind.flies() && !game.dead_may_stand(x, y) && !game.nav.dead_at(x as i32 / CELL as i32, y as i32 / CELL as i32) {
+                let rock = game.world.ground[game.world.idx(x as usize, y as usize)] == crate::world::G_MOUNTAIN;
+                (r.on_rock, r.in_water) = (r.on_rock + rock as u32, r.in_water + !rock as u32);
+            }
+            if still >= 400 && !halted {
+                let rock = |dx: f32, dy: f32| game.world.inside((x + dx) as i32, (y + dy) as i32) && game.world.ground[game.world.idx((x + dx) as usize, (y + dy) as usize)] == crate::world::G_MOUNTAIN;
+                if [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)].iter().any(|&(ux, uy)| rock(ux * 6.0, uy * 6.0) || rock(ux * 12.0, uy * 12.0)) {
+                    at_rock.insert(id);
+                }
+            }
+            if still >= 1_500 && (far > RAID_MUSTER + 80.0 || horn_at.is_some_and(|h| t > h + 1_500) && far > 30.0) {
+                stuck.insert(id);
+            }
+        }
+        r.inside_most = r.inside_most.max(within);
+        // On the march, far out: how broad across the way they go.
+        let l = (sx * sx + sy * sy).sqrt();
+        if !halted && middle > RAID_MUSTER + RAID_FAN_MAX + 200.0 && l > 0.05 * now.len() as f32 && t > 400 {
+            let (px, py) = (-sy / l, sx / l);
+            let mut across: Vec<f32> = now.iter().map(|w| w.1 * px + w.2 * py).collect();
+            across.sort_by(f32::total_cmp);
+            let broad = across[across.len() * 19 / 20] - across[across.len() / 20];
+            r.march_broad = r.march_broad.max(broad);
+            if broad > (2.5 * r.column).max(300.0) {
+                r.line_ticks += 1;
+                if r.line_ticks == 60 && !lined {
+                    lined = true;
+                    map(game, "line");
+                }
+            }
+        }
+        if now.iter().all(|w| w.4) || horn_at.is_some_and(|h| t >= h + 3_000) {
+            break;
+        }
+    }
+    map(game, "end");
+    r.ms = t0.elapsed().as_secs_f64() * 1000.0 / r.ticks.max(1) as f64;
+    r.came = came.values().copied().collect();
+    r.came.sort_unstable();
+    (r.inside, r.at_rock, r.stuck) = (inside.len(), at_rock.len(), stuck.len());
+    r.left = game.skeletons.iter().filter(|s| ids.contains(&s.id)).count();
+    r.in_town = game.skeletons.iter().filter(|s| ids.contains(&s.id) && s.reached).count();
+    r
+}
+
+/// A town for a raid's trial on a map of the given kind: `ready_town` of so
+/// many houses with work; with `wall`, a ring of stone wall round it - 24
+/// lengths, 70 px beyond the furthest house, each laid where the land lets
+/// it be, a gatehouse cut in at each of the four winds - and `bows` bowmen
+/// from a garrison of their own up on it at each of the four. Stepped on
+/// till the soldiers are up and the ways mapped. None where the hall has
+/// no ground to stand on.
+fn trial_town(size: usize, seed: u64, kind: &crate::world::MapKind, houses: u32, wall: bool, bows: u8) -> Option<Game> {
+    use crate::sim::war::Arm;
+    use crate::sim::Command;
+    let mut game = Game::with_world(World::generate_laid(size, seed, kind, crate::world::Layout::Open), seed);
+    let ((cx, cy), reach) = ready_town(&mut game, houses, true)?;
+    (game.debug.instant_build, game.debug.instant_garrison, game.locks_off) = (true, true, true);
+    let r = reach + 70.0;
+    // (No sin or cos here either: 24 points round a circle by a turn at a time.)
+    let (co, si) = (0.965_925_8f32, 0.258_819_05f32);
+    let ring: Vec<(f32, f32)> = (0..24).scan((1.0f32, 0.0f32), |u, _| { let at = *u; *u = (u.0 * co - u.1 * si, u.0 * si + u.1 * co); Some(at) }).map(|(ux, uy)| (cx + ux * r, cy + uy * r)).collect();
+    if wall {
+        let laid = (0..24).filter(|&k| game.apply(Command::PlaceLine(Kind::StoneWall, ring[k], None, ring[(k + 1) % 24], false)).is_ok()).count();
+        // (A gatehouse in the middle of a length, not at its end.)
+        let mid = |k: usize| ((ring[k].0 + ring[(k + 1) % 24].0) / 2.0, (ring[k].1 + ring[(k + 1) % 24].1) / 2.0);
+        let gates = [0usize, 6, 12, 18].iter().filter(|&&k| game.apply(Command::CutGate(mid(k).0, mid(k).1)).is_ok()).count();
+        let mut posted = 0;
+        for k in [0usize, 6, 12, 18].into_iter().filter(|_| bows > 0) {
+            let (ux, uy) = ((ring[k].0 - cx) / r, (ring[k].1 - cy) / r);
+            // (A garrison on the first free ground inside the wall there.)
+            let Some(g) = (1..12).flat_map(|back| [0.0f32, 40.0, -40.0, 80.0, -80.0].map(move |aside| (back as f32 * 30.0 + 30.0, aside))).find_map(|(back, aside)| game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: (ring[k].0 - ux * back - uy * aside).floor() + 0.5, y: (ring[k].1 - uy * back + ux * aside).floor() + 0.5, dx: ux, dy: uy }).ok()) else { continue };
+            if game.apply(Command::Hire(g, bows, Arm::Bow)).is_ok() {
+                let company = game.companies.last().map(|c| c.id).unwrap_or(0);
+                // (On the length beside the gatehouse's.)
+                posted += game.apply(Command::Move(company, mid((k + 23) % 24))).is_ok() as u32;
+            }
+        }
+        println!("  {} seed {seed}: the wall {laid} of 24 lengths, {gates} gatehouses, {posted} companies of {bows} bowmen sent up", kind.name);
+    }
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 900 {
+        game.tick();
+    }
+    println!("  {} seed {seed}: {} people, {} soldiers of whom {} up on the wall", kind.name, game.pop, game.soldiers.len(), game.soldiers.iter().filter(|s| s.up.is_some()).count());
+    Some(game)
+}
+
+/// Raid trials (the owner, 2026-11-29: "run the simulatiosn check that
+/// enemies hold togher so no enemy runs ahead and dies alone, make sure
+/// they dont ahve strange lines, crows the mountains, dont get stuck. run
+/// may simulatiosn for this"): raids followed (`follow_raid`) on many
+/// towns, a line for each and what is wrong with it, if anything.
+///
+/// On a save (`AF_SAVE=path`): a wave from each side in `AF_FROM` (a list:
+/// 1 east, 2 south, 3 west, 4 north, 0 where the next raid would come
+/// from; all four by default) of each size in `AF_DEAD` (a list; 300 and
+/// 1,000 by default), the save loaded anew for each. With no save: on
+/// maps made for it - each kind in `AF_KINDS` (their keys; all four by
+/// default) for each seed in `AF_SEEDS` (1 to 3 by default), `--size`
+/// across - a ready-made town of `AF_HOUSES` houses (300) in a ring of
+/// stone wall with gatehouses and `AF_BOWS` bowmen (20) up on it at each of
+/// the four winds (`AF_WALL=0`: no wall, no soldiers), the wave from the
+/// side the seed picks. A wave is skeletons and what a late raid brings
+/// with them (`rise`). `AF_MAPS=1`: maps of each raid as it halts, at the
+/// horn, 600 ticks on and at the end, and of any line on the march, into
+/// `--out`. Each raid is followed for `--ticks` at the most (16,000).
+fn raid_trials(args: &Args) {
+    let list = |name: &str, or: &str| std::env::var(name).unwrap_or(or.to_string()).split(',').filter(|v| !v.is_empty()).map(str::to_string).collect::<Vec<String>>();
+    let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    let sizes: Vec<u32> = list("AF_DEAD", "300,1000").iter().filter_map(|v| v.parse().ok()).collect();
+    let cap = if args.ticks == 0 { 16_000 } else { args.ticks };
+    let maps = env("AF_MAPS", 0) > 0;
+    let mut faulty = 0;
+    let mut runs = 0;
+    println!("town                  from  dead | halted   horn | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | left, in the town | ms a tick");
+    let mut say = |name: &str, from: u32, dead: u32, r: &RaidReport| {
+        let at = |share: f32| r.came.get(((r.came.len() as f32 * share) as usize).min(r.came.len().saturating_sub(1))).map_or("-".to_string(), |t| t.to_string());
+        let tick = |t: Option<u64>| t.map_or("-".to_string(), |t| t.to_string());
+        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4} {:>4} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.left, r.in_town, r.ms);
+        let faults = r.faults();
+        runs += 1;
+        if !faults.is_empty() {
+            faulty += 1;
+            println!("    FAULT: {}", faults.join("; "));
+        }
+    };
+    if std::env::var_os("AF_SAVE").is_some() {
+        for from in list("AF_FROM", "1,2,3,4").iter().filter_map(|v| v.parse::<u32>().ok()) {
+            for &dead in &sizes {
+                let mut session = match load_save() {
+                    Ok(s) => s,
+                    Err(e) => return println!("cannot load the save: {e}"),
+                };
+                let game = &mut session.game;
+                if let Err(why) = rise(game, dead, 0, true, from) {
+                    println!("the save, from {from}, {dead}: no wave ({why})");
+                    continue;
+                }
+                let name = format!("save_{from}_{dead}");
+                let r = follow_raid(game, cap, maps.then_some((args.out.as_str(), name.as_str())));
+                say("the save", from, dead, &r);
+            }
+        }
+    } else {
+        let kinds = list("AF_KINDS", "fjord,highlands,lakes,plains");
+        let seeds: Vec<u64> = list("AF_SEEDS", "1,2,3").iter().filter_map(|v| v.parse().ok()).collect();
+        let (houses, wall, bows) = (env("AF_HOUSES", 300), env("AF_WALL", 1) > 0, env("AF_BOWS", 20).min(60) as u8);
+        for kind in crate::world::MAP_KINDS.iter().filter(|k| kinds.iter().any(|key| key == k.key)) {
+            for &seed in &seeds {
+                for &dead in &sizes {
+                    let Some(mut game) = trial_town(args.size, seed, kind, houses, wall, bows) else {
+                        println!("{} seed {seed}: no ground for a town hall", kind.name);
+                        continue;
+                    };
+                    let from = 1 + (seed as u32 + dead / 100) % 4;
+                    if let Err(why) = rise(&mut game, dead, 0, true, from) {
+                        println!("{} seed {seed}, from {from}, {dead}: no wave ({why})", kind.name);
+                        continue;
+                    }
+                    let name = format!("{}_{seed}_{dead}", kind.key);
+                    let r = follow_raid(&mut game, cap, maps.then_some((args.out.as_str(), name.as_str())));
+                    say(&format!("{} {seed}", kind.name), from, dead, &r);
+                }
+            }
+        }
+    }
+    println!("{runs} raids followed, {faulty} with a fault");
 }
