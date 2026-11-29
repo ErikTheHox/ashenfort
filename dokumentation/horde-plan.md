@@ -222,7 +222,7 @@ second at the game's own pace), and the rest keep to the wall. Once inside they 
 
 | Kind | At a standing stone wall |
 |---|---|
-| Skeletons, the armoured | Climb it where they stand, at the crawl they climb at now (a 16 px wall in some 760 ticks) - today only when the wall has no way in at all; a gatehouse they batter, as now |
+| Skeletons, the armoured | Climb it where they stand, at the crawl they climb at now (a 16 px wall in some 760 ticks; since later that day 400 ticks at its foot and then over it at a walk, [military.md](military.md)) - today only when the wall has no way in at all; a gatehouse they batter, as now |
 | Giants | Club the section before them, as now - but each its own stretch, spread along the front, so several breaches open |
 | The bloated | Burst at it, as now |
 | Hounds | Along it, as now; through a breach first of all |

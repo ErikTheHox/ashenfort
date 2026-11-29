@@ -1098,7 +1098,7 @@ In `step_skeleton` one of the dead in the window goes by the tide's field, not t
 (`way_field`, `way_at`): on open ground straight along `aim_at` where the field's way agrees
 with it within some fifty degrees, else by the field as on the way to the hall (`smooth_way`,
 then cell by cell); at a stone wall its way leads into, a skeleton or one of the armoured
-steps onto it and crawls over (`WALL_CLIMB_PACE`) - anywhere, not only shut out with no giant
+climbs it: `WALL_CLIMB_TICKS` at its foot, counted in `Skeleton::climb` each tick its next step is the wall, then onto it and over at its walking pace, the count run down as it crosses (not dropped at once: pushed back off the edge by its neighbours, it climbed the wall all again) (`climb_pace` is 1 on stone; till 2026-11-29 a crawl all the way, `WALL_CLIMB_PACE`, which timber - stairs, a tower - still is) - anywhere, not only shut out with no giant
 about. Whom it goes for must be on its side of the works (`Tide::side`, in `step_skeleton` for
 the living and in `pulled_to`, `nearest_tinder` and `roam_to` for buildings, `within_works`);
 the pull to a garrison from afar is off while it is on the tide. In `spread` a giant gives way
@@ -2115,8 +2115,10 @@ midnight, hunger, the dead's blows, soldiers fallen or starved). Every loss to t
 deaths, and a household moving away unhappy - is also kept as a `Lost` (its `Loss` cause, tick
 and place) in `Game::losses` by `Game::lose`, the last `LOSSES_KEPT` (since 2026-11-26): the
 people's tip lists them (`ui::losses_lines`), a click on the people figure takes the view to
-each in turn (`Session::loss_turn`), `Session::draw_losses` marks those of the last
-`LOSS_MARK_TICKS` with a skull, and a new one is told as a notice (`seen_loss`). The people
+each in turn (`Session::loss_turn`), `Session::draw_losses` draws a small skull over those of the last
+`LOSS_MARK_TICKS` (60), `LOSS_MARK_RISE` (10) of the interface's pixels higher as they pass and
+fading over the second half (`art::pic_faded`; none for old age nor for one who moved away; till 2026-11-29 a
+skull on a plate for a day, taken away by a click), and a new one is told as a notice (`seen_loss`). The people
 figure and its daily change count `Game::people` - villagers and soldiers. A graveyard (`Kind::Graveyard`)
 is a standing stone (its footprint) beside a gate; its fence is a yard thing, a ring round
 `GRAVE_PEN` open at the gate, like the horse farm's pen, and its trees are cleared first by the

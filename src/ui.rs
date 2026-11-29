@@ -519,14 +519,6 @@ fn losses_lines(g: &Game) -> Vec<String> {
 /// The latest losses the people's tip lists.
 const LOSSES_SHOWN: usize = 5;
 
-/// A loss told apart from the others (`Session::losses_cleared`): its tick
-/// and its place.
-type LossKey = (u64, u32, u32);
-
-fn loss_key(l: &crate::sim::remember::Lost) -> LossKey {
-    (l.tick, l.x.to_bits(), l.y.to_bits())
-}
-
 /// A batch as the build menu's tip shows it: what goes in, each good with
 /// how many, and what comes out.
 type Batch = (Vec<(Cargo, u32)>, (Cargo, u32));
@@ -1229,10 +1221,6 @@ pub struct Session {
     /// latest loss was, again to the one before (`loss_turn`).
     top_people: std::cell::Cell<bool>,
     loss_turn: usize,
-    /// The loss's skull on the map pointed at (`draw_losses`): a click
-    /// takes it away (the owner, 2026-11-29); those taken away.
-    loss_pointed: std::cell::Cell<Option<LossKey>>,
-    losses_cleared: Vec<LossKey>,
     dead_turn: usize,
     /// Where the top bar's arrows were last drawn (their left edge): for
     /// the headless shots to point at them.
@@ -1465,8 +1453,6 @@ impl Session {
             top_necro: Default::default(),
             top_people: Default::default(),
             loss_turn: 0,
-            loss_pointed: Default::default(),
-            losses_cleared: Vec::new(),
             dead_turn: 0,
             top_arrows_x: Default::default(),
             typing: None,
@@ -1737,29 +1723,23 @@ impl Session {
         pointed
     }
 
-    /// A skull over each place someone was lost in the last LOSS_MARK_TICKS
-    /// (`fw` x `fh` the world's frame, the skulls in the UI's pixels); the
-    /// line of the one the mouse is on, if any. None for old age, nor for
-    /// one clicked away (the owner, 2026-11-29).
-    fn draw_losses(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {
+    /// A small skull where someone died in the last LOSS_MARK_TICKS, floating
+    /// up and fading out (`fw` x `fh` the world's frame, the skulls in the
+    /// UI's pixels). None for old age (the owner, 2026-11-29), nor for one
+    /// who moved away.
+    fn draw_losses(&self, ui: &mut Frame, fw: usize, fh: usize) {
+        use crate::sim::remember::Loss;
         let (now, half) = (self.game.clock.tick, art::TOP_ICON / 2);
-        let mut pointed = None;
-        self.loss_pointed.set(None);
-        let shown = |l: &&crate::sim::remember::Lost| l.tick + LOSS_MARK_TICKS > now && l.cause != crate::sim::remember::Loss::OldAge && !self.losses_cleared.contains(&loss_key(l));
-        for l in self.game.losses.iter().filter(shown) {
+        for l in self.game.losses.iter().filter(|l| !matches!(l.cause, Loss::OldAge | Loss::MovedAway) && l.tick <= now && l.tick + LOSS_MARK_TICKS > now) {
+            let (age, all) = ((now - l.tick) as i32, LOSS_MARK_TICKS as i32);
             let (fx, fy) = self.cam.to_frame(fw, fh, l.x, l.y);
-            let (x, y) = (fx * ui.w as i32 / fw.max(1) as i32 - half, fy * ui.h as i32 / fh.max(1) as i32 - half);
+            let (x, y) = (fx * ui.w as i32 / fw.max(1) as i32 - half, fy * ui.h as i32 / fh.max(1) as i32 - half - LOSS_MARK_RISE * age / all);
             if x < -art::TOP_ICON || y < TOP_BAR || x > ui.w as i32 || y > ui.h as i32 {
                 continue;
             }
-            art::sign_plate(ui, x - 2, y - 2, art::TOP_ICON + 4, art::pal::DANGER);
-            art::pic(ui, art::Pic::Skull, x, y);
-            if (x - 2..x + art::TOP_ICON + 2).contains(&mouse.0) && (y - 2..y + art::TOP_ICON + 2).contains(&mouse.1) {
-                pointed = Some(format!("{} - {} - CLICK: TAKE IT AWAY", when(l.tick), l.cause.name()));
-                self.loss_pointed.set(Some(loss_key(l)));
-            }
+            // (Whole for the first half of its way up, then fading.)
+            art::pic_faded(ui, art::Pic::Skull, x, y, (510 * (all - age) / all).min(255) as u32);
         }
-        pointed
     }
 
     /// The build menu opened at the tab with building `kind`, and a point
@@ -2158,15 +2138,6 @@ impl Session {
         let on_wave = (self.game.next_raid().is_some() && inside(wave_plaque(fw as i32))) || inside(war_map_button(fw as i32));
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
-        // A loss's skull on the map clicked: taken away, the loss still
-        // listed and counted (the owner, 2026-11-29).
-        let on_loss = self.loss_pointed.get().filter(|_| !over_ui);
-        if let (Some(k), true) = (on_loss, input.left_pressed) {
-            let now = self.game.clock.tick;
-            self.losses_cleared.retain(|c| c.0 + LOSS_MARK_TICKS > now);
-            self.losses_cleared.push(k);
-        }
-        let over_ui = over_ui || on_loss.is_some();
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(..) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -3034,10 +3005,8 @@ impl Session {
         self.zoomed = zoomed;
         // The site pointed at's badge (how far it is built).
         self.draw_badges(ui, wfw, wfh, hovered);
-        // A skull where someone was lost, for a day; pointed at, what it was.
-        if let Some(line) = self.draw_losses(ui, wfw, wfh, (input.mx, input.my)) {
-            note = Some((line, WARN));
-        }
+        // A small skull where someone has just died, floating up.
+        self.draw_losses(ui, wfw, wfh);
         // On the war map, a skull where the next wave rises, while that is in
         // view; pointed at, when and whence.
         if let Some(line) = self.draw_wave_skulls(ui, wfw, wfh, (input.mx, input.my)) {
@@ -6060,6 +6029,35 @@ mod tests {
         assert!(mine.iter().all(|&i| both[i] == table[i]), "the table over the card, as without it");
     }
 
+    /// Where someone dies a small skull floats up and fades out (the owner,
+    /// 2026-11-29; a skull on a plate for a day till then): there at once,
+    /// higher and fainter LOSS_MARK_TICKS / 4 * 3 on, gone after
+    /// LOSS_MARK_TICKS; none for old age, nor for one who moved away.
+    #[test]
+    fn a_skull_floats_up_and_fades_where_someone_died() {
+        use crate::sim::remember::{Loss, Lost};
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.clock.tick = 1_000;
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480usize, 270usize);
+        // What is painted for a loss of `cause`, `age` ticks old: its top
+        // row and how much of it there is (the alphas summed).
+        let mut drawn = |cause: Loss, age: u64| {
+            s.game.losses = vec![Lost { cause, tick: 1_000 - age, x: 256.0, y: 256.0 }];
+            let mut frame = Frame::layer(w, h, 1);
+            s.draw_losses(&mut frame, w, h);
+            let px: Vec<(usize, u32)> = frame.bytes().chunks(4).enumerate().filter(|(_, p)| p[3] > 0).map(|(i, p)| (i / w, p[3] as u32)).collect();
+            (px.first().map(|p| p.0), px.iter().map(|p| p.1).sum::<u32>())
+        };
+        let (fresh, later) = (drawn(Loss::Killed, 0), drawn(Loss::Fell, LOSS_MARK_TICKS * 3 / 4));
+        assert!(fresh.0.is_some(), "a skull where they died");
+        assert!(later.0.unwrap() + 5 <= fresh.0.unwrap(), "higher later: row {:?}, {:?} at first", later.0, fresh.0);
+        assert!(later.1 * 3 <= fresh.1 * 2 && later.1 > 0, "and fainter: {} of {}", later.1, fresh.1);
+        assert_eq!(drawn(Loss::Starved, LOSS_MARK_TICKS).0, None, "gone after LOSS_MARK_TICKS");
+        assert_eq!(drawn(Loss::OldAge, 0).0, None, "none for old age");
+        assert_eq!(drawn(Loss::MovedAway, 0).0, None, "none for one who moved away");
+    }
+
     /// On the war map a skull marks where the next wave rises (the owner,
     /// 2026-11-27): the first raids come from the east, so with the view on
     /// the town it is not shown (pinned to the view's edge till 2026-11-27);
@@ -6098,32 +6096,6 @@ mod tests {
         // The war map off: no skull.
         s.renderer.war_map = false;
         assert!(s.wave_skulls(ui, w, h).is_empty(), "none with the war map off");
-    }
-
-    /// A skull marks where someone was lost, for a day - none for old age;
-    /// clicked, it is taken away, the loss still listed (the owner,
-    /// 2026-11-29).
-    #[test]
-    fn a_loss_skull_is_clicked_away_and_old_age_has_none() {
-        use crate::sim::remember::{Loss, Lost};
-        let mut game = Game::with_world(crate::world::World::blank(512), 3);
-        game.autonomy = false;
-        let tick = game.clock.tick;
-        game.losses.push(Lost { cause: Loss::OldAge, tick, x: 256.0, y: 256.0 });
-        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
-        let (w, h) = (480, 270);
-        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
-        let (fx, fy) = s.cam.to_frame(w, h, 256.0, 256.0);
-        let at = |press: bool| Input { mx: fx, my: fy, left_pressed: press, left_down: press, ..Default::default() };
-        s.frame(&at(false), 0.0, &mut world, &mut ui);
-        assert!(s.loss_pointed.get().is_none(), "no skull for old age");
-        s.game.losses.push(Lost { cause: Loss::Starved, tick, x: 256.0, y: 256.0 });
-        s.frame(&at(false), 0.0, &mut world, &mut ui);
-        assert!(s.loss_pointed.get().is_some(), "a skull for one who starved");
-        s.frame(&at(true), 0.0, &mut world, &mut ui);
-        s.frame(&at(false), 0.0, &mut world, &mut ui);
-        assert!(s.loss_pointed.get().is_none(), "clicked away");
-        assert_eq!(s.game.losses.len(), 2, "both still listed");
     }
 
     /// The war map's button under the gear (the owner, 2026-11-26): clicked,
