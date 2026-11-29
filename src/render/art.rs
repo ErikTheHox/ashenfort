@@ -675,8 +675,19 @@ pub fn pic(frame: &mut Frame, which: Pic, x: i32, y: i32) {
     icon(frame, &fitted(&PIECES, &PICS, TOP_FINE)[which as usize], x, y, TOP_ICON);
 }
 
+/// `pic`, see-through: `a` of 255 as it is, 0 not there at all.
+pub fn pic_faded(frame: &mut Frame, which: Pic, x: i32, y: i32, a: u32) {
+    static PIECES: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon_faded(frame, &fitted(&PIECES, &PICS, TOP_FINE)[which as usize], x, y, TOP_ICON, a);
+}
+
 /// `s` drawn `size` pixels square, its top left at (x, y), into the finer pixels.
 fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32, size: i32) {
+    icon_faded(frame, s, x, y, size, 255);
+}
+
+/// `icon`, see-through: `a` of 255 as it is.
+fn icon_faded(frame: &mut Frame, s: &Sprite, x: i32, y: i32, size: i32, a: u32) {
     let side = size * frame.detail as i32;
     let (fx, fy) = (x * frame.detail as i32, y * frame.detail as i32);
     // (The piece's pixel under each finer one - `u * s.w / side`, and so
@@ -685,7 +696,8 @@ fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32, size: i32) {
     for v in 0..side {
         let (mut su, mut left_u) = (0, 0);
         for u in 0..side {
-            frame.paint_fine(fx + u, fy + v, s.at(su, sv));
+            let c = s.at(su, sv);
+            frame.paint_fine(fx + u, fy + v, [c[0], c[1], c[2], (c[3] as u32 * a / 255) as u8]);
             left_u += s.w;
             while left_u >= side {
                 (left_u, su) = (left_u - side, su + 1);

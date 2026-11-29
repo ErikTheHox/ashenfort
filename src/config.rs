@@ -159,10 +159,17 @@ pub const COST_ROAD: u32 = 4;
 pub const COST_BRIDGE: u32 = 200;
 /// Across a storage yard: only to fetch or stack there, never on the way through.
 pub const COST_YARD: u32 = 160;
-/// The dead climb a wall's timber (its stairs, a tower on it: the wall itself,
-/// of stone, stops them) at WALL_CLIMB_PACE of their walking pace and wade a
-/// moat at MOAT_WADE_PACE; on their way a cell of wall or moat costs them
-/// COST_CLIMB, so they rather go by a gatehouse near by.
+/// The dead climb a wall's timber (its stairs, a tower on it) at
+/// WALL_CLIMB_PACE of their walking pace and wade a moat at MOAT_WADE_PACE;
+/// on their way a cell of wall or moat costs them COST_CLIMB, so they
+/// rather go by a gatehouse near by. A stone wall a skeleton climbs where
+/// its way leads over it: WALL_CLIMB_TICKS at its foot, the way up - 20 s,
+/// and out of reach of the soldiers up there as they are of it - then over
+/// it at its walking pace (the owner, 2026-11-29: "20s before the first
+/// blow, on the wall they will move normal speed again"; till then at
+/// WALL_CLIMB_PACE all the way over, 16 px in some 760 ticks, a blow at
+/// the front rank after 143).
+pub const WALL_CLIMB_TICKS: u16 = 400;
 pub const COST_CLIMB: u32 = 240;
 /// A cell shut by a stone wall costs the dead COST_STONE: they go by any
 /// other way, and come to the wall only where there is none, for a giant.
@@ -1263,10 +1270,13 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// 4 px) a tick along their way - so they come about when they did, and
 /// the way they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
-/// The losses the town remembers (`Game::losses`): the last so many; and
-/// how long a skull marks where one was lost, in ticks.
+/// The losses the town remembers (`Game::losses`): the last so many. Where
+/// someone died a small skull floats up LOSS_MARK_RISE of the interface's
+/// pixels and fades out, over LOSS_MARK_TICKS (3 s at speed 1; the owner,
+/// 2026-11-29 - till then a skull on a plate stood there for a day).
 pub const LOSSES_KEPT: usize = 50;
-pub const LOSS_MARK_TICKS: u64 = DAY_TICKS as u64;
+pub const LOSS_MARK_TICKS: u64 = 60;
+pub const LOSS_MARK_RISE: i32 = 10;
 /// One of the dead where its way does not lead has reached the town only
 /// with a building within this of it (px): further out it has strayed, and
 /// makes straight for the town.
@@ -1367,9 +1377,10 @@ pub const RAID_STORM_WAIT: u64 = 900;
 /// browser, where it is made on the game's one thread, far less often) -
 /// and put in force TIDE_INSTALL ticks after it was asked for.
 /// A wall that shuts the town off counts as TIDE_WALL px of walking to
-/// one of the dead at its foot (a skeleton is some 760 ticks over one, the
-/// time it walks 266 px): it goes round to a hole in the wall that is no
-/// further out of its way. And a standing wall shuts the town off where
+/// one of the dead at its foot (a skeleton was some 760 ticks over one, the
+/// time it walks 266 px, when this was set; some 450 since it climbs it
+/// in WALL_CLIMB_TICKS, one after another where they stand in depth): it
+/// goes round to a hole in the wall that is no further out of its way. And a standing wall shuts the town off where
 /// the ground behind it is within TIDE_THICK through the wall.
 /// Any other standing wall - one that stands free, or shuts off nothing -
 /// costs TIDE_FREE a cell to cross, open ground's 20: some 30 px of

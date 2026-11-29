@@ -1017,7 +1017,7 @@ pub fn run(args: &Args) {
             // The war map, zoomed out: a raid party coming in from the east.
             for k in 0..14 {
                 let a = k as f32 * 2.4;
-                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0) });
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
             }
             // What the war map flags: a wall east of the town with a section
             // knocked down, a tower with no arrows, a garrison out of food.
@@ -1394,7 +1394,7 @@ pub fn run(args: &Args) {
             for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
                 game.tick();
             }
-            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0) };
+            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0 };
             game.skeletons.push(dead(0, 256.0, 170.0, true));
             for k in 0..4 {
                 game.skeletons.push(dead(1 + k, 240.0 + k as f32 * 9.0, 158.0, false));
@@ -3230,9 +3230,10 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pinned_house");
         session.pinned = None;
     }
-    // A loss: its skull on the map, and the people's tip listing it.
+    // A loss: its skull on the map, a third of its way up, and the people's
+    // tip listing it.
     let (cx, cy) = (session.cam.x, session.cam.y);
-    let lost = crate::sim::remember::Lost { cause: crate::sim::remember::Loss::Starved, tick: session.game.clock.tick, x: cx + 30.0, y: cy + 20.0 };
+    let lost = crate::sim::remember::Lost { cause: crate::sim::remember::Loss::Starved, tick: session.game.clock.tick - LOSS_MARK_TICKS / 3, x: cx + 30.0, y: cy + 20.0 };
     session.game.losses.push(lost);
     session.game.starved += 1;
     snap(&mut session, Input { mx: 14, my: 6, ..Default::default() }, "losses");

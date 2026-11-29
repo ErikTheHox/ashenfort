@@ -1720,25 +1720,21 @@ impl Session {
         pointed
     }
 
-    /// A skull over each place someone was lost in the last LOSS_MARK_TICKS
-    /// (`fw` x `fh` the world's frame, the skulls in the UI's pixels); the
-    /// line of the one the mouse is on, if any.
-    fn draw_losses(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {
+    /// A small skull where someone died in the last LOSS_MARK_TICKS, floating
+    /// up and fading out (`fw` x `fh` the world's frame, the skulls in the
+    /// UI's pixels). None for one who moved away.
+    fn draw_losses(&self, ui: &mut Frame, fw: usize, fh: usize) {
         let (now, half) = (self.game.clock.tick, art::TOP_ICON / 2);
-        let mut pointed = None;
-        for l in self.game.losses.iter().filter(|l| l.tick + LOSS_MARK_TICKS > now) {
+        for l in self.game.losses.iter().filter(|l| l.cause != crate::sim::remember::Loss::MovedAway && l.tick <= now && l.tick + LOSS_MARK_TICKS > now) {
+            let (age, all) = ((now - l.tick) as i32, LOSS_MARK_TICKS as i32);
             let (fx, fy) = self.cam.to_frame(fw, fh, l.x, l.y);
-            let (x, y) = (fx * ui.w as i32 / fw.max(1) as i32 - half, fy * ui.h as i32 / fh.max(1) as i32 - half);
+            let (x, y) = (fx * ui.w as i32 / fw.max(1) as i32 - half, fy * ui.h as i32 / fh.max(1) as i32 - half - LOSS_MARK_RISE * age / all);
             if x < -art::TOP_ICON || y < TOP_BAR || x > ui.w as i32 || y > ui.h as i32 {
                 continue;
             }
-            art::sign_plate(ui, x - 2, y - 2, art::TOP_ICON + 4, art::pal::DANGER);
-            art::pic(ui, art::Pic::Skull, x, y);
-            if (x - 2..x + art::TOP_ICON + 2).contains(&mouse.0) && (y - 2..y + art::TOP_ICON + 2).contains(&mouse.1) {
-                pointed = Some(format!("{} - {}", when(l.tick), l.cause.name()));
-            }
+            // (Whole for the first half of its way up, then fading.)
+            art::pic_faded(ui, art::Pic::Skull, x, y, (510 * (all - age) / all).min(255) as u32);
         }
-        pointed
     }
 
     /// The build menu opened at the tab with building `kind`, and a point
@@ -3004,10 +3000,8 @@ impl Session {
         self.zoomed = zoomed;
         // The site pointed at's badge (how far it is built).
         self.draw_badges(ui, wfw, wfh, hovered);
-        // A skull where someone was lost, for a day; pointed at, what it was.
-        if let Some(line) = self.draw_losses(ui, wfw, wfh, (input.mx, input.my)) {
-            note = Some((line, WARN));
-        }
+        // A small skull where someone has just died, floating up.
+        self.draw_losses(ui, wfw, wfh);
         // On the war map, a skull where the next wave rises, while that is in
         // view; pointed at, when and whence.
         if let Some(line) = self.draw_wave_skulls(ui, wfw, wfh, (input.mx, input.my)) {
