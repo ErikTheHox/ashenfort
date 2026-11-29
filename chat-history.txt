@@ -4418,6 +4418,12 @@ The henhouse needs to be slightly bigger, and the staff does not need to work pe
   How much bigger should the henhouse be? Today the coop is 9x7 px with a 13x13 px run behind it. -> Coop 13x9, run 19x17 (Recommended)
   How should the hen keeper's day look? -> Morning + evening rounds (Recommended)
 
+== Session 4331dcca (2026-11-29) ==
+the arrow down in the top menus should should have the arrow down on hover, as it is a modal. LIke if i click the "food" icon then the hover will disaper, and the modal will be visible, click again modal is down and hower is back, test this out. FOr item row use the icon + name like in the build menus at the bottom
+  What should hover and click do on a goods figure in the top bar (food, arms, other goods, wood/stone/coal/iron, arrows)? -> Hover table, click panel (Recommended)
+  Where should the 'where it is made' panel open? -> Under the figure (Recommended)
+  What should the small arrow under a figure do? -> Only shown on hover
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
