@@ -271,8 +271,13 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                 // Everything on the page as the game comes; the keys kept.
                 Some(SetHit::Defaults) if click => {
                     let keys = std::mem::take(&mut settings.keys);
+                    let was = settings.fullscreen;
                     *settings = Settings { keys, ..Settings::default() };
-                    set_fullscreen(settings.fullscreen);
+                    // (Only when it changes: a window asked to leave a
+                    // fullscreen it is not in may complain - a browser does.)
+                    if settings.fullscreen != was {
+                        set_fullscreen(settings.fullscreen);
+                    }
                     audio.set_volumes(settings);
                     *open = false;
                 }
@@ -429,8 +434,23 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     // (In a browser no finer than the pixel size it opens with, till the
     // drawing proves quick: BROWSER_FRAME_PX.)
     let (mut coarse, mut slow) = (if IN_BROWSER { PIXEL_SCALES[settings.pixel] } else { 1u32 }, 0.0f32);
+    // In a browser the page may leave fullscreen without the game's doing
+    // (the browser's own Esc), or refuse to enter it: the setting follows
+    // what the page shows - at once when that changes, and after a second
+    // of the two not agreeing (what was asked for was not given).
+    #[cfg(target_arch = "wasm32")]
+    let (mut full, mut apart) = (crate::browser::fullscreen(), 0u32);
     loop {
         let started = ashenfort::clock::seconds();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let now = crate::browser::fullscreen();
+            apart = if now == settings.fullscreen { 0 } else { apart + 1 };
+            if now != full || apart > 60 {
+                (settings.fullscreen, apart) = (now, 0);
+            }
+            full = now;
+        }
         let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_), _), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_), _)), .. });
         if !picking && pressed(&settings, Action::PixelSize) {
             settings.pixel = (settings.pixel + 1) % PIXEL_SCALES.len();
