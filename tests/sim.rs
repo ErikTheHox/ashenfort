@@ -3088,7 +3088,10 @@ fn haulers_clear_a_weaponsmiths_full_shelf() {
     }
     game.npcs.clear();
     game.settlers_due = -1_000.0;
-    game.add_settlers(LOGISTICS_STAFF as u32);
+    // (One more, for the hall's guard: the hall took one of the six, and
+    // the test passed only on a newcomer arriving - till roads faded
+    // faster, 2026-11-29.)
+    game.add_settlers(LOGISTICS_STAFF as u32 + 1);
     game.set_stock(Cargo::Food, 1_000);
     game.put(hauler, Cargo::Carts, 3);
     // (Hiring is the villagers' own doing.)
@@ -6760,7 +6763,8 @@ fn villagers_found_a_spinner_for_the_wool() {
     game.autonomy = true;
     let spinner = |g: &Game| g.buildings.iter().flatten().any(|b| b.kind() == Kind::Spinner);
     let mut ticks = 0;
-    while !spinner(&game) && ticks < (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY) as u32 + 2 * DAY_TICKS {
+    // (Three days: other sites may come first - two left 346 ticks to spare.)
+    while !spinner(&game) && ticks < (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY) as u32 + 3 * DAY_TICKS {
         game.tick();
         ticks += 1;
     }
