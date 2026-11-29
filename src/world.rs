@@ -128,7 +128,7 @@ pub const M_FRAME: u8 = 78;
 pub const M_LOGS: u8 = 79;
 pub const M_HIDE: u8 = 80;
 pub const M_ORE: u8 = 81;
-/// A silo's wall, a stone mine's spoil heap and an iron mine's ore heap, each
+/// A silo's wall, a stone quarry's spoil heap and an iron mine's ore heap, each
 /// as lit side then dark side.
 pub const M_SILO: u8 = 82;
 /// A wall's trench: where a section is still to go up, or was knocked down.
@@ -426,6 +426,10 @@ const START_DRY: f32 = 450.0;
 /// fell, the town starts with STEPPE_WOOD the more.)
 const START_STEPPE: f32 = 200.0;
 const STEPPE_EDGE: f32 = 80.0;
+/// The opening the first town stands in, to where the forest has closed
+/// again at the farthest its ragged edge reaches (half STEPPE_EDGE more):
+/// no stone node within it (`World::find_nodes`).
+pub const START_OPENING: f32 = START_STEPPE + STEPPE_EDGE * 1.5;
 const RIVER_HW_LEAST: f32 = 3.0;
 const RIVER_HW_GROW: f32 = 0.063;
 /// Above a river, its stream: from TRICKLE_SHARE of a river's flow on, half
@@ -1945,8 +1949,9 @@ impl World {
     }
 
     /// Finds the nodes mines can stand on: in every NODE_CELL square, the
-    /// middle of each ore if there is enough of it; then, richest first, no
-    /// two of a kind closer than NODE_SPACING.
+    /// middle of each ore if there is enough of it (stone not within
+    /// START_OPENING of the start); then, richest first, no two of a kind
+    /// closer than NODE_SPACING.
     pub fn find_nodes(&mut self) {
         const STEP: usize = 4;
         let samples = (NODE_CELL / STEP) * (NODE_CELL / STEP);
@@ -1973,6 +1978,11 @@ impl World {
                 }
             }
         }
+        // No quarry in the opening the first town stands in (the owner,
+        // 2026-11-29): a stone node's spot there is passed over, and the
+        // next richest outside it stands for that rock.
+        let (sx, sy) = self.start();
+        found.retain(|&(_, x, y, ore)| ore != G_ROCK || (x - sx).hypot(y - sy) > START_OPENING);
         found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
         self.nodes.clear();
         for (_, x, y, ore) in found {

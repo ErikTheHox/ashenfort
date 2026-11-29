@@ -301,7 +301,7 @@ pub const HOUSE_ADULTS: u8 = 2;
 /// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
 /// sleeps TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups (6
 /// since 2026-11-25, the owner's; 10 before, and 4 before 2026-11-21). Villagers
-/// open a stone mine at STONE_MINE_PEOPLE (80 until 2026-11-24: the first
+/// open a stone quarry at STONE_MINE_PEOPLE (80 until 2026-11-24: the first
 /// stone roads came only late in summer, or not at all; 60 until 2026-11-26,
 /// when the owner had it come before any coal or iron mine, which open at 40). From TOWN_HOUSE_PEOPLE too, two
 /// cottages side by side in a row are joined into one (`Game::plan_joins`),
@@ -705,7 +705,7 @@ pub const BRICK_KILNS: usize = 2;
 /// from WOODWRIGHT_DAY (summer's 6th; the weaponsmith too till 2026-11-27,
 /// which now waits for the first wave: below) - each the day before the
 /// one named, so it stands marked out by then - and from the first day of
-/// summer what the weaponsmith needs: a stone mine (the coal and iron
+/// summer what the weaponsmith needs: a stone quarry (the coal and iron
 /// mines' lock), a coal mine (a charcoal burner from CHARCOAL_DAY if none
 /// could be marked), then as each opens an iron mine, a smelter once the
 /// iron mine stands, and the weaponsmith. The player's own counted.

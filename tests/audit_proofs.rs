@@ -129,7 +129,7 @@ fn no_building_shuts_its_own_door() {
 /// neighbour: a woodbox, a crate, a garden's posts or a pen's fence on the
 /// cell a door opens onto is taken up (`Game::clear_doors`), and no door is
 /// found on a fence (`Pose::find_door`). (The audit, 2026-11-24: a house
-/// founded with its door on a stone mine's horse pen, a fire brigade's door
+/// founded with its door on a stone quarry's horse pen, a fire brigade's door
 /// under a town house's woodbox, a farm's under a crate: built, and nobody
 /// could walk in.)
 #[test]

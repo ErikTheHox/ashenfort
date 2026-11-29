@@ -22,7 +22,7 @@ roads are for a later pass.
 | Finding | Done |
 |---|---|
 | A horse farm's count toward its next foal read as goods waiting: the status overlay showed FULL - WAITING FOR CARRIERS over it most of the time | Fixed: nothing waits there (`Building::made`); `why` says not wanted, or short of hay with its pair unfed |
-| `why` said full for a workplace with no places wanted and a few units left (a stone mine with 5 of its 20) | Fixed: full only with its yard full, else not wanted |
+| `why` said full for a workplace with no places wanted and a few units left (a stone quarry with 5 of its 20) | Fixed: full only with its yard full, else not wanted |
 | A mine with its own horse cart was never on the carriers' list: with the cart out and the yard full it stood full | Fixed: a full mine is fetched from too. In the towns audited this was rare (2 looks a year); most of the "full" was the misreport above |
 | Clay pit, tile kiln and potter never built: a clay pit is looked for within 320 px of the hall (`CLAY_SEARCH`), and on all four maps checked the nearest water was 409-1169 px away; 178 of 180 homes on seed 1 were tier 2, all short of pottery | The owner: the villagers keep to their build area in a real game; beyond it is the player's. Each works when placed (`tests/workplaces.rs`) |
 | Iron mine, smelter, smithy, weaponsmith never built: coal beyond the 900 px mine reach (seeds 2 and 4: 921 and 980 px), and on seed 1 iron at 1,361 px, inside `IRON_SEARCH` (1,600) but outside the build area (1,000 since 2026-11-24) | As above: the player's to place; each works when placed |

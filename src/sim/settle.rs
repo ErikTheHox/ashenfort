@@ -196,7 +196,7 @@ impl Game {
         // woodwright from WOODWRIGHT_DAY - and from the first day of summer
         // what the weaponsmith needs, each as it opens (`Game::opens`: the
         // iron mine in autumn, the weaponsmith with the first wave, since
-        // 2026-11-27): a stone mine (the coal
+        // 2026-11-27): a stone quarry (the coal
         // and iron mines' lock), coal (a coal mine, or from CHARCOAL_DAY a
         // charcoal burner where none could be marked), an iron mine, and a
         // smelter by it once it stands (the brick kilns: above). The
@@ -441,7 +441,7 @@ impl Game {
         }
         // A village of some size opens a coal mine and an iron mine, where
         // there is a seam within reach; and with iron in store, a smithy.
-        // (The stone mine first: coal and iron wait for it, `Kind::requires`.)
+        // (The stone quarry first: coal and iron wait for it, `Kind::requires`.)
         for (kind, people) in [(Kind::Mine, STONE_MINE_PEOPLE), (Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {
             // (No iron mine before a coal mine is marked: the owner, 2026-11-20.)
             // (A coal mine first: the iron mine's lock since 2026-11-27, the

@@ -4293,6 +4293,11 @@ then after this reserch how to make this plan a reality "now create me an plan t
 == Session 70908df9 (2026-11-29) ==
 wipe the final-defense,that featue can be ignored. your next taksis to make arrow towers more dynamic, we want them to fire in a stream of arrows, staggered, so the 10 npcs will fire at there own pace, the arrow needs to be fired from the npcs location, so it does not look like a single point where the arrow arrives from. make it a even flow stream, also, the 10 can target different npcs, we dont want tem to target the exact same npc, if they shoot at 10 different targets thats the best, once fwer enemies are in range yes they will target the same enemies
 
+== Session 87107f5d (2026-11-29) ==
+clone down git@github.com:ErikTheHox/ashenfort.git forget / remove anything from the final-defense version. my real or name email should not be commited on this ashenfort game
+NOW: Rename "stonemine" to stone quarry. also add cracks on any possible minesite / quarrysite, just to give a in game indication where the mines/quarry can be built. dont have a stone quarry inide the first town opening generated at the center of the map.
+Auto built farmsshouldat least have half there area directly around the farm building to bee "green" so the farm can run in high effeciency, preferably the more the green directly around the farm buildingthe better
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
