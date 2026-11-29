@@ -727,8 +727,13 @@ clicked point on its stretch. `keep_to_wall` keeps the post and stair up to date
 marches the company's anchor to the foot; there `to_place` sends each soldier to the foot, puts
 them up (`up` set where they stand) and walks them to `wall_place` - files `WALL_FILE` apart,
 front line on the outer half. A soldier up who is not wanted there (`wanted_up`) is brought down
-by `come_down` before their duty is stepped; `fall_off` puts one on the ground when the pixel
-under them is no longer wall. The dead pick and strike a soldier up only while `climbing` (on a
+by `come_down` before their duty is stepped; `fall_off` puts one on the ground when the wall
+under them no longer stands - on the walkway, the wall at its middle where they are
+(`walkable`, as for every step along it); on a stair, the pixel under them. (Till 2026-11-29
+it was the pixel under them on the walkway too. At a tower's side a box of logs lies on the
+walkway, drawn with an edge that is neither wall nor inside the tower: a soldier whose place
+was on it or beyond it fell off at that step, walked back to the stair and went up again, for
+ever - three bowmen of sixty in the owner's town.) The dead pick and strike a soldier up only while `climbing` (on a
 wall pixel themselves); bowmen up shoot at `BOW_RANGE * WALL_REACH`.
 
 ## Camps
