@@ -189,6 +189,10 @@ pub const WADE_WIDEST: u32 = 6;
 /// keep to the bridges: a river no longer shuts a town off, and its wall
 /// has to go over it.
 pub const RIVER_WIDEST: u32 = 48;
+/// And a river is a channel: so many px of water on along its course,
+/// either way, from the middle of the way across it (`nav::narrow`) - which
+/// a lake's rim is not, however short a run through it.
+pub const RIVER_COURSE: u32 = 12;
 pub const COST_RIVER: u32 = 68;
 /// A giant strides through a river or a stream at GIANT_WADE_PACE of its
 /// pace (the owner, 2026-11-29: "giants can keep there speed threw rivers,
@@ -1413,6 +1417,8 @@ pub const RAID_MUSTER_LOSS: f32 = 0.1;
 /// no nearer the column's head than RAID_VAN ranks behind it.
 pub const RAID_STORM_WAIT: u64 = 900;
 pub const RAID_AFTER: u64 = 200;
+/// The horn does not wait for a giant nearer than this to where it halts.
+pub const RAID_GIANT_NEAR: f32 = 100.0;
 pub const RAID_VAN: f32 = 4.0;
 /// The tide (`sim::tide`): the land's height to the dead, made over a
 /// window round the town - its buildings within TIDE_REACH of the hall

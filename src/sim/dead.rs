@@ -422,7 +422,12 @@ impl Lay<'_> {
             return false;
         }
         let (cx, cy) = (x as i32 / CELL as i32, y as i32 / CELL as i32);
-        (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && self.nav.stream_at(cx + dx, cy + dy) || self.nav.river_at(cx + dx, cy + dy)))
+        // (A river's water in a river's own cell, or in an open cell beside
+        // one - not in a shut cell beside it: at a river's mouth that is
+        // the lake's, with no way on, and one pushed in there stood in it.)
+        let own = self.nav.river_at(cx, cy);
+        let open = self.nav.cost_at(cx, cy) != 0;
+        (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && self.nav.stream_at(cx + dx, cy + dy) || (own || open) && self.nav.river_at(cx + dx, cy + dy)))
     }
 
     /// `Game::barred`.
@@ -1506,8 +1511,14 @@ impl Game {
                 }
                 let at = !s.reached && self.mustered(s.x, s.y, halt);
                 (n, here) = (n + 1, here + at as u32);
+                // (A giant counts as up from RAID_GIANT_NEAR short of where
+                // it halts: it sets off with the horn as the rest do, and
+                // falls behind them from there anyway. Waited for to the
+                // pixel, one bound for the far wing of a broad front kept a
+                // thousand at the halt their whole 1,500 ticks - the raid
+                // trials, 2026-11-29.)
                 if s.giant() {
-                    (giants, giants_here) = (giants + 1, giants_here + at as u32);
+                    (giants, giants_here) = (giants + 1, giants_here + (!s.reached && self.mustered(s.x, s.y, halt + RAID_GIANT_NEAR)) as u32);
                 }
                 if !s.reached && !self.far_off(s.x, s.y) {
                     let c = CELL as f32;

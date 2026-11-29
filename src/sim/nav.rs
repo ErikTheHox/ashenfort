@@ -249,17 +249,36 @@ fn narrow(world: &World, cx: usize, cy: usize, widest: u32, deep: bool) -> bool 
     // (In tenths of a pixel: a step on the slant is 1.4 px.)
     let most = widest as i32 * 10;
     let water = |px: i32, py: i32| world.inside(px, py) && wet(world.ground[world.idx(px as usize, py as usize)]);
-    // (Two pixels of water on along the course, either way.)
-    let on = |sx: i32, sy: i32| (1..=2).all(|k| water(x as i32 + sx * k, y as i32 + sy * k));
     [(1, 0, 10), (0, 1, 10), (1, 1, 14), (1, -1, 14)].into_iter().any(|(dx, dy, step)| {
         let mut across = step;
-        for sign in [1, -1] {
+        // (Where the run of water through the pixel ends, either way.)
+        let mut ends = [(x as i32, y as i32); 2];
+        for (end, sign) in ends.iter_mut().zip([1, -1]) {
             let (mut px, mut py) = (x as i32 + dx * sign, y as i32 + dy * sign);
             while across <= most && water(px, py) {
-                (across, px, py) = (across + step, px + dx * sign, py + dy * sign);
+                (*end, across, px, py) = ((px, py), across + step, px + dx * sign, py + dy * sign);
             }
         }
-        across <= most && on(-dy, dx) && on(dy, -dx)
+        if across > most {
+            return false;
+        }
+        if !deep {
+            // A stream: two pixels of water on along the course, either
+            // way, from the pixel itself.
+            let on = |sx: i32, sy: i32| (1..=2).all(|k| water(x as i32 + sx * k, y as i32 + sy * k));
+            return on(-dy, dx) && on(dy, -dx);
+        }
+        // A river: a channel - RIVER_COURSE px of water on along its
+        // course either way from the middle of the run across it. (Along a
+        // lake's shore a run through its rim, cutting the curve, is as
+        // short as a river is broad; but from its middle the shore is a
+        // few pixels off on the one side. By the stream's rule the whole
+        // rim of every lake was a river, and the dead waded along it and
+        // stood in it - the raid trials, 2026-11-29.)
+        let (mx, my) = ((ends[0].0 + ends[1].0) / 2, (ends[0].1 + ends[1].1) / 2);
+        let course = RIVER_COURSE as i32 * 10 / step;
+        let on = |sx: i32, sy: i32| (1..=course).all(|k| water(mx + sx * k, my + sy * k));
+        on(-dy, dx) && on(dy, -dx)
     })
 }
 

@@ -549,8 +549,8 @@ fn soldiers_and_the_dead_cross_every_ground() {
 /// stuck, none on ground the dead do not cross - while a company of
 /// soldiers still halts on its own bank
 /// (`with_no_way_over_a_company_halts_on_its_own_bank`). A river's cells
-/// are the dead's to wade and not the soldiers'; a lake's are nobody's,
-/// but for its narrow ends.
+/// are the dead's to wade and not the soldiers'; a lake's are nobody's -
+/// its rim and its ends neither.
 #[test]
 fn the_dead_wade_a_river_but_not_a_lake() {
     let mut game = scene_game(Scene::Wide, 6);
@@ -563,7 +563,9 @@ fn the_dead_wade_a_river_but_not_a_lake() {
     assert!(game.nav.cost_at(512 / c, 512 / c) == 0 && game.nav.wade_at(512 / c, 512 / c) == 0, "shut to the living and to those who wade a stream");
     let lake = scene_game(Scene::Lake, 6);
     assert!(!lake.nav.river_at(512 / c, 512 / c) && !lake.nav.river_at(400 / c, 512 / c) && !lake.nav.river_at(512 / c, 300 / c), "a lake 320 px across is no river, in its middle or toward its shores");
-    assert!(lake.nav.river_at(512 / c, 790 / c), "but its end, where it is narrower than a river, is waded as one");
+    // (Nor its rim or its end, however short a run through them: a river is a channel, RIVER_COURSE.)
+    let rim = (0..SIZE as i32 / c).flat_map(|cy| (0..SIZE as i32 / c).map(move |cx| (cx, cy))).filter(|&(cx, cy)| lake.nav.river_at(cx, cy)).count();
+    assert_eq!(rim, 0, "no cell of the lake is a river's, its rim and its ends neither");
 }
 
 /// With no way over a river, a company sent to the far side halts in order
