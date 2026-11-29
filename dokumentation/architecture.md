@@ -2320,6 +2320,16 @@ searching again every `SOLDIER_LOST` ticks - halted there on a march, the march 
 is where it stands; one given up as too far leaves it to go straight on
 as before (since 2026-11-26: `tests/pathing.rs`).
 
+**A building's card and its own panel close one at a time** (the owner, 2026-11-29: "each
+window in the garrison individually closable"; before, the panel had no X and went with the
+card's). A garrison's, a town planner's and a paving yard's panel carries `Close::PinnedPanel`
+(or `HeldPanel`), with an X and a pin of its own. `Session::close` puts the building in
+`no_card` (the card's X, while its panel shows) or `no_panel` (the panel's X, while its card
+shows); with the other already closed the building is let go (`pinned`/`held` to `None`).
+The card list and `dock_edge` leave out a `no_card` building, the three panel builders a
+`no_panel` one; both lists forget a building once it is neither pinned nor held, and a click
+on the building with one of the two closed brings both back.
+
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
 picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -

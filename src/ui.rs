@@ -383,10 +383,16 @@ struct Open {
 /// What a panel's X closes (`Session::close_x`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Close {
-    /// The pinned card (and with it a garrison's panel or the town plan).
+    /// The pinned card (and with it the town plan; a building's own panel
+    /// stays, `PinnedPanel`).
     Pinned,
     /// The card held by its pin (`Session::held`).
     Held,
+    /// The pinned building's own panel (a garrison's, a town planner's, a
+    /// paving yard's), and the held building's: closed apart from its card
+    /// (the owner, 2026-11-29).
+    PinnedPanel,
+    HeldPanel,
     Plan,
     Picked,
     War,
@@ -1264,6 +1270,11 @@ pub struct Session {
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
+    /// The pinned and held buildings whose card has been closed while their
+    /// own panel stays, and those whose panel has been closed while their
+    /// card stays (`Close::PinnedPanel`). Neither left: the building is let go.
+    no_card: Vec<u16>,
+    no_panel: Vec<u16>,
     /// The panels' Xs drawn last frame, and what each closes: a press on
     /// one closes that panel and goes no further.
     closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
@@ -1465,6 +1476,8 @@ impl Session {
             card_scroll: Vec::new(),
             card_grab: None,
             plan_shut: false,
+            no_card: Vec::new(),
+            no_panel: Vec::new(),
             closers: Default::default(),
             pins: Default::default(),
             kept: 0,
@@ -1555,8 +1568,19 @@ impl Session {
     fn close(&mut self, c: Close) {
         self.kept &= !(1 << c as u32);
         match c {
-            Close::Pinned => self.pinned = None,
-            Close::Held => self.held = None,
+            // A building's card and its own panel close one at a time; the
+            // building is let go with the last of them.
+            Close::Pinned | Close::Held | Close::PinnedPanel | Close::HeldPanel => {
+                let held = matches!(c, Close::Held | Close::HeldPanel);
+                let card = matches!(c, Close::Pinned | Close::Held);
+                let slot = if held { self.held } else { self.pinned };
+                let other = if card { self.own_panel(held) } else { slot.is_some_and(|i| !self.no_card.contains(&i)) };
+                match slot {
+                    Some(i) if other => if card { self.no_card.push(i) } else { self.no_panel.push(i) },
+                    _ if held => self.held = None,
+                    _ => self.pinned = None,
+                }
+            }
             Close::Plan => self.plan_shut = true,
             Close::Picked => self.picked.clear(),
             Close::War => self.war = false,
@@ -1602,7 +1626,7 @@ impl Session {
 
     /// Whether a panel is pinned (the held card always is).
     fn kept(&self, c: Close) -> bool {
-        c == Close::Held || self.kept & (1 << c as u32) != 0
+        matches!(c, Close::Held | Close::HeldPanel) || self.kept & (1 << c as u32) != 0
     }
 
     /// The panels open, to put back those pinned that anything but their X
@@ -1776,8 +1800,8 @@ impl Session {
             (Some(c), _) => self.close(c),
             // A building's card pinned is held: it stays, and the next opens
             // beside it; the held one's pin lets it go, the other card again.
-            (None, Some(Close::Pinned)) => self.held = self.pinned.take(),
-            (None, Some(Close::Held)) => self.pinned = self.held.take(),
+            (None, Some(Close::Pinned | Close::PinnedPanel)) => self.held = self.pinned.take(),
+            (None, Some(Close::Held | Close::HeldPanel)) => self.pinned = self.held.take(),
             (None, Some(c)) => self.kept ^= 1 << c as u32,
             (None, None) => {}
         }
@@ -1945,6 +1969,16 @@ impl Session {
         if self.held.is_some() && self.held_card(fw as i32, fh as i32).is_none() {
             self.held = None;
         }
+        // What was closed of a building is forgotten with the building; a
+        // card closed whose panel is gone too lets the building go.
+        for held in [false, true] {
+            if (if held { self.held } else { self.pinned }).is_some_and(|i| self.no_card.contains(&i)) && !self.own_panel(held) {
+                *(if held { &mut self.held } else { &mut self.pinned }) = None;
+            }
+        }
+        let cards = [self.pinned, self.held];
+        self.no_card.retain(|i| cards.contains(&Some(*i)));
+        self.no_panel.retain(|i| cards.contains(&Some(*i)));
         let (open_i, held_i) = (self.pinned, self.held);
         self.card_scroll.retain(|s| Some(s.0) == open_i || Some(s.0) == held_i);
         // The cards open: the held one and the other, each in its place
@@ -1954,7 +1988,7 @@ impl Session {
         // held, while it is): its parts answer only inside the band, off the
         // bar (`cmx`, `cmy`), and are found where they are drawn, `first`
         // pixels up.
-        let slots: Vec<(u16, (i32, i32, card::Card))> = [self.held.zip(self.held_card(fw as i32, fh as i32)), self.pinned.zip(self.pinned_card(fw as i32, fh as i32))].into_iter().flatten().collect();
+        let slots: Vec<(u16, (i32, i32, card::Card))> = [self.held.zip(self.held_card(fw as i32, fh as i32)), self.pinned.zip(self.pinned_card(fw as i32, fh as i32))].into_iter().flatten().filter(|s| !self.no_card.contains(&s.0)).collect();
         let bars: Vec<Option<scroll::Bar>> = slots.iter().map(|(i, (x, y, card))| card_bar(*x, *y, card.size(), self.card_foot(*x, card.size().0, fw as i32, fh as i32), self.scrolled(*i))).collect();
         let bands: Vec<(i32, i32, i32, i32)> = slots.iter().zip(&bars).map(|((_, (x, y, card)), bar)| (*x, *y, card.size().0, bar.map_or(card.size().1, |b| b.shown as i32))).collect();
         let over = |(x, y, w, h): (i32, i32, i32, i32)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my);
@@ -2596,6 +2630,10 @@ impl Session {
                 } else if hit.is_some() && hit == self.game.hall {
                     self.people = !self.people;
                     self.pinned = hit.filter(|_| self.people);
+                } else if let Some(i) = carded.filter(|i| self.pinned == carded && (self.no_card.contains(i) || self.no_panel.contains(i))) {
+                    // (Clicked again with its card or its panel closed: both back.)
+                    self.no_card.retain(|&c| c != i);
+                    self.no_panel.retain(|&c| c != i);
                 } else if carded.is_some() {
                     self.pinned = carded.filter(|_| self.pinned != carded);
                 }
@@ -5472,6 +5510,50 @@ mod tests {
 
     /// The town plan has a pin of its own (the owner, 2026-11-24): pinned,
     /// it stays open with the hall's card closed and another building's card
+    /// A garrison's card and its panel close one at a time, each by its own
+    /// X, in either order; the garrison is let go with the last of them, and
+    /// clicked again both are back (the owner, 2026-11-29).
+    #[test]
+    fn a_garrisons_card_and_panel_close_one_at_a_time() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (640, 360);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let idle = Input { mx: 0, my: 100, ..Default::default() };
+        let x_of = |s: &Session, c: Close| s.closers.borrow().iter().find(|r| r.1 == c).map(|r| (r.0.0 + r.0.2 / 2, r.0.1 + r.0.3 / 2));
+        let click = |s: &mut Session, (mx, my): (i32, i32), world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, world, ui);
+        };
+        let shown = |s: &Session| (x_of(s, Close::Pinned).is_some(), x_of(s, Close::PinnedPanel).is_some());
+        for first in [Close::Pinned, Close::PinnedPanel] {
+            let second = if first == Close::Pinned { Close::PinnedPanel } else { Close::Pinned };
+            s.pinned = Some(g);
+            s.frame(&idle, 0.0, &mut world, &mut ui);
+            assert_eq!(shown(&s), (true, true), "the card and the panel, each with an X");
+            let at = x_of(&s, first).unwrap();
+            click(&mut s, at, &mut world, &mut ui);
+            assert_eq!((s.pinned, shown(&s)), (Some(g), (first != Close::Pinned, first == Close::Pinned)), "{first:?} closed, the other stays");
+            let at = x_of(&s, second).unwrap();
+            click(&mut s, at, &mut world, &mut ui);
+            assert_eq!((s.pinned, shown(&s)), (None, (false, false)), "{second:?} closed too: the garrison let go");
+        }
+        // One closed, the garrison opened anew: both back.
+        s.pinned = Some(g);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        let at = x_of(&s, Close::PinnedPanel).unwrap();
+        click(&mut s, at, &mut world, &mut ui);
+        s.pinned = None;
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        s.pinned = Some(g);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        assert_eq!(shown(&s), (true, true), "opened anew, both are back");
+    }
+
     /// open; its X closes it, and it is gone till the hall's card is opened.
     #[test]
     fn the_town_plan_pinned_stays_open() {
@@ -6276,7 +6358,7 @@ mod tests {
         let clear = |p: &army::ArmyPanel| p.x >= beside_side_buttons() && (p.x + p.w <= mx || p.y + p.h <= my);
         let panels = s.army_panels(fw, fh);
         let p = panels.first().expect("the garrison's panel");
-        assert!((p.x + p.w + 2, p.y) == (cx, cy) && p.close.is_none() && clear(p), "against its card's left side, with no X of its own: {} + {} by {cx}", p.x, p.w);
+        assert!((p.x + p.w + 2, p.y) == (cx, cy) && p.close == Some(Close::PinnedPanel) && clear(p), "against its card's left side, with an X of its own: {} + {} by {cx}", p.x, p.w);
         s.game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
         s.picked = vec![s.game.companies[0].id];
         let panels = s.army_panels(fw, fh);

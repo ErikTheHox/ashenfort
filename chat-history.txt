@@ -4306,6 +4306,7 @@ how long is the reloadtime for abowmeninatower in secondson a base game speed
 they target different enemis?
 make the posted company at a tower follow the same rule.
 button should not trigger until mouse up, right now events can go thruew multiple screens. like esc > settings > master volume change as they overlapped on my 1920x1200 fullscreen game.
+make so each window in the garison is individually closable
 
 == Session 87107f5d (2026-11-29) ==
 clone down git@github.com:ErikTheHox/ashenfort.git forget / remove anything from the final-defense version. my real or name email should not be commited on this ashenfort game
@@ -4898,3 +4899,4 @@ The button "play in your browser" should be its own line, adda play icon to the 
 2026-11-29 08:19 UTC  PR #17: Sound in the browser build - what is heard (audio.rs) parted from what plays it: kira on Windows and Linux (audio_kira.rs), the page's own Web Audio in a browser (audio_web.rs, web/ashenfort.js); there the sound files lie beside the game and are fetched one after another once it runs (the effects from the start, a tune when it plays), and nothing sounds before a click
 2026-11-29 09:15 UTC  PR #18: A menu button acts when the mouse button is let go, and a press held from the page before does nothing (SETTINGS pressed no longer drags the volume under it)
 2026-11-29 09:21 UTC  PR #19: Soldiers stay up on the walkway beside a tower - on the walkway the wall standing at its middle holds them up, not the pixel under them (at a tower's side the edge of its logs is drawn over the walkway: three bowmen of sixty fell off there, went back to the stair and climbed it again without end)
+2026-11-29 09:28 UTC  PR #20: A garrison's card and its panel close one at a time, each by its own X (a town planner's and a paving yard's too)
