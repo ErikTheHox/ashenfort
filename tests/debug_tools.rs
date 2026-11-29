@@ -249,3 +249,42 @@ fn a_towers_bowmen_loose_in_a_stream_each_at_their_own() {
     game.tick();
     assert_eq!(marks(&game), 3, "with three of the dead, all three are shot at");
 }
+
+/// The bowmen of a company posted by a tower with no crew, up on it, shoot
+/// as its own crew does: a stream, each at one of the dead of their own
+/// (the owner, 2026-11-29).
+#[test]
+fn a_posted_companys_bowmen_on_a_tower_loose_in_a_stream_each_at_their_own() {
+    let (mut game, _) = town(1024);
+    game.debug.instant_garrison = true;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    let g = game.place_built(pose(Kind::Garrison, 420.0, 512.0, 1.0, 0.0)).unwrap();
+    let t = game.place_built(pose(Kind::Tower, 300.0, 300.0, 0.0, 1.0)).unwrap();
+    game.apply(Command::Rally(g, Some((300.0, 330.0)))).unwrap();
+    game.apply(Command::Hire(g, TOWER_ARCHERS as u8, Arm::Bow)).unwrap();
+    // (Told to hold: on guard, the company goes out to meet the dead.)
+    let company = game.companies.iter().find(|c| c.home == g).unwrap().id;
+    game.apply(Command::Order(company, ashenfort::sim::war::Order::Hold)).unwrap();
+    run(&mut game, DAY_TICKS / 4);
+    let tower = game.buildings[t as usize].as_ref().unwrap().pose;
+    let up = |g: &Game| g.soldiers.iter().filter(|s| tower.contains(s.x, s.y, 0.0)).map(|s| (s.arrows as i32, (s.look.0.to_bits(), s.look.1.to_bits()))).collect::<Vec<_>>();
+    let quivers = |g: &Game| g.soldiers.iter().map(|s| s.arrows as i32).sum::<i32>();
+    let marks = |g: &Game| up(g).iter().map(|c| c.1).collect::<std::collections::HashSet<_>>().len();
+    assert!(up(&game).len() == TOWER_ARCHERS && up(&game).iter().all(|c| c.0 > 0), "ten up, with arrows: {:?}", up(&game));
+    for i in 0..12 {
+        let mut d = Skeleton::new(900 + i, 190.0 + i as f32 * 20.0, 180.0, DeadKind::Skeleton);
+        d.hp = 200;
+        game.skeletons.push(d);
+    }
+    game.tick();
+    assert_eq!(marks(&game), TOWER_ARCHERS, "each bowman at one of the dead of their own");
+    let start = quivers(&game);
+    let mut before = start;
+    for _ in 0..2 * SHOOT_TICKS {
+        game.tick();
+        let now = quivers(&game);
+        assert!(before - now <= 1, "never two arrows in a tick: {}", before - now);
+        before = now;
+    }
+    assert_eq!(start - before, 2 * TOWER_ARCHERS as i32, "each has loosed twice");
+}

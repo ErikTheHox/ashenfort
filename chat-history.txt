@@ -4292,6 +4292,9 @@ then after this reserch how to make this plan a reality "now create me an plan t
 
 == Session 70908df9 (2026-11-29) ==
 wipe the final-defense,that featue can be ignored. your next taksis to make arrow towers more dynamic, we want them to fire in a stream of arrows, staggered, so the 10 npcs will fire at there own pace, the arrow needs to be fired from the npcs location, so it does not look like a single point where the arrow arrives from. make it a even flow stream, also, the 10 can target different npcs, we dont want tem to target the exact same npc, if they shoot at 10 different targets thats the best, once fwer enemies are in range yes they will target the same enemies
+how long is the reloadtime for abowmeninatower in secondson a base game speed
+they target different enemis?
+make the posted company at a tower follow the same rule.
 
 == What came of it: pull requests merged into main ==
 
