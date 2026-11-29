@@ -1228,12 +1228,17 @@ impl Game {
                     _ => (0.0, row_street(kind, kind)),
                 };
                 back = across < 0.0;
-                let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= most { along + along.signum() * ROW_GAP } else { along };
+                let along = if along != 0.0 && self.row_length(&anchor) >= most { along + along.signum() * ROW_GAP } else { along };
                 let (x, y) = anchor.world(along, across);
                 let turn = if across != 0.0 { -1.0 } else { 1.0 };
                 let (dx, dy) = (anchor.dx * turn, anchor.dy * turn);
                 let (dx, dy) = if across > 0.0 { self.skew((dx, dy)) } else { (dx, dy) };
-                Pose { mirror: false, span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy }
+                let pose = Pose { mirror: false, span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
+                // (A block of town houses: the one turned across its end,
+                // which goes before its other plots as its other row does.)
+                let turned = self.corner_house(&pose);
+                back |= turned.is_some();
+                turned.unwrap_or(pose)
             } else {
                 let (ux, uy) = self.unit();
                 let r = clear + self.rng.range(0.0, 8.0);
@@ -1244,7 +1249,7 @@ impl Game {
             };
             // A plot between two blocks would join them: never into one
             // longer than a block (`row_max`).
-            if in_row && self.row_length(&pose, 1.0) > most {
+            if in_row && self.row_length(&pose) > most {
                 continue;
             }
             let (x, y) = (pose.x, pose.y);
@@ -1279,7 +1284,7 @@ impl Game {
             let p = b.pose;
             let (plot, street) = (row_plot(p.kind, kind), row_street(p.kind, kind));
             for (along, across) in [(plot, 0.0), (-plot, 0.0), (0.0, street)] {
-                let along = if along != 0.0 && self.row_length(&p, along.signum()) >= row_max(p.kind) { along + along.signum() * ROW_GAP } else { along };
+                let along = if along != 0.0 && self.row_length(&p) >= row_max(p.kind) { along + along.signum() * ROW_GAP } else { along };
                 let (px, py) = p.world(along, across);
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
                 let row = (p.dy * turn).atan2(p.dx * turn);
@@ -1298,23 +1303,71 @@ impl Game {
         best.filter(|(d, _)| *d < SNAP_REACH * SNAP_REACH).map(|(_, pose)| pose)
     }
 
-    /// How long the block this house is in is, counting from it toward
-    /// `side` (+1 or -1 along its front) and the other way: plots a plot
+    /// A block of town houses has one of them turned (the owner,
+    /// 2026-11-29: "3x2 with a corner building rotated 90 deg ish (close
+    /// enough, slightly off)" - till then every block was the same two
+    /// rows, and the blocks stood in stacks like barracks): the town house
+    /// to stand in place of the one at `plot`, if that plot is at the end
+    /// of a block as long as it gets (`row_max`) and none of the block's
+    /// is turned yet. It stands across the far end of the plot, a quarter
+    /// turn and a little more or less (`skew`), its door to the cross
+    /// street and its length closing the yard between the block's two
+    /// rows - an alley is left between it and the row, into the yard.
+    fn corner_house(&mut self, plot: &Pose) -> Option<Pose> {
+        if plot.kind != Kind::TownHouse {
+            return None;
+        }
+        let (ahead, behind) = self.row_sides(plot);
+        if ahead + behind + 1 != row_max(plot.kind) || ahead.min(behind) != 0 {
+            return None;
+        }
+        // (Out of the block: along the plot's front, away from its row.)
+        let out = if ahead == 0 { 1.0 } else { -1.0 };
+        let (step, back) = (row_plot(plot.kind, plot.kind), row_back(plot.kind, plot.kind));
+        let turned = self.buildings.iter().flatten().any(|b| {
+            let (u, v) = plot.local(b.pose.x, b.pose.y);
+            b.kind() == plot.kind && (b.pose.dx * plot.dx + b.pose.dy * plot.dy).abs() < 0.3 && (-back - 12.0..12.0).contains(&v) && (-step * 3.0..step).contains(&(u * out))
+        });
+        if turned {
+            return None;
+        }
+        // (Its front end a pixel and a half out past the row's front, clear
+        // of the lane before the door across the street; its far end two
+        // short of the other row's back wall.)
+        let slack = half_width(plot.kind) - plot.front();
+        let (x, y) = plot.world(out * slack, 1.5 - slack);
+        let (dx, dy) = self.skew((-plot.dy * out, plot.dx * out));
+        Some(Pose { x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy, ..*plot })
+    }
+
+    /// How long the block this house is in is, counting from it along its
+    /// front both ways: plots a plot
     /// apart with a house of its kind in its row (facing the same way) or
     /// back to back with it in the block's other row (facing away) - so the
     /// two rows of a block end together, at the same cross street.
-    fn row_length(&self, house: &Pose, side: f32) -> usize {
+    fn row_length(&self, house: &Pose) -> usize {
+        let (ahead, behind) = self.row_sides(house);
+        1 + ahead + behind
+    }
+
+    /// The block's plots with a house beyond this one (`row_length`) along
+    /// its front, and the other way. (The one turned across a plot's end
+    /// fills that plot: `corner_house`, some 13 px from the plot's middle.)
+    fn row_sides(&self, house: &Pose) -> (usize, usize) {
         let (plot, back) = (row_plot(house.kind, house.kind), row_back(house.kind, house.kind));
         let stands = |(x, y): (f32, f32), same: bool| {
             self.buildings.iter().flatten().any(|b| {
-                let dot = b.pose.dx * house.dx + b.pose.dy * house.dy;
-                b.kind() == house.kind && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < 9.0 && if same { dot > 0.9 } else { dot < -0.9 }
+                let (dot, far) = (b.pose.dx * house.dx + b.pose.dy * house.dy, (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2));
+                b.kind() == house.kind && (far < 9.0 && if same { dot > 0.9 } else { dot < -0.9 } || far < 225.0 && dot.abs() < 0.3)
             })
         };
         let at = |k: f32| stands(house.world(k * plot, 0.0), true) || stands(house.world(k * plot, -back), false);
         let most = row_max(house.kind);
-        let count = |dir: f32| (1..most).take_while(|&k| at(dir * k as f32)).count();
-        1 + count(side) + count(-side)
+        // (As far as a whole block beyond it: a plot at the end of a full
+        // one is one too many - counted a plot short of that till
+        // 2026-11-29, a plot set there from across the street passed.)
+        let count = |dir: f32| (1..=most).take_while(|&k| at(dir * k as f32)).count();
+        (count(1.0), count(-1.0))
     }
 
     /// A direction turned a little, 2 to 5 degrees either way (a new block's,
@@ -2059,6 +2112,49 @@ mod tests {
         assert_eq!(wait(&mut game, true), SEEK_REST << SEEK_DOUBLINGS);
         assert_eq!(wait(&mut game, false), 100);
         assert_eq!(wait(&mut game, false), SEEK_REST);
+    }
+
+    /// A block of town houses the villagers found has one turned at its
+    /// end (the owner, 2026-11-29; `corner_house`): of sixty founded on
+    /// open ground one in ten at the least stands a quarter turn, a little
+    /// off, across the end of a row - beyond the row's last house, its
+    /// front by the row's - and no block has two.
+    #[test]
+    fn a_block_of_town_houses_has_one_turned_at_its_end() {
+        let mut game = Game::with_world(World::blank(1024), 1);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.5, y: 512.5, dx: 0.0, dy: 1.0 }).unwrap();
+        game.plan_by_hall().unwrap();
+        for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+            game.tick();
+        }
+        for _ in 0..60 {
+            assert!(game.found_house((512.5, 512.5), Kind::TownHouse), "room for a town house");
+        }
+        let homes: Vec<Pose> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownHouse).map(|b| b.pose).collect();
+        // Each turned one, with the house of the row it ends: across the far
+        // end of the plot beside that house, or of the one behind it.
+        let (step, back) = (row_plot(Kind::TownHouse, Kind::TownHouse), row_back(Kind::TownHouse, Kind::TownHouse));
+        let ends = |t: &Pose, row: &Pose| {
+            let (u, v) = row.local(t.x, t.y);
+            let turn = t.dx * row.dx + t.dy * row.dy;
+            (0.03..0.1).contains(&turn.abs()) && (u.abs() - step - 10.0).abs() < 3.0 && ((v + 8.5).abs() < 3.0 || (v + back - 8.5).abs() < 3.0)
+        };
+        let turned: Vec<(&Pose, &Pose)> = homes.iter().filter_map(|t| homes.iter().find(|row| ends(t, row)).map(|row| (t, row))).collect();
+        assert!(turned.len() * 10 >= homes.len(), "one in ten turned at a row's end: {} of {}", turned.len(), homes.len());
+        // (A block: within its length along the row, in that row or the
+        // one back to back with it - not the one across the street - and
+        // standing just as it does: a block begun from across a street is
+        // turned two degrees or more against its neighbour, `skew`.)
+        let same_block = |a: &Pose, b: &Pose| {
+            let ((u, v), facing) = (a.local(b.x, b.y), a.dx * b.dx + a.dy * b.dy);
+            u.abs() < step * 2.0 + 3.0 && (facing > 0.9999 && v.abs() < 3.0 || facing < -0.9999 && (v + back).abs() < 3.0)
+        };
+        for (i, (a, row_a)) in turned.iter().enumerate() {
+            for (b, row_b) in &turned[i + 1..] {
+                assert!(!same_block(row_a, row_b), "two turned in one block: at ({}, {}) and ({}, {}), by the rows of ({}, {}) and ({}, {})", a.x, a.y, b.x, b.y, row_a.x, row_a.y, row_b.x, row_b.y);
+            }
+        }
     }
 }
 
