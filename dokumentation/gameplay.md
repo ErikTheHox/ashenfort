@@ -1011,15 +1011,18 @@ their line of text.
   from its door to each of its grown-ups (see *Who lives and works where*).
 - **A building site** (in pictures since 2026-11-23): its builders as people against how many it
   takes, a hammer and a bar for how far built; "waiting for wood" as the wood's sign, crossed;
-  then **Left of total**: its wood and stone still to be used against
-  all it costs ("13/25"; since 2026-11-21, before: what was on the site against what it still took). Pinned, a star left of its name (since 2026-11-18; at the top right until 2026-11-23): clicked,
+  then **Needed resources**: its wood and stone brought so far - used up and lying there -
+  against all it costs, counting up from "0/25" to "25/25" (since 2026-11-29, the owner's; from
+  2026-11-21 **Left of total**, what was still to be used, counting down; before that what was on
+  the site against what it still took). Pinned, a star left of its name (since 2026-11-18; at the top right until 2026-11-23): clicked,
   the site is starred and its card shows a small green star with its place, 1, 2, ... in the
   order starred; clicked again, the star goes. Free hands build the starred sites before any other, the first starred
   first, and bring them what they lack before any other load (see below).
 - **A wall** (or a moat, or a gatehouse in one; since 2026-11-27, the owner's: none had a card
   before): a click on any piece of it opens the card of its whole line - how many of its pieces
   stand of all ("Built 3 of 7"), its builders, a hammer and a bar for how far it is built, and
-  **Left of total**, the stone and wood all of it still takes. Pinned while any of it goes up,
+  **Needed resources**, the stone and wood brought of all it takes (since 2026-11-29; **Left of
+  total**, what all of it still took, before). Pinned while any of it goes up,
   the star stars every piece of it still going up at once (and clicked again, none): the
   whole wall built and supplied first. The town's haulers carry to its pieces as to any site,
   though they never build.

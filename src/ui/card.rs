@@ -20,7 +20,7 @@ pub(super) struct Cell {
     pub flow: Option<Flow>,
     /// A workshop's product the player can switch off (true: switched off).
     pub off: Option<bool>,
-    /// Shown as "have/room" (what a site has left to use of all it costs).
+    /// Shown as "have/room" (what a site has had brought of all it costs).
     pub of: bool,
     /// What the building makes of it a day (`Building::per_day`), on a
     /// production list.
@@ -890,7 +890,7 @@ impl Session {
     }
 
     /// A building site: who is building it, how far along, and its wood and
-    /// stone left to use against all it costs.
+    /// stone brought so far - used up and lying there - against all it costs.
     fn site_card(&self, b: &Building, i: u16) -> Card {
         let kind = b.kind();
         let work = kind.build_work().max(1);
@@ -917,7 +917,9 @@ impl Session {
             if have == 0 && left(cost) > 0 {
                 signs.push((Trouble::Short(c), format!("WAITING FOR {}", c.name())));
             }
-            cells.push(Cell { cargo: c, have: left(cost), room: cost, flow: None, off: None, of: true, per_day: None });
+            // Needed: what it has had brought, counting up to all it takes (the owner,
+            // 2026-11-29: "0/20 is more natural"; what was left to use, counting down, till then).
+            cells.push(Cell { cargo: c, have: (cost - left(cost) + have).min(cost), room: cost, flow: None, off: None, of: true, per_day: None });
         }
         if self.game.why(i) == Some(crate::sim::why::Why::NoBuilder) {
             signs.push((Trouble::Sign(art::Sign::NoWorkers), crate::sim::why::Why::NoBuilder.line()));
@@ -927,15 +929,15 @@ impl Session {
         }
         rows.push(Row::Rule);
         if !cells.is_empty() {
-            rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
+            rows.push(Row::Heading("NEEDED RESOURCES".to_string()));
         }
         Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, groups: Vec::new() }
     }
 
     /// A wall's (or a moat's) card, for its whole line (the owner,
     /// 2026-11-27: walls clickable, their priority while they go up): how
-    /// many of its pieces stand, its builders, how far it is built, what is
-    /// left of all it takes; pinned, while any of it goes up, the star - for
+    /// many of its pieces stand, its builders, how far it is built, what it
+    /// has had brought of all it takes; pinned, while any of it goes up, the star - for
     /// the whole line (`Command::Star`).
     fn line_card(&self, l: usize, pinned: bool) -> Card {
         let g = &self.game;
@@ -957,8 +959,9 @@ impl Session {
         if let Some(k) = rank {
             rows.push(Row::Marks(vec![(Mark::Rank, (k + 1).to_string(), GOOD, format!("BUILT FIRST - NUMBER {} OF THE SITES STARRED", k + 1))]));
         }
-        // What is left of all it takes, the pieces still going up (each
-        // good any of them takes: a gatehouse's wood with a wall's stone).
+        // What it has had brought of all it takes - a piece standing all of its
+        // own, one going up what it has used and what lies there (each good any
+        // of them takes: a gatehouse's wood with a wall's stone).
         let mut goods: Vec<Cargo> = Vec::new();
         for (_, b) in &parts {
             for (c, _) in b.kind().build_costs() {
@@ -969,21 +972,20 @@ impl Session {
         }
         let mut cells = Vec::new();
         for c in goods {
-            let (mut left, mut total) = (0u32, 0u32);
+            let (mut got, mut total) = (0u32, 0u32);
             for (_, b) in &parts {
                 let (work, cost) = (b.kind().build_work().max(1), b.kind().build_costs().iter().find(|&&(k, _)| k == c).map_or(0, |&(_, n)| n));
                 total += cost;
-                if !up(b) {
-                    left += cost - b.progress.min(work) * cost / work;
-                }
+                let here = b.goods[c as usize] + if c == Cargo::Wood { b.felled as u32 } else { 0 };
+                got += if up(b) { cost } else { (b.progress.min(work) * cost / work + here).min(cost) };
             }
             if total > 0 {
-                cells.push(Cell { cargo: c, have: left, room: total, flow: None, off: None, of: true, per_day: None });
+                cells.push(Cell { cargo: c, have: got, room: total, flow: None, off: None, of: true, per_day: None });
             }
         }
         rows.push(Row::Rule);
         if !cells.is_empty() {
-            rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
+            rows.push(Row::Heading("NEEDED RESOURCES".to_string()));
         }
         let star = (pinned && standing < parts.len()).then(|| parts.iter().filter(|(_, b)| !up(b)).all(|(j, _)| g.starred.contains(j)));
         Card { title: line.kind.name().to_string(), rows, cells, per_row: 1, pinned, star, groups: Vec::new() }

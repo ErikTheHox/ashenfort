@@ -2925,7 +2925,7 @@ says which kinds have one). The card's star (`Card::star`, left of the title, `s
 a site (a switch across the card, `Row::Toggle`, until 2026-11-23), and for any piece of a wall
 or a moat, built or not. A laid piece's card is its whole line's (`card::line_card`, since
 2026-11-27; none before): pieces standing of all, builders at any of them, the work done of all,
-each good any piece takes left of the total, and the star while any piece goes up. `assign` lists such a workplace's free places
+each good any piece takes brought of the total (needed resources, since 2026-11-29; left of the total before), and the star while any piece goes up. `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
 `Card::groups` splits a card's goods into named groups
