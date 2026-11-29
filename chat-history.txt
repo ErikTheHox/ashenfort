@@ -4426,6 +4426,7 @@ the arrow down in the top menus should should have the arrow down on hover, as i
   What should hover and click do on a goods figure in the top bar (food, arms, other goods, wood/stone/coal/iron, arrows)? -> Hover table, click panel (Recommended)
   Where should the 'where it is made' panel open? -> Under the figure (Recommended)
   What should the small arrow under a figure do? -> Only shown on hover
+Woodwright breaks the rule of layout shift. test build building instant after completion order somthing, everything now shifts down, fix this
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
