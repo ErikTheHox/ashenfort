@@ -1066,6 +1066,14 @@ a raid trial. (Aslant of its way the push is left whole: the field's ways are ei
 column's flank the cells lead in at a slant; with those pushes cut too the column closed up
 to a third of its breadth.)
 
+*A moat's bank is no wall.* `walled` (what stands in the dead's way, to the pixel) takes
+everything from `C_BUILDING` up but a wall's timber, a moat's water and a trench - and, since
+2026-11-29, a moat's bank: a pixel of site's earth (`M_SITE`, which the bank is drawn in:
+`wall.rs`) with the moat's water within two pixels of it (`moat_bank`). Till then the bank
+stopped them: the cells were theirs to wade (`CLIMB_MARK`), the pixels at the water's edge
+were not, and of 300 before a moated wall some 250 stood on the outer bank
+(`tests/tide.rs`, `a_moat_is_waded_and_the_wall_beyond_it_stormed`).
+
 *The horn does not wait for a giant nearly there:* it counts as up from `RAID_GIANT_NEAR`
 (100 px) short of where it halts. (It sets off with the horn as the rest do, and falls behind
 them from there; one bound for the far wing of a broad front, walking aslant, kept a thousand

@@ -14,7 +14,7 @@ use ashenfort::sim::npc::State;
 use ashenfort::sim::war::Arm;
 use ashenfort::sim::debug::Side;
 use ashenfort::sim::{Command, Game};
-use ashenfort::world::World;
+use ashenfort::world::{World, M_MOAT};
 use std::collections::{HashMap, HashSet};
 
 const SIZE: usize = 2048;
@@ -251,6 +251,57 @@ fn giants_come_up_with_the_wave_each_to_its_own_stretch() {
     let mut ys = s.giants_at.clone();
     ys.sort_by(f32::total_cmp);
     assert!(ys.windows(2).all(|w| w[1] - w[0] > 80.0), "each its own stretch: at y {ys:?}");
+}
+
+/// The dead wade a moat and storm the wall beyond it (the owner,
+/// 2026-11-29: "make sure that moat works, that they can traverse them"):
+/// with a moat dug along every side of the sealed wall, a wave of 300 and
+/// four giants comes to the wall all the same - through the water, many of
+/// them in it at once - and the skeletons go over the wall beyond it.
+#[test]
+fn a_moat_is_waded_and_the_wall_beyond_it_stormed() {
+    let mut game = town(Works::Ring);
+    let walls: Vec<u16> = game.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind == Kind::StoneWall)).map(|(i, _)| i as u16).collect();
+    assert_eq!(walls.len(), 4, "the ring's four walls");
+    for wall in walls {
+        game.apply(Command::MoatAlong(wall)).unwrap();
+    }
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    let moat = |game: &Game, x: f32, y: f32| game.world.cover[game.world.idx(x as usize, y as usize)] == M_MOAT;
+    // (East of the east wall, all along it: 2 px out from its face, 10 px across.)
+    let dug = (0..(2.0 * R) as usize).filter(|&k| moat(&game, C + R + 8.0 + MOAT_GAP + MOAT_DEPTH / 2.0, C - R + k as f32)).count();
+    assert!(dug > 600, "the moat dug along the east wall: {dug} px of its 640");
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2]) = (300, 4);
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let (mut waded, mut over): (HashSet<u32>, HashSet<u32>) = Default::default();
+    let (mut most, mut giants) = (0, HashSet::new());
+    for _ in 0..9_000 {
+        game.tick();
+        let mut in_it = 0;
+        for d in &game.skeletons {
+            if moat(&game, d.x, d.y) {
+                in_it += 1;
+                waded.insert(d.id);
+                if d.giant() {
+                    giants.insert(d.id);
+                }
+            }
+            if !d.giant() && (d.x - (C + R)).abs() <= 8.0 && (d.y - C).abs() <= R + 8.0 {
+                over.insert(d.id);
+            }
+        }
+        most = most.max(in_it);
+        // (The giants come behind the skeletons: till they are in it too.)
+        if over.len() >= 290 && giants.len() == 4 {
+            break;
+        }
+    }
+    assert!(waded.len() >= 290 && most >= 30, "the wave through the moat: {} of 304 waded it, {most} in it at once at the most", waded.len());
+    assert_eq!(giants.len(), 4, "the giants through it too");
+    assert!(over.len() >= 290, "and the skeletons over the wall beyond it: {} of 300", over.len());
 }
 
 /// The dead are drawn a little toward where the soldiers stand thickest

@@ -401,8 +401,22 @@ impl Lay<'_> {
         !self.world.inside(x as i32, y as i32) || {
             let c = self.world.cover[self.world.idx(x as usize, y as usize)];
             // (A stone wall is not climbed: it stops them as a building does.)
-            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH
+            // (Nor is a moat's bank anything standing: it is drawn in the
+            // earth of a building's site, a pixel or two of it each side of
+            // the water - and held for a site, it shut the moat to the dead:
+            // of 300 before a moated wall some 250 stood on the outer bank,
+            // and a trickle got in where the bank's pixels left a gap. The
+            // owner, 2026-11-29: "make sure that moat works, that they can
+            // traverse them".)
+            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.moat_bank(x, y))
         }
+    }
+
+    /// Is this pixel of a site's earth a moat's bank: the moat's water
+    /// within two pixels of it?
+    fn moat_bank(&self, x: f32, y: f32) -> bool {
+        let (px, py) = (x as i32, y as i32);
+        (-2..=2).any(|dy| (-2..=2).any(|dx| self.world.inside(px + dx, py + dy) && self.world.cover[self.world.idx((px + dx) as usize, (py + dy) as usize)] == M_MOAT))
     }
 
     /// `Game::blocked`.

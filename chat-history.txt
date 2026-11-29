@@ -4340,6 +4340,8 @@ Make it so that death of old age does not show up with a deth icon in game. also
 giants can keep there speed threw rivers, or just like 20-25% slower
 before attack, make sure that the giants, high end units go fist, make the base skeleton hit the meat grinder first
 high end units should not go first
+continue, i accept all recomendations
+Also make sure that moat works, that they can traverse them
 
 == What came of it: pull requests merged into main ==
 
