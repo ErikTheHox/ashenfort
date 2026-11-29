@@ -1980,9 +1980,11 @@ impl World {
         }
         // No quarry in the opening the first town stands in (the owner,
         // 2026-11-29): a stone node's spot there is passed over, and the
-        // next richest outside it stands for that rock.
+        // next richest outside it stands for that rock. (A generated map's:
+        // a blank land has no opening.)
         let (sx, sy) = self.start();
-        found.retain(|&(_, x, y, ore)| ore != G_ROCK || (x - sx).hypot(y - sy) > START_OPENING);
+        let opening = self.natural_forest;
+        found.retain(|&(_, x, y, ore)| !opening || ore != G_ROCK || (x - sx).hypot(y - sy) > START_OPENING);
         found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
         self.nodes.clear();
         for (_, x, y, ore) in found {
