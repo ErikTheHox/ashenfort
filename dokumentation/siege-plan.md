@@ -5,7 +5,13 @@ architecture.md, *Clear of rock and water*, has what was measured). **Dropped: R
 under its heading). **Built: R2** (2026-11-29; architecture.md, *A wave in several bodies*;
 two things other than planned: the rests are not observed during the first four raids, which
 keep their ways in turn as before - a test of the walled maps held that - and on open land
-no way is small, every side being alike, so rests are a matter of the maps of passes). Each phase says
+no way is small, every side being alike, so rests are a matter of the maps of passes).
+**Built: R3** (2026-11-29; architecture.md, *Packs*) - **not as planned in one thing:** the
+packs do not "share the trunk and part over the last 1,200 px". They part on the tide only,
+the last 300 px or so before the halt. Far out every way leads to the hall's one door and a
+pack walked aside there was led back onto the line; three ways of doing it were tried and
+measured before this one was kept (the push across the front from 1,200 px out; a straight
+step from 1,200 px out; rising in line with their stretches). Each phase says
 here when it is built and what was measured. It follows [horde-plan.md](horde-plan.md) (the
 dead as a tide, built the same day) and changes none of the owner's answers there.
 

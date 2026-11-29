@@ -712,6 +712,16 @@ other castle-building games; the rules are our own.
      body still on its way then storming as it comes. Each walker's start is timed against the
      slowest of the whole wave: 300 before a walled town by two ways were at their two sides
      of the wall 15 ticks apart.
+   - **In packs from the fourth raid** (the owner, 2026-11-29: "if it is the same valley
+     spreading them out when the pathts are close would look realy good, from wave 4"; the play
+     tester: "many many atack paths maybe 20-30px apart"; siege-plan.md, R3). A body of 60 and
+     more comes as packs, one to every 40 on foot and six at the most, of uneven strength. They
+     march as one mass, and before the town - over the last 300 px or so before they halt -
+     they part, each to a stretch of its own of the ground they halt on: side by side there
+     with gaps of 24 to 72 px between them, drawn together where the ground is narrow. So a
+     wave strikes the wall in several places at once, and where its strongest pack stands is
+     the dice's, another stretch another wave. 99 stand as two bunches 166 px apart; 300 as
+     six along some 470 px. One horn for all of them, as for a wave by several ways.
    - **Small ways rest** (the owner, 2026-11-29: "on small paths, dont send thing there every
      time having 2-4 wave holds on small paths is logical"). On a map of passes a pass is a
      small way - under a fifth of the ways' breadths together. A raid that came by one leaves

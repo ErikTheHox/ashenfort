@@ -215,3 +215,111 @@ fn a_raid_passes_a_crag_well_clear_of_its_rock() {
     assert!(middle >= 12.0, "the raid's middle {middle:.1} px off the rock");
     assert!(nearest >= 4.0, "its nearest {nearest:.1} px off the rock");
 }
+
+/// A wave of `dead` skeletons risen in the east as raid `raid` and followed
+/// till all of them are at the wall or 12,000 ticks are up: where each of
+/// its packs' middles stood (north to south) when the horn blew, the ticks
+/// the first halted and the horn blew, and how many came to the wall.
+fn packs(game: &mut Game, dead: u32, raid: u32) -> (Vec<f32>, usize, usize, usize) {
+    let mut mix = [0u32; 7];
+    mix[0] = dead;
+    game.raids_sent = raid;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let ids: Vec<Vec<u32>> = game.musters.iter().map(|m| m.slots.iter().map(|s| s.0).collect()).collect();
+    let (mut stood, mut halted, mut horn) = (Vec::new(), None, None);
+    let mut came = std::collections::HashSet::new();
+    for t in 0..12_000 {
+        game.tick();
+        if halted.is_none() && game.musters.iter().any(|m| m.halted.is_some()) {
+            halted = Some(t);
+        }
+        if horn.is_none() && game.musters.iter().any(|m| m.storm.is_some()) {
+            horn = Some(t);
+            stood = ids.iter().map(|pack| {
+                let ys: Vec<f32> = game.skeletons.iter().filter(|s| pack.contains(&s.id)).map(|s| s.y).collect();
+                ys.iter().sum::<f32>() / ys.len().max(1) as f32
+            }).collect();
+        }
+        came.extend(game.skeletons.iter().filter(|s| s.x < C + R + 16.0).map(|s| s.id));
+        if came.len() == dead as usize {
+            break;
+        }
+    }
+    (stood, halted.expect("the raid halted before the town"), horn.expect("the horn blew"), came.len())
+}
+
+/// From the fourth raid a body comes in packs, each for a stretch of its
+/// own before the town (the owner, 2026-11-29: "if it is the same valley
+/// spreading them out when the pathts are close would look realy good,
+/// from wave 4"; the play tester: "many many atack paths maybe 20-30px
+/// apart"; siege-plan.md, R3): 99 dead before the walled town stand at
+/// the horn as two bunches 100 px and more apart, north to south, each
+/// within 40 px of its own point, and every one of them comes to the
+/// wall. The third raid's 99 are one body still.
+#[test]
+fn from_the_fourth_raid_a_body_comes_in_packs_to_stretches_of_their_own() {
+    let mut game = town(None);
+    let (stood, halted, horn, came) = packs(&mut game, 99, 3);
+    assert_eq!((stood.len(), came), (1, 99), "the third raid: one body, all at the wall");
+    let whole = horn - halted;
+    let mut game = town(None);
+    let (stood, halted, horn, came) = packs(&mut game, 99, 4);
+    let points: Vec<f32> = game.musters.iter().map(|m| m.goal.expect("each pack has its point").1).collect();
+    println!("the fourth raid: packs at {stood:?}, their points {points:?}; halted {halted}, the horn {horn} (one body waited {whole})");
+    assert_eq!(stood.len(), 2, "99 in two packs");
+    assert!((stood[0] - stood[1]).abs() >= 100.0, "the packs' middles {:.0} px apart at the horn", (stood[0] - stood[1]).abs());
+    assert!(stood.iter().zip(&points).all(|(y, p)| (y - p).abs() <= 40.0), "each pack at its own point: {stood:?} for {points:?}");
+    assert!(stood.iter().all(|y| (y - C).abs() <= R), "before the east side: {stood:?}");
+    assert_eq!(came, 99, "all of them came to the wall");
+}
+
+/// Packs between rock: with 400 px of open ground before the wall the row
+/// of 300's six packs is drawn together to fit it - side by side across
+/// the ground, none on the rock, none left behind - and all come to the
+/// wall.
+#[test]
+fn packs_between_rock_keep_to_the_ground_there_is() {
+    let mut game = town(Some(400.0));
+    let (stood, _, _, came) = packs(&mut game, 300, 4);
+    println!("between rock 400 px apart: packs at {stood:?}");
+    assert_eq!(stood.len(), 6, "300 in six packs");
+    assert!(stood.iter().all(|y| (y - C).abs() <= 200.0), "on the open ground: {stood:?}");
+    // (The row drawn together to the ground there is: side by side still, not heaped at its ends.)
+    assert!(stood.windows(2).all(|w| w[0] > w[1]) && stood[0] - stood[5] >= 150.0, "side by side across the ground: {stood:?}");
+    assert_eq!(came, 300, "all of them came to the wall");
+}
+
+/// Another wave, another weight: the packs' points lie one in each part of
+/// the ground, 24 px and more apart, and which stretch gets the strongest
+/// pack is the wave's dice - over six waves not always the same one.
+#[test]
+fn another_wave_throws_its_weight_at_another_stretch() {
+    let wave = |wave: u32| {
+        let mut game = town(None);
+        game.waves_risen = wave;
+        let mut mix = [0u32; 7];
+        mix[0] = 160;
+        game.raids_sent = 4;
+        game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+        for _ in 0..12_000 {
+            game.tick();
+            if game.musters.iter().all(|m| m.goal.is_some()) {
+                break;
+            }
+        }
+        // Each pack: its point, north to south, and its numbers.
+        let mut packs: Vec<(f32, usize)> = game.musters.iter().map(|m| (m.goal.expect("each pack found its point").1, m.slots.len())).collect();
+        packs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        packs
+    };
+    let mut strongest = std::collections::HashSet::new();
+    for w in 10..16 {
+        let packs = wave(w);
+        println!("wave {}: {packs:?}", w + 1);
+        assert_eq!(packs.len(), 4, "160 in four packs");
+        assert!(packs.windows(2).all(|p| p[1].0 - p[0].0 >= 24.0), "the packs' points 24 px and more apart: {packs:?}");
+        assert_eq!(packs.iter().map(|p| p.1).sum::<usize>(), 160);
+        strongest.insert((0..4).max_by_key(|&k| packs[k].1).unwrap());
+    }
+    assert!(strongest.len() >= 2, "the strongest pack not always before the same stretch: {strongest:?}");
+}

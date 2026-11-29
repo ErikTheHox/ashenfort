@@ -4003,6 +4003,8 @@ fn wave(args: &Args) {
     let mut mix = [0u32; 7];
     (mix[0], mix[2]) = (env("AF_DEAD", 300), env("AF_GIANTS", 0));
     let side = [Side::Next, Side::East, Side::South, Side::West, Side::North][env("AF_FROM", 1).min(4) as usize];
+    // (As the raid of that number: from the fourth a body comes in packs.)
+    game.raids_sent = env("AF_RAID", game.raids_sent);
     if let Err(why) = game.spawn_wave(RaidMix::of(mix), side) {
         return println!("no wave: {why}");
     }
@@ -4260,6 +4262,8 @@ pub fn raid_map(args: &Args) {
         let mut mix = [0u32; 7];
         (mix[0], mix[2]) = (env("AF_DEAD", 0), env("AF_GIANTS", 0));
         let side = [Side::Next, Side::East, Side::South, Side::West, Side::North][env("AF_FROM", 1).min(4) as usize];
+        // (As the raid of that number: from the fourth a body comes in packs.)
+        game.raids_sent = env("AF_RAID", game.raids_sent);
         if let Err(why) = game.spawn_wave(RaidMix::of(mix), side) {
             return println!("no wave: {why}");
         }
