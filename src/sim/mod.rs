@@ -15,6 +15,7 @@ pub mod sweep;
 pub mod dead;
 pub mod debug;
 pub mod tide;
+mod squares;
 pub mod fire;
 pub mod remember;
 pub mod war;
@@ -688,6 +689,12 @@ pub struct Game {
     /// Where the soldiers stand, for the dead's pull toward them.
     #[serde(skip)]
     pub might: Option<tide::Might>,
+    /// The buildings by square, for the dead (`dead::Built`).
+    #[serde(skip)]
+    built: dead::Built,
+    /// The dead by square, as the tick began (`dead::DeadBy`).
+    #[serde(skip)]
+    dead_by: Option<dead::DeadBy>,
     #[serde(skip)]
     tide_job: Option<tide::TideJob>,
     #[serde(skip)]
@@ -1004,6 +1011,8 @@ impl Game {
             town_reach: None,
             tide: None,
             might: None,
+            built: Default::default(),
+            dead_by: None,
             tide_job: None,
             tide_next: 0,
             muster_reach: Vec::new(),
@@ -1049,6 +1058,7 @@ impl Game {
         #[cfg(target_arch = "wasm32")]
         work_fields(!self.never_wait);
         self.nav.plain = self.plain & PLAIN_ROUTE != 0;
+        self.keep_dead_by();
         self.take_stock();
         if tick.is_multiple_of(LATE_FEED_TICKS) {
             self.feed_late();

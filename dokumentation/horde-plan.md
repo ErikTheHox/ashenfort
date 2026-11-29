@@ -1,9 +1,9 @@
 # The horde as a tide (research and plan, 2026-11-29)
 
-Status: the owner has answered the questions (section 9), and the front, the halt, the horn,
-the charge, the climbing, the breach and whom they go for are **built** (phases 1 to 4:
-section 10, *As built*, with what was measured after). Still to come: the speed (phase 5),
-the balance (phase 6). Sections 1 to
+Status: the owner has answered the questions (section 9), and all of it is **built** but the
+balance (phases 1 to 5: section 10, *As built*, with what was measured after). Still to come:
+the balance, played (phase 6, the owner's) - the waves' sizes are untouched, and a broad
+front that arrives together is harder to hold. Sections 1 to
 8 are the research and the plan as written before any of it was built; where what was built
 differs, section 10 says so.
 
@@ -361,6 +361,11 @@ tide*, says how; military.md, *The tide*, what the player sees. Where it differs
   (it could not get through the ranks waiting for the horn). Necromancers still walk with the
   raid; staying at the contour is not built.
 
+- **Speed** (section 6, phase 5): the three things that grew with the town or the raid are
+  gone - a map of lists for the push apart, a look over every building for the one beside each
+  of the dead at a wall, a look over every building each tick by each one standing idle in
+  the town - and the living and the dead are found by square. The push apart and the
+  footsteps are shared out over the cores; the step itself is not yet.
 - **Whom they go for** (4.4, phase 3): a soldier in sight before a villager; a tower or a
   ballista before the town is part of the town's ground (a door, as a house has), so it is
   gone for and burnt, not walked past - simpler than making the shooters' work the prey of
@@ -382,9 +387,13 @@ Measured again, the same scenario (`assault`; pictures in `dokumentation/horde/`
 | No gate, 300, a section knocked out as they arrive | 100% | 39 | 59 / 93 | 53 through the gap, 247 over the wall |
 | A wall before a third of the town's breadth, 300 | 95% of the wall | - | - | 109 over the wall, 191 past it to the town |
 
-The cost on these runs: 1.0 ms a tick with 300 of the dead, 3.9 with 1,000, 13.8 with 3,000
-(0.8 to 1.1, 3.2 and 17.8 before) - still by the walker times the town once they are in it:
-phase 5.
+The cost on these runs, after phase 5 (architecture.md, *The dead by the thousand*): 0.6 ms a
+tick with 300 of the dead, 1.5 with 1,000, 3.1 with 3,000 - in step with their number, a
+microsecond each (0.8 to 1.1, 3.2 and 17.8 before any of this). What section 6 set as a
+target - 5,000 under 2 ms, 20,000 under 8 - is for the owner's 24 threads and is not met by
+the figures of this laptop (some 5 and 20 ms by the same count): the push apart and the
+footsteps go on every core, which this machine under WSL does not reward, and each of the
+dead's own step is still taken in its turn (the next thing to share out, if it is wanted).
 
 On a real map (the `wave` scenario on the peaceful town: 767 people, 443 buildings, 7 towers,
 no walls, an 8,192 px map): the tide's window is 3,096 by 3,168 px and is made in some 100 ms
