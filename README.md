@@ -1,8 +1,8 @@
 # Ashenfort
 
 **The end of the world, and a town.** A top-down, extremely pixelated, gritty city builder
-written in Rust. The town builds itself; you are its commander: you place the walls, raise the
-army and hold the line against the dead.
+written in Rust. Build a town, wall it, raise an army and hold the line against the dead. When
+the town gets too big to handle, let the villagers loose to build it themselves.
 
 ![The game: a town in autumn, the interface over it](dokumentation/readme/play.png)
 
@@ -10,8 +10,9 @@ army and hold the line against the dead.
 |---|---|---|
 | ![The town in autumn](dokumentation/readme/autumn.png) | ![The dead before the wall](dokumentation/readme/horde.png) | ![A night attack, houses burning](dokumentation/readme/night-attack.png) |
 
-- **The town grows by itself.** Mark a town hall; the villagers found the houses, farms,
-  workshops and stores they need, and newcomers arrive in waves - faster than you can follow.
+- **Let the villagers loose.** The town is yours to build. When it gets too big to handle,
+  build a town planner: inside its area the villagers found the houses, farms, workshops and
+  stores they need, while newcomers arrive in waves.
 - **You defend it.** Walls drawn as lines across the map, gatehouses where roads cross them,
   towers, garrisons, companies of swordsmen and bowmen up on the walkways.
 - **The dead come in waves** - skeletons, giants that break walls, more of them every time.

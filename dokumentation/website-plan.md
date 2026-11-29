@@ -163,6 +163,18 @@ the same town and the same defence as the pictures (`promo::town`, `fortify`, `m
 On the website: the trailer under the top, and the dusk attack as a silent loop behind the
 top's words. Not done: the sounds of what is shown; loops for each section.
 
+**The pitch, 2026-11-29 (the owner):** "Change the town builds itself, to more when the town
+gets too big to handle let the villagers loose to build it self. it is not the promotion you
+think it is, its like saying the game plays itself". Since then the site, the trailer and the
+README say: build a town, wall it and hold the line; when the town gets too big to handle, let
+the villagers loose to build it themselves. The trailer's second caption and the site's first
+section are *Let the villagers loose*; "nobody is playing" is gone from the captions. The plans
+above keep the words they were written with. (`CLAUDE.md`, *What the game is for*, is the
+design and is unchanged.) The same day **the downloads went to a page of their own**
+(`download.html` in the site's repository, `ashenfort.com/download`; the owner: "make download
+its entire own new page"): the first page's DOWNLOAD buttons lead there, and an old link to
+`#download` goes on to it.
+
 - **Music:** the game's own (`title`, then `battle`, then `winter_day`), faded by `ffmpeg`.
 - **The sounds of what is shown** (blows, the horn, the wall falling): later. The sim already
   notes them (`Game::sounds`); mixing them without a sound device is a small mixer of its own.

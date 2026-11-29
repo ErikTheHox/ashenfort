@@ -4301,6 +4301,8 @@ make the posted company at a tower follow the same rule.
 clone down git@github.com:ErikTheHox/ashenfort.git forget / remove anything from the final-defense version. my real or name email should not be commited on this ashenfort game
 NOW: Rename "stonemine" to stone quarry. also add cracks on any possible minesite / quarrysite, just to give a in game indication where the mines/quarry can be built. dont have a stone quarry inide the first town opening generated at the center of the map.
 Auto built farmsshouldat least have half there area directly around the farm building to bee "green" so the farm can run in high effeciency, preferably the more the green directly around the farm buildingthe better
+clone down the ashenfort-site the url like "https://ashenfort.com/#download" should show the entire card. actualy make download its entire own new card
+clone down the ashenfort-site the url like "https://ashenfort.com/#download" should show the entire card. actualy make download its entire own new page!. CHange the town builds itself, to more when the town gets to big to handlelet the villagers lose to buiild it self. it is not the promotion you think it is, itslike saying the game plays iteslef
 
 == What came of it: pull requests merged into main ==
 
