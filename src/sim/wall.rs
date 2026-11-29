@@ -904,14 +904,13 @@ impl Game {
     pub fn rampart_at(&self, x: f32, y: f32) -> Result<(u16, f32, Pose, (u16, u16), Vec<(u16, u16, u8, u8)>), &'static str> {
         const NO_WALL: &str = "RAMPARTS GO ON A WALL";
         let reach = STAIR_DEPTH as i32 + 2;
-        let piece_of = |b: &super::building::Building| b.line.as_deref().filter(|_| b.kind().wall_line()).map(|p| p as *const Piece);
         let near = |b: &&super::building::Building| (b.pose.x - x).abs() < WALL_SECTION * 1.5 + 16.0 && (b.pose.y - y).abs() < WALL_SECTION * 1.5 + 16.0;
         let section = self
             .buildings
             .iter()
             .flatten()
             .filter(near)
-            .find(|b| piece_of(b).is_some() && b.line.as_ref().is_some_and(|p| (-reach..=reach).any(|dy| (-reach..=reach).any(|dx| p.holds(x as i32 + dx, y as i32 + dy)))))
+            .find(|b| b.kind().wall_line() && b.line.as_ref().is_some_and(|p| (-reach..=reach).any(|dy| (-reach..=reach).any(|dx| p.holds(x as i32 + dx, y as i32 + dy)))))
             .ok_or(NO_WALL)?;
         let id = section.line.as_ref().map(|p| p.line).ok_or(NO_WALL)?;
         let l = self.lines.get(id as usize).and_then(|l| l.as_ref()).filter(|l| l.kind.wall_line()).ok_or(NO_WALL)?;

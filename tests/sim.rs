@@ -9165,6 +9165,86 @@ fn soldiers_take_the_stairs_onto_the_wall() {
     }
 }
 
+/// Ramparts (the owner, 2026-11-29): a stair set onto a wall by the player,
+/// only on a wall, clear of its ends and of the stairs it has. With every
+/// stair the wall was laid with struck off, a company cannot be sent up; with
+/// the ramparts built it goes up by them, over the face nowhere else. Pulled
+/// down, their stair is the wall's no more; and the wall's section pulled
+/// down takes the ramparts on it along.
+#[test]
+fn ramparts_are_a_way_up_where_the_wall_has_none() {
+    let (mut game, line, c) = walled_company(83);
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let own = l.stairs.clone();
+    // Between two of its stairs, west of the gatehouse.
+    let st = own.windows(2).map(|w| (w[0] + w[1]) / 2.0).find(|&m| m > 60.0 && m < 200.0 && own.iter().all(|&o| (o - m).abs() > 20.0)).expect("room between two stairs");
+    let (on, by_stair, at_end) = (l.point(st, 0.0), l.point(own[1], 0.0), l.point(3.0, 0.0));
+    assert_eq!(game.apply(Command::Rampart(300.0, 400.0)), Err("RAMPARTS GO ON A WALL"));
+    assert_eq!(game.apply(Command::Rampart(by_stair.0, by_stair.1)), Err("THE WALL HAS STAIRS THERE ALREADY"));
+    assert_eq!(game.apply(Command::Rampart(at_end.0, at_end.1)), Err("TOO NEAR THE END OF THE WALL"));
+    game.apply(Command::Rampart(on.0, on.1)).unwrap();
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let (ramparts, want) = (l.ramparts[0].0, st);
+    let st = l.ramparts[0].1;
+    assert!((st - want).abs() < 1.0 && l.stairs.contains(&st), "a stair of the wall's where it was clicked: {st} for {want}");
+    let b = game.buildings[ramparts as usize].as_ref().unwrap();
+    assert!(b.kind() == Kind::Rampart && !b.built, "a site of its own");
+    let px = b.line.as_ref().unwrap().px.clone();
+    let inside = -l.outside;
+    assert!(px.len() >= 20 && px.iter().all(|&(x, y, ..)| (y as f32 + 0.5 - 300.0) * inside > WALL_WIDTH / 2.0 - 1.0 && (x as f32 + 0.5 - on.0).abs() <= STAIR_WIDTH / 2.0 + 1.0), "its steps on the inside, at the click");
+    // The wall's own stairs struck off: no way up till the ramparts stand.
+    game.lines[line as usize].as_mut().unwrap().stairs.retain(|&s| s == st);
+    assert_eq!(game.apply(Command::Move(c, (on.0, 300.0))), Err("NO STAIR UP TO THAT PART OF THE WALL - BUILD RAMPARTS THERE"));
+    game.finish(ramparts);
+    assert!(px.iter().all(|&(x, y, ..)| is_wall(game.world.cover[game.world.idx(x as usize, y as usize)])), "built, they are of the wall");
+    game.apply(Command::Move(c, (on.0, 300.0))).unwrap();
+    let half = WALL_WIDTH / 2.0;
+    for _ in 0..2500 {
+        game.tick();
+        for s in &game.soldiers {
+            if let Some(u) = s.up.filter(|u| u.d.abs() > half - WALL_FACE) {
+                assert!((u.s - st).abs() < 0.01, "soldier {} over the face away from the ramparts: {u:?}", s.id);
+            }
+        }
+    }
+    assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| u.line == line && !u.moving)), "all up on the wall by the ramparts");
+    // Pulled down: the stair is the wall's no more, its ground open again.
+    game.apply(Command::Move(c, (300.0, 420.0))).unwrap();
+    run(&mut game, 1500);
+    let mid = game.buildings[ramparts as usize].as_ref().unwrap().pose;
+    game.bulldoze(mid.x, mid.y).unwrap();
+    let l = game.lines[line as usize].as_ref().unwrap();
+    assert!(l.ramparts.is_empty() && l.stairs.is_empty() && game.buildings[ramparts as usize].is_none(), "gone with their stair");
+    assert!(px.iter().all(|&(x, y, ..)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING), "the ground open again");
+    // Set again, and the wall's section under them pulled down: they go too.
+    game.apply(Command::Rampart(on.0, on.1)).unwrap();
+    let again = game.lines[line as usize].as_ref().unwrap().ramparts[0].0;
+    game.bulldoze(on.0, 300.0).unwrap();
+    assert!(game.buildings[again as usize].is_none(), "ramparts go with the wall under them");
+    assert!(game.lines[line as usize].as_ref().is_none_or(|l| l.ramparts.is_empty() && l.stairs.is_empty()));
+}
+
+/// Ramparts marked out are built by the villagers, of wood from the stores,
+/// as any site is.
+#[test]
+fn villagers_build_the_ramparts() {
+    let (mut game, line, _) = walled_company(84);
+    game.set_stock(Cargo::Wood, 200);
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let st = l.stairs.windows(2).map(|w| (w[0] + w[1]) / 2.0).find(|&m| m > 60.0 && m < 200.0).unwrap();
+    let on = l.point(st, 0.0);
+    let wood = game.count(Cargo::Wood);
+    game.apply(Command::Rampart(on.0, on.1)).unwrap();
+    let i = game.lines[line as usize].as_ref().unwrap().ramparts[0].0;
+    let mut days = 0;
+    while days < 4 && !game.buildings[i as usize].as_ref().unwrap().built {
+        run(&mut game, DAY_TICKS);
+        days += 1;
+    }
+    assert!(game.buildings[i as usize].as_ref().unwrap().built, "built within four days");
+    assert!(game.count(Cargo::Wood) <= wood - RAMPART_WOOD, "of {RAMPART_WOOD} wood");
+}
+
 /// Up on the wall, the soldiers are out of reach of the dead below: one
 /// held at the foot of the outer face, within a blow of a swordsman, strikes
 /// nobody in 600 ticks. And a bowman up there shoots further than from the
