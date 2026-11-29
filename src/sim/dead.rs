@@ -314,6 +314,12 @@ struct Front {
     h: (f32, f32),
     rank: f32,
     slow: Option<((f32, f32), f32)>,
+    /// And while those slowest are behind their place in it - a raid just
+    /// risen, its giants in the midst of it and their place at its head -
+    /// their pace and the fastest's: they hurry there at that
+    /// (`Game::hurry`), where else the whole raid stood a thousand ticks
+    /// and more till they had walked to it.
+    hurry: Option<(f32, f32)>,
 }
 
 /// A walker's own pace on open ground.
@@ -1361,7 +1367,7 @@ impl Game {
         }
         let (dx, dy) = DIRS[dir as usize];
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
-        let pace = self.pace(s);
+        let pace = self.pace(s) * self.hurry(s, k, arrays);
         // On the tide, on open ground: straight for the nearest of the town
         // or of the wall before it (`Tide::aim_at`) - a mindless charge -
         // where the way down the height goes that way too, within some
@@ -1530,7 +1536,12 @@ impl Game {
                     // (Its slowest, where some are slower than the rest by a twentieth and more.)
                     let (least, most) = list.iter().fold((f32::MAX, 0.0f32), |a, w| (a.0.min(w.4), a.1.max(w.4)));
                     let slow = (most > least * 1.05).then(|| middle(&list.iter().copied().filter(|w| w.4 <= least * 1.05).collect::<Vec<_>>()));
-                    Front { c, h: self.heading(c), rank, slow }
+                    let h = self.heading(c);
+                    // (Behind their place: further back from the middle of
+                    // all than their rank is behind the mean rank, by two
+                    // ranks and more.)
+                    let hurry = slow.filter(|&((sx, sy), by)| (sx - c.0) * h.0 + (sy - c.1) * h.1 < rank - by - 2.0 * RAID_RANK).map(|_| (least, most));
+                    Front { c, h, rank, slow, hurry }
                 })
             };
             let all: Vec<&Walks> = marching.iter().collect();
@@ -1672,7 +1683,14 @@ impl Game {
             let c = CELL as f32;
             let way = |x: f32, y: f32| self.way_at((x / c).floor() as i32, (y / c).floor() as i32);
             let other = way(nx, ny) != way(s.x, s.y);
-            if push.abs() > 0.01 && !other && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
+            // (Nor, before the horn, nearer the town than where it halts:
+            // the push is across a straight line and the halt's line bends
+            // with the wall - of a thousand halted before a round town,
+            // seventy were slid 40 px and more inside it, in bowshot, the
+            // raid trials, 2026-11-29. Along the line, or back out to it.)
+            let near = |x: f32, y: f32| self.tide.as_ref().and_then(|t| t.near_at(x, y));
+            let inward = self.musters[m].storm.is_none() && near(nx, ny).zip(near(s.x, s.y)).is_some_and(|(to, from)| to < RAID_MUSTER + halt - 1.0 && to < from);
+            if push.abs() > 0.01 && !other && !inward && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
                 (s.x, s.y) = (nx, ny);
             }
         }
@@ -2001,6 +2019,17 @@ impl Game {
     /// How far one of the dead gets on in a tick here.
     fn pace(&self, s: &Skeleton) -> f32 {
         speed_of(s.kind) * self.climb_pace(s.x, s.y)
+    }
+
+    /// How many times its own pace one of a raid's slowest goes while they
+    /// are behind their place in it (`Front::hurry`): as fast as its
+    /// fastest. 1 for anyone else, and once they are there.
+    fn hurry(&self, s: &Skeleton, k: usize, arrays: &Arrays) -> f32 {
+        let Some((m, ..)) = arrays.slots.get(k).copied().flatten() else { return 1.0 };
+        match arrays.fronts.get(m).copied().flatten().and_then(|f| f.hurry) {
+            Some((slow, fast)) if speed_of(s.kind) <= slow * 1.05 => fast / speed_of(s.kind),
+            _ => 1.0,
+        }
     }
 
     /// Far from the town and out of sight: beyond RAID_DISTANCE of the town

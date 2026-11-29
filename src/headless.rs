@@ -4401,11 +4401,14 @@ struct RaidReport {
     /// Ticks one of them stood where the dead may not stand: on rock, and
     /// in water they do not wade; those that stood still 400 ticks and more within
     /// 12 px of rock while the raid marched; and those that stood still
-    /// 1,500 ticks short of the town.
+    /// 1,500 ticks short of the town (neither counted where it rose, while
+    /// the raid forms up); and the longest any of it stood still where it
+    /// rose.
     on_rock: u32,
     in_water: u32,
     at_rock: usize,
     stuck: usize,
+    formed: u32,
     /// At the end: left, of them in the town; ticks followed, ms a tick.
     left: usize,
     in_town: usize,
@@ -4473,8 +4476,9 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
             let _ = raid_plan(game, window, 1).save(Path::new(out).join(format!("{name}_{what}.png")));
         }
     };
-    // (Each walker: where it was, how long it has stood still, and what was noted of it.)
+    // (Each walker: where it was, how long it has stood still, and how far from the town; and where it rose.)
     let mut last: HashMap<u32, (f32, f32, u32, f32)> = HashMap::new();
+    let rose: HashMap<u32, (f32, f32)> = game.skeletons.iter().map(|s| (s.id, (s.x, s.y))).collect();
     let (mut came, mut inside, mut at_rock, mut stuck): (HashMap<u32, u64>, HashSet<u32>, HashSet<u32>, HashSet<u32>) = Default::default();
     let (mut lined, mut horn_at) = (false, None::<u64>);
     let t0 = Instant::now();
@@ -4518,6 +4522,9 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
             let step = was.map_or((0.0, 0.0), |w| (x - w.0, y - w.1));
             let still = if was.is_some() && step.0.abs() + step.1.abs() < 0.05 { was.map_or(0, |w| w.2) + 1 } else { 0 };
             last.insert(id, (x, y, still, far));
+            if rose.get(&id).is_some_and(|r| (x - r.0).abs() + (y - r.1).abs() <= 200.0) {
+                r.formed = r.formed.max(still);
+            }
             (sx, sy) = (sx + step.0, sy + step.1);
             if far < 24.0 || reached {
                 came.entry(id).or_insert(t);
@@ -4534,13 +4541,15 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
                 let rock = game.world.ground[game.world.idx(x as usize, y as usize)] == crate::world::G_MOUNTAIN;
                 (r.on_rock, r.in_water) = (r.on_rock + rock as u32, r.in_water + !rock as u32);
             }
-            if still >= 400 && !halted {
+            // (Not where it rose, the raid still forming up there.)
+            let gone = rose.get(&id).is_none_or(|r| (x - r.0).abs() + (y - r.1).abs() > 200.0);
+            if still >= 400 && !halted && gone {
                 let rock = |dx: f32, dy: f32| game.world.inside((x + dx) as i32, (y + dy) as i32) && game.world.ground[game.world.idx((x + dx) as usize, (y + dy) as usize)] == crate::world::G_MOUNTAIN;
                 if [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)].iter().any(|&(ux, uy)| rock(ux * 6.0, uy * 6.0) || rock(ux * 12.0, uy * 12.0)) {
                     at_rock.insert(id);
                 }
             }
-            if still >= 1_500 && (far > RAID_MUSTER + 80.0 || horn_at.is_some_and(|h| t > h + 1_500) && far > 30.0) {
+            if still >= 1_500 && (far > RAID_MUSTER + 80.0 && gone || horn_at.is_some_and(|h| t > h + 1_500) && far > 30.0) {
                 stuck.insert(id);
             }
         }
@@ -4644,11 +4653,11 @@ fn raid_trials(args: &Args) {
     let maps = env("AF_MAPS", 0) > 0;
     let mut faulty = 0;
     let mut runs = 0;
-    println!("town                  from  dead | halted   horn | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | left, in the town | ms a tick");
+    println!("town                  from  dead | halted   horn | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | left, in the town | longest stood where it rose | ms a tick");
     let mut say = |name: &str, from: u32, dead: u32, r: &RaidReport| {
         let at = |share: f32| r.came.get(((r.came.len() as f32 * share) as usize).min(r.came.len().saturating_sub(1))).map_or("-".to_string(), |t| t.to_string());
         let tick = |t: Option<u64>| t.map_or("-".to_string(), |t| t.to_string());
-        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4} {:>4} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.left, r.in_town, r.ms);
+        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4} {:>4} | {:>5} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.left, r.in_town, r.formed, r.ms);
         let faults = r.faults();
         runs += 1;
         if !faults.is_empty() {
