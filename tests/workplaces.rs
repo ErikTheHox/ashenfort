@@ -68,6 +68,9 @@ fn at_work(kind: Kind, days: u32) -> Run {
     if kind == Kind::Smithy {
         game.place_built(pose(Kind::Woodcutter, 260.0, 120.0, 0.0, 1.0)).unwrap();
     }
+    // (A second yard, for what it makes: the hall's one is filled by what
+    // it works on - two came with the hall till 2026-11-29.)
+    game.place_built(pose(Kind::StorageYard, 150.0, 340.0, 1.0, 0.0)).unwrap();
     let _ = game.apply(Command::Prioritise(i, true));
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 3_000);

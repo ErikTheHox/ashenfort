@@ -1881,9 +1881,12 @@ crates. The yard's floor is `M_YARD`, ringed by a low rail `M_RAIL` with a
 gate gap in front; both are `world::floor`: stood on (`open_px`), and in the cost grid `COST_YARD`
 rather than blocked, so a path never crosses one but a walk can end in it; its door is its
 middle, reached from any side. (The rail is stepped over: a ring of building pixels would block
-the 4 px cells along it and change ways round the hall's yards.) The hall's two yards are placed with it
-(`Game::found_hall_yards`), and goods it does not keep go to the nearest store that does
-(`Game::put_near`). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
+the 4 px cells along it and change ways round the hall's yards.) A barn and a yard are placed with the
+hall (`Game::found_hall_stores`; two yards until 2026-11-29), and the settlers' goods go to the
+nearest store that keeps them (`Game::put_near`). The hall itself has no room since 2026-11-29: it
+is still a store (`Kind::is_store`) so that it can take what no store has room for over its room
+(`put_whole`'s last resort), and `Game::set_stock` - scripted set-ups only - keeps a barn's goods
+there as it did when the hall stored them (a set-up's thousands of food would fill the one barn). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
 over the stores; `Game::capacity` is the sum of their room, adding up every building, so the hot
 paths use `Game::rooms`, worked out once a tick by `take_stock`. A store's site holds only what
 it is built of and is not counted; `finish` counts what is left of that once it stands, and
