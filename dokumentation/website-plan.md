@@ -184,6 +184,15 @@ design and is unchanged.) The same day **the downloads went to a page of their o
 its entire own new page"): the first page's DOWNLOAD buttons lead there, and an old link to
 `#download` goes on to it.
 
+**A bar on every page, 2026-11-29 (the owner:** "the sub pages need a way to get back, a top
+menu bar would be nice. but the landing page should look like it does now, the menu bar can be
+beneath the promotion video, or above the trailer header"): Ashenfort, Trailer, Play, Download,
+Source. On the first page it stands under the top and stays at the window's top from there
+down; it is the top of the download page and of the demo's page, whose BACK TO THE SITE buttons
+it replaced. The same day PLAY IN YOUR BROWSER at the top went onto a line of its own, half as
+large again, a play triangle before the words (the owner: "a key feature"); the triangle is
+the site's own drawing, the game has none.
+
 - **Music:** the game's own (`title`, then `battle`, then `winter_day`), faded by `ffmpeg`.
 - **The sounds of what is shown** (blows, the horn, the wall falling): later. The sim already
   notes them (`Game::sounds`); mixing them without a sound device is a small mixer of its own.
