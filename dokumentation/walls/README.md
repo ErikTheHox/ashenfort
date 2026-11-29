@@ -11,6 +11,9 @@ From the headless `walls` scenario (`--scenario walls`), 2026-11-18, 6x.
 - `walls_walkway.png` - the same company stood along the walkway at dusk, four deep, the
   spearmen on the outer half and the bowmen on the inner; their field camp pitched behind the
   stair's foot.
+- `walls_ramparts.png` - ramparts (since 2026-11-29) on the slanting wall, between the stairs
+  it was laid with: one built, at the top left, as the wall's own stairs look; one marked out
+  at the middle, the pale patch on the inside face, going up.
 
 See [military.md](../military.md) (Orders: `MOVE` onto a wall) and
 [walls-plan.md](../walls-plan.md).

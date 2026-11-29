@@ -177,7 +177,10 @@ other castle-building games; the rules are our own.
       until 2026-11-26, the owner: "tighter" - about 66% more stairs on a long wall). Each
       is 6 px along the wall and 6 px deep. A stair is left out where its steps or its foot would
       be on a building, a fence, a bridge, an old road, water or rock. A gatehouse cut in by hand
-      takes out a stair where it goes and gets none of its own.
+      takes out a stair where it goes and gets none of its own. Where a wall has none, **ramparts**
+      (MILITARY `8 9`, 10 wood, since 2026-11-29) set one onto it where the wall is clicked:
+      the same stair, built by the villagers, used as the wall's own are
+      ([gameplay.md](gameplay.md), the building table).
     - **Broken walkway:** only standing wall is walked - a gatehouse counts, a length going up or
       a burnt section does not. A soldier whose place is beyond a gap comes down and goes up again
       by the company's stair. A soldier on a section that burns or is pulled down is on the ground
