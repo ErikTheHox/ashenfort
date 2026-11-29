@@ -1207,10 +1207,16 @@ impl Game {
             })
             .map(|(_, b)| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 52.0 }))
             .collect();
+        // (A town house: two looks in three about one of its own kind, so
+        // that their blocks grow. Looked for about any home as a cottage
+        // is, among a hundred cottages a plot beside another town house was
+        // seldom looked at, and each stood alone: 2026-11-29.)
+        let own: Vec<usize> = if kind == Kind::TownHouse { (0..anchors.len()).filter(|&i| anchors[i].0.kind == kind).collect() } else { Vec::new() };
         let mut best: Option<(f32, Pose)> = None;
         let most = row_max(kind);
         for k in 0..48 {
-            let (anchor, clear) = anchors[self.rng.below(anchors.len() as u32) as usize];
+            let pick = if k % 3 != 0 && !own.is_empty() { own[self.rng.below(own.len() as u32) as usize] } else { self.rng.below(anchors.len() as u32) as usize };
+            let (anchor, clear) = anchors[pick];
             // (Blocks of their own kind: cottages with cottages, town houses
             // with town houses.)
             let in_row = anchor.kind == kind && k % 3 != 0;
