@@ -648,7 +648,15 @@ built tower of the line as walkway.
 bowmen (`holds`); its company is never called out (`hire`), `step_companies` passes it by, and
 orders to it are refused (`CREW_STAYS`). Its soldiers at home man it (`man_tower`): each at their place
 (`TOWER_PLACES`, one per bowman: the platform's corners, then the bastions and boxes round it,
-none on the door's side, where they would block the way up), in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`. With no crew
+none on the door's side, where they would block the way up), in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`.
+**A tower shoots a stream, at many** (the owner, 2026-11-29; its crew and the guards and
+villagers up on it alike): each place looses once in `SHOOT_TICKS` on a beat of its own
+(`tower_beat`, `TOWER_BEAT`: ten up, an arrow every 5 ticks; fewer up, theirs still spread over
+the 50), from where its bowman stands, and at one of the dead of its own - `tower_marks` takes
+the ten nearest the tower within its reach (one pass over the dead for a tower's guards,
+where each looked for the nearest before), `tower_mark` gives place `k` the `k`th of them, round
+again when they are fewer than the bowmen. Before, a crew loosed all ten at once
+(`Soldier::cool`, which a tower no longer asks) and everyone at the nearest. With no crew
 (`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
 the door and up to those places. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
 `man_towers`) off a tower soldiers man.

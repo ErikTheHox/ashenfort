@@ -4,7 +4,7 @@
 
 use ashenfort::config::*;
 use ashenfort::sim::building::{Kind, Pose};
-use ashenfort::sim::dead::{DeadKind, RaidMix};
+use ashenfort::sim::dead::{DeadKind, RaidMix, Skeleton};
 use ashenfort::sim::debug::Side;
 use ashenfort::sim::npc::Cargo;
 use ashenfort::sim::war::{Arm, Duty};
@@ -209,4 +209,43 @@ fn the_default_waves_are_told_as_they_would_come() {
     // Not held to the last raid's size, as the raids' own are.
     game.last_wave = 5000;
     assert!(game.wave_as_due(1).total() < 5000 && game.raid_mix(1, game.raid_day(0)).total() >= 5000);
+}
+
+/// A tower's ten bowmen loose a stream, not a volley - never two in a tick,
+/// each once in SHOOT_TICKS - and each at one of the dead of their own;
+/// with fewer of the dead than bowmen, they share them out (the owner,
+/// 2026-11-29).
+#[test]
+fn a_towers_bowmen_loose_in_a_stream_each_at_their_own() {
+    let (mut game, _) = town(1024);
+    game.debug.instant_garrison = true;
+    let t = game.place_built(pose(Kind::Tower, 300.0, 300.0, 0.0, 1.0)).unwrap();
+    game.put(t, Cargo::Arrows, 20);
+    game.apply(Command::Crew(t, TOWER_ARCHERS as u8)).unwrap();
+    run(&mut game, 200);
+    let crew = |g: &Game| g.soldiers.iter().filter(|s| s.garrison == t).map(|s| (s.arrows as i32, (s.look.0.to_bits(), s.look.1.to_bits()))).collect::<Vec<_>>();
+    let quivers = |g: &Game| crew(g).iter().map(|c| c.0).sum::<i32>();
+    let marks = |g: &Game| crew(g).iter().map(|c| c.1).collect::<std::collections::HashSet<_>>().len();
+    assert!(crew(&game).len() == TOWER_ARCHERS && crew(&game).iter().all(|c| c.0 > 0), "ten up, with arrows: {:?}", crew(&game));
+    // Twelve of the dead in reach, slow to fall.
+    for i in 0..12 {
+        let mut d = Skeleton::new(900 + i, 190.0 + i as f32 * 20.0, 420.0, DeadKind::Skeleton);
+        d.hp = 200;
+        game.skeletons.push(d);
+    }
+    game.tick();
+    assert_eq!(marks(&game), TOWER_ARCHERS, "each bowman at one of the dead of their own");
+    let start = quivers(&game);
+    let mut before = start;
+    for _ in 0..2 * SHOOT_TICKS {
+        game.tick();
+        let now = quivers(&game);
+        assert!(before - now <= 1, "never two arrows in a tick: {}", before - now);
+        before = now;
+    }
+    assert_eq!(start - before, 2 * TOWER_ARCHERS as i32, "each has loosed twice");
+    // Three left: shared out.
+    game.skeletons.truncate(3);
+    game.tick();
+    assert_eq!(marks(&game), 3, "with three of the dead, all three are shot at");
 }
