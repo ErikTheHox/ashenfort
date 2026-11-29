@@ -1337,13 +1337,42 @@ impl Game {
         if turned {
             return None;
         }
-        // (Its front end a pixel and a half out past the row's front, clear
-        // of the lane before the door across the street; its far end two
-        // short of the other row's back wall.)
-        let slack = half_width(plot.kind) - plot.front();
-        let (x, y) = plot.world(out * slack, 1.5 - slack);
-        let (dx, dy) = self.skew((-plot.dy * out, plot.dx * out));
-        Some(Pose { x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy, ..*plot })
+        let mut house = across_end(plot, out);
+        (house.dx, house.dy) = self.skew((house.dx, house.dy));
+        Some(house)
+    }
+
+    /// Two cottages joined into a town house (`join_partner`) at the end of
+    /// their block: the town house turned across the row's end, as a block
+    /// of town houses founded so has one (`corner_house`; the owner,
+    /// 2026-11-29: three town houses in four are cottages joined, and those
+    /// rows were the stacks). For `pair`, the town house at the two
+    /// cottages' middle: with the row going on one way and no home beyond
+    /// the other, and none of the block's turned yet. The outer cottage's
+    /// plot and garden, and a strip of the garden behind, are its ground;
+    /// the inner cottage's is the alley. (Its turn by where it stands, not
+    /// by the dice: asked again when the work is done, it is the same.)
+    pub(super) fn join_turned(&self, pair: &Pose) -> Option<Pose> {
+        let homes = |fits: &dyn Fn(f32, f32, &Building) -> bool| {
+            self.buildings.iter().flatten().any(|b| {
+                let (u, v) = pair.local(b.pose.x, b.pose.y);
+                b.kind().is_home() && fits(u, v, b)
+            })
+        };
+        let beyond = |side: f32| homes(&|u, v, _| (25.0..55.0).contains(&(u * side)) && v.abs() < 6.0);
+        let out = match (beyond(1.0), beyond(-1.0)) {
+            (false, true) => 1.0,
+            (true, false) => -1.0,
+            _ => return None,
+        };
+        let (length, back) = (ROW_LENGTH as f32 * row_plot(Kind::House, Kind::House), row_back(Kind::House, Kind::House));
+        if homes(&|u, v, b| b.kind() == Kind::TownHouse && (b.pose.dx * pair.dx + b.pose.dy * pair.dy).abs() < 0.3 && (-length - 12.0..25.0).contains(&(u * out)) && (-back - 12.0..12.0).contains(&v)) {
+            return None;
+        }
+        let mut house = across_end(pair, out);
+        let by = (pair.x + pair.y) as usize;
+        (house.dx, house.dy) = turn((house.dx, house.dy), TURNS[by % 4], by / 4 % 2 == 0);
+        Some(house)
     }
 
     /// How long the block this house is in is, counting from it along its
@@ -1379,11 +1408,9 @@ impl Game {
     /// A direction turned a little, 2 to 5 degrees either way (a new block's,
     /// the owner, 2026-11-23). (From a table, not `sin`/`cos`: the same on
     /// every machine.)
-    fn skew(&mut self, (dx, dy): (f32, f32)) -> (f32, f32) {
-        const TURNS: [(f32, f32); 4] = [(0.999_390_8, 0.034_899_5), (0.998_629_5, 0.052_336), (0.997_564, 0.069_756_5), (0.996_194_7, 0.087_155_7)];
-        let (c, s) = TURNS[self.rng.below(4) as usize];
-        let s = if self.rng.below(2) == 0 { s } else { -s };
-        (dx * c - dy * s, dx * s + dy * c)
+    fn skew(&mut self, way: (f32, f32)) -> (f32, f32) {
+        let by = TURNS[self.rng.below(4) as usize];
+        turn(way, by, self.rng.below(2) == 0)
     }
 
     /// How much walking goes on around a point: the wear of the ground in a
@@ -2007,6 +2034,26 @@ impl Game {
             None => self.unit(),
         }
     }
+}
+
+/// The cosine and sine of 2, 3, 4 and 5 degrees (`Game::skew`).
+const TURNS: [(f32, f32); 4] = [(0.999_390_8, 0.034_899_5), (0.998_629_5, 0.052_336), (0.997_564, 0.069_756_5), (0.996_194_7, 0.087_155_7)];
+
+/// A direction turned by the angle of that cosine and sine, `left` or right.
+fn turn((dx, dy): (f32, f32), (c, s): (f32, f32), left: bool) -> (f32, f32) {
+    let s = if left { s } else { -s };
+    (dx * c - dy * s, dx * s + dy * c)
+}
+
+/// The town house of `plot` turned a quarter across the plot's far end
+/// (`out`: +1 or -1 along its front), its door out of the block: its front
+/// end a pixel and a half out past the row's front - clear of the lane
+/// before the door across the street - and its far end short of the other
+/// row's back wall.
+fn across_end(plot: &Pose, out: f32) -> Pose {
+    let slack = half_width(plot.kind) - plot.front();
+    let (x, y) = plot.world(out * slack, 1.5 - slack);
+    Pose { x: x.floor() + 0.5, y: y.floor() + 0.5, dx: -plot.dy * out, dy: plot.dx * out, ..*plot }
 }
 
 /// How far apart two homes stand side by side in a row: wall to wall, two
