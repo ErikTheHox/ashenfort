@@ -169,6 +169,11 @@ pub struct Muster {
     pub wave: u32,
     #[serde(default)]
     pub part: u8,
+    /// The dice its front's packs are laid out by (`Muster::fronted`,
+    /// siege-plan.md, R3): nought, no packs - a raid before the fourth, or
+    /// from a save before them.
+    #[serde(default)]
+    pub dice: u32,
     /// The open ground where it will halt (`Game::room_before`): when it
     /// was last looked at, how broad the front was made for, and how far
     /// its middle lies to the right of where the raid's way meets the
@@ -192,7 +197,17 @@ impl Muster {
     /// Behind them a rank of the giants, one of the bloated and one of the
     /// necromancers, each spread along the whole front. (How it marches
     /// there: `Fold`.)
-    pub fn fronted(raid: u32, walkers: &[(u32, DeadKind)], breadth: f32, room: f32) -> Muster {
+    ///
+    /// With `dice` (not nought: a raid from the fourth on, siege-plan.md,
+    /// R3) the front stands in packs in place of those groups: one to
+    /// every RAID_PACK on foot, RAID_PACKS_MOST at the most, each so many
+    /// files abreast as the dice give it - none under a third of another -
+    /// and a gap of RAID_PACK_GAP to three times that between two of them,
+    /// the gaps together no more than a third of the ground. So a wave
+    /// strikes the wall in several places with ground between them, and
+    /// its weight lies before another stretch another wave. Too few for
+    /// two files to a pack: the groups, as ever.
+    pub fn fronted(raid: u32, walkers: &[(u32, DeadKind)], breadth: f32, room: f32, dice: u32) -> Muster {
         let of = |pick: &dyn Fn(DeadKind) -> bool| walkers.iter().filter(|w| pick(w.1)).map(|w| w.0).collect::<Vec<u32>>();
         let behind = |k: DeadKind| matches!(k, DeadKind::Giant | DeadKind::Bloated | DeadKind::Necromancer);
         // (The skeletons in the first ranks, the armoured behind them: the
@@ -217,6 +232,24 @@ impl Muster {
         let files = n.div_ceil(RAID_DEEP).min(fill(breadth)).max(square).min(fill(room)).min(n);
         let group = group(files);
         let left = |file: usize| file as f32 * RAID_FILE + (file / group) as f32 * RAID_GROUP_GAP;
+        // In packs: the gaps first (they take from the ground the files
+        // have), then how many files stand in each.
+        let packs = if dice == 0 { 1 } else { ((n as u32 + RAID_PACK / 2) / RAID_PACK).clamp(1, RAID_PACKS_MOST) as usize };
+        let mut gaps: Vec<f32> = (1..packs).map(|j| RAID_PACK_GAP * (1.0 + 2.0 * hash01(dice, j as u32, 0x1EA0))).collect();
+        let (all, most) = (gaps.iter().sum::<f32>(), breadth.min(room).min(1.0e6) / 3.0);
+        if all > most {
+            gaps.iter_mut().for_each(|g| *g *= most / all);
+        }
+        let gapped: f32 = gaps.iter().sum();
+        let abreast = n.div_ceil(RAID_DEEP).max(square).min(((breadth.min(room).min(1.0e6) - gapped) / RAID_FILE).max(1.0) as usize).min(n);
+        let in_packs = packs > 1 && abreast >= 2 * packs;
+        let files = if in_packs { abreast } else { files };
+        // (Where each pack ends, in files: by its share of the dice, one
+        // file at the least.)
+        let shares: Vec<f32> = (0..packs).map(|j| 0.5 + hash01(dice, j as u32, 0x9AC0)).collect();
+        let whole: f32 = shares.iter().sum();
+        let ends: Vec<usize> = (0..packs).scan(0.0f32, |acc, j| { *acc += shares[j]; Some(((files as f32 * *acc / whole).round() as usize).clamp(j + 1, files.saturating_sub(packs - 1 - j).max(j + 1))) }).collect();
+        let left = |file: usize| if in_packs { file as f32 * RAID_FILE + gaps.iter().zip(&ends).filter(|&(_, &end)| file >= end).map(|(g, _)| g).sum::<f32>() } else { left(file) };
         let width = left(files - 1) + RAID_FILE;
         let mut slots = Vec::with_capacity(walkers.len());
         let mut rank = 0.0;
@@ -239,7 +272,7 @@ impl Muster {
                 rank += 2.0 * RAID_RANK;
             }
         }
-        Muster { raid, slots, shaped: 1, ..Default::default() }
+        Muster { raid, slots, shaped: 1, dice, ..Default::default() }
     }
 }
 
@@ -809,7 +842,9 @@ impl Game {
         // front as broad as the town seen from here.
         let walkers: Vec<(u32, DeadKind)> = self.skeletons.iter().filter(|s| s.id >= first && !matches!(s.kind, DeadKind::Hound | DeadKind::Crow)).map(|s| (s.id, s.kind)).collect();
         if !walkers.is_empty() {
-            self.musters.push(Muster { wave: self.waves_risen, part, ..Muster::fronted(raid, &walkers, self.breadth_from((x, y)), f32::MAX) });
+            // (From raid RAID_PACKS_FROM its front stands in packs, by its own dice.)
+            let dice = if self.raids_sent >= RAID_PACKS_FROM { crate::rng::hash2(self.world.seed, self.waves_risen, 0x9AC5 + part as u32) | 1 } else { 0 };
+            self.musters.push(Muster { wave: self.waves_risen, part, ..Muster::fronted(raid, &walkers, self.breadth_from((x, y)), f32::MAX, dice) });
         }
     }
 
@@ -821,7 +856,7 @@ impl Game {
         let n = walkers.len().max(1) as f32;
         let middle = (walkers.iter().map(|w| w.2).sum::<f32>() / n, walkers.iter().map(|w| w.3).sum::<f32>() / n);
         let kinds: Vec<(u32, DeadKind)> = walkers.iter().map(|w| (w.0, w.1)).collect();
-        self.musters.push(Muster::fronted(raid, &kinds, self.breadth_from(middle), f32::MAX));
+        self.musters.push(Muster::fronted(raid, &kinds, self.breadth_from(middle), f32::MAX, 0));
     }
 
     /// How broad the town is, seen from (x, y): its buildings within
@@ -1664,7 +1699,7 @@ impl Game {
                 let n = walkers.len().max(1) as f32;
                 let middle = (walkers.iter().map(|w| w.2).sum::<f32>() / n, walkers.iter().map(|w| w.3).sum::<f32>() / n);
                 let kinds: Vec<(u32, DeadKind)> = walkers.iter().map(|w| (w.0, w.1)).collect();
-                self.musters[m].slots = Muster::fronted(self.musters[m].raid, &kinds, self.breadth_from(middle), f32::MAX).slots;
+                self.musters[m].slots = Muster::fronted(self.musters[m].raid, &kinds, self.breadth_from(middle), f32::MAX, self.musters[m].dice).slots;
             }
             self.musters[m].shaped = 1;
         }
@@ -1806,7 +1841,7 @@ impl Game {
                     let mut width = fold.width;
                     if on_the_march && made_for.is_none_or(|was| (breadth - was).abs() > 0.15 * was.min(breadth)) {
                         let kinds: Vec<(u32, DeadKind)> = self.musters[m].slots.iter().filter_map(|&(id, ..)| index.get(id)).map(|i| (self.skeletons[i].id, self.skeletons[i].kind)).collect();
-                        let made = Muster::fronted(self.musters[m].raid, &kinds, town, breadth);
+                        let made = Muster::fronted(self.musters[m].raid, &kinds, town, breadth, self.musters[m].dice);
                         let new = Fold::of(&made.slots).width;
                         if (new - width).abs() > 0.15 * width {
                             (self.musters[m].slots, width) = (made.slots, new);

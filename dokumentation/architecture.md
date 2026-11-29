@@ -1222,6 +1222,33 @@ day the slowest gathered walker of the whole wave set every walker's own start).
 ticks after they rose, the first of each body at the wall 824 and 844 ticks after it (874 and
 889 while each walker had its own start).
 
+**Packs (2026-11-29, [siege-plan.md](siege-plan.md), R3; the owner: "if it is the same valley
+spreading them out when the pathts are close would look realy good, from wave 4").** From raid
+`RAID_PACKS_FROM` (`raids_sent` as the wave rises) a body's front stands in packs. It is one
+`Muster` still - it marches, keeps to its slowest, halts and storms as one - and only
+`Muster::fronted` is other: given `dice` (`Muster::dice`, a hash of the map's seed, the wave
+and the body's part, nought before the fourth raid and in an old save) it lays the files out
+as packs in place of the groups of `RAID_GROUP_GAP`: one to every `RAID_PACK` on foot,
+`RAID_PACKS_MOST` at the most, each so many files abreast as its roll gives it (a half to
+one and a half shares), and between two of them a gap of `RAID_PACK_GAP` to three times that
+by another roll - the gaps together a third of the ground at the most, so on narrow ground
+they are drawn in. Too few for two files to a pack: the groups as ever. The dice are kept
+with the muster, so a front made anew for other ground (`keep_musters`) has the same packs.
+300 are 60 files in six packs with five gaps: 698 px broad (544 in its groups, as before).
+**What was tried first and taken out** (the same day): packs as bodies of their own, each
+walking to a point of its own on the halt's line. Far out that cannot be done - every way of
+`dead_far` leads to the hall's one door, in eight directions that run together into a line,
+and a pack walked aside (by the push across a front, by a straight step, or risen in line
+with its stretch) was led back onto it; near the town it worked, a pack going straight for
+its point once on the tide. But a body in packs of their own does not keep to its slowest:
+packs without a giant were at the halt a thousand ticks and more before the rest and
+waited there. One body with gaps in its front does all of it with the code there was.
+Measured: 160 before the walled town (`tests/raid_march.rs`) stand at the horn 332 px broad
+with a gap of 53 px showing north to south, the third raid's 160 278 px with none. The raid
+trials (`raidtrials` with `AF_RAID=4`, which now follow every body of a wave) on the peaceful
+town (valley, 8,192, seed 1): 300 and 1,000 from each of the four sides, eight raids, none
+with a fault, the horn 480 to 1,000 ticks after the first halted, as for raids not in packs.
+
 **The tide** (`sim/tide.rs`, since 2026-11-29; the owner's "swarm the walls like a flow of
 water", [horde-plan.md](horde-plan.md)): while the dead are about, `Game::tide` holds the land's
 *height* to them over a window round the town (its buildings within `TIDE_REACH` of the hall,

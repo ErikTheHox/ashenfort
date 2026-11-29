@@ -4004,6 +4004,8 @@ fn wave(args: &Args) {
     let mut mix = [0u32; 7];
     (mix[0], mix[2]) = (env("AF_DEAD", 300), env("AF_GIANTS", 0));
     let side = [Side::Next, Side::East, Side::South, Side::West, Side::North][env("AF_FROM", 1).min(4) as usize];
+    // (As the raid of that number: from the fourth a body comes in packs.)
+    game.raids_sent = env("AF_RAID", game.raids_sent);
     if let Err(why) = game.spawn_wave(RaidMix::of(mix), side) {
         return println!("no wave: {why}");
     }
@@ -4320,6 +4322,10 @@ fn rise(game: &mut Game, dead: u32, giants: u32, mixed: bool, from: u32) -> Resu
         (mix[1], mix[2], mix[5], mix[6]) = (dead / 5, giants.max(dead / 250), dead / 100, dead / 200);
     }
     let side = [Side::Next, Side::East, Side::South, Side::West, Side::North][from.min(4) as usize];
+    // (As the raid of the number `AF_RAID`: from the fourth a body comes in packs.)
+    if let Some(n) = std::env::var("AF_RAID").ok().and_then(|v| v.parse().ok()) {
+        game.raids_sent = n;
+    }
     let n = game.spawn_wave(RaidMix::of(mix), side)?;
     game.make_tide();
     Ok(n)
@@ -4476,15 +4482,19 @@ impl RaidReport {
     }
 }
 
-/// Follows the raid there is on `game` (its first, `Game::musters[0]`) for
-/// `cap` ticks at the most, or till 3,000 ticks after its horn, or till
+/// Follows the raid there is on `game` (its first, `Game::musters[0]` - and
+/// every other body and pack of its wave, which halt and storm with it)
+/// for `cap` ticks at the most, or till 3,000 ticks after its horn, or till
 /// none of it is left outside the town. With `maps`, a folder and a name:
 /// its map (`raid_plan`) as it halts, at the horn, 600 ticks on, and at the
 /// first tick it is a line on the march.
 fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidReport {
     use crate::sim::dead::DeadKind;
     use std::collections::{HashMap, HashSet};
-    let ids: HashSet<u32> = game.musters.first().map(|m| m.slots.iter().map(|s| s.0).collect()).unwrap_or_default();
+    // (A wave's bodies and packs carry its number; nought is a raid alone.)
+    let wave = game.musters.first().map_or(0, |m| m.wave);
+    let of_it = move |k: usize, m: &crate::sim::dead::Muster| if wave == 0 { k == 0 } else { m.wave == wave };
+    let ids: HashSet<u32> = game.musters.iter().enumerate().filter(|&(k, m)| of_it(k, m)).flat_map(|(_, m)| m.slots.iter().map(|s| s.0)).collect();
     let mut r = RaidReport { n: ids.len(), column: (ids.len() as f32).sqrt().ceil() * RAID_FILE, ..Default::default() };
     r.pace = game.skeletons.iter().filter(|s| ids.contains(&s.id)).fold(SKELETON_SPEED, |a, s| {
         a.min(match s.kind {
@@ -4509,8 +4519,8 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
     for t in 0..cap {
         game.tick();
         r.ticks = t + 1;
-        let muster = game.musters.first();
-        let (halted, storm) = (muster.is_some_and(|m| m.halted.is_some()), muster.is_some_and(|m| m.storm.is_some()));
+        let its = || game.musters.iter().enumerate().filter(|&(k, m)| of_it(k, m)).map(|(_, m)| m);
+        let (halted, storm) = (its().any(|m| m.halted.is_some()), its().any(|m| m.storm.is_some()));
         if halted && r.halted.is_none() {
             r.halted = Some(t);
             map(game, "halt");

@@ -290,7 +290,7 @@ fn after_the_horn_the_raid_keeps_to_its_giants() {
 fn a_front_is_deep_before_it_is_broad() {
     let front = |n: u32, breadth: f32, room: f32| {
         let walkers: Vec<(u32, DeadKind)> = (0..n).map(|id| (id, DeadKind::Skeleton)).collect();
-        let slots = Muster::fronted(1, &walkers, breadth, room).slots;
+        let slots = Muster::fronted(1, &walkers, breadth, room, 0).slots;
         let (lo, hi) = slots.iter().fold((f32::MAX, f32::MIN), |a, s| (a.0.min(s.1), a.1.max(s.1)));
         let ranks = (slots.iter().map(|s| s.2).fold(0.0, f32::max) / RAID_RANK).round() as usize + 1;
         let mut first: Vec<f32> = slots.iter().filter(|s| s.2 == 0.0).map(|s| s.1).collect();
@@ -346,4 +346,104 @@ fn a_raid_passes_a_crag_well_clear_of_its_rock() {
     println!("past the crag: the nearest {nearest:.1} px off its face, the middle one {middle:.1}");
     assert!(middle >= 12.0, "the raid's middle {middle:.1} px off the rock");
     assert!(nearest >= 4.0, "its nearest {nearest:.1} px off the rock");
+}
+
+/// A wave of `dead` skeletons risen in the east as raid `raid` and followed
+/// till all of them are at the wall or 12,000 ticks are up: where each
+/// stood, north to south, when the horn blew (sorted), and how many came
+/// to the wall.
+fn stood_at_the_horn(game: &mut Game, dead: u32, raid: u32) -> (Vec<f32>, usize) {
+    let mut mix = [0u32; 7];
+    mix[0] = dead;
+    game.raids_sent = raid;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    assert_eq!(game.musters.len(), 1, "one body");
+    let mut stood = Vec::new();
+    let mut came = std::collections::HashSet::new();
+    for _ in 0..12_000 {
+        game.tick();
+        if stood.is_empty() && game.musters.iter().any(|m| m.storm.is_some()) {
+            stood = game.skeletons.iter().map(|s| s.y).collect();
+            stood.sort_by(f32::total_cmp);
+        }
+        came.extend(game.skeletons.iter().filter(|s| s.x < C + R + 16.0).map(|s| s.id));
+        if came.len() == dead as usize {
+            break;
+        }
+    }
+    assert!(!stood.is_empty(), "the horn blew");
+    (stood, came.len())
+}
+
+/// The gaps of 28 px and more between neighbours in a sorted row of places.
+fn gaps(row: &[f32]) -> Vec<f32> {
+    row.windows(2).map(|w| w[1] - w[0]).filter(|&g| g >= 28.0).collect()
+}
+
+/// From the fourth raid a front stands in packs (the owner, 2026-11-29: "if
+/// it is the same valley spreading them out when the pathts are close would
+/// look realy good, from wave 4"; the play tester: "many many atack paths
+/// maybe 20-30px apart"; siege-plan.md, R3): `Muster::fronted` with dice
+/// lays 300 out as six packs of uneven breadth, two files and more each,
+/// with five gaps of 24 to 72 px between them - 60 files and the gaps
+/// broad; other dice, another layout; where the ground is 400 px broad
+/// the gaps are a third of it at the most and the front fits it; without
+/// dice, and with too few for packs, the front is as it ever was.
+#[test]
+fn a_front_stands_in_packs_with_gaps_between() {
+    let walkers: Vec<(u32, DeadKind)> = (0..300).map(|id| (id, DeadKind::Skeleton)).collect();
+    // The first rank's places, left to right, and where a new pack begins.
+    let front = |n: usize, room: f32, dice: u32| {
+        let mut row: Vec<f32> = Muster::fronted(1, &walkers[..n], 1552.0, room, dice).slots.iter().filter(|s| s.2 == 0.0).map(|s| s.1).collect();
+        row.sort_by(f32::total_cmp);
+        let breaks: Vec<(usize, f32)> = row.windows(2).enumerate().filter(|(_, w)| w[1] - w[0] > RAID_FILE + 0.5).map(|(k, w)| (k + 1, w[1] - w[0] - RAID_FILE)).collect();
+        (row, breaks)
+    };
+    let (row, breaks) = front(300, f32::MAX, 7);
+    assert_eq!((row.len(), breaks.len()), (60, 5), "60 abreast in six packs: {breaks:?}");
+    assert!(breaks.iter().all(|b| (RAID_PACK_GAP - 0.01..=3.0 * RAID_PACK_GAP + 0.01).contains(&b.1)), "gaps of 24 to 72 px: {breaks:?}");
+    let ends: Vec<usize> = std::iter::once(0).chain(breaks.iter().map(|b| b.0)).chain([60]).collect();
+    let files: Vec<usize> = ends.windows(2).map(|w| w[1] - w[0]).collect();
+    assert!(files.iter().all(|&f| f >= 2) && files.iter().max() > files.iter().min(), "packs of uneven breadth: {files:?}");
+    assert_ne!(front(300, f32::MAX, 9).1, breaks, "other dice, another layout");
+    // On 400 px of ground: the gaps a third of it at the most, the front on it.
+    let (row, breaks) = front(300, 400.0, 7);
+    assert!(breaks.len() == 5 && breaks.iter().map(|b| b.1).sum::<f32>() <= 400.0 / 3.0 + 0.5, "the gaps drawn in: {breaks:?}");
+    assert!(row[row.len() - 1] - row[0] + RAID_FILE <= 400.0 + RAID_FILE, "the front fits the ground: {:.0} px", row[row.len() - 1] - row[0] + RAID_FILE);
+    // No dice, no packs; and thirty are too few for them.
+    assert_eq!(front(300, f32::MAX, 0).0, Muster::fronted(1, &walkers, 1552.0, f32::MAX, 0).slots.iter().filter(|s| s.2 == 0.0).map(|s| s.1).collect::<Vec<f32>>());
+    assert!(front(300, f32::MAX, 0).1.iter().all(|b| b.1 <= RAID_GROUP_GAP + 0.01), "without dice: the groups' gaps alone");
+    assert_eq!(front(30, f32::MAX, 7).0, front(30, f32::MAX, 0).0, "thirty: one bunch");
+}
+
+/// And so they stand before the town: 160 as the fourth raid stand at the
+/// horn with ground between their packs - a gap of 28 px and more in the
+/// row, north to south - and 40 px and more broader than the third
+/// raid's 160, which stand with none; every one of them comes to the wall.
+#[test]
+fn from_the_fourth_raid_a_wave_stands_in_packs_before_the_town() {
+    let mut game = town(None);
+    let (third, came) = stood_at_the_horn(&mut game, 160, 3);
+    assert_eq!((gaps(&third).len(), came), (0, 160), "the third raid: one front, all at the wall");
+    let mut game = town(None);
+    let (fourth, came) = stood_at_the_horn(&mut game, 160, 4);
+    let broad = |row: &[f32]| row[row.len() * 19 / 20] - row[row.len() / 20];
+    println!("at the horn: the third raid {:.0} px broad; the fourth {:.0} px, gaps {:?}", broad(&third), broad(&fourth), gaps(&fourth));
+    // (Seen north to south only the widest gaps show: the ranks behind a
+    // pack stand a little aside of it.)
+    assert!(!gaps(&fourth).is_empty(), "ground between the packs: {:?}", gaps(&fourth));
+    assert!(broad(&fourth) >= broad(&third) + 40.0, "broader by its gaps: {:.0} px against {:.0}", broad(&fourth), broad(&third));
+    assert_eq!(came, 160, "all of them came to the wall");
+}
+
+/// Packs between rock: with 400 px of open ground before the wall 300 as
+/// the fourth raid stand on it - none on the rock - and all come to the
+/// wall.
+#[test]
+fn packs_between_rock_keep_to_the_ground_there_is() {
+    let mut game = town(Some(400.0));
+    let (stood, came) = stood_at_the_horn(&mut game, 300, 4);
+    println!("between rock 400 px apart: from {:.0} to {:.0}, gaps {:?}", stood[0], stood[stood.len() - 1], gaps(&stood));
+    assert!(stood.iter().all(|y| (y - C).abs() <= 200.0 + RAID_FILE), "on the open ground: {:.0} to {:.0}", stood[0], stood[stood.len() - 1]);
+    assert_eq!(came, 300, "all of them came to the wall");
 }
