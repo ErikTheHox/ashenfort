@@ -1807,6 +1807,13 @@ scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on
 
 ## Loose stones
 
+A forester's hut counts the trees its foresters fell (`Building::since_stone`, in `buck`); from
+FORESTER_STONE_EVERY, `start_work` sends one at a time to the nearest stone within
+FORESTER_STONE_REACH of the hut (`Game::stone_near`, State::ToStones), and `pick_stones` sets the
+count back to 0 once it is mined. With no store room for stone (`room_somewhere`), `decide`
+sends the stone home (`stone_home`) onto `Building::stone_pile`, which is in the count
+(`waiting`) and fetched by the haulers like `felled` (since 2026-11-29).
+
 Since 2026-11-26 loose stones make a stone map, like the tree map: `World::stones`, a packed
 `Stone` (`u16`: where in its square, its size 1-5, a bit set) to each `STONE_STEP` (14 px)
 square at most, made from the seed (`scatter_stones`, `lay_stone`). Its pixels are the cover
