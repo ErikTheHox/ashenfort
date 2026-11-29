@@ -675,10 +675,17 @@ other castle-building games; the rules are our own.
      - *The skeletons go in first* (since 2026-11-29, the owner: "high end units should not
        go first ... make the base skeleton hit the meat grinder first"): in the ranks the
        skeletons stand before the armoured, the giants, the bloated and the necromancers
-       behind those; at the horn the skeletons set off and the rest follow so as to come to
-       the works some 200 ticks behind them (a giant, slower, later still). Till then the
-       slowest set off first so that all came up at once, and a giant walked the 300 px
-       before everyone.
+       behind those. Till then the slowest set off first so that all came up at once, and a
+       giant walked the 300 px before everyone.
+     - *After the horn it comes on as one, at the pace of its slowest* (since 2026-11-29, the
+       owner: "the skeletons can keep the same speed as the giants stay with them while
+       getting closer"): the skeletons go no faster than the raid's giants (with none, its
+       bloated; else its armoured), a short way ahead of the rest - some 200 ticks' walk
+       more than their ranks give them - so they are at the wall first and the giants right
+       behind them, not a thousand ticks later. One fallen behind runs to come up; if the
+       slowest are held up far behind (200 px and more), nobody waits for them. A raid with
+       giants so takes twice as long over the last 300 px, under the bows and ballistae the
+       whole way: easier to shoot down, and all of it at the wall at once if it gets there.
      - *It wades the rivers* (since 2026-11-29, the owner): no longer in a file over a
        bridge, but through the water as broad as it is, at 30% of its pace - a river is a
        place to shoot them in, not a wall; a giant strides through at 78% of its own. A lake
@@ -701,12 +708,10 @@ other castle-building games; the rules are our own.
      and waits there till four in five of it and every giant are up, or 1,500 ticks (five hours)
      have gone by since the first halted, or a tenth of it has been shot down where it stands.
      Once the first has halted the rest close up to where they halt themselves, no longer held
-     to their ranks. Then the **horn**, and it **storms together**: each walker is given its
-     time to set off, the one with furthest to go for its pace (a giant) at once, the faster as
-     much later as brings them all to the town at once, by how far each has to go to the nearest
-     of it (to the nearest work's middle till 2026-11-29, wrong by half a section's length) -
-     three hours later at the most; those further off than the slowest when the horn blows set
-     off as they come. **After the horn no rank is kept**: each charges straight at what is
+     to their ranks. Then the **horn**, and it **storms together**: all of it sets off at
+     once and comes on at the pace of its slowest, the skeletons before the rest (till
+     2026-11-29 each was given its own time to set off, a giant first, so that all came to
+     the town at once). **After the horn no rank is kept**: each charges straight at what is
      before it. With 120 skeletons that is several points of a wall
      struck at once, not one after another. A raid in a game saved before then comes as it did.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a

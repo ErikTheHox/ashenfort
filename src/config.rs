@@ -1404,19 +1404,28 @@ pub const RAID_MUSTER: f32 = BALLISTA_RANGE + 30.0;
 pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;
 pub const RAID_MUSTER_LOSS: f32 = 0.1;
-/// After the horn none waits its turn longer than RAID_STORM_WAIT ticks,
-/// and only those gathered are waited for. **The skeletons go in first**
-/// (the owner, 2026-11-29: "high end units should not go first ... make
-/// the base skeleton hit the meat grinder first"): they set off at the
-/// horn; the armoured, the giants, the bloated and the necromancers so as
-/// to come to the town's works RAID_AFTER ticks behind the last of them -
-/// at once, if their own walk is longer than that already, as a giant's
-/// is. (Till then the slowest set off first, so that all came to the walls
-/// at once: a giant walked the 300 px ahead of everyone.) In the ranks too
-/// the skeletons stand before the armoured, and on the march a giant goes
-/// no nearer the column's head than RAID_VAN ranks behind it.
+/// After the horn all of it sets off at once, and **the raid comes on at
+/// the pace of its slowest** (the owner, 2026-11-29: "the skeletons can
+/// keep the same speed as the giants stay with them while getting
+/// closer"): one faster than they goes no faster while it is as far ahead
+/// of them as its place in the front is. **The skeletons go in first**
+/// (the owner, the same day: "high end units should not go first ... make
+/// the base skeleton hit the meat grinder first"): they stand in the
+/// first ranks, and keep RAID_AFTER ticks' walk more ahead of the rest -
+/// the armoured, the giants, the bloated, the necromancers - than the
+/// ranks give them. One more than RAID_APART ahead of its place has
+/// nobody to stay with (the slowest held up far behind) and goes at its
+/// own pace. (Till that day the slowest set off first, so that all came to
+/// the walls at once: a giant walked the 300 px ahead of everyone. Then,
+/// for a few hours, each of the rest set off so as to come RAID_AFTER
+/// behind the skeletons at its own pace: a giant came a thousand ticks
+/// after them.) On the march a giant goes no nearer the column's head
+/// than RAID_VAN ranks behind it. (RAID_STORM_WAIT: the longest one
+/// waited its turn after the horn, till then; none waits now. The tests'
+/// measure of how long one of the dead may stand still.)
 pub const RAID_STORM_WAIT: u64 = 900;
 pub const RAID_AFTER: u64 = 200;
+pub const RAID_APART: f32 = 200.0;
 /// The horn does not wait for a giant nearer than this to where it halts.
 pub const RAID_GIANT_NEAR: f32 = 100.0;
 pub const RAID_VAN: f32 = 4.0;

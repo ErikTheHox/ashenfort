@@ -489,7 +489,8 @@ togher so no enemy runs ahead and dies alone, make sure they dont ahve strange l
 the mountains, dont get stuck. run may simulatiosn for this." And while it was being done:
 "giants can keep there speed threw rivers, or just like 20-25% slower"; "high end units should
 not go first ... make the base skeleton hit the meat grinder first"; "make sure that moat
-works, that they can traverse them".
+works, that they can traverse them"; "the skeletons can keep the same speed as the giants
+stay with them while getting closer".
 
 **What was changed**
 
@@ -499,7 +500,8 @@ works, that they can traverse them".
 | The gatehouse | Timber towers, 15 wood | **Of stone**, the wall's own masonry: 30 stone, no wood; a skeleton climbs its towers as it does the wall, and batters its leaves as before |
 | A moat | Its muddy banks stopped the dead: of 300 before a moated wall some 250 stood on the outer bank | **Waded**, by all of them (`walled`, `moat_bank`) |
 | The march | Each held to the middle of all: the skeletons were before the town 1,500 ticks ahead of a giant, waited their time out and stormed without it | **It keeps to its slowest** (`Front::slow`): a raid with giants marches at their pace and comes before the town together |
-| Who goes first | The slowest set off first at the horn, so that all came to the walls at once - a giant walked the 300 px before everyone; the armoured stood in the first ranks | **The skeletons**: in the first ranks, off at the horn; the armoured, the giants, the bloated and the necromancers behind them and some 200 ticks after (a giant, slower, later still); on the march a giant goes four ranks behind the column's head |
+| Who goes first | The slowest set off first at the horn, so that all came to the walls at once - a giant walked the 300 px before everyone; the armoured stood in the first ranks | **The skeletons**: in the first ranks; the armoured, the giants, the bloated and the necromancers behind them; on the march a giant goes four ranks behind the column's head |
+| After the horn | Each at its own pace | **As one, at the pace of its slowest** (`Game::hurry`): the skeletons no faster than the giants, some 200 ticks' walk ahead of the rest - at the wall first, the giants right behind them. Twice as long over the last 300 px for a raid with giants, under the bows the whole way |
 | The halt | A walker could be pushed inside the line; the horn waited for the last giant to the pixel | Nobody is pushed inside it, and one pressed in steps back out; a giant within 100 px of its place is not waited for |
 
 **What the trials found** (`raidtrials`: `running.md`). Forty raids at a time - 300 and 1,000
@@ -525,13 +527,32 @@ was found by them, in this order, and is mended:
 5. **The horn after the whole wait again, a thousand before the owner's town.** One giant,
    bound for the far wing of the front and walking aslant, was the one waited for.
 6. **Moats** (the owner asked): not waded at all, but for a trickle.
+7. **A giant a thousand ticks behind its raid at the wall.** The owner, told of it: the
+   skeletons keep the giants' pace. After the horn the raid comes on as one.
+
+**Looked into and left** - *the horn after the whole wait, a third of a thousand in one bunch
+where the column came to the line* (the owner's town, from the east and from the north).
+Three mendings were tried and taken out again, none of them changing it: a step aside that
+goes along the halt's line where it would lead inside it; those near the line going along it
+to their places at their own pace; a step aside into a cell whose way turns by one step of
+the eight (that one slowed the march by a thousand ticks). A probe of the raid 1,400 ticks
+after its first halted showed nothing refusing anyone's step: 252 of 1,219 were on their
+places, 949 within 150 px short of theirs and 300 px aside of them in the mean, 18 further
+off. The front it is given there is 1,296 px broad along a line that bends like an S, and
+stands 426 px aside of where the column comes to it, a mountain on the one hand; and the
+raid, at its giants' pace, is a column that takes the whole wait to close up. So the horn
+blows on the time, with the raid together - in a bunch, not on its places - and it storms as
+one. The trials no longer call that a fault: they count how many are within 250 px of the
+line as the horn blows, and it is one when fewer than four in five are. What would make it
+stand to its places: a front no broader than it can open into on the way (a breadth's cap),
+or a longer wait for a raid with giants (`RAID_MUSTER_TICKS`).
 
 **Still so.** The opened front of a large raid is a straight band until it halts (it takes the
 line's shape rank by rank as it stands); on a way with a narrow place - between two outcrops
 of rock, over a stream - the raid stands while its slowest come through, a thousand ticks and
 more (the trials print how many were so held up; it is not counted a fault when they all come
-on). Hounds and crows run free, as they always did. A raid's giants reach the wall some
-thousand ticks after its skeletons: they are half as fast, and set off with them.
+on). Hounds and crows run free, as they always did. A necromancer stands by the fallen while
+it has them to raise, and is not counted stuck.
 
 ## Sources
 

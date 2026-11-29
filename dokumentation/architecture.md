@@ -1050,13 +1050,30 @@ till they had walked there.
 first ... make the base skeleton hit the meat grinder first"). In the front `fronted` puts
 the skeletons in the first ranks and the armoured in those behind (they rise the other way
 round), the giants, the bloated and the necromancers in their ranks behind those; each halts
-by its own rank. At the horn the skeletons' tick to set off is the horn's; everyone else's
-is such that it comes to the town's works `RAID_AFTER` (200) ticks behind the last of the
-skeletons gathered - at once, if its own walk is longer than that already, as a giant's is -
-and no later than `RAID_STORM_WAIT`. (Till then the slowest set off first, so that all came
+by its own rank. (Till then the slowest set off first, so that all came
 to the walls at once: a giant walked the 300 px ahead of everyone, into every bow and
 ballista.) `tests/raid_march.rs`: of 300 skeletons, 60 armoured and four giants, 240 and more
 of the skeletons are at the wall before any of the rest.
+
+*After the horn it comes on at the pace of its slowest* (since later on 2026-11-29, the owner:
+"the skeletons can keep the same speed as the giants stay with them while getting closer").
+All of it sets off at the horn's tick. `Game::hurry` - the factor on a walker's pace in
+`step_skeleton` - is then, for one faster than the raid's slowest still on the way
+(`Front::storm`: their own pace, and how far from the town's works they are in the mean, by
+`Tide::near_at`), `least / own`: no faster than they. That holds while the walker is as far
+ahead of the slowest as its place in the front is (`by - rank`, the slowest's mean rank less
+its own) or further, measured by the tide - so round a bend of the wall as well - and for a
+skeleton `RAID_AFTER` (200) ticks' walk at that pace more: the skeletons open that much
+ground before the rest and keep it, and are at the works first by it. One behind its place
+goes at its own pace and comes up. Not capped: one more than `RAID_APART` (200 px) ahead of
+its place (the slowest held up far behind: nobody to stay with), one within two ranks of the
+works, one wading or climbing (`climb_pace` < 1), one inside the works or on them
+(`Tide::side`), and anyone with no tide. The march's own hurry (`Front::hurry`) is not asked
+after the horn: a giant keeps its pace. (For a few hours that day each of the rest was given
+a tick to set off instead, so as to come `RAID_AFTER` behind the skeletons at its own pace: a
+giant, half as fast, went at once and came a thousand ticks after them.) A raid with giants
+so takes twice as long over the last 300 px, under the bows the whole way.
+`tests/raid_march.rs`, `after_the_horn_the_raid_keeps_to_its_giants`.
 
 *The step aside* toward a walker's place is not made while it wades or climbs, nor straight
 back against its own way (more than some 140 degrees from it): a giant in a river, its way out
@@ -1104,10 +1121,9 @@ of the nearest standing work or building's door; with no tide made, by `Game::mu
 squares of `TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach` - of the works,
 `Kind::work`, or of every building if the town has none), and the horn
 once `RAID_MUSTER_SHARE` of it and all its giants are there, `RAID_MUSTER_TICKS` after the first
-halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn each walker gets the tick
-it sets off: from the longest walk for its pace (`speed_of`) of those gathered - by `near_at`
-again - the rest as much later, at most `RAID_STORM_WAIT`; one not gathered but in the tide's
-window by its own walk, so one a pace short of the rest does not run on alone. In `step_skeleton`, an arrayed walker on the march in
+halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn every walker's tick to set off
+is the horn's (each had its own till 2026-11-29: *After the horn it comes on at the pace of
+its slowest*, above). In `step_skeleton`, an arrayed walker on the march in
 sight and not yet at the town takes a step of at most `RAID_LANE_PUSH` across toward its place
 (`keeps_rank`) - only while its own way (`heading` at itself) is within sixty degrees of the
 front's: since 2026-11-26, when a giant whose way led round a stream, the raid beyond it, was

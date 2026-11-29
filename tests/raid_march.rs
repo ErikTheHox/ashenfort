@@ -231,6 +231,53 @@ fn the_skeletons_go_in_first() {
     assert!(before >= 240, "the skeletons at the wall first: {before} of 300 there before any of the rest");
 }
 
+/// After the horn the raid comes on at the pace of its slowest (the owner,
+/// 2026-11-29: "the skeletons can keep the same speed as the giants stay
+/// with them while getting closer"): of 300 skeletons and four giants, the
+/// first skeleton takes as long from the horn to the wall as a giant would
+/// (no less than four fifths of it; at its own pace half that), and as it
+/// gets there the giants are close behind - their middle no more than
+/// 150 px from the wall - and all of them at it within 900 ticks. Without
+/// giants the skeletons run in at their own pace as before.
+#[test]
+fn after_the_horn_the_raid_keeps_to_its_giants() {
+    // (From the horn: when the first skeleton is within 24 px of the wall's
+    // face, how far it had to go, and where the giants' middle is then; and
+    // when the last giant is there.)
+    let storm = |giants: u32| {
+        let mut game = town(None);
+        let mut mix = [0u32; 7];
+        (mix[0], mix[2]) = (300, giants);
+        game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+        let out = |x: f32| x - (C + R + 8.0);
+        let (mut horn, mut first, mut last_giant) = (None, None, None);
+        for t in 0..16_000u32 {
+            game.tick();
+            if horn.is_none() && game.musters.first().is_some_and(|m| m.storm.is_some()) {
+                let nearest = game.skeletons.iter().filter(|s| s.kind == DeadKind::Skeleton).map(|s| out(s.x)).fold(f32::MAX, f32::min);
+                horn = Some((t, nearest));
+            }
+            if horn.is_some() && first.is_none() && game.skeletons.iter().any(|s| s.kind == DeadKind::Skeleton && out(s.x) < 24.0) {
+                let of: Vec<f32> = game.skeletons.iter().filter(|s| s.giant()).map(|s| out(s.x)).collect();
+                first = Some((t, of.iter().sum::<f32>() / of.len().max(1) as f32));
+            }
+            if first.is_some() && last_giant.is_none() && game.skeletons.iter().filter(|s| s.giant()).all(|s| out(s.x) < 24.0) {
+                last_giant = Some(t);
+                break;
+            }
+        }
+        let ((horn, far), (first, giants_at)) = (horn.expect("the horn"), first.expect("a skeleton at the wall"));
+        (first - horn, far - 24.0, giants_at, last_giant.expect("the giants at the wall") - first)
+    };
+    let (took, far, giants_at, after) = storm(4);
+    let at_giants_pace = far / GIANT_SPEED;
+    assert!(took as f32 > 0.8 * at_giants_pace, "the skeletons at their giants' pace: {took} ticks for {far:.0} px, {at_giants_pace:.0} at a giant's pace");
+    assert!(giants_at < 150.0, "the giants close behind as the first skeleton comes to the wall: {giants_at:.0} px out");
+    assert!(after < 900, "and at the wall {after} ticks after it");
+    let (took, far, ..) = storm(0);
+    assert!((took as f32) < 1.25 * far / SKELETON_SPEED, "with no giants the skeletons run in at their own pace: {took} ticks for {far:.0} px");
+}
+
 /// The front a raid is given: deep before broad, in groups, no broader than
 /// the breadth it is made for and no fewer abreast than twice the square
 /// root of its number.

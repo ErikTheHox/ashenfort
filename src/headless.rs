@@ -4381,6 +4381,10 @@ struct RaidReport {
     halted: Option<u64>,
     horn: Option<u64>,
     came: Vec<u64>,
+    /// As the horn blew: how many of it there were, and how many of them
+    /// within 250 px of the halt's line - together.
+    at_horn: usize,
+    together: usize,
     /// Those who were inside the halt's line before the horn - ahead of
     /// the raid, in reach of the wall's bows: how many in all, and at once.
     inside: usize,
@@ -4447,7 +4451,12 @@ impl RaidReport {
         }
         match (self.halted, self.horn) {
             (_, None) => out.push("no horn".to_string()),
-            (Some(halted), Some(horn)) if horn >= halted + RAID_MUSTER_TICKS - 5 => out.push(format!("the horn only after {} ticks of waiting", horn - halted)),
+            // (After the whole wait, and not together then: a raid at its
+            // giants' pace is a column a thousand ticks and more long, and
+            // the horn blows as its tail closes up - no fault, if it has.)
+            (Some(halted), Some(horn)) if horn >= halted + RAID_MUSTER_TICKS - 5 && (self.together as f32) < 0.8 * self.at_horn as f32 => {
+                out.push(format!("the horn after {} ticks of waiting with only {} of {} together", horn - halted, self.together, self.at_horn))
+            }
             _ => {}
         }
         // (Strung out: the last tenth more than 600 ticks behind the first.)
@@ -4497,6 +4506,11 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
         if storm && r.horn.is_none() {
             (r.horn, horn_at) = (Some(t), Some(t));
             map(game, "horn");
+            // (How much of it is together as the horn blows: within 250 px
+            // of the halt's line - its deepest ranks stand some 100 px
+            // behind it, and the tail of a column is closing up.)
+            let of: Vec<f32> = game.skeletons.iter().filter(|s| ids.contains(&s.id)).filter_map(|s| game.tide.as_ref().and_then(|t| t.far_from(s.x, s.y))).collect();
+            (r.at_horn, r.together) = (of.len(), of.iter().filter(|&&d| d <= RAID_MUSTER + 250.0).count());
         }
         if horn_at.is_some_and(|h| t == h + 600) {
             map(game, "storm");
@@ -4552,7 +4566,8 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
                     at_rock.insert(id);
                 }
             }
-            if still >= 1_500 && (far > RAID_MUSTER + 80.0 && gone || horn_at.is_some_and(|h| t > h + 1_500) && far > 30.0) {
+            // (Not a necromancer: it stands by the fallen as long as it has them to raise.)
+            if still >= 1_500 && kind != DeadKind::Necromancer && (far > RAID_MUSTER + 80.0 && gone || horn_at.is_some_and(|h| t > h + 1_500) && far > 30.0) {
                 stuck.insert(id);
             }
         }
@@ -4661,11 +4676,11 @@ fn raid_trials(args: &Args) {
     let maps = env("AF_MAPS", 0) > 0;
     let mut faulty = 0;
     let mut runs = 0;
-    println!("town                  from  dead | halted   horn | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | left, in the town | longest stood where it rose, held up 1,500 ticks on the way | ms a tick");
+    println!("town                  from  dead | halted   horn (together then, of) | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | left, in the town | longest stood where it rose, held up 1,500 ticks on the way | ms a tick");
     let mut say = |name: &str, from: u32, dead: u32, r: &RaidReport| {
         let at = |share: f32| r.came.get(((r.came.len() as f32 * share) as usize).min(r.came.len().saturating_sub(1))).map_or("-".to_string(), |t| t.to_string());
         let tick = |t: Option<u64>| t.map_or("-".to_string(), |t| t.to_string());
-        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4} {:>4} | {:>5} {:>4} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.left, r.in_town, r.formed, r.held, r.ms);
+        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} ({:>4} of {:>4}) | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4} {:>4} | {:>5} {:>4} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), r.together, r.at_horn, at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.left, r.in_town, r.formed, r.held, r.ms);
         let faults = r.faults();
         runs += 1;
         if !faults.is_empty() {
