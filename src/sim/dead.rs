@@ -402,6 +402,17 @@ struct Front {
     storm: Option<(f32, f32)>,
 }
 
+/// How far off its place in the front one of a raid stands at a tick -
+/// across it, and along (behind its rank, or before it): up to RAID_RAGGED
+/// either way, by its id, and across a sway of RAID_SWAY more, to and fro
+/// every RAID_SWAY_TICKS in its own time (a sawtooth's fold: no sines).
+fn ragged(id: u32, tick: u64) -> (f32, f32) {
+    let unit = |salt: u32| 2.0 * hash01(id, salt, 0x4A66) - 1.0;
+    let phase = (tick + (hash01(id, 3, 0x4A66) * RAID_SWAY_TICKS as f32) as u64) % RAID_SWAY_TICKS;
+    let sway = 4.0 * (phase as f32 / RAID_SWAY_TICKS as f32 - 0.5).abs() - 1.0;
+    (unit(1) * RAID_RAGGED + sway * RAID_SWAY, unit(2) * RAID_RAGGED)
+}
+
 /// A walker's own pace on open ground.
 fn speed_of(kind: DeadKind) -> f32 {
     match kind {
@@ -1775,13 +1786,18 @@ impl Game {
                 let s = &self.skeletons[i];
                 // Its place now: the column's far out, the front's at its
                 // halt, between them as far open as it is near that itself.
-                let halt = rank;
+                // (Ragged, not drilled - siege-plan.md, F: each a little
+                // off its place, its own way, and swaying across it in
+                // its own time; where it halts too.)
+                let (off_across, off_rank) = ragged(id, tick);
+                let halt = (rank + off_rank).max(0.0);
                 // (And as it opens, over toward the middle of the open
                 // ground: with a mountain close on one side of its way, the
                 // drop spreads the other way.)
                 let open = fold.open(self.tide.as_ref().and_then(|t| t.far_from(s.x, s.y)).map(|d| d - halt));
                 let (across, mut rank) = fold.place(across, rank, open);
-                let across = across + aside * open;
+                let across = across + aside * open + off_across;
+                rank = (rank + off_rank).max(0.0);
                 // (A giant goes RAID_VAN ranks behind the column's head, no
                 // nearer it and no further back: skeletons before it - the
                 // owner, "high end units should not go first" - but the raid

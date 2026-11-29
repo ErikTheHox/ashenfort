@@ -21,7 +21,13 @@ out of its rank before the horn - and at the raid's pace, so the raid still come
 (main's rule of the same day).
 **Built: C** (2026-11-29; architecture.md, the paragraph on `Game::foes`), as planned: bones a
 day, the ground black eight, the mass grave gone. A stain is drawn as a ragged blotch, not a
-square (looked at: `life_fallen.png`, `life_fallen_gone.png` of the `life` scenario). Each phase says
+square (looked at: `life_fallen.png`, `life_fallen_gone.png` of the `life` scenario).
+**Built: F, in part** (2026-11-29; architecture.md, *Ragged ranks*): the ranks are ragged and
+sway. Not built: a lag and a pace of its own for each group at the horn (the owner's ruling
+for main the same day went the other way: the raid comes on as one, the skeletons with the
+giants), and a push along the wall's face (the push apart does it already).
+**With that the plan is done** but R4 (ways read off the far field: only if play asks) and
+the balance, which is the owner's to play: phase B makes games shorter. Each phase says
 here when it is built and what was measured. It follows [horde-plan.md](horde-plan.md) (the
 dead as a tide, built the same day) and changes none of the owner's answers there.
 

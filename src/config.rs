@@ -1111,6 +1111,14 @@ pub const RAID_PACKS_FROM: u32 = 4;
 pub const RAID_PACK: u32 = 40;
 pub const RAID_PACKS_MOST: u32 = 6;
 pub const RAID_PACK_GAP: f32 = 24.0;
+/// Ragged, not drilled (siege-plan.md, F: what makes them beasts): each of a
+/// raid stands up to RAID_RAGGED px off its place in the front, across and
+/// along, its own way; and sways up to RAID_SWAY px across it and back
+/// every RAID_SWAY_TICKS, each in its own time. A mob in ranks, not a
+/// parade.
+pub const RAID_RAGGED: f32 = 3.0;
+pub const RAID_SWAY: f32 = 2.0;
+pub const RAID_SWAY_TICKS: u64 = 300;
 /// A company on guard goes out against the dead within GUARD_REACH of its
 /// post; one at home turns out against those within GUARD_REACH of its
 /// garrison.

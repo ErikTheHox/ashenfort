@@ -447,3 +447,32 @@ fn packs_between_rock_keep_to_the_ground_there_is() {
     assert!(stood.iter().all(|y| (y - C).abs() <= 200.0 + RAID_FILE), "on the open ground: {:.0} to {:.0}", stood[0], stood[stood.len() - 1]);
     assert_eq!(came, 300, "all of them came to the wall");
 }
+
+/// Ragged, not drilled (siege-plan.md, F): gathered before the town a raid
+/// stands in ranks but not on a ruler - of 300 at the horn, the sixty
+/// nearest the wall (its first rank) are not all the same distance from
+/// it: 1.5 px and more from their own middle, in the mean (0.6 on the
+/// ruler it was, measured before). It is as broad as it was.
+#[test]
+fn a_raid_gathered_is_ragged_not_on_a_ruler() {
+    let mut game = town(None);
+    let mut mix = [0u32; 7];
+    mix[0] = 300;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    for _ in 0..9_000 {
+        game.tick();
+        if game.musters.first().is_some_and(|m| m.storm.is_some()) {
+            break;
+        }
+    }
+    assert!(game.musters.first().is_some_and(|m| m.storm.is_some()), "the horn blew");
+    let mut first: Vec<f32> = game.skeletons.iter().map(|s| s.x).collect();
+    first.sort_by(f32::total_cmp);
+    first.truncate(60);
+    let middle = first.iter().sum::<f32>() / first.len() as f32;
+    let uneven = first.iter().map(|x| (x - middle).abs()).sum::<f32>() / first.len() as f32;
+    let (_, broad, ..) = shape(&game);
+    println!("at the horn: the first rank {uneven:.2} px uneven, the raid {broad:.0} px broad");
+    assert!(uneven >= 1.5, "not on a ruler: {uneven:.2} px");
+    assert!((420.0..=560.0).contains(&broad), "as broad as it was: {broad:.0} px");
+}

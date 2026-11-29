@@ -738,6 +738,9 @@ other castle-building games; the rules are our own.
      body still on its way then storming as it comes. Each body sets off as one, timed against
      the body with the longest walk, so that they come to the works together: 300 before a
      walled town by two ways were at their two sides of the wall 20 ticks apart.
+   - **Ragged, not drilled** (since 2026-11-29, siege-plan.md, F). Each of a raid stands up
+     to 3 px off its place in the front, its own way, and sways 2 px across it and back in its
+     own time: ranks still, but a mob's, not a parade's.
    - **In packs from the fourth raid** (the owner, 2026-11-29: "if it is the same valley
      spreading them out when the pathts are close would look realy good, from wave 4"; the play
      tester: "many many atack paths maybe 20-30px apart"; siege-plan.md, R3). A raid of 60 and

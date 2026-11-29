@@ -1222,6 +1222,20 @@ day the slowest gathered walker of the whole wave set every walker's own start).
 ticks after they rose, the first of each body at the wall 824 and 844 ticks after it (874 and
 889 while each walker had its own start).
 
+**Ragged ranks (2026-11-29, [siege-plan.md](siege-plan.md), F).** A raid's places were a
+ruler's: files 8 px apart, ranks 7. `dead::ragged(id, tick)` puts each walker a little off its
+place - up to `RAID_RAGGED` (3 px) across and along, by a hash of its id - and sways it
+`RAID_SWAY` (2 px) across and back every `RAID_SWAY_TICKS`, each in its own time (a folded
+sawtooth: no sines). `keep_musters` adds it to the place it hands each walker and to where
+it halts; the push across the front (`keeps_rank`) does the rest. Measured
+(`tests/raid_march.rs`): of 300 at the horn the first rank is 1.84 px uneven in the mean
+(0.61), the raid as broad as before (472 px). **Not built of what the plan had under F:** each
+group its own lag and pace at the horn - the same day's ruling for main was the other way,
+"the skeletons can keep the same speed as the giants stay with them", and the raid now comes
+on as one; and a push along the wall's face - the push apart (`spread`) slides those pressed
+at a wall along it already, and a wave takes 88% and more of a sealed wall's face
+(horde-plan.md, section 11), so there was nothing to add that could be told from it.
+
 **Health, tearing down, the hall (2026-11-29, [siege-plan.md](siege-plan.md), B).** A
 building's health is `Building::progress` out of its kind's `build_work()` - what a giant's
 blows already took off; no new field. `step_skeleton`: a skeleton or an armoured one with a
