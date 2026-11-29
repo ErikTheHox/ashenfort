@@ -4400,14 +4400,17 @@ struct RaidReport {
     line_ticks: u32,
     /// Ticks one of them stood where the dead may not stand: on rock, and
     /// in water they do not wade; those that stood still 400 ticks and more within
-    /// 12 px of rock while the raid marched; and those that stood still
-    /// 1,500 ticks short of the town (neither counted where it rose, while
-    /// the raid forms up); and the longest any of it stood still where it
-    /// rose.
+    /// 12 px of rock while the raid marched, and those that stood still
+    /// 1,500 ticks short of the town - of both, only the ones that had not
+    /// come to the town's works when the following ended (neither counted
+    /// where it rose, while the raid forms up); and the longest any of it
+    /// stood still where it rose.
     on_rock: u32,
     in_water: u32,
     at_rock: usize,
     stuck: usize,
+    /// Those that stood still 1,500 ticks on the way and came on all the same.
+    held: usize,
     formed: u32,
     /// At the end: left, of them in the town; ticks followed, ms a tick.
     left: usize,
@@ -4576,9 +4579,14 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
     }
     map(game, "end");
     r.ms = t0.elapsed().as_secs_f64() * 1000.0 / r.ticks.max(1) as f64;
+    // (Stuck, or pressed against rock: of those that stood so, the ones
+    // that had still not come to the town's works at the end - the rest
+    // were held up on the way, waiting for their raid's slowest.)
+    let out = |ids: &HashSet<u32>| ids.iter().filter(|id| !came.contains_key(id) && last.contains_key(id)).count();
+    (r.held, r.at_rock, r.stuck) = (stuck.len(), out(&at_rock), out(&stuck));
+    r.inside = inside.len();
     r.came = came.values().copied().collect();
     r.came.sort_unstable();
-    (r.inside, r.at_rock, r.stuck) = (inside.len(), at_rock.len(), stuck.len());
     r.left = game.skeletons.iter().filter(|s| ids.contains(&s.id)).count();
     r.in_town = game.skeletons.iter().filter(|s| ids.contains(&s.id) && s.reached).count();
     r
@@ -4653,11 +4661,11 @@ fn raid_trials(args: &Args) {
     let maps = env("AF_MAPS", 0) > 0;
     let mut faulty = 0;
     let mut runs = 0;
-    println!("town                  from  dead | halted   horn | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | left, in the town | longest stood where it rose | ms a tick");
+    println!("town                  from  dead | halted   horn | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | left, in the town | longest stood where it rose, held up 1,500 ticks on the way | ms a tick");
     let mut say = |name: &str, from: u32, dead: u32, r: &RaidReport| {
         let at = |share: f32| r.came.get(((r.came.len() as f32 * share) as usize).min(r.came.len().saturating_sub(1))).map_or("-".to_string(), |t| t.to_string());
         let tick = |t: Option<u64>| t.map_or("-".to_string(), |t| t.to_string());
-        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4} {:>4} | {:>5} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.left, r.in_town, r.formed, r.ms);
+        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4} {:>4} | {:>5} {:>4} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.left, r.in_town, r.formed, r.held, r.ms);
         let faults = r.faults();
         runs += 1;
         if !faults.is_empty() {

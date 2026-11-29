@@ -1742,6 +1742,21 @@ impl Game {
                 (s.x, s.y) = (nx, ny);
             }
         }
+        // (Before the horn, one that the press behind it has pushed inside
+        // where it halts steps back out, straight away from the town: of a
+        // thousand gathered at a stream's valley 43 stood 40 px and more
+        // inside the line, in bowshot - the raid trials, 2026-11-29.)
+        if self.musters[m].storm.is_none()
+            && let Some(t) = self.tide.as_ref()
+            && t.near_at(s.x, s.y).is_some_and(|d| d < RAID_MUSTER + halt - 6.0)
+            && let Some((ux, uy)) = t.aim_at(s.x, s.y)
+        {
+            let pace = self.pace(s);
+            let (nx, ny) = (s.x - ux * pace, s.y - uy * pace);
+            if self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
+                (s.x, s.y) = (nx, ny);
+            }
+        }
         // (Once the first of it has halted, each closes up to where it
         // halts itself: held to its rank behind a front that stands, the
         // wings of a broad one never came up to be counted as gathered.)
