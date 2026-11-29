@@ -127,8 +127,10 @@ pub fn order_goods(kind: Kind) -> &'static [Cargo] {
     }
 }
 
-/// The kinds that wait for a day (`Game::opens`).
-pub const WAVE_LOCKED: [Kind; 3] = [Kind::IronMine, Kind::Weaponsmith, Kind::Ballista];
+/// The kinds that wait for a day (`Game::opens`). (The iron mine and the
+/// weaponsmith too till 2026-11-29: now each waits for the building before
+/// it, built - `Kind::built_first`.)
+pub const WAVE_LOCKED: [Kind; 1] = [Kind::Ballista];
 
 /// "WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5 DAYS": what the player is
 /// told of something that waits for its day (`Game::opens`), made once for
@@ -2449,16 +2451,14 @@ impl Game {
     }
 
     /// The day a kind may first be marked, by the player or the villagers,
-    /// where it waits for one (`WAVE_LOCKED`; `config::IRON_BEFORE_WAVE`:
-    /// iron arms come with the waves) - and the words for when. None while the raids are
+    /// where it waits for one (`WAVE_LOCKED`: the ballista comes with the
+    /// third wave) - and the words for when. None while the raids are
     /// off: there are no waves to wait for.
     pub fn opens(&self, kind: Kind) -> Option<(u32, &'static str)> {
         if !self.raids || self.locks_off {
             return None;
         }
         match kind {
-            Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS BEFORE THE FIRST WAVE")),
-            Kind::Weaponsmith => Some((self.raid_day(WEAPONSMITH_WAVE - 1), "OPENS WITH THE FIRST WAVE")),
             Kind::Ballista => Some((self.raid_day(LATE_WAVE - 1), "OPENS WITH THE THIRD WAVE")),
             _ => None,
         }

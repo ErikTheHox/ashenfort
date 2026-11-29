@@ -747,22 +747,18 @@ pub const BRICK_KILNS: usize = 2;
 /// one named, so it stands marked out by then - and from the first day of
 /// summer what the weaponsmith needs: a stone quarry (the coal and iron
 /// mines' lock), a coal mine (a charcoal burner from CHARCOAL_DAY if none
-/// could be marked), then as each opens an iron mine, a smelter once the
-/// iron mine stands, and the weaponsmith. The player's own counted.
+/// could be marked), then as each opens - the one before it built - an
+/// iron mine, a smelter and the weaponsmith. The player's own counted.
 pub const ARROWSMITH_DAY: u32 = SEASON_DAYS + 3;
 pub const WOODWRIGHT_DAY: u32 = SEASON_DAYS + 5;
 pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
-/// Iron arms come with the waves (the owner, 2026-11-27: the weaponsmith
-/// "roughly same time or a few days after the first wave", so the first is
-/// met by the militia and the bowmen, and no end tech "before first day of
-/// the next year"): an iron mine may be marked from IRON_BEFORE_WAVE days
-/// before the first wave - the first day of that autumn - a weaponsmith
-/// from the day wave WEAPONSMITH_WAVE comes, a ballista from wave
-/// LATE_WAVE's, the first day of the second year, and no mail is made
-/// before that day. For the player and the villagers alike
-/// (`Game::opens`, `Game::mail_in`), while the raids are on.
-pub const IRON_BEFORE_WAVE: u32 = SEASON_DAYS / 2;
-pub const WEAPONSMITH_WAVE: u32 = 1;
+/// The ballista comes with the waves (the owner, 2026-11-27: no end tech
+/// "before first day of the next year"): it may be marked from the day wave
+/// LATE_WAVE comes, the first day of the second year, and no mail is made
+/// before that day. For the player and the villagers alike (`Game::opens`,
+/// `Game::mail_in`), while the raids are on. (The iron mine waited till a
+/// day before the first wave and the weaponsmith for it till 2026-11-29:
+/// now each opens as the building before it stands, `Kind::built_first`.)
 pub const LATE_WAVE: u32 = 3;
 /// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
 /// the owner) fires 2 clay into 2 bricks, with a unit of wood, every

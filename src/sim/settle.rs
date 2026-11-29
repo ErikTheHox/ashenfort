@@ -194,9 +194,9 @@ impl Game {
         // Arms by summer, ahead of the other sites too (the owner,
         // 2026-11-26): the first arrowsmith from ARROWSMITH_DAY, the first
         // woodwright from WOODWRIGHT_DAY - and from the first day of summer
-        // what the weaponsmith needs, each as it opens (`Game::opens`: the
-        // iron mine in autumn, the weaponsmith with the first wave, since
-        // 2026-11-27): a stone quarry (the coal
+        // what the weaponsmith needs, each as it opens (since 2026-11-29 the
+        // moment the one before it stands, `Kind::built_first`: no day to
+        // wait for): a stone quarry (the coal
         // and iron mines' lock), coal (a coal mine, or from CHARCOAL_DAY a
         // charcoal burner where none could be marked), an iron mine, and a
         // smelter by it once it stands (the brick kilns: above). The

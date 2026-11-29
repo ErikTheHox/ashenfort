@@ -4285,6 +4285,13 @@ impl Kind {
             // be marked at once till then.)
             Kind::Smelter => &[Kind::IronMine],
             Kind::Smithy => &[Kind::Smelter],
+            // (And from the coal mine to the weaponsmith, each the moment the
+            // one before stands, no day to wait for: the owner, 2026-11-29.
+            // Till then the iron mine wanted a coal mine only marked, and
+            // waited till half a season before the first wave; the
+            // weaponsmith waited for that wave's day.)
+            Kind::IronMine => &[Kind::CoalMine],
+            Kind::Weaponsmith => &[Kind::Smelter],
             _ => &[],
         }
     }
@@ -4316,7 +4323,7 @@ impl Kind {
             // for the militia from the start; a smelter and a brick kiln before.)
             // (A woodwright first, and bricks for its walls: the owner,
             // 2026-11-26 - iron arms only, the wooden ones the woodwright's.)
-            Weaponsmith => &[&[Woodcutter], &[Woodwright], &[TileKiln]],
+            Weaponsmith => &[&[Woodcutter], &[Woodwright], &[TileKiln], &[Smelter]],
             Woodwright => &[&[Woodcutter]],
             Arrowsmith => &[&[Woodcutter]],
             // (Archery and Swordsmen waited for a war stable 2026-11-24 to
