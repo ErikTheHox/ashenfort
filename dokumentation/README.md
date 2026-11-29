@@ -56,6 +56,8 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [website-plan.md](website-plan.md) | Research and plan (2026-11-27): a promotion website (in a repository of its own, `ashenfort-site`) on GitHub Pages, pictures and a trailer made by the headless scenarios, the game as a one-thread demo in a browser (what breaks there, measured), going open source under MIT |
 | [audio-plan.md](audio-plan.md) | Research and plan (2026-11-18): music and sound effects generated with AI, played with kira; since 2026-11-28 all of it Stability AI's Stable Audio, whose terms let the files be given away, each with its Content Credentials beside it (the last section) |
 | [giants-plan.md](giants-plan.md) | Plan (2026-11-18): giants that break walls, ballistas and their bolts, repairs |
+| [horde-plan.md](horde-plan.md) | Research and plan (2026-11-29): the dead as a tide - a front as wide as the wall, all of it arriving at once, flowing like water once engaged, drawn to the soldiers; how a wave meets a wall today, measured; questions for the owner |
+| [horde/](horde/README.md) | Screenshots of a wave at a wall as the game is: one column against a sealed wall, one file through a gate |
 | [enemies-plan.md](enemies-plan.md) | Plan (2026-11-19): more kinds of dead (hounds, carrion crows, the necromancer, armoured and bloated dead, demons in the trees) and raids that grow with the town |
 | [save-load-plan.md](save-load-plan.md) | Plan (2026-11-18): save and load (one save, one autosave), the Esc menu with settings and key bindings, the title menu and the loading screen |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |

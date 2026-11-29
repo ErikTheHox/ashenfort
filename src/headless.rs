@@ -95,6 +95,7 @@ pub fn run(args: &Args) {
         "frames" => return frames(args),
         "title" => return title_scene(args),
         "tools" => return tools_shots(args),
+        "assault" => return assault(args),
         "promo" => return crate::promo::run(args),
         #[cfg(not(target_arch = "wasm32"))]
         "trailer" => return crate::trailer::run(args),
@@ -3728,6 +3729,121 @@ fn tools_shots(args: &Args) {
     // And the list's second page, the mouse on a wave's button.
     let input = press(&tools, ToolHit::Page(1));
     go(&mut session, &mut tools, input, Some("tools_enemies_page"));
+}
+
+/// How a wave meets a wall, measured (`dokumentation/horde-plan.md`): on
+/// flat open ground a town hall inside a closed square of stone wall 640 px
+/// a side - a gatehouse in the middle of its east side unless `AF_GATE=0`,
+/// `AF_BOWS` bowmen up on the middle of that side - and `AF_DEAD` skeletons
+/// (300) with `AF_GIANTS` giants risen at the east edge, 670 px out. Every
+/// 100 ticks it prints how many of the dead are at the wall (within 12 px of
+/// its outer face, or on it), how much of the east face they cover (the
+/// share of its forty 16 px stretches with one of them at it) and of the
+/// whole ring, how many are within 48 px of the gate, how many are up on
+/// the wall or inside it - and at the end when the first came to the wall,
+/// when half and nine in ten of them had, and the tick's cost. Pictures of
+/// the east face as the first arrive, and 300, 900 and 2,400 ticks on.
+fn assault(args: &Args) {
+    use crate::sim::dead::RaidMix;
+    use crate::sim::debug::Side;
+    use crate::sim::Command;
+    let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    let (dead, giants, gate, bows) = (env("AF_DEAD", 300), env("AF_GIANTS", 0), env("AF_GATE", 1) != 0, env("AF_BOWS", 0));
+    let size = 2048;
+    let mut game = Game::with_world(World::blank(size), args.seed);
+    (game.autonomy, game.locks_off) = (false, true);
+    let (c, r) = (size as f32 / 2.0, 320.0);
+    let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c + 0.5, y: c + 0.5, dx: 0.0, dy: 1.0 });
+    (game.debug.instant_build, game.debug.instant_garrison) = (true, true);
+    let corners = [(c - r, c - r), (c + r, c - r), (c + r, c + r), (c - r, c + r)];
+    for k in 0..4 {
+        if let Err(why) = game.apply(Command::PlaceLine(Kind::StoneWall, corners[k], None, corners[(k + 1) % 4], false)) {
+            return println!("the wall's side {k} could not be laid: {why}");
+        }
+    }
+    if gate && let Err(why) = game.apply(Command::CutGate(c + r, c)) {
+        return println!("no gatehouse could be cut: {why}");
+    }
+    if bows > 0 {
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: c + 150.0, y: c + 120.5, dx: 0.0, dy: -1.0 });
+        match g.and_then(|g| game.apply(Command::Hire(g, bows.min(60) as u8, crate::sim::war::Arm::Bow))) {
+            Ok(()) => {
+                let company = game.companies.last().map_or(0, |co| co.id);
+                let up = game.apply(Command::Move(company, (c + r, c - 100.0)));
+                println!("{} bowmen raised, sent up on the east wall: {up:?}", game.soldiers.len());
+            }
+            Err(why) => println!("no bowmen: {why}"),
+        }
+    }
+    // (The ways mapped with the wall standing; the bowmen up.)
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    let outside = (c + r + 200.0, c);
+    println!("the ring: {} sections, a gatehouse {gate}; the living can walk in from outside {}; {} soldiers up on the wall", game.buildings.iter().flatten().filter(|b| b.kind() == Kind::StoneWall).count(), game.wade_far.as_ref().is_some_and(|f| f.reaches(outside.0, outside.1)), game.soldiers.iter().filter(|s| s.up.is_some()).count());
+    // (They rise at dawn, as a raid does: they are at the wall by day.)
+    game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2]) = (dead, giants);
+    if let Err(why) = game.spawn_wave(RaidMix::of(mix), Side::East) {
+        return println!("no wave: {why}");
+    }
+    let all = game.skeletons.len();
+    let start = game.clock.tick;
+    // How far outside the ring's outer face (16 px across: 8 either side of its line) a point is; under 0 on or inside it.
+    let out = |x: f32, y: f32| {
+        let (dx, dy) = ((x - c).abs() - (r + 8.0), (y - c).abs() - (r + 8.0));
+        if dx <= 0.0 && dy <= 0.0 { dx.max(dy) } else { dx.max(0.0).hypot(dy.max(0.0)) }
+    };
+    // (A place along the ring, clockwise from the north-east corner, by the nearest side.)
+    let along = |x: f32, y: f32| {
+        let (dx, dy) = (x - c, y - c);
+        if dx.abs() >= dy.abs() { if dx > 0.0 { dy + r } else { 4.0 * r + (r - dy) } } else if dy > 0.0 { 2.0 * r + (r - dx) } else { 6.0 * r + (dx + r) }
+    };
+    let mut renderer = Renderer::new();
+    let mut touched: std::collections::HashMap<u32, u64> = Default::default();
+    let (mut first, mut shots, t0) = (None, 0, Instant::now());
+    println!("tick   left  at the wall  east face  whole ring  by the gate  on the wall  inside");
+    let mut tick = 0u64;
+    while tick < 9000 && !game.skeletons.is_empty() {
+        game.tick();
+        tick = game.clock.tick - start;
+        let mut bins = [false; 160];
+        let (mut at, mut by_gate, mut on, mut inside) = (0, 0, 0, 0);
+        for s in game.skeletons.iter().filter(|s| !s.kind.flies()) {
+            let d = out(s.x, s.y);
+            if d > 12.0 {
+                continue;
+            }
+            touched.entry(s.id).or_insert(tick);
+            first.get_or_insert(tick);
+            match d {
+                d if d < -16.0 => inside += 1,
+                d if d < 0.0 => on += 1,
+                _ => {}
+            }
+            at += 1;
+            bins[((along(s.x, s.y) / 16.0) as usize).min(159)] = true;
+            by_gate += ((s.x - (c + r)).hypot(s.y - c) < 48.0) as u32;
+        }
+        if tick.is_multiple_of(100) && first.is_some() {
+            let face = bins[..40].iter().filter(|&&b| b).count() as f32 / 40.0;
+            let ring = bins.iter().filter(|&&b| b).count() as f32 / 160.0;
+            println!("{tick:>5}  {:>5}  {at:>11}  {:>8.0}%  {:>9.0}%  {by_gate:>11}  {on:>11}  {inside:>6}", game.skeletons.len(), face * 100.0, ring * 100.0);
+        }
+        if let Some(f) = first {
+            for (k, after) in [0u64, 300, 900, 2400].into_iter().enumerate() {
+                if shots == k && tick == f + after {
+                    shot(&game, &mut renderer, c + r + 60.0, c, 2, &format!("assault_{after}"), &args.out);
+                    shots += 1;
+                }
+            }
+        }
+    }
+    let mut ticks: Vec<u64> = touched.values().copied().collect();
+    ticks.sort_unstable();
+    let nth = |share: f32| ticks.get(((all as f32 * share) as usize).saturating_sub(1)).map_or("never".to_string(), |t| (t - ticks[0]).to_string());
+    println!("{all} rose; {} came to the wall - the first {} ticks after rising, half of all {} ticks after the first, nine in ten {}; {} left, {} slain; {:.2} ms a tick", ticks.len(), ticks.first().copied().unwrap_or(0), nth(0.5), nth(0.9), game.skeletons.len(), game.slain, t0.elapsed().as_secs_f64() * 1000.0 / tick.max(1) as f64);
 }
 
 /// The save in AF_SAVE, or the save slot.
