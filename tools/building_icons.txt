@@ -56,4 +56,5 @@ gatehouse|wooden gatehouse in a palisade wall, a gate of heavy planks between tw
 tower|square wooden archer tower, a platform behind a parapet of sharpened stakes on log stilts, a ladder
 ballista|large wooden ballista bolt-thrower on a low timber platform, loaded with a long bolt
 training_ground|square drill yard of trodden brown earth fenced by a low wooden rail, a row of straw-bound wooden practice posts, a rack of spears, a round straw archery target and a red banner on a pole
+ramparts|wide wooden staircase of thick planks with a handrail, leaning up against the inside of a grey stone castle wall with battlements along its top
 town_hall|large medieval town hall of grey stone with red tiled roofs in a cross shape, a bell tower and lit windows

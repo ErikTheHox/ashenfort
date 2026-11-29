@@ -139,6 +139,13 @@ pub enum Kind {
     /// behind it, its hens laying eggs every day of the year, winter too,
     /// on the grain or forage carried to it (`Game::tend_hens`).
     Henhouse,
+    /// Ramparts (the owner, 2026-11-29: "this can only be built onto the
+    /// wall. this will give soldiers a way up on the wall where none
+    /// already exist"): a stair up to a wall's walkway, on its inside, the
+    /// same as those a wall is laid with (`wall::stair_pixels`), set where
+    /// the player clicks the wall (`Game::add_rampart`). Only the player
+    /// builds them.
+    Rampart,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -168,7 +175,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 62;
+pub const KINDS: usize = 63;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -807,6 +814,9 @@ const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0
 // the ground rebuilt round it.
 const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, WALL_WIDTH / 2.0 + 6.0)];
 const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 6.0)];
+// Ramparts: one stair's ground, along the wall and out from its inner face
+// (its pixels are its own: `wall::Piece`).
+const RAMPART: [Part; 1] = [rect(0.0, 0.0, STAIR_WIDTH / 2.0, STAIR_DEPTH / 2.0)];
 // A gatehouse set into a wall: GATEHOUSE_LEN along it, standing proud of
 // both faces.
 const GATEHOUSE: [Part; 1] = [rect(0.0, 0.0, GATEHOUSE_LEN / 2.0, WALL_WIDTH / 2.0 + 4.0)];
@@ -884,6 +894,7 @@ impl Kind {
             Kind::Woodwright => "WOODWRIGHT",
             Kind::TrainingGround => "TRAINING GROUND",
             Kind::PavingYard => "PAVING YARD",
+            Kind::Rampart => "RAMPARTS",
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Leatherworker => "LEATHERWORKER",
@@ -972,6 +983,7 @@ impl Kind {
             Kind::MassGrave => &MASS_GRAVE,
             Kind::TrainingGround => &TRAINING_GROUND,
             Kind::PavingYard => &PAVING_YARD,
+            Kind::Rampart => &RAMPART,
         }
     }
 
@@ -1060,7 +1072,7 @@ impl Kind {
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart => 1280,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -1091,7 +1103,7 @@ impl Kind {
     /// material cost of buildings by 20-40%, houses should be 0% change").
     fn raised(self, cost: u32) -> u32 {
         // (Nor the training ground's: the owner's own figures, 2026-11-27.)
-        if self.is_home() || matches!(self, Kind::StoneWall | Kind::TrainingGround) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
+        if self.is_home() || matches!(self, Kind::StoneWall | Kind::TrainingGround | Kind::Rampart) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
     }
 
     fn base_wood(self) -> u32 {
@@ -1113,6 +1125,8 @@ impl Kind {
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
             Kind::PavingYard => 20,
+            // (Planks and stringers, as a wall's own stairs are.)
+            Kind::Rampart => RAMPART_WOOD,
         }
     }
 
@@ -1466,7 +1480,7 @@ impl Kind {
     pub fn is_hub(self) -> bool {
         // (Nobody is routed to a tent or a camp fire by its field: soldiers
         // walk to theirs, the homeless from the hub they stand at.)
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Tent | Kind::CampFire)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Tent | Kind::CampFire | Kind::Rampart)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -2388,7 +2402,7 @@ impl Pose {
                 }
             }
             // (Drawn above, before the outline.)
-            (Kind::StoneWall | Kind::Gate, _) => M_WALK,
+            (Kind::StoneWall | Kind::Gate | Kind::Rampart, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
             (Kind::MassGrave, _) => M_TRENCH,

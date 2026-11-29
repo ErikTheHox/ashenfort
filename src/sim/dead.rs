@@ -2454,7 +2454,8 @@ fn burns(kind: Kind) -> bool {
     // (Nor a gatehouse, of stone like its wall, since 2026-11-25: the dead
     // batter it down. It burned like a cottage, and the roads led them to
     // it - the walled towns' way in, in two days.)
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::MassGrave)
+    // (Nor ramparts, which are of their wall as its own stairs are.)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::MassGrave | Kind::Rampart)
 }
 
 /// A place to hide from the dead in: a hub, but not among the graves

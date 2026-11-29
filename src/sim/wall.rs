@@ -470,8 +470,12 @@ pub struct Line {
     pub gates: Vec<u16>,
     /// Towers set on it: the walkway runs through them.
     pub towers: Vec<u16>,
-    /// How far along each stair up to its walkway stands (on the inside).
+    /// How far along each stair up to its walkway stands (on the inside):
+    /// those it was laid with, and those of its ramparts.
     pub stairs: Vec<f32>,
+    /// Ramparts set onto it (`Kind::Rampart`): each one's building and the
+    /// stair in `stairs` that is its.
+    pub ramparts: Vec<(u16, f32)>,
 }
 
 /// A line worked out but not yet placed: what the ghost shows and what is
@@ -848,7 +852,7 @@ impl Game {
                 self.lines.len() - 1
             }
         } as u16;
-        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: plan.stairs };
+        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: plan.stairs, ramparts: Vec::new() };
         for (pose, door, px) in plan.sections {
             let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
             line.sections.push(idx);
@@ -884,6 +888,91 @@ impl Game {
         if let Some(l) = self.lines[id as usize].as_mut() {
             l.gates.push(idx);
             l.gate_s.push(s);
+        }
+        Ok(idx)
+    }
+
+    /// Where ramparts set at `(x, y)` would stand (`Kind::Rampart`): on which
+    /// wall and how far along it, their pose, their door - the stair's foot -
+    /// and their pixels; or why they cannot. On the wall's inside, at the
+    /// place along it nearest the click, which must be on the wall or within
+    /// a stair's depth of it: on one of its sections (built or going up),
+    /// clear of its ends and of the stairs it has, the steps and their foot
+    /// on open ground. (A road may be built over: where they go is the
+    /// player's to say.)
+    #[allow(clippy::type_complexity)]
+    pub fn rampart_at(&self, x: f32, y: f32) -> Result<(u16, f32, Pose, (u16, u16), Vec<(u16, u16, u8, u8)>), &'static str> {
+        const NO_WALL: &str = "RAMPARTS GO ON A WALL";
+        let reach = STAIR_DEPTH as i32 + 2;
+        let piece_of = |b: &super::building::Building| b.line.as_deref().filter(|_| b.kind().wall_line()).map(|p| p as *const Piece);
+        let near = |b: &&super::building::Building| (b.pose.x - x).abs() < WALL_SECTION * 1.5 + 16.0 && (b.pose.y - y).abs() < WALL_SECTION * 1.5 + 16.0;
+        let section = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(near)
+            .find(|b| piece_of(b).is_some() && b.line.as_ref().is_some_and(|p| (-reach..=reach).any(|dy| (-reach..=reach).any(|dx| p.holds(x as i32 + dx, y as i32 + dy)))))
+            .ok_or(NO_WALL)?;
+        let id = section.line.as_ref().map(|p| p.line).ok_or(NO_WALL)?;
+        let l = self.lines.get(id as usize).and_then(|l| l.as_ref()).filter(|l| l.kind.wall_line()).ok_or(NO_WALL)?;
+        let p = *l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|a, b| (a.x - x).hypot(a.y - y).total_cmp(&(b.x - x).hypot(b.y - y))).ok_or(NO_WALL)?;
+        let st = p.s;
+        let keep = STAIR_WIDTH / 2.0 + 4.0;
+        if st < keep || st > l.len - keep {
+            return Err("TOO NEAR THE END OF THE WALL");
+        }
+        if l.stairs.iter().any(|&o| (o - st).abs() < STAIR_WIDTH * 2.0) {
+            return Err("THE WALL HAS STAIRS THERE ALREADY");
+        }
+        // The wall's own pieces round it: the steps stand against them.
+        let pieces: Vec<&Piece> = l.sections.iter().filter_map(|&i| self.buildings.get(i as usize)?.as_ref()).filter(|b| (b.pose.x - p.x).abs() < WALL_SECTION * 1.5 + 16.0 && (b.pose.y - p.y).abs() < WALL_SECTION * 1.5 + 16.0).filter_map(|b| b.line.as_deref()).collect();
+        let walled = |x: i32, y: i32| pieces.iter().any(|q| q.holds(x, y));
+        // (Not where a gatehouse or a tower has taken the wall's place.)
+        if !(-1..=1).any(|dy| (-1..=1).any(|dx| walled(p.x as i32 + dx, p.y as i32 + dy))) {
+            return Err("A GATEHOUSE OR A TOWER STANDS THERE");
+        }
+        let (inside, half) = (-l.outside, WALL_WIDTH / 2.0);
+        let w = &self.world;
+        let open = |x: f32, y: f32| {
+            w.inside(x as i32, y as i32) && {
+                let i = w.idx(x as usize, y as usize);
+                let (g, c) = (w.ground[i], w.cover[i]);
+                passable(g) && c < C_BUILDING && c != C_FENCE && !is_bridge(c)
+            }
+        };
+        let steps: Vec<(u16, u16, u8)> = stair_pixels(&l.samples, st, inside, WALL_WIDTH).into_iter().filter(|&(x, y, _)| !walled(x as i32, y as i32)).collect();
+        let foot = l.point(st, l.foot_d());
+        if steps.is_empty() || !steps.iter().all(|&(x, y, _)| open(x as f32 + 0.5, y as f32 + 0.5)) || !open(foot.0, foot.1) {
+            return Err("SOMETHING IS IN THE WAY");
+        }
+        let (nx, ny) = p.normal();
+        let mid = l.point(st, inside * (half + STAIR_DEPTH / 2.0));
+        let pose = Pose { mirror: false, span: 0, kind: Kind::Rampart, x: mid.0, y: mid.1, dx: nx * inside, dy: ny * inside };
+        // (They go up from the wall outward, as they are built.)
+        let mut px: Vec<(u16, u16, u8, u8)> = steps
+            .into_iter()
+            .map(|(x, y, m)| {
+                let out = (x as f32 + 0.5 - p.x) * nx * inside + (y as f32 + 0.5 - p.y) * ny * inside - half;
+                (x, y, m, ((out / STAIR_DEPTH).clamp(0.0, 1.0) * 255.0) as u8)
+            })
+            .collect();
+        px.sort_by_key(|&(x, y, ..)| (y, x));
+        Ok((id, st, pose, (foot.0 as u16, foot.1 as u16), px))
+    }
+
+    /// Marks out ramparts on the wall at `(x, y)` (`rampart_at`): a site of
+    /// their own that the builders raise, their stair one of the wall's from
+    /// then on - walked once it stands.
+    pub fn add_rampart(&mut self, x: f32, y: f32) -> Result<u16, &'static str> {
+        if let Some(why) = self.locked(Kind::Rampart) {
+            return Err(why);
+        }
+        let (id, st, pose, door, px) = self.rampart_at(x, y)?;
+        let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
+        if let Some(l) = self.lines[id as usize].as_mut() {
+            l.stairs.push(st);
+            l.stairs.sort_by(f32::total_cmp);
+            l.ramparts.push((idx, st));
         }
         Ok(idx)
     }
@@ -931,6 +1020,11 @@ impl Game {
                 }
             }
             l.stairs = kept;
+        }
+        // (Ramparts whose stair that was go with it.)
+        let gone: Vec<u16> = self.lines[id as usize].as_ref().map_or(Vec::new(), |l| l.ramparts.iter().filter(|r| !l.stairs.contains(&r.1)).map(|r| r.0).collect());
+        for r in gone {
+            let _ = self.demolish(r);
         }
         for i in sections {
             let Some(b) = self.buildings[i as usize].as_mut() else { continue };

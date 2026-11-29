@@ -316,6 +316,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Ballista),
             // (Last, the keys before it as they were: 2026-11-27.)
             Tool::Build(Kind::TrainingGround),
+            // (And after it, for the same reason: 2026-11-29.)
+            Tool::Build(Kind::Rampart),
         ],
     ),
 ];
@@ -693,6 +695,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
+        Kind::Rampart => &["STAIRS UP ONTO A WALL WHERE IT HAS NONE: CLICK THE WALL, THEY GO ON ITS INSIDE", "A COMPANY POSTED ON THE WALL GOES UP BY THE NEAREST STAIRS - THE WHITE BARS ARE THE WAYS UP THERE ARE"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT"],
         Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, TWICE A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON A TOWER'S PLATFORM - SET BY A WALL, IT GOES ONTO IT"],
@@ -817,6 +820,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::StoneWall => "stone_wall",
         Kind::Moat => "moat",
         Kind::Gate => "gatehouse",
+        Kind::Rampart => "ramparts",
         Kind::Tower => "tower",
         Kind::Ballista => "ballista",
         Kind::TownHall => "town_hall",
@@ -2434,6 +2438,17 @@ impl Session {
                     }
                 }
             }
+            // Ramparts go onto a wall where it is clicked, on its inside.
+            Tool::Build(Kind::Rampart) => {
+                if let Ok((_, _, pose, ..)) = self.game.rampart_at(wx, wy) {
+                    ghost = vec![(pose, None)];
+                }
+                if input.left_pressed && !over_ui {
+                    if let Err(why) = self.game.apply(Command::Rampart(wx, wy)) {
+                        self.say(why);
+                    }
+                }
+            }
             Tool::Build(kind) => {
                 if input.left_pressed && !over_ui {
                     self.anchor = Some((wx, wy));
@@ -2688,7 +2703,7 @@ impl Session {
                     }
                 }
             }
-            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista)) {
+            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::Rampart)) {
                 self.draw_dead_route(target);
                 // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
@@ -3419,6 +3434,7 @@ impl Session {
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
+            Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),

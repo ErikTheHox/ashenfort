@@ -241,7 +241,7 @@ impl Game {
     /// where no stair goes up to that stretch.
     pub(super) fn post_on_wall(&self, line: u16, s: f32) -> Result<WallPost, &'static str> {
         let (lo, hi) = self.stretch(line, s).ok_or("THAT PART OF THE WALL IS NOT BUILT")?;
-        let stair = self.stair_on(line, s, lo, hi).ok_or("NO STAIR UP TO THAT PART OF THE WALL")?;
+        let stair = self.stair_on(line, s, lo, hi).ok_or("NO STAIR UP TO THAT PART OF THE WALL - BUILD RAMPARTS THERE")?;
         Ok(WallPost { line, s, stair, lo, hi })
     }
 }

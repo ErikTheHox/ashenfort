@@ -4312,6 +4312,7 @@ clone down the ashenfort-site the url like "https://ashenfort.com/#download" sho
 clone down the ashenfort-site the url like "https://ashenfort.com/#download" should show the entire card. actualy make download its entire own new page!. CHange the town builds itself, to more when the town gets to big to handlelet the villagers lose to buiild it self. it is not the promotion you think it is, itslike saying the game plays iteslef
 lets update the sub pages they need a way to get back, a top menu bar would be nice. but the landing page for ashenfort.com should look like it does now, the menu bar at the top can be beneth the promotion video, or above the trailer header
 The button "play in your browser" should be its own line, adda play icon to the left of it, can even be thicker to inform the user this is a key feature.
+Lets introduce a new building "ramparts", this can only be built onto the wall. this will give soldiers a way up on the wall wehre none already exist. is the same as current ramparts.
 
 == What came of it: pull requests merged into main ==
 
