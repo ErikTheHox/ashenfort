@@ -766,7 +766,8 @@ impl Game {
             }
         }
         self.carting = self.npcs.iter().filter(|n| n.state == State::Cart).count() as u32;
-        self.stone_hands = self.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE).count() as u32;
+        // (A forester at the stones round the hut is at its own work.)
+        self.stone_hands = self.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count() as u32;
         let mut npcs = std::mem::take(&mut self.npcs);
         // Who is on the road far from the town (`Now::road`) - looked for in
         // the same pass over everyone that moves the walkers ahead.
@@ -1095,6 +1096,7 @@ impl Game {
             if !farm_land {
                 b.note_work(t.cx(), t.cy());
             }
+            b.since_stone = b.since_stone.saturating_add(1);
         }
         // (A farm's land cleared: logged as the farm's wood, for its card.)
         if farmer && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
@@ -2405,9 +2407,14 @@ impl Game {
             && n.drop == NONE
             && n.at != n.job
             && self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stored < SLOTS_FULL);
+        // A forester's stone with no store to take it goes on the hut's pile.
+        let stone_home = trade == Some(Kind::Woodcutter) && n.cargo == Cargo::Stone && n.carry > 0 && n.drop == NONE && !self.room_somewhere(Cargo::Stone);
         let want = if let Some(shed) = cart_back {
             n.reason = super::explain::Reason::CartBack;
             Want::Hub(shed, if n.mine_cart != NONE { State::ToWork } else { State::ToStore })
+        } else if stone_home {
+            n.reason = super::explain::Reason::Deliver;
+            Want::Hub(n.job, State::ToWork)
         } else if game_home || logs_home {
             n.reason = if game_home { super::explain::Reason::GameHome } else { super::explain::Reason::LogsHome };
             Want::Hub(n.job, State::ToWork)
@@ -3431,6 +3438,8 @@ impl Game {
                         Cargo::Hay => b.yard[4] -= take,
                         // Felled wood lying there first (a woodcutter's own is `stored`).
                         Cargo::Wood if b.felled >= take => b.felled -= take,
+                        // (Stone a forester piled at the hut.)
+                        Cargo::Stone if b.stone_pile >= take => b.stone_pile -= take,
                         _ => {
                             b.stored -= take;
                             // A mine's yard shows how many blocks are left.
@@ -3472,6 +3481,17 @@ impl Game {
                     && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
                 {
                     b.felled = b.felled.saturating_add(n.carry);
+                    n.carry = 0;
+                }
+                // A forester back at the hut with a stone no store had room
+                // for: on the hut's pile, for the haulers.
+                if n.dest == n.job
+                    && n.cargo == Cargo::Stone
+                    && n.carry > 0
+                    && self.kind_of(n.job) == Some(Kind::Woodcutter)
+                    && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+                {
+                    b.stone_pile = b.stone_pile.saturating_add(n.carry);
                     n.carry = 0;
                 }
                 // A sack brought for the workshop is set down inside.
@@ -3605,8 +3625,25 @@ impl Game {
         n.timer = 0;
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.wait(n) };
         let (kind, from, pose) = (b.kind(), (b.pose.x, b.pose.y), b.pose);
+        let (planting, stone_turn) = (b.planting, b.since_stone >= FORESTER_STONE_EVERY && b.stone_pile < STONE_PILE_MAX);
+        // A forester's turn at the loose stones round the hut, once in
+        // FORESTER_STONE_EVERY trees, while any lie there (and the pile at
+        // the hut has room).
+        if kind == Kind::Woodcutter
+            && !planting
+            && stone_turn
+            && n.carry == 0
+            && !self.npcs.iter().any(|o| o.job == n.job && matches!(o.state, State::ToStones | State::Stones))
+            && let Some(spot) = self.stone_near(from, FORESTER_STONE_REACH)
+            && self.route_spot(n, n.job, spot)
+        {
+            // (The count starts again once the stone is mined: a turn cut
+            // short by the evening is taken the next day.)
+            n.state = State::ToStones;
+            return;
+        }
         let spot = match kind {
-            Kind::Woodcutter if b.planting => self.plant_spot(n.job, (n.x, n.y)),
+            Kind::Woodcutter if planting => self.plant_spot(n.job, (n.x, n.y)),
             Kind::Woodcutter => self.farm_tree(from, n.job).or_else(|| self.find_tree(from, n.job, false)),
             Kind::CharcoalBurner => self.find_tree(from, n.job, false),
             Kind::Forager => self.find_forage(from, n.job, false),
@@ -4838,6 +4875,10 @@ impl Game {
             if got > 0 {
                 n.take_up(Cargo::Stone, got);
             }
+        }
+        // (A forester's turn at the stones round the hut is taken.)
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize).filter(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Woodcutter)) {
+            b.since_stone = 0;
         }
         self.rethink(n, phase, day)
     }
