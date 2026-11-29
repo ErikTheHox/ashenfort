@@ -2,7 +2,10 @@
 
 Status: the plan, approved by the owner 2026-11-29. **Built: R1** (2026-11-29, as planned;
 architecture.md, *Clear of rock and water*, has what was measured). **Dropped: R1b** (why:
-under its heading). Each phase says
+under its heading). **Built: R2** (2026-11-29; architecture.md, *A wave in several bodies*;
+two things other than planned: the rests are not observed during the first four raids, which
+keep their ways in turn as before - a test of the walled maps held that - and on open land
+no way is small, every side being alike, so rests are a matter of the maps of passes). Each phase says
 here when it is built and what was measured. It follows [horde-plan.md](horde-plan.md) (the
 dead as a tide, built the same day) and changes none of the owner's answers there.
 

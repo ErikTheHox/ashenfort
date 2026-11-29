@@ -2698,7 +2698,8 @@ impl Session {
         if self.game.raids_sent > self.raids_seen {
             if self.raids_seen > 0 || self.game.raids_sent == 1 {
                 let at = self.game.raid_from;
-                let way = at.map_or(String::new(), |(x, y)| {
+                let several = self.game.raid_spots.len() > 1;
+                let way = at.filter(|_| !several).map_or(if several { "FROM SEVERAL SIDES - CLICK TO SEE".to_string() } else { String::new() }, |(x, y)| {
                     let (hx, hy) = self.game.centre();
                     let (dx, dy) = (x - hx, y - hy);
                     let ns = if dy < -dx.abs() * 0.4 { "NORTH" } else if dy > dx.abs() * 0.4 { "SOUTH" } else { "" };
@@ -4582,18 +4583,21 @@ impl Session {
     /// must close show. It moves when walls change their way.
     fn draw_dead_route(&self, frame: &mut Frame) {
         use crate::sim::nav::{DIRS, DIR_GOAL, DIR_NONE};
-        let (Some(far), Some((sx, sy))) = (self.game.dead_far.as_ref(), self.game.raid_start()) else { return };
+        let Some(far) = self.game.dead_far.as_ref() else { return };
         let c = CELL as i32;
-        let (mut cx, mut cy) = (sx as i32 / c, sy as i32 / c);
-        for k in 0..20_000 {
-            let d = far.dir_at(cx, cy);
-            if d == DIR_GOAL || d == DIR_NONE {
-                break;
-            }
-            (cx, cy) = (cx + DIRS[d as usize].0, cy + DIRS[d as usize].1);
-            if k % 3 == 0 {
-                let (fx, fy) = self.cam.to_frame(frame.w, frame.h, (cx * c + c / 2) as f32, (cy * c + c / 2) as f32);
-                frame.blend(fx, fy, [230, 60, 50], 220);
+        // (From every spot a raid in several bodies rises at.)
+        for (sx, sy) in self.game.raid_starts() {
+            let (mut cx, mut cy) = (sx as i32 / c, sy as i32 / c);
+            for k in 0..20_000 {
+                let d = far.dir_at(cx, cy);
+                if d == DIR_GOAL || d == DIR_NONE {
+                    break;
+                }
+                (cx, cy) = (cx + DIRS[d as usize].0, cy + DIRS[d as usize].1);
+                if k % 3 == 0 {
+                    let (fx, fy) = self.cam.to_frame(frame.w, frame.h, (cx * c + c / 2) as f32, (cy * c + c / 2) as f32);
+                    frame.blend(fx, fy, [230, 60, 50], 220);
+                }
             }
         }
     }
