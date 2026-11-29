@@ -1359,7 +1359,10 @@ impl Game {
                 b.kind().is_home() && fits(u, v, b)
             })
         };
-        let beyond = |side: f32| homes(&|u, v, _| (25.0..55.0).contains(&(u * side)) && v.abs() < 6.0);
+        // (From the pair's middle the next cottage of its row stands 30 px
+        // along, a town house joined there 40; the next block's nearest,
+        // past the cross street, 54.)
+        let beyond = |side: f32| homes(&|u, v, _| (25.0..47.0).contains(&(u * side)) && v.abs() < 6.0);
         let out = match (beyond(1.0), beyond(-1.0)) {
             (false, true) => 1.0,
             (true, false) => -1.0,
@@ -1376,10 +1379,10 @@ impl Game {
     }
 
     /// How long the block this house is in is, counting from it along its
-    /// front both ways: plots a plot
-    /// apart with a house of its kind in its row (facing the same way) or
-    /// back to back with it in the block's other row (facing away) - so the
-    /// two rows of a block end together, at the same cross street.
+    /// front both ways: plots a plot apart with a house of its kind in its
+    /// row (facing the same way) or back to back with it in the block's
+    /// other row (facing away) - so the two rows of a block end together,
+    /// at the same cross street.
     fn row_length(&self, house: &Pose) -> usize {
         let (ahead, behind) = self.row_sides(house);
         1 + ahead + behind
@@ -2190,8 +2193,8 @@ mod tests {
         let (step, back) = (row_plot(Kind::TownHouse, Kind::TownHouse), row_back(Kind::TownHouse, Kind::TownHouse));
         let ends = |t: &Pose, row: &Pose| {
             let (u, v) = row.local(t.x, t.y);
-            let turn = t.dx * row.dx + t.dy * row.dy;
-            (0.03..0.1).contains(&turn.abs()) && (u.abs() - step - 10.0).abs() < 3.0 && ((v + 8.5).abs() < 3.0 || (v + back - 8.5).abs() < 3.0)
+            let facing = t.dx * row.dx + t.dy * row.dy;
+            (0.03..0.1).contains(&facing.abs()) && (u.abs() - step - 10.0).abs() < 3.0 && ((v + 8.5).abs() < 3.0 || (v + back - 8.5).abs() < 3.0)
         };
         let turned: Vec<(&Pose, &Pose)> = homes.iter().filter_map(|t| homes.iter().find(|row| ends(t, row)).map(|row| (t, row))).collect();
         assert!(turned.len() * 10 >= homes.len(), "one in ten turned at a row's end: {} of {}", turned.len(), homes.len());

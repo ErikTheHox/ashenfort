@@ -1538,6 +1538,18 @@ house there, so both rows end at the same cross street (`ROW_GAP`); `row_max` is
 for cottages, TOWN_ROW_LENGTH (3) for town houses. `Game::garden_side` keeps a cottage's garden
 behind it unless the ground there mostly does not grow and no home is within 46 px. The town
 house is 39 px wide, so two cottages a pixel apart join into one (`join_partner`, `join_fits`).
+**The turned one (2026-11-29).** A plot of town houses at the end of a block of full length
+(`row_sides`: the plots with a house either way; `row_max`) with none turned yet is founded as
+`corner_house` gives it: `across_end` - a quarter turn, door out of the block, at the far end of
+the plot, its front 1.5 px out past the row's - turned on by `skew`, and scored as a block's other
+row is (`BACK_WORTH`). `row_sides` counts it as filling its plot (a house of the kind across a
+plot, within 15 px of its middle), and counts as far as a whole block beyond a plot (a plot
+short of that before: one set at a full block's end from across the street passed). For a
+town house `found_house` draws two anchors in three from the town houses alone. A join asks
+`join_of`: the pair's town house turned (`join_turned`: the row going on one way, no home within
+47 px the other, none turned in the block; its small turn by where it stands, so the same when
+asked again as the work is done) if it fits with the two cottages lifted off and shuts no door
+(`join_fits` with `lanes`), else at their middle as before.
 `found_scored` draws every town building in against its nearest neighbour (`snug`, a pixel a
 step, `free_ground_tight` a pixel round it) but a market, well, fire pit, storage yard or wheeled
 mill. That fitting is most of a search's time, so a spot the `pull` rules out where it was

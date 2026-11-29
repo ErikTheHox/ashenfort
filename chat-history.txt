@@ -4357,6 +4357,10 @@ when an player npc die do a small skeleton header floating up and fading out ins
   Measured today (speed x1): a skeleton at the wall's foot crawls ~7 s (143 ticks, 3 px) before its first blow can reach the front rank on the walkway, and ~38 s (762 ticks) to cross the whole 16 px wall. Swordsmen reach it after ~5 s. What should take 50% longer? -> Only the way up, make it 20s before the first blow, on the wall they will move normal speed again
   Today a death puts a skull on a red plate on the map for a whole game day (hover shows when and why). Should the small skull that floats up and fades out replace that plate completely? -> Replace it (Recommended)
   Who gets the floating skull? 'MOVED AWAY, UNHAPPY' is also recorded as a loss today and gets a plate, though nobody died. -> Deaths only (Recommended)
+Town houses hould be build like houses. 3x2 with a corner building rotated 90 deg ish(close enough, slightly of) will give the town houses a beter auto building feal
+  I grew a 2-year town: its 67 town houses stand in stacks of identical parallel rows, 2-3 long (the code already aims for blocks of 3 x 2, back to back). Which block should the villagers build instead? A town house is 39 x 19 px; the turned one is ~90 degrees, 3-8 degrees off. -> End house turned (Recommended)
+  Where should the new block shape apply? -> Villagers' own only (Recommended)
+  The turned corner house works for town houses the villagers found new (built and tested). But in a 2-year town only 17 of 67 town houses were founded: 50 were two cottages joined in place, and those joined rows are the stacks you see. Only 2 of 66 ended up turned. What should happen with the joined ones? -> Turn the end pair too (Recommended)
 
 == What came of it: pull requests merged into main ==
 
