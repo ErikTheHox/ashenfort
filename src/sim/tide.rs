@@ -80,6 +80,19 @@ impl Tide {
         self.cell(x, y).map(|k| self.near[k]).filter(|&d| d != u16::MAX).map(|d| d as f32)
     }
 
+    /// As `near_at`, and beyond the window too: there as far as the
+    /// window's nearest cell is from the town, and the way to that cell
+    /// more - so a raid still far out knows how far it has to go
+    /// (`Game::keep_musters`: its column opens as it comes near). None with
+    /// no town to go to.
+    pub fn far_from(&self, x: f32, y: f32) -> Option<f32> {
+        let (f, c) = (&self.way, CELL as f32);
+        let (lo, hi) = ((f.x0 as f32 * c, f.y0 as f32 * c), ((f.x0 + f.w) as f32 * c - 1.0, (f.y0 + f.h) as f32 * c - 1.0));
+        let (ix, iy) = (x.clamp(lo.0, hi.0.max(lo.0)), y.clamp(lo.1, hi.1.max(lo.1)));
+        let (dx, dy) = (x - ix, y - iy);
+        self.near_at(ix, iy).map(|d| d + (dx * dx + dy * dy).sqrt())
+    }
+
     /// The straight way from a pixel to the nearest of what the height
     /// leads to, as a unit step: what one of the dead charges along on
     /// open ground, where its way down the height goes that way too

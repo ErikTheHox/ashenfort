@@ -640,14 +640,33 @@ other castle-building games; the rules are our own.
      the town they go from building to building, sliding along walls.
    - **Arrayed, gathering, storming** (since 2026-11-25, the owner: "spread out, hold toghter,
      and try to engage together"; before, a raid came in a file by one road and was shot down a
-     few at a time). All of a raid but its hounds and crows comes on in **a front as broad as
-     the town** seen from where it rises (since 2026-11-29, the owner: "match up to the wall";
-     till then in bands of 25, five abreast, side by side 24 px apart - as wide as its numbers
-     made it, 650 px for 300 and 6,700 for 3,000): its skeletons rank behind rank, 8 px apart
-     across it - fewer than fill the breadth so, further apart, but **never more than 16 px**
-     (the owner), a small raid then taking a part of a long wall and a large one all of it; and
-     no fewer abreast than twice the square root of their number, however small the town. Behind them its giants, its bloated and its necromancers,
-     each a rank spread along the whole front.
+     few at a time). All of a raid but its hounds and crows comes on together, **bunched on
+     the march and opening like a drop before the town** (since later on 2026-11-29, the
+     owner, of 99 dead in one rank 1,552 px long, laid across a stream and up against a
+     mountain: "when they run over a bridge they should all continue straight toward the wall
+     and then spread out, still bunched and not individuals on a long line. more like a shape
+     of a drop that expands toward the wall, maybe some groupings"):
+     - *The front it has before the town* is at most as broad as the town (the owner, earlier
+       that day: "match up to the wall"; till then in bands of 25, five abreast, side by side),
+       but **deep before it is broad**: its skeletons rank behind rank, 8 px apart, five ranks
+       at the least - so 99 are a bunch 184 px broad before a part of a long wall, 300 take
+       some 540 px of it, and it takes a thousand to fill a town 1,500 px broad; no fewer
+       abreast than twice the square root of their number, however small the town; in groups,
+       a gap of 16 px after every so many files. Behind them its giants, its bloated and its
+       necromancers, each a rank spread along the whole front. (For a few hours on 2026-11-29
+       the front was as broad as the town whatever the raid's size, one every 16 px at the
+       thinnest.)
+     - *On the march it is a column*: as many abreast as the square root of its number (99:
+       ten; a thousand: 42, no deeper than 24 ranks) - a body about as deep as it is broad.
+     - *It opens over the last stretch before it halts* - 2 px of the way for each px the
+       outermost has to step aside, 480 px at the most - each walker by how far it has to go
+       itself: the head of the column before its tail.
+     - *No broader than the open ground where it halts*: the stretch of the halt's line that
+       water and rock do not break. Before a wall between a mountain and a lake a large raid
+       stands deeper, not out on the rock, and moves aside as it opens as far as it needs to
+       stand clear of what is close on one side.
+     - *Halted, it stands in its ranks*, each its own depth further out than the one before
+       (all on the one line, till then); a giant on the first rank's line.
      Each walker is kept to its place across it, and none runs ahead of its rank - but none
      waits for one stuck behind (since 2026-11-26: two skeletons cut off in a lake's corner, and a
      giant pushed back into its lane as it went round the water, held a whole raid a day in the

@@ -92,6 +92,7 @@ pub fn run(args: &Args) {
     // (These two load a save: no world is made for them.)
     match args.scenario.as_str() {
         "inspect" => return inspect(args),
+        "raidmap" => return raid_map(args),
         "frames" => return frames(args),
         "title" => return title_scene(args),
         "tools" => return tools_shots(args),
@@ -4228,5 +4229,120 @@ trait IntoMiddle {
 impl IntoMiddle for (f32, f32, f32) {
     fn into_k(self) -> (f32, f32) {
         (self.0 / self.2.max(1.0), self.1 / self.2.max(1.0))
+    }
+}
+
+/// A raid on a saved town (`load_save`: `AF_SAVE`, else the save slot),
+/// drawn as a map every `AF_EVERY` ticks (200) for `--ticks` (2,000): how
+/// it marches, opens and halts on a real map (`dokumentation/horde-plan.md`,
+/// *The march as a drop*). The raid is the save's own - or, with `AF_DEAD`,
+/// that many skeletons and `AF_GIANTS` giants risen from the side
+/// `AF_FROM`, as the `wave` scenario's. Each map (`raid_NN.png`, a pixel of
+/// it a walking cell, 4 px, times `AF_SCALE`) covers the dead and the
+/// town: open ground, forest, water (deep water darker), rock grey, walls
+/// black, buildings brown, the line the raid halts on yellow (RAID_MUSTER
+/// from the town's works), soldiers cyan, the dead red (in the town
+/// orange), giants magenta. Prints for each how many are left, how broad
+/// and deep the raid's front is, and when it halted and stormed.
+pub fn raid_map(args: &Args) {
+    let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    let mut session = match load_save() {
+        Ok(s) => s,
+        Err(e) => return println!("cannot load the save: {e}"),
+    };
+    let game = &mut session.game;
+    let (every, total) = (env("AF_EVERY", 200) as u64, if args.ticks == 0 { 2_000 } else { args.ticks });
+    if env("AF_DEAD", 0) > 0 {
+        use crate::sim::dead::RaidMix;
+        use crate::sim::debug::Side;
+        while game.dead_far.is_none() {
+            game.tick();
+        }
+        game.skeletons.clear();
+        game.musters.clear();
+        let mut mix = [0u32; 7];
+        (mix[0], mix[2]) = (env("AF_DEAD", 0), env("AF_GIANTS", 0));
+        let side = [Side::Next, Side::East, Side::South, Side::West, Side::North][env("AF_FROM", 1).min(4) as usize];
+        if let Err(why) = game.spawn_wave(RaidMix::of(mix), side) {
+            return println!("no wave: {why}");
+        }
+        game.make_tide();
+    }
+    let hall = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y)).unwrap_or((0.0, 0.0));
+    println!("tick {}, day {} {:.1} h; {} dead, {} musters, {} soldiers; the hall at ({:.0}, {:.0}); world {}", game.clock.tick, game.clock.day(), game.clock.day_frac() * 24.0, game.skeletons.len(), game.musters.len(), game.soldiers.len(), hall.0, hall.1, game.world.size);
+    // The window: the dead and the town's buildings, with a margin.
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for (x, y) in game.skeletons.iter().map(|s| (s.x, s.y)).chain(game.buildings.iter().flatten().map(|b| (b.pose.x, b.pose.y))) {
+        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+    }
+    let size = game.world.size as f32;
+    let (x0, y0, x1, y1) = ((x0 - 200.0).max(0.0), (y0 - 200.0).max(0.0), (x1 + 200.0).min(size - 1.0), (y1 + 200.0).min(size - 1.0));
+    let c = CELL as usize;
+    let (cx0, cy0, cw, ch) = (x0 as usize / c, y0 as usize / c, ((x1 - x0) as usize / c).max(1), ((y1 - y0) as usize / c).max(1));
+    let k = env("AF_SCALE", 1) as usize;
+    println!("window ({x0:.0}, {y0:.0}) to ({x1:.0}, {y1:.0}): {} x {} px", cw * k, ch * k);
+    for step in 0..=total / every {
+        let g = &session.game;
+        let mut img = image::RgbImage::new((cw * k) as u32, (ch * k) as u32);
+        for j in 0..ch {
+            for i in 0..cw {
+                let (wx, wy) = ((cx0 + i) * c + c / 2, (cy0 + j) * c + c / 2);
+                let idx = g.world.idx(wx, wy);
+                let cover = g.world.cover[idx];
+                let cost = g.nav.cost[(cy0 + j) * g.nav.n + cx0 + i];
+                let mut px = if crate::world::is_wall(cover) {
+                    [20, 20, 20]
+                } else if cover >= crate::world::C_BUILDING {
+                    [150, 100, 60]
+                } else if crate::world::is_water(g.world.ground[idx]) {
+                    if cost == 0 { [60, 100, 200] } else { [120, 170, 230] }
+                } else if cost == 0 {
+                    [110, 110, 110]
+                } else if g.world.canopy[idx] != 0 {
+                    [70, 120, 70]
+                } else {
+                    [150, 180, 120]
+                };
+                if let Some(d) = g.tide.as_ref().and_then(|t| t.near_at(wx as f32, wy as f32)) {
+                    if (d - RAID_MUSTER).abs() < 4.0 {
+                        px = [240, 220, 60];
+                    }
+                }
+                for dy in 0..k {
+                    for dx in 0..k {
+                        img.put_pixel((i * k + dx) as u32, (j * k + dy) as u32, image::Rgb(px));
+                    }
+                }
+            }
+        }
+        let mut dot = |x: f32, y: f32, r: i32, col: [u8; 3]| {
+            let (ix, iy) = (((x - (cx0 * c) as f32) / c as f32 * k as f32) as i32, ((y - (cy0 * c) as f32) / c as f32 * k as f32) as i32);
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    let (px, py) = (ix + dx, iy + dy);
+                    if px >= 0 && py >= 0 && (px as usize) < cw * k && (py as usize) < ch * k {
+                        img.put_pixel(px as u32, py as u32, image::Rgb(col));
+                    }
+                }
+            }
+        };
+        for s in &g.soldiers {
+            dot(s.x, s.y, 0, [0, 230, 230]);
+        }
+        for s in &g.skeletons {
+            let (r, col) = if s.giant() { (2, [255, 0, 255]) } else if s.reached { (0, [255, 140, 0]) } else { (0, [230, 0, 0]) };
+            dot(s.x, s.y, r, col);
+        }
+        let name = format!("raid_{:02}.png", step);
+        img.save(Path::new(&args.out).join(&name)).unwrap();
+        for m in &g.musters {
+            let alive: Vec<&(u32, f32, f32, u64)> = m.slots.iter().filter(|sl| g.skeletons.iter().any(|s| s.id == sl.0)).collect();
+            let (lo, hi) = alive.iter().fold((f32::MAX, f32::MIN), |a, sl| (a.0.min(sl.1), a.1.max(sl.1)));
+            let ranks = alive.iter().map(|sl| sl.2).fold(0.0f32, f32::max);
+            println!("  {name} tick {}: raid {} - {} of {} left, its front {:.0} px broad ({lo:.0}..{hi:.0}), {:.0} px deep; halted {:?}, storm {:?}; {} in the town", g.clock.tick, m.raid, alive.len(), m.slots.len(), hi - lo, ranks, m.halted, m.storm, g.skeletons.iter().filter(|s| s.reached).count());
+        }
+        for _ in 0..every {
+            session.game.tick();
+        }
     }
 }
