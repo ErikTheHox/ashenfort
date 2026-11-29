@@ -2207,7 +2207,7 @@ impl Game {
         // (The nearest; of two as near, the one that comes first in its
         // list - the same either way it is looked for.)
         let mut best = (Prey::None, sight * sight, usize::MAX);
-        let mut near = |best: &mut (Prey, f32, usize), k: usize, px: f32, py: f32, prey: Prey| {
+        let near = |best: &mut (Prey, f32, usize), k: usize, px: f32, py: f32, prey: Prey| {
             let d = (px - x).powi(2) + (py - y).powi(2);
             if d < best.1 || d == best.1 && k < best.2 && best.0 != Prey::None {
                 *best = (prey, d, k);
