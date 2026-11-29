@@ -68,7 +68,7 @@ east face they cover (its forty 16 px stretches).
 | A gate, 300, bowmen up on one stretch (27 of a company of 40) | 42% | 33 of 135 | 2,056 / never | 191 shot, 109 through the gate |
 | No gate, 300 and four giants | 12% | - | 614 / 2,064 | came to another side of the ring behind the giants (why was not looked into); 212 inside |
 
-(`dokumentation/horde/`: the first and the fourth in pictures.)
+(`dokumentation/horde/`: the first and the fourth in pictures, `before_*.png`.)
 
 Against a sealed wall the whole wave walks in **one column** and meets the wall on a sixth of
 its face. With a gate it is **a queue**: one file through the gatehouse, a thin line
@@ -376,6 +376,15 @@ Measured again, the same scenario (`assault`; pictures in `dokumentation/horde/`
 The cost on these runs: 1.0 ms a tick with 300 of the dead, 3.9 with 1,000, 13.8 with 3,000
 (0.8 to 1.1, 3.2 and 17.8 before) - still by the walker times the town once they are in it:
 phase 5.
+
+On a real map (the `wave` scenario on the peaceful town: 767 people, 443 buildings, 7 towers,
+no walls, an 8,192 px map): the tide's window is 3,096 by 3,168 px and is made in some 100 ms
+on a thread of its own; 300 from the east halt in one long line along the town's own outline,
+300 px out, storm 250 ticks after the last came up, and are all in the town 1,250 ticks after
+the horn, none left standing on the way; 600 and three giants from the south the same, at the
+giants' pace (the horn a day after they rose). 2.0 to 2.8 ms a tick, the town's own life in
+it. One fault it found: four skeletons pushed one another into a pond and stood there
+(architecture.md, *The tide*, `spread`).
 
 **It is harder to hold**, as section 8 said it would be: with 27 bowmen on one stretch of the
 wall, 171 of 300 got over it where 109 got through the gate before. The waves' sizes have not

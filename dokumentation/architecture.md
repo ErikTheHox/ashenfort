@@ -972,8 +972,11 @@ steps onto it and crawls over (`WALL_CLIMB_PACE`) - anywhere, not only shut out 
 about. Whom it goes for must be on its side of the works (`Tide::side`, in `step_skeleton` for
 the living and in `pulled_to`, `nearest_tinder` and `roam_to` for buildings, `within_works`);
 the pull to a garrison from afar is off while it is on the tide. In `spread` a giant gives way
-to giants alone, and one of the others pushed by a walking giant steps aside from the line it
-walks (the `Crowd` keeps each one's last step). `tests/tide.rs` holds the measured figures.
+to giants alone, one of the others pushed by a walking giant steps aside from the line it
+walks (the `Crowd` keeps each one's last step), and nobody is pushed off ground its way leads
+over onto ground with no way on (at a pond's edge four of a broad front pushed one another
+off a stream's cell into the pond's, stepped back, and stood there for good). `tests/tide.rs`
+holds the measured figures; the `wave` headless scenario sends a wave at a saved town.
 
 ## Villagers with bows (`sim/archers.rs`, 2026-11-23)
 

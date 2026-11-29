@@ -415,7 +415,9 @@ other castle-building games; the rules are our own.
   coming). Each of the dead is pushed away from every other within 8 px (16 from a giant; 12 and 24 until
   2026-11-24, when the owner had them come a little closer together),
   the nearer the harder - on the move mostly aside, so a raid comes on as a wide crowd, not in
-  single file, and round what it attacks they stand apart. They keep to no road and go round no
+  single file, and round what it attacks they stand apart. (Since 2026-11-29 a giant gives way
+  to giants alone; the others step aside out of a walking giant's way, not on before it; and
+  none is pushed off its way onto ground with no way on.) They keep to no road and go round no
   wood: every open cell costs them alike, so they come the straight way, over fields and
   through forest. Their steps wear the ground twice as hard as a villager's: the way the raids
   come by widens, turns to dirt and, worn far enough, loses its trees; it fades as any path.

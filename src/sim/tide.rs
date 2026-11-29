@@ -432,11 +432,12 @@ impl Game {
             return;
         }
         if let Some(job) = self.tide_job.as_ref().filter(|j| tick >= j.install_at) {
-            let got = if self.never_wait { job.rx.try_recv().ok() } else { job.rx.recv().ok() };
-            if let Some(tide) = got {
-                (self.tide, self.tide_job) = (Some(tide), None);
-            } else if !self.never_wait {
-                self.tide_job = None;
+            // (Not ready yet in the window: next tick. Never coming - its
+            // maker gone - it is asked for again.)
+            match if self.never_wait { job.rx.try_recv() } else { job.rx.recv().map_err(|_| std::sync::mpsc::TryRecvError::Disconnected) } {
+                Ok(tide) => (self.tide, self.tide_job) = (Some(tide), None),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.tide_job = None,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
         }
         if self.tide_job.is_some() || tick < self.tide_next || !tick.is_multiple_of(10) {

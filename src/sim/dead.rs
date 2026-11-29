@@ -1385,9 +1385,17 @@ impl Game {
         // Straight away - or, with that way shut (crowded against a wall or
         // a building), along it one way or the other.
         let side = if s.id % 2 == 0 { 1.0 } else { -1.0 };
+        // (Nor off the ground its way leads over onto ground with no way
+        // on: at a pond's edge, where a stream's cell lies beside the
+        // pond's own, four of a broad front pushed one another off the one
+        // into the other every tick, stepped back, and stood there for
+        // good - the peaceful town, 2026-11-29.)
+        let c = CELL as f32;
+        let leads = |x: f32, y: f32| self.way_at((x / c).floor() as i32, (y / c).floor() as i32) != DIR_NONE;
+        let led = leads(s.x, s.y);
         for (wx, wy) in [(ux, uy), (-uy * side, ux * side), (uy * side, -ux * side)] {
             let (nx, ny) = (s.x + wx * step, s.y + wy * step);
-            if !self.barred(s.kind, nx, ny) {
+            if !self.barred(s.kind, nx, ny) && (!led || leads(nx, ny)) {
                 (s.x, s.y) = (nx, ny);
                 return;
             }
