@@ -671,8 +671,7 @@ pub fn goods_icon_small(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
 
 /// One of the top bar's pictures, `TOP_ICON` square.
 pub fn pic(frame: &mut Frame, which: Pic, x: i32, y: i32) {
-    static PIECES: OnceLock<Vec<Sprite>> = OnceLock::new();
-    icon(frame, &fitted(&PIECES, &PICS, TOP_FINE)[which as usize], x, y, TOP_ICON);
+    pic_faded(frame, which, x, y, 255);
 }
 
 /// `pic`, see-through: `a` of 255 as it is, 0 not there at all.

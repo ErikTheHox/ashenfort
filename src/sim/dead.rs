@@ -1317,10 +1317,9 @@ impl Game {
             // way in at all, and with no giant to club it down). The way
             // up takes it WALL_CLIMB_TICKS at the wall's foot; up there it
             // goes on at its walking pace (`climb_pace`).
-            let up = self.stone(s.x, s.y);
-            s.climb = if up { 0 } else { s.climb + 1 };
-            if up || s.climb >= WALL_CLIMB_TICKS {
-                (s.x, s.y) = (nx, ny);
+            s.climb += 1;
+            if self.stone(s.x, s.y) || s.climb >= WALL_CLIMB_TICKS {
+                (s.x, s.y, s.climb) = (nx, ny, 0);
             }
         }
     }

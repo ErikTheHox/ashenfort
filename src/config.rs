@@ -164,8 +164,8 @@ pub const COST_YARD: u32 = 160;
 /// on their way a cell of wall or moat costs them COST_CLIMB, so they
 /// rather go by a gatehouse near by. A stone wall a skeleton climbs where
 /// its way leads over it: WALL_CLIMB_TICKS at its foot, the way up - 20 s,
-/// and out of reach of the soldiers up there as they are of it - then over
-/// it at its walking pace (the owner, 2026-11-29: "20s before the first
+/// out of reach of the blades up there as the soldiers are of its own -
+/// then over it at its walking pace (the owner, 2026-11-29: "20s before the first
 /// blow, on the wall they will move normal speed again"; till then at
 /// WALL_CLIMB_PACE all the way over, 16 px in some 760 ticks, a blow at
 /// the front rank after 143).
@@ -1379,8 +1379,8 @@ pub const RAID_STORM_WAIT: u64 = 900;
 /// A wall that shuts the town off counts as TIDE_WALL px of walking to
 /// one of the dead at its foot (a skeleton was some 760 ticks over one, the
 /// time it walks 266 px, when this was set; some 450 since it climbs it
-/// in WALL_CLIMB_TICKS, one after another where they stand in depth): it
-/// goes round to a hole in the wall that is no further out of its way. And a standing wall shuts the town off where
+/// in WALL_CLIMB_TICKS): it goes round to a hole in the wall that is no
+/// further out of its way. And a standing wall shuts the town off where
 /// the ground behind it is within TIDE_THICK through the wall.
 /// Any other standing wall - one that stands free, or shuts off nothing -
 /// costs TIDE_FREE a cell to cross, open ground's 20: some 30 px of

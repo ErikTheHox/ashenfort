@@ -6024,6 +6024,34 @@ mod tests {
         assert!(mine.iter().all(|&i| both[i] == table[i]), "the table over the card, as without it");
     }
 
+    /// Where someone dies a small skull floats up and fades out (the owner,
+    /// 2026-11-29; a skull on a plate for a day till then): there at once,
+    /// higher and fainter LOSS_MARK_TICKS / 4 * 3 on, gone after
+    /// LOSS_MARK_TICKS; none for one who moved away.
+    #[test]
+    fn a_skull_floats_up_and_fades_where_someone_died() {
+        use crate::sim::remember::{Loss, Lost};
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.clock.tick = 1_000;
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480usize, 270usize);
+        // What is painted for a loss of `cause`, `age` ticks old: its top
+        // row and how much of it there is (the alphas summed).
+        let mut drawn = |cause: Loss, age: u64| {
+            s.game.losses = vec![Lost { cause, tick: 1_000 - age, x: 256.0, y: 256.0 }];
+            let mut frame = Frame::layer(w, h, 1);
+            s.draw_losses(&mut frame, w, h);
+            let px: Vec<(usize, u32)> = frame.bytes().chunks(4).enumerate().filter(|(_, p)| p[3] > 0).map(|(i, p)| (i / w, p[3] as u32)).collect();
+            (px.first().map(|p| p.0), px.iter().map(|p| p.1).sum::<u32>())
+        };
+        let (fresh, later) = (drawn(Loss::Killed, 0), drawn(Loss::Fell, LOSS_MARK_TICKS * 3 / 4));
+        assert!(fresh.0.is_some(), "a skull where they died");
+        assert!(later.0.unwrap() + 5 <= fresh.0.unwrap(), "higher later: row {:?}, {:?} at first", later.0, fresh.0);
+        assert!(later.1 * 3 <= fresh.1 * 2 && later.1 > 0, "and fainter: {} of {}", later.1, fresh.1);
+        assert_eq!(drawn(Loss::Starved, LOSS_MARK_TICKS).0, None, "gone after LOSS_MARK_TICKS");
+        assert_eq!(drawn(Loss::MovedAway, 0).0, None, "none for one who moved away");
+    }
+
     /// On the war map a skull marks where the next wave rises (the owner,
     /// 2026-11-27): the first raids come from the east, so with the view on
     /// the town it is not shown (pinned to the view's edge till 2026-11-27);

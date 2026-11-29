@@ -4318,6 +4318,12 @@ lets update the sub pages they need a way to get back, a top menu bar would be n
 The button "play in your browser" should be its own line, adda play icon to the left of it, can even be thicker to inform the user this is a key feature.
 Lets introduce a new building "ramparts", this can only be built onto the wall. this will give soldiers a way up on the wall wehre none already exist. is the same as current ramparts.
 
+== Session a6c0ce89 (2026-11-29) ==
+when an player npc die do a small skeleton header floating up and fading out instead. also make the fron wall climb slower, should take 50% longer(before they even can attack the firt npc on the wall. Tell me how long time before they climb and starts attacking?
+  Measured today (speed x1): a skeleton at the wall's foot crawls ~7 s (143 ticks, 3 px) before its first blow can reach the front rank on the walkway, and ~38 s (762 ticks) to cross the whole 16 px wall. Swordsmen reach it after ~5 s. What should take 50% longer? -> Only the way up, make it 20s before the first blow, on the wall they will move normal speed again
+  Today a death puts a skull on a red plate on the map for a whole game day (hover shows when and why). Should the small skull that floats up and fades out replace that plate completely? -> Replace it (Recommended)
+  Who gets the floating skull? 'MOVED AWAY, UNHAPPY' is also recorded as a loss today and gets a plate, though nobody died. -> Deaths only (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
