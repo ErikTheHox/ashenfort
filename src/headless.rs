@@ -4412,6 +4412,8 @@ struct RaidReport {
     stuck: usize,
     /// Those that stood still 1,500 ticks on the way and came on all the same.
     held: usize,
+    /// Those stuck: what each is, and where.
+    stuck_at: Vec<String>,
     formed: u32,
     /// At the end: left, of them in the town; ticks followed, ms a tick.
     left: usize,
@@ -4444,7 +4446,7 @@ impl RaidReport {
             out.push(format!("{} stood at rock", self.at_rock));
         }
         if self.stuck > 0 {
-            out.push(format!("{} stuck", self.stuck));
+            out.push(format!("{} stuck ({})", self.stuck, self.stuck_at.join("; ")));
         }
         match (self.halted, self.horn) {
             (_, None) => out.push("no horn".to_string()),
@@ -4563,8 +4565,13 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
                     at_rock.insert(id);
                 }
             }
-            // (Not a necromancer: it stands by the fallen as long as it has them to raise.)
-            if still >= 1_500 && kind != DeadKind::Necromancer && (far > RAID_MUSTER + 80.0 && gone || horn_at.is_some_and(|h| t > h + 1_500) && far > 30.0) {
+            // (Not a necromancer: it stands by the fallen as long as it has
+            // them to raise. Nor one at a building or at a site going up,
+            // which it is striking - a site is none of the town's works
+            // yet, by the tide's measure: one skeleton at a warehouse half
+            // built on the edge of the owner's town, 84 px from the
+            // nearest house, was the one "stuck" of a raid from the south.)
+            if still >= 1_500 && kind != DeadKind::Necromancer && (far > RAID_MUSTER + 80.0 && gone || horn_at.is_some_and(|h| t > h + 1_500) && far > 30.0) && !game.buildings.iter().flatten().any(|b| b.pose.contains(x, y, 8.0)) {
                 stuck.insert(id);
             }
         }
@@ -4596,6 +4603,30 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
     // were held up on the way, waiting for their raid's slowest.)
     let out = |ids: &HashSet<u32>| ids.iter().filter(|id| !came.contains_key(id) && last.contains_key(id)).count();
     (r.held, r.at_rock, r.stuck) = (stuck.len(), out(&at_rock), out(&stuck));
+    // (And which those stuck are, and where.)
+    r.stuck_at = game
+        .skeletons
+        .iter()
+        .filter(|s| stuck.contains(&s.id) && !came.contains_key(&s.id))
+        .map(|s| {
+            let (i, c) = (game.world.idx(s.x as usize, s.y as usize), crate::config::CELL as i32);
+            let (cx, cy) = (s.x as i32 / c, s.y as i32 / c);
+            format!(
+                "{:?} at {:.0},{:.0}, {:.0} px from the town: ground {} cover {}, the tide's way {:?} side {:?}, reached {}, prey {:?}, may stand {}",
+                s.kind,
+                s.x,
+                s.y,
+                game.tide.as_ref().and_then(|t| t.far_from(s.x, s.y)).unwrap_or(-1.0),
+                game.world.ground[i],
+                game.world.cover[i],
+                game.tide.as_ref().map(|t| t.way.dir_at(cx, cy)),
+                game.tide.as_ref().map(|t| t.side(s.x, s.y)),
+                s.reached,
+                s.prey,
+                game.dead_may_stand(s.x, s.y)
+            )
+        })
+        .collect();
     r.inside = inside.len();
     r.came = came.values().copied().collect();
     r.came.sort_unstable();
