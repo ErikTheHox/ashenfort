@@ -53,7 +53,7 @@ tools/build.sh --list         # what there is, what this machine can make, and w
 
 - Each lands as `dist/ashenfort-VERSION-BUILD[.exe]` (`dist/` is git-ignored; the version is
   `Cargo.toml`'s): start the Windows one from Explorer, e.g.
-  `F:\dev\ashenfort\dist\ashenfort-0.1.0-windows-x64.exe`.
+  `F:\dev\ashenfort\dist\ashenfort-0.2.0-windows-x64.exe`.
 - The two Windows builds are made on any Linux or WSL, whatever its processor (`cargo xwin
   build --release --locked --target x86_64-pc-windows-msvc`, or `aarch64-pc-windows-msvc`). The
   Linux build is made for the machine's own processor only: the other needs that processor's
