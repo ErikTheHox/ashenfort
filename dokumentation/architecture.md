@@ -1082,6 +1082,36 @@ at its ends and pushed to its shores, a raid standing a day and more; `tests/pat
 for as before. Hounds and crows have no slot and run free; a save from before has no musters,
 and its dead march as they did.
 
+**A wave in several bodies (2026-11-29, [siege-plan.md](siege-plan.md), R2).** `Game::wave_bodies(wave,
+strength)` is a wave's plan: a `dead::Body` for each way it comes by - where it rises
+(`raid_from_by`), its share, whether its way is a small one - the largest first. One way till
+`RAID_WAYS_FROM` (200, 600, 2,000 for two, three, four), as `raid_bearing` ever gave it. On a
+walled map the ways are `World::raid_ways`, taken round from the one the bearing rule picks,
+each sized by its mouth's breadth (`World::raid_sizes`, `Way::half` twice, kept by the
+generator and laid back from the map made anew on a load - empty in an old save's world till
+then, all alike); on open land more sides are drawn by the wave's dice (`hash01` pairs
+rejected to the unit disc: no angles), each `RAID_WAYS_APART` from those taken. A share is
+size times `RAID_SHARE_MOST` times a roll, made parts of one; bodies under `RAID_BODY_LEAST`
+walkers fold into the largest. All of it stateless but for the rests: a small way
+(`RAID_SMALL_WAY` of the sizes together) used by a raid is written into `Game::path_rests`
+(spot, the first raid that may use it again: `RAID_WAY_RESTS` raids on, by the dice) and
+passed over till then - not during the first `RAIDS_SIDES` raids, which keep their ways in
+turn. `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
+once, `waves_risen` up by one, `raid_from` (the largest body's spot) and `raid_spots` (all of
+them) set, the mix dealt out by `RaidMix::split` (largest remainder: to the head), each body
+raised by `raise_body` as a `Muster` carrying the wave's number and its `part`. `raise_wave`
+is a wave of one body (a hand-spawned wave from a named side; from where the next would rise,
+`debug::spawn_wave` asks for the plan as a raid does). `next_bodies` is the next raid's plan by
+the town as it is (`next_wave_spots`, `next_raid` - "SEVERAL SIDES" - and `raid_starts`, the
+routes the war map draws, read it). **One horn:** `keep_musters` no longer decides body by
+body. It notes for each whether it is gathered or shot, then decides by wave (`Muster::wave`;
+nought, a save from before, is a wave of its own): every body gathered, or one shot, or
+`RAID_MUSTER_TICKS` after the last came to its halt, or `RAID_WAVE_TICKS` after the first
+(with one body: exactly what it was). All its bodies get the same `storm` tick, and the
+slowest gathered walker of the whole wave sets every walker's start. Measured
+(`tests/raid_ways.rs`): 300 by two ways before a town walled 640 px a side - the horn 4,957
+ticks after they rose, the first of each body at the wall 874 and 889 ticks after it.
+
 **The tide** (`sim/tide.rs`, since 2026-11-29; the owner's "swarm the walls like a flow of
 water", [horde-plan.md](horde-plan.md)): while the dead are about, `Game::tide` holds the land's
 *height* to them over a window round the town (its buildings within `TIDE_REACH` of the hall,

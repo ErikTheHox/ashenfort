@@ -347,6 +347,18 @@ pub struct Game {
     /// and the next one's number.
     pub skeletons: Vec<dead::Skeleton>,
     pub raid_from: Option<(f32, f32)>,
+    /// Every spot the raid about now rose at - one for each way it came by
+    /// (`dead::Body`), `raid_from` the largest body's.
+    #[serde(default)]
+    pub raid_spots: Vec<(f32, f32)>,
+    /// How many waves have risen, the raids' and those spawned by hand: a
+    /// wave's bodies carry its number (`dead::Muster::wave`).
+    #[serde(default)]
+    pub waves_risen: u32,
+    /// The small ways resting (`Game::wave_bodies`): where each rises on
+    /// the map's edge, and the first raid that may come by it again.
+    #[serde(default)]
+    pub path_rests: Vec<(f32, f32, u32)>,
     pub raids_sent: u32,
     /// How many the last raid brought, all kinds: the next brings no fewer
     /// (the owner, 2026-11-26).
@@ -860,6 +872,9 @@ impl Game {
             hired: 0,
             skeletons: Vec::new(),
             raid_from: None,
+            raid_spots: Vec::new(),
+            waves_risen: 0,
+            path_rests: Vec::new(),
             musters: Vec::new(),
             over: None,
             peak: 0,
