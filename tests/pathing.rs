@@ -393,7 +393,7 @@ fn follow(game: &mut Game, ticks: u32) -> Raid {
     }
     // (Nor a necromancer still by the fallen it has to raise - villagers
     // cut down in the fields, wherever they ran to: it stays with them.)
-    let raising = |d: &Skeleton| d.kind == DeadKind::Necromancer && game.bodies.iter().chain(&game.foes).any(|b| (b.x - d.x).hypot(b.y - d.y) < NECRO_SEEK);
+    let raising = |d: &Skeleton| d.kind == DeadKind::Necromancer && game.bodies.iter().map(|b| (b.x, b.y)).chain(game.foes.iter().map(|f| (f.x, f.y))).any(|b| (b.0 - d.x).hypot(b.1 - d.y) < NECRO_SEEK);
     r.away = game.skeletons.iter().filter(|d| (at_start.is_empty() || at_start.contains(&d.id)) && !raising(d)).map(|d| (d.x - hall.0).hypot(d.y - hall.1) as i32).collect();
     r.lingered = linger.over;
     r

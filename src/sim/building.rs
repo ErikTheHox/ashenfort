@@ -104,10 +104,6 @@ pub enum Kind {
     /// it and one water cart, which a volunteer pulls to a fire near by.
     /// Nobody works there.
     FireBrigade,
-    /// A barn-sized pit for the fallen dead (the enemy): dug out, filled
-    /// with MASS_GRAVE_HOLDS of them, covered with earth, dug again. None
-    /// put in it rises again.
-    MassGrave,
     /// The town planner (`Game::planner_at`): the villagers mark out
     /// buildings of their own only within the build area round it, or round
     /// the town hall, which plans too - each area as wide as its slider
@@ -521,10 +517,6 @@ pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4
 // beside it; the fenced ground behind, its middle and radius; and a grave,
 // a cross at its head and the mound, three across and seven long.
 const GRAVEYARD: [Part; 1] = [disc(9.0, 0.0, 3.0)];
-/// A mass grave's pit, the size of a stable's barn (16 x 22 px), its long
-/// sides where the diggers stand.
-pub const MASS_GRAVE: [Part; 1] = [rect(0.0, -MASS_GRAVE_HALF.1, MASS_GRAVE_HALF.0, MASS_GRAVE_HALF.1)];
-pub const MASS_GRAVE_HALF: (f32, f32) = (8.0, 11.0);
 pub const GRAVE_PEN: (f32, f32) = (0.0, -24.0);
 /// Half the side of a graveyard's square fenced ground (square since
 /// 2026-11-22, the owner; round before).
@@ -922,7 +914,6 @@ impl Kind {
             Kind::Moat => "MOAT",
             Kind::FieldCamp => "KITCHEN TENT",
             Kind::Graveyard => "GRAVEYARD",
-            Kind::MassGrave => "MASS GRAVE",
         }
     }
 
@@ -989,7 +980,6 @@ impl Kind {
             Kind::FieldCamp => &FIELD_CAMP,
             Kind::Moat => &MOAT,
             Kind::Graveyard => &GRAVEYARD,
-            Kind::MassGrave => &MASS_GRAVE,
             Kind::TrainingGround => &TRAINING_GROUND,
             Kind::PavingYard => &PAVING_YARD,
             Kind::Rampart => &RAMPART,
@@ -1081,7 +1071,7 @@ impl Kind {
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart => 1280,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -1121,7 +1111,7 @@ impl Kind {
             // (Soldiers carry their own tents; a moat is only dug.)
             // (A fire pit is a ring of stones: the owner, 2026-11-27.)
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit => 0,
-            Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard | Kind::MassGrave => 8,
+            Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             // (A gatehouse is of stone, as its wall: `stone_cost`.)
             Kind::Gate => 0,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter | Kind::Henhouse => 10,
@@ -1239,7 +1229,6 @@ impl Kind {
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner | Kind::Henhouse => 1,
-            Kind::MassGrave => 2,
             _ => 0,
         }
     }
@@ -1283,7 +1272,7 @@ impl Kind {
             Kind::SheepFarm => "SHEPHERD",
             Kind::PigFarm => "SWINEHERD",
             Kind::Henhouse => "HEN KEEPER",
-            Kind::Graveyard | Kind::MassGrave => "GRAVEDIGGER",
+            Kind::Graveyard => "GRAVEDIGGER",
             _ => "WORKER",
         }
     }
@@ -1317,7 +1306,7 @@ impl Kind {
     pub fn own_cart(self) -> Option<u32> {
         match self {
             k if k.quarries().is_some() => Some(crate::config::HORSES_PER_MINE),
-            Kind::FireBrigade | Kind::MassGrave => Some(0),
+            Kind::FireBrigade => Some(0),
             _ => None,
         }
     }
@@ -1509,7 +1498,7 @@ impl Kind {
             Kind::TownHall => HALL_RADIUS,
             // The gravedigger fetches the dead from all over the town. (A
             // charcoal burner is sited as a lodge is, at the forest's edge.)
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::MassGrave | Kind::CharcoalBurner => LODGE_RADIUS,
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::CharcoalBurner => LODGE_RADIUS,
             // Houses up to TAVERN_WALK_SECS away along the roads drink here.
             Kind::Tavern | Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
@@ -1838,11 +1827,6 @@ impl Pose {
         let parts = self.parts();
         let mine = self.kind.quarries().is_some();
         // A standing stone, its outline dark, the face toward the light pale.
-        // A mass grave: a dark pit, its rim of thrown-up earth (what is in
-        // it is drawn over it, `render::life`).
-        if self.kind == Kind::MassGrave {
-            return if parts[0].holds(u, v, -1.0) { M_TRENCH } else { M_SPOIL };
-        }
         if self.kind == Kind::Graveyard {
             let (su, sv) = (u - parts[0].u, v - parts[0].v);
             return if !parts[0].holds(u, v, -1.0) { M_EDGE } else if su + sv < 0.0 { M_SPOIL } else { M_STONE };
@@ -2422,7 +2406,6 @@ impl Pose {
             (Kind::StoneWall | Kind::Gate | Kind::Rampart, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
-            (Kind::MassGrave, _) => M_TRENCH,
             // The tower's platform: planks within a parapet of stakes, a
             // post at each corner, the ladder's hatch in the middle.
             // (A ballista's is the same; the bolt-thrower on it is drawn
@@ -4050,15 +4033,6 @@ pub struct Building {
     /// A fishery's deck along the water's edge, laid when it is finished:
     /// each pixel and its cover (`Pose::shore_deck`).
     pub deck: Vec<(u16, u16, u8)>,
-    /// A mass grave's pit: the digging done on it (of MASS_GRAVE_DIG), the
-    /// dead thrown in (of MASS_GRAVE_HOLDS), the covering done (of
-    /// MASS_GRAVE_FILL). All back to 0 when it is covered.
-    #[serde(default)]
-    pub pit_dug: u32,
-    #[serde(default)]
-    pub pit_dead: u8,
-    #[serde(default)]
-    pub pit_fill: u32,
     /// Work done with its tools toward the next one worn out (`npc::wear_tools`).
     #[serde(default)]
     pub tool_wear: u32,

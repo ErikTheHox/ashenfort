@@ -528,7 +528,6 @@ what it takes while anything is still missing. Done, it is upgraded as before. E
 least 40 bricks (`UPGRADE_BRICKS`; the owner, 2026-11-27: "all upgrades require at least 40 bricks"), so
 none comes before a brick kiln.
 | Graveyard | - | A standing stone beside a gate, and behind it a square fenced ground (40 px across, a post at each corner; round until 2026-11-22) where the graves lie in straight rows | 1 | 8 | Its gravedigger first clears the trees from the fenced ground, then fetches the dead from where they lie and buries them, the far rows first. 21 graves, three rows of seven; then another graveyard is wanted. On the build menu under *Town*, with no key |
-| Mass grave | - | A barn-sized pit (16 x 22 px) in a rim of thrown-up earth | 2 | 8 | The fallen dead (the enemy) lie where they were cut down, as bones, until buried here; while they lie out a necromancer can raise them. Its two gravediggers dig the pit out (half a day of digging between them, the far end opening first), fetch the fallen in reach one at a time and throw them in - or, since 2026-11-27 (the owner: "so it can be done even faster"), by its own horse cart: a horse farm sends it a horse (fed on hay brought to it), and a digger setting out from the pit hitches the cart, loads the fallen lying close together (up to 6, each within 60 px of the last) and throws them all in at the pit, what the pit has no room for laid beside it for the next; the horse is unhitched at the pit after each load (about six times as fast as on foot, 150 px out); at 20 the pit is covered with earth, and dug out again in the same place for the next 20. None thrown in rises again. The villagers found one, well out of the town like a graveyard, when 5 of the fallen lie out and there is none, another for every 60 more. On the build menu under *Town*, after the graveyard (owner, 2026-11-22) |
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one
@@ -1687,8 +1686,13 @@ else in the village minds the weather: it is for the eye.
   ground, all lying head to the back. A grave grows over in a season. In its last season, two
   years after it was dug, its cross is gone and the mound sinks to a strip; then the grave is
   gone and its plot free for another. Graves are walked round, and nothing is built over them.
-- **Bones and blood.** Where one of the dead is cut down its bones lie; where a villager or a
-  soldier falls, blood, red on the snow. Both are gone after four days. Crows wheel over them.
+- **Bones and blood.** Where one of the dead is cut down its bones lie **a day** and are gone
+  by themselves - nobody carts them off (since 2026-11-29, a play tester's ask and the owner's
+  ruling; till then they lay till a mass grave's diggers buried them, and that building is
+  gone: one in a save is pulled down as it loads) - and the ground they fell on is stained
+  black, a ragged blotch to every 16 px of it, fading over eight days: a field of the fallen
+  stays dark through the next raids. Where a villager or a soldier falls, blood, red on the
+  snow, and a giant's heap of bones: gone after four days. Crows wheel over them.
 - **Burned buildings** leave their shell for two seasons: the ground charred black, a broken
   ring of black beams. A new building can go up over it.
 

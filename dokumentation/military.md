@@ -585,7 +585,7 @@ other castle-building games; the rules are our own.
   more every sixth raid, up to three. A necromancer walks at a skeleton's pace toward the fallen
   lying within 400 px - the villagers and soldiers the dead have cut down, before the gravedigger
   fetches them (those at a graveyard's gate are safe), and the dead's own fallen, whose bones lie
-  where they were cut down till a mass grave's diggers throw them in (since 2026-11-22) - and from within 120 px raises one as a
+  where they were cut down for a day (since 2026-11-29; till a mass grave's diggers threw them in, before) - and from within 120 px raises one as a
   skeleton every 300 ticks, its staff's green light flaring (and lighting the dark). The body is
   gone from where it lay, and the skeleton rises **on the map's edge**, by where the raid came
   in, and walks in from there (since 2026-11-25, the owner: every enemy rises on the border, the
@@ -775,14 +775,14 @@ other castle-building games; the rules are our own.
      while a soldier stands within 96 px of it**. When nothing of it is left the game is
      over: THE TOWN HALL FELL ([gameplay.md](gameplay.md), *The end of a town*).
    - **Fire:** every building they tear at is set alight, except stone (the town hall,
-     the armory) and what lies on the ground - a fire pit, a well, a moat, a graveyard and, since 2026-11-24, a mass grave (one of the dead sent to burn that pit stood at it for good). A fire burns for 14 game hours (a day till 2026-11-29), charring the roof, and the
+     the armory) and what lies on the ground - a fire pit, a well, a moat, a graveyard. A fire burns for 14 game hours (a day till 2026-11-29), charring the roof, and the
      building is gone - and once the dead have gone from the town (none within 900 px of the
      town hall), the villagers mark it out again as it stood, first of all their sites, the
      player's buildings too, past their locks, paid for as when new; its ruin is cleared away
      (since 2026-11-26, the owner's; `Game::rebuilds`). A wall's section or a gatehouse is
      raised again as before.
    - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
-     in that is not burning, and hide there till the dead are gone (not among the graves: a graveyard or a mass grave is no shelter, since 2026-11-24). One who has gone a day
+     in that is not burning, and hide there till the dead are gone (not among the graves: a graveyard is no shelter, since 2026-11-24). One who has gone a day
      without food slips out to eat, at any hour, unless the dead are within 24 px, and hides
      again after (since 2026-11-24: with the dead standing near for days, a hundred starved in
      hiding beside full stores; at first only from supper time on, and in a raided valley town

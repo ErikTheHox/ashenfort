@@ -1936,8 +1936,6 @@ impl Game {
             Kind::Henhouse => b.flock > 0,
             // The dead to bury, and room to bury them - once the ground is cleared.
             Kind::Graveyard => !b.yard_clear || (!self.bodies.is_empty() && self.free_plot(b).is_some()),
-            // The pit to dig or to cover, or the fallen dead to throw in.
-            Kind::MassGrave => b.pit_dug < MASS_GRAVE_DIG || b.pit_dead >= MASS_GRAVE_HOLDS || !self.foes.is_empty(),
             // (A stall is minded all day; so is the planner's desk.)
             Kind::Market | Kind::TownPlanner => true,
             _ => false,
@@ -2006,13 +2004,8 @@ impl Game {
         }
         // Whoever was carrying the dead and was called away lays them down.
         if n.corpses > 0 && !matches!(n.state, State::Work | State::Cart) {
-            let foe = self.kind_of(n.job) == Some(Kind::MassGrave);
             for _ in 0..std::mem::take(&mut n.corpses) {
-                if foe {
-                    self.fall(n.x, n.y);
-                } else {
-                    self.lay_out(n.x, n.y);
-                }
+                self.lay_out(n.x, n.y);
             }
         }
         // At a store - the hall or a warehouse, whichever was nearest: hand in
@@ -2217,7 +2210,7 @@ impl Game {
             && phase == Phase::Day
             && n.rank >= 1
             && !keeper
-            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::Well | Kind::Graveyard | Kind::MassGrave | Kind::HayCutter | Kind::Market | Kind::TownHall));
+            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::Well | Kind::Graveyard | Kind::HayCutter | Kind::Market | Kind::TownHall));
         let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
@@ -3623,7 +3616,7 @@ impl Game {
                     }
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Henhouse | Kind::Well | Kind::Brewery | Kind::Spinner | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
                     // The gravedigger plans each walk as it comes.
-                    Kind::Graveyard | Kind::MassGrave => {
+                    Kind::Graveyard => {
                         n.path.clear();
                         n.next = 0;
                     }
@@ -4179,142 +4172,6 @@ impl Game {
         }
     }
 
-    /// One tick of a mass grave's digger: at their place on the pit's long
-    /// side, digging the pit out, or, once it holds MASS_GRAVE_HOLDS,
-    /// shovelling the earth back over them; between, out to the nearest of
-    /// the fallen dead in reach and back to throw them in.
-    fn mass_bury(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        let Some((pose, dug, dead)) = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| (b.pose, b.pit_dug, b.pit_dead)) else { return self.rethink(n, phase, day) };
-        if n.next < n.path.len() {
-            self.walk(n, self.clock.snow() > 0.5);
-            return;
-        }
-        // (Each at their own place along the pit: two sides, three places a side.)
-        let side = if n.id % 2 == 0 { 1.0 } else { -1.0 };
-        let along = -MASS_GRAVE_HALF.1 + ((n.id / 2) % 3) as f32 * 6.0 - 6.0;
-        let edge = pose.world(side * (MASS_GRAVE_HALF.0 + 1.5), along);
-        let middle = pose.world(0.0, along);
-        let at_edge = (edge.0 - n.x).hypot(edge.1 - n.y) < 2.0;
-        let open = dug >= MASS_GRAVE_DIG && dead < MASS_GRAVE_HOLDS;
-        // The horse cart back at the pit, emptied: unhitched.
-        if at_edge && n.corpses == 0 {
-            self.pit_cart(n, false);
-        }
-        if n.corpses == 0 && (phase != Phase::Day || !self.has_work(n.job)) {
-            // (The horse cart taken back to the pit first.)
-            if n.cart == 2 && n.mine_cart == n.job {
-                (n.tx, n.ty, n.look) = (edge.0, edge.1, middle);
-                if self.plan_via_door(n, edge) {
-                    return;
-                }
-            }
-            n.work = 0;
-            return self.rethink(n, phase, day);
-        }
-        // With the horse cart (the owner, 2026-11-27: "so it can be done
-        // even faster"): the one lying here lifted on, and on to the next
-        // close by while it has room, as the haulers cart the town's dead.
-        if n.cart == 2 && n.mine_cart == n.job && n.corpses > 0 && open && phase == Phase::Day {
-            if let Some(k) = self.foes.iter().position(|d| (d.x - n.x).hypot(d.y - n.y) < 4.0) {
-                self.foes.swap_remove(k);
-                n.corpses += 1;
-            }
-            let here = (n.x, n.y);
-            let reaches = |x: f32, y: f32| self.fields.get(n.job as usize).and_then(|f| f.as_ref()).is_some_and(|f| f.reaches(x, y));
-            let next = self.foes.iter().filter(|d| reaches(d.x, d.y) && (d.x - here.0).hypot(d.y - here.1) < CART_GATHER).min_by(|a, b| (a.x - here.0).hypot(a.y - here.1).total_cmp(&(b.x - here.0).hypot(b.y - here.1))).map(|d| (d.x, d.y));
-            if n.corpses < HORSE_CART_LOADS as u8
-                && let Some(next) = next.filter(|&to| self.line_open(here, to))
-            {
-                (n.path, n.next) = (vec![next], 0);
-                return;
-            }
-        }
-        // To their place at the pit: with one of the dead, or to dig or cover.
-        if !at_edge && (n.corpses > 0 || !open) {
-            (n.tx, n.ty, n.look) = (edge.0, edge.1, middle);
-            if !self.plan_via_door(n, edge) {
-                // (No way there: the one carried laid down again.)
-                for _ in 0..std::mem::take(&mut n.corpses) {
-                    self.fall(n.x, n.y);
-                }
-                return self.rethink(n, phase, day);
-            }
-            return;
-        }
-        // At the pit with the dead: thrown in - and what it has no room
-        // for (full meanwhile, or a cartload more than it holds) laid down
-        // beside it for the next pit.
-        if n.corpses > 0 {
-            n.look = middle;
-            if open && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                let put = n.corpses.min(MASS_GRAVE_HOLDS - b.pit_dead);
-                b.pit_dead += put;
-                b.made[0] += put as u32;
-                n.corpses -= put;
-            }
-            for _ in 0..std::mem::take(&mut n.corpses) {
-                self.fall(n.x, n.y);
-            }
-            return;
-        }
-        // Digging the pit out, or covering the full pit.
-        if !open {
-            n.look = middle;
-            n.work = n.work.wrapping_add(1).max(1);
-            let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
-            if b.pit_dug < MASS_GRAVE_DIG {
-                b.pit_dug += 1;
-            } else {
-                b.pit_fill += 1;
-                if b.pit_fill >= MASS_GRAVE_FILL {
-                    (b.pit_dug, b.pit_dead, b.pit_fill) = (0, 0, 0);
-                    b.made[1] += 1;
-                }
-            }
-            return;
-        }
-        n.work = 0;
-        // Lifted, if one of the fallen lies here; else off to the nearest in reach.
-        if let Some(k) = self.foes.iter().position(|d| (d.x - n.x).hypot(d.y - n.y) < 4.0) {
-            self.foes.swap_remove(k);
-            n.corpses = 1;
-            return;
-        }
-        let Some(Some(field)) = self.fields.get(n.job as usize) else { return self.rethink(n, phase, day) };
-        let nearest = self.foes.iter().filter(|d| field.reaches(d.x, d.y)).min_by(|a, b| (a.x - n.x).hypot(a.y - n.y).total_cmp(&(b.x - n.x).hypot(b.y - n.y))).map(|d| (d.x, d.y));
-        let Some(to) = nearest else { return self.rethink(n, phase, day) };
-        // From the pit, with its horse cart if it stands there.
-        if at_edge {
-            self.pit_cart(n, true);
-        }
-        if !self.plan_via_door(n, to) {
-            self.pit_cart(n, false);
-            self.rethink(n, phase, day);
-        }
-    }
-
-    /// A mass grave's own horse cart hitched at its pit (`on`) - if it is
-    /// there with its horse fed - or unhitched, its horse home.
-    fn pit_cart(&mut self, n: &mut Npc, on: bool) {
-        let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
-        if on {
-            if n.cart != 0 || n.carry > 0 || b.cart_away || b.horses == 0 || !b.horsed {
-                return;
-            }
-            b.horses -= 1;
-            self.carts_out[1] += 1;
-            (n.cart, n.mine_cart) = (2, n.job);
-        } else {
-            if n.cart != 2 || n.mine_cart != n.job {
-                return;
-            }
-            b.horses += 1;
-            self.carts_out[1] -= 1;
-            (n.cart, n.mine_cart) = (0, NONE);
-        }
-        b.cart_away = on;
-    }
-
     /// The nearest graveyard with room, and its gate.
     fn graveyard_gate(&self, (x, y): (f32, f32)) -> Option<(u16, (f32, f32))> {
         self.graveyards.iter().copied().filter(|&(g, _)| self.buildings[g as usize].as_ref().is_some_and(|b| self.free_plot(b).is_some())).min_by(|a, b| (a.1.0 - x).hypot(a.1.1 - y).total_cmp(&(b.1.0 - x).hypot(b.1.1 - y)))
@@ -4557,7 +4414,6 @@ impl Game {
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
             Some(Kind::Graveyard) => return self.bury(n, phase, day),
-            Some(Kind::MassGrave) => return self.mass_bury(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)

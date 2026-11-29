@@ -549,7 +549,6 @@ building_pictures!(
     "arrow_supply",
     "bridge",
     "graveyard",
-    "mass_grave",
     "fire_brigade",
     "town_planner",
     "paving_yard",

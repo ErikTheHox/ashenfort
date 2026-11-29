@@ -18,7 +18,10 @@ them, another weight another wave - with the code there was.
 a building mends whether or not it has people of its own (simpler, and a wall mends too);
 the armory counts with the soldiers' buildings; the pull works only for one free to go - not
 out of its rank before the horn - and at the raid's pace, so the raid still comes on as one
-(main's rule of the same day). Each phase says
+(main's rule of the same day).
+**Built: C** (2026-11-29; architecture.md, the paragraph on `Game::foes`), as planned: bones a
+day, the ground black eight, the mass grave gone. A stain is drawn as a ragged blotch, not a
+square (looked at: `life_fallen.png`, `life_fallen_gone.png` of the `life` scenario). Each phase says
 here when it is built and what was measured. It follows [horde-plan.md](horde-plan.md) (the
 dead as a tide, built the same day) and changes none of the owner's answers there.
 

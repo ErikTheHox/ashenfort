@@ -249,12 +249,6 @@ impl Game {
         if afford(Kind::Graveyard) && !self.bodies.is_empty() && !room_to_bury && self.seek(Kind::Graveyard, |g| g.found_graveyard(centre, town)) {
             return;
         }
-        // The fallen dead (the enemy) go into a mass grave: one when a few
-        // lie out, another for every MASS_GRAVE_MORE more.
-        let pits = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::MassGrave).count();
-        if afford(Kind::MassGrave) && self.foes.len() >= MASS_GRAVE_FOUND && self.foes.len() > pits * MASS_GRAVE_MORE && self.seek(Kind::MassGrave, |g| g.found_graveyard_kind(Kind::MassGrave, centre, town)) {
-            return;
-        }
         // Shelter before food for those already without a roof (the owner,
         // 2026-11-26) - unless the stores will not last to the harvest.
         // A town house once the village is large and there is stone for it.
@@ -1499,8 +1493,8 @@ impl Game {
         self.found_graveyard_kind(Kind::Graveyard, centre, town)
     }
 
-    /// A graveyard, or a mass grave, well out of the town (see
-    /// `found_graveyard`): a mass grave needs only its own ground free.
+    /// A graveyard of this kind, well out of the town (see
+    /// `found_graveyard`).
     fn found_graveyard_kind(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
         let mut best: Option<(f32, Pose)> = None;
         for k in 0..60 {

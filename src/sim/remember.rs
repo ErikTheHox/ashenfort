@@ -17,6 +17,18 @@ pub struct Body {
     pub day: u32,
 }
 
+/// One of the dead (the enemy), fallen: its bones lie where it was cut
+/// down for BONES_TICKS from the tick it fell - a necromancer may raise it
+/// meanwhile - and are gone. (In a save from before 2026-11-29 the tick
+/// is nought: those bones are gone at once.)
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Fallen {
+    pub x: f32,
+    pub y: f32,
+    #[serde(default)]
+    pub at: u64,
+}
+
 /// Why someone was lost to the town (`Game::losses`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Loss {
@@ -97,10 +109,23 @@ impl Game {
         self.bodies.push(Body { x, y, day: self.clock.day() });
     }
 
-    /// One of the dead (the enemy) has fallen here, to lie till buried in a
-    /// mass grave.
+    /// One of the dead (the enemy) has fallen here: its bones lie a day
+    /// (`fade_bones`), and the ground it fell on is stained dark - the
+    /// square of STAIN_SQUARE px it lies in, as from today (one stain to a
+    /// square: a field of the fallen is as many stains as its ground).
     pub(super) fn fall(&mut self, x: f32, y: f32) {
-        self.foes.push(Body { x, y, day: self.clock.day() });
+        self.foes.push(Fallen { x, y, at: self.clock.tick });
+        let (sx, sy, day) = ((x / STAIN_SQUARE) as i16, (y / STAIN_SQUARE) as i16, self.clock.day());
+        match self.stains.iter_mut().find(|s| (s.0, s.1) == (sx, sy)) {
+            Some(s) => s.2 = day,
+            None => self.stains.push((sx, sy, day)),
+        }
+    }
+
+    /// Now and then: the fallen dead that have lain BONES_TICKS are gone.
+    pub(super) fn fade_bones(&mut self) {
+        let tick = self.clock.tick;
+        self.foes.retain(|f| tick < f.at + BONES_TICKS);
     }
 
     /// Something left where someone fell.
@@ -114,6 +139,7 @@ impl Game {
     pub(super) fn remember(&mut self) {
         let day = self.clock.day();
         self.remains.retain(|r| day - r.day < REMAINS_DAYS);
+        self.stains.retain(|s| day.saturating_sub(s.2) < STAIN_DAYS);
         self.logs_lying.retain(|l| day - l.day < LOGS_DAYS);
         self.ruins.retain(|r| day - r.1 < RUIN_DAYS);
         for k in 0..self.graves.len() {

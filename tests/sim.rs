@@ -11590,43 +11590,6 @@ fn a_hauler_goes_beside_a_road() {
     assert!(game.road_sides(&b.pose) >= 1, "a side along the road: {:?}", (b.pose.x, b.pose.y, b.pose.dx, b.pose.dy));
 }
 
-/// A mass grave (the owner, 2026-11-22): its two diggers dig the pit out,
-/// fetch the fallen dead lying round and throw them in; at twenty the pit
-/// is covered with earth and dug again for the next. Those thrown in are
-/// gone from the fallen - no necromancer can raise them.
-#[test]
-fn a_mass_grave_takes_the_fallen_twenty_at_a_time() {
-    let mut game = bare_game(33);
-    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    for x in [200.0, 312.0] {
-        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
-    }
-    let pit = game.place_built(pose(Kind::MassGrave, 380.0, 400.0, 0.0, -1.0)).unwrap();
-    game.add_settlers(6);
-    game.set_stock(Cargo::Food, 1_000);
-    let day = game.clock.day();
-    for k in 0..23 {
-        let (x, y) = (330.0 + (k % 6) as f32 * 9.0, 430.0 + (k / 6) as f32 * 9.0);
-        game.foes.push(ashenfort::sim::remember::Body { x, y, day });
-    }
-    let mut most = 0;
-    let mut covered = false;
-    for _ in 0..6 * DAY_TICKS {
-        game.tick();
-        let b = game.buildings[pit as usize].as_ref().unwrap();
-        most = most.max(b.pit_dead);
-        covered |= b.made[1] > 0;
-        if covered && game.foes.is_empty() && game.npcs.iter().all(|n| n.corpses == 0) && b.pit_dead == 3 {
-            break;
-        }
-    }
-    let b = game.buildings[pit as usize].as_ref().unwrap();
-    assert_eq!(most, MASS_GRAVE_HOLDS, "the pit filled to {MASS_GRAVE_HOLDS}");
-    assert_eq!(b.made[1], 1, "the full pit covered");
-    assert!(game.foes.is_empty(), "every one of the fallen fetched ({} left)", game.foes.len());
-    assert_eq!((b.made[0], b.pit_dead), (23, 3), "all 23 thrown in, the last 3 into the pit dug again");
-}
-
 /// A town for the planners' tests: a hall on open ground (its two yards
 /// with it), a town planner beside it (`Game::plan_by_hall`) with its build
 /// area as wide as said, people, food and wood - and nothing built by the
@@ -12627,41 +12590,6 @@ fn a_site_whose_tree_cannot_be_walked_to_is_built() {
     assert!(b.built, "the second bridge is built: {} of {} after eight days", b.progress, Kind::Bridge.build_work());
 }
 
-/// One of the dead in the town does not go to set a mass grave alight,
-/// and nobody hides in one (the audit, 2026-11-24: a pit will not burn, so
-/// the skeleton stood at it for thirteen days; seven villagers "hid" in
-/// the same pit, two pixels from it, and starved there).
-#[test]
-fn a_mass_grave_is_neither_tinder_nor_shelter() {
-    use ashenfort::sim::dead::{DeadKind, Skeleton};
-    let mut game = Game::with_world(World::blank(512), 35);
-    game.autonomy = false;
-    game.place_built(pose(Kind::TownHall, 256.0, 150.0, 0.0, 1.0)).unwrap();
-    let grave = game.place_built(pose(Kind::MassGrave, 256.0, 330.0, 0.0, -1.0)).unwrap();
-    let barn = game.place_built(pose(Kind::Warehouse, 256.0, 430.0, 0.0, -1.0)).unwrap();
-    game.add_settlers(6);
-    game.set_stock(Cargo::Food, 500);
-    run(&mut game, 200);
-    // (In the town already, nearest the grave; the villagers stood beside it.)
-    let mut dead = Skeleton::new(1, 256.0, 362.0, DeadKind::Skeleton);
-    dead.reached = true;
-    game.skeletons.push(dead);
-    for (k, n) in game.npcs.iter_mut().enumerate() {
-        (n.x, n.y, n.state) = (236.0 + k as f32 * 4.0, 300.0, State::Wait);
-        n.path.clear();
-    }
-    let (mut hid_in_it, mut aimed_at_it, mut alight) = (0usize, false, false);
-    for _ in 0..DAY_TICKS {
-        game.tick();
-        hid_in_it = hid_in_it.max(game.npcs.iter().filter(|n| matches!(n.state, State::Hide | State::Flee) && (n.at == grave || n.dest == grave)).count());
-        aimed_at_it |= game.skeletons.iter().any(|s| s.aim == grave);
-        alight |= game.buildings[barn as usize].as_ref().is_none_or(|b| b.burning > 0);
-    }
-    assert_eq!(hid_in_it, 0, "nobody hides in a mass grave");
-    assert!(!aimed_at_it, "the dead do not make for a mass grave to burn it");
-    assert!(alight, "it went on to the barn and set it alight");
-}
-
 /// A hound in the town with nobody in sight does not stand at one
 /// building: it sets nothing alight, so it goes on from one to another
 /// (the audit, 2026-11-24: one stood on a fire brigade for nine days, eight
@@ -13546,63 +13474,6 @@ fn crows_go_for_grouped_soldiers() {
     // (With no soldier out, the villager.)
     game.soldiers.clear();
     assert_eq!(game.crow_prey(from.0, from.1), Prey::Villager(lone));
-}
-
-/// A mass grave keeps a horse cart of its own (the owner, 2026-11-27: "so
-/// it can be done even faster"): with its horse home and fed a digger
-/// drives out, loads the dead lying close together - up to a horse cart's
-/// HORSE_CART_LOADS - and throws them all in at the pit; the 18 fallen
-/// 150 px off are all fetched sooner than on foot, one at a time.
-#[test]
-fn a_mass_grave_fetches_the_fallen_by_horse_cart() {
-    let fetch = |horse: bool| {
-        let mut game = bare_game(34);
-        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-        for x in [200.0, 312.0] {
-            game.place_built(pose(Kind::House, x, 260.0, 0.0, -1.0)).unwrap();
-        }
-        let pit = game.place_built(pose(Kind::MassGrave, 400.0, 330.0, 0.0, -1.0)).unwrap();
-        game.add_settlers(6);
-        game.set_stock(Cargo::Food, 1_000);
-        game.set_stock(Cargo::Hay, 100);
-        if horse {
-            let b = game.buildings[pit as usize].as_mut().unwrap();
-            (b.horses, b.horsed) = (1, true);
-        }
-        let day = game.clock.day();
-        for k in 0..18 {
-            let (x, y) = (240.0 + (k % 6) as f32 * 9.0, 440.0 + (k / 6) as f32 * 9.0);
-            game.foes.push(ashenfort::sim::remember::Body { x, y, day });
-        }
-        // (The pit dug first: from when it is open, how long the fetching takes.)
-        let ticks = 4 * DAY_TICKS as u64;
-        let (mut open, mut done, mut load) = (None, None, 0u8);
-        for t in 0..ticks {
-            game.tick();
-            let b = game.buildings[pit as usize].as_ref().unwrap();
-            if open.is_none() && b.pit_dug >= MASS_GRAVE_DIG {
-                open = Some(t);
-            }
-            load = load.max(game.npcs.iter().filter(|n| n.cart == 2).map(|n| n.corpses).max().unwrap_or(0));
-            if game.foes.is_empty() && game.npcs.iter().all(|n| n.corpses == 0) {
-                done = Some(t);
-                break;
-            }
-        }
-        // (The last load thrown in: the cart then unhitched.)
-        run(&mut game, 50);
-        let b = game.buildings[pit as usize].as_ref().unwrap();
-        assert_eq!(b.made[0], 18, "all 18 thrown in (horse {horse})");
-        if horse {
-            assert!(!b.cart_away && b.horses == 1, "the cart back at the pit, its horse home");
-        }
-        (done.unwrap() - open.unwrap(), load)
-    };
-    let (by_cart, load) = fetch(true);
-    let (on_foot, on_foot_load) = fetch(false);
-    assert_eq!(on_foot_load, 0, "no cart without a horse");
-    assert!(load as u32 == HORSE_CART_LOADS, "a full cartload of {HORSE_CART_LOADS}: {load}");
-    assert!(by_cart * 3 < on_foot * 2, "faster by cart: {by_cart} ticks against {on_foot} on foot");
 }
 
 /// In winter the fishers fish through the ice: a catch, but about a
