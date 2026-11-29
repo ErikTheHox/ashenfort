@@ -543,11 +543,10 @@ building hide them, so a worked node shows only what its mine leaves bare. A min
 quarry is one, called STONE MINE until 2026-11-29, its worker QUARRIER) must stand on a node of
 its kind, one mine to a node; while one is being placed, each node of its kind in view is drawn as a patch of rock - a jagged outline round
 it, faintly filled, the same for that node every time - green if free, amber with a mine site
-going up on it, red worked by a mine, and over a worked one how much its mine still digs for its
-age (100% new, down to 50%; since 2026-11-27, the owner: "not a perfect circle but something to
-indicate its status" - a thin ring, green or red, before). A mine never runs out
-and does not wear the land away, but it digs less as it ages: all it can when new, falling
-evenly to half after twenty years, and never less. Pointing at a mine says how much it digs now.
+going up on it, red worked by a mine (since 2026-11-27, the owner: "not a perfect circle but
+something to indicate its status" - a thin ring, green or red, before). A mine never runs out,
+does not wear the land away and digs as much old as new (since 2026-11-29, the owner's: till
+then it dug less as it aged, down to half after twenty years, its share written over its node).
 
 Children play in gangs of up to six: the children of the same patch of houses run together
 along the streets and round the houses. A gang takes up a game for a while, then another:

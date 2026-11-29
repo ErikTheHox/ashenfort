@@ -2769,8 +2769,6 @@ impl Session {
         // The demolish tool over a building it can pull down: its picture
         // drawn at the cursor (the owner, 2026-11-24: missed several times).
         let mut pulling_down = false;
-        // (A worked mine's figures while a mine is in hand: `draw_nodes`.)
-        let mut node_figures: Vec<((i32, i32), String, [u8; 3])> = Vec::new();
         {
             let target: &mut Frame = if m == 2 {
                 zoomed.resize(wfw, wfh);
@@ -2872,7 +2870,7 @@ impl Session {
                     self.draw_aura(pose.x, pose.y, target);
                 }
                 if pose.kind.quarries().is_some() {
-                    node_figures = self.draw_nodes(pose.kind, target);
+                    self.draw_nodes(pose.kind, target);
                 }
                 // (Its own reach in gold; the others' are drawn while it is in hand.)
                 if let Some(r) = self.reach(pose.kind, (pose.x, pose.y), None) {
@@ -3080,13 +3078,6 @@ impl Session {
             if let Some(line) = self.draw_trouble_counts(ui, input) {
                 note = Some((line, WARN));
                 details.clear();
-            }
-        }
-        // (In the world frame's pixels, twice as many magnified.)
-        for ((x, y), figure, colour) in node_figures {
-            let (x, y) = (x * m as i32 - text_width(&figure) / 2, y * m as i32);
-            if y > TOP_BAR && y < menu_top - LINE {
-                text(ui, x, y, &figure, colour);
             }
         }
         if let Some((line, color)) = note {
@@ -3489,7 +3480,7 @@ impl Session {
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
-                format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
+                format!("{workers}{horse}{held}")
             }
             Kind::Stable | Kind::SheepFarm | Kind::PigFarm if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
             Kind::PigFarm => format!("{workers} - {} PIGS{held}", b.flock),
@@ -3847,10 +3838,9 @@ impl Session {
     /// faintly filled: green if free, amber with a mine site going up on
     /// it, red worked by a mine. The spot a mine can go is as it was, within
     /// NODE_REACH of the node; the outline wanders a little in and out of
-    /// it. For each worked node, where to write what its mine still digs for
-    /// its age (`Game::mine_age_pace`), in this frame's pixels, and in what
-    /// colour.
-    fn draw_nodes(&self, kind: Kind, frame: &mut Frame) -> Vec<((i32, i32), String, [u8; 3])> {
+    /// it. (Over a worked node, what its mine still dug for its age till
+    /// 2026-11-29, when the owner took the mines' ageing out.)
+    fn draw_nodes(&self, kind: Kind, frame: &mut Frame) {
         use std::f32::consts::TAU;
         // (So many corners to an outline, each up to NODE_RUGGED in or out,
         // and some drawn in by up to NODE_NOTCH more: crags, not a blob nor
@@ -3861,7 +3851,6 @@ impl Session {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
         let r = (NODE_REACH / z).max(3.0);
-        let mut figures = Vec::new();
         for &(x, y, ore) in &self.game.world.nodes {
             if Some(ore) != kind.quarries() {
                 continue;
@@ -3905,12 +3894,7 @@ impl Session {
                     }
                 }
             }
-            if let Some(b) = mine.filter(|b| b.built) {
-                let pace = self.game.mine_age_pace(b);
-                figures.push(((cx, cy - reach - LINE), format!("{}%", (pace * 100.0).round()), if pace < 0.75 { WARN } else { INK }));
-            }
         }
-        figures
     }
 
     /// A card of the top bar's (`TopCard`), in pictures, the words in their

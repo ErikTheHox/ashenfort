@@ -2447,8 +2447,8 @@ pub const FENCE_TICKS: u32 = 24;
 /// where at least NODE_SHARE of a NODE_CELL-pixel square is that ore, no two
 /// of a kind closer than NODE_SPACING. A mine goes within NODE_REACH of one,
 /// one mine to a node. It never runs out: a miner brings up a unit every
-/// MINE_TICKS, but a mine digs less as it ages, down to half after
-/// MINE_DECLINE_YEARS, and no less after that.
+/// MINE_TICKS, as fast when old as when new (it dug half as much after 20
+/// years till 2026-11-29: the owner took that out).
 pub const NODE_CELL: usize = 128;
 pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
@@ -2464,7 +2464,6 @@ pub const MINE_BATCH: u8 = 5;
 /// A coal mine digs this many times as fast as a stone or iron mine: coal is
 /// the village's fuel.
 pub const COAL_MINE_PACE: f32 = 3.0;
-pub const MINE_DECLINE_YEARS: u32 = 20;
 /// For the expected yearly output shown on a building: the share of a day a
 /// worker spends at the work itself, once walking, eating and rest are taken off.
 pub const WORK_SHARE: f32 = 0.45;

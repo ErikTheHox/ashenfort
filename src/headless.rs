@@ -3379,14 +3379,7 @@ fn ui_shots(game: Game, args: &Args) {
             (session.cam.x, session.cam.y, session.cam.zoom) = (x, y + 20.0, 1);
             (session.tool, session.menu) = (Tool::Build(Kind::Mine), None);
             session.notes.clear();
-            // (The old one seen half its decline on - the clock put on for the
-            // picture alone: it is the first spring still.)
-            let tick = session.game.clock.tick;
-            if state == 2 {
-                session.game.clock.tick += (MINE_DECLINE_YEARS * YEAR_DAYS / 2) as u64 * DAY_TICKS as u64;
-            }
             snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, name);
-            session.game.clock.tick = tick;
         }
         (session.cam.x, session.cam.y, session.cam.zoom) = was;
         session.tool = Tool::None;
