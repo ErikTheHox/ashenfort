@@ -1,8 +1,8 @@
 # Ashenfort
 
 **The end of the world, and a town.** A top-down, extremely pixelated, gritty city builder
-written in Rust. The town builds itself; you are its commander: you place the walls, raise the
-army and hold the line against the dead.
+written in Rust. Build a town, wall it, raise an army and hold the line against the dead. When
+the town gets too big to handle, let the villagers loose to build it themselves.
 
 ![The game: a town in autumn, the interface over it](dokumentation/readme/play.png)
 
@@ -10,8 +10,9 @@ army and hold the line against the dead.
 |---|---|---|
 | ![The town in autumn](dokumentation/readme/autumn.png) | ![The dead before the wall](dokumentation/readme/horde.png) | ![A night attack, houses burning](dokumentation/readme/night-attack.png) |
 
-- **The town grows by itself.** Mark a town hall; the villagers found the houses, farms,
-  workshops and stores they need, and newcomers arrive in waves - faster than you can follow.
+- **Let the villagers loose.** The town is yours to build. When it gets too big to handle,
+  build a town planner: inside its area the villagers found the houses, farms, workshops and
+  stores they need, while newcomers arrive in waves.
 - **You defend it.** Walls drawn as lines across the map, gatehouses where roads cross them,
   towers, garrisons, companies of swordsmen and bowmen up on the walkways.
 - **The dead come in waves** - skeletons, giants that break walls, more of them every time.
@@ -40,6 +41,13 @@ the largest map (16,384 x 16,384 px) takes about 1.1 GB of memory. The graphics 
 the finished picture on screen.
 
 Each build is **one file**: the art and the sound are built into it.
+
+## AI first
+
+This project was built entirely with **[Claude Code](https://claude.com/claude-code)**. The
+author of this repository has never written a single line of Rust in his life - but has more
+than ten years of experience as a developer. Every prompt is kept, and what it cost
+([How it is made](#how-it-is-made)).
 
 ## Building
 
@@ -126,16 +134,13 @@ cargo test --release
 
 ## Environment variables
 
-**None is needed to build or to play.** These are read if set:
+**None is needed to build or to play.** Two keys are read if set, by the tools that make new
+art and sound - what they made is in the repository:
 
 | Variable | Read by | For |
 |---|---|---|
-| `CARGO_TARGET_DIR` | cargo, `tools/build.sh` | Where the build folder is (see WSL, above) |
-| `APPDATA` (Windows); `XDG_DATA_HOME`, `HOME` (elsewhere) | the game | Where saves and settings are kept |
-| `AF_SAVE`, `AF_SAVE_OUT`, `AF_TOWN`, `AF_VIEW`, `AF_SPEED`, `AF_SKIP`, `AF_HOUSES`, `AF_WORK`, `AF_LOD`, `AF_FULL`, `RAIDS`, `PLAN` | the headless scenarios | Their knobs: a save to load or write, a town's size, the view ([`running.md`](dokumentation/running.md)) |
-| `AF_NAME`, `AF_ONLY`, `AF_SIZE` | some tests | The same, for tests |
-| `PIXELLAB_SECRET` | `tools/pixellab.py` | Making new art with PixelLab. Not needed to build: the art is in the repository |
-| `STABILITY_API_KEY` | `tools/stability.py` | Making new sound with Stability AI's Stable Audio (it also needs `ffmpeg` and `c2patool`). Not needed to build: the sound is in the repository |
+| `PIXELLAB_SECRET` | `tools/pixellab.py` | Making new art with PixelLab |
+| `STABILITY_API_KEY` | `tools/stability.py` | Making new sound with Stability AI's Stable Audio (it also needs `ffmpeg` and `c2patool`) |
 
 ## What it is made with
 
@@ -155,6 +160,7 @@ cargo test --release
 
 | Tool | For |
 |---|---|
+| [Claude Code](https://claude.com/claude-code) | The agent that does everything: the code, the builds and tests, the art and sound through their tools, the pull requests |
 | [rustup](https://rustup.rs) | Rust, and the targets for the other builds |
 | [cargo-xwin](https://github.com/rust-cross/cargo-xwin) | The Windows builds from Linux or WSL |
 | `build-essential`, `pkg-config`, `libasound2-dev` | Building on Linux |
