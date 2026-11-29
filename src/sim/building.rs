@@ -693,9 +693,11 @@ const TANNERY_BARRELS: [((f32, f32), u8); 6] =
 /// A sheep farm's shearing shed, and the fold beside it.
 /// A henhouse: a small coop under thatch; its fenced run behind it is
 /// ground it keeps (`Pose::owns`, HEN_RUN), not part of its body.
-const HENHOUSE: [Part; 1] = [rect(0.0, 0.0, 4.5, 3.5)];
+/// (13 x 9, its run 19 x 17, since 2026-11-29, the owner's: 9 x 7 and
+/// 13 x 13 before.)
+const HENHOUSE: [Part; 1] = [rect(0.0, 0.0, 6.5, 4.5)];
 /// A henhouse's run, in its own terms: across u, and along v behind the coop.
-pub const HEN_RUN: ((f32, f32), (f32, f32)) = ((-6.5, 6.5), (-17.0, -4.0));
+pub const HEN_RUN: ((f32, f32), (f32, f32)) = ((-9.5, 9.5), (-22.0, -5.0));
 const SHEEP_FARM: [Part; 2] = [rect(0.0, 0.0, 10.0, 7.0), rect(17.5, -2.0, 6.0, 8.0)];
 /// Where a sheep farm's hay rack and a pig farm's trough are set out from,
 /// inside the pen's gate.
@@ -1742,6 +1744,7 @@ impl Pose {
         }
         match self.kind {
             Kind::Graveyard => GRAVE_PEN_HALF.hypot(-GRAVE_PEN.1 + GRAVE_PEN_HALF) + 1.0,
+            Kind::Henhouse => HEN_RUN.0.1.max(-HEN_RUN.0.0).hypot(-HEN_RUN.1.0) + 1.0,
             _ => self.radius(),
         }
     }
@@ -3304,10 +3307,10 @@ impl Pose {
                     put(u0, v, C_FENCE);
                     put(u1, v, C_FENCE);
                 }
-                for u in run(-3.0, 3.0) {
+                for u in run(-5.0, 5.0) {
                     put(u, v0 + 3.0, M_FRAME);
                 }
-                for (u, v) in [(-4.0, -7.0), (2.0, -9.0), (4.0, -13.0), (-2.0, -11.0), (0.0, -6.0)] {
+                for (u, v) in [(-6.0, -8.0), (3.0, -11.0), (6.0, -16.0), (-3.0, -14.0), (0.0, -7.0), (-6.0, -18.0), (4.0, -8.0)] {
                     put(u, v, M_HAY);
                 }
             }
@@ -3607,8 +3610,8 @@ impl Pose {
     }
 
     /// The ground of its yard beyond its own parts, as world pixels: a
-    /// mine's horse gin and pen, an animal farm's pen, a graveyard's fenced
-    /// ground. Nothing for a building without one. Cleared of trees and
+    /// mine's horse gin and pen, an animal farm's pen, a henhouse's run, a
+    /// graveyard's fenced ground. Nothing for a building without one. Cleared of trees and
     /// loose stones with the rest of the site (`Game::site_tree`,
     /// `Game::site_stone`; the owner's, 2026-11-29).
     pub fn yard_ground(&self, mut f: impl FnMut(i32, i32) -> bool) -> Option<(i32, i32)> {
@@ -3619,6 +3622,7 @@ impl Pose {
                 let (pu, pv) = GRAVE_PEN;
                 ((pu - GRAVE_PEN_HALF, pu + GRAVE_PEN_HALF), (pv - GRAVE_PEN_HALF, pv + GRAVE_PEN_HALF))
             }
+            (None, Kind::Henhouse) => HEN_RUN,
             (None, k) if k.quarries().is_some() => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0)),
             _ => return None,
         };
