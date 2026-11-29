@@ -611,7 +611,11 @@ other castle-building games; the rules are our own.
   - It walks at half a skeleton's pace and does not climb a wall: where its way leads into a wall
     or a gatehouse it stops and clubs it, every 5 seconds, each blow knocking an eighth of the
     section's building off. A section with nothing left falls to its trench all at once; the
-    giant walks through the gap, and so do the dead behind it.
+    giant walks through the gap, and so do the dead behind it. A building that is no wall, no
+    tower, ballista, garrison, militia hall or armory and not the town hall **it fells with
+    one blow** (since 2026-11-29, the play tester: "giants hamaering any building non army or
+    town hall, will be insta destroyed"); those take its eight, the town hall no faster than
+    its two hours.
   - It tramples every tree in its way (since 2026-11-23, the owner's): a tree whose crown comes
     within 4 px of its feet goes down, the trunk left lying the way it went (a forester chops it
     up for wood), and no leaves are left under its feet - so a giant leaves a cut through a wood.
@@ -750,8 +754,27 @@ other castle-building games; the rules are our own.
      may come by it again. The first four raids keep to their ways in turn, resting or not.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
      villager; a soldier falls to 3.
-   - **Fire:** every building they pass within reach is set alight, except stone (the town hall,
-     the armory) and what lies on the ground - a fire pit, a well, a moat, a graveyard and, since 2026-11-24, a mass grave (one of the dead sent to burn that pit stood at it for good). A fire burns for a day, charring the roof, and the
+   - **Tearing down** (since 2026-11-29, a play tester's list and the owner's rulings:
+     [siege-plan.md](siege-plan.md), B). A skeleton or an armoured one at a finished building
+     stands at it and tears at it with its hands, a blow every 3 seconds, each a
+     thirty-second of the building - and sets it alight as it does. Ten of them have a house
+     down in some 45 game minutes (224 ticks, measured), one alone in six and a half hours. A
+     tower, a ballista, a garrison, a militia hall and the armory stand four times as long.
+     **Ten at one building at the most** (twenty at the town hall); one more goes on. And
+     **they turn to what is near**: one within 50 px of a building it can tear at, with room
+     there, goes straight for it - at the raid's pace, and not out of its rank before the
+     horn - so a knot of them peels off to a farmhouse by the way while the rest go on. What
+     they tear down is marked out again once they are gone, as what burnt down is. **A
+     building's health** is on its card (HEALTH, in hundredths; pointed at, DAMAGED while it
+     is), and **a damaged building mends** by itself, all of it in four days, while none of
+     the dead are within 64 px and it is not on fire.
+   - **The town hall can fall, and the town with it** (the owner, 2026-11-29). The dead tear
+     at it as at any building (it does not burn). However many are at it, it stands **two
+     game hours** from the first blow - 600 ticks, 30 s at the game's own pace - and **four
+     while a soldier stands within 96 px of it**. When nothing of it is left the game is
+     over: THE TOWN HALL FELL ([gameplay.md](gameplay.md), *The end of a town*).
+   - **Fire:** every building they tear at is set alight, except stone (the town hall,
+     the armory) and what lies on the ground - a fire pit, a well, a moat, a graveyard and, since 2026-11-24, a mass grave (one of the dead sent to burn that pit stood at it for good). A fire burns for 14 game hours (a day till 2026-11-29), charring the roof, and the
      building is gone - and once the dead have gone from the town (none within 900 px of the
      town hall), the villagers mark it out again as it stood, first of all their sites, the
      player's buildings too, past their locks, paid for as when new; its ruin is cleared away

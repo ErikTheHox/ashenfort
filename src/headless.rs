@@ -537,7 +537,7 @@ pub fn run(args: &Args) {
                 .collect();
             let rank = crate::sim::score::rank(&mut table, fell.clone());
             let pages: [(&str, &dyn Fn(&mut Frame)); 7] = [
-                ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
+                ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank, hall: false }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
                 ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE").draw(ui, Some(SAVE))),
                 ("settings", &|ui| SettingsPage { s: &settings, open: false }.draw(ui, Some(SetHit::Row(MUSIC, 8)))),
                 ("settings_open", &|ui| SettingsPage { s: &settings, open: true }.draw(ui, Some(SetHit::Size(2)))),
@@ -1023,7 +1023,7 @@ pub fn run(args: &Args) {
             // The war map, zoomed out: a raid party coming in from the east.
             for k in 0..14 {
                 let a = k as f32 * 2.4;
-                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
             }
             // What the war map flags: a wall east of the town with a section
             // knocked down, a tower with no arrows, a garrison out of food.
@@ -1400,7 +1400,7 @@ pub fn run(args: &Args) {
             for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
                 game.tick();
             }
-            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0 };
+            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0, lured: None };
             game.skeletons.push(dead(0, 256.0, 170.0, true));
             for k in 0..4 {
                 game.skeletons.push(dead(1 + k, 240.0 + k as f32 * 9.0, 158.0, false));
