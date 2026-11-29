@@ -729,3 +729,26 @@ fn the_settings_page_has_defaults_beside_back() {
     let (d, b) = (at(SetHit::Defaults).expect("a DEFAULTS button"), at(SetHit::Back).expect("a BACK button"));
     assert!(d.0 < b.0 && (d.1 - b.1).abs() < 4, "side by side, DEFAULTS first: {d:?} {b:?}");
 }
+
+/// A menu's button acts when the mouse button is let go, and a page knows
+/// only of a press begun on it: SETTINGS pressed and held, the settings
+/// page that opens neither drags its slider nor clicks when it is let go
+/// (the owner, 2026-11-29).
+#[test]
+fn a_menu_button_acts_on_letting_go_and_a_held_press_stays_on_its_page() {
+    use ashenfort::ui::menu::Clicks;
+    let mouse = |pressed: bool, down: bool, released: bool| Input { left_pressed: pressed, left_down: down, left_released: released, ..Default::default() };
+    let seen = |i: Input| (i.left_pressed, i.left_down, i.left_released);
+    let mut clicks = Clicks::default();
+    // Down and up on one page: the click is the letting go.
+    assert_eq!(seen(clicks.take(&mouse(true, true, false), 1)), (true, true, false));
+    assert_eq!(seen(clicks.take(&mouse(false, true, false), 1)), (false, true, false));
+    assert_eq!(seen(clicks.take(&mouse(false, false, true), 1)), (false, false, true));
+    // Down on one page, held into the next (Esc, say): nothing held there, no click.
+    clicks.take(&mouse(true, true, false), 1);
+    assert_eq!(seen(clicks.take(&mouse(false, true, false), 2)), (false, false, false));
+    assert_eq!(seen(clicks.take(&mouse(false, false, true), 2)), (false, false, false));
+    // And pressed anew there, it is that page's.
+    assert_eq!(seen(clicks.take(&mouse(true, true, false), 2)), (true, true, false));
+    assert_eq!(seen(clicks.take(&mouse(false, false, true), 2)), (false, false, true));
+}

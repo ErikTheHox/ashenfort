@@ -24,7 +24,13 @@ the work done and the stage's name, which `World::generate_as` and `Game::with_w
 they go (`world::progress`). Each stage's share is its share of the time on a 16384 px map;
 the per-pixel ground loop, about 70% of it, moves the bar row by row. The menus are drawn by
 `ui/menu.rs` (`Menu`: a paper panel of plank buttons; `draw_loading`; `draw_backdrop`) into the
-UI layer, the same way as the game's panels. Loading a save goes the same way: the thread
+UI layer, the same way as the game's panels. **A menu's button acts when the mouse button is
+let go on it** (`menu::Clicks`, `Input::left_released`; the owner, 2026-11-29): the window
+hands every menu page its input through `Clicks::take` with the page's number, which lets
+through a letting-go and a held button only of a press begun while that page was showing - a
+press on SETTINGS used to open the page and, still held, drag the volume slider that lay under
+the mouse there. Only a scrollbar's thumb is taken hold of on the press. The game's own
+panels still act on the press. Loading a save goes the same way: the thread
 sends `save::read`'s result, and a refused save puts the title menu back with the reason under
 its title.
 
@@ -738,8 +744,13 @@ clicked point on its stretch. `keep_to_wall` keeps the post and stair up to date
 marches the company's anchor to the foot; there `to_place` sends each soldier to the foot, puts
 them up (`up` set where they stand) and walks them to `wall_place` - files `WALL_FILE` apart,
 front line on the outer half. A soldier up who is not wanted there (`wanted_up`) is brought down
-by `come_down` before their duty is stepped; `fall_off` puts one on the ground when the pixel
-under them is no longer wall. The dead pick and strike a soldier up only while `climbing` (on a
+by `come_down` before their duty is stepped; `fall_off` puts one on the ground when the wall
+under them no longer stands - on the walkway, the wall at its middle where they are
+(`walkable`, as for every step along it); on a stair, the pixel under them. (Till 2026-11-29
+it was the pixel under them on the walkway too. At a tower's side a box of logs lies on the
+walkway, drawn with an edge that is neither wall nor inside the tower: a soldier whose place
+was on it or beyond it fell off at that step, walked back to the stair and went up again, for
+ever - three bowmen of sixty in the owner's town.) The dead pick and strike a soldier up only while `climbing` (on a
 wall pixel themselves); bowmen up shoot at `BOW_RANGE * WALL_REACH`.
 
 ## Camps
@@ -2319,6 +2330,16 @@ no way at all (`Search::Nowhere`) halts it at the last open ground toward the go
 searching again every `SOLDIER_LOST` ticks - halted there on a march, the march ends and its post
 is where it stands; one given up as too far leaves it to go straight on
 as before (since 2026-11-26: `tests/pathing.rs`).
+
+**A building's card and its own panel close one at a time** (the owner, 2026-11-29: "each
+window in the garrison individually closable"; before, the panel had no X and went with the
+card's). A garrison's, a town planner's and a paving yard's panel carries `Close::PinnedPanel`
+(or `HeldPanel`), with an X and a pin of its own. `Session::close` puts the building in
+`no_card` (the card's X, while its panel shows) or `no_panel` (the panel's X, while its card
+shows); with the other already closed the building is let go (`pinned`/`held` to `None`).
+The card list and `dock_edge` leave out a `no_card` building, the three panel builders a
+`no_panel` one; both lists forget a building once it is neither pinned nor held, and a click
+on the building with one of the two closed brings both back.
 
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the

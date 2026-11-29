@@ -9737,6 +9737,40 @@ fn a_tower_stands_on_a_wall() {
     assert!(lo < 1.0 && hi > 380.0, "the walkway runs on through the tower: {lo}..{hi}");
 }
 
+/// Beside a tower on a wall the walkway holds: a company posted there goes
+/// up by the stair once, and every one of it stays up at their place. (At
+/// the tower's side a box of logs lies on the walkway, and the edge it is
+/// drawn with is neither wall nor inside the tower: a soldier whose place
+/// lay on it or beyond it fell off at that step, walked back to the stair
+/// and went up again, for ever - three bowmen of sixty in the owner's town,
+/// 2026-11-29.)
+#[test]
+fn beside_a_tower_soldiers_stay_up_on_the_wall() {
+    let (mut game, line, c) = walled_company(81);
+    let p = game.fit_tower(pose(Kind::Tower, 250.0, 312.0, 1.0, 0.0));
+    let t = game.place_built(p).unwrap();
+    assert!(game.lines[line as usize].as_ref().unwrap().towers.contains(&t), "the tower on the wall");
+    // (Posted with its middle file on the box of logs, 12.5 px from the
+    // tower's middle: one file inside the tower, one on the box, one beyond.)
+    game.apply(Command::Move(c, (p.x + 12.5, 292.0))).unwrap();
+    let mut went_up: std::collections::HashMap<u32, u32> = Default::default();
+    let mut was: std::collections::HashMap<u32, bool> = Default::default();
+    for _ in 0..3000 {
+        game.tick();
+        for s in &game.soldiers {
+            let up = s.up.is_some();
+            if up && !was.insert(s.id, up).unwrap_or(false) {
+                *went_up.entry(s.id).or_default() += 1;
+            }
+            was.insert(s.id, up);
+        }
+    }
+    let places: Vec<(f32, f32)> = game.soldiers.iter().filter_map(|s| s.up.map(|u| (u.s, u.d))).collect();
+    assert!(places.iter().any(|&(s, d)| (s - (p.x + 12.5 - 150.0)).abs() < 1.5 && d.abs() < 4.0), "a place on the box of logs at the tower's side: {places:?}");
+    assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| !u.moving)), "everyone up at their place: {:?}", game.soldiers.iter().map(|s| s.up).collect::<Vec<_>>());
+    assert!(went_up.values().all(|&n| n == 1) && went_up.len() == game.soldiers.len(), "each went up the stair once: {went_up:?}");
+}
+
 /// A tower - and a ballista, which stands on a tower's structure (the
 /// owner, 2026-11-22) - goes onto a wall still to be built as onto one that
 /// stands ("SOMETHING IS IN THE WAY" until then): the trench under it cut
