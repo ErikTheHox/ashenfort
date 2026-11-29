@@ -3781,7 +3781,11 @@ fn tools_shots(args: &Args) {
 /// not go out of their way to hit it"). (The wave rises 670 px out: it has
 /// the time to spread to some 630 px across, no more.) With `AF_BREACH=1` a section of the ring's east side
 /// 160 px north of its middle is knocked down as the first come to the
-/// wall, and it prints how many went through the gap.
+/// wall, and it prints how many went through the gap. `AF_SWORDS=n` sends
+/// swordsmen up on the east side as `AF_BOWS` does bowmen (100 px north of
+/// its middle); with either it prints the most of the dead at the wall
+/// within 96 px of their post and of the spot as far south of the middle
+/// (the dead's slight pull toward the soldiers).
 fn assault(args: &Args) {
     use crate::sim::dead::RaidMix;
     use crate::sim::debug::Side;
@@ -3789,6 +3793,7 @@ fn assault(args: &Args) {
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (dead, giants, gate, bows) = (env("AF_DEAD", 300), env("AF_GIANTS", 0), env("AF_GATE", 1) != 0, env("AF_BOWS", 0));
     let (side, breach) = (env("AF_SIDE", 0) != 0, env("AF_BREACH", 0) != 0);
+    let swords = env("AF_SWORDS", 0);
     let size = 2048;
     let mut game = Game::with_world(World::blank(size), args.seed);
     (game.autonomy, game.locks_off) = (false, true);
@@ -3814,15 +3819,16 @@ fn assault(args: &Args) {
     if gate && !side && let Err(why) = game.apply(Command::CutGate(c + r, c)) {
         return println!("no gatehouse could be cut: {why}");
     }
-    if bows > 0 {
+    if bows + swords > 0 {
+        let arm = if bows > 0 { crate::sim::war::Arm::Bow } else { crate::sim::war::Arm::Sword };
         let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: c + 150.0, y: c + 120.5, dx: 0.0, dy: -1.0 });
-        match g.and_then(|g| game.apply(Command::Hire(g, bows.min(60) as u8, crate::sim::war::Arm::Bow))) {
+        match g.and_then(|g| game.apply(Command::Hire(g, (bows + swords).min(60) as u8, arm))) {
             Ok(()) => {
                 let company = game.companies.last().map_or(0, |co| co.id);
                 let up = game.apply(Command::Move(company, (c + r, c - 100.0)));
-                println!("{} bowmen raised, sent up on the east wall: {up:?}", game.soldiers.len());
+                println!("{} {} raised, sent up on the east wall: {up:?}", game.soldiers.len(), if bows > 0 { "bowmen" } else { "swordsmen" });
             }
-            Err(why) => println!("no bowmen: {why}"),
+            Err(why) => println!("no soldiers: {why}"),
         }
     }
     // (The ways mapped with the wall standing; the bowmen up.)
@@ -3858,6 +3864,10 @@ fn assault(args: &Args) {
     let (mut over, mut through, mut past, mut west): (std::collections::HashSet<u32>, std::collections::HashSet<u32>, std::collections::HashSet<u32>, std::collections::HashSet<u32>) = Default::default();
     let gap = (c + r, c - 160.0);
     let mut fallen = false;
+    // (The most at the wall at one time within 96 px of the soldiers' post
+    // on it, 100 px north of the east side's middle, and of the spot as far
+    // south of it.)
+    let (mut by_post, mut by_mirror) = (0u32, 0u32);
     println!("tick   left  at the wall  east face  whole ring  by the gate  on the wall  inside");
     let mut tick = 0u64;
     while tick < 9000 && !game.skeletons.is_empty() {
@@ -3865,6 +3875,7 @@ fn assault(args: &Args) {
         tick = game.clock.tick - start;
         let mut bins = [false; 160];
         let (mut at, mut by_gate, mut on, mut inside) = (0, 0, 0, 0);
+        let (mut post, mut mirror) = (0u32, 0u32);
         for s in game.skeletons.iter().filter(|s| !s.kind.flies()) {
             if (s.x - (c + r)).abs() <= 8.0 && (s.y - c).abs() <= half + 8.0 {
                 if breach && fallen && (s.y - gap.1).abs() < 20.0 {
@@ -3892,9 +3903,11 @@ fn assault(args: &Args) {
                 _ => {}
             }
             at += 1;
+            (post, mirror) = (post + ((s.x - (c + r)).abs() < 24.0 && (s.y - (c - 100.0)).abs() < 96.0) as u32, mirror + ((s.x - (c + r)).abs() < 24.0 && (s.y - (c + 100.0)).abs() < 96.0) as u32);
             bins[((along(s.x, s.y) / 16.0) as usize).min(159)] = true;
             by_gate += ((s.x - (c + r)).hypot(s.y - c) < 48.0) as u32;
         }
+        (by_post, by_mirror) = (by_post.max(post), by_mirror.max(mirror));
         if breach && !fallen && first.is_some() {
             if let Some(b) = game.building_at(gap.0, gap.1) {
                 for _ in 0..8 {
@@ -3921,6 +3934,9 @@ fn assault(args: &Args) {
     let mut ticks: Vec<u64> = touched.values().copied().collect();
     ticks.sort_unstable();
     let nth = |share: f32| ticks.get(((all as f32 * share) as usize).saturating_sub(1)).map_or("never".to_string(), |t| (t - ticks[0]).to_string());
+    if bows + swords > 0 {
+        println!("at the wall within 96 px of the soldiers' post at most {by_post}, of the spot as far the other way {by_mirror}");
+    }
     if side || breach {
         let only_over = over.difference(&through).filter(|id| !past.contains(id)).count();
         println!("{} went over the wall, {} through the gap, {} passed it by", only_over, through.len(), past.len());

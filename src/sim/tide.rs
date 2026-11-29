@@ -334,6 +334,64 @@ fn nearest(seeds: impl Iterator<Item = u32>, w: usize, h: usize) -> Vec<[i16; 2]
     v
 }
 
+/// Where the town's soldiers stand, for the dead's slight pull toward them
+/// (the owner, 2026-11-29: "aim for large concentrations of military
+/// might", but "just a slight pull"): how many are out in each square of
+/// MIGHT_SQUARE px over the tide's window, smoothed over some 100 px. Made
+/// anew every MIGHT_TICKS (`Game::step_dead`).
+pub struct Might {
+    at: (f32, f32),
+    w: usize,
+    h: usize,
+    v: Vec<f32>,
+}
+
+impl Might {
+    /// From where each of them stands.
+    pub fn of(tide: &Tide, soldiers: impl Iterator<Item = (f32, f32)>) -> Might {
+        let (f, c) = (&tide.way, CELL as f32);
+        let at = (f.x0 as f32 * c, f.y0 as f32 * c);
+        let (w, h) = (((f.w as f32 * c) / MIGHT_SQUARE).ceil() as usize + 1, ((f.h as f32 * c) / MIGHT_SQUARE).ceil() as usize + 1);
+        let mut v = vec![0.0f32; w * h];
+        for (x, y) in soldiers {
+            let (sx, sy) = (((x - at.0) / MIGHT_SQUARE).floor(), ((y - at.1) / MIGHT_SQUARE).floor());
+            if sx >= 0.0 && sy >= 0.0 && (sx as usize) < w && (sy as usize) < h {
+                v[sy as usize * w + sx as usize] += 1.0;
+            }
+        }
+        // (Four times over its neighbours, along the rows and down them:
+        // each counts for four squares round, thinning outward.)
+        let mut next = vec![0.0f32; w * h];
+        for _ in 0..4 {
+            for y in 0..h {
+                for x in 0..w {
+                    next[y * w + x] = (v[y * w + x.saturating_sub(1)] + v[y * w + x] + v[y * w + (x + 1).min(w - 1)]) / 3.0;
+                }
+            }
+            for y in 0..h {
+                for x in 0..w {
+                    v[y * w + x] = (next[y.saturating_sub(1) * w + x] + next[y * w + x] + next[(y + 1).min(h - 1) * w + x]) / 3.0;
+                }
+            }
+        }
+        Might { at, w, h, v }
+    }
+
+    /// From a pixel, the way toward where more of them stand, as a unit
+    /// step, and how hard it draws - 0 to 1, half with MIGHT_HALF more of
+    /// them a square that way. None beyond the window, or with none near.
+    pub fn pull_at(&self, x: f32, y: f32) -> Option<((f32, f32), f32)> {
+        let (sx, sy) = (((x - self.at.0) / MIGHT_SQUARE).floor(), ((y - self.at.1) / MIGHT_SQUARE).floor());
+        if sx < 1.0 || sy < 1.0 || sx as usize + 1 >= self.w || sy as usize + 1 >= self.h {
+            return None;
+        }
+        let k = sy as usize * self.w + sx as usize;
+        let (gx, gy) = ((self.v[k + 1] - self.v[k - 1]) / 2.0, (self.v[k + self.w] - self.v[k - self.w]) / 2.0);
+        let m = (gx * gx + gy * gy).sqrt();
+        (m > 1.0e-4).then(|| ((gx / m, gy / m), m / (m + MIGHT_HALF)))
+    }
+}
+
 /// The tide being made on another thread: the tick it is put in force,
 /// and where it comes from.
 pub(super) struct TideJob {
@@ -409,8 +467,12 @@ impl Game {
                     standing.extend_from_slice(&ring[from..]);
                 }
             } else if kind.work() {
+                // (A tower or a ballista: one of the works a raid halts
+                // short of, and - what shoots at them being as good a
+                // prize as any house - one of the town's doors.)
                 if b.built {
                     cells_of(b, &mut works);
+                    doors.extend(cell(b.door.0 as i32, b.door.1 as i32));
                 }
             } else if b.built && dead::prize(kind) && let Some(k) = cell(b.door.0 as i32, b.door.1 as i32) {
                 doors.push(k);
@@ -428,7 +490,7 @@ impl Game {
     pub(super) fn keep_tide(&mut self) {
         let tick = self.clock.tick;
         if self.skeletons.is_empty() {
-            (self.tide, self.tide_job) = (None, None);
+            (self.tide, self.tide_job, self.might) = (None, None, None);
             return;
         }
         if let Some(job) = self.tide_job.as_ref().filter(|j| tick >= j.install_at) {
@@ -439,6 +501,15 @@ impl Game {
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => self.tide_job = None,
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
+        }
+        // (And where the soldiers stand, for the pull toward them: those
+        // out of doors or up on the works, and the villagers up on the
+        // towers.)
+        if tick.is_multiple_of(MIGHT_TICKS) || self.might.is_none() {
+            self.might = self.tide.as_ref().map(|t| {
+                let up = self.npcs.iter().filter(|n| self.tower_up.contains(&n.id)).map(|n| (n.x, n.y));
+                Might::of(t, self.soldiers.iter().filter(|m| m.visible()).map(|m| (m.x, m.y)).chain(up))
+            });
         }
         if self.tide_job.is_some() || tick < self.tide_next || !tick.is_multiple_of(10) {
             return;

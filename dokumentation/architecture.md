@@ -989,6 +989,16 @@ over onto ground with no way on (at a pond's edge four of a broad front pushed o
 off a stream's cell into the pond's, stepped back, and stood there for good). `tests/tide.rs`
 holds the measured figures; the `wave` headless scenario sends a wave at a saved town.
 
+**Whom the dead go for** (since 2026-11-29): `nearest_prey` takes the nearest soldier in sight,
+and a villager only with none. A standing tower or ballista gives the tide a door as a house
+does (`tide_ask`), so one before the town is part of the town's ground. And `Game::might`
+(`tide::Might`, made every `MIGHT_TICKS` in `keep_tide` while a tide is in force): the soldiers
+out of doors or up on the works, and the villagers up on the towers (`tower_up`), counted by
+squares of `MIGHT_SQUARE` over the tide's window and smoothed four times over their
+neighbours; `Might::pull_at` gives the way toward more of them and how hard it draws (half with
+`MIGHT_HALF` more a square that way), and a charging walker's straight step is bent by
+`DEAD_DRAWN` times that (`step_skeleton`; not a necromancer's).
+
 ## Villagers with bows (`sim/archers.rs`, 2026-11-23)
 
 `Npc::bow`, `arrows`, `iron_arrows` (saved, default none); `Game::half_sheaves` the half sheaves
