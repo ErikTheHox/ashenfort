@@ -1121,7 +1121,8 @@ impl Kind {
             // (A fire pit is a ring of stones: the owner, 2026-11-27.)
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit => 0,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard | Kind::MassGrave => 8,
-            Kind::Gate => 15,
+            // (A gatehouse is of stone, as its wall: `stone_cost`.)
+            Kind::Gate => 0,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter | Kind::Henhouse => 10,
             Kind::Smelter => 25,
             Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
@@ -1148,6 +1149,8 @@ impl Kind {
         }
         self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
+            // (A gatehouse: of stone since 2026-11-29, 15 wood till then.)
+            Kind::Gate => 30,
             Kind::TrainingGround => TRAIN_STONE,
             Kind::Smelter | Kind::TileKiln => 15,
             Kind::PavingYard => 10,
@@ -1857,24 +1860,28 @@ impl Pose {
             return M_WALK;
         }
         // A gatehouse: a passage of trodden earth straight through, open on
-        // both sides, between two heavy posts, its leaves swung back against
-        // them; either side a timber tower over the wall, its walkway going
-        // over the top.
+        // both sides, between two stone piers, its leaves swung back against
+        // them; either side a stone tower over the wall, battlements round
+        // it, its walkway of flagstones going over the top. (Of stone as its
+        // wall is since 2026-11-29 - the owner: "the wall gate needs to be
+        // stone"; of timber till then, stakes and planks, though the dead
+        // had not burnt it since 2026-11-25.)
         if self.kind == Kind::Gate {
             let (along, across) = (u.round() as i32, v.abs());
             let opening = 4.0;
             if u.abs() < opening {
-                return if u.abs() > opening - 1.5 && across > WALL_WIDTH / 2.0 - 1.0 { M_FRAME } else { M_GATE };
+                return if u.abs() > opening - 1.5 && across > WALL_WIDTH / 2.0 - 1.0 { M_MASONRY + 1 } else { M_GATE };
             }
             if u.abs() < opening + 2.0 {
-                return M_RIDGE;
+                return M_MASONRY;
             }
             return if across > WALL_WIDTH / 2.0 + 1.0 || u.abs() > GATEHOUSE_LEN / 2.0 - 1.5 {
-                if along.rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
+                // (Merlons and slits, as along the wall.)
+                if along.rem_euclid(2) == 0 { M_MASONRY + 1 } else { M_MASONRY }
             } else if (across.round() as i32).rem_euclid(3) == 0 {
-                M_FRAME
+                M_FLAGS + 1
             } else {
-                M_WALK
+                M_FLAGS
             };
         }
         // The outline runs around the whole shape, and between its parts.
