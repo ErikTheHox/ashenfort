@@ -142,7 +142,7 @@ thread_local! {
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     let (mut building, mut water, mut canopy, mut field, mut rough, mut wade, mut wear, mut bridge, mut road, mut yard, mut wall, mut climb) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
-    let (mut stone, mut deep, mut rock) = (0u32, 0u32, 0u32);
+    let (mut stone, mut deep, mut hard, mut rock) = (0u32, 0u32, 0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -174,8 +174,10 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 bridge += 1;
             } else if !passable(g) {
                 water += 1;
-                // (Deep water, the sea and a mountain are never waded.)
+                // (Deep water, the sea and a mountain are never waded as a
+                // stream is; the sea and a mountain not by the dead either.)
                 deep += (g != G_WATER) as u32;
+                hard += (g == G_SEA || g == G_MOUNTAIN) as u32;
                 rock += (g == G_MOUNTAIN) as u32;
             } else if g == G_DITCH {
                 wade += 1;
@@ -222,11 +224,17 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
         return (0, STONE_MARK);
     }
     // Shut by a stream alone: soldiers and the dead wade it (`Nav::wade`).
-    if base == 0 && building == 0 && deep == 0 && narrow(world, cx, cy) {
+    if base == 0 && building == 0 && deep == 0 && narrow(world, cx, cy, WADE_WIDEST, false) {
         return (0, WADE_MARK);
     }
-    // Shut by the land itself - a mountain, or a river, a lake, the sea:
-    // the dead's ways keep clear of it (`clearance`).
+    // Shut by a river alone - no sea, no rock: the dead wade it
+    // (`Nav::dead_costs`), soldiers and villagers do not.
+    if base == 0 && building == 0 && hard == 0 && water >= half && narrow(world, cx, cy, RIVER_WIDEST, true) {
+        return (0, RIVER_MARK);
+    }
+    // Shut by the land itself - a mountain, or water nobody wades (a lake,
+    // the sea, a river too broad): the dead's ways keep clear of it
+    // (`clearance`).
     if base == 0 && water >= half {
         return (0, if rock * 2 >= water { ROCK_MARK } else { SHORE_MARK });
     }
@@ -235,30 +243,52 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
 
 /// Is the water through a cell a stream, not a river or a lake: the
 /// shortest way across it - along a row, a column or a diagonal, through
-/// the cell's water pixel nearest its middle - no more than WADE_WIDEST px,
+/// the cell's water pixel nearest its middle - no more than `widest` px
+/// (WADE_WIDEST; or, `deep` water counted too, RIVER_WIDEST: a river, not a
+/// lake - the sea is never either),
 /// and the water going on both ways square to it (a stream's course)?
 /// (Since 2026-11-26: a line through the outermost pixel of a lake's
 /// curved shore, along it, is as short; but square to it the land is on
 /// one side, and that shore was a stream to the walking grid - the dead
 /// waded into a lake there and stood in it, `tests/pathing.rs`.)
-fn narrow(world: &World, cx: usize, cy: usize) -> bool {
+fn narrow(world: &World, cx: usize, cy: usize, widest: u32, deep: bool) -> bool {
     let off = |v: usize, c: usize| (2 * v as i32 - (2 * c * CELL + CELL - 1) as i32).abs();
     let pixels = (cy * CELL..cy * CELL + CELL).flat_map(|y| (cx * CELL..cx * CELL + CELL).map(move |x| (x, y)));
-    let Some((x, y)) = pixels.filter(|&(x, y)| is_water(world.ground[y * world.size + x])).min_by_key(|&(x, y)| off(x, cx) + off(y, cy)) else { return false };
+    let wet = |g: u8| if deep { g == G_WATER || g == G_DEEP } else { is_water(g) };
+    let Some((x, y)) = pixels.filter(|&(x, y)| wet(world.ground[y * world.size + x])).min_by_key(|&(x, y)| off(x, cx) + off(y, cy)) else { return false };
     // (In tenths of a pixel: a step on the slant is 1.4 px.)
-    let most = WADE_WIDEST as i32 * 10;
-    let water = |px: i32, py: i32| world.inside(px, py) && is_water(world.ground[world.idx(px as usize, py as usize)]);
-    // (Two pixels of water on along the course, either way.)
-    let on = |sx: i32, sy: i32| (1..=2).all(|k| water(x as i32 + sx * k, y as i32 + sy * k));
+    let most = widest as i32 * 10;
+    let water = |px: i32, py: i32| world.inside(px, py) && wet(world.ground[world.idx(px as usize, py as usize)]);
     [(1, 0, 10), (0, 1, 10), (1, 1, 14), (1, -1, 14)].into_iter().any(|(dx, dy, step)| {
         let mut across = step;
-        for sign in [1, -1] {
+        // (Where the run of water through the pixel ends, either way.)
+        let mut ends = [(x as i32, y as i32); 2];
+        for (end, sign) in ends.iter_mut().zip([1, -1]) {
             let (mut px, mut py) = (x as i32 + dx * sign, y as i32 + dy * sign);
             while across <= most && water(px, py) {
-                (across, px, py) = (across + step, px + dx * sign, py + dy * sign);
+                (*end, across, px, py) = ((px, py), across + step, px + dx * sign, py + dy * sign);
             }
         }
-        across <= most && on(-dy, dx) && on(dy, -dx)
+        if across > most {
+            return false;
+        }
+        if !deep {
+            // A stream: two pixels of water on along the course, either
+            // way, from the pixel itself.
+            let on = |sx: i32, sy: i32| (1..=2).all(|k| water(x as i32 + sx * k, y as i32 + sy * k));
+            return on(-dy, dx) && on(dy, -dx);
+        }
+        // A river: a channel - RIVER_COURSE px of water on along its
+        // course either way from the middle of the run across it. (Along a
+        // lake's shore a run through its rim, cutting the curve, is as
+        // short as a river is broad; but from its middle the shore is a
+        // few pixels off on the one side. By the stream's rule the whole
+        // rim of every lake was a river, and the dead waded along it and
+        // stood in it - the raid trials, 2026-11-29.)
+        let (mx, my) = ((ends[0].0 + ends[1].0) / 2, (ends[0].1 + ends[1].1) / 2);
+        let course = RIVER_COURSE as i32 * 10 / step;
+        let on = |sx: i32, sy: i32| (1..=course).all(|k| water(mx + sx * k, my + sy * k));
+        on(-dy, dx) && on(dy, -dx)
     })
 }
 
@@ -268,8 +298,10 @@ fn narrow(world: &World, cx: usize, cy: usize) -> bool {
 const CLIMB_MARK: u8 = 255;
 const STONE_MARK: u8 = 254;
 const WADE_MARK: u8 = 253;
+/// And one shut by a river, which the dead alone wade.
+const RIVER_MARK: u8 = 250;
 /// And one shut by the land itself: a mountain's rock, or water no one
-/// wades (a river, a lake, the sea).
+/// wades (a lake, the sea, a river too broad for the dead).
 const ROCK_MARK: u8 = 252;
 const SHORE_MARK: u8 = 251;
 
@@ -284,7 +316,8 @@ const SHORE_MARK: u8 = 251;
 /// stream's own cells pay for rock alone (crossing stays what it was).
 fn clearance(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     let (b, w) = (base[cy * n + cx], wear[cy * n + cx]);
-    let stream = b == 0 && w == WADE_MARK;
+    // (A river's cells, which the dead wade, as a stream's.)
+    let stream = b == 0 && matches!(w, WADE_MARK | RIVER_MARK);
     if (b == 0 && !stream) || b == COST_BRIDGE as u8 {
         return 0;
     }
@@ -298,7 +331,7 @@ fn clearance(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
             let far = x.abs_diff(cx).max(y.abs_diff(cy));
             most = most.max(match wear[j] {
                 ROCK_MARK => CLEAR_ROCK[far - 1],
-                SHORE_MARK | WADE_MARK if far == 1 && !stream => CLEAR_BANK,
+                SHORE_MARK | WADE_MARK | RIVER_MARK if far == 1 && !stream => CLEAR_BANK,
                 _ => 0,
             });
         }
@@ -310,7 +343,7 @@ fn clearance(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
 /// measured from?
 #[inline]
 fn hard(base: u8, wear: u8) -> bool {
-    base == 0 && matches!(wear, ROCK_MARK | SHORE_MARK | WADE_MARK)
+    base == 0 && matches!(wear, ROCK_MARK | SHORE_MARK | WADE_MARK | RIVER_MARK)
 }
 
 fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
@@ -411,6 +444,7 @@ fn dead_cost(cost: u8, base: u8, wear: u8, clear: u8) -> u8 {
         (0, CLIMB_MARK) => COST_CLIMB as u8,
         (0, STONE_MARK) => COST_STONE as u8,
         (0, WADE_MARK) => COST_WADE as u8 + clear,
+        (0, RIVER_MARK) => COST_RIVER as u8 + clear,
         (0, _) => cost,
         _ => COST_GRASS as u8 + clear,
     }
@@ -418,7 +452,7 @@ fn dead_cost(cost: u8, base: u8, wear: u8, clear: u8) -> u8 {
 
 // (The tide tells a wall's cell by its cost, `tide::TideAsk::make`: no
 // open cell's may come to a wall's, nor past a byte.)
-const _: () = assert!(COST_WADE + CLEAR_ROCK[0] < COST_CLIMB && COST_GRASS + CLEAR_ROCK[0] < COST_CLIMB && COST_GRASS + CLEAR_BANK < COST_CLIMB);
+const _: () = assert!(COST_WADE + CLEAR_ROCK[0] < COST_CLIMB && COST_RIVER + CLEAR_ROCK[0] < COST_CLIMB && COST_GRASS + CLEAR_ROCK[0] < COST_CLIMB && COST_GRASS + CLEAR_BANK < COST_CLIMB);
 
 /// How a search for a way (`Nav::search`) ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -741,6 +775,20 @@ impl Nav {
     /// Is this cell shut by a stream, which soldiers and the dead wade?
     pub fn stream_at(&self, cx: i32, cy: i32) -> bool {
         self.cost_at(cx, cy) == 0 && self.wade_at(cx, cy) != 0
+    }
+
+    /// Is this cell shut by a river, which the dead wade (RIVER_WIDEST)?
+    pub fn river_at(&self, cx: i32, cy: i32) -> bool {
+        cx >= 0 && cy >= 0 && cx < self.n as i32 && cy < self.n as i32 && {
+            let i = cy as usize * self.n + cx as usize;
+            self.base[i] == 0 && self.wear[i] == RIVER_MARK
+        }
+    }
+
+    /// Is this cell open to the dead on foot: open to those who wade
+    /// (`wade_at`), or a river's?
+    pub fn dead_at(&self, cx: i32, cy: i32) -> bool {
+        self.wade_at(cx, cy) != 0 || self.river_at(cx, cy)
     }
 
     /// A* over the cost grid to those who wade (`wade`: only soldiers and

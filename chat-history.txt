@@ -4388,6 +4388,17 @@ giants hamaering any building non army or town hall, will be insta destroyed, 10
   From when should raids come by several ways at once? -> select one way, but split first when the wave are 200+ in size. or if it is the same valley spreading them out when the pathts are close would look realy good, from wave 4
 on small paths, dont send thing there every time having 2-4 wave holds on small paths is logical and feals good for the user
   (the plan approved: dokumentation/siege-plan.md)
+
+== Session 73407db9 (2026-11-29) ==
+(The session above, 3223b32c, carried on.)
+giants can keep there speed threw rivers, or just like 20-25% slower
+before attack, make sure that the giants, high end units go fist, make the base skeleton hit the meat grinder first
+high end units should not go first
+continue, i accept all recomendations
+Also make sure that moat works, that they can traverse them
+how is it going?
+the skeletons can keep the same speed as the giants stay with them while getting closer
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -4980,3 +4991,4 @@ on small paths, dont send thing there every time having 2-4 wave holds on small 
 2026-11-29 15:01 UTC  PR #29: siege-plan - the play tester's list as a plan in seven phases, with the owner's five rulings (docs)
 2026-11-29 15:27 UTC  PR #30: The dead keep clear of rock and water - a margin in the walking grid, dear and not shut (140, 80, 50 one to three cells off a mountain's rock, 80 beside a shore or a stream's bank), the lane push and the halt's room stopping at it; past a crag the middle of a raid 20 px off the rock (5.4), the nearest 9.8 (on it); the far way blind to walls dropped, being so already where it leads (siege-plan R1)
 2026-11-29 16:04 UTC  PR #32: Town houses - one turned across the end of a block: the house at one end of a block of 3 x 2 the villagers found stands a quarter turn, 2 to 5 degrees off, door to the cross street; the pair of cottages at a block's end is joined into a town house turned the same way (50 of 67 town houses in a town two years old were cottages joined); a town house looked for beside its own kind two times in three; pictures in dokumentation/town-houses
+2026-11-29 16:29 UTC  PR #34: The dead wade rivers (water up to 48 px across, at 30% of their pace, a giant at 78% of its own; a lake stops them, its rim too) and moats (the banks stopped all but a trickle); the gatehouse of stone, 30 stone and no wood; a raid keeps to its slowest on the march, the skeletons go in first, and after the horn it comes on as one at the pace of its slowest (a wave's bodies each as one, timed to arrive together); the raid trials (`raidtrials`: many raids followed, what is wrong with each named) and what they found - horde-plan.md, section 12

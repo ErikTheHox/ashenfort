@@ -132,7 +132,9 @@ planned it read:
 - **One horn:** `keep_musters` decides per wave - every body gathered (four fifths and its
   giants each), or a body shot down a tenth, or the time out (1,500 ticks once all have
   halted, 3,000 at the most: a body the player watches walks where an unseen one hops, and
-  comes late). Each walker's start is timed against the slowest of the whole wave.
+  comes late). Each walker's start is timed against the slowest of the whole wave. (Later
+  that day, with the raid at its slowest's pace after the horn - horde-plan.md, section 12 -
+  each *body* sets off as one, timed against the body with the longest walk.)
 - **Ways:** under 200 strong, one way, as today (east for the first two, then south or
   north). From 200 two ways, from 600 three, from 2,000 four at the most, at least 600 px
   apart. A way's share is its size times a roll 0 to 4 (`hash01(seed, wave, salt)`), tiny

@@ -711,6 +711,32 @@ to stand in a stream. The hall's third map-wide field, `Game::wade_far` (over `N
 refreshed with `far` and `dead_far`), is what `cut_off` asks: a skeleton across a stream from
 the town is not taken for shut out by a wall.
 
+**Rivers waded by the dead (2026-11-29;** the owner: "we make the enemy be able to walk
+rivers, but not lakes, they will just be slow like in the moats. walls needs to be build over
+the rivers now"**).** A cell shut by water alone - shallow or deep, but no sea and no mountain
+in it - where the water is no wider across than `RIVER_WIDEST` (48 px: the same `nav::narrow`,
+with its width and deep water let in; the broadest river a map makes is 40) is marked
+`RIVER_MARK` in its wear. It stays shut in `cost` and in `wade`: the living and the soldiers do
+not cross it. `dead_cost` gives it `COST_RIVER` (68: as much dearer than open ground as it is
+slower), so the dead's map-wide field and the tide lead through it - a raid no longer files
+over a bridge, it comes through the river as broad as it is; `Nav::river_at` says which cells
+they are and `dead_at` which cells are open to the dead on foot (`off_the_way`). On the pixels
+`Game::wades` takes a river's water, shallow or deep, as it takes a stream's, and `climb_pace`
+slows them to `MOAT_WADE_PACE` in it (in a river's own cell, or an open cell beside one: not
+in a shut cell beside it, which at a river's mouth is the lake's) - but a giant, which strides through a river or a stream
+at `GIANT_WADE_PACE` (0.78 of its pace: the owner, "giants can keep there speed threw rivers,
+or just like 20-25% slower"; `Game::pace`). A lake is no river, nor is its rim: a river is a **channel** - `RIVER_COURSE` (12) px of
+water on along its course either way from the middle of the run across it. (By the stream's
+rule - two pixels on either way from the pixel itself - a run through a lake's rim, cutting
+the shore's curve, passed for a river 48 px broad: the whole rim of every lake was waded, the
+dead stood in it where no way led on, were taken for arrived (`reached`, by a cell with no
+way) and went on into the town alone - a tenth of a raid of a thousand in the owner's town,
+the raid trials.) A wall crosses water up to
+`WALL_WATER_SPAN` (60 px), standing in it, and its cells there are stone to the dead as
+anywhere (`scan_cell` counts what stands on a pixel before the water under it): every river
+can be walled. What still goes by `wade`: the dead's own search for a way inside a town
+(`Nav::search`, a hound's) and `wade_far`.
+
 **Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
 `place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
@@ -983,7 +1009,10 @@ where a chunk's hard ground changed (`refresh`: a bridge laid) and round what is
 (`rebuild_rect`). **Dear, not shut:** a pass two cells wide is still a way, and one pushed
 into the margin has a way out of it. Nothing for what is built - a wall is what they come
 for - nothing on a bridge's deck (they would leave it to wade beside it), and a stream's own
-cells pay for rock alone, so a crossing costs what it did but for its two banks. No cost may
+cells pay for rock alone, so a crossing costs what it did but for its two banks. (A river the
+dead wade - `RIVER_MARK`, the same day - is a stream to the margin: its banks dear, its own
+cells for rock alone. `SHORE_MARK` is water nobody wades: a lake, the sea, a river too
+broad.) No cost may
 come to a wall's (`COST_CLIMB`, `COST_STONE`): the tide tells walls by those (a const
 assertion). `dead_costs` and `dead_costs_in` both add it, so the far way and the tide keep
 clear alike. Two things in `dead.rs` stop at the margin too: the push across a front
@@ -1047,6 +1076,84 @@ is short on the one side, added to every walker's place as it opens. (A front's 
 across from the middle of its own walkers, so a push that all of them share moves the raid
 itself over, till its way meets the line where it fits.)
 
+*It keeps to its slowest* (since 2026-11-29, the raid trials: `running.md`, `raidtrials`).
+Where some of a raid are slower than the rest by a twentieth and more - its giants, at half a
+skeleton's pace - `Front::slow` is the middle and mean rank of those, and `keeps_rank` holds
+each walker by them, not by the middle of all: nobody gets further ahead of the giants than
+its place is ahead of theirs. And on the march a giant's place is `RAID_VAN` (4) ranks behind
+the column's head - skeletons before it, but not the column's depth behind, where `Fold`
+would fold it; as the raid opens it drops back to its place in the front, behind the ranks.
+Till then each held only to the middle of them all, which a few giants hardly moved: the
+skeletons were at the halt 1,500 ticks before a giant that had 1,700 px to walk, waited out
+`RAID_MUSTER_TICKS` and stormed without it, and it came on alone. Now the first halts with its
+giants close behind and the horn blows a few hundred ticks later. A raid just risen has its
+giants in its midst: while they are two ranks and more behind their place (`Front::hurry`)
+they go as fast as its fastest (`Game::hurry`), where else the whole raid stood where it rose
+till they had walked there.
+
+*The skeletons go in first* (since 2026-11-29, the owner: "high end units should not go
+first ... make the base skeleton hit the meat grinder first"). In the front `fronted` puts
+the skeletons in the first ranks and the armoured in those behind (they rise the other way
+round), the giants, the bloated and the necromancers in their ranks behind those; each halts
+by its own rank. (Till then the slowest set off first, so that all came
+to the walls at once: a giant walked the 300 px ahead of everyone, into every bow and
+ballista.) `tests/raid_march.rs`: of 300 skeletons, 60 armoured and four giants, 240 and more
+of the skeletons are at the wall before any of the rest.
+
+*After the horn it comes on at the pace of its slowest* (since later on 2026-11-29, the owner:
+"the skeletons can keep the same speed as the giants stay with them while getting closer").
+All of a body sets off at the one tick - the horn's, or for a wave in several bodies as
+much later as brings them all to the works at once (*One horn*, below). `Game::hurry` - the factor on a walker's pace in
+`step_skeleton` - is then, for one faster than the raid's slowest still on the way
+(`Front::storm`: their own pace, and how far from the town's works they are in the mean, by
+`Tide::near_at`), `least / own`: no faster than they. That holds while the walker is as far
+ahead of the slowest as its place in the front is (`by - rank`, the slowest's mean rank less
+its own) or further, measured by the tide - so round a bend of the wall as well - and for a
+skeleton `RAID_AFTER` (200) ticks' walk at that pace more: the skeletons open that much
+ground before the rest and keep it, and are at the works first by it. One behind its place
+goes at its own pace and comes up. Not capped: one more than `RAID_APART` (200 px) ahead of
+its place (the slowest held up far behind: nobody to stay with), one within two ranks of the
+works, one wading or climbing (`climb_pace` < 1), one inside the works or on them
+(`Tide::side`), and anyone with no tide. The march's own hurry (`Front::hurry`) is not asked
+after the horn: a giant keeps its pace. (For a few hours that day each of the rest was given
+a tick to set off instead, so as to come `RAID_AFTER` behind the skeletons at its own pace: a
+giant, half as fast, went at once and came a thousand ticks after them.) A raid with giants
+so takes twice as long over the last 300 px, under the bows the whole way.
+`tests/raid_march.rs`, `after_the_horn_the_raid_keeps_to_its_giants`.
+
+*The step aside* toward a walker's place is not made while it wades or climbs, nor straight
+back against its own way (more than some 140 degrees from it): a giant in a river, its way out
+along the stream and the front's across it, went two steps on and was pushed three back, tick
+after tick, and its raid, keeping to its slowest, stood behind it for good - 13,000 ticks in
+a raid trial. (Aslant of its way the push is left whole: the field's ways are eight, and on a
+column's flank the cells lead in at a slant; with those pushes cut too the column closed up
+to a third of its breadth.)
+
+*A moat's bank is no wall.* `walled` (what stands in the dead's way, to the pixel) takes
+everything from `C_BUILDING` up but a wall's timber, a moat's water and a trench - and, since
+2026-11-29, a moat's bank: a pixel of site's earth (`M_SITE`, which the bank is drawn in:
+`wall.rs`) with the moat's water within two pixels of it (`moat_bank`). Till then the bank
+stopped them: the cells were theirs to wade (`CLIMB_MARK`), the pixels at the water's edge
+were not, and of 300 before a moated wall some 250 stood on the outer bank
+(`tests/tide.rs`, `a_moat_is_waded_and_the_wall_beyond_it_stormed`).
+
+*The horn does not wait for a giant nearly there:* it counts as up from `RAID_GIANT_NEAR`
+(100 px) short of where it halts. (It sets off with the horn as the rest do, and falls behind
+them from there; one bound for the far wing of a broad front, walking aslant, kept a thousand
+at the halt their whole 1,500 ticks.)
+
+*Halted, nobody is pushed inside the line.* The step aside toward a walker's place is across a
+straight line, and the halt's line bends with the wall: before the horn `keeps_rank` refuses a
+push that would take a walker nearer the town than where it halts (`RAID_MUSTER` and its rank
+out) - along the line, or back out to it, only. And one that the press behind has pushed in
+6 px and more steps back out, straight away from the town, at its pace: up the tide's own
+measure of how far the town is (`Tide::near_at` in the cells either side of it), and never
+into a cell nearer than its own. (Against `Tide::aim_at`, for some hours: but that is the way
+to the work a cell's *way* leads to, and where that is not the nearest of the town the step
+"back" led further in - 65 of a thousand before the owner's peaceful town, one after another
+through the same spot.) (Of a thousand halted before a round town
+seventy had been slid 40 px and more inside it, into bowshot: the raid trials.)
+
 Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
 in sight and not at the town yet, the way the dead's field leads there (`heading`: `smooth_way`,
@@ -1064,10 +1171,9 @@ of the nearest standing work or building's door; with no tide made, by `Game::mu
 squares of `TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach` - of the works,
 `Kind::work`, or of every building if the town has none), and the horn
 once `RAID_MUSTER_SHARE` of it and all its giants are there, `RAID_MUSTER_TICKS` after the first
-halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn each walker gets the tick
-it sets off: from the longest walk for its pace (`speed_of`) of those gathered - by `near_at`
-again - the rest as much later, at most `RAID_STORM_WAIT`; one not gathered but in the tide's
-window by its own walk, so one a pace short of the rest does not run on alone. In `step_skeleton`, an arrayed walker on the march in
+halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn every walker's tick to set off
+is the horn's (each had its own till 2026-11-29: *After the horn it comes on at the pace of
+its slowest*, above). In `step_skeleton`, an arrayed walker on the march in
 sight and not yet at the town takes a step of at most `RAID_LANE_PUSH` across toward its place
 (`keeps_rank`) - only while its own way (`heading` at itself) is within sixty degrees of the
 front's: since 2026-11-26, when a giant whose way led round a stream, the raid beyond it, was
@@ -1107,10 +1213,14 @@ routes the war map draws, read it). **One horn:** `keep_musters` no longer decid
 body. It notes for each whether it is gathered or shot, then decides by wave (`Muster::wave`;
 nought, a save from before, is a wave of its own): every body gathered, or one shot, or
 `RAID_MUSTER_TICKS` after the last came to its halt, or `RAID_WAVE_TICKS` after the first
-(with one body: exactly what it was). All its bodies get the same `storm` tick, and the
-slowest gathered walker of the whole wave sets every walker's start. Measured
+(with one body: exactly what it was). All its bodies get the same `storm` tick; each body
+then sets off as one (*After the horn it comes on at the pace of its slowest*, above), the
+body with the longest walk - its nearest walker's, at the pace of its slowest kind - at the
+horn and the others as much later, so the bodies come to the works together (till later that
+day the slowest gathered walker of the whole wave set every walker's own start). Measured
 (`tests/raid_ways.rs`): 300 by two ways before a town walled 640 px a side - the horn 4,957
-ticks after they rose, the first of each body at the wall 874 and 889 ticks after it.
+ticks after they rose, the first of each body at the wall 824 and 844 ticks after it (874 and
+889 while each walker had its own start).
 
 **The tide** (`sim/tide.rs`, since 2026-11-29; the owner's "swarm the walls like a flow of
 water", [horde-plan.md](horde-plan.md)): while the dead are about, `Game::tide` holds the land's

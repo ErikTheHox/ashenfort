@@ -14,7 +14,7 @@ use ashenfort::sim::npc::State;
 use ashenfort::sim::war::Arm;
 use ashenfort::sim::debug::Side;
 use ashenfort::sim::{Command, Game};
-use ashenfort::world::World;
+use ashenfort::world::{World, M_MOAT};
 use std::collections::{HashMap, HashSet};
 
 const SIZE: usize = 2048;
@@ -86,8 +86,9 @@ struct Storm {
     by_gate: f32,
     /// The tick each walker first came to the wall, sorted.
     came: Vec<u64>,
-    /// When each giant did.
+    /// When each giant did, and how far down the wall it came to it.
     giants: Vec<u64>,
+    giants_at: Vec<f32>,
     /// Those who were up on the east wall, went through the gap knocked in
     /// it (`breach`), or came west of its line beyond its ends.
     over: usize,
@@ -117,6 +118,7 @@ fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half
     let gap = (C + R, C - 160.0);
     let mut s = Storm::default();
     let (mut came, mut giant_came): (HashMap<u32, u64>, HashMap<u32, u64>) = Default::default();
+    let mut giant_at: HashMap<u32, f32> = Default::default();
     let (mut over, mut through, mut past, mut west): (HashSet<u32>, HashSet<u32>, HashSet<u32>, HashSet<u32>) = Default::default();
     let (mut first, mut fallen) = (None, false);
     for tick in 0..9_000u64 {
@@ -140,6 +142,9 @@ fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half
                 continue;
             }
             if d.giant() { &mut giant_came } else { &mut came }.entry(d.id).or_insert(tick);
+            if d.giant() {
+                giant_at.entry(d.id).or_insert(d.y);
+            }
             first.get_or_insert(tick);
             at += 1;
             (post, mirror) = (post + ((d.y - (C - 100.0)).abs() < 96.0) as u32, mirror + ((d.y - (C + 100.0)).abs() < 96.0) as u32);
@@ -165,6 +170,7 @@ fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half
     s.came = came.into_values().collect();
     s.came.sort_unstable();
     s.giants = giant_came.into_values().collect();
+    s.giants_at = giant_at.into_values().collect();
     (s.over, s.through, s.past) = (over.difference(&through).count(), through.len(), past.len());
     s
 }
@@ -180,7 +186,12 @@ fn after(s: &Storm, all: u32, share: f32) -> u64 {
 /// sooner, so out of reach of the blades up there as the soldiers are of
 /// its own - and is then
 /// over it at its walking pace, 16 px in under 80 ticks (some 760 at a
-/// crawl, till then).
+/// crawl, till then). (Five in six up no later than 40 ticks after the
+/// climb's time - nine in ten, 57 of the 60, while every rank came to the
+/// wall at the same tick: since the skeletons go in rank behind rank, later
+/// that day, those coming up behind shove a few of the ones counting at
+/// the foot along the wall, and seven of the 60 take 40 to 200 ticks
+/// longer.)
 #[test]
 fn a_stone_wall_is_climbed_at_its_foot_and_walked_over() {
     let mut game = town(Works::Ring);
@@ -213,7 +224,7 @@ fn a_stone_wall_is_climbed_at_its_foot_and_walked_over() {
     let overs: Vec<u64> = inside.iter().map(|(id, t)| t - up[id]).collect();
     let most = |v: &[u64], top: u64| v.iter().filter(|&&t| t <= top).count();
     assert!(climbs.iter().all(|&t| t + 1 >= WALL_CLIMB_TICKS as u64), "none up sooner than the climb takes: {climbs:?}");
-    assert!(most(&climbs, WALL_CLIMB_TICKS as u64 + 40) >= 54, "and nine in ten no later than 40 ticks after: {climbs:?}");
+    assert!(most(&climbs, WALL_CLIMB_TICKS as u64 + 40) >= 50, "and five in six no later than 40 ticks after: {climbs:?}");
     assert!(most(&overs, 80) >= 54, "over the wall at a walk: {overs:?}");
 }
 
@@ -269,22 +280,76 @@ fn a_breach_draws_those_near_it_and_the_rest_keep_to_the_wall() {
     assert!(s.face >= 32, "and the face still taken: {} of 40 stretches", s.face);
 }
 
-/// Giants come up with the wave, each to its own stretch of the wall (till
-/// 2026-11-29 the skeletons of a raid shut out by a wall crowded before the
-/// nearest giant): the face is taken as without them, and the four giants
-/// stand along it far apart, at the wall no later than 300 ticks after
-/// half the skeletons.
+/// Giants come up behind the wave, each to its own stretch of the wall
+/// (till 2026-11-29 the skeletons of a raid shut out by a wall crowded
+/// before the nearest giant): the face is taken as without them, and the
+/// four giants come to it far apart - after half the skeletons (the owner,
+/// later that day: "high end units should not go first ... make the base
+/// skeleton hit the meat grinder first"; till then no later than 300 ticks
+/// after them, set off first so as to come up together), and no more than
+/// 1,500 ticks behind them.
 #[test]
 fn giants_come_up_with_the_wave_each_to_its_own_stretch() {
     let mut game = town(Works::Ring);
-    let s = storm(&mut game, 300, 4, 600, false, R);
+    let s = storm(&mut game, 300, 4, 1_800, false, R);
     assert!(s.face >= 32, "of the east face's 40 stretches, {} with one of the dead at them", s.face);
     assert_eq!(s.giants.len(), 4, "every giant at the wall");
     let half = s.came[149];
-    assert!(s.giants.iter().all(|&g| g <= half + 300), "the giants at the wall with the wave: {:?}, half the skeletons by {half}", s.giants);
-    let mut ys: Vec<f32> = game.skeletons.iter().filter(|d| d.giant()).map(|d| d.y).collect();
+    assert!(s.giants.iter().all(|&g| g > half && g <= half + 1_500), "the giants at the wall behind the wave: {:?}, half the skeletons by {half}", s.giants);
+    let mut ys = s.giants_at.clone();
     ys.sort_by(f32::total_cmp);
     assert!(ys.windows(2).all(|w| w[1] - w[0] > 80.0), "each its own stretch: at y {ys:?}");
+}
+
+/// The dead wade a moat and storm the wall beyond it (the owner,
+/// 2026-11-29: "make sure that moat works, that they can traverse them"):
+/// with a moat dug along every side of the sealed wall, a wave of 300 and
+/// four giants comes to the wall all the same - through the water, many of
+/// them in it at once - and the skeletons go over the wall beyond it.
+#[test]
+fn a_moat_is_waded_and_the_wall_beyond_it_stormed() {
+    let mut game = town(Works::Ring);
+    let walls: Vec<u16> = game.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind == Kind::StoneWall)).map(|(i, _)| i as u16).collect();
+    assert_eq!(walls.len(), 4, "the ring's four walls");
+    for wall in walls {
+        game.apply(Command::MoatAlong(wall)).unwrap();
+    }
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    let moat = |game: &Game, x: f32, y: f32| game.world.cover[game.world.idx(x as usize, y as usize)] == M_MOAT;
+    // (East of the east wall, all along it: 2 px out from its face, 10 px across.)
+    let dug = (0..(2.0 * R) as usize).filter(|&k| moat(&game, C + R + 8.0 + MOAT_GAP + MOAT_DEPTH / 2.0, C - R + k as f32)).count();
+    assert!(dug > 600, "the moat dug along the east wall: {dug} px of its 640");
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2]) = (300, 4);
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let (mut waded, mut over): (HashSet<u32>, HashSet<u32>) = Default::default();
+    let (mut most, mut giants) = (0, HashSet::new());
+    for _ in 0..9_000 {
+        game.tick();
+        let mut in_it = 0;
+        for d in &game.skeletons {
+            if moat(&game, d.x, d.y) {
+                in_it += 1;
+                waded.insert(d.id);
+                if d.giant() {
+                    giants.insert(d.id);
+                }
+            }
+            if !d.giant() && (d.x - (C + R)).abs() <= 8.0 && (d.y - C).abs() <= R + 8.0 {
+                over.insert(d.id);
+            }
+        }
+        most = most.max(in_it);
+        // (The giants come behind the skeletons: till they are in it too.)
+        if over.len() >= 290 && giants.len() == 4 {
+            break;
+        }
+    }
+    assert!(waded.len() >= 290 && most >= 30, "the wave through the moat: {} of 304 waded it, {most} in it at once at the most", waded.len());
+    assert_eq!(giants.len(), 4, "the giants through it too");
+    assert!(over.len() >= 290, "and the skeletons over the wall beyond it: {} of 300", over.len());
 }
 
 /// The dead are drawn a little toward where the soldiers stand thickest

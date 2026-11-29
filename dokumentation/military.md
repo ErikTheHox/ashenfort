@@ -43,8 +43,8 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Training ground | Since 2026-11-27 (the owner): where by day the soldiers at home in the garrisons and militia halls within a 20 s walk drill, 64 at once; 16 days of it for 50% more damage and defence, in step (10% trained, 5% more). 40 wood and 20 stone; see *Training* below and the building table in [gameplay](gameplay.md) |
 | Militia hall | Raises companies of militia (since 2026-11-26), up to 60 each, open from the start: a wooden spear each - a wooden shield (+1 wound) and leather armour (+1) if there are any; a weaker front line, one blow a swing (`MILITIA_HIT`) at 6.5 px (`MILITIA_REACH`) |
 | Stone wall | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple). 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, no wood - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; its window above the build bar shows its length, stone and, in red, why it cannot be built; BUILD (or Enter) builds all of it, DROP (or Esc) drops it (since 2026-11-23). It may cross a river up to 60 px wide, standing in it. With a wall, gatehouse, tower or ballista in hand, each wall's inside is lined white and each stair foot and gatehouse inner door has a white bar: the safe side and the ways in. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the wall rising along it; a skeleton beside what has risen strikes it, every blow knocking off a 32nd of the section's building (a quarter of a giant's), and the dead walk through what is still trench. Finished, it never burns (skeletons set it alight till 2026-11-23). Skeletons and the armoured climb it where they come to it: 400 ticks at its foot (`WALL_CLIMB_TICKS`: 20 s at speed 1), standing before it - out of reach of the swords up there, as the soldiers are of them; arrows reach them - then over it at their walking pace, some 46 ticks, striking a soldier up there who is within their reach as they cross (they do not turn along the walkway for one). So the first blow from one of the dead comes no sooner than 20 s after it came to the wall (the owner, 2026-11-29: "20s before the first blow, on the wall they will move normal speed again"; till then at a crawl all the way, 6% of their pace: some 760 ticks over it, in reach of the front rank after 143, of its swords after 95) (the owner, 2026-11-29: "yes they climb" - see *The tide* under The dead; till then they went by a gatehouse and struck that, and climbed only a wall with no way in for the living and no giant on the field - with one, they crowded the wall's face before it till it clubbed a section down). A gatehouse they cannot climb: those who come to it strike it, as before. The builders raise a broken section again once the dead are gone. Pulling down a section (CLEAR) moves the wall's remembered end to the end of what is left; a wall with nothing left is forgotten - nothing joins it, nor is its inside lined (since 2026-11-23). See [walls-plan.md](walls-plan.md) |
-| Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
-| Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, even while it goes up (its passage open ground till it rises; since 2026-11-23); the dead stop at what has risen of it - a skeleton tears down one going up, and batters a finished one: it is stone, and does not burn (since 2026-11-26, the owner; it burned like a cottage till then, and the walled towns fell through their gates). Knocked down, it is a gap, open, which the builders raise again like a broken section |
+| Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it. **The dead do wade it since 2026-11-29** (the owner: "make sure that moat works, that they can traverse them"): its muddy banks, a pixel or two of earth each side of the water, were taken for something standing, and of 300 before a moated wall some 250 stood on the outer bank while a trickle got in where the bank left a gap. Now the whole wave goes through it, at 30% of its pace, a giant too, and up the wall beyond |
+| Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, even while it goes up (its passage open ground till it rises; since 2026-11-23); the dead stop at what has risen of it - a skeleton tears down one going up, and batters a finished one: it is stone, and does not burn (since 2026-11-26, the owner; it burned like a cottage till then, and the walled towns fell through their gates) - and since 2026-11-29 it looks it and is built of it (the owner: "the wall gate needs to be stone"): two stone towers either side of the passage, 30 stone and no wood (15 wood till then), and a skeleton climbs its towers as it does the wall. Knocked down, it is a gap, open, which the builders raise again like a broken section |
 | Wooden tower | A platform 22 px square, standing proud of the wall, with log bastions at its corners and boxes mid-edge; 60 wood. The guards on duty man it - 4 bows on top, shooting 1.95 times as far as from the ground (175 px; half as far again until 2026-11-24). Holds 5 times the arrows its archers carry (1200) and pulls arrows by default, and two days' meals for a crew of its own, who eat from it |
 | Ballista | A bolt-thrower on a tower's structure (the same 22 px platform with its bastions, since 2026-11-22; a low 13 px platform before), 30 wood, placed anywhere - by a wall it goes onto it as a tower does, built or still to be built. Soldiers work it, never the town guards: its own crew of two, hired from its panel (`STAFF BALLISTA`; they need no kit and are never called out), or, with no crew of its own, two of a company posted within 60 px of it - its bowmen, or its front-line men if it has none. One alone winds it at half pace. It looses a bolt at once at the nearest giant within three times a bow's reach (270 px; twice, 180 px, until 2026-11-24), else at the nearest of the dead, and is wound again in 8 seconds. A bolt does 10 where it comes down within 6 px of one (a giant takes 40, a skeleton 3). Holds 12 bolts and pulls them by default; with none it does not shoot. Its store keeps two days' meals for its crew. The bow turns to its aim; a bolt in its groove while it has one. See [giants-plan.md](giants-plan.md). Opens the day the third wave comes, the first day of the second year (since 2026-11-27) |
 
@@ -671,6 +671,30 @@ other castle-building games; the rules are our own.
        stand clear of what is close on one side.
      - *Halted, it stands in its ranks*, each its own depth further out than the one before
        (all on the one line, till then); a giant on the first rank's line.
+     - *It keeps to its slowest* (since 2026-11-29): a raid with giants marches at their pace,
+       the giants four ranks behind its head, so all of it comes before the town together and
+       the horn blows a few hundred ticks after the first halts. (Till then the skeletons were
+       there 1,500 ticks before a giant, waited out their time, stormed without it, and the
+       giant came on alone.)
+     - *The skeletons go in first* (since 2026-11-29, the owner: "high end units should not
+       go first ... make the base skeleton hit the meat grinder first"): in the ranks the
+       skeletons stand before the armoured, the giants, the bloated and the necromancers
+       behind those. Till then the slowest set off first so that all came up at once, and a
+       giant walked the 300 px before everyone.
+     - *After the horn it comes on as one, at the pace of its slowest* (since 2026-11-29, the
+       owner: "the skeletons can keep the same speed as the giants stay with them while
+       getting closer"): the skeletons go no faster than the raid's giants (with none, its
+       bloated; else its armoured), a short way ahead of the rest - some 200 ticks' walk
+       more than their ranks give them - so they are at the wall first and the giants right
+       behind them, not a thousand ticks later. One fallen behind runs to come up; if the
+       slowest are held up far behind (200 px and more), nobody waits for them. A raid with
+       giants so takes twice as long over the last 300 px, under the bows and ballistae the
+       whole way: easier to shoot down, and all of it at the wall at once if it gets there.
+     - *It wades the rivers* (since 2026-11-29, the owner): no longer in a file over a
+       bridge, but through the water as broad as it is, at 30% of its pace - a river is a
+       place to shoot them in, not a wall; a giant strides through at 78% of its own. A lake
+       still stops them. **A town's wall has to go over its rivers now** (it may: a wall
+       crosses water up to 60 px).
      Each walker is kept to its place across it, and none runs ahead of its rank - but none
      waits for one stuck behind (since 2026-11-26: two skeletons cut off in a lake's corner, and a
      giant pushed back into its lane as it went round the water, held a whole raid a day in the
@@ -688,12 +712,10 @@ other castle-building games; the rules are our own.
      and waits there till four in five of it and every giant are up, or 1,500 ticks (five hours)
      have gone by since the first halted, or a tenth of it has been shot down where it stands.
      Once the first has halted the rest close up to where they halt themselves, no longer held
-     to their ranks. Then the **horn**, and it **storms together**: each walker is given its
-     time to set off, the one with furthest to go for its pace (a giant) at once, the faster as
-     much later as brings them all to the town at once, by how far each has to go to the nearest
-     of it (to the nearest work's middle till 2026-11-29, wrong by half a section's length) -
-     three hours later at the most; those further off than the slowest when the horn blows set
-     off as they come. **After the horn no rank is kept**: each charges straight at what is
+     to their ranks. Then the **horn**, and it **storms together**: all of it sets off at
+     once and comes on at the pace of its slowest, the skeletons before the rest (till
+     2026-11-29 each was given its own time to set off, a giant first, so that all came to
+     the town at once). **After the horn no rank is kept**: each charges straight at what is
      before it. With 120 skeletons that is several points of a wall
      struck at once, not one after another. A raid in a game saved before then comes as it did.
    - **By several ways from 200 strong** (since 2026-11-29, the owner: "select one way, but
@@ -709,9 +731,9 @@ other castle-building games; the rules are our own.
      side of the town and waits for the others; the horn blows for all of them when every
      body is gathered (four in five and its giants, each), or one has lost a tenth, or 1,500
      ticks after the last of them came to its halt - 3,000 after the first at the most, a
-     body still on its way then storming as it comes. Each walker's start is timed against the
-     slowest of the whole wave: 300 before a walled town by two ways were at their two sides
-     of the wall 15 ticks apart.
+     body still on its way then storming as it comes. Each body sets off as one, timed against
+     the body with the longest walk, so that they come to the works together: 300 before a
+     walled town by two ways were at their two sides of the wall 20 ticks apart.
    - **Small ways rest** (the owner, 2026-11-29: "on small paths, dont send thing there every
      time having 2-4 wave holds on small paths is logical"). On a map of passes a pass is a
      small way - under a fifth of the ways' breadths together. A raid that came by one leaves
