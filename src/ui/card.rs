@@ -675,7 +675,19 @@ impl Session {
         } else {
             (pinned && b.jobs() > 0 && staffed(kind) && !kind.is_store() && !kind.is_home()).then_some(b.first)
         };
-        let card = Card { pinned, star, ..card };
+        let mut card = Card { pinned, star, ..card };
+        // Its health (siege-plan.md, B: "give helth bar to buildings, when
+        // clicked"): what the dead's hands and a giant's club have left of
+        // it, on the card.
+        if b.built {
+            let whole = kind.build_work();
+            if pinned {
+                // (In hundredths: what is whole is the work it took to build.
+                // Damaged, it has its sign too - `status::trouble` - which
+                // the card pointed at says in words.)
+                card.rows.push(Row::Bar("HEALTH".to_string(), b.progress.min(whole) * 100 / whole.max(1), 100));
+            }
+        }
         Some(if pinned { card } else { card.glance() })
     }
 

@@ -1616,7 +1616,10 @@ cap (see *The population lock*).
 
 ## The end of a town
 
-The game is over when no one is left alive in the town: no villager (travellers and newcomers
+The game is over when **the town hall falls** (since 2026-11-29, the owner's: the dead tear it
+down - no sooner than two game hours after the first blow on it, four while a soldier stands by
+it; [military.md](military.md), *The dead*) - the page then says THE TOWN HALL FELL - or when no
+one is left alive in the town: no villager (travellers and newcomers
 still on the road do not count) and no soldier (since 2026-11-19). The raids grow without end
 (see [military](military.md)), so every town falls in the end; how long it held is its score.
 The game pauses under the **game over** page: how long the town held, and its record - the most
@@ -1699,7 +1702,7 @@ else in the village minds the weather: it is for the eye.
 - **A forest fire** burns out from the tree to a radius of 12 to 28 px over one to three hours,
   the trees in it gone and any building it reaches alight, and then dies. The ground stays
   charred for two seasons; the forest grows back as anywhere else.
-- **A burning building** burns down in a day unless it is put out. The grown villagers within
+- **A burning building** burns down in 14 game hours (a day till 2026-11-29) unless it is put out. The grown villagers within
   200 px (out of doors or at home, not running from the dead or carrying them) come and form a
   bucket line from the nearest water within 250 px - a well, or the edge of a river or lake - to
   the building: one every 6 px, twelve at most. Every one in place at the line counts; the fire

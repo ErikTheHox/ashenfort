@@ -351,6 +351,9 @@ pub struct Board<'a> {
     pub score: &'a Score,
     pub table: &'a [Score],
     pub rank: Option<usize>,
+    /// It fell with its town hall, torn down by the dead (`Game::hall_fell`);
+    /// else with the last of its people.
+    pub hall: bool,
 }
 
 impl Board<'_> {
@@ -378,7 +381,7 @@ impl Board<'_> {
         let ((px, py, pw, _), buttons) = self.layout(frame.w as i32, frame.h as i32);
         let s = self.score;
         art::panel_box(frame, px, py, pw, buttons[0].1 + PLANK_H + PAD - py);
-        let title = "THE TOWN HAS FALLEN";
+        let title = if self.hall { "THE TOWN HALL FELL" } else { "THE TOWN HAS FALLEN" };
         text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
         let place = match self.rank {
             Some(0) => ", THE LONGEST ON THIS MACHINE".to_string(),

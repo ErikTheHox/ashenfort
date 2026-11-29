@@ -347,6 +347,18 @@ pub struct Game {
     /// and the next one's number.
     pub skeletons: Vec<dead::Skeleton>,
     pub raid_from: Option<(f32, f32)>,
+    /// How many of the dead are on each building, tearing at it or turned
+    /// to it (`dead::Skeleton::lured`): counted as each tick begins.
+    #[serde(skip)]
+    pub(super) swarm: Vec<u8>,
+    /// The blows on the town hall: when the last fell, and how much of it
+    /// they may still take by now (`Game::batter`: no faster than
+    /// HALL_FALL_TICKS from the first). Not saved: it begins anew.
+    #[serde(skip)]
+    pub(super) hall_siege: Option<(u64, f32)>,
+    /// The town fell with its hall (`Game::over`): torn down by the dead.
+    #[serde(default)]
+    pub hall_fell: bool,
     /// Every spot the raid about now rose at - one for each way it came by
     /// (`dead::Body`), `raid_from` the largest body's.
     #[serde(default)]
@@ -872,6 +884,9 @@ impl Game {
             hired: 0,
             skeletons: Vec::new(),
             raid_from: None,
+            swarm: Vec::new(),
+            hall_siege: None,
+            hall_fell: false,
             raid_spots: Vec::new(),
             waves_risen: 0,
             path_rests: Vec::new(),
@@ -1184,6 +1199,10 @@ impl Game {
         }
         if tick % 60 == 37 {
             self.keep_score();
+        }
+        // (A damaged building mends by the hour: `dead::mend`.)
+        if tick % (DAY_TICKS as u64 / 24) == 53 {
+            self.mend();
         }
         if tick % 60 == 41 {
             self.count_bowmen();

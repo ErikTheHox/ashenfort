@@ -537,7 +537,7 @@ pub fn run(args: &Args) {
                 .collect();
             let rank = crate::sim::score::rank(&mut table, fell.clone());
             let pages: [(&str, &dyn Fn(&mut Frame)); 7] = [
-                ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
+                ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank, hall: false }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
                 ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE").draw(ui, Some(SAVE))),
                 ("settings", &|ui| SettingsPage { s: &settings, open: false }.draw(ui, Some(SetHit::Row(MUSIC, 8)))),
                 ("settings_open", &|ui| SettingsPage { s: &settings, open: true }.draw(ui, Some(SetHit::Size(2)))),
@@ -1023,7 +1023,7 @@ pub fn run(args: &Args) {
             // The war map, zoomed out: a raid party coming in from the east.
             for k in 0..14 {
                 let a = k as f32 * 2.4;
-                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
             }
             // What the war map flags: a wall east of the town with a section
             // knocked down, a tower with no arrows, a garrison out of food.
@@ -1400,7 +1400,7 @@ pub fn run(args: &Args) {
             for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
                 game.tick();
             }
-            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0 };
+            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0, lured: None };
             game.skeletons.push(dead(0, 256.0, 170.0, true));
             for k in 0..4 {
                 game.skeletons.push(dead(1 + k, 240.0 + k as f32 * 9.0, 158.0, false));
@@ -4540,6 +4540,7 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
     let rose: HashMap<u32, (f32, f32)> = game.skeletons.iter().map(|s| (s.id, (s.x, s.y))).collect();
     let (mut came, mut inside, mut at_rock, mut stuck): (HashMap<u32, u64>, HashSet<u32>, HashSet<u32>, HashSet<u32>) = Default::default();
     let (mut lined, mut horn_at) = (false, None::<u64>);
+    let mut at_horn: HashMap<u32, (f32, f32, f32)> = HashMap::new();
     let t0 = Instant::now();
     for t in 0..cap {
         game.tick();
@@ -4558,6 +4559,9 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
             // behind it, and the tail of a column is closing up.)
             let of: Vec<f32> = game.skeletons.iter().filter(|s| ids.contains(&s.id)).filter_map(|s| game.tide.as_ref().and_then(|t| t.far_from(s.x, s.y))).collect();
             (r.at_horn, r.together) = (of.len(), of.iter().filter(|&&d| d <= RAID_MUSTER + 250.0).count());
+            // (Where each stood then, and how far from the works as they
+            // stood: what it has to cover to have come to them, below.)
+            at_horn = game.skeletons.iter().filter(|s| ids.contains(&s.id)).filter_map(|s| game.tide.as_ref().and_then(|t| t.far_from(s.x, s.y)).map(|d| (s.id, (s.x, s.y, d)))).collect();
         }
         if horn_at.is_some_and(|h| t == h + 600) {
             map(game, "storm");
@@ -4590,7 +4594,13 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
                 r.formed = r.formed.max(still);
             }
             (sx, sy) = (sx + step.0, sy + step.1);
-            if far < 24.0 || reached {
+            // (At the works - or as far on as they stood when the horn
+            // blew: since 2026-11-29 the dead tear down what they come to,
+            // siege-plan.md B, and the town's edge draws back before those
+            // behind; measured to the works of the moment they looked
+            // strung out, at the works a thousand ticks apart.)
+            let covered = at_horn.get(&id).is_some_and(|&(x0, y0, far0)| (x - x0).hypot(y - y0) >= far0 - 24.0);
+            if far < 24.0 || reached || covered {
                 came.entry(id).or_insert(t);
             }
             if reached {

@@ -1707,7 +1707,31 @@ pub const BOLT_TICKS: u32 = 600;
 /// A building the dead set alight burns for BURN_TICKS, charring as it
 /// goes (a step every BURN_STEP ticks), and is gone. Stone does not burn:
 /// the town hall and the armory.
-pub const BURN_TICKS: u32 = 7200;
+pub const BURN_TICKS: u32 = 4200;
+/// The dead tear a building down with their hands (a play tester,
+/// 2026-11-29: "10 skeletons should tear down a building in
+/// 30min-60min"; siege-plan.md, B): a skeleton's blow on a finished
+/// building is SKELETON_BLOW of it, as on a gatehouse - thirty-two blows,
+/// ten skeletons 38 game minutes - and on a tower, a ballista, a garrison
+/// or a militia hall TEAR_TOUGH of that. No more than TEAR_CROWD tear at
+/// one building at once (TEAR_CROWD_HALL at the town hall); one of the dead
+/// within DEAD_LURE of a building with room at it turns to it.
+pub const TEAR_TOUGH: f32 = 0.25;
+pub const TEAR_CROWD: u8 = 10;
+pub const TEAR_CROWD_HALL: u8 = 20;
+pub const DEAD_LURE: f32 = 50.0;
+/// The town hall falls no sooner than HALL_FALL_TICKS after the first blow
+/// on it - two game hours, 30 s at the game's own pace - however many tear
+/// at it; while a soldier stands within HALL_GUARD of it, at half that
+/// rate: HALL_HELD_TICKS (the play tester: "town hall should take minimum
+/// of 30s to fall, if defending npc army are close then 60s to fall").
+/// With the hall the town falls (the owner, 2026-11-29).
+pub const HALL_FALL_TICKS: u32 = 600;
+pub const HALL_HELD_TICKS: u32 = 1200;
+pub const HALL_GUARD: f32 = 96.0;
+/// A damaged building mends by itself, all of it in MEND_DAYS, while none
+/// of the dead are within FEAR_RADIUS of it and it is not on fire.
+pub const MEND_DAYS: u32 = 4;
 /// A villager who sees one of the dead within FEAR_RADIUS runs for the
 /// nearest building that is not on fire and hides in it for at least
 /// HIDE_TICKS, until none of the dead is that near.

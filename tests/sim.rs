@@ -3674,9 +3674,10 @@ fn the_town_falls_when_no_one_is_left() {
     assert_eq!(rank(&mut table, Score { days: 1, ..Score::default() }), None, "too short for the ten");
 }
 
-/// The dead come on the morning they are due, walk in on the town hall and
-/// go on to set what stands about it alight (the houses, the hall's yards),
-/// and a building on fire burns down.
+/// The dead come on the morning they are due, walk in on the town and set
+/// what stands in it alight (the houses, the hall's yards), tearing at it
+/// as it burns (since 2026-11-29: siege-plan.md, B) - and a building they
+/// are at falls, torn down or burnt out.
 #[test]
 fn the_dead_come_and_houses_burn() {
     let mut game = bare_game(35);
@@ -3701,7 +3702,7 @@ fn the_dead_come_and_houses_burn() {
     assert!(alight, "the dead should set a building alight");
     let standing = game.buildings.iter().flatten().count();
     run(&mut game, BURN_TICKS + DAY_TICKS / 4);
-    assert!(game.burnt > 0 && game.buildings.iter().flatten().count() < standing, "a building on fire burns down");
+    assert!(game.burnt + game.smashed > 0 && game.buildings.iter().flatten().count() < standing, "a building they are at falls: {} burnt, {} torn down", game.burnt, game.smashed);
 }
 
 /// The dead rise at the edge of the map (owner, 2026-11-21), the way the
@@ -3822,7 +3823,7 @@ fn companies_put_down_the_dead() {
     assert!(game.under_arms().1 > 0 && game.under_arms().0 > game.under_arms().1, "both garrisons should have recruited: {:?}", game.under_arms());
     for k in 0..4 {
         let (x, y) = (420.0 + k as f32 * 6.0, 300.0);
-        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     }
     // Nobody jumps: soldiers seen on one tick are no more than a step from
     // where they were the tick before (coming out of a building, they appear
@@ -3873,7 +3874,7 @@ fn guards_man_the_towers() {
     assert!(manned, "a guard should go up the tower");
     for k in 0..3 {
         let (x, y) = (256.0 + k as f32 * 8.0, 460.0);
-        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     }
     run(&mut game, DAY_TICKS / 6);
     assert!(game.slain > 0, "the tower's archers should put some of the dead down");
@@ -5948,7 +5949,7 @@ fn a_company_keeps_its_order() {
     assert!((at.0 - 900.0).hypot(at.1 - 1024.0) < 4.0, "at the rally point: {at:?}");
     let dead = |game: &mut Game, x: f32| {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 1024.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+        game.skeletons.push(Skeleton { id: 0, x, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 1024.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     };
     // Holding: the dead 200 px off are faced, not gone out against.
     game.apply(Command::Order(c, Order::Hold)).unwrap();
@@ -6430,7 +6431,7 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
     // (How far one of them is from the nearest of the town's buildings.)
     let short = |g: &Game, s: &Skeleton| g.tide.as_ref().and_then(|t| t.near_at(s.x, s.y)).unwrap_or(f32::MAX);
     let (mut nearest, mut width, mut horn) = (f32::MAX, 0.0f32, None);
-    let (mut first_in, mut giant_in) = (None, None);
+    let (mut first_in, mut giant_in, mut came) = (None, None, (0.0f32, 0.0f32));
     for t in 0..(3 * DAY_TICKS) {
         game.tick();
         let storm = game.musters.first().and_then(|m| m.storm);
@@ -6442,10 +6443,16 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
         if horn.is_none() {
             nearest = game.skeletons.iter().map(off).fold(nearest, f32::min);
         }
-        if first_in.is_none() && game.skeletons.iter().any(|s| !s.giant() && short(&game, s) < 24.0) {
-            first_in = Some(t);
+        // (Where the first of them came to the town: since 2026-11-29 they
+        // tear down what they come to - siege-plan.md, B - and what the
+        // first stood at is gone before the giant is up; it is at the
+        // town when it is where they came to it.)
+        if first_in.is_none() {
+            if let Some(s) = game.skeletons.iter().find(|s| !s.giant() && short(&game, s) < 24.0) {
+                (first_in, came) = (Some(t), (s.x, s.y));
+            }
         }
-        if giant_in.is_none() && game.skeletons.iter().any(|s| s.giant() && short(&game, s) < 24.0) {
+        if giant_in.is_none() && first_in.is_some() && game.skeletons.iter().any(|s| s.giant() && (s.x - came.0).hypot(s.y - came.1) < 48.0) {
             giant_in = Some(t);
         }
         if first_in.is_some() && giant_in.is_some() {
@@ -6581,14 +6588,16 @@ fn a_bucket_line_puts_out_a_fire_near_water() {
             run(&mut game, 20);
             crew = crew.max(game.npcs.iter().filter(|n| n.state == State::Fire).count());
         }
-        (game.buildings[houses[1] as usize].as_ref().map(|b| b.burning), crew)
+        (game.buildings[houses[1] as usize].as_ref().map(|b| b.burning), crew, game.burnt)
     };
-    let (saved, crew) = run_with(true);
+    let (saved, crew, burnt) = run_with(true);
     assert!(crew >= 4, "the neighbours should form a bucket line ({crew})");
-    assert_eq!(saved, Some(0), "the house should stand, its fire put out");
-    let (lost, crew) = run_with(false);
+    assert_eq!((saved, burnt), (Some(0), 0), "the house should stand, its fire put out");
+    // (It burns out in 14 hours since 2026-11-29, and is marked out again
+    // before the day is over: counted, not looked for.)
+    let (_, crew, burnt) = run_with(false);
     assert_eq!(crew, 0, "with no water there is no bucket line");
-    assert!(lost.is_none(), "with no water in reach it burns down");
+    assert_eq!(burnt, 1, "with no water in reach it burns down");
 }
 
 /// A fire brigade's wagon puts a fire out with no water near and no bucket
@@ -7451,7 +7460,14 @@ fn a_building_burnt_down_is_marked_out_again() {
     }
     assert!(carpenters(&game).is_empty() && game.rebuilds.len() == 1, "burnt down, to be put back - not while the dead are near: {:?}", carpenters(&game));
     game.skeletons.clear();
-    run(&mut game, 600);
+    // (By day: a building burns out in 14 hours since 2026-11-29, and it
+    // is night by now.)
+    for _ in 0..DAY_TICKS / 100 {
+        run(&mut game, 100);
+        if !carpenters(&game).is_empty() {
+            break;
+        }
+    }
     let now = carpenters(&game);
     assert_eq!(now.len(), 1, "marked out again once the dead are gone");
     let (p, built) = now[0];
@@ -8381,7 +8397,7 @@ fn at_a_stone_wall_a_skeleton_climbs_it_where_it_stands() {
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
     assert!(!game.far.as_ref().unwrap().reaches(256.0, 80.0), "the living cannot get past the wall");
     assert!(game.dead_far.as_ref().unwrap().reaches(256.0, 80.0), "the dead still have a way to it");
-    let dead = |x: f32, y: f32, kind: DeadKind| Skeleton { id: kind as u32, x, y, hp: if kind == DeadKind::Giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0 };
+    let dead = |x: f32, y: f32, kind: DeadKind| Skeleton { id: kind as u32, x, y, hp: if kind == DeadKind::Giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None };
     // A giant held short of the wall, out of its club's reach of it: the
     // skeleton goes on to the wall all the same, and over it where it came.
     let giant = (150.0, 138.0);
@@ -8445,7 +8461,7 @@ fn a_wall_going_up_is_torn_down_and_a_burnt_gatehouse_raised_again() {
     let (nx, ny) = p.normal();
     let out = WALL_WIDTH / 2.0 + 2.0;
     let (sx, sy) = (p.x + nx * l.outside * out, p.y + ny * l.outside * out);
-    game.skeletons.push(Skeleton { id: 0, x: sx, y: sy, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (p.x, p.y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+    game.skeletons.push(Skeleton { id: 0, x: sx, y: sy, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (p.x, p.y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     // (Nobody to mend it meanwhile: a breach is mended with the dead near,
     // since 2026-11-26.)
     game.npcs.clear();
@@ -9386,7 +9402,7 @@ fn up_on_the_wall_out_of_reach() {
     assert!((at.0 - sword.x).hypot(at.1 - sword.y) < 12.0, "just below the swordsman");
     let hold = |game: &mut Game, at: (f32, f32), wait: bool| {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: if wait { u16::MAX } else { 0 }, prey: Prey::None, reached: false, aim: u16::MAX, look: at, striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+        game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: if wait { u16::MAX } else { 0 }, prey: Prey::None, reached: false, aim: u16::MAX, look: at, striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     };
     for _ in 0..600 {
         hold(&mut game, at, false);
@@ -9682,7 +9698,7 @@ fn a_camp_is_struck_before_the_company_moves() {
     assert!((a.0 - 900.0).hypot(a.1 - 1300.0) < 3.0, "and then off where it was sent");
     // The dead 300 px off: no camp.
     let (mut game, _) = posted_company(95, |_| {});
-    game.skeletons.push(Skeleton { id: 0, x: 1200.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+    game.skeletons.push(Skeleton { id: 0, x: 1200.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     game.companies[0].order = ashenfort::sim::war::Order::Hold;
     let day = game.clock.day();
     while game.clock.day() == day {
@@ -9803,7 +9819,7 @@ fn a_tower_has_its_own_crew() {
     let arrows: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
     for _ in 0..200 {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x: 760.0 + BOW_RANGE * 1.3, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+        game.skeletons.push(Skeleton { id: 0, x: 760.0 + BOW_RANGE * 1.3, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
         game.tick();
     }
     let after: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
@@ -10285,7 +10301,7 @@ fn a_giant_breaks_through_a_wall_raised_again_once_it_is_gone() {
     // On until the dead's way in has been worked out with the wall there.
     run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
     assert!(game.dead_far.is_some(), "the dead's way in is known");
-    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 150.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0 });
+    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 150.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0, lured: None });
     let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
     let mut broke = None;
     let mut through = false;
@@ -10357,7 +10373,7 @@ fn swords_and_arrows_bring_a_giant_down() {
     game.apply(Command::Hire(barracks, 8, Arm::Sword)).unwrap();
     game.apply(Command::Hire(archery, 6, Arm::Bow)).unwrap();
     run(&mut game, 2 * DAY_TICKS);
-    game.skeletons.push(Skeleton { id: 0, x: 420.0, y: 300.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (420.0, 300.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0 });
+    game.skeletons.push(Skeleton { id: 0, x: 420.0, y: 300.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (420.0, 300.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0, lured: None });
     run(&mut game, DAY_TICKS / 2);
     assert!(game.skeletons.is_empty() && game.slain == 1, "the giant should be brought down: {:?}", game.skeletons.first().map(|g| g.hp));
 }
@@ -10434,7 +10450,7 @@ fn a_staffed_ballista_brings_down_a_giant_from_afar() {
             game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
         });
         assert!(crewed, "its crew of two should come to it");
-        game.skeletons.push(Skeleton { id: 0, x: 256.0 + (BALLISTA_RANGE - 4.0) * 0.7, y: 260.0 + (BALLISTA_RANGE - 4.0) * 0.7, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0 });
+        game.skeletons.push(Skeleton { id: 0, x: 256.0 + (BALLISTA_RANGE - 4.0) * 0.7, y: 260.0 + (BALLISTA_RANGE - 4.0) * 0.7, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0, lured: None });
         let mut first_hit = None;
         for _ in 0..DAY_TICKS / 3 {
             game.tick();
@@ -10485,7 +10501,7 @@ fn a_company_posted_by_a_ballista_works_it() {
         game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
     });
     assert!(working, "two of the swordsmen should work the ballista");
-    game.skeletons.push(Skeleton { id: 0, x: 256.0 + (BALLISTA_RANGE - 4.0) * 0.7, y: 260.0 + (BALLISTA_RANGE - 4.0) * 0.7, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0 });
+    game.skeletons.push(Skeleton { id: 0, x: 256.0 + (BALLISTA_RANGE - 4.0) * 0.7, y: 260.0 + (BALLISTA_RANGE - 4.0) * 0.7, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0, lured: None });
     // Its crew looses at the giant as it comes into range. (Whether the
     // company then brings it down in the melee that follows - the crew
     // leave the ballista to meet it - turns on where it comes in: since
@@ -10738,7 +10754,7 @@ fn the_sim_notes_what_there_is_to_hear() {
     game.sounds.clear();
     for k in 0..3 {
         let (x, y) = (400.0 + k as f32 * 8.0, 300.0);
-        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     }
     let mut heard = std::collections::HashSet::new();
     for _ in 0..DAY_TICKS / 4 {
@@ -11475,7 +11491,7 @@ fn soldiers_better_their_kit_from_a_store_close_by() {
     let post = (1700.0, 950.0);
     game.apply(Command::Move(id, post)).unwrap();
     // One of the dead stands in sight of the post, out of reach (held there).
-    game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 690.0, hp: 200, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+    game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 690.0, hp: 200, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     let swordsmen = |game: &Game| game.soldiers.iter().filter(|s| s.company == id).map(|s| s.armour).collect::<Vec<u8>>();
     let at_post = |game: &Game, post: (f32, f32)| game.soldiers.iter().filter(|s| s.company == id).all(|s| (s.x - post.0).hypot(s.y - post.1) < 60.0);
     assert!((0..2 * DAY_TICKS).any(|_| {
@@ -12146,7 +12162,9 @@ fn a_villager_shoots_the_dead_then_goes_on() {
                 }
                 game.tick();
             }
-            assert!(fled && game.skeletons[0].hp < hp, "the dead struck, then off to shelter as it comes on");
+            // (Off to shelter as it comes on - or it has turned to a
+            // building near it and tears at that, since 2026-11-29.)
+            assert!((fled || game.skeletons[0].lured.is_some()) && game.skeletons[0].hp < hp, "the dead struck, then off to shelter as it comes on");
         } else {
             assert!(fled && left > 0 && left < arrows, "shot at it, then off to shelter with {left} arrows left as it came close");
         }
@@ -12276,7 +12294,7 @@ fn swordsmen_break_the_line_to_fight() {
     // Three of the dead come up close in front of the line.
     for (i, side) in [-14.0f32, 0.0, 14.0].into_iter().enumerate() {
         let (x, y) = (anchor.0 + facing.0 * 30.0 - facing.1 * side, anchor.1 + facing.1 * 30.0 + facing.0 * side);
-        game.skeletons.push(Skeleton { id: 900 + i as u32, x, y, hp: 40, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+        game.skeletons.push(Skeleton { id: 900 + i as u32, x, y, hp: 40, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     }
     let (mut broke, mut wheeled) = (0usize, 0.0f32);
     for _ in 0..3000 {
@@ -12969,7 +12987,7 @@ fn a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended() {
     let (ox, oy) = (gx - g.door.0 as f32, gy - g.door.1 as f32);
     let (nx, ny) = (ox / ox.hypot(oy), oy / ox.hypot(oy));
     let at = (gx + nx * (WALL_WIDTH / 2.0 + 3.0), gy + ny * (WALL_WIDTH / 2.0 + 3.0));
-    game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (gx, gy), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0 });
+    game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (gx, gy), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
     let (mut burnt, mut struck) = (false, false);
     let work = Kind::Gate.build_work();
     for _ in 0..40 * STRIKE_TICKS as u32 {

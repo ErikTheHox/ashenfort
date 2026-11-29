@@ -125,6 +125,11 @@ pub struct Skeleton {
     /// goes on to set alight.
     pub reached: bool,
     pub aim: u16,
+    /// The building it has turned to, to tear it down: beside it, or on
+    /// its way there (siege-plan.md, B). No more than TEAR_CROWD have
+    /// one building (`Game::swarm`).
+    #[serde(default)]
+    pub lured: Option<u16>,
     /// Turned toward, and whether it is striking (for the picture).
     pub look: (f32, f32),
     pub striking: bool,
@@ -421,7 +426,7 @@ impl Skeleton {
             DeadKind::Armoured => ARMOURED_HP,
             DeadKind::Bloated => BLOATED_HP,
         };
-        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0 }
+        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None }
     }
 
     pub fn giant(&self) -> bool {
@@ -1333,6 +1338,14 @@ impl Game {
             self.keep_town_reach();
         }
         self.keep_built();
+        // (How many are on each building, tearing at it or turned to it.)
+        self.swarm.clear();
+        self.swarm.resize(self.buildings.len(), 0);
+        for b in self.skeletons.iter().filter_map(|s| s.lured) {
+            if let Some(n) = self.swarm.get_mut(b as usize) {
+                *n = n.saturating_add(1);
+            }
+        }
         let mut arrays = self.keep_musters();
         if self.skeletons.len() >= DEAD_MANY {
             arrays.living = Some(Living::of(self));
@@ -1482,24 +1495,49 @@ impl Game {
                 });
                 if s.wait == 0 {
                     s.wait = swing;
-                    self.batter(b, GIANT_BLOW);
+                    // (One blow fells what is no work, no soldiers'
+                    // building and not the hall: a play tester,
+                    // 2026-11-29 - "giants hamaering any building non
+                    // army or town hall, will be insta destroyed".)
+                    let stout = self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid() || stout(b.kind()) || b.kind() == Kind::TownHall);
+                    self.batter(b, if stout { GIANT_BLOW } else { 1.0 });
                 }
                 return;
             }
-        } else if !hound
-            && !necro
-            && s.wait == 0
-            && let Some(b) = self.building_beside(s.x, s.y, false)
-        {
-            s.wait = swing;
-            s.look = self.buildings[b as usize].as_ref().map_or(s.look, |b| (b.pose.x, b.pose.y));
-            // (A wall's section or a gatehouse going up is torn down, and
-            // a gatehouse standing - it is stone; what stands finished,
-            // set alight.)
-            if self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid() && (!b.built || b.kind() == Kind::Gate)) {
-                self.batter(b, SKELETON_BLOW);
-            } else {
-                self.set_alight(b);
+        } else if !hound && !necro {
+            // A skeleton at a building tears at it with its hands, and
+            // sets alight what will burn (the owner, 2026-11-29: both;
+            // siege-plan.md, B) - standing at it till it falls, while
+            // there is room at it (`TEAR_CROWD`); one with no room there
+            // goes on. A wall's section or a gatehouse it batters in
+            // passing, as ever.
+            let beside = self.building_beside(s.x, s.y, false);
+            let walled = |g: &Game, b: u16| g.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid());
+            match beside {
+                Some(b) if walled(self, b) => {
+                    if s.wait == 0 {
+                        s.wait = swing;
+                        s.look = self.buildings[b as usize].as_ref().map_or(s.look, |b| (b.pose.x, b.pose.y));
+                        self.batter(b, SKELETON_BLOW);
+                    }
+                }
+                Some(b) if s.lured == Some(b) || self.tearing_room(b) => {
+                    if s.lured != Some(b) {
+                        s.lured = Some(b);
+                        if let Some(n) = self.swarm.get_mut(b as usize) {
+                            *n = n.saturating_add(1);
+                        }
+                    }
+                    s.look = self.buildings[b as usize].as_ref().map_or(s.look, |b| (b.pose.x, b.pose.y));
+                    if s.wait == 0 {
+                        s.wait = swing;
+                        let tough = self.buildings[b as usize].as_ref().is_some_and(|b| stout(b.kind()));
+                        self.set_alight(b);
+                        self.batter(b, if tough { SKELETON_BLOW * TEAR_TOUGH } else { SKELETON_BLOW });
+                    }
+                    return;
+                }
+                _ => {}
             }
         }
         // Off its way with no building near: it has not come to the town,
@@ -1526,7 +1564,12 @@ impl Game {
         }
         s.reached |= dir == DIR_GOAL || dir == DIR_NONE;
         if s.reached {
-            // There: on to the nearest building that will burn.
+            // There: to the building it has turned to (`to_lured`); else
+            // on to the nearest building that will burn.
+            let pace = self.pace(s);
+            if self.to_lured(s, pace) {
+                return;
+            }
             if hound {
                 // (A hound burns nothing: it roams, on to another building
                 // every HOUND_ROAM ticks - 2026-11-24: one stood on a fire
@@ -1606,6 +1649,12 @@ impl Game {
         let (dx, dy) = DIRS[dir as usize];
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
         let pace = self.pace(s) * self.hurry(s, k, arrays);
+        // Turned to a building near by: straight for it, at the raid's
+        // pace - one free to go only (not held in its rank before the
+        // horn, above): the raid comes on as one.
+        if self.to_lured(s, pace) {
+            return;
+        }
         // On the tide, on open ground: straight for the nearest of the town
         // or of the wall before it (`Tide::aim_at`) - a mindless charge -
         // where the way down the height goes that way too, within some
@@ -2466,14 +2515,134 @@ impl Game {
         }
     }
 
+    /// One of the dead goes for the building it has turned to (siege-plan.md,
+    /// B; a play tester, 2026-11-29: "if they are close to buiudligns like
+    /// in 50px ... the skeletons will grivitate toward buildings to
+    /// destroy"): a skeleton or an armoured one with none looks, every ten
+    /// ticks, for one within DEAD_LURE with room at it (`lure`); one with
+    /// a building steps straight for it at `pace`, while it stands, is no
+    /// more than twice DEAD_LURE off and the way is open - else it lets
+    /// the building go. Did it step?
+    fn to_lured(&mut self, s: &mut Skeleton, pace: f32) -> bool {
+        if !matches!(s.kind, DeadKind::Skeleton | DeadKind::Armoured) {
+            return false;
+        }
+        if s.lured.is_none() && (self.clock.tick + s.id as u64).is_multiple_of(10) {
+            s.lured = self.lure(s.x, s.y);
+            if let Some(n) = s.lured.and_then(|b| self.swarm.get_mut(b as usize)) {
+                *n = n.saturating_add(1);
+            }
+        }
+        let Some(b) = s.lured else { return false };
+        let to = self.buildings.get(b as usize).and_then(|b| b.as_ref()).filter(|b| tears(b)).map(|b| (b.pose.x, b.pose.y));
+        let step = to.and_then(|(tx, ty)| {
+            let d = (tx - s.x).hypot(ty - s.y);
+            let (nx, ny) = (s.x + (tx - s.x) / d.max(0.01) * pace, s.y + (ty - s.y) / d.max(0.01) * pace);
+            (d <= 2.0 * DEAD_LURE && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny)).then_some(((tx, ty), (nx, ny)))
+        });
+        match step {
+            Some((look, at)) => {
+                (s.look, s.x, s.y) = (look, at.0, at.1);
+                true
+            }
+            None => {
+                s.lured = None;
+                false
+            }
+        }
+    }
+
+    /// Is there room at a building for one more of the dead to tear at it:
+    /// fewer than TEAR_CROWD on it (TEAR_CROWD_HALL on the town hall)?
+    fn tearing_room(&self, b: u16) -> bool {
+        let most = if self.hall == Some(b) { TEAR_CROWD_HALL } else { TEAR_CROWD };
+        self.swarm.get(b as usize).is_none_or(|&n| n < most)
+    }
+
+    /// The nearest building within DEAD_LURE of a place that the dead tear
+    /// at (`tears`) and that has room for one more (`tearing_room`): by its
+    /// middle, looked for in the squares round the place (`keep_built`).
+    fn lure(&self, x: f32, y: f32) -> Option<u16> {
+        let w = self.built.w;
+        if w == 0 || x < 0.0 || y < 0.0 {
+            return None;
+        }
+        let reach = (DEAD_LURE / BUILT_SQUARE).ceil() as i32 + 1;
+        let (sx, sy) = ((x / BUILT_SQUARE) as i32, (y / BUILT_SQUARE) as i32);
+        let mut best: Option<(f32, u16)> = None;
+        for qy in (sy - reach).max(0)..=(sy + reach).min(w as i32 - 1) {
+            for qx in (sx - reach).max(0)..=(sx + reach).min(w as i32 - 1) {
+                let k = qy as usize * w + qx as usize;
+                for &i in &self.built.items[self.built.start[k] as usize..self.built.start[k + 1] as usize] {
+                    let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| tears(b) && !b.kind().laid()) else { continue };
+                    let d = (b.pose.x - x).hypot(b.pose.y - y);
+                    if d <= DEAD_LURE && best.is_none_or(|(least, at)| d < least || (d == least && i < at)) && self.tearing_room(i) {
+                        best = Some((d, i));
+                    }
+                }
+            }
+        }
+        best.map(|b| b.1)
+    }
+
+    /// A damaged building mends by itself (siege-plan.md, B): all of it in
+    /// MEND_DAYS, by the hour, while it stands, is not on fire and none of
+    /// the dead are within FEAR_RADIUS of it. Not the town hall once it
+    /// has fallen.
+    pub(super) fn mend(&mut self) {
+        let hours = (MEND_DAYS * 24).max(1);
+        let hurt: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.burning == 0 && b.progress > 0 && b.progress < b.kind().build_work())).collect();
+        for i in hurt {
+            let Some(b) = self.buildings[i as usize].as_ref() else { continue };
+            if self.dead_near(b.pose.x, b.pose.y, FEAR_RADIUS) {
+                continue;
+            }
+            if let Some(b) = self.buildings[i as usize].as_mut() {
+                let work = b.kind().build_work();
+                b.progress = (b.progress + (work / hours).max(1)).min(work);
+            }
+        }
+    }
+
     /// A blow on a building: `blow` of its build work knocked off (a
     /// giant's GIANT_BLOW, a skeleton's on a wall going up SKELETON_BLOW).
     /// A wall's section or a gatehouse with nothing left standing is a gap
     /// (`breach`); anything else falls to a ruin.
     pub fn batter(&mut self, b: u16, blow: f32) {
-        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
+        let Some(Some(bd)) = self.buildings.get(b as usize) else { return };
         let work = bd.kind().build_work();
-        bd.progress = bd.progress.saturating_sub(((work as f32 * blow) as u32).max(1));
+        let mut taken = ((work as f32 * blow) as u32).max(1);
+        if bd.kind() == Kind::TownHall {
+            // The town hall falls no sooner than HALL_FALL_TICKS after the
+            // first blow on it, however many tear at it - HALL_HELD_TICKS
+            // while a soldier stands by it: what the blows may take grows
+            // by the tick, from nothing at the first of them (after
+            // HALL_FALL_TICKS without one, the first again).
+            let (at, tick) = ((bd.pose.x, bd.pose.y), self.clock.tick);
+            let held = self.soldiers.iter().any(|s| (s.x - at.0).hypot(s.y - at.1) <= HALL_GUARD);
+            let rate = work as f32 / if held { HALL_HELD_TICKS } else { HALL_FALL_TICKS } as f32;
+            let may = match self.hall_siege {
+                Some((last, may)) if tick < last + HALL_FALL_TICKS as u64 => may + (tick - last) as f32 * rate,
+                _ => rate,
+            };
+            taken = taken.min(may as u32);
+            self.hall_siege = Some((tick, may - taken as f32));
+        }
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
+        bd.progress = bd.progress.saturating_sub(taken);
+        if bd.kind() == Kind::TownHall {
+            // (It is not pulled down: it stands as it fell. With it the
+            // town falls - the owner, 2026-11-29.)
+            let (at, down) = ((bd.pose.x, bd.pose.y), bd.progress == 0);
+            if taken > 0 {
+                self.hear(if down { Noise::Smash } else if blow < GIANT_BLOW { Noise::Blade } else { Noise::Club }, at.0, at.1);
+            }
+            if down && self.over.is_none() {
+                (self.over, self.hall_fell) = (Some(self.clock.day()), true);
+                self.smashed += 1;
+            }
+            return;
+        }
         let (at, laid, down) = ((bd.pose.x, bd.pose.y), bd.kind().laid(), bd.progress == 0);
         self.hear(if down { if laid { Noise::WallFalls } else { Noise::Smash } } else if blow < GIANT_BLOW { Noise::Blade } else { Noise::Club }, at.0, at.1);
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
@@ -2483,6 +2652,9 @@ impl Game {
                 if self.bulldoze(pose.x, pose.y).is_ok() {
                     self.smashed += 1;
                     self.leave_ruin(pose);
+                    // (Marked out again when the dead are gone, as one
+                    // burnt down is.)
+                    self.rebuilds.push(pose);
                 }
             }
             return;
@@ -2856,11 +3028,12 @@ impl Game {
         const WAYS: [(f32, f32); 8] = [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)];
         let (reaches, ways): (&[f32], &[(f32, f32)]) = if giant { (&[3.0, GIANT_REACH], &WAYS) } else { (&[STRIKE_REACH + 1.0], &[WAYS[0], WAYS[2], WAYS[4], WAYS[6]]) };
         let breaks = |b: &Building| match (giant, b.kind().laid() && !b.built) {
-            (true, _) => b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || burns(b.kind())),
+            (true, _) => b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || tears(b)),
             // (A skeleton tears down a wall going up, and a gatehouse
-            // standing; and sets alight what will burn.)
+            // standing; and tears at what stands finished - what will
+            // burn, and the town hall - alight or not.)
             (false, true) => b.kind() != Kind::Moat && b.progress > 0,
-            (false, false) => b.kind() == Kind::Gate || b.burning == 0 && burns(b.kind()),
+            (false, false) => b.kind() == Kind::Gate || tears(b),
         };
         ways.iter()
             .flat_map(|&(ux, uy)| reaches.iter().map(move |&r| (ux * r, uy * r)))
@@ -3112,6 +3285,19 @@ fn garrisons(kind: Kind) -> bool {
     matches!(kind, Kind::Garrison | Kind::MilitiaHall)
 }
 
+/// What the dead tear at with their hands, and a giant clubs (siege-plan.md,
+/// B): a finished building that burns, and the town hall - while anything
+/// of it stands.
+fn tears(b: &Building) -> bool {
+    b.built && b.progress > 0 && (burns(b.kind()) || b.kind() == Kind::TownHall)
+}
+
+/// The soldiers' buildings and the works that are no wall: four times as
+/// long under a skeleton's hands as a house, and a giant's eight blows.
+fn stout(kind: Kind) -> bool {
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
+}
+
 /// What the dead come to the town for (`tide`): a building that burns, the
 /// town hall, the armory - not the works against them, which stand in
 /// their way.
@@ -3234,6 +3420,33 @@ mod tests {
     use super::*;
     use crate::sim::building::Pose;
     use crate::sim::war::Arm;
+
+    /// The town hall under blows (siege-plan.md, B; the play tester,
+    /// 2026-11-29: "town hall should take minimum of 30s to fall, if
+    /// defending npc army are close then 60s to fall"): struck as hard as
+    /// can be every tick it stands HALL_FALL_TICKS from the first blow,
+    /// and HALL_HELD_TICKS with a soldier within HALL_GUARD of it - one
+    /// further off does not hold it.
+    #[test]
+    fn the_hall_holds_twice_as_long_with_a_soldier_by_it() {
+        let stands = |soldier: Option<f32>| {
+            let mut game = Game::with_world(World::blank(512), 3);
+            (game.autonomy, game.locks_off) = (false, true);
+            let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap();
+            if let Some(off) = soldier {
+                game.soldiers.push(crate::sim::war::Soldier::fresh(1, 256.5 + off, 256.5, NONE, Arm::Sword, 0));
+            }
+            (0..10_000u64).find(|_| {
+                game.clock.tick += 1;
+                game.batter(hall, 1.0);
+                game.over.is_some()
+            }).expect("the hall fell")
+        };
+        let (alone, held, far) = (stands(None), stands(Some(HALL_GUARD - 8.0)), stands(Some(HALL_GUARD + 40.0)));
+        assert!(alone.abs_diff(HALL_FALL_TICKS as u64) <= 2, "alone: {alone} ticks");
+        assert!(held.abs_diff(HALL_HELD_TICKS as u64) <= 2, "a soldier by it: {held} ticks");
+        assert_eq!(far, alone, "a soldier further off holds nothing");
+    }
 
     /// What the dead find by square is what a look over the whole town
     /// finds (2026-11-29, `dokumentation/horde-plan.md`, phase 5): the

@@ -13,7 +13,12 @@ every way to the hall's door runs into; and a body in packs of their own did not
 its slowest (the rule merged from main the same day), its packs without a giant standing
 before the town a thousand ticks ahead of the rest. One body, its front laid out in packs
 by the wave's dice, gives the look - several places of the wall struck, ground between
-them, another weight another wave - with the code there was. Each phase says
+them, another weight another wave - with the code there was.
+**Built: B** (2026-11-29; architecture.md, *Health, tearing down, the hall*), as planned but:
+a building mends whether or not it has people of its own (simpler, and a wall mends too);
+the armory counts with the soldiers' buildings; the pull works only for one free to go - not
+out of its rank before the horn - and at the raid's pace, so the raid still comes on as one
+(main's rule of the same day). Each phase says
 here when it is built and what was measured. It follows [horde-plan.md](horde-plan.md) (the
 dead as a tide, built the same day) and changes none of the owner's answers there.
 

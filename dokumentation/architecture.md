@@ -1222,6 +1222,40 @@ day the slowest gathered walker of the whole wave set every walker's own start).
 ticks after they rose, the first of each body at the wall 824 and 844 ticks after it (874 and
 889 while each walker had its own start).
 
+**Health, tearing down, the hall (2026-11-29, [siege-plan.md](siege-plan.md), B).** A
+building's health is `Building::progress` out of its kind's `build_work()` - what a giant's
+blows already took off; no new field. `step_skeleton`: a skeleton or an armoured one with a
+finished building beside it (`building_beside`, which now answers for what the dead tear at -
+`tears`: built, something of it left, burnable or the town hall - alight or not) takes it as
+its own if there is room (`tearing_room`: fewer than `TEAR_CROWD` on it, `TEAR_CROWD_HALL` on
+the hall, by `Game::swarm`, counted from `Skeleton::lured` as each tick begins), stands, and
+every `STRIKE_TICKS` sets it alight and batters it (`SKELETON_BLOW`; `TEAR_TOUGH` of that on
+a `stout` kind: tower, ballista, garrison, militia hall, armory). A wall's section going up
+and a gatehouse it batters in passing, as before. A giant's blow is whole (1.0) on what is
+neither laid, stout nor the hall. `to_lured` is the pull: every ten ticks one with no
+building looks for the nearest within `DEAD_LURE` it can tear at with room (`lure`, over the
+buildings' squares, `keep_built`) and steps straight for it while it stands, is no more than
+twice `DEAD_LURE` off and the step is not barred - called where a walker is free to go (after
+`keeps_rank`, at `pace` times `hurry`: the raid comes on as one) and in the town (`reached`).
+`batter` on the town hall: what the blows may take grows by the tick from the first of them
+(`Game::hall_siege`: the last blow's tick and what is left to take; a rate of the whole in
+`HALL_FALL_TICKS`, in `HALL_HELD_TICKS` while a soldier is within `HALL_GUARD`; begun anew
+after `HALL_FALL_TICKS` without a blow), so it stands that long from the first blow however
+many are at it; at nought `Game::over` and `hall_fell` are set and the hall stands as it
+fell (`pull_down` refuses it, and nothing tears at what has nothing left). The page
+(`ui::menu::Board::hall`) says THE TOWN HALL FELL. A building smashed is pushed to `rebuilds`
+as one burnt out is. `mend` (by the game hour, from `tick`): a built building with health
+missing, not on fire and with none of the dead within `FEAR_RADIUS`, gains a
+`MEND_DAYS * 24`th of its whole. `BURN_TICKS` is 4,200 (7,200). The card (`ui/card.rs`): a
+`Row::Bar` HEALTH in hundredths on the pinned card; and `status::trouble` gives a damaged
+building the `Sign::Damaged` with what is left (after fire and a breach) - the sign over it in
+the world, the town hall's too, which has no card since the same day. The raid trials
+(`headless::follow_raid`) count a walker as come to the works when it has covered what it
+had to go when the horn blew: measured to the works of the moment the raids looked strung
+out, the town's edge drawing back before those behind as the first tear it down.
+Measured (`tests/siege.rs`): ten skeletons round a house have it down in 224 ticks; forty at
+the hall, twenty of them on it, in 601 from the first blow.
+
 **Packs (2026-11-29, [siege-plan.md](siege-plan.md), R3; the owner: "if it is the same valley
 spreading them out when the pathts are close would look realy good, from wave 4").** From raid
 `RAID_PACKS_FROM` (`raids_sent` as the wave rises) a body's front stands in packs. It is one

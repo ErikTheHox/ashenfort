@@ -689,7 +689,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let close = |session: &mut Session, was_paused: bool| session.paused = was_paused;
                 if let Page::Over(table, rank) = page {
                     let score = session.game.score();
-                    let board = Board { score: &score, table, rank: *rank };
+                    let board = Board { score: &score, table, rank: *rank, hall: session.game.hall_fell };
                     let over = board.hit(&ui, input.mx, input.my);
                     board.draw(&mut ui, over);
                     let pressed = input.left_released.then_some(over).flatten();
