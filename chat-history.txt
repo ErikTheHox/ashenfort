@@ -4335,6 +4335,29 @@ clear out any final-defense old stuff on this wm. we are gonna work with the new
 Make it so that death of old age does not show up with a deth icon in game. also if clicked open the window and close the one that is on the ground. i mena remove the icon from the world
   When the player clicks a death skull in the world, the skull is removed. Which window should the click open? -> No window, only remove it
   Villagers who die of old age will get no skull in the world. Should their death notice go too? -> Keep the notice (Recommended)
+== Session f9aa0bd5 (2026-11-29) ==
+Lets look into archenfort-site i would like to have a minimal backend, with statisics, downloads of the game, per day. page views(try to detect bots)
+  How should page views be counted on ashenfort.com, given the site promises 'no trackers, no cookies'? -> Server log only (Recommended)
+  Who should be able to see the /stats page? -> Home IP allowlist
+  What should the small stats service be written in? -> Python stdlib + SQLite (Recommended)
+  Besides downloads and page views per day, what else should be counted? -> Demo starts, Unique visitors/day, Referrers
+  Should requests from your own home addresses be left out of the counts? -> Leave them out (Recommended)
+  What counts as one page view? -> Once per visitor/page/day (Recommended)
+  Go ahead with the plan? -> Yes, build it (Recommended)
+  (ashenfort-site #18; after the deploy /stats answered from outside too and counted nothing: the ingress seems to see every visitor as one address - the owner's kubectl output awaited)
+also change the text "A browser gives the game one processor core where the full game uses all of them, so the demo is cut down:" make the "one processor core" in bold. "The browser demo" chagne to "Full browswer verion of the gamge, limited performance" or shorten version of it. drop "The small map only." it is not true ithink
+  (ashenfort-site #17: the heading "The real game, limited performance", "one processor core" in bold; "The small map only." kept - still true, menu.rs SIZES_OPEN is 1 in a browser)
+Is ther a way to make the game "save" for one slot or one town in the web in local storage?
+  How many save slots should the browser version have? -> One slot, SAVE only (Recommended)
+  Where should the browser keep the save? -> IndexedDB (Recommended)
+  Should I build it now? -> Yes, build it (Recommended)
+
+== Session a6c0ce89 (2026-11-29) ==
+when an player npc die do a small skeleton header floating up and fading out instead. also make the fron wall climb slower, should take 50% longer(before they even can attack the firt npc on the wall. Tell me how long time before they climb and starts attacking?
+  Measured today (speed x1): a skeleton at the wall's foot crawls ~7 s (143 ticks, 3 px) before its first blow can reach the front rank on the walkway, and ~38 s (762 ticks) to cross the whole 16 px wall. Swordsmen reach it after ~5 s. What should take 50% longer? -> Only the way up, make it 20s before the first blow, on the wall they will move normal speed again
+  Today a death puts a skull on a red plate on the map for a whole game day (hover shows when and why). Should the small skull that floats up and fades out replace that plate completely? -> Replace it (Recommended)
+  Who gets the floating skull? 'MOVED AWAY, UNHAPPY' is also recorded as a loss today and gets a plate, though nobody died. -> Deaths only (Recommended)
+
 == Session 73407db9 (2026-11-29) ==
 (The session above, 3223b32c, carried on.)
 giants can keep there speed threw rivers, or just like 20-25% slower
@@ -4932,3 +4955,5 @@ the skeletons can keep the same speed as the giants stay with them while getting
 2026-11-29 10:14 UTC  PR #22: Loss skulls - none for one who died of old age (the notice, the list and the count stay); any other, clicked, is taken away, the loss still listed and counted
 2026-11-29 10:21 UTC  PR #23: The spinner - wool, then hemp, spun into yarn all year in a building of its own; the weaver after it, the farmers spin no more
 2026-11-29 10:45 UTC  PR #24: A raid marches bunched and opens like a drop before the town - its front deep before broad (five ranks at the least, in groups), a column on the march that opens over the last stretch before the halt, no broader than the open ground where it halts, its ranks halted one behind another (99 dead were one rank 1,552 px long, laid over a stream and up against a mountain); tests/raid_march.rs, the raidmap scenario; version 0.2.1
+2026-11-29 13:42 UTC  PR #25: One save in the browser - SAVE and LOAD live there, the one slot kept in the browser's IndexedDB and read by the page before the game starts; no autosave in a browser; a town of 1,020 people saves in 113 ms, 3.9 MB
+2026-11-29 14:09 UTC  PR #27: A stone wall is climbed in 20 s at its foot (out of reach of the blades up there, and they of it), then walked over - till then a crawl all the way, some 760 ticks; where someone dies a small skull floats up and fades out in 3 s, in place of the skull on a plate that stood a day (none for old age, nor for one who moved away)

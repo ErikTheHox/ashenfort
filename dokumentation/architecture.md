@@ -185,7 +185,22 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
     (`tests/field_speed.rs`). Worked out all at once they held the page still for half a second
     in a large town and 1.3 s for the three map-wide fields. A game that waits for its fields
     (`never_wait` off: the title's scene) works them all out when it asks.
-  - *The autosave's writing* (`save::write_behind`) is never asked for: nothing is stored.
+  - *The autosave's writing* (`save::write_behind`) is never asked for: there is no autosave.
+- **The save** (since 2026-11-29; none before - the owner: "one slot or one town in the web").
+  One, the player's (`Slot::Save`), kept by the page in the browser's **IndexedDB** (not
+  localStorage: a few MB of text, where a save is MB of bytes). `save.rs` has a `wasm32` way
+  for `put`, `bytes_of` and `peek`, through functions the page adds to the loader
+  (`af_save_len`, `af_save_read`, `af_save_put`; `web/ashenfort.js`). The page reads the save
+  from IndexedDB **before it starts the game**, so the game has it at once with nothing to
+  wait for; SAVE hands the bytes over and the page writes them while the game goes on (and
+  says so if the browser refuses them). Its first save asks the browser to keep the site's
+  storage (`navigator.storage.persist`). A browser that keeps nothing (some private windows)
+  starts the game without a save after at most 3 s, and SAVE says COULD NOT SAVE. No autosave:
+  packing it would hold up the one thread each midnight. The menus show the one slot (LOAD:
+  "KEPT IN THIS BROWSER ONLY"). The loading code is now in the build (it was dropped while a
+  browser could never read a save): 4.8 to 5.4 MB, 1.6 to 1.8 MB gzipped. Measured 2026-11-29
+  in headless Chromium (software GL) on a ready-made town of 1,020 people (`?town=150`): SAVE
+  113 ms from the click to the page, 3.9 MB; the page reloaded, CONTINUE loaded it.
 - **Sound** (since 2026-11-29; silent before) is the page's own: Web Audio, in
   `web/ashenfort.js`, asked by `audio_web.rs` through functions the page adds to the loader
   (`af_sound_*`), as it hands over its arguments. `kira` is not built for `wasm32` at all
@@ -1181,7 +1196,7 @@ In `step_skeleton` one of the dead in the window goes by the tide's field, not t
 (`way_field`, `way_at`): on open ground straight along `aim_at` where the field's way agrees
 with it within some fifty degrees, else by the field as on the way to the hall (`smooth_way`,
 then cell by cell); at a stone wall its way leads into, a skeleton or one of the armoured
-steps onto it and crawls over (`WALL_CLIMB_PACE`) - anywhere, not only shut out with no giant
+climbs it: `WALL_CLIMB_TICKS` at its foot, counted in `Skeleton::climb` each tick its next step is the wall, then onto it and over at its walking pace, the count run down as it crosses (not dropped at once: pushed back off the edge by its neighbours, it climbed the wall all again) (`climb_pace` is 1 on stone; till 2026-11-29 a crawl all the way, `WALL_CLIMB_PACE`, which timber - stairs, a tower - still is) - anywhere, not only shut out with no giant
 about. Whom it goes for must be on its side of the works (`Tide::side`, in `step_skeleton` for
 the living and in `pulled_to`, `nearest_tinder` and `roam_to` for buildings, `within_works`);
 the pull to a garrison from afar is off while it is on the tide. In `spread` a giant gives way
@@ -2198,8 +2213,10 @@ midnight, hunger, the dead's blows, soldiers fallen or starved). Every loss to t
 deaths, and a household moving away unhappy - is also kept as a `Lost` (its `Loss` cause, tick
 and place) in `Game::losses` by `Game::lose`, the last `LOSSES_KEPT` (since 2026-11-26): the
 people's tip lists them (`ui::losses_lines`), a click on the people figure takes the view to
-each in turn (`Session::loss_turn`), `Session::draw_losses` marks those of the last
-`LOSS_MARK_TICKS` with a skull, and a new one is told as a notice (`seen_loss`). The people
+each in turn (`Session::loss_turn`), `Session::draw_losses` draws a small skull over those of the last
+`LOSS_MARK_TICKS` (60), `LOSS_MARK_RISE` (10) of the interface's pixels higher as they pass and
+fading over the second half (`art::pic_faded`; none for old age nor for one who moved away; till 2026-11-29 a
+skull on a plate for a day, taken away by a click), and a new one is told as a notice (`seen_loss`). The people
 figure and its daily change count `Game::people` - villagers and soldiers. A graveyard (`Kind::Graveyard`)
 is a standing stone (its footprint) beside a gate; its fence is a yard thing, a ring round
 `GRAVE_PEN` open at the gate, like the horse farm's pen, and its trees are cleared first by the

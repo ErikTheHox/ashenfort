@@ -180,6 +180,54 @@ fn after(s: &Storm, all: u32, share: f32) -> u64 {
     s.came.get(((all as f32 * share) as usize).saturating_sub(1)).map_or(u64::MAX, |t| t - s.came[0])
 }
 
+/// A stone wall is climbed at its foot (the owner, 2026-11-29: "20s before
+/// the first blow, on the wall they will move normal speed again"): each
+/// of the dead stands WALL_CLIMB_TICKS before the wall - none is on it
+/// sooner, so out of reach of the blades up there as the soldiers are of
+/// its own - and is then
+/// over it at its walking pace, 16 px in under 80 ticks (some 760 at a
+/// crawl, till then). (Five in six up no later than 40 ticks after the
+/// climb's time - nine in ten, 57 of the 60, while every rank came to the
+/// wall at the same tick: since the skeletons go in rank behind rank, later
+/// that day, those coming up behind shove a few of the ones counting at
+/// the foot along the wall, and seven of the 60 take 40 to 200 ticks
+/// longer.)
+#[test]
+fn a_stone_wall_is_climbed_at_its_foot_and_walked_over() {
+    let mut game = town(Works::Ring);
+    let mut mix = [0u32; 7];
+    mix[0] = 60;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let (mut foot, mut up, mut inside): (HashMap<u32, u64>, HashMap<u32, u64>, HashMap<u32, u64>) = Default::default();
+    for tick in 0..9_000u64 {
+        game.tick();
+        for d in &game.skeletons {
+            // (How far from the middle, the further way: the wall is R - 8 to R + 8 of it.)
+            let out = (d.x - C).abs().max((d.y - C).abs());
+            let (on, within) = (out >= R - 8.0 && out < R + 8.0, out < R - 8.0);
+            if d.climb > 0 && !on && !within {
+                foot.entry(d.id).or_insert(tick);
+            }
+            if on {
+                up.entry(d.id).or_insert(tick);
+            }
+            if within {
+                inside.entry(d.id).or_insert(tick);
+            }
+        }
+        if inside.len() == 60 {
+            break;
+        }
+    }
+    assert_eq!(inside.len(), 60, "all of them over the wall");
+    let climbs: Vec<u64> = up.iter().map(|(id, t)| t - foot[id]).collect();
+    let overs: Vec<u64> = inside.iter().map(|(id, t)| t - up[id]).collect();
+    let most = |v: &[u64], top: u64| v.iter().filter(|&&t| t <= top).count();
+    assert!(climbs.iter().all(|&t| t + 1 >= WALL_CLIMB_TICKS as u64), "none up sooner than the climb takes: {climbs:?}");
+    assert!(most(&climbs, WALL_CLIMB_TICKS as u64 + 40) >= 50, "and five in six no later than 40 ticks after: {climbs:?}");
+    assert!(most(&overs, 80) >= 54, "over the wall at a walk: {overs:?}");
+}
+
 /// A wave meets a sealed wall along its whole face, and all at once: four
 /// fifths of the face's stretches with one of the dead at them (a sixth
 /// before), nine in ten of the wave at the wall within 250 ticks of the

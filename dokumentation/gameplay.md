@@ -1998,10 +1998,11 @@ who joins the army is "a 0 sum change", not a fall in the people; pointing at it
 children and soldiers, who is at work, the travellers and who is on the way, and **what the town
 has lost**: so far by cause - starved, froze, old age, killed by the dead, soldiers fallen, moved
 away unhappy - and the latest five, each with its date and hour. Clicked, it takes the view to
-where the latest was lost, again to the one before, and so on. Where someone was lost a skull on a
-red-rimmed plate marks the spot for a day, saying what it was when pointed at; clicked, it is
-taken away, the loss still listed and counted; and none marks one who died of old age (the owner,
-2026-11-29). A notice says each loss as it happens, old age too. The owner, 2026-11-26: "right now it is a black box"), those without work (and what they do instead;
+where the latest was lost, again to the one before, and so on. Where someone dies a small skull
+floats up from the spot and fades out, in 3 s at speed 1 (the owner, 2026-11-29; till then a
+skull on a red-rimmed plate marked the spot for a day, saying what it was when pointed at, and
+was taken away by a click) - none for one who died of old age (the owner, the same day), nor for
+one who moved away. A notice says each loss as it happens, old age too. The owner, 2026-11-26: "right now it is a black box"), those without work (and what they do instead;
 clicked, since 2026-11-21, they open the work order - its own panel since 2026-11-23),
 free beds, and - only when there are any - the homeless, soldiers and the
 dead on the map (clicked, since 2026-11-25, the skull takes the view to each group of the dead in

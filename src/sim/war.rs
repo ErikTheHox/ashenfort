@@ -3168,7 +3168,7 @@ mod tests {
             game.tick();
         }
         assert!(game.wade_far.as_ref().unwrap().reaches(400.0, 400.0), "not shut out");
-        let dead = |id: u32, x: f32, kind: DeadKind| Skeleton { id, x, y: 400.0, hp: 99, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 400.0), striking: false, kind, step: (0.0, 0.0) };
+        let dead = |id: u32, x: f32, kind: DeadKind| Skeleton { id, x, y: 400.0, hp: 99, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 400.0), striking: false, kind, step: (0.0, 0.0), climb: 0 };
         game.skeletons = vec![dead(1, 380.0, DeadKind::Giant), dead(2, 400.0, DeadKind::Skeleton)];
         let mut highest = 400.0f32;
         for _ in 0..2_000 {

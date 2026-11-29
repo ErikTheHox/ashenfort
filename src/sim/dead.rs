@@ -109,6 +109,9 @@ pub struct Skeleton {
     /// How far it went last tick: bowmen aim ahead of it by this
     /// (`Game::lead`).
     pub step: (f32, f32),
+    /// Ticks it has been climbing the stone wall it stands at the foot of
+    /// (WALL_CLIMB_TICKS takes it up; forgotten again as it crosses).
+    pub climb: u16,
 }
 
 /// A raid come arrayed (the owner, 2026-11-25: "spread out, hold together,
@@ -354,7 +357,7 @@ impl Skeleton {
             DeadKind::Armoured => ARMOURED_HP,
             DeadKind::Bloated => BLOATED_HP,
         };
-        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0) }
+        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0 }
     }
 
     pub fn giant(&self) -> bool {
@@ -1444,11 +1447,18 @@ impl Game {
         } else if hound {
             self.prowl(s, ((tx - s.x) / d, (ty - s.y) / d));
         } else if matches!(s.kind, DeadKind::Skeleton | DeadKind::Armoured) && self.stone(nx, ny) {
-            // At a stone wall its way leads over: over it, at a crawl,
-            // where it stands (the owner, 2026-11-29 - till then only at
-            // a wall with no way in at all, and with no giant to club it
-            // down).
-            (s.x, s.y) = (nx, ny);
+            // At a stone wall its way leads over: over it where it stands
+            // (the owner, 2026-11-29 - till then only at a wall with no
+            // way in at all, and with no giant to club it down). The way
+            // up takes it WALL_CLIMB_TICKS at the wall's foot; up there it
+            // goes on at its walking pace (`climb_pace`), the climb
+            // forgotten as it crosses. (Not at once: one pushed back off
+            // the wall's edge by those beside it climbed it all again.)
+            let up = self.stone(s.x, s.y);
+            s.climb = if up { s.climb.saturating_sub(WALL_CLIMB_TICKS / 40) } else { (s.climb + 1).min(WALL_CLIMB_TICKS) };
+            if up || s.climb == WALL_CLIMB_TICKS {
+                (s.x, s.y) = (nx, ny);
+            }
         }
     }
 
@@ -2225,14 +2235,17 @@ impl Game {
         fell
     }
 
-    /// How fast the dead get on here: a crawl climbing a wall, slow wading a
-    /// moat or a stream, else at their walking pace (1).
+    /// How fast the dead get on here: a crawl climbing a wall's timber,
+    /// slow wading a moat or a stream, else at their walking pace (1) - up
+    /// on a stone wall too, the way up being the wait at its foot
+    /// (WALL_CLIMB_TICKS).
     fn climb_pace(&self, x: f32, y: f32) -> f32 {
         if !self.world.inside(x as i32, y as i32) {
             return 1.0;
         }
         match self.world.cover[self.world.idx(x as usize, y as usize)] {
             M_MOAT => MOAT_WADE_PACE,
+            c if is_stone_wall(c) => 1.0,
             c if is_wall(c) && c != M_GATE => WALL_CLIMB_PACE,
             _ if self.in_water(x, y) => MOAT_WADE_PACE,
             _ => 1.0,
