@@ -34,6 +34,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [hunting/](hunting/README.md) | Screenshots of the hunter's lodge beside the forager's hut, the tannery's barrels at work, and the leatherworker's cutting table |
 | [carts/](carts/README.md) | Screenshots of carts and horses: the logistics center's rail, a timber wagon |
 | [readme/](readme/README.md) | The four pictures the repository's README shows, from the `promo` scenario |
+| [town-hall/](town-hall/README.md) | Screenshots of the town hall (2026-11-29): its barn and yard, the town plan alone when it is clicked, the town screen shown by the house button |
 | [town-plan/](town-plan/README.md) | Screenshots of the town plan panel: even shares and at war |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [debug-tools/](debug-tools/README.md) | Screenshots of the debug tools (F8, 2026-11-29): COMMANDS and ENEMIES, a garrison, a wall and a company there at once, a wave spawned by hand |

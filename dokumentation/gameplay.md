@@ -450,7 +450,7 @@ Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Keys (tab, entry; since 2026-11-23) | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
-| Town hall | `1` (first) | Cross of tiled roofs within coursed stone walls, windows lit at night, benches by the door | Guards | 0 | The centre. It stores nothing since 2026-11-29 (the owner: its capacity is the stores' around it, each clicked for its own; until then it kept about 4,700 food, barley, water and barrels). Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first; and a barn and a storage yard stand with it in the back corners of the cross (two yards until 2026-11-29): the barn, facing away from the hall, holds the settlers' 1,000 food, their hay and barrels, the yard their wood. Its own fire burns coal or wood from the stores nearest |
+| Town hall | `1` (first) | Cross of tiled roofs within coursed stone walls, windows lit at night, benches by the door | Guards | 0 | The centre. It stores nothing since 2026-11-29 (the owner: its capacity is the stores' around it, each clicked for its own; until then it kept about 4,700 food, barley, water and barrels). Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first; and a barn and a storage yard stand with it in the back corners of the cross (two yards until 2026-11-29): the barn, facing away from the hall, holds the settlers' 1,000 food, their hay and barrels, the yard their wood. Clicked, it opens only the town plan (since 2026-11-29). Its own fire burns coal or wood from the stores nearest |
 | House | `1 1` | 19 px square, roofed by its tier (since 2026-11-19: thatch, wood shingles, clay tiles; before, thatch or shingles at random), in one of three shapes: an L - a gabled house across the back and a gabled wing down to the door, a garden bed in the corner between; a T - the same house across the back and the wing down the middle, beds in both front corners; or narrow and gabled, a bed all down one side (mirrored for some). The plot is the same square for all. Windows in its walls lit at night; a porch with a bench and a firewood box; a kitchen garden behind it - beside it only where the ground behind mostly does not grow and no home stands within 46 px (since 2026-11-23; before, on whichever side had the most free ground that grows) - fenced where it meets a road or path; some have crates stacked behind, a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn; a third more with the L's corner bed, half again with the T's two, twice as much with the narrow house's side bed. Pointing at it shows everything it holds by name (each kind of food, water), its fuel in days of winter, and its garden's food this year and last |
 | Farm | `2 1` | Planked barn, hay bales before its door, a round silo and a shingled shed: every farm alike since 2026-11-25 (the owner), the silo at the barn's side and the shed behind it, as the ghost shows it (before, the silo at one side or behind and the shed at the other side or behind, whichever fitted the ground best; farms standing in older saves keep theirs). By the shed a water barrel, always, and two to four crates and barrels | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `1 3` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 0 (5 stone since 2026-11-27, the owner's; 5 wood before) | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
@@ -974,7 +974,8 @@ So the yard beside a forester out in the forest empties its wood toward the hous
 warehouse beside a mill gathers wheat. Click a store to pin its card, and click a good on it to
 change what the store does with it: gather (pull), send away (empty), keep, and back to auto. The
 mouse over a good names it with its setting, "(auto)" if the store worked it out, "(set)" if you
-did. The town hall's card opens with the town screen. `Esc` or a second click closes it.
+did. The town hall has no card since 2026-11-29: what it stored is its barn's and yard's, each
+clicked for its own; clicked, the hall opens only the town plan. `Esc` or a second click closes it.
 
 ### Building cards
 
@@ -1057,10 +1058,10 @@ others stop:
 |---|---|---|---|---|---|
 | Places wanted | all | 84% | half | 16% | none - but one worker stays on until twice the target |
 
-**The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the right,
-just left of that card (since 2026-11-28; at the top left before, where it lay over the town screen). The town hall's
-button at the top of those buttons pins it (since 2026-11-21), so the plan opens without finding
-the hall on the map.
+**The town plan panel** (since 2026-11-18): a click on the town hall shows it at the right, and
+nothing else (since 2026-11-29, the owner's: the hall's card and the town screen opened with it
+before); a second click closes it. (From 2026-11-21 to 29 the house at the top of the left-hand
+buttons opened it too; it shows the town screen now.)
 - **Shares:** a slider for each group - food, wood, stone, metal, war - sets its share of the
   work; moving one moves the others, so the whole is always 100%. A group's aims are multiplied by
   its share against an even one (a fifth): 40% doubles them, 10% halves them (never under a
@@ -1073,7 +1074,7 @@ the hall on the map.
   stone's line. Under WORK the plans and the groups. (From 2026-11-24 to 27 the hall's build
   area was below a rule - its AUTO BUILD box, slider and zones, now on a town planner's panel
   only.) The plan has a pin of its own: pinned, it stays open whatever else opens
-  or closes, the hall's card too, till its X.
+  or closes till its X.
 - **Roads:** the stone a day for stone roads was here from 2026-11-25 to 27; it is the paving
   yard's since (see *Stone roads*).
 - **Ready-made plans:** Peace (food 30, wood 25, stone 20, metal 15, war 10), Growth (25, 30, 25,
@@ -2108,7 +2109,9 @@ the garrisons. An ordered good with no iron (or coal) for it in the stores or at
 waits. A workshop with an order it can make is given all its places, as one put first
 (PRIORITY), till the order is made.
 
-`Tab`, or a click on the town hall, opens the town screen. Its line WORK ORDER opens the **work
+`Tab` opens the town screen, and so does the house at the top of the left-hand buttons: pointed
+at, it shows the screen while the mouse stays on it or on its way to the screen and on the screen;
+clicked, it keeps it open (since 2026-11-29, the owner's; a click on the town hall till then). Its line WORK ORDER opens the **work
 order**, a panel of its own since 2026-11-23 (the owner's, asked 2026-11-21; before, a list on
 the town screen that ran off the bottom of it): the
 trades from the one filled first to the one filled last, each with its hands at work out of the
@@ -2144,15 +2147,14 @@ stay. Births go on, so the town can grow past the cap of itself. The cap
 shows red once the villagers have reached it. The padlock clicked again opens the town to
 newcomers as before; the cap is kept for the next lock.
 
-It, the war panel, the town hall's
-card and the town plan can be dragged anywhere by any part that is not clicked; where they were
+It, the war panel and the town plan can be dragged anywhere by any part that is not clicked; where they were
 put is kept until the game is closed.
 
 Every panel has an X at its top right that closes it (the owner, 2026-11-22): building cards, the
 town plan, a garrison's panel, a company's order menu, the trade panel, the war panel, the town
-screen, statistics, help, the list of where a good is made and a watched villager's note. The X
-on the town hall's card closes the town plan with it; the plan's own X closes only the plan, and
-it opens again with the card. A new game opens on the start message as a window - where to put
+screen, statistics, help, the list of where a good is made and a watched villager's note. The
+town plan's X lets the hall go too, so a click on the hall opens it again (the hall's card closed
+it with it till 2026-11-29). A new game opens on the start message as a window - where to put
 the town hall, F1 for help, the map (its number, layout and kind) and the first wave (DEFAULT, +6
 or +12 DAYS) -
 with an X and a green OK. In a valley it opens with what the town is for (2026-11-23): "This

@@ -1211,7 +1211,7 @@ impl Game {
         // (In one pass over the buildings, not one per good.)
         self.rooms = [0; GOODS];
         self.market_food = 0;
-        for (i, b) in self.buildings.iter().enumerate() {
+        for b in self.buildings.iter() {
             let Some(b) = b.as_ref() else { continue };
             // (Only a store has room: the rest are passed over at once.)
             if b.kind().is_store() && b.built {
