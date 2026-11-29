@@ -2145,7 +2145,7 @@ waits. A workshop with an order it can make is given all its places, as one put 
 
 `Tab` opens the town screen, and so does the house at the top of the left-hand buttons: pointed
 at, it shows the screen while the mouse stays on it or on its way to the screen and on the screen;
-clicked, it keeps it open (since 2026-11-29, the owner's; a click on the town hall till then). Its line WORK ORDER opens the **work
+clicked, it keeps it open (since 2026-11-29, the owner's; a click on the town hall till then). The scroll under it, which opened the town screen alone, is gone (2026-11-29, the owner's: the house does it now); the left-hand buttons are the house, statistics, the war panel and help. Its line WORK ORDER opens the **work
 order**, a panel of its own since 2026-11-23 (the owner's, asked 2026-11-21; before, a list on
 the town screen that ran off the bottom of it): the
 trades from the one filled first to the one filled last, each with its hands at work out of the

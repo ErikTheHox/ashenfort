@@ -850,11 +850,12 @@ fn war_map_button(fw: i32) -> (i32, i32, i32, i32) {
 }
 
 /// The left-hand buttons, one under another at the middle of the left edge:
-/// the house and the scroll (the town screen: the house shows it while
-/// pointed at), statistics, the war panel, help (x, y, w, h).
-pub(crate) fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 5] {
+/// the house (the town screen: it shows it while pointed at), statistics,
+/// the war panel, help (x, y, w, h). (A scroll under the house opened the
+/// town screen too, till 2026-11-29: the owner took it out.)
+pub(crate) fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 4] {
     let s = art::SIDE_ICON + 6;
-    let y0 = fh / 2 - 5 * (s + 2) / 2;
+    let y0 = fh / 2 - 4 * (s + 2) / 2;
     std::array::from_fn(|k| (3, y0 + k as i32 * (s + 2), s, s))
 }
 
@@ -2149,10 +2150,10 @@ impl Session {
                 // The house: the town screen, which pointing at it shows
                 // (`town_hover`), kept open or closed (the owner,
                 // 2026-11-29: the town hall's card and plan till then).
-                Some(0 | 1) => self.people = !self.people,
-                Some(2) => self.stats = !self.stats,
-                Some(3) => self.war = !self.war,
-                Some(4) => self.help = !self.help,
+                Some(0) => self.people = !self.people,
+                Some(1) => self.stats = !self.stats,
+                Some(2) => self.war = !self.war,
+                Some(3) => self.help = !self.help,
                 _ => {}
             }
             if inside(gear_button(fw as i32)) {
@@ -5215,7 +5216,7 @@ impl Session {
         let (gx, gy, gw, gh) = gear_button(fw);
         let lit = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
         art::button_box(frame, gx, gy, gw, gh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
-        art::side_icon(frame, 5, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
+        art::side_icon(frame, 4, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
         // The war map's button under it: the Arms tab's crossed swords,
         // darkened while the war map is off.
         let (mx, my, mw, mh) = war_map_button(fw);
@@ -5443,11 +5444,11 @@ impl Session {
                 }
             }
         }
-        // The left-hand buttons: the house and the scroll (the town screen),
-        // statistics, the war panel, help - lit when open or pointed at.
+        // The left-hand buttons: the house (the town screen), statistics,
+        // the war panel, help - lit when open or pointed at.
         if g.hall.is_some() {
             for (k, (x, y, w, h)) in side_buttons(fh).into_iter().enumerate() {
-                let open = [self.people, self.people, self.stats, self.war, self.help][k];
+                let open = [self.people, self.stats, self.war, self.help][k];
                 let lit = (x..x + w).contains(&self.mouse.0) && (y..y + h).contains(&self.mouse.1);
                 if open {
                     art::chosen_box(frame, x, y, w, h);
@@ -5457,7 +5458,7 @@ impl Session {
                 art::side_icon(frame, k, x + 3, y + 3, art::SIDE_ICON);
                 // The war button: how many of the dead are on the map.
                 let dead = g.skeletons.len() as u32;
-                if k == 3 && dead > 0 {
+                if k == 2 && dead > 0 {
                     art::count_badge(frame, x + w + 2, y + 2, dead);
                 }
             }
@@ -6882,7 +6883,7 @@ mod tests {
             let t = Layout::tabs(&tabs, fw, fh);
             let mini = minimap_rect(fw, fh).0;
             let side = side_buttons(fh);
-            let (side_right, side_top, side_bottom) = (side[0].0 + side[0].2, side[0].1, side[4].1 + side[4].3);
+            let (side_right, side_top, side_bottom) = (side[0].0 + side[0].2, side[0].1, side[3].1 + side[3].3);
             for i in 0..tabs.len() {
                 let (x, y) = t.button(i);
                 assert!(x + t.width(i) <= mini, "tab {i} under the minimap at {fw} wide");

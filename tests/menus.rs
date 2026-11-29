@@ -235,8 +235,8 @@ fn the_house_button_shows_the_town_screen() {
     let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
     let (w, h) = (480, 270);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
-    // (Five buttons of 22 px, 2 apart, centred on the left edge's middle.)
-    let (mx, my) = (3 + 11, h as i32 / 2 - 5 * 24 / 2 + 11);
+    // (Four buttons of 22 px, 2 apart, centred on the left edge's middle.)
+    let (mx, my) = (3 + 11, h as i32 / 2 - 4 * 24 / 2 + 11);
     let point = Input { mx, my, ..Default::default() };
     let click = Input { mx, my, left_pressed: true, ..Default::default() };
     s.frame(&point, 0.0, &mut world, &mut ui);

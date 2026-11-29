@@ -4422,6 +4422,7 @@ now it is the correct key
 so there is a new key ther
 Spinner produces yarn, make the yarn icon a "cone yarn" instead of round to close too wool
 When building a building swap "Left of total" to "Needed resources" starts with 0/20 in wood for example that is more natural
+Remove the "map" icon on the center left menus it is the house now. Or what was it used for before?
 
 == What came of it: pull requests merged into main ==
 
