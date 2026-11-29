@@ -2798,8 +2798,11 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
-    // The town's contentment, pointed at: why it is rising or falling.
+    // The town's contentment, its card opened by a click (2026-11-29; a
+    // tip on hover till then): why it is rising or falling.
+    session.top_card = Some(crate::ui::TopCard::Content);
     snap(&mut session, Input { mx: 45, my: 8, ..Default::default() }, "contentment");
+    session.top_card = None;
     // The arms and the other goods: each a group in the top bar, pointed at
     // (found by moving the mouse along the bar).
     let (mut probe, mut probe_ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
@@ -3244,12 +3247,14 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = None;
     }
     // A loss: its skull on the map, a third of its way up, and the people's
-    // tip listing it.
+    // card listing it (opened by a click since 2026-11-29).
     let (cx, cy) = (session.cam.x, session.cam.y);
     let lost = crate::sim::remember::Lost { cause: crate::sim::remember::Loss::Starved, tick: session.game.clock.tick - LOSS_MARK_TICKS / 3, x: cx + 30.0, y: cy + 20.0 };
     session.game.losses.push(lost);
     session.game.starved += 1;
+    session.top_card = Some(crate::ui::TopCard::People);
     snap(&mut session, Input { mx: 14, my: 6, ..Default::default() }, "losses");
+    session.top_card = None;
     session.game.losses.pop();
     session.game.starved -= 1;
     // The build menu's tip: costs by icon, what it makes as its card's band.

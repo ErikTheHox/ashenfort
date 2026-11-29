@@ -1994,6 +1994,20 @@ there was no iron).
 ## Knowing how things stand
 
 The top bar is three plaques with the world between them, each figure a picture and a number.
+**Since 2026-11-29** (the owner's) its first four figures - the people, the contentment, the
+available workers and the soldiers - open on a click, not on hover: the people, the contentment
+and the soldiers each a card under the figure, in pictures with their words in tips, and the
+available workers the work order. The people's card: everyone, the children and the soldiers;
+yesterday's change, those at work, the free beds; the travellers and those on their way; what
+the town has lost, by cause, a picture each with when the latest was; and a last line that takes
+the view to where the latest was lost, again to the one before. The contentment's: its figure and
+how far it moved since yesterday (the tip says from what, and why when no need changed), the
+happy, content and unhappy houses as faces, and what the houses go without, a picture each with
+how many, four to a row, the most wanted first. The soldiers': those with swords and those with
+bows. The figure clicked again, a click anywhere else, or `Esc` closes the card. Under every
+figure that opens something - a card, a table of goods, the work order - a small gold arrow hangs
+below the plaque, bright while its card is open. (What follows tells what the figures showed on
+hover before.)
 The first holds the people: everyone, the soldiers among them (since 2026-11-26, the owner's: one
 who joins the army is "a 0 sum change", not a fall in the people; pointing at it gives grown-ups,
 children and soldiers, who is at work, the travellers and who is on the way, and **what the town

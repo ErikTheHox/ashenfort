@@ -489,34 +489,6 @@ fn when(tick: u64) -> String {
     format!("Y{} {} {} {:02}:{:02}", c.year() + 1, &SEASON_NAMES[c.season()][..3], c.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32)
 }
 
-/// The people's tip on what the town has lost (the owner, 2026-11-26:
-/// "a way to troubleshoot this as a player"): so far, by cause; the latest
-/// few, when; and that a click shows where.
-fn losses_lines(g: &Game) -> Vec<String> {
-    use crate::sim::remember::Loss;
-    let so_far = |c: Loss| match c {
-        Loss::Starved => g.starved,
-        Loss::Froze => g.frozen,
-        Loss::OldAge => g.died_old,
-        Loss::Killed => g.killed,
-        Loss::Fell => g.fallen,
-        Loss::MovedAway => g.moved_away,
-    };
-    let total: u32 = Loss::ALL.iter().map(|&c| so_far(c)).sum();
-    if total == 0 {
-        return vec!["NOBODY LOST SO FAR".to_string()];
-    }
-    let causes: Vec<String> = Loss::ALL.iter().filter(|&&c| so_far(c) > 0).map(|&c| format!("{} {}", c.name(), so_far(c))).collect();
-    let mut lines = vec![format!("LOST SO FAR {total}: {}", causes.join(", "))];
-    lines.extend(g.losses.iter().rev().take(LOSSES_SHOWN).map(|l| format!("  {} - {}", when(l.tick), l.cause.name())));
-    if !g.losses.is_empty() {
-        lines.push("CLICK: WHERE THE LATEST WAS LOST - AGAIN, THE ONE BEFORE".to_string());
-    }
-    lines
-}
-
-/// The latest losses the people's tip lists.
-const LOSSES_SHOWN: usize = 5;
 
 /// A batch as the build menu's tip shows it: what goes in, each good with
 /// how many, and what comes out.
@@ -533,6 +505,10 @@ enum MenuTip {
     Band(Vec<Batch>),
 }
 
+/// A level line, for a figure that did not move (beside `art::ARROW_UP`
+/// and `ARROW_DOWN`), and a fire pit's flame.
+const LEVEL: [&str; 3] = [".....", "#####", "....."];
+const FLAME: [&str; 6] = ["..#..", ".##..", ".###.", "##.##", "#...#", ".###."];
 /// A clock face, the hours a building takes.
 const CLOCK: [&str; 7] = ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."];
 const TIP_GOLD: [u8; 3] = art::pal::TRIM_LIGHT;
@@ -945,11 +921,25 @@ enum TopPic {
     Good(usize),
 }
 
-/// What pointing at a top bar figure shows: lines, or a table of goods.
+/// What pointing at a top bar figure shows: lines, or a table of goods -
+/// or nothing, a click opening its card or doing what it does.
 #[derive(Clone)]
 enum Tip {
     Lines(Vec<String>),
     Goods(Vec<Cargo>),
+    Card(TopCard),
+    /// The available workers: a click opens the work order.
+    Click,
+}
+
+/// The cards the top bar's first figures open on a click, under the figure
+/// (the owner, 2026-11-29: on a click, not on hover; in pictures, the words
+/// in their tips): the people, the contentment, the soldiers.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum TopCard {
+    People,
+    Content,
+    Soldiers,
 }
 
 /// The top bar's tips, drawn after the cards and panels so that they lie
@@ -1217,9 +1207,15 @@ pub struct Session {
     top_dead: std::cell::Cell<bool>,
     /// The necromancers' count pointed at: a click goes to each in turn.
     top_necro: std::cell::Cell<bool>,
-    /// The people figure pointed at: a click takes the view to where the
-    /// latest loss was, again to the one before (`loss_turn`).
-    top_people: std::cell::Cell<bool>,
+    /// The top bar's card open (`TopCard`), the one whose figure is pointed
+    /// at, and where the open one was last drawn: its figure's left edge,
+    /// and its box.
+    pub(crate) top_card: Option<TopCard>,
+    top_card_hover: std::cell::Cell<Option<TopCard>>,
+    top_card_x: std::cell::Cell<i32>,
+    top_card_box: std::cell::Cell<Option<(i32, i32, i32, i32)>>,
+    /// The people's card's last line clicked: the view to where the latest
+    /// loss was, again to the one before.
     loss_turn: usize,
     dead_turn: usize,
     /// Where the top bar's arrows were last drawn (their left edge): for
@@ -1454,7 +1450,10 @@ impl Session {
             top_workers: Default::default(),
             top_dead: Default::default(),
             top_necro: Default::default(),
-            top_people: Default::default(),
+            top_card: None,
+            top_card_hover: Default::default(),
+            top_card_x: Default::default(),
+            top_card_box: Default::default(),
             loss_turn: 0,
             dead_turn: 0,
             top_arrows_x: Default::default(),
@@ -2153,12 +2152,36 @@ impl Session {
         let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
         let on_wave = (self.game.next_raid().is_some() && inside(wave_plaque(fw as i32))) || inside(war_map_button(fw as i32));
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let top_card_box = self.top_card_box.get().filter(|_| self.top_card.is_some());
+        let on_top_card = top_card_box.is_some_and(|r| inside(r));
+        let over_ui = on_welcome || on_wall_box || on_top_card || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(..) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
         }
         if input.left_pressed {
+            // A top bar card's figure clicked: its card opened, or shut; a
+            // click anywhere else shuts it - on the people's last line, after
+            // taking the view to where the latest loss was, again to the one
+            // before.
+            let was = self.top_card.take();
+            // (What was pointed at when last drawn, if the mouse is still in the bar.)
+            match self.top_card_hover.get().filter(|_| input.my < 2 + PLAQUE_H) {
+                Some(c) => self.top_card = (was != Some(c)).then_some(c),
+                None if on_top_card => {
+                    self.top_card = was;
+                    let losses = &self.game.losses;
+                    if let (Some(TopCard::People), Some((_, y, ..)), false) = (was, top_card_box, losses.is_empty()) {
+                        let card = self.top_card_of(TopCard::People);
+                        if card.row_at(y, input.my) == Some(card.rows.len() - 1) {
+                            let l = losses[losses.len() - 1 - self.loss_turn % losses.len()];
+                            (self.cam.x, self.cam.y) = (l.x, l.y);
+                            self.loss_turn += 1;
+                        }
+                    }
+                }
+                None => {}
+            }
             // A good in the top bar clicked: where it is made, listed (or the
             // list put away); a row of the list clicked: that building shown.
             let top = self.top_goods.borrow().clone();
@@ -2167,14 +2190,6 @@ impl Session {
             } else if self.top_workers.get() {
                 // (The work order: the owner, 2026-11-21.)
                 self.orders = !self.orders;
-            } else if self.top_people.get() {
-                // Where the latest loss was, then the one before, by turns.
-                let losses = &self.game.losses;
-                if !losses.is_empty() {
-                    let l = losses[losses.len() - 1 - self.loss_turn % losses.len()];
-                    (self.cam.x, self.cam.y) = (l.x, l.y);
-                    self.loss_turn += 1;
-                }
             } else if self.top_necro.get() {
                 // A necromancer: the next, by turns.
                 let necros: Vec<(f32, f32)> = self.game.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer).map(|s| (s.x, s.y)).collect();
@@ -2703,7 +2718,7 @@ impl Session {
         if let (Some(seen), Some(l)) = (self.seen_loss, latest)
             && l.tick > seen
         {
-            self.say(&format!("{} - CLICK THE PEOPLE IN THE TOP BAR TO SEE WHERE", l.cause.name()));
+            self.say(&format!("{} - THE PEOPLE IN THE TOP BAR SHOW WHERE", l.cause.name()));
             self.loss_turn = 0;
         }
         self.seen_loss = Some(latest.map_or(self.seen_loss.unwrap_or(0), |l| l.tick));
@@ -3304,6 +3319,8 @@ impl Session {
         let free = self.tool == Tool::None;
         if self.help {
             self.help = false;
+        } else if self.top_card.is_some() {
+            self.top_card = None;
         } else if free && (self.watched.is_some() || self.linked.is_some()) {
             // (The card the same click pinned goes with them.)
             if let Some(Link::Building(i)) = self.linked
@@ -3879,6 +3896,150 @@ impl Session {
             }
         }
         figures
+    }
+
+    /// A card of the top bar's (`TopCard`), in pictures, the words in their
+    /// tips (the owner, 2026-11-29: "with icons as much as possible", the
+    /// contentment "multi row at least").
+    fn top_card_of(&self, which: TopCard) -> card::Card {
+        use crate::sim::content::HouseNeed;
+        use crate::sim::remember::Loss;
+        use card::{Mark, Row};
+        let g = &self.game;
+        let d = &g.daily;
+        let mark = |m: Mark, figure: String, colour: [u8; 3], tip: String| (m, figure, colour, tip);
+        // (Which way a figure went: an arrow up or down, or level.)
+        let trend = |c: i64| -> &'static [&'static str] {
+            match c.signum() {
+                1 => &art::ARROW_UP,
+                -1 => &art::ARROW_DOWN,
+                _ => &LEVEL,
+            }
+        };
+        let (title, rows) = match which {
+            TopCard::People => {
+                let census = g.census();
+                let adults = g.villagers() - census.children;
+                let (_, free_beds) = g.housing();
+                let mut rows = vec![
+                    Row::Marks(vec![
+                        mark(Mark::Pic(art::Pic::People), g.people().to_string(), INK, format!("PEOPLE {} - GROWN-UPS {adults}", g.people())),
+                        mark(Mark::Child, census.children.to_string(), INK, format!("CHILDREN {}", census.children)),
+                        mark(Mark::Good(Cargo::Swords), g.soldiers.len().to_string(), INK, format!("SOLDIERS {}", g.soldiers.len())),
+                    ]),
+                    Row::Marks(vec![
+                        mark(Mark::Glyph(trend(d.people_change as i64)), format!("{:+}", d.people_change), by_change(d.people_change as i64), format!("YESTERDAY {:+}", d.people_change)),
+                        mark(Mark::Good(Cargo::Tools), (adults - census.no_job).to_string(), INK, format!("AT WORK {}", adults - census.no_job)),
+                        mark(Mark::Pic(art::Pic::Bed), free_beds.to_string(), if free_beds == 0 { WARN } else { INK }, format!("FREE BEDS {free_beds}")),
+                    ]),
+                    Row::Marks(vec![
+                        mark(Mark::Good(Cargo::HorseCarts), g.guests().to_string(), DIM, format!("TRAVELLERS PASSING THROUGH {}", g.guests())),
+                        mark(Mark::Good(Cargo::Carts), g.arriving().to_string(), INK, format!("ON THEIR WAY HERE {}", g.arriving())),
+                    ]),
+                ];
+                // What the town has lost (the owner, 2026-11-26: "a way to
+                // troubleshoot this as a player"), by cause, each tipped with
+                // when the latest was.
+                let lost = |c: Loss| match c {
+                    Loss::Starved => g.starved,
+                    Loss::Froze => g.frozen,
+                    Loss::OldAge => g.died_old,
+                    Loss::Killed => g.killed,
+                    Loss::Fell => g.fallen,
+                    Loss::MovedAway => g.moved_away,
+                };
+                let losses: Vec<card::MarkItem> = Loss::ALL
+                    .into_iter()
+                    .filter(|&c| lost(c) > 0)
+                    .map(|c| {
+                        let pic = match c {
+                            Loss::Starved => Mark::Good(Cargo::Bread),
+                            Loss::Froze => Mark::Good(Cargo::Coats),
+                            Loss::OldAge => Mark::Pic(art::Pic::Bed),
+                            Loss::Killed => Mark::Pic(art::Pic::Skull),
+                            Loss::Fell => Mark::Good(Cargo::Swords),
+                            Loss::MovedAway => Mark::Pic(art::Pic::Homeless),
+                        };
+                        let latest = g.losses.iter().rev().find(|l| l.cause == c).map_or(String::new(), |l| format!(" - THE LATEST {}", when(l.tick)));
+                        mark(pic, lost(c).to_string(), if c == Loss::OldAge { DIM } else { WARN }, format!("{} {}{latest}", c.name(), lost(c)))
+                    })
+                    .collect();
+                if !losses.is_empty() {
+                    rows.push(Row::Rule);
+                    rows.push(Row::Marks(losses));
+                }
+                // (Last, so that a click on it is found: `Session::frame`.)
+                if !g.losses.is_empty() {
+                    rows.push(Row::Line("CLICK: WHERE THE LATEST WAS LOST".to_string(), DIM));
+                }
+                ("PEOPLE", rows)
+            }
+            TopCard::Content => {
+                let [happy, content, unhappy] = g.moods();
+                let change = d.content as i64 - d.content_was as i64;
+                let wanting: Vec<HouseNeed> = {
+                    let mut v: Vec<HouseNeed> = HouseNeed::ALL.into_iter().filter(|&n| d.wants[n as usize] > 0).collect();
+                    v.sort_by_key(|&n| std::cmp::Reverse(d.wants[n as usize]));
+                    v
+                };
+                // (Why, when no need changed: houses move a step a day toward
+                // what their needs are worth.)
+                let why = match (change.signum(), wanting.is_empty()) {
+                    (1, true) => " - ALL THEIR NEEDS MET, HOUSES GROW HAPPIER DAY BY DAY",
+                    (1, false) => " - HOUSES STILL GROW HAPPIER, TOWARD WHAT THEIR NEEDS ARE WORTH",
+                    (-1, _) => " - HOUSES GROW UNHAPPIER DAY BY DAY WHILE THEY GO WITHOUT",
+                    _ => "",
+                };
+                let way = match change.signum() {
+                    1 => "RISING",
+                    -1 => "FALLING",
+                    _ => "THE SAME",
+                };
+                let mut rows = vec![
+                    Row::Marks(vec![
+                        mark(Mark::Pic(art::Pic::Content), d.content.to_string(), by_change(change), format!("CONTENTMENT {} OF 100", d.content)),
+                        mark(Mark::Glyph(trend(change)), format!("{change:+}"), by_change(change), format!("{way} SINCE YESTERDAY, FROM {}{why}", d.content_was)),
+                    ]),
+                    Row::Marks(vec![
+                        mark(Mark::Face(0), happy.to_string(), GOOD, format!("HAPPY HOUSES {happy}")),
+                        mark(Mark::Face(1), content.to_string(), INK, format!("CONTENT HOUSES {content}")),
+                        mark(Mark::Face(2), unhappy.to_string(), if unhappy > 0 { WARN } else { INK }, format!("UNHAPPY HOUSES {unhappy}")),
+                    ]),
+                ];
+                // What the houses go without, the most wanted first, four to
+                // a row; each tipped with yesterday's count.
+                if wanting.is_empty() {
+                    rows.push(Row::Line("EVERY NEED MET".to_string(), GOOD));
+                } else {
+                    rows.push(Row::Heading("HOUSES WITHOUT".to_string()));
+                    let need_mark = |n: HouseNeed| match n {
+                        HouseNeed::Food => Mark::Good(Cargo::Bread),
+                        HouseNeed::Warmth => Mark::Good(Cargo::Wood),
+                        HouseNeed::Clothes => Mark::Good(Cargo::Clothes),
+                        HouseNeed::Pottery => Mark::Good(Cargo::Pottery),
+                        HouseNeed::Market => Mark::Pic(art::Pic::Gold),
+                        HouseNeed::FirePit => Mark::Glyph(&FLAME),
+                        HouseNeed::Ale => Mark::Good(Cargo::Ale),
+                        HouseNeed::Variety => Mark::Good(Cargo::Meat),
+                        HouseNeed::Safe => Mark::Good(Cargo::Shields),
+                    };
+                    for chunk in wanting.chunks(4) {
+                        rows.push(Row::Marks(
+                            chunk.iter().map(|&n| mark(need_mark(n), d.wants[n as usize].to_string(), WARN, format!("{} HOUSES WITHOUT {} - {} YESTERDAY", d.wants[n as usize], n.name(), d.wants_was[n as usize]))).collect(),
+                        ));
+                    }
+                }
+                ("CONTENTMENT", rows)
+            }
+            TopCard::Soldiers => {
+                let (soldiers, bowmen) = g.under_arms();
+                ("SOLDIERS", vec![Row::Marks(vec![
+                    mark(Mark::Good(Cargo::Swords), soldiers.to_string(), INK, format!("SOLDIERS {soldiers}")),
+                    mark(Mark::Good(Cargo::Bows), bowmen.to_string(), INK, format!("WITH BOWS {bowmen}")),
+                ])])
+            }
+        };
+        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, groups: Vec::new() }
     }
 
     /// The town screen, as a card (in pictures since 2026-11-23, each with
@@ -4929,69 +5090,25 @@ impl Session {
         // them - the people at the left, then the gold and the stores, and
         // at the right the date with pause and the speeds.
         let census = g.census();
-        let (_, free_beds) = g.housing();
-        let adults = g.villagers() - census.children;
         // (Each figure green if it rose yesterday, red if it fell.)
         let d = &g.daily;
-        // (The people with the soldiers: one who joins the army is not
-        // lost - the owner, 2026-11-26.)
-        let mut people_lines = vec![
-            format!("PEOPLE {} - GROWN-UPS {adults}, CHILDREN {}, SOLDIERS {}", g.people(), census.children, g.soldiers.len()),
-            format!("YESTERDAY {:+}", d.people_change),
-            format!("AT WORK {}", adults - census.no_job),
-            format!("FREE BEDS {free_beds}"),
-            format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
-            format!("ON THEIR WAY HERE {}", g.arriving()),
-        ];
-        people_lines.extend(losses_lines(g));
-        let mut people = vec![(TopPic::Pic(art::Pic::People), g.people().to_string(), by_change(d.people_change as i64), Tip::Lines(people_lines))];
+        // The first four open a card of their own on a click, not on hover
+        // (the owner, 2026-11-29: `TopCard`) - the available workers the
+        // work order. (The people with the soldiers: one who joins the army
+        // is not lost - the owner, 2026-11-26.)
+        let mut people = vec![(TopPic::Pic(art::Pic::People), g.people().to_string(), by_change(d.people_change as i64), Tip::Card(TopCard::People))];
         // Contentment: the lived-in houses' average, green rising and red
-        // falling since the reckoning before; pointing at it, why.
-        let moods = g.moods();
-        if moods.iter().sum::<usize>() > 0 {
-            let mut lines = vec![format!("CONTENTMENT {} OF 100 - {} HAPPY, {} CONTENT, {} UNHAPPY HOUSES", d.content, moods[0], moods[1], moods[2])];
-            let trend = d.content as i64 - d.content_was as i64;
-            if trend != 0 {
-                lines.push(format!("{} SINCE YESTERDAY, FROM {}", if trend > 0 { "RISING" } else { "FALLING" }, d.content_was));
-            }
-            // Why: the needs more or fewer houses went without, most changed first.
-            let mut why: Vec<(i32, crate::sim::content::HouseNeed)> = crate::sim::content::HouseNeed::ALL.into_iter().map(|n| (d.wants[n as usize] as i32 - d.wants_was[n as usize] as i32, n)).filter(|&(c, _)| c != 0).collect();
-            why.sort_by_key(|&(c, _)| -c.abs());
-            // (No need changed: houses move a step a day toward what their
-            // needs are worth.)
-            let wanting = d.wants.iter().any(|&w| w > 0);
-            if trend != 0 && why.is_empty() {
-                lines.push(match (trend > 0, wanting) {
-                    (true, false) => "ALL THEIR NEEDS MET, HOUSES GROW HAPPIER DAY BY DAY".to_string(),
-                    (true, true) => "HOUSES STILL GROW HAPPIER, TOWARD WHAT THEIR NEEDS ARE WORTH".to_string(),
-                    (false, _) => "HOUSES GROW UNHAPPIER DAY BY DAY WHILE THEY GO WITHOUT".to_string(),
-                });
-            }
-            for (c, n) in why.into_iter().take(3) {
-                lines.push(format!("{} HOUSES WITHOUT {} ({} TO {})", if c > 0 { "MORE" } else { "FEWER" }, n.name(), d.wants_was[n as usize], d.wants[n as usize]));
-            }
-            // And what most go without.
-            if let Some(n) = crate::sim::content::HouseNeed::ALL.into_iter().filter(|&n| d.wants[n as usize] > 0).max_by_key(|&n| d.wants[n as usize]) {
-                lines.push(format!("MOST WANTED: {} ({} HOUSES)", n.name(), d.wants[n as usize]));
-            }
-            people.push((TopPic::Pic(art::Pic::Content), d.content.to_string(), by_change(trend), Tip::Lines(lines)));
+        // falling since the reckoning before.
+        if g.moods().iter().sum::<usize>() > 0 {
+            people.push((TopPic::Pic(art::Pic::Content), d.content.to_string(), by_change(d.content as i64 - d.content_was as i64), Tip::Card(TopCard::Content)));
         }
-        people.push((
-            TopPic::Pic(art::Pic::NoWork),
-            census.no_job.to_string(),
-            if census.no_job > 0 { INK } else { DIM },
-            Tip::Lines(vec![
-                format!("AVAILABLE WORKERS {}", census.no_job),
-                format!("BUILDING {}, CARRYING {}, IDLE {}", census.building, census.carrying, census.no_job - census.building - census.carrying),
-                "CLICK: THE WORK ORDER".to_string(),
-            ]),
-        ));
+        people.push((TopPic::Pic(art::Pic::NoWork), census.no_job.to_string(), if census.no_job > 0 { INK } else { DIM }, Tip::Click));
         if g.homeless() > 0 {
             people.push((TopPic::Pic(art::Pic::Homeless), g.homeless().to_string(), WARN, Tip::Lines(vec![format!("HOMELESS {} - THEY NEED HOUSES", g.homeless())])));
         }
-        let (soldiers, bowmen) = g.under_arms();
+        let (soldiers, _) = g.under_arms();
         if soldiers > 0 {
-            people.push((TopPic::Good(Cargo::Swords as usize), soldiers.to_string(), INK, Tip::Lines(vec![format!("SOLDIERS {soldiers}, {bowmen} OF THEM WITH BOWS")])));
+            people.push((TopPic::Good(Cargo::Swords as usize), soldiers.to_string(), INK, Tip::Card(TopCard::Soldiers)));
         }
         if g.the_dead() > 0 {
             let groups = g.dead_groups().len();
@@ -5101,7 +5218,7 @@ impl Session {
         let mut workers_hover = false;
         let mut dead_hover = false;
         let mut necro_hover = false;
-        let mut people_hover = false;
+        let mut card_hover = None;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
@@ -5138,11 +5255,24 @@ impl Session {
                 }
                 text(frame, ix + art::TOP_ICON + 2, 2 + (PLAQUE_H - CHAR_H) / 2, label, *colour);
                 if (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1) {
-                    tip = Some((ix, item_tip));
+                    match item_tip {
+                        Tip::Card(c) => card_hover = Some(*c),
+                        Tip::Click => {}
+                        _ => tip = Some((ix, item_tip)),
+                    }
                     workers_hover = matches!(*pic, TopPic::Pic(art::Pic::NoWork));
                     dead_hover = matches!(*pic, TopPic::Pic(art::Pic::Skull));
                     necro_hover = matches!(*pic, TopPic::Pic(art::Pic::Necromancer));
-                    people_hover = matches!(*pic, TopPic::Pic(art::Pic::People));
+                }
+                // Under a figure that opens something, a small arrow (the
+                // owner, 2026-11-29), bright while its card is open.
+                if matches!(item_tip, Tip::Goods(_) | Tip::Card(_) | Tip::Click) {
+                    let open = matches!(item_tip, Tip::Card(c) if self.top_card == Some(*c));
+                    if open {
+                        self.top_card_x.set(ix);
+                    }
+                    let cx = ix + (art::TOP_ICON + 2 + text_width(label)) / 2;
+                    art::glyph(frame, &art::ARROW_DOWN, cx - 2, 2 + PLAQUE_H, if open { [255, 240, 200] } else { TIP_GOLD });
                 }
                 ix += item_w(label);
             }
@@ -5151,7 +5281,7 @@ impl Session {
         self.top_workers.set(workers_hover);
         self.top_dead.set(dead_hover);
         self.top_necro.set(necro_hover);
-        self.top_people.set(people_hover);
+        self.top_card_hover.set(card_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,
@@ -5464,6 +5594,19 @@ impl Session {
     /// of a good pointed at, a plaque's lines, the wave timer's.
     fn draw_top_tips(&self, frame: &mut Frame, tips: TopTips) {
         let fw = frame.w as i32;
+        // The top bar's card open, under its figure, and its marks' tips.
+        let open = self.top_card.map(|c| {
+            let card = self.top_card_of(c);
+            let (w, h) = card.size();
+            // (Clear of the left-hand buttons, as the goods' tables.)
+            let (x, y) = ((self.top_card_x.get() - 4).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons())), TOP_BAR + 1);
+            self.draw_card(frame, &card, x, y, None);
+            if let Some(lines) = self.card_tip(&card, x, y, self.mouse.0, self.mouse.1) {
+                draw_tip(frame, self.mouse.0, self.mouse.1, &lines);
+            }
+            (x, y, w, h)
+        });
+        self.top_card_box.set(open);
         match tips.tip {
             Some((_, Tip::Goods(goods))) => self.draw_goods_table(frame, &goods),
             Some((ix, Tip::Lines(lines))) => {
@@ -5475,7 +5618,7 @@ impl Session {
                     text(frame, tx + NOTE_PAD, TOP_BAR + 1 + NOTE_PAD + LINE * k as i32, line, INK);
                 }
             }
-            None => {}
+            Some((_, Tip::Card(_) | Tip::Click)) | None => {}
         }
         if let Some(lines) = tips.wave {
             let (wx, wy, ww, wh) = wave_plaque(fw);
@@ -5830,6 +5973,48 @@ mod tests {
         go(&mut s, house, true);
         go(&mut s, away, false);
         assert!(town(&s).is_some() && s.people, "clicked: kept open");
+    }
+
+    /// The people figure at the top bar's left opens its card on a click,
+    /// not on hover (the owner, 2026-11-29); its last line clicked takes the
+    /// view to where the latest loss was; Esc closes it, and so does a click
+    /// anywhere else.
+    #[test]
+    fn the_people_open_their_card_on_a_click() {
+        use crate::sim::building::Pose;
+        use crate::sim::remember::{Loss, Lost};
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.losses.push(Lost { cause: Loss::Starved, tick: game.clock.tick, x: 100.0, y: 400.0 });
+        game.starved += 1;
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mut go = |s: &mut Session, (mx, my): (i32, i32), press: bool, keys: Vec<Key>| {
+            s.frame(&Input { mx, my, left_pressed: press, left_down: press, keys, ..Default::default() }, 0.0, &mut world, &mut ui);
+        };
+        // (The people figure, found by pointing along the bar.)
+        let people = (0..60).map(|mx| (mx, 8)).find(|&at| {
+            go(&mut s, at, false, vec![]);
+            s.top_card_hover.get() == Some(TopCard::People)
+        });
+        let people = people.expect("the people in the top bar");
+        assert!(s.top_card.is_none() && s.top_goods.borrow().is_none(), "nothing on hover");
+        go(&mut s, people, true, vec![]);
+        go(&mut s, people, false, vec![]);
+        assert_eq!(s.top_card, Some(TopCard::People), "a click opens it");
+        let (x, y, cw, ch) = s.top_card_box.get().expect("drawn");
+        assert!(x >= beside_side_buttons(), "clear of the left-hand buttons");
+        let card = s.top_card_of(TopCard::People);
+        let last = (y..y + ch).find(|&my| card.row_at(y, my) == Some(card.rows.len() - 1)).expect("its last line");
+        go(&mut s, (x + cw / 2, last), true, vec![]);
+        assert_eq!(((s.cam.x, s.cam.y), s.top_card), ((100.0, 400.0), Some(TopCard::People)), "the view at the loss, the card open");
+        go(&mut s, (x + cw / 2, last), false, vec![Key::Cancel]);
+        assert!(s.top_card.is_none(), "Esc closes it");
+        go(&mut s, people, true, vec![]);
+        go(&mut s, (300, 200), true, vec![]);
+        assert!(s.top_card.is_none(), "a click elsewhere too");
     }
 
     /// A tower pointed at shows every tower's reach: its own in gold, the
