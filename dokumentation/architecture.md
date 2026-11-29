@@ -1032,7 +1032,15 @@ rank (its rank is 0 whatever `Fold::place` says). Till then each held only to th
 them all, which a few giants hardly moved: the skeletons were at the halt 1,500 ticks before a
 giant that had 1,700 px to walk, waited out `RAID_MUSTER_TICKS` and stormed without it, and it
 came on alone. Now the first halts with its giants there and the horn blows 140 to 290 ticks
-later.
+later. A raid just risen has its giants in its midst and their place at its head: while they
+are two ranks and more behind it (`Front::hurry`) they go as fast as its fastest
+(`Game::hurry`), where else the whole raid stood where it rose till they had walked there.
+
+*Halted, nobody is pushed inside the line.* The step aside toward a walker's place is across a
+straight line, and the halt's line bends with the wall: before the horn `keeps_rank` refuses a
+push that would take a walker nearer the town than where it halts (`RAID_MUSTER` and its rank
+out) - along the line, or back out to it, only. (Of a thousand halted before a round town
+seventy had been slid 40 px and more inside it, into bowshot: the raid trials.)
 
 Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers

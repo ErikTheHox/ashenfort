@@ -185,6 +185,52 @@ fn a_raid_keeps_to_its_slowest() {
     assert!(horn - halted <= 700, "gathered soon: the horn {} ticks after the first halted", horn - halted);
 }
 
+/// The skeletons go in first (the owner, 2026-11-29: "high end units should
+/// not go first ... make the base skeleton hit the meat grinder first"):
+/// of 300 skeletons, 60 armoured and four giants, the skeletons stand
+/// nearest the wall as the horn blows, the armoured behind them and the
+/// giants behind those; and when the first of the armoured or the giants
+/// comes to the wall, four in five of the skeletons have been there
+/// already. (Till then the slowest set off first so that all came up
+/// together, and a giant walked the 300 px before everyone.)
+#[test]
+fn the_skeletons_go_in_first() {
+    let mut game = town(None);
+    let mut mix = [0u32; 7];
+    (mix[0], mix[1], mix[2]) = (300, 60, 4);
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    // (How far from the wall's face one stands.)
+    let out = |x: f32| x - (C + R + 8.0);
+    let mean = |game: &Game, kind: DeadKind| {
+        let of: Vec<f32> = game.skeletons.iter().filter(|s| s.kind == kind).map(|s| out(s.x)).collect();
+        of.iter().sum::<f32>() / of.len().max(1) as f32
+    };
+    let (mut horn, mut stood) = (false, (0.0, 0.0, 0.0));
+    let mut came: std::collections::HashSet<u32> = Default::default();
+    let mut before = None;
+    for _ in 0..14_000 {
+        game.tick();
+        if !horn && game.musters[0].storm.is_some() {
+            horn = true;
+            stood = (mean(&game, DeadKind::Skeleton), mean(&game, DeadKind::Armoured), mean(&game, DeadKind::Giant));
+        }
+        for s in game.skeletons.iter().filter(|s| out(s.x) < 24.0) {
+            if s.kind == DeadKind::Skeleton {
+                came.insert(s.id);
+            } else if before.is_none() {
+                before = Some(came.len());
+            }
+        }
+        if before.is_some() {
+            break;
+        }
+    }
+    assert!(horn, "the horn blew");
+    assert!(stood.0 + 8.0 < stood.1 && stood.1 + 8.0 < stood.2, "at the horn the skeletons stand nearest the wall, the armoured behind them, the giants behind those: {stood:?} px out");
+    let before = before.expect("one of the armoured or the giants at the wall");
+    assert!(before >= 240, "the skeletons at the wall first: {before} of 300 there before any of the rest");
+}
+
 /// The front a raid is given: deep before broad, in groups, no broader than
 /// the breadth it is made for and no fewer abreast than twice the square
 /// root of its number.

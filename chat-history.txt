@@ -4303,6 +4303,7 @@ lets check in the current save there is a wave toward town. they line up in a st
 you can kill the current test as well
 now pull latest create a new tag 0.2.1 so it releases the game. Then run tests for end game, check that the enemies holds together before they hit the wal, run tests, simulations. I say that we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats. walls needs to be build over the rivers now. make it so, the wall gate needs to be stone. then run the simulatiosn check that enemies hold togher so no enemy runs ahead and dies alone, make sure they dont ahve strange lines, crows the mountains, dont get stuck. run may simulatiosn for this. DO it all alone, i accept your recomendations ahead of time
 continue, i accept all recomendations
+giants can keep there speed threw rivers, or just like 20-25% slower
 now pull latest create a new tag 0.2.1 so it releases the game. Then run tests for end game, check that the enemies holds together before they hit the wal, run tests, simulations. I say that we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats. walls needs to be build over the rivers now. make it so, the wall gate needs to be stone. then run the simulatiosn check that enemies hold togher so no enemy runs ahead and dies alone, make sure they dont ahve strange lines, crows the mountains, dont get stuck. run may simulatiosn for this. DO it all alone, i accept your recomendations ahead of time
 
 == Session 70908df9 (2026-11-29) ==

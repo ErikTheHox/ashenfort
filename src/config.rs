@@ -190,6 +190,11 @@ pub const WADE_WIDEST: u32 = 6;
 /// has to go over it.
 pub const RIVER_WIDEST: u32 = 48;
 pub const COST_RIVER: u32 = 68;
+/// A giant strides through a river or a stream at GIANT_WADE_PACE of its
+/// pace (the owner, 2026-11-29: "giants can keep there speed threw rivers,
+/// or just like 20-25% slower") - not a moat, which slows it as it does
+/// the rest.
+pub const GIANT_WADE_PACE: f32 = 0.78;
 pub const COST_FIELD: u32 = 32;
 pub const COST_FOREST: u32 = 34;
 /// Cell-average wear at which ground is as cheap as it gets.
@@ -1396,8 +1401,19 @@ pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;
 pub const RAID_MUSTER_LOSS: f32 = 0.1;
 /// After the horn none waits its turn longer than RAID_STORM_WAIT ticks,
-/// and only those gathered are waited for.
+/// and only those gathered are waited for. **The skeletons go in first**
+/// (the owner, 2026-11-29: "high end units should not go first ... make
+/// the base skeleton hit the meat grinder first"): they set off at the
+/// horn; the armoured, the giants, the bloated and the necromancers so as
+/// to come to the town's works RAID_AFTER ticks behind the last of them -
+/// at once, if their own walk is longer than that already, as a giant's
+/// is. (Till then the slowest set off first, so that all came to the walls
+/// at once: a giant walked the 300 px ahead of everyone.) In the ranks too
+/// the skeletons stand before the armoured, and on the march a giant goes
+/// no nearer the column's head than RAID_VAN ranks behind it.
 pub const RAID_STORM_WAIT: u64 = 900;
+pub const RAID_AFTER: u64 = 200;
+pub const RAID_VAN: f32 = 4.0;
 /// The tide (`sim::tide`): the land's height to the dead, made over a
 /// window round the town - its buildings within TIDE_REACH of the hall
 /// (straight east-west and north-south), and TIDE_MARGIN more: a raid halts
