@@ -535,7 +535,8 @@ was found by them, in this order, and is mended:
 8. **A giant a thousand ticks behind its raid at the wall.** The owner, told of it: the
    skeletons keep the giants' pace. After the horn the raid comes on as one.
 
-**The last forty**, on the code as it is merged (the picture of one: `horde/trial_east_1000.png`).
+**The last forty**, on this branch's code before main's margin from rock and water came into
+it (the picture of one: `horde/trial_east_1000.png`).
 None with a fault. Every raid is together as the horn blows - at the least 98 in a hundred of
 it within 250 px of the halt's line. The horn comes 134 to 506 ticks after the first halted
 for a raid of 300, 437 to 1,500 for one of a thousand (the whole wait twice, both before the
@@ -595,6 +596,18 @@ raid's slowest. *Left, in the town*: when the following ended, 3,000 ticks after
 the owner's town shoots half a thousand down from the east and from the north and next to
 none from the south and the west; the made-up towns have twenty bowmen a side, his peaceful
 town nobody.)
+
+**And sixteen again, after main's margin from rock and water was merged in** (siege-plan R1,
+the same day: the dead's ways keep clear of both, and a front stands clear of them - narrower
+before a mountain or a shore, and so deeper): the owner's town from all four sides, 300 and a
+thousand, and the thousands on the eight maps of seeds 1 and 3. None with a fault. Together as
+the horn blows: 1,207 and more of 1,219, 361 and more of 365. One was ever inside the line;
+none stuck, on rock or in water; five slain alone ahead of their raid at the most. The
+arrival is longer for the deeper fronts - nine in ten of a thousand on the maps 467 to 740
+ticks after the first tenth (245 to 548 before), which is 133 px of raid at a giant's pace
+at the most. The trials measure a strung-out arrival by that length now - 210 px at the pace
+the raid storms at, not 600 ticks, which were 210 px at a skeleton's pace when a raid
+stormed at that.
 
 **Looked into and left** - *the horn after the whole wait, a third of a thousand in one bunch
 where the column came to the line* (the owner's town, from the east and from the north).

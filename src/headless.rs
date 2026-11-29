@@ -4378,6 +4378,8 @@ struct RaidReport {
     halted: Option<u64>,
     horn: Option<u64>,
     came: Vec<u64>,
+    /// The pace it storms at: its slowest kind's own.
+    pace: f32,
     /// As the horn blew: how many of it there were, and how many of them
     /// within 250 px of the halt's line - together.
     at_horn: usize,
@@ -4458,11 +4460,14 @@ impl RaidReport {
             }
             _ => {}
         }
-        // (Strung out: the last tenth more than 600 ticks behind the first.)
+        // (Strung out: nine in ten more than 210 px of walking behind the
+        // first tenth, at the pace it storms at - its slowest's. 600 ticks
+        // at a skeleton's pace, as the limit was while a raid stormed at
+        // that; some 1,170 at a giant's, since it keeps to its giants.)
         if let (Some(&first), Some(&last)) = (self.came.get(self.came.len() / 10), self.came.get(self.came.len() * 9 / 10))
-            && last > first + 600
+            && (last - first) as f32 * self.pace > 210.0
         {
-            out.push(format!("strung out: nine in ten at the works {} ticks after the first tenth", last - first));
+            out.push(format!("strung out: nine in ten at the works {} ticks after the first tenth, {:.0} px at its pace", last - first, (last - first) as f32 * self.pace));
         }
         if (self.came.len() as f32) < 0.8 * (self.n as f32 - self.died as f32) {
             out.push(format!("only {} of {} came to the works", self.came.len(), self.n));
@@ -4481,6 +4486,14 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
     use std::collections::{HashMap, HashSet};
     let ids: HashSet<u32> = game.musters.first().map(|m| m.slots.iter().map(|s| s.0).collect()).unwrap_or_default();
     let mut r = RaidReport { n: ids.len(), column: (ids.len() as f32).sqrt().ceil() * RAID_FILE, ..Default::default() };
+    r.pace = game.skeletons.iter().filter(|s| ids.contains(&s.id)).fold(SKELETON_SPEED, |a, s| {
+        a.min(match s.kind {
+            DeadKind::Giant => GIANT_SPEED,
+            DeadKind::Bloated => BLOATED_SPEED,
+            DeadKind::Armoured => ARMOURED_SPEED,
+            _ => SKELETON_SPEED,
+        })
+    });
     let window = raid_window(game);
     let map = |game: &Game, what: &str| {
         if let Some((out, name)) = maps {
