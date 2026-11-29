@@ -3965,8 +3965,8 @@ pub struct Building {
     pub made_days: [u32; crate::config::YEAR_DAYS as usize],
     pub made_at_dawn: u32,
     /// What it made of each good, a day to a slot: today first, then the
-    /// seven days before (`count_made`, turned on at dawn) - for each
-    /// product's figure per day on its card (owner, 2026-11-21).
+    /// seven days before (`count_made`, turned on at dawn) - for its
+    /// card's production list (owner, 2026-11-21).
     #[serde(default)]
     pub made_week: Vec<(Cargo, [u32; 8])>,
     /// A farm's wood from clearing its land - the trees felled sowing,
@@ -4219,11 +4219,6 @@ impl Building {
                 self.made_week.push((c, days));
             }
         }
-    }
-
-    /// What it made of `c` a day, on average over the last seven whole days.
-    pub fn per_day(&self, c: Cargo) -> f32 {
-        self.made_week.iter().find(|(g, _)| *g == c).map_or(0.0, |(_, d)| d[1..].iter().sum::<u32>() as f32 / 7.0)
     }
 
     pub fn made_mut(&mut self) -> &mut u8 {

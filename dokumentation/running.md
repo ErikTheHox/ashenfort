@@ -651,7 +651,6 @@ size with the first wave on its default day, each plank and both buttons are fou
 174. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
 175. A yard and a barn hold one total, one to an item, shared by their goods: a yard 600 (all wood, or half and half of two), a barn 1,000; carts in slots of their own besides (`yards_and_barns_hold_one_total_shared_by_their_goods`).
 176. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
-177. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 178. A carpenter's order is made one of each ordered good in turn, each order counting down, and then it goes back to what the town wants (`a_carpenter_makes_its_order_then_goes_back_to_the_town`).
 179. The goods table's production and consumption are what came in and was used a day over the last four days, the arrows the latest two against the two before (`Game::flow_per_day`).
 180. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the farm's ground and no piece in its pen or lane (`a_camp_is_never_in_an_animal_pen`).
@@ -928,7 +927,6 @@ size with the first wave on its default day, each plank and both buttons are fou
 451. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
 452. A yard and a barn hold one total, one to an item, shared by their goods: a yard 600 (all wood, or half and half of two), a barn 1,000; carts in slots of their own besides (`yards_and_barns_hold_one_total_shared_by_their_goods`).
 453. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
-454. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 455. A carpenter's order is made one of each ordered good in turn, each order counting down, and then it goes back to what the town wants (`a_carpenter_makes_its_order_then_goes_back_to_the_town`).
 456. The goods table's production and consumption are what came in and was used a day over the last four days, the arrows the latest two against the two before (`Game::flow_per_day`).
 457. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the farm's ground and no piece in its pen or lane (`a_camp_is_never_in_an_animal_pen`).

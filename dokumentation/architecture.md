@@ -2891,7 +2891,8 @@ Its haulers' places are `Building::hauler_places` (LOGISTICS_STAFF, twice upgrad
 2026-11-21.) `work_card(b, i, pinned)` builds every row, then pinned lays them
 out on one page under `Row::Heading`s (WORK, STATISTICS) and its goods in two `Card::groups`
 (PRODUCTION, NEEDS), drawn as a grid of icons (since 2026-11-23, `icon-cards-plan.md`; lists
-before): a product shows its `Cell::per_day` in gold under its figure, a need its fill bar.
+before): a good with room here shows its fill bar under its figure (a product its rate a day in
+gold until 2026-11-29, when the owner took it off: the STATISTICS chart has it).
 Since then too: the workers' stepper draws a person per place (`PERSON`, filled at work, up to
 `PIPS_MOST`); the troubles are `Row::Signs` - the status overlay's `Trouble` signs on plates,
 each with its line as its tip, words only for what has no sign (`sim::why`); STATISTICS is a
@@ -2917,7 +2918,7 @@ war map's alert signs). Phase 5: the statistics are a `Card` (`Session::stats_ca
 newlines): the trade panel's goods are icons alone with their names in tips. Phase 6: the town
 plan's groups and the zones are `ArmyPanel::figure`s (`Look::Small`, `Look::Pic`, `Look::Tab` -
 a build menu tab's picture), each with its tip.
-The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
+PRODUCTION also lists every good in `Building::made_week`: it holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the
 dawn pass turns the week on a day. `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into

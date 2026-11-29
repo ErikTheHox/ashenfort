@@ -1486,11 +1486,10 @@ fisheries' fish too), and the past year's total at the right; then a ringed dot 
 there, and a gold padlock with the most the player allows. Then its goods as icons - on a
 workshop or a mine (since 2026-11-24) only what the blocks do not show (a hand cart, hay for its
 horses), in one grid without names; elsewhere, as farms and hunters, under two names:
-PRODUCTION - every good it makes, by-products too (a hunter's hides, a farm's straw), each with
-what it made a day over the last seven whole days in gold under its figure, so a farm that
-harvests all at once shows its week's harvest spread over the week (a product clicked is
-switched off or on) - and NEEDS, everything else it has in stock and its supplies, each with its
-fill bar (a market: STALLS). **The - and +** set the most who may work there (down to none,
+PRODUCTION - every good it makes, by-products too (a hunter's hides, a farm's straw; a product
+clicked is switched off or on), with no figure a day under it since 2026-11-29 (the owner's: the
+STATISTICS chart shows each day) - and NEEDS, everything else it has in stock and its supplies,
+each with its fill bar (a market: STALLS). **The - and +** set the most who may work there (down to none,
 up to all its places): those over it are let go, and the town plan fills no more than that; the
 figure shows gold while set, and + back up to all its places hands the building back to the plan;
 with Ctrl or Shift held, - goes straight to none and + to all.

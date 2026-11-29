@@ -4424,6 +4424,12 @@ the arrow down in the top menus should should have the arrow down on hover, as i
   Where should the 'where it is made' panel open? -> Under the figure (Recommended)
   What should the small arrow under a figure do? -> Only shown on hover
 
+== Session 6c802369 (2026-11-29) ==
+Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
+  Which buildings should lose the daily '+X.X' figure on their PRODUCTION icons? -> All raw-good makers (Recommended)
+  Should the hover tip on those icons also drop its 'X.X A DAY' part? -> Drop it too (Recommended)
+  Only the raw-good makers ever show the figure (a workshop's product is in its block, not the grid). Remove it from the code entirely, or keep a list of 14 kinds that skip it? -> Remove it entirely (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
