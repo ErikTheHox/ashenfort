@@ -4307,6 +4307,11 @@ they target different enemis?
 make the posted company at a tower follow the same rule.
 button should not trigger until mouse up, right now events can go thruew multiple screens. like esc > settings > master volume change as they overlapped on my 1920x1200 fullscreen game.
 make so each window in the garison is individually closable
+Wool -> (yarn?) -> clothes. what buildings are needed?
+that is not logical for a player, can we have a dedicated building instead, sheep farm still need employs during the winter
+  A new spinning building will turn raw fibre into yarn for the weaver. What should it spin, and should the farmers keep spinning? -> Wool and hemp (Recommended)
+  Should the villagers found the spinning house on their own, as they do the weaver? -> Yes, like the weaver (Recommended)
+namme it "spinner" if you dont have a better name for it
 
 == Session 87107f5d (2026-11-29) ==
 clone down git@github.com:ErikTheHox/ashenfort.git forget / remove anything from the final-defense version. my real or name email should not be commited on this ashenfort game
@@ -4910,3 +4915,4 @@ Make it so that death of old age does not show up with a deth icon in game. also
 2026-11-29 09:28 UTC  PR #20: A garrison's card and its panel close one at a time, each by its own X (a town planner's and a paving yard's too)
 2026-11-29 09:44 UTC  PR #21: Ramparts - a building set onto a wall by the player (MILITARY 8 9, 10 wood): the stair a wall is laid with, where it has none, built by the villagers and used by the soldiers as the wall's own are; pulled down with the wall under them
 2026-11-29 10:14 UTC  PR #22: Loss skulls - none for one who died of old age (the notice, the list and the count stay); any other, clicked, is taken away, the loss still listed and counted
+2026-11-29 10:21 UTC  PR #23: The spinner - wool, then hemp, spun into yarn all year in a building of its own; the weaver after it, the farmers spin no more

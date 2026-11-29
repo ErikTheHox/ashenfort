@@ -826,24 +826,40 @@ fn two_cottages_in_a_row_are_joined_into_a_town_house() {
     assert!(homes(&game) >= housed, "nobody lost a home: {} before, {} after", housed, homes(&game));
 }
 
-/// In winter the farmers leave the snowed-over fields and spin hemp into yarn.
+/// The spinner spins yarn in summer as in winter - wool first, keeping
+/// WOOL_KEEP for the coats, then hemp - and the farmers spin no more in
+/// winter (the owner, 2026-11-29).
 #[test]
-fn farmers_spin_yarn_in_winter() {
-    let mut game = bare_game(9);
-    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
-    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    for x in [200.0, 230.0, 290.0] {
-        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
-    }
-    game.place_built(pose(Kind::Well, 256.0, 330.0, 0.0, -1.0)).unwrap();
-    let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
-    game.set_stock(Cargo::Food, 5000);
-    game.set_stock(Cargo::Wood, 5000);
+fn a_spinner_spins_wool_then_hemp_and_the_farmers_no_more() {
+    let town = |season: u64, spinner: bool| {
+        let mut game = bare_game(9);
+        game.clock.tick = season * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        for x in [200.0, 230.0, 290.0] {
+            game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+        }
+        game.place_built(pose(Kind::Well, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
+        let at = spinner.then(|| game.place_built(pose(Kind::Spinner, 256.0, 160.0, 0.0, 1.0)).unwrap());
+        game.set_stock(Cargo::Food, 5000);
+        game.set_stock(Cargo::Wood, 5000);
+        (game, at)
+    };
+    let spun = |game: &Game, at: Option<u16>| game.yarn + at.map_or(0, |i| game.buildings[i as usize].as_ref().unwrap().stored as u32);
+    // Summer: wool spun first, down to what the coats keep, hemp untouched.
+    let (mut game, at) = town(1, true);
+    game.set_stock(Cargo::Wool, WOOL_KEEP + 6);
+    game.set_stock(Cargo::Hemp, 40);
+    run(&mut game, DAY_TICKS);
+    assert!(spun(&game, at) > 0 && game.wool < WOOL_KEEP + 6, "wool spun in summer: {} yarn, {} wool left", spun(&game, at), game.wool);
+    // Then hemp.
+    run(&mut game, DAY_TICKS);
+    assert!(game.hemp < 40, "then hemp: {} left", game.hemp);
+    // Winter, with no spinner: the farmers leave the hemp alone.
+    let (mut game, at) = town(3, false);
     game.set_stock(Cargo::Hemp, 40);
     run(&mut game, 2 * DAY_TICKS);
-    let spun = game.yarn + game.buildings[farm as usize].as_ref().unwrap().yard[3] as u32;
-    assert!(spun > 0, "the farmers should have spun yarn");
-    assert!(game.hemp < 40, "the yarn should have been spun from the hemp in store");
+    assert_eq!((spun(&game, at), game.hemp), (0, 40), "no yarn from the farm");
 }
 
 /// A bridge fitted over a river reaches BRIDGE_ONTO_LAND (6) px onto
@@ -2365,7 +2381,7 @@ fn a_leatherworker_makes_leather_clothes() {
 /// its own (since 2026-11-25; once a year in summer before) - a flock's
 /// worth in any WOOL_DAYS, a little every day, brought in to the stores -
 /// and it is thinned on the first day of autumn to FLOCK_KEEP for meat and
-/// hides. In winter, with no hemp, the farmers spin wool into yarn.
+/// hides. Its wool is spun into yarn at the spinner's.
 #[test]
 fn a_sheep_farm_keeps_a_flock_for_wool() {
     let mut game = bare_game(41);
@@ -2405,8 +2421,9 @@ fn a_sheep_farm_keeps_a_flock_for_wool() {
     assert_eq!(flock(&game), FLOCK_KEEP, "thinned in autumn");
     let lying = game.buildings[fold as usize].as_ref().map_or(0, |b| b.yard[1] as u32);
     assert!(game.hides + lying >= (FLOCK_SIZE - FLOCK_KEEP) as u32, "a hide from each sheep culled");
-    // Winter, no hemp: the farmers spin wool.
+    // Winter, no hemp: the spinner spins the wool.
     until(&mut game, 3 * SEASON_DAYS);
+    game.place_built(pose(Kind::Spinner, 200.0, 280.0, 0.0, 1.0)).unwrap();
     game.set_stock(Cargo::Hemp, 0);
     game.set_stock(Cargo::Wool, 40);
     game.set_stock(Cargo::Yarn, 0);
@@ -6581,6 +6598,38 @@ fn a_fire_brigade_gets_its_wagon_horse() {
     game.set_stock(Cargo::Hay, 100);
     run(&mut game, DAY_TICKS);
     assert_eq!(game.buildings[brigade as usize].as_ref().unwrap().horses, 1, "its wagon horse, led in");
+}
+
+/// The villagers found a spinner once a sheep farm stands, there is wool
+/// to spin beyond what the coats keep, and people will have nothing warm
+/// by spring - the only way to yarn since the farmers spin no more (the
+/// owner, 2026-11-29).
+#[test]
+fn villagers_found_a_spinner_for_the_wool() {
+    let mut game = bare_game(37);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.plan_by_hall();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Woodcutter, 120.0, 330.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::SheepFarm, 400.0, 400.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(8);
+    for n in game.npcs.iter_mut() {
+        n.worn_out = 0;
+    }
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 400);
+    game.set_stock(Cargo::Wool, WOOL_KEEP + 20);
+    game.autonomy = true;
+    let spinner = |g: &Game| g.buildings.iter().flatten().any(|b| b.kind() == Kind::Spinner);
+    let mut ticks = 0;
+    while !spinner(&game) && ticks < (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY) as u32 + 2 * DAY_TICKS {
+        game.tick();
+        ticks += 1;
+    }
+    assert!(spinner(&game), "a spinner marked out for the wool");
 }
 
 /// The villagers found a fire brigade among houses that stand out of reach
@@ -13199,17 +13248,20 @@ fn travellers_pass_through_and_lodge() {
 }
 
 /// An iron mine waits for a coal mine placed - its site is enough; a
-/// weaver for a sheep farm, not a farm (the owner, 2026-11-27).
+/// spinner for a sheep farm, not a farm (the owner, 2026-11-27, of the
+/// weaver then), and a weaver for a spinner (2026-11-29).
 #[test]
 fn an_iron_mine_after_a_coal_mine_and_a_weaver_after_sheep() {
     assert!(Kind::IronMine.requires().iter().any(|any| any == &[Kind::CoalMine]), "a coal mine, no other, before an iron mine");
     assert!(!Kind::IronMine.built_first().contains(&Kind::CoalMine), "its site is enough");
-    assert_eq!(Kind::Weaver.requires(), &[&[Kind::Woodcutter][..], &[Kind::SheepFarm][..]], "a sheep farm, not a farm");
+    assert_eq!(Kind::Spinner.requires(), &[&[Kind::Woodcutter][..], &[Kind::SheepFarm][..]], "a sheep farm, not a farm");
+    assert_eq!(Kind::Weaver.requires(), &[&[Kind::Woodcutter][..], &[Kind::Spinner][..]], "a spinner for its yarn");
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Farm, 400.0, 400.0, 0.0, -1.0)).unwrap();
-    assert_eq!(game.locked(Kind::Weaver), Some("BUILD A SHEEP FARM BEFORE A WEAVER"), "a farm is not enough");
+    assert_eq!(game.locked(Kind::Spinner), Some("BUILD A SHEEP FARM BEFORE A SPINNER"), "a farm is not enough");
+    assert_eq!(game.locked(Kind::Weaver), Some("BUILD A SPINNER BEFORE A WEAVER"));
 }
 
 /// The town's haulers carry stone to a wall going up, though they never

@@ -267,6 +267,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Smelter),
             Tool::Build(Kind::CharcoalBurner),
             Tool::Build(Kind::Tannery),
+            Tool::Build(Kind::Spinner),
             Tool::Build(Kind::Weaver),
             Tool::Build(Kind::TileKiln),
             Tool::Build(Kind::Potter),
@@ -661,6 +662,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => "AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - EVERY HIDE THERE IS, WHILE THERE IS ROOM FOR THE LEATHER".to_string(),
             Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, FOR THOSE WITH NOTHING WARM BY SPRING AND A STOCK BY THE PEOPLE - ARMOUR FIRST; THEN PLAIN CLOTHES OF 2 LEATHER WHILE CLOTHES ARE SHORT".to_string(),
+            Kind::Spinner => format!("WOOL FIRST, KEEPING {WOOL_KEEP} FOR THE COATS, THEN HEMP - WHILE THE WEAVER WILL WANT THE YARN"),
             Kind::Weaver => "FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
@@ -812,6 +814,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Smelter => "smelter",
         Kind::CharcoalBurner => "charcoal",
         Kind::Tannery => "tannery",
+        Kind::Spinner => "spinner",
         Kind::Weaver => "weaver",
         Kind::TileKiln => "tile_kiln",
         Kind::Potter => "potter",
@@ -3454,7 +3457,6 @@ impl Session {
                 let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
                 format!("{} - {adults}/{grown} ADULTS - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}", k.name(), b.input, PANTRY_DAYS * beds as u32)
             }
-            Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
                 Some(s) if s.crop >= CATTLE && s.fenced => format!("{workers} - {} {}{held}", s.herd, FARM_NAMES[s.crop as usize]),
                 Some(s) if s.crop >= CATTLE => format!("{workers} - FENCING FOR {}", FARM_NAMES[s.crop as usize]),
@@ -3514,6 +3516,7 @@ impl Session {
             Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
+            Kind::Spinner => format!("{workers} - {} WOOL OR HEMP TO WORK ON{held}", b.input),
             Kind::TileKiln | Kind::Potter => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
             Kind::ClayPit => format!("{workers}{held}"),
             Kind::Ballista => {

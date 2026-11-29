@@ -894,6 +894,7 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 0, kind: Kind::Leatherworker, x: 380.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Tannery, x: 100.5, y: 300.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Weaver, x: 150.5, y: 250.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Spinner, x: 80.5, y: 220.5, dx: 0.0, dy: 1.0 },
             ];
             let mut placed = Vec::new();
             for p in shops {
@@ -943,6 +944,9 @@ pub fn run(args: &Args) {
                 save_png(&frame, &Path::new(&args.out).join(format!("workshops_{k}.png")), 6);
                 renderer.render(&game, &Camera { x: 110.0, y: 300.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
                 save_png(&frame, &Path::new(&args.out).join(format!("tannery_{k}.png")), 6);
+                // The spinner and the weaver: yarn spun, and woven.
+                renderer.render(&game, &Camera { x: 115.0, y: 235.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
+                save_png(&frame, &Path::new(&args.out).join(format!("spinner_{k}.png")), 6);
             }
         }
         "market" => {
@@ -2618,10 +2622,10 @@ fn title_scene(args: &Args) {
 }
 
 /// Every kind with places to work at (`Kind::jobs`).
-const WORKPLACES: [Kind; 33] = [
+const WORKPLACES: [Kind; 34] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
-    Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
+    Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Spinner, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
     Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::Graveyard, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner, Kind::MassGrave,
     Kind::Henhouse,
 ];
