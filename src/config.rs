@@ -1888,6 +1888,18 @@ pub const BARN_DOOR_NEAR: f32 = 24.0;
 /// 1 - FARM_FOREST_SHY of what it is worth. (By soil alone before: most
 /// farms stood in thick forest, a third of the field sown after two springs.)
 pub const FARM_FOREST_SHY: f32 = 0.75;
+/// And land that is green in the farm aura (the owner, 2026-11-29: "at
+/// least half their area directly around the farm building"): a farm of
+/// the villagers' own stands where FARM_GREEN of the ground directly round
+/// the barn is lush (`Potential::green`), the greenest of the FARM_LOOKS
+/// places they look at; only when the wild feeds no one either do they
+/// take poorer land (`Game::found`). (By the field's worth alone before:
+/// a field all dry grass passed.)
+pub const FARM_GREEN: f32 = 0.5;
+/// Soil of this fertility or more is green in the farm aura (lush grass);
+/// under it yellow, and under 60 red.
+pub const SOIL_GREEN: u32 = 90;
+pub const FARM_LOOKS: u32 = 16;
 /// Houses are founded in blocks of two rows back to back (the owner,
 /// 2026-11-23): the next plot along a row is this far on from the last
 /// house (wall to wall, one pixel apart; two until 2026-11-23), the next

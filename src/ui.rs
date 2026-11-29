@@ -3729,7 +3729,7 @@ impl Session {
                     [240, 150, 40]
                 } else if fertility < 60 {
                     [226, 70, 60]
-                } else if fertility < 90 {
+                } else if fertility < SOIL_GREEN {
                     [232, 204, 70]
                 } else {
                     [110, 214, 100]

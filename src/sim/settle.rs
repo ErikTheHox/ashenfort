@@ -299,7 +299,7 @@ impl Game {
         if afford(Kind::Farm)
             // A dock counts for half: the water freezes in winter.
             && pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER + docks * PEOPLE_PER_DOCK / 2
-            && (self.seek(Kind::Farm, |g| g.found_farm(centre, town, 0.45)) || wild.iter().any(|&kind| afford(kind) && self.seek(kind, |g| g.found_lodge(kind, centre, town))) || self.seek(Kind::Farm, |g| g.found_farm(centre, town, 0.2)))
+            && (self.seek(Kind::Farm, |g| g.found_farm(centre, town, 0.45, FARM_GREEN)) || wild.iter().any(|&kind| afford(kind) && self.seek(kind, |g| g.found_lodge(kind, centre, town))) || self.seek(Kind::Farm, |g| g.found_farm(centre, town, 0.2, 0.0)))
         {
             return;
         }
@@ -1339,14 +1339,19 @@ impl Game {
     }
 
     /// A farm where the land promises the most: outside the town (`town` is
-    /// how far its houses reach), but not too far out. Open ground is
-    /// preferred to forest, which must be cleared before it can be sown.
-    pub fn found_farm(&mut self, centre: (f32, f32), town: f32, at_least: f32) -> bool {
+    /// how far its houses reach), but not too far out. Of the places looked
+    /// at with a field worth `at_least` and `green` of the ground directly
+    /// round the barn green (`Potential::green`), the one with the most
+    /// green round the barn (the owner, 2026-11-29: "the more the green
+    /// directly around the farm building the better"), then the best
+    /// field. Open ground is preferred to forest, which must be cleared
+    /// before it can be sown.
+    pub fn found_farm(&mut self, centre: (f32, f32), town: f32, at_least: f32, green: f32) -> bool {
         let (centre, town) = self.plan_centre(Kind::Farm, centre, town);
         let farms = self.other_farms(None);
         let reach = (130.0 + 14.0 * farms.len() as f32).min(500.0);
-        let mut best: Option<(f32, Pose)> = None;
-        for _ in 0..16 {
+        let mut best: Option<((f32, f32), Pose)> = None;
+        for _ in 0..FARM_LOOKS {
             let (ux, uy) = self.unit();
             let r = self.rng.range(town + 50.0, town + 50.0 + reach);
             let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
@@ -1362,8 +1367,9 @@ impl Game {
             // 2026-11-28; forest no worse than open land before): under
             // trees the hands fell for years before the field is sown.
             let land = self.farm_potential(x, y, None);
-            let promise = land.share * (1.0 - FARM_FOREST_SHY * land.forest);
-            if land.share >= at_least && best.as_ref().is_none_or(|(most, _)| promise > *most) {
+            let open = 1.0 - FARM_FOREST_SHY * land.forest;
+            let promise = (land.green * open, land.share * open);
+            if land.share >= at_least && land.green >= green && best.as_ref().is_none_or(|(most, _)| promise > *most) {
                 best = Some((promise, pose));
             }
         }
