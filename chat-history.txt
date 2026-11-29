@@ -4358,6 +4358,32 @@ when an player npc die do a small skeleton header floating up and fading out ins
   Today a death puts a skull on a red plate on the map for a whole game day (hover shows when and why). Should the small skull that floats up and fades out replace that plate completely? -> Replace it (Recommended)
   Who gets the floating skull? 'MOVED AWAY, UNHAPPY' is also recorded as a loss today and gets a plate, though nobody died. -> Deaths only (Recommended)
 
+/plan Sugestion from play tester:
+Would rebuild army pathfinding
+This will discover new paths to the head quarter even the hidden one after a while.
+this will also give more clear attack paths of the enemny they will no longer hug the walls making them look stupid. we can add a army pathfinding without walls in mind if we want to have one path leading the army to a death zone helping the player, but weight the attack paths randomly. if the path sizes are 5%, 15%, 80% then we can randomize it so the smalest path can take up to 4x one wave next 0x. in case of 4x then 20% of the army takes that path.
+Make multiple paths even in the same valey if they are seperated and hits the walls on different locations, we want many many atack paths maybe 20-30px apart
+this can be a good thing to add also to make player feal building placement is important.
+Suggest bellow will make the army attack random path towards the players base forcing an even defense strategy.
+Also evenly distributing army on different path makes the enemy fell nice. as they attack big part of the wall.
+Also by cordinating the attack as describe you get a fell of all enemy is attacking in a cordinated way'
+When attacking walls the army hold up outside attack range and throw in everything at the same time like a tidal wave, this protects the giants bloaters and so on.
+Stop cleaning up enemy skeletons, make them disapear after 24h, make the ground black, darker
+Plan how to incoperate this into the game. tell me what you think can give the hoard fealing hitting the walls like half mindless beasts.
+Army pathfinding:
+Genererate an Navigations mesh of the world. One per type of army.
+mountain is not walkable area.
+10px closest to mounten is not walkable(by main path fidinging), 5px away from rivers(crossing is okay)
+add weight to rivers as this slows the army.
+do one pathfidning to town hall. If town hall falls, then the game ends. but make it so that birds,dogs cant kill the buildings. town hall should take minimum of 30s to fall, if defending npc army are close then 60s to fall.
+Add this to Army path. if they are close to buiudligns like in 50px(or just a gravity) then the skeletons will grivitate toward buildings to destroy. ( give helth bar to buildings, when clicked, buringing buildings destroy a building in 12-16h)
+giants hamaering any building non army or town hall, will be insta destroyed, 10 skeletons should tear down a building in 30min-60min.
+  Which rule should the game have for losing? -> Hall falls, town falls (Recommended)
+  Should skeletons still start fires? -> Tear down and set alight (Recommended)
+  What should happen to the mass grave? -> Remove the mass grave (Recommended)
+  From when should raids come by several ways at once? -> select one way, but split first when the wave are 200+ in size. or if it is the same valley spreading them out when the pathts are close would look realy good, from wave 4
+on small paths, dont send thing there every time having 2-4 wave holds on small paths is logical and feals good for the user
+  (the plan approved: dokumentation/siege-plan.md)
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
