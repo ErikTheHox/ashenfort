@@ -648,9 +648,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::HayCutter => &["MAKES HAY FROM THE OPEN GRASS AROUND IT - NOT IN WINTER", "MOWS WHILE THE HORSES WANT MORE HAY THAN THE STORES HOLD"],
         Kind::Hunter => &["MAKES MEAT FROM SMALL GAME, ALL YEAR - A HIDE FROM EVERY OTHER KILL", "RANGES FAR OUT: NO GAME IS LEFT WHERE THE FOREST IS CUT"],
         Kind::Dock => &["MAKES FISH - IN WINTER A QUARTER AS MUCH, THROUGH THE ICE", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
-        Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
-        Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
-        Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -5510,6 +5507,9 @@ impl Session {
                     lines.push(MenuTip::Band(batches));
                 }
                 let people = match kind {
+                    // (The mines' tips are their costs and what they dig, no
+                    // words: the owner, 2026-11-29 - the card says the rest.)
+                    Kind::Mine | Kind::CoalMine | Kind::IronMine => String::new(),
                     k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
                     Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
@@ -5527,10 +5527,8 @@ impl Session {
                 if kind == Kind::Farm {
                     lines.push(MenuTip::Text(format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
                 }
-                if kind.uses_tools() {
-                    let faster = (TOOL_BOOST * 100.0) as u32;
-                    lines.push(MenuTip::Text(format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE A WORKER - EACH LASTS {TOOL_LIFE} DAYS OF WORK"), DIM));
-                }
+                // (No "USES TOOLS" line since 2026-11-29, the owner's: the
+                // building's card tells of its tools.)
             } else {
                 lines.push(MenuTip::Text("REMOVES A BUILDING OR SITE".to_string(), DIM));
             }

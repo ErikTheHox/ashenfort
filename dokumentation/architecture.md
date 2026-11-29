@@ -3105,6 +3105,8 @@ A building that brings goods in rather than making them (forager, hunter's lodge
 cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
 good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
 number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26).
+The stone quarry's, coal mine's and iron mine's tips are their costs and band alone, no words,
+and no tip says "USES TOOLS" (the owner, 2026-11-29: the building's card tells of its tools).
 
 ### Site felling and the slower game (2026-11-26)
 
