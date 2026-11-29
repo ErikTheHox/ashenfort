@@ -61,11 +61,11 @@ tools/build.sh --list         # what there is, what this machine can make, and w
 - If cargo's build folder would be on a Windows drive seen from WSL, the script builds in
   `~/.cache/ashenfort/target` instead (*Build output location*, below).
 - **`web`: the browser demo** (since 2026-11-28; `rustup target add wasm32-unknown-unknown`
-  once): `tools/build.sh web` writes `dist/web/` - `ashenfort.wasm` (4.8 MB, 1.6 MB gzipped),
+  once): `tools/build.sh web` writes `dist/web/` - `ashenfort.wasm` (5.4 MB, 1.8 MB gzipped),
   the page that starts it (`web/index.html`, `web/ashenfort.js`), miniquad's loader
   (`gl.js`, from the cargo registry) and, since 2026-11-29, the sound as files of its own
   (`audio/sfx/`, `audio/music/`: 37 MB, each Ogg with its `.c2pa`), which the page fetches
-  one after another once the game runs. One thread, the small map, no saves
+  one after another once the game runs. One thread, the small map, one save kept by the browser
   ([architecture.md](architecture.md), *In a browser*). A browser will not start it from a
   file: `python3 -m http.server -d dist/web 8000`, then `http://localhost:8000` (from WSL, a
   browser on the Windows side reaches it too). The page's address is the command line:

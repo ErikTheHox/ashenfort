@@ -185,7 +185,22 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
     (`tests/field_speed.rs`). Worked out all at once they held the page still for half a second
     in a large town and 1.3 s for the three map-wide fields. A game that waits for its fields
     (`never_wait` off: the title's scene) works them all out when it asks.
-  - *The autosave's writing* (`save::write_behind`) is never asked for: nothing is stored.
+  - *The autosave's writing* (`save::write_behind`) is never asked for: there is no autosave.
+- **The save** (since 2026-11-29; none before - the owner: "one slot or one town in the web").
+  One, the player's (`Slot::Save`), kept by the page in the browser's **IndexedDB** (not
+  localStorage: a few MB of text, where a save is MB of bytes). `save.rs` has a `wasm32` way
+  for `put`, `bytes_of` and `peek`, through functions the page adds to the loader
+  (`af_save_len`, `af_save_read`, `af_save_put`; `web/ashenfort.js`). The page reads the save
+  from IndexedDB **before it starts the game**, so the game has it at once with nothing to
+  wait for; SAVE hands the bytes over and the page writes them while the game goes on (and
+  says so if the browser refuses them). Its first save asks the browser to keep the site's
+  storage (`navigator.storage.persist`). A browser that keeps nothing (some private windows)
+  starts the game without a save after at most 3 s, and SAVE says COULD NOT SAVE. No autosave:
+  packing it would hold up the one thread each midnight. The menus show the one slot (LOAD:
+  "KEPT IN THIS BROWSER ONLY"). The loading code is now in the build (it was dropped while a
+  browser could never read a save): 4.8 to 5.4 MB, 1.6 to 1.8 MB gzipped. Measured 2026-11-29
+  in headless Chromium (software GL) on a ready-made town of 1,020 people (`?town=150`): SAVE
+  113 ms from the click to the page, 3.9 MB; the page reloaded, CONTINUE loaded it.
 - **Sound** (since 2026-11-29; silent before) is the page's own: Web Audio, in
   `web/ashenfort.js`, asked by `audio_web.rs` through functions the page adds to the loader
   (`af_sound_*`), as it hands over its arguments. `kira` is not built for `wasm32` at all

@@ -294,18 +294,26 @@ pub fn load_menu(saves: &Saves) -> Menu {
         Some(_) => (format!("{name}: TOO OLD TO LOAD"), false),
         None => (format!("{name}: NONE"), false),
     };
-    let mut items = vec![row("SAVE", &saves[0]), row("AUTOSAVE", &saves[1])];
+    let mut items = vec![row("SAVE", &saves[0])];
+    // (In a browser the player's save alone, kept by the browser: `save.rs`.)
+    if !IN_BROWSER {
+        items.push(row("AUTOSAVE", &saves[1]));
+    }
     if saves[2].is_some() {
         items.push(row("PEACEFUL TOWN", &saves[2]));
     }
     items.push(("BACK".to_string(), true));
-    Menu { title: "LOAD".to_string(), note: "THE AUTOSAVE IS MADE EACH MIDNIGHT".to_string(), items, under: Vec::new() }
+    let note = if IN_BROWSER { "KEPT IN THIS BROWSER ONLY" } else { "THE AUTOSAVE IS MADE EACH MIDNIGHT" };
+    Menu { title: "LOAD".to_string(), note: note.to_string(), items, under: Vec::new() }
 }
 
 /// The saves the load list's rows load, top to bottom; BACK is the row
 /// after them.
 pub fn load_slots(saves: &Saves) -> Vec<Slot> {
-    let mut slots = vec![Slot::Save, Slot::Autosave];
+    let mut slots = vec![Slot::Save];
+    if !IN_BROWSER {
+        slots.push(Slot::Autosave);
+    }
     if saves[2].is_some() {
         slots.push(Slot::Peaceful);
     }
@@ -321,10 +329,10 @@ pub const QUIT_GAME: usize = 6;
 /// The menu Esc opens in the game, the game paused behind it; `note` under
 /// its title (what saving did).
 pub fn game_menu(note: &str) -> Menu {
-    // (A page keeps no files and cannot close itself: in a browser SAVE,
-    // LOAD and QUIT are greyed, and the note says why.)
-    let items = [("RESUME", true), ("SAVE", !IN_BROWSER), ("LOAD", !IN_BROWSER), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT TO THE TITLE", true), ("QUIT", !IN_BROWSER)];
-    let note = if !note.is_empty() { note } else if IN_BROWSER { "PAUSED - THE BROWSER DEMO CANNOT SAVE" } else { "THE GAME IS PAUSED" };
+    // (A page cannot close itself: in a browser QUIT is greyed. SAVE there
+    // is the one save the browser keeps: `save.rs`.)
+    let items = [("RESUME", true), ("SAVE", true), ("LOAD", true), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT TO THE TITLE", true), ("QUIT", !IN_BROWSER)];
+    let note = if !note.is_empty() { note } else { "THE GAME IS PAUSED" };
     Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under: Vec::new() }
 }
 

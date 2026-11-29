@@ -4335,6 +4335,22 @@ clear out any final-defense old stuff on this wm. we are gonna work with the new
 Make it so that death of old age does not show up with a deth icon in game. also if clicked open the window and close the one that is on the ground. i mena remove the icon from the world
   When the player clicks a death skull in the world, the skull is removed. Which window should the click open? -> No window, only remove it
   Villagers who die of old age will get no skull in the world. Should their death notice go too? -> Keep the notice (Recommended)
+== Session f9aa0bd5 (2026-11-29) ==
+Lets look into archenfort-site i would like to have a minimal backend, with statisics, downloads of the game, per day. page views(try to detect bots)
+  How should page views be counted on ashenfort.com, given the site promises 'no trackers, no cookies'? -> Server log only (Recommended)
+  Who should be able to see the /stats page? -> Home IP allowlist
+  What should the small stats service be written in? -> Python stdlib + SQLite (Recommended)
+  Besides downloads and page views per day, what else should be counted? -> Demo starts, Unique visitors/day, Referrers
+  Should requests from your own home addresses be left out of the counts? -> Leave them out (Recommended)
+  What counts as one page view? -> Once per visitor/page/day (Recommended)
+  Go ahead with the plan? -> Yes, build it (Recommended)
+  (ashenfort-site #18; after the deploy /stats answered from outside too and counted nothing: the ingress seems to see every visitor as one address - the owner's kubectl output awaited)
+also change the text "A browser gives the game one processor core where the full game uses all of them, so the demo is cut down:" make the "one processor core" in bold. "The browser demo" chagne to "Full browswer verion of the gamge, limited performance" or shorten version of it. drop "The small map only." it is not true ithink
+  (ashenfort-site #17: the heading "The real game, limited performance", "one processor core" in bold; "The small map only." kept - still true, menu.rs SIZES_OPEN is 1 in a browser)
+Is ther a way to make the game "save" for one slot or one town in the web in local storage?
+  How many save slots should the browser version have? -> One slot, SAVE only (Recommended)
+  Where should the browser keep the save? -> IndexedDB (Recommended)
+  Should I build it now? -> Yes, build it (Recommended)
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
