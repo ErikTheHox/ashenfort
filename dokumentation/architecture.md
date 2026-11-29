@@ -53,6 +53,37 @@ its takes `NAME_1.ogg`, `NAME_2.ogg` in turn, its loudness varied by up to 1 dB 
 4%. `build.rs` lists whatever Ogg files there are (`$OUT_DIR/sounds.rs`, `include_bytes!`), so
 the game builds with any or none of them; a test checks each reads and each noise has a take.
 
+**The debug tools** (`ui/tools.rs` and `sim/debug.rs`, F8, 2026-11-29; `Action::Sounds`, its
+key "DEBUG TOOLS" in `settings.txt`, the old "SOUND LIST" still read): `Tools` is the window -
+its tabs, COMMANDS' switches, ENEMIES' list and fields - owned by the window loop like the
+sound list, which it holds as its AUDIO tab (`Tools::sounds`; the list leaves `strip` pixels at
+its top for the tabs, and the two share where the window stands). `Tools::take(input, game)`
+runs before `Session::frame` and gives back the input for the game: without the press that
+landed on the window, and without the keys while a figure is typed. What the tools do is the
+game's: `Game::debug` (`Debug`: `instant_build`, `instant_garrison`, `used`; kept in the save)
+and, for the dead on their own, `Game::raids`.
+- *Instant build* is in `Game::apply`, the one door every player command comes through: for
+  `Place`, `PlaceLine`, `MoatAlong`, `CutGate` and `Upgrade` it notes the sites before, runs
+  the command as ever (`Game::act`), and `finish`es every site that is new (`build_at_once`) -
+  so what the villagers found, which never comes through `apply`, is untouched. An arrow
+  supply so finished is stocked (`stock_supply`: `put` to its room, the bolts `put_over`, both
+  tallied as made, so the count holds).
+- *Instant garrison* is `fill_now(k)`, called at the end of `hire`, `rehire` and `set_crew`:
+  soldiers made from nothing (`Soldier::fresh`, the next villager's id, an age from `grown`)
+  in `Duty::Garrison`, enrolled; `call_out` brings them out of the door like any others.
+- *A wave by hand* is `spawn_wave(mix, side)`: `raise_wave`, the part of `raise_dead` that
+  raises a `RaidMix` round a spot on the edge and arrays it (`Muster`), split out of it so the
+  raids' own waves and the tools' go one way; the spot from `raid_from_by(way)`, which
+  `find_raid_from` now calls with the next raid's bearing. `wave_as_due(n)` is `raid_mix` on
+  wave n's own day without the last raid's size as a floor (`mix_over`).
+- `Debug::used` is set by whatever of this does something; `app.rs` then leaves the town's
+  fall out of `save::record`.
+
+**The peaceful town** (`save::Slot::Peaceful`, `peaceful.fd`; `headless::peaceful` makes it):
+a third slot the menus read and never write - `menu::Saves` is the three headers, `load_menu`
+shows its row only when the file is there, `load_slots` says which slot each row loads, and
+`newest` (CONTINUE) looks at the player's two alone.
+
 **The sound list** (`ui/sounds.rs`, F8, 2026-11-23; `Action::Sounds`): a debug window owned by
 the window loop, not the session, so it lasts from game to game. `Audio::play_on` notes every
 sound it starts in `Audio::notes` (`Played`: the take's file name, effect or town, decibels

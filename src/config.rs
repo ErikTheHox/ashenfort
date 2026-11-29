@@ -1746,6 +1746,12 @@ pub const YARD_BULKY: [usize; 4] = {
 /// the wooden (`Building::room`).
 pub const ARMORY_STORE: [u32; 11] = [200, 600, 200, 200, 200, 200, 200, 600, 100, 200, 200];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
+/// The debug tools (F8, `sim::debug`): an arrow supply placed with instant
+/// build on is filled with arrows, and INSTANT_BOLTS bolts are set down in
+/// it too - twenty ballistas' stores. And the most a wave spawned by hand
+/// may bring, all kinds together.
+pub const INSTANT_BOLTS: u32 = 20 * BALLISTA_BOLTS;
+pub const WAVE_BY_HAND_MOST: u32 = 20_000;
 /// Loose stones (the stone map, `world::Stone`, since 2026-11-26): one to a
 /// STONE_STEP square at most, where a field of them lies; STONES_UNDER_TREES
 /// as many under the trees as on the same ground in the open. Each gives 1

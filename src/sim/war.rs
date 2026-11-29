@@ -317,7 +317,7 @@ pub struct Soldier {
 }
 
 impl Soldier {
-    fn new(id: u32, x: f32, y: f32, garrison: u16, arm: Arm, company: u32) -> Soldier {
+    pub(super) fn fresh(id: u32, x: f32, y: f32, garrison: u16, arm: Arm, company: u32) -> Soldier {
         let arrows = 0;
         Soldier {
             id,
@@ -561,6 +561,10 @@ impl Game {
         } else {
             self.call_out_to(k, post);
         }
+        // (Instant garrison, a debug tool: it stands at once - `debug.rs`.)
+        if self.debug.instant_garrison {
+            self.fill_now(k);
+        }
         Ok(id)
     }
 
@@ -579,7 +583,7 @@ impl Game {
 
     /// Puts a soldier on company `k`'s roll: the front line first, then the
     /// bowmen, each in the order they joined.
-    fn enrol(&mut self, k: usize, id: u32) {
+    pub(super) fn enrol(&mut self, k: usize, id: u32) {
         self.companies[k].members.push(id);
         let front = |game: &Game, id: u32| game.soldiers.iter().find(|s| s.id == id).is_some_and(|s| s.arm.front());
         let mut members = std::mem::take(&mut self.companies[k].members);
@@ -630,7 +634,7 @@ impl Game {
             let n = self.npcs.swap_remove(i);
             self.release(&n);
             let company = self.companies[k].id;
-            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm, company);
+            let mut s = Soldier::fresh(n.id, n.x, n.y, g as u16, arm, company);
             (s.born, s.dies) = (n.born, n.dies);
             s.kit_due = gear.iter().flat_map(|&(c, n)| std::iter::repeat_n(c, n as usize)).collect();
             // (Found at the levy just now, so a source is there.)
@@ -1788,6 +1792,9 @@ impl Game {
             return Err("IT IS AT FULL STRENGTH");
         }
         c.filling = true;
+        if self.debug.instant_garrison {
+            self.fill_now(k);
+        }
         Ok(())
     }
 
@@ -1811,6 +1818,9 @@ impl Game {
                 let cut: Vec<u32> = c.members.drain((size as usize).min(c.members.len())..).collect();
                 for s in self.soldiers.iter_mut().filter(|s| cut.contains(&s.id)) {
                     s.company = NO_COMPANY;
+                }
+                if self.debug.instant_garrison {
+                    self.fill_now(k);
                 }
                 Ok(())
             }
@@ -3043,7 +3053,7 @@ mod tests {
         game.nav.rebuild(&game.world);
         let to = (104.5, 101.5);
         assert!(game.open_to_soldiers(to.0, to.1) && game.nav.cost_at(26, 25) == 0, "an open pixel in a shut cell");
-        let mut s = Soldier::new(1, 103.0, 100.5, NONE, Arm::Bow, NO_COMPANY);
+        let mut s = Soldier::fresh(1, 103.0, 100.5, NONE, Arm::Bow, NO_COMPANY);
         let mut off = Vec::new();
         for _ in 0..8 {
             game.step_to(&mut s, to);
@@ -3087,7 +3097,7 @@ mod tests {
         assert!(cells(&walk) > 2 * cells(&wade), "a villager goes round the stream, they who wade through it: {} cells, {}", cells(&walk), cells(&wade));
         assert!(!wade.reaches(50.0, 256.0), "the river in everyone's");
         // A soldier wades it, slower than they walk.
-        let mut s = Soldier::new(1, 330.0, 400.0, NONE, Arm::Bow, NO_COMPANY);
+        let mut s = Soldier::fresh(1, 330.0, 400.0, NONE, Arm::Bow, NO_COMPANY);
         let (mut wading, mut ticks) = (0, 0);
         while s.x > 270.0 && ticks < 1_000 {
             game.go_to(&mut s, (260.0, 400.0));

@@ -89,8 +89,9 @@ pub const QUIT: usize = 5;
 /// `note` under the title (why a load failed), or the game's line. Under
 /// CONTINUE the day and people of the save it loads, and at the foot the
 /// longest a town has held on this machine, `best` (the owner, 2026-11-27).
-pub fn title_menu(saves: &[Option<Header>; 2], note: &str, best: Option<&str>) -> Menu {
-    let any = saves.iter().flatten().any(Header::fits);
+pub fn title_menu(saves: &Saves, note: &str, best: Option<&str>) -> Menu {
+    // (A game left off: the peaceful town alone is none - `newest`.)
+    let any = newest(saves).is_some();
     let items = [("CONTINUE", any), ("NEW GAME", true), ("LOAD", saves.iter().any(Option::is_some)), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT", !IN_BROWSER)];
     let note = if note.is_empty() { "THE END OF THE WORLD, AND A TOWN" } else { note };
     let mut under = Vec::new();
@@ -240,8 +241,13 @@ impl SetupPage {
     }
 }
 
-/// The save that CONTINUE loads: the newer of the two this build can load.
-pub fn newest(saves: &[Option<Header>; 2]) -> Option<Slot> {
+/// The saves the menus look at, each as its header or none: the player's,
+/// the autosave, and the peaceful town (as `Slot`).
+pub type Saves = [Option<Header>; 3];
+
+/// The save that CONTINUE loads: the newer of the player's two this build
+/// can load (never the peaceful town: it is not a game left off).
+pub fn newest(saves: &Saves) -> Option<Slot> {
     let fits = |k: usize| saves[k].as_ref().filter(|h| h.fits()).map(|h| h.written);
     match (fits(0), fits(1)) {
         (Some(a), Some(b)) => Some(if b > a { Slot::Autosave } else { Slot::Save }),
@@ -252,19 +258,31 @@ pub fn newest(saves: &[Option<Header>; 2]) -> Option<Slot> {
 }
 
 /// The list LOAD opens: the save, the autosave (each with its day and
-/// people, or why it cannot be loaded), and BACK.
-pub fn load_menu(saves: &[Option<Header>; 2]) -> Menu {
+/// people, or why it cannot be loaded), the peaceful town while its file
+/// lies in the save folder (`Slot::Peaceful`), and BACK.
+pub fn load_menu(saves: &Saves) -> Menu {
     let row = |name: &str, h: &Option<Header>| match h {
         Some(h) if h.fits() => (format!("{name}: {}", h.label), true),
         Some(_) => (format!("{name}: TOO OLD TO LOAD"), false),
         None => (format!("{name}: NONE"), false),
     };
-    let items = vec![row("SAVE", &saves[0]), row("AUTOSAVE", &saves[1]), ("BACK".to_string(), true)];
+    let mut items = vec![row("SAVE", &saves[0]), row("AUTOSAVE", &saves[1])];
+    if saves[2].is_some() {
+        items.push(row("PEACEFUL TOWN", &saves[2]));
+    }
+    items.push(("BACK".to_string(), true));
     Menu { title: "LOAD".to_string(), note: "THE AUTOSAVE IS MADE EACH MIDNIGHT".to_string(), items, under: Vec::new() }
 }
 
-/// The load list's BACK button.
-pub const BACK: usize = 2;
+/// The saves the load list's rows load, top to bottom; BACK is the row
+/// after them.
+pub fn load_slots(saves: &Saves) -> Vec<Slot> {
+    let mut slots = vec![Slot::Save, Slot::Autosave];
+    if saves[2].is_some() {
+        slots.push(Slot::Peaceful);
+    }
+    slots
+}
 
 /// The game menu's buttons, by place (LOAD, SETTINGS and KEYS as on the title menu).
 pub const RESUME: usize = 0;
@@ -788,9 +806,9 @@ mod tests {
     #[test]
     fn the_title_menu_shows_the_save_and_the_record() {
         let save = Header { label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2, map: crate::save::MAP_TURN, build: String::new(), old: false };
-        let menu = title_menu(&[Some(save), None], "", Some("2 YEARS 5 DAYS"));
+        let menu = title_menu(&[Some(save), None, None], "", Some("2 YEARS 5 DAYS"));
         assert_eq!(menu.under, vec![(CONTINUE, "Y1 SUMMER 4, 42 PEOPLE".to_string()), (QUIT, "LONGEST HELD: 2 YEARS 5 DAYS".to_string())]);
-        assert!(title_menu(&[None, None], "", None).under.is_empty());
+        assert!(title_menu(&[None, None, None], "", None).under.is_empty());
         let frame = Frame::layer(480, 270, crate::config::UI_DETAIL);
         let (_, buttons) = menu.layout(480, 270);
         for (k, &(x, y, w, h)) in buttons.iter().enumerate() {

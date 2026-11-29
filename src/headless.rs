@@ -94,6 +94,7 @@ pub fn run(args: &Args) {
         "inspect" => return inspect(args),
         "frames" => return frames(args),
         "title" => return title_scene(args),
+        "tools" => return tools_shots(args),
         "promo" => return crate::promo::run(args),
         #[cfg(not(target_arch = "wasm32"))]
         "trailer" => return crate::trailer::run(args),
@@ -467,6 +468,7 @@ pub fn run(args: &Args) {
         "audit" => audit(&mut game, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
+        "peaceful" => return peaceful(game, &mut renderer, args),
         "style" => style_sheet(args),
         "menus" => {
             // The title menu (the mouse on CONTINUE) with a save and an
@@ -479,6 +481,8 @@ pub fn run(args: &Args) {
             let saves = [
                 Some(Header { label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2, map: MAP_TURN, build: String::new(), old: false }),
                 Some(Header { label: "FROM BEFORE SAVES CARRIED OVER".to_string(), written: 0, map: 0, build: String::new(), old: true }),
+                // (And the peaceful town, its file in the save folder.)
+                Some(Header { label: "Y3 SPRING 1, 767 PEOPLE".to_string(), written: 1, map: MAP_TURN, build: String::new(), old: false }),
             ];
             draw_backdrop(&mut frame);
             ui.clear();
@@ -500,13 +504,11 @@ pub fn run(args: &Args) {
             ui.clear();
             let files = ["amb_forest_day", "axe_1", "axe_2", "bow_1", "cart_3", "door_2", "giant_falls", "anvil_1", "anvil_3", "horn", "saw_1", "wall_falls"];
             let mut list = SoundList::new(files.iter().map(|&n| (n, if n.starts_with("amb") { Voice::Bed } else { Voice::Effect })).chain([("town_day_2", Voice::Music)]).collect());
-            (list.open, list.locked) = (true, vec!["anvil_3", "giant_falls"]);
+            list.locked = vec!["anvil_3", "giant_falls"];
             list.playing = vec![Played { name: "amb_forest_day", voice: Voice::Bed, db: -14.0, secs: 0.0 }, Played { name: "town_day_2", voice: Voice::Music, db: 0.0, secs: 0.0 }];
             for (t, name, voice, db) in [(2.0, "horn", Voice::Effect, 0.0), (140.0, "door_2", Voice::Town, -19.0), (171.0, "cart_3", Voice::Town, -16.0), (188.0, "bow_1", Voice::Effect, -7.0), (193.0, "anvil_3", Voice::Town, -12.0), (194.0, "axe_2", Voice::Town, -11.0), (195.0, "axe_2", Voice::Town, -11.0), (196.0, "axe_2", Voice::Town, -11.0), (199.6, "saw_1", Voice::Town, -13.0)] {
                 list.heard(Played { name, voice, db, secs: 1.0 }, t);
             }
-            list.draw(&mut ui, 0, 0, 200.0);
-            save_png(&under(&frame, &ui), &Path::new(&args.out).join("sound_list.png"), 1);
             ui.clear();
             draw_loading(&mut ui, 0.45, "SHAPING THE GROUND");
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("loading.png"), 1);
@@ -514,6 +516,13 @@ pub fn run(args: &Args) {
             // behind), the settings, and the key list waiting for a key.
             let mut session = Session::new(args.size, args.seed);
             let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
+            // (The sound list as the game shows it: the debug tools' AUDIO tab.)
+            let mut tools = crate::ui::tools::Tools::new(list);
+            tools.open = true;
+            tools.take(&still, &mut session.game, 480, 270, 200.0);
+            ui.clear();
+            tools.draw(&mut ui, &session.game, 0, 0, 200.0);
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("sound_list.png"), 1);
             let settings = crate::settings::Settings::default();
             // A town fallen after 2 years and 5 days, the third longest held.
             use crate::sim::score::Score;
@@ -2541,7 +2550,7 @@ fn title_scene(args: &Args) {
                 let (mut frame, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
                 scene.draw(&mut frame, 1.0 / 30.0);
                 ui.clear();
-                title_menu(&[None, None], "", None).draw(&mut ui, Some(CONTINUE));
+                title_menu(&[None, None, None], "", None).draw(&mut ui, Some(CONTINUE));
                 let file = format!("title_{}_{name}_{w}.png", if rain { "rain" } else { "dry" });
                 save_png(&under(&frame, &ui), &Path::new(&args.out).join(file), 1);
             }
@@ -3567,6 +3576,158 @@ fn gallery(args: &Args) {
         renderer.render(&game, &Camera { x: *x, y: *y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}_night.png")), 3);
     }
+}
+
+/// The peaceful town (the owner, 2026-11-29: "a save file from a world that
+/// has been peaceful for 2 years. so have something built out to start
+/// with"): the town hall where a new game starts and a town planner by it,
+/// no raids and nobody playing - what stands is what the villagers marked
+/// and built themselves. Run to the dawn `--ticks` on (two years by
+/// default) and written to `--out` as `peaceful.fd`, the file the LOAD list
+/// offers as the peaceful town once it lies in the save folder
+/// (`save::Slot::Peaceful`): the dead stay away from it till they are
+/// switched on, or a wave is spawned (F8, `ui::tools`). Pictures of the
+/// town beside it.
+fn peaceful(mut game: Game, renderer: &mut Renderer, args: &Args) {
+    game.raids = false;
+    let (sx, sy) = game.world.start();
+    if let Err(why) = game.apply(crate::sim::Command::Place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx, y: sy, dx: 0.0, dy: 1.0 })) {
+        return println!("no room for the town hall at the start: {why}");
+    }
+    game.plan_by_hall();
+    let total = if args.ticks == 0 { 2 * YEAR_TICKS as u64 } else { args.ticks };
+    let (from, t0) = (game.clock.tick, Instant::now());
+    let mut day = game.clock.day();
+    while game.clock.tick - from < total {
+        game.tick();
+        if game.clock.day() != day {
+            day = game.clock.day();
+            if day.is_multiple_of(4) {
+                let built = game.buildings.iter().flatten().filter(|b| b.built).count();
+                println!(
+                    "day {day:>3} Y{} {:<6}  {:>5} people ({} grown at work or free)  {built} buildings, {} sites  food {} wood {} stone {}  ({:.2} ms/tick)",
+                    game.clock.year() + 1,
+                    SEASON_NAMES[game.clock.season()],
+                    game.npcs.len(),
+                    game.villagers(),
+                    game.sites.len(),
+                    game.edible_count(),
+                    game.count(Cargo::Wood),
+                    game.count(Cargo::Stone),
+                    t0.elapsed().as_secs_f64() * 1000.0 / (game.clock.tick - from) as f64
+                );
+            }
+        }
+    }
+    let (hx, hy) = game.centre();
+    let _ = std::fs::create_dir_all(&args.out);
+    for (zoom, name) in [(1, "peaceful"), (4, "peaceful_z4"), (16, "peaceful_z16")] {
+        shot(&game, renderer, hx, hy, zoom, name, &args.out);
+    }
+    let session = Session::with_game(game, Camera { x: hx, y: hy, zoom: 1 });
+    let path = Path::new(&args.out).join("peaceful.fd");
+    match std::fs::write(&path, crate::save::encode(&session)) {
+        Ok(()) => println!("{}: {} people, {} buildings, written in {:.0} s", path.display(), session.game.npcs.len(), session.game.buildings.iter().flatten().filter(|b| b.built).count(), t0.elapsed().as_secs_f64()),
+        Err(e) => println!("could not write {}: {e}", path.display()),
+    }
+}
+
+/// The debug tools' window (F8, `ui::tools`) in pictures, over the save in
+/// AF_SAVE - or, with none, a village two days old: COMMANDS with instant
+/// build just switched on; a garrison and a wall placed so, and a company
+/// raised with instant garrison coming out of its door; ENEMIES with a
+/// figure of the player's own wave being typed, and after that wave was
+/// spawned in the east; and the wave where it rose.
+fn tools_shots(args: &Args) {
+    use crate::sim::Command;
+    use crate::ui::sounds::SoundList;
+    use crate::ui::tools::{Tab, ToolHit, Tools};
+    let mut session = match std::env::var_os("AF_SAVE") {
+        Some(_) => match load_save() {
+            Ok(s) => s,
+            Err(e) => return println!("cannot load the save: {e}"),
+        },
+        None => {
+            let mut s = Session::new(args.size, args.seed);
+            let c = args.size as f32 / 2.0;
+            build_village(&mut s.game, c, c);
+            for _ in 0..2 * DAY_TICKS {
+                s.game.tick();
+            }
+            (s.cam.x, s.cam.y) = (c, c);
+            s
+        }
+    };
+    while session.game.dead_far.is_none() {
+        session.game.tick();
+    }
+    let (fw, fh) = (480, 270);
+    let (mut frame, mut ui) = (Frame::new(fw as usize, fh as usize), Frame::layer(fw as usize, fh as usize, UI_DETAIL));
+    let mut tools = Tools::new(SoundList::new(Vec::new()));
+    tools.open = true;
+    let out = args.out.clone();
+    let mut go = |session: &mut Session, tools: &mut Tools, input: Input, name: Option<&str>| {
+        let input = tools.take(&input, &mut session.game, fw, fh, 200.0);
+        session.frame(&input, 0.0, &mut frame, &mut ui);
+        tools.draw(&mut ui, &session.game, input.mx, input.my, 200.0);
+        if let Some(name) = name {
+            save_png(&under(&frame, &ui), &Path::new(&out).join(format!("{name}.png")), 1);
+        }
+    };
+    let press = |tools: &Tools, hit: ToolHit| {
+        let (mx, my) = tools.spot(fw, fh, hit).expect("the part is on the window");
+        Input { mx, my, left_pressed: true, left_down: true, world_mouse: Some((-1000, -1000)), ..Default::default() }
+    };
+    let away = Input { mx: 30, my: 200, world_mouse: Some((-1000, -1000)), ..Default::default() };
+    let input = press(&tools, ToolHit::Tab(Tab::Commands));
+    go(&mut session, &mut tools, input, None);
+    let input = press(&tools, ToolHit::Switch(0));
+    go(&mut session, &mut tools, input, None);
+    let input = press(&tools, ToolHit::Switch(1));
+    go(&mut session, &mut tools, input, Some("tools_commands"));
+    // A garrison and a wall, placed: standing at once; a company raised: there at once.
+    let (hx, hy) = session.game.hall.and_then(|h| session.game.buildings[h as usize].as_ref()).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
+    session.game.locks_off = true;
+    let spot = [(0.0, 120.0), (120.0, 0.0), (-120.0, 0.0), (0.0, -120.0), (150.0, 150.0), (-150.0, 150.0)].into_iter().find(|&(dx, dy)| session.game.apply(Command::Place(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 })).is_ok());
+    let garrison = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::Garrison && b.built));
+    match (spot, garrison) {
+        (Some((dx, dy)), Some(g)) => {
+            let wall = session.game.apply(Command::PlaceLine(Kind::StoneWall, (hx + dx - 90.0, hy + dy + 70.0), None, (hx + dx + 90.0, hy + dy + 70.0), false));
+            let hired = session.game.apply(Command::Hire(g, 20, crate::sim::war::Arm::Sword));
+            println!("instant build: a garrison at ({:.0}, {:.0}) from the hall, the wall {wall:?}; instant garrison: {hired:?}, {} soldiers", dx, dy, session.game.soldiers.len());
+            for (ticks, name) in [(0, "tools_instant"), (120, "tools_instant_out"), (500, "tools_instant_met")] {
+                for _ in 0..ticks {
+                    session.game.tick();
+                }
+                shot(&session.game, &mut session.renderer, hx + dx, hy + dy + 30.0, 1, name, &args.out);
+            }
+        }
+        _ => println!("no room for a garrison by the hall"),
+    }
+    // ENEMIES: a figure typed, a side picked, the wave spawned.
+    let input = press(&tools, ToolHit::Tab(Tab::Enemies));
+    go(&mut session, &mut tools, input, None);
+    let input = press(&tools, ToolHit::Figure(2));
+    go(&mut session, &mut tools, input, None);
+    go(&mut session, &mut tools, Input { typed: vec!['1', '2'], ..away.clone() }, Some("tools_enemies_typing"));
+    let input = press(&tools, ToolHit::Side(crate::sim::debug::Side::East));
+    go(&mut session, &mut tools, input, None);
+    let input = press(&tools, ToolHit::Own);
+    go(&mut session, &mut tools, input, None);
+    go(&mut session, &mut tools, away.clone(), Some("tools_enemies"));
+    println!("{}; {} of the dead on the map, from {:?}", tools.note, session.game.skeletons.len(), session.game.raid_from);
+    if let Some((x, y)) = session.game.raid_from {
+        shot(&session.game, &mut session.renderer, x - 60.0, y, 1, "tools_wave", &args.out);
+        for _ in 0..600 {
+            session.game.tick();
+        }
+        let n = session.game.skeletons.len().max(1) as f32;
+        let (mx, my) = session.game.skeletons.iter().fold((0.0, 0.0), |(x, y), s| (x + s.x / n, y + s.y / n));
+        shot(&session.game, &mut session.renderer, mx, my, 1, "tools_wave_on", &args.out);
+    }
+    // And the list's second page, the mouse on a wave's button.
+    let input = press(&tools, ToolHit::Page(1));
+    go(&mut session, &mut tools, input, Some("tools_enemies_page"));
 }
 
 /// The save in AF_SAVE, or the save slot.

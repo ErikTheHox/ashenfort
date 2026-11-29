@@ -7,7 +7,9 @@
 //! (full, in the middle, unvaried - the window does that, `asks`), the
 //! file's name, what it is played as, how loud, how often and how long ago.
 //! The rows hold still while the mouse is over the window. The window owns
-//! it, not the game: it lasts from game to game.
+//! it, not the game: it lasts from game to game. Since 2026-11-29 it is the
+//! AUDIO tab of the debug tools' window (`ui::tools`), which keeps its
+//! tabs in the room left at the top (`SoundList::strip`).
 
 use super::*;
 use crate::render::font::width_as_is;
@@ -97,8 +99,11 @@ pub struct SoundList {
     /// The rows as they stood when the mouse came over the list.
     still: Option<Vec<Row>>,
     /// Where it was dragged to, and where it is held while dragged.
-    at: Option<(i32, i32)>,
+    pub(crate) at: Option<(i32, i32)>,
     grab: Option<(i32, i32)>,
+    /// Room left at its top, above its own tabs, for the debug tools' tabs:
+    /// it is their AUDIO tab (`ui::tools`).
+    pub strip: i32,
 }
 
 impl SoundList {
@@ -154,10 +159,15 @@ impl SoundList {
     fn panel(&self, fw: i32, fh: i32) -> ((i32, i32, i32, i32), usize) {
         let w = 2 * PAD + 2 * (BUTTON + 2) + 2 + self.columns().iter().sum::<i32>();
         // (Three quarters of the screen's height under the top bar, at most.)
-        let n = (((fh - TOP_BAR) * 3 / 4 - 2 * PAD - HEAD) / ROW).clamp(6, 18);
-        let h = 2 * PAD + HEAD + n * ROW;
+        let n = (((fh - TOP_BAR) * 3 / 4 - 2 * PAD - HEAD - self.strip) / ROW).clamp(6, 18);
+        let h = 2 * PAD + HEAD + n * ROW + self.strip;
         let (x, y) = on_screen(self.at.unwrap_or((fw - w - 2, RIGHT_TOP)), w, h, fw, fh);
         ((x, y, w, h), n as usize)
+    }
+
+    /// Where the window is (x, y, w, h).
+    pub fn rect(&self, fw: i32, fh: i32) -> (i32, i32, i32, i32) {
+        self.panel(fw, fh).0
     }
 
     /// The pages of ALL, `n` rows to a page.
@@ -167,14 +177,14 @@ impl SoundList {
 
     /// The two tabs, and the two page arrows of ALL.
     fn heads(&self, (x, y, ..): (i32, i32, i32, i32)) -> [(i32, i32, i32, i32); 4] {
-        let (tx, ty) = (x + PAD, y + PAD - 2);
+        let (tx, ty) = (x + PAD, y + PAD - 2 + self.strip);
         let ax = tx + 2 * (TAB.0 + 2) + 6;
         [(tx, ty, TAB.0, TAB.1), (tx + TAB.0 + 2, ty, TAB.0, TAB.1), (ax, ty, TAB.1, TAB.1), (ax + TAB.1 + text_width("99/99") + 8, ty, TAB.1, TAB.1)]
     }
 
     /// Row `k`'s lock and play buttons.
     fn buttons(&self, (x, y, ..): (i32, i32, i32, i32), k: usize) -> [(i32, i32, i32, i32); 2] {
-        let ry = y + PAD + HEAD + k as i32 * ROW;
+        let ry = y + PAD + HEAD + self.strip + k as i32 * ROW;
         [(x + PAD, ry, BUTTON, BUTTON), (x + PAD + BUTTON + 2, ry, BUTTON, BUTTON)]
     }
 
@@ -303,7 +313,7 @@ impl SoundList {
 
         let rows = self.still.clone().unwrap_or_else(|| self.rows(n, now));
         if rows.is_empty() {
-            text(ui, x + PAD, y + PAD + HEAD, "NOTHING HEARD YET", dim);
+            text(ui, x + PAD, y + PAD + HEAD + self.strip, "NOTHING HEARD YET", dim);
         }
         let cols = self.columns();
         for (k, r) in rows.iter().enumerate() {

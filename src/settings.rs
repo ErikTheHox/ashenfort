@@ -13,7 +13,8 @@ pub enum Action {
     Game(Key),
     PixelSize,
     Fullscreen,
-    /// The sound list on or off (`ui::sounds`).
+    /// The debug tools' window on or off (`ui::tools`; the sound list is
+    /// its first tab, and all of it till 2026-11-29).
     Sounds,
     /// Moves the view: up, down, left, right (the arrow keys always do too).
     Pan(u8),
@@ -43,7 +44,7 @@ impl Action {
             Action::Game(_) => "?".into(),
             Action::PixelSize => "PIXEL SIZE".into(),
             Action::Fullscreen => "FULLSCREEN".into(),
-            Action::Sounds => "SOUND LIST".into(),
+            Action::Sounds => "DEBUG TOOLS".into(),
             Action::Pan(d) => format!("MOVE THE VIEW {}", ["UP", "DOWN", "LEFT", "RIGHT"][d as usize & 3]),
             Action::Turn(-1) => "TURN ANTICLOCKWISE".into(),
             Action::Turn(_) => "TURN CLOCKWISE".into(),
@@ -226,7 +227,9 @@ impl Settings {
                 _ => {
                     // "X" (one key, as before 2026-11-20: the second stays the
                     // game's), or "X, DELETE"; NONE for an empty slot.
-                    if let Some(row) = name.strip_prefix("key ").filter(|_| current).and_then(|label| s.keys.iter().position(|(a, _)| a.label() == label))
+                    // (The debug tools' key was the sound list's till 2026-11-29.)
+                    let now = |label: &str| if label == "SOUND LIST" { "DEBUG TOOLS".to_string() } else { label.to_string() };
+                    if let Some(row) = name.strip_prefix("key ").filter(|_| current).and_then(|label| s.keys.iter().position(|(a, _)| a.label() == now(label)))
                         && !value.is_empty()
                     {
                         for (slot, key) in value.split(',').map(str::trim).take(SLOTS).enumerate() {

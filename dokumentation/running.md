@@ -156,7 +156,7 @@ a new map every time, the town hall in hand to mark out (since 2026-11-26, the o
 `1` took it up), the start message over it until it stands or OK is clicked. The page keeps its picks while the window is open; the game over page's
 NEW GAME opens it too. CONTINUE loads the
 newer of the save and the autosave - its day and people under the button (since 2026-11-27) -
-LOAD lists both with their day and people, QUIT closes it. Under QUIT the title menu shows the
+LOAD lists both with their day and people - and under them the **peaceful town**, while its file lies in the save folder (below) - QUIT closes it. Under QUIT the title menu shows the
 longest a town has held on this machine (LONGEST HELD, from `scores.txt`), once one has fallen.
 Loading a save takes about as long as a new game: the map is made again from its seed. SETTINGS
 and KEY BINDINGS open the same pages as in the game menu (below, under Controls).
@@ -267,7 +267,40 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | `F1` | Help |
 | `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
 | `F11` | Fullscreen |
-| `F8` | The sound list on or off (a debug window, 2026-11-23): what is heard, to find the sounds that are wrong. **HEARD**: the sounds locked at the top; then what goes on sounding (the beds heard, the tune); then the sounds started, the newest first - the file's name (`hammer_3`), what it is played as (an effect, the town's life, a bed, music), how loud in decibels, `X3` when the same file played three times on end, and how long ago (`NOW` and in full ink while it still sounds). **ALL**: every sound file, a page at a time (`<`, `>`). Each row has a lock (the sound stays at the top of HEARD however many are heard after) and a play button (the file as it is: full, in the middle, unvaried, at the effects volume; pressed again while it sounds, it stops; a tune has none). The rows hold still while the mouse is over the window; it is dragged by its frame, and what it holds lasts from game to game until the window is closed. |
+| `F8` | The debug tools on or off (since 2026-11-29, the owner's; the sound list alone from 2026-11-23): one window with three tabs, AUDIO, COMMANDS and ENEMIES - the last two under *The debug tools* below. **AUDIO** is the sound list: what is heard, to find the sounds that are wrong. **HEARD**: the sounds locked at the top; then what goes on sounding (the beds heard, the tune); then the sounds started, the newest first - the file's name (`hammer_3`), what it is played as (an effect, the town's life, a bed, music), how loud in decibels, `X3` when the same file played three times on end, and how long ago (`NOW` and in full ink while it still sounds). **ALL**: every sound file, a page at a time (`<`, `>`). Each row has a lock (the sound stays at the top of HEARD however many are heard after) and a play button (the file as it is: full, in the middle, unvaried, at the effects volume; pressed again while it sounds, it stops; a tune has none). The rows hold still while the mouse is over the window; it is dragged by its frame, and what it holds lasts from game to game until the window is closed. |
+
+### The debug tools (F8; since 2026-11-29, the owner's)
+
+For trying defences and waves without playing two years for them. The window is dragged by its
+frame, closed by its X or `F8`, and keeps its tab and what was typed from game to game. A press
+on it never reaches the game. (`dokumentation/debug-tools/`)
+
+**COMMANDS** - three switches, each kept with the game (and its save):
+
+| Switch | On |
+|---|---|
+| INSTANT BUILD | What *you* place stands at once and costs nothing: buildings, walls, moats, a gatehouse cut into a wall, a mine's or a logistics center's upgrade. What the villagers mark themselves they still build. An **arrow supply** placed so is full of iron-headed arrows (30 sheaves, 600 arrows), with 240 bolts set down in it too: it keeps no bolts of its own, so the haulers carry them on to the ballistas and the armory. |
+| INSTANT GARRISON | A company you raise in a garrison - or fill again, or a tower's crew you set - stands at once: new people on top of the town's (none is taken from it), in iron (the militia in leather behind a wooden shield), the bowmen with a sword and a full quiver of iron-headed arrows, all with their 16 days of drill. They come out of the garrison's door to where the company meets, as any company does. Those it loses later are replaced the usual way, from the villagers. Let go, they are villagers. |
+| THE DEAD COME ON THEIR OWN | The waves on their days, as in any game. Off: none comes but those spawned under ENEMIES. (A game behind its waves' days, switched on, catches up a wave a day.) |
+
+**ENEMIES** - a wave spawned at once, at the map's edge, the horn blown; it comes on arrayed
+as a raid does. The raids' own days, count and sizes are left as they were.
+
+- **DEFAULT WAVES**: the first 48 waves, a page at a time (`<`, `>`, or the mouse wheel): each
+  with the day it is due (dimmed once that day has gone by) and what it would bring *to the
+  town as it stands now* - all of them, then skeletons, armoured, giants, hounds, crows, the
+  bloated and necromancers. The button at a row's left spawns it.
+- **YOUR OWN**: the row under the list, a field under each kind's column. Click a field and type
+  its figure (digits, `Backspace`; `Enter`, `Esc` or a click elsewhere leaves it - while one is
+  typed the keys are the field's, not the game's). Its button spawns it: up to 20,000 in all.
+- **FROM**: where the wave rises - AS NEXT (where the next raid would: the skull on the war
+  map), or the EAST, SOUTH, WEST or NORTH edge; on a walled map the open spot nearest that way
+  the town can be walked to from.
+- At the top right, how many of the dead are on the map; at the bottom, what the last spawn did.
+
+A town any of this was used in is marked (COMMANDS says so, in amber): when it falls, the game
+over page shows where it would have come, but it is **not written into the table** of the
+longest-held towns.
 
 Every key above but `Esc` can be rebound: `KEY BINDINGS` in the title menu or the game menu
 lists them all. Each action has two keys, a main and a second (since 2026-11-20): `W` `A` `S` `D`
@@ -351,6 +384,8 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire; then a fire brigade, its water cart on the way and pumping: `life_fire_brigade`, `life_fire_cart_out`, `life_fire_cart`); a village with carts, ruts, its stone roads after a few days at 50 stone a day (`life_paved`), children at their games and chores (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; the rain's heavy bands blowing over a pond dug for the shot, half a second apart (`life_rain_gust_0`..`3`), and the same zoomed out to one screen pixel a frame pixel at 1080p (`life_rain_fine`, 1920 x 1080); a raid's graves, bones and ashes (`--size 1024` is enough) |
 | `trader` | A village three days old with a trading post, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `AF_HOUSES=n` sets its size; `AF_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
+| `peaceful` | The peaceful town (above, *The peaceful town*): two years of a town of the villagers' own with no raids, written as `peaceful.fd` with three pictures of it. |
+| `tools` | The debug tools' window (`F8`) in pictures, over the save in `AF_SAVE` or, with none, a village two days old: COMMANDS with two switches on (`tools_commands`); a garrison and a wall placed with instant build and a company raised with instant garrison, at once, coming out, and met (`tools_instant`, `_out`, `_met`); ENEMIES with a figure being typed (`tools_enemies_typing`), after the player's own wave was spawned in the east (`tools_enemies`) and on its second page (`tools_enemies_page`); and that wave where it rose and 600 ticks on (`tools_wave`, `tools_wave_on`). |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
 | `menus` | The title menu, the load list, the loading screen, and over a game the new game page (`new_game`, and with +12 DAYS picked, `new_game_later`), the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`), the box after saving (`saved`) and the key list (`keys`; and in the window as it opens, 320 x 180 UI pixels, a page down with its scrollbar, `keys_window`) (see `dokumentation/menus/`) |
 | `promo` | The promotion pictures for the website (2026-11-28, `src/promo.rs`, [website-plan.md](website-plan.md)), written into the website's repository with `--out ../ashenfort-site/img` (about two minutes; four of them are also kept in `dokumentation/readme/` for the README): the title's town dry and in its storm (`title`, `title-storm`); a map of each kind, whole (`map-fjord`, `map-highlands`, `map-lakes`, `map-plains`, 8,192 px maps a pixel to 16); a town of the villagers' own on map 1 at 4,096 px (its own, whatever `--size` and `--seed` say) from the town hall alone - the same view on days 2, 5, 10 and 18 (`grow-1` to `grow-4`), `first-days`, `farm`, `market`, `night`, `autumn`, the whole valley (`valley`) - then, a copy of it on its 19th day, a stone wall bowed across its east with gatehouses where the roads cross, two crewed towers and three companies up on it (`wall`, `wall-close`), 150 of the dead and three giants before it by day (`horde`, the fight at the gate: `gate`) and as many again at dusk (`night-attack`, `fires`); the town left alone in snow (`winter`, `winter-night`); the game with its interface as the player sees it (`play`, 1920 x 1080); and the picture shown where the site is linked (`card`, 1200 x 628, the name in the game's letters). All but `play`, `card` and the maps are 480 x 270, the frame of a 1920 x 1080 screen at the pixel size 4, for the page to enlarge with hard edges; `AF_FULL=1` writes each at 1920 x 1080 as well (`full/`). Prints each picture's day, villagers and houses, and for the fights the dead, the soldiers, the slain and the fallen. When the game changes the town grows otherwise: look the pictures over again before committing them |
@@ -361,6 +396,28 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
 quits. It proves the window path works on a given machine. On the Linux VM, which has no
 display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
+
+### The peaceful town (since 2026-11-29, the owner's)
+
+A town left to itself for two years with no raids, to try defences and waves on with the debug
+tools (`F8`): the town hall where a new game starts, a town planner by it, and nobody playing -
+all that stands the villagers marked and built. It is a save in a slot of its own,
+`peaceful.fd` in the save folder (`save::Slot::Peaceful`): while the file lies there the LOAD
+list (on the title and in the game menu) has a third row, PEACEFUL TOWN, with its day and
+people. The game never writes that file: saved while played, the town goes to the player's
+own save, and the autosave to its own, so the peaceful town loads fresh every time. CONTINUE
+never loads it. The dead stay away from it till THE DEAD COME ON THEIR OWN is switched on or
+a wave is spawned.
+
+To make it (about six minutes; any build's file loads in any other, as every save does):
+
+`./target/release/ashenfort --headless --scenario peaceful --layout valley --size 8192 --seed 1 --out DIR`
+
+writes `DIR/peaceful.fd` and three pictures of the town (`peaceful.png`, `peaceful_z4.png`,
+`peaceful_z16.png`), printing the town every four days. Valley, 8192 and seed 1 are the ones
+the owner's file was made with (2026-11-29: Y3 spring 1, 767 people, 424 buildings; 20 MB);
+`--ticks N` runs another length than two years. Then copy the file into the save folder
+(`cp DIR/peaceful.fd /mnt/c/Users/[user]/AppData/Roaming/Ashenfort/` from WSL).
 
 ### The save inspector
 
@@ -1180,6 +1237,14 @@ size with the first wave on its default day, each plank and both buttons are fou
 770. In winter the fishers fish through the ice: a fishery's two fishers catch something in half a winter's day, under half what they catch in summer (`fishers_fish_through_the_ice_in_winter`; nothing in winter before 2026-11-28).
 771. Every sound has its credentials beside it (`tests/credentials.rs`, since 2026-11-28): each `NAME.ogg` under `assets/audio/` says in its own comments that a machine made it and which (`DIGITAL_SOURCE_TYPE`, `SOURCE`), and has a `NAME.c2pa` holding Stability's Content Credentials; no `.c2pa` is without its sound (`every_sound_has_its_credentials_beside_it`). That each is right for its Ogg, hash and signatures, is `python3 tools/stability.py check` (it needs `c2patool`), run when sound is made.
 772. A henhouse's hens, fed, lay 8 eggs in a winter's day and eat 3 of the feed; unfed they lay nothing (`hens_lay_when_fed_winter_too`, since 2026-11-28).
+773. Instant build (`tests/debug_tools.rs`, since 2026-11-29): switched off, a house the player marks is a site; switched on, a house, a wall's every section, a gatehouse cut into it and a moat along it stand at once, for no wood and no stone, the site from before left to its builders; what the villagers mark is still a site; a logistics center's upgrade ordered is done; the game is marked.
+774. An arrow supply placed with instant build holds 30 sheaves of iron-headed arrows and 240 bolts, all in the count; without the switch it comes empty.
+775. The bolts in an arrow supply are carried on: a ballista placed beside it has bolts within a day, brought by the villagers.
+776. Instant garrison: switched off, a company waits for villagers; switched on, twenty swordsmen and ten bowmen stand in their garrison at once with nobody taken from the town - in iron, drilled, their kit in hand, the bowmen with a sword and a full quiver of iron-headed arrows, ids of their own; all thirty are out with their companies 600 ticks on; a company filled again and a tower's crew set are there at once, the crew no more than the tower holds; let go, they live in the town.
+777. A wave spawned by hand: not before the ways in are mapped, not of none, not over 20,000; ten skeletons, four armoured, a giant, three hounds, two crows, a bloated one and a necromancer rise by the west edge, so many of each, arrayed but for the hounds and crows, the raids' own count and last size untouched, the raids still off; from the east, the south and the north they rise by that edge; 400 ticks on they are nearer the hall.
+778. The default waves are told as they would come: the first as the raids' own first, each later wave no smaller, a late one not skeletons alone, and none held to the size of the last raid.
+779. The debug tools' window (`tests/menus.rs`): shut, a press goes through; the sound list is pressed under the window's tabs; COMMANDS' switches set and unset the game's and mark it; a figure of the player's own wave is typed, Backspace taking a digit away, the keys the window's while it is and the game's again after Enter; a press elsewhere on the window leaves the figure; the wave spawns from the side picked, and a default wave as it would come; the list's pages go round; every tab fits a 320 x 180 screen, and the X closes it.
+780. The load list offers the peaceful town when it is there: three rows without its file, four with it, loaded from its own slot; CONTINUE loads the player's own save though the peaceful town is newer, and with the peaceful town alone there is something to LOAD and nothing to CONTINUE.
 
 Not in the suite (ignored): `tests/town_food.rs` (`SEED=1 DAYS=64 cargo test --release --test town_food -- --ignored --nocapture`, about 8 minutes; since 2026-11-28): a whole town the villagers build on a generated map - what each kind of building made against the hands it had (meals per worker-day by year, per building a year, a pig farm's feed), a line on the town every four days (`CUT=10` starts with ten settlers fewer), and villagers found standing still while meant to walk, on one spot at a door through a working hour, or put to wait for want of a way; `FARMS=1` adds a line for each farm every other noon. Not in the suite (ignored): `tests/food_balance.rs` (`SAMPLES=3 cargo test --release --test food_balance -- --ignored --nocapture`, about 30 minutes): each food building alone in a town on generated maps, fully staffed, the workers housed round the hall, two years with the second measured - food a year, per worker a day, a pig farm's feed, how far from the hall it stood (2026-11-27); Not in the suite (ignored): `tests/audit.rs`, a whole unattended game checked as it runs for what should never be (`SEED=3 DAYS=45 RAIDS=1 LAYOUT=valley cargo test --release --test audit -- --ignored --nocapture`; see [audit-2026-11-24.md](audit-2026-11-24.md); since 2026-11-26 `WALLS=30` walls the town that day, with towers, and prints how the dead get in and what they do inside; `SMITH=8` marks a weaponsmith that morning and prints when it stands and makes its first wooden arms, then plays on as the player would - the nearest coal and iron mines with a town planner by each, a planner more for every 150 people (PLAYER lines); every run prints each raid's makeup (WAVE) and every 10 days the iron's way to arms (IRON) - see the file's head), and `tests/audit_proofs.rs`, the proofs of the audit's bugs - in the suite since each was fixed. Also `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
