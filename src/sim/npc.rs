@@ -1682,8 +1682,17 @@ impl Game {
                 Some(((Cargo::Wood, Cargo::Coal, KILN_WOOD as u8, KILN_COAL as u8, burn), (b.kiln > 0).then(|| 1.0 - b.kiln as f32 / burn as f32)))
             }
             _ => {
-                // (The workshop's one batch, while it is begun or worked at.)
-                let (from, to, need, gives, ticks) = self.recipe_of(i)?;
+                // (The workshop's one batch, while it is begun or worked at.
+                // One that makes to order and has none shows what it made
+                // last, or its first good, the ring empty: its card keeps
+                // the band, and an order does not push the rest down - the
+                // owner, 2026-11-29.)
+                let idle = || {
+                    let goods = super::order_goods(b.kind());
+                    let to = output_of(b).filter(|c| goods.contains(c)).or(goods.first().copied())?;
+                    Some(ordered(b.kind(), to))
+                };
+                let (from, to, need, gives, ticks) = self.recipe_of(i).or_else(idle)?;
                 let working = b.dig > 0.0 || self.npcs.iter().any(|n| n.job == i && n.state == State::Work);
                 Some(((from, to, need, gives, shop_ticks(b, ticks, &self.clock)), working.then(|| b.dig.min(1.0))))
             }

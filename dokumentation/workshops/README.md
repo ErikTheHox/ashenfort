@@ -37,3 +37,8 @@ From the `workfloors` scenario, kept in stock:
   with the firewood, the kneading table and the cooling rack, a baker at work.
 
 Built in phases 1 and 2 of `dokumentation/buildings-life-plan.md` (2026-11-18).
+
+- `woodwright_card.png`, `woodwright_card_ordered.png` - a woodwright just built, its card pinned,
+  before and after five wooden spears are ordered (`ui` scenario, 2026-11-29): the band and the
+  chart are there before the order, and the order changes only the wood it wants brought -
+  nothing on the card moves.
