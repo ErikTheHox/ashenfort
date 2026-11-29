@@ -1807,6 +1807,15 @@ out, seven wide) or one whose own lane runs into a building; `doorless` kinds ha
 70 px from the hall or planner) and skips spots within `LODGE_FROM_HOMES` of a home. The `settle`
 scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.
 
+## Animal farms' cards
+
+`sim/herd.rs` (since 2026-11-29): `Game::herd_rows` gives a henhouse's, pig farm's or sheep
+farm's lines (feed, output, a figure for head added, the ring, the tip) from the clock and the
+rules of `tend_flocks`/`tend_pigs`/`tend_hens` (`pig_nights`, `wool_due` shared with
+`tend_flocks`); `ui/card.rs` draws each as a `Row::Recipe` with `Work::Herd` (its label in
+place of the feed when none goes in). `tests/sim.rs` `an_animal_farms_rings_come_true` holds
+them to the sim.
+
 ## Loose stones
 
 A forester's hut counts the trees its foresters fell (`Building::since_stone`, in `buck`); from

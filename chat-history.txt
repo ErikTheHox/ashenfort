@@ -4420,6 +4420,9 @@ The henhouse needs to be slightly bigger, and the staff does not need to work pe
 Make foresters clear stones, for 1 out of every 8 felled tree untill the stone is gone from ther eclose area
   Which "close area" should a forester clear of stones? Their trees can be up to ~1,500 px from the hut. -> Within 150 px of the hut (Recommended)
   Should a forester still go for a stone when the stores are full of stone? -> Always, stone piles at hut
+Fort farms like sheep farm, hens, pig farms we want to now the input cost to those buildings if we can haev a "production" bar to the next animal / slaugyher / cheering(sheeps) that would be awsome think on this, these progress bars does not need to be based on people in the building
+  Which progress rings should each animal farm's card show? -> One per product (Recommended)
+  Sheep eat nothing today, so their "input cost" is zero. Keep it that way? -> Keep, show 'grazes' (Recommended)
 
 == Session 4331dcca (2026-11-29) ==
 the arrow down in the top menus should should have the arrow down on hover, as it is a modal. LIke if i click the "food" icon then the hover will disaper, and the modal will be visible, click again modal is down and hower is back, test this out. FOr item row use the icon + name like in the build menus at the bottom
