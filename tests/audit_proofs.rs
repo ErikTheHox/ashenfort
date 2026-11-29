@@ -91,7 +91,7 @@ fn no_building_shuts_its_own_door() {
     use ashenfort::sim::building::NONE;
     // (Not a hauler's: its door is in its own cart yard.)
     let kinds = [
-        Kind::Alehouse, Kind::Forager, Kind::Tavern, Kind::Bakery, Kind::Smithy, Kind::Brewery, Kind::Mill, Kind::Hunter, Kind::Woodcutter, Kind::Warehouse, Kind::Carpenter, Kind::Weaver, Kind::Tannery, Kind::Potter, Kind::TileKiln,
+        Kind::Alehouse, Kind::Forager, Kind::Tavern, Kind::Bakery, Kind::Smithy, Kind::Brewery, Kind::Mill, Kind::Hunter, Kind::Woodcutter, Kind::Warehouse, Kind::Carpenter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::Potter, Kind::TileKiln,
         Kind::Leatherworker, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Stable, Kind::House, Kind::TownHouse, Kind::Garrison, Kind::Armory, Kind::HayCutter, Kind::CharcoalBurner, Kind::FireBrigade, Kind::Market,
     ];
     // Sixteen headings, and a few off the grid's lines.

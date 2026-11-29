@@ -4299,6 +4299,11 @@ sounds can be saved in individual files, that are continuesly downloaded once th
 for the README.md under Environment variables, just list the API / SECRET for PIXELLAB and  STABILITY_API_KEY. the other is more special case and not for a normal developer. under Recommended tools put calude code at the top, the agent to do everything. above the header "Building" place "AI First" somthing on the line this project was entierly built with **claude code** the author of this repository has never writen a single line of rust code in his life, but 10+ years of developer experience.
 check why my garison of bowmen are rotation up and down the ramp art of the wall, happens two like 2
 on my current save
+lets check in the current save there is a wave toward town. they line up in a strange angel, follow the river, if its a mountain they will do the same. i want a nice flow of the enemy trops, then creating this strange line, if the line was the shape of the wall, i could see a reason, but whn they run over a bridge they should all continue straight toward the wall and then spread out, still bunched and not individuals on a long line. more like a shape of a drop that expands toward the wall, maybe some groupings, think out why we get this strange line that intersects with mountains and rivers
+you can kill the current test as well
+now pull latest create a new tag 0.2.1 so it releases the game. Then run tests for end game, check that the enemies holds together before they hit the wal, run tests, simulations. I say that we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats. walls needs to be build over the rivers now. make it so, the wall gate needs to be stone. then run the simulatiosn check that enemies hold togher so no enemy runs ahead and dies alone, make sure they dont ahve strange lines, crows the mountains, dont get stuck. run may simulatiosn for this. DO it all alone, i accept your recomendations ahead of time
+continue, i accept all recomendations
+now pull latest create a new tag 0.2.1 so it releases the game. Then run tests for end game, check that the enemies holds together before they hit the wal, run tests, simulations. I say that we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats. walls needs to be build over the rivers now. make it so, the wall gate needs to be stone. then run the simulatiosn check that enemies hold togher so no enemy runs ahead and dies alone, make sure they dont ahve strange lines, crows the mountains, dont get stuck. run may simulatiosn for this. DO it all alone, i accept your recomendations ahead of time
 
 == Session 70908df9 (2026-11-29) ==
 wipe the final-defense,that featue can be ignored. your next taksis to make arrow towers more dynamic, we want them to fire in a stream of arrows, staggered, so the 10 npcs will fire at there own pace, the arrow needs to be fired from the npcs location, so it does not look like a single point where the arrow arrives from. make it a even flow stream, also, the 10 can target different npcs, we dont want tem to target the exact same npc, if they shoot at 10 different targets thats the best, once fwer enemies are in range yes they will target the same enemies
@@ -4307,6 +4312,11 @@ they target different enemis?
 make the posted company at a tower follow the same rule.
 button should not trigger until mouse up, right now events can go thruew multiple screens. like esc > settings > master volume change as they overlapped on my 1920x1200 fullscreen game.
 make so each window in the garison is individually closable
+Wool -> (yarn?) -> clothes. what buildings are needed?
+that is not logical for a player, can we have a dedicated building instead, sheep farm still need employs during the winter
+  A new spinning building will turn raw fibre into yarn for the weaver. What should it spin, and should the farmers keep spinning? -> Wool and hemp (Recommended)
+  Should the villagers found the spinning house on their own, as they do the weaver? -> Yes, like the weaver (Recommended)
+namme it "spinner" if you dont have a better name for it
 
 == Session 87107f5d (2026-11-29) ==
 clone down git@github.com:ErikTheHox/ashenfort.git forget / remove anything from the final-defense version. my real or name email should not be commited on this ashenfort game
@@ -4317,6 +4327,30 @@ clone down the ashenfort-site the url like "https://ashenfort.com/#download" sho
 lets update the sub pages they need a way to get back, a top menu bar would be nice. but the landing page for ashenfort.com should look like it does now, the menu bar at the top can be beneth the promotion video, or above the trailer header
 The button "play in your browser" should be its own line, adda play icon to the left of it, can even be thicker to inform the user this is a key feature.
 Lets introduce a new building "ramparts", this can only be built onto the wall. this will give soldiers a way up on the wall wehre none already exist. is the same as current ramparts.
+
+== Session 9d1afe05 (2026-11-29) ==
+clear out any final-defense old stuff on this wm. we are gonna work with the new ashenfort. here i dont want my real email to leak, erik is fins as my account is ErikTheHox but no (the old login and the surname, left out here). clone the new git@github.com:ErikTheHox/ashenfort.git
+  Which final-defense leftovers should I delete? -> The old checkout, the old game sessions' scratch, update the VM memory note
+  The gh CLI's local config still stores the old login: rename it? -> Rename it (Recommended)
+Make it so that death of old age does not show up with a deth icon in game. also if clicked open the window and close the one that is on the ground. i mena remove the icon from the world
+  When the player clicks a death skull in the world, the skull is removed. Which window should the click open? -> No window, only remove it
+  Villagers who die of old age will get no skull in the world. Should their death notice go too? -> Keep the notice (Recommended)
+== Session f9aa0bd5 (2026-11-29) ==
+Lets look into archenfort-site i would like to have a minimal backend, with statisics, downloads of the game, per day. page views(try to detect bots)
+  How should page views be counted on ashenfort.com, given the site promises 'no trackers, no cookies'? -> Server log only (Recommended)
+  Who should be able to see the /stats page? -> Home IP allowlist
+  What should the small stats service be written in? -> Python stdlib + SQLite (Recommended)
+  Besides downloads and page views per day, what else should be counted? -> Demo starts, Unique visitors/day, Referrers
+  Should requests from your own home addresses be left out of the counts? -> Leave them out (Recommended)
+  What counts as one page view? -> Once per visitor/page/day (Recommended)
+  Go ahead with the plan? -> Yes, build it (Recommended)
+  (ashenfort-site #18; after the deploy /stats answered from outside too and counted nothing: the ingress seems to see every visitor as one address - the owner's kubectl output awaited)
+also change the text "A browser gives the game one processor core where the full game uses all of them, so the demo is cut down:" make the "one processor core" in bold. "The browser demo" chagne to "Full browswer verion of the gamge, limited performance" or shorten version of it. drop "The small map only." it is not true ithink
+  (ashenfort-site #17: the heading "The real game, limited performance", "one processor core" in bold; "The small map only." kept - still true, menu.rs SIZES_OPEN is 1 in a browser)
+Is ther a way to make the game "save" for one slot or one town in the web in local storage?
+  How many save slots should the browser version have? -> One slot, SAVE only (Recommended)
+  Where should the browser keep the save? -> IndexedDB (Recommended)
+  Should I build it now? -> Yes, build it (Recommended)
 
 == Session a6c0ce89 (2026-11-29) ==
 when an player npc die do a small skeleton header floating up and fading out instead. also make the fron wall climb slower, should take 50% longer(before they even can attack the firt npc on the wall. Tell me how long time before they climb and starts attacking?
@@ -4908,3 +4942,7 @@ when an player npc die do a small skeleton header floating up and fading out ins
 2026-11-29 09:21 UTC  PR #19: Soldiers stay up on the walkway beside a tower - on the walkway the wall standing at its middle holds them up, not the pixel under them (at a tower's side the edge of its logs is drawn over the walkway: three bowmen of sixty fell off there, went back to the stair and climbed it again without end)
 2026-11-29 09:28 UTC  PR #20: A garrison's card and its panel close one at a time, each by its own X (a town planner's and a paving yard's too)
 2026-11-29 09:44 UTC  PR #21: Ramparts - a building set onto a wall by the player (MILITARY 8 9, 10 wood): the stair a wall is laid with, where it has none, built by the villagers and used by the soldiers as the wall's own are; pulled down with the wall under them
+2026-11-29 10:14 UTC  PR #22: Loss skulls - none for one who died of old age (the notice, the list and the count stay); any other, clicked, is taken away, the loss still listed and counted
+2026-11-29 10:21 UTC  PR #23: The spinner - wool, then hemp, spun into yarn all year in a building of its own; the weaver after it, the farmers spin no more
+2026-11-29 10:45 UTC  PR #24: A raid marches bunched and opens like a drop before the town - its front deep before broad (five ranks at the least, in groups), a column on the march that opens over the last stretch before the halt, no broader than the open ground where it halts, its ranks halted one behind another (99 dead were one rank 1,552 px long, laid over a stream and up against a mountain); tests/raid_march.rs, the raidmap scenario; version 0.2.1
+2026-11-29 13:42 UTC  PR #25: One save in the browser - SAVE and LOAD live there, the one slot kept in the browser's IndexedDB and read by the page before the game starts; no autosave in a browser; a town of 1,020 people saves in 113 ms, 3.9 MB

@@ -267,6 +267,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Smelter),
             Tool::Build(Kind::CharcoalBurner),
             Tool::Build(Kind::Tannery),
+            Tool::Build(Kind::Spinner),
             Tool::Build(Kind::Weaver),
             Tool::Build(Kind::TileKiln),
             Tool::Build(Kind::Potter),
@@ -653,6 +654,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => "AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - EVERY HIDE THERE IS, WHILE THERE IS ROOM FOR THE LEATHER".to_string(),
             Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, FOR THOSE WITH NOTHING WARM BY SPRING AND A STOCK BY THE PEOPLE - ARMOUR FIRST; THEN PLAIN CLOTHES OF 2 LEATHER WHILE CLOTHES ARE SHORT".to_string(),
+            Kind::Spinner => format!("WOOL FIRST, KEEPING {WOOL_KEEP} FOR THE COATS, THEN HEMP - WHILE THE WEAVER WILL WANT THE YARN"),
             Kind::Weaver => "FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
@@ -804,6 +806,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Smelter => "smelter",
         Kind::CharcoalBurner => "charcoal",
         Kind::Tannery => "tannery",
+        Kind::Spinner => "spinner",
         Kind::Weaver => "weaver",
         Kind::TileKiln => "tile_kiln",
         Kind::Potter => "potter",
@@ -1722,10 +1725,12 @@ impl Session {
 
     /// A small skull where someone died in the last LOSS_MARK_TICKS, floating
     /// up and fading out (`fw` x `fh` the world's frame, the skulls in the
-    /// UI's pixels). None for one who moved away.
+    /// UI's pixels). None for old age (the owner, 2026-11-29), nor for one
+    /// who moved away.
     fn draw_losses(&self, ui: &mut Frame, fw: usize, fh: usize) {
+        use crate::sim::remember::Loss;
         let (now, half) = (self.game.clock.tick, art::TOP_ICON / 2);
-        for l in self.game.losses.iter().filter(|l| l.cause != crate::sim::remember::Loss::MovedAway && l.tick <= now && l.tick + LOSS_MARK_TICKS > now) {
+        for l in self.game.losses.iter().filter(|l| !matches!(l.cause, Loss::OldAge | Loss::MovedAway) && l.tick <= now && l.tick + LOSS_MARK_TICKS > now) {
             let (age, all) = ((now - l.tick) as i32, LOSS_MARK_TICKS as i32);
             let (fx, fy) = self.cam.to_frame(fw, fh, l.x, l.y);
             let (x, y) = (fx * ui.w as i32 / fw.max(1) as i32 - half, fy * ui.h as i32 / fh.max(1) as i32 - half - LOSS_MARK_RISE * age / all);
@@ -3421,7 +3426,6 @@ impl Session {
                 let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
                 format!("{} - {adults}/{grown} ADULTS - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}", k.name(), b.input, PANTRY_DAYS * beds as u32)
             }
-            Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
                 Some(s) if s.crop >= CATTLE && s.fenced => format!("{workers} - {} {}{held}", s.herd, FARM_NAMES[s.crop as usize]),
                 Some(s) if s.crop >= CATTLE => format!("{workers} - FENCING FOR {}", FARM_NAMES[s.crop as usize]),
@@ -3481,6 +3485,7 @@ impl Session {
             Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
+            Kind::Spinner => format!("{workers} - {} WOOL OR HEMP TO WORK ON{held}", b.input),
             Kind::TileKiln | Kind::Potter => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
             Kind::ClayPit => format!("{workers}{held}"),
             Kind::Ballista => {
@@ -6027,7 +6032,7 @@ mod tests {
     /// Where someone dies a small skull floats up and fades out (the owner,
     /// 2026-11-29; a skull on a plate for a day till then): there at once,
     /// higher and fainter LOSS_MARK_TICKS / 4 * 3 on, gone after
-    /// LOSS_MARK_TICKS; none for one who moved away.
+    /// LOSS_MARK_TICKS; none for old age, nor for one who moved away.
     #[test]
     fn a_skull_floats_up_and_fades_where_someone_died() {
         use crate::sim::remember::{Loss, Lost};
@@ -6049,6 +6054,7 @@ mod tests {
         assert!(later.0.unwrap() + 5 <= fresh.0.unwrap(), "higher later: row {:?}, {:?} at first", later.0, fresh.0);
         assert!(later.1 * 3 <= fresh.1 * 2 && later.1 > 0, "and fainter: {} of {}", later.1, fresh.1);
         assert_eq!(drawn(Loss::Starved, LOSS_MARK_TICKS).0, None, "gone after LOSS_MARK_TICKS");
+        assert_eq!(drawn(Loss::OldAge, 0).0, None, "none for old age");
         assert_eq!(drawn(Loss::MovedAway, 0).0, None, "none for one who moved away");
     }
 

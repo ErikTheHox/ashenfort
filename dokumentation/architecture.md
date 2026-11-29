@@ -185,7 +185,22 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
     (`tests/field_speed.rs`). Worked out all at once they held the page still for half a second
     in a large town and 1.3 s for the three map-wide fields. A game that waits for its fields
     (`never_wait` off: the title's scene) works them all out when it asks.
-  - *The autosave's writing* (`save::write_behind`) is never asked for: nothing is stored.
+  - *The autosave's writing* (`save::write_behind`) is never asked for: there is no autosave.
+- **The save** (since 2026-11-29; none before - the owner: "one slot or one town in the web").
+  One, the player's (`Slot::Save`), kept by the page in the browser's **IndexedDB** (not
+  localStorage: a few MB of text, where a save is MB of bytes). `save.rs` has a `wasm32` way
+  for `put`, `bytes_of` and `peek`, through functions the page adds to the loader
+  (`af_save_len`, `af_save_read`, `af_save_put`; `web/ashenfort.js`). The page reads the save
+  from IndexedDB **before it starts the game**, so the game has it at once with nothing to
+  wait for; SAVE hands the bytes over and the page writes them while the game goes on (and
+  says so if the browser refuses them). Its first save asks the browser to keep the site's
+  storage (`navigator.storage.persist`). A browser that keeps nothing (some private windows)
+  starts the game without a save after at most 3 s, and SAVE says COULD NOT SAVE. No autosave:
+  packing it would hold up the one thread each midnight. The menus show the one slot (LOAD:
+  "KEPT IN THIS BROWSER ONLY"). The loading code is now in the build (it was dropped while a
+  browser could never read a save): 4.8 to 5.4 MB, 1.6 to 1.8 MB gzipped. Measured 2026-11-29
+  in headless Chromium (software GL) on a ready-made town of 1,020 people (`?town=150`): SAVE
+  113 ms from the click to the page, 3.9 MB; the page reloaded, CONTINUE loaded it.
 - **Sound** (since 2026-11-29; silent before) is the page's own: Web Audio, in
   `web/ashenfort.js`, asked by `audio_web.rs` through functions the page adds to the loader
   (`af_sound_*`), as it hands over its arguments. `kira` is not built for `wasm32` at all
@@ -556,8 +571,11 @@ the lane are kept ground (`Pose::owns`, `keeps_ground`) from the day the site is
 clear) adds a lamb for every three head in spring up to `FLOCK_SIZE`; from the first day of
 summer shears `WOOL_PER_HEAD` a head into `stored` as room allows, `made[0]` (reset each spring)
 counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and hides into
-`yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). A farm
-in winter spins wool when the town has no hemp and more than `WOOL_KEEP` wool (`recipe_of`).
+`yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). The
+spinner (`Kind::Spinner`, since 2026-11-29; a farm in winter until then) spins wool while the town
+holds more than `WOOL_KEEP`, else hemp (`recipe_of`; `recipe` gives wool, for the card), one of
+the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each set of clothes short of
+their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked_up`).
 Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
 ground instead of forest.
 
@@ -967,12 +985,42 @@ map still upright whose crown comes within `GIANT_TRAMPLE` is felled to lie the 
 
 **A raid arrayed** (since 2026-11-25; `dead::Muster`, kept in `Game::musters`): `raise_wave`
 gives all it raises but hounds and crows a slot (`Muster::fronted`, since 2026-11-29: bands of
-25 side by side till then) - an offset across the way it goes and a rank - in a front as broad
-as the town seen from where the raid rises (`Game::breadth_from`: its buildings' middles across
-the straight line to the hall): the skeletons in ranks `RAID_RANK` deep, as many abreast as the
-breadth holds `RAID_FILE` apart, fewer than that further apart but never beyond `RAID_THIN`,
-no fewer files than twice the square root of their number; then a rank each of the giants, the bloated and the
-necromancers, spread evenly over the front's width. Each tick `keep_musters` (before the dead
+25 side by side till then) - an offset across the way it goes and a rank: its place in **the
+front it has before the town**, at most as broad as the town seen from where the raid rises
+(`Game::breadth_from`: its buildings' middles across the straight line to the hall). Deep
+before broad (since later on 2026-11-29, [horde-plan.md](horde-plan.md) section 11: till then
+as many abreast as the breadth held, one every 16 px at the thinnest - 99 dead one rank
+1,552 px long): the skeletons in ranks `RAID_RANK` apart, `RAID_FILE` apart in each,
+`RAID_DEEP` ranks at the least, no fewer files than twice the square root of their number, a
+gap of `RAID_GROUP_GAP` after every group of files, a last rank not full in its middle; then a
+rank each of the giants, the bloated and the necromancers, spread evenly over the front's width.
+
+*The march* (`dead::Fold`, made each tick from the slots). The raid marches as a **column** -
+as many abreast as the square root of its number, no deeper than `RAID_COLUMN_DEEP` ranks -
+which is the front folded: cut into that many slices side by side, each slice's files one
+behind another in the column's file, so that opening every walker steps out sideways from
+behind its neighbour and none crosses another's way. `Fold::place` gives a walker's place
+(across, rank) for how far **open** it is, from 0, the column's, to 1, the front's; `Fold::open`
+makes that of how far the walker itself has to go to where it halts (`Tide::far_from`, which
+answers beyond the tide's window too): open at the halt, and from `fan` px before it - `RAID_FAN`
+px for each px the outermost has to step aside, `RAID_FAN_MAX` at the most. The head of the
+column is nearer and so opens before its tail: the drop. `keep_musters` hands each walker that
+place for the tick (`Arrays::slots`), with the rank its place in the front has, by which it
+halts (`mustered`: `RAID_MUSTER` out and its rank more, so the ranks halt one behind another;
+a giant on the first rank's line).
+
+*The ground* (`Game::room_before`, every `RAID_ROOM_TICKS` till the horn). From the front's
+middle down the dead's way to the halt's line; then out along that line both ways, cell by
+cell (a band of it 28 px across, the cells the dead can stand on outside the works), as far as
+it goes unbroken and no further than half the broadest front there could be. The front is made
+anew (`fronted`'s `room`) when that is a good deal other than it was made for - narrower and
+deeper before a wall between a mountain and a lake - and `Muster::room` keeps how far **aside**
+the raid has to move to stand clear: nothing with room for its half each way, else over by what
+is short on the one side, added to every walker's place as it opens. (A front's places are
+across from the middle of its own walkers, so a push that all of them share moves the raid
+itself over, till its way meets the line where it fits.)
+
+Each tick `keep_musters` (before the dead
 step) forgets a raid with none left, works out each one's **front** - the middle of its walkers
 in sight and not at the town yet, the way the dead's field leads there (`heading`: `smooth_way`,
 else the cell's own way, else straight for the town - the cell's way since 2026-11-26) and their
@@ -984,7 +1032,7 @@ along the wall while it gathered), by `DEAD_STUCK_BEHIND` ranks once it stood
 still last tick on the march (`DEAD_STILL`; not while gathering or storming, when those waiting
 stand still) - since 2026-11-26, when two skeletons in a lake's corner held the rest of their raid
 a whole day - and keeps its **muster**: the tick the first
-of it came within `RAID_MUSTER` of the town (`at_muster`: by the tide's `near_at`, to the cell,
+of it came within `RAID_MUSTER` of the town (`mustered`: by the tide's `near_at`, to the cell,
 of the nearest standing work or building's door; with no tide made, by `Game::muster_reach`,
 squares of `TOWN_SQUARE` worked out with `town_reach` in `keep_town_reach` - of the works,
 `Kind::work`, or of every building if the town has none), and the horn
@@ -1050,7 +1098,7 @@ In `step_skeleton` one of the dead in the window goes by the tide's field, not t
 (`way_field`, `way_at`): on open ground straight along `aim_at` where the field's way agrees
 with it within some fifty degrees, else by the field as on the way to the hall (`smooth_way`,
 then cell by cell); at a stone wall its way leads into, a skeleton or one of the armoured
-climbs it: `WALL_CLIMB_TICKS` at its foot, counted in `Skeleton::climb` each tick its next step is the wall, then onto it and over at its walking pace (`climb_pace` is 1 on stone; till 2026-11-29 a crawl all the way, `WALL_CLIMB_PACE`, which timber - stairs, a tower - still is) - anywhere, not only shut out with no giant
+climbs it: `WALL_CLIMB_TICKS` at its foot, counted in `Skeleton::climb` each tick its next step is the wall, then onto it and over at its walking pace, the count run down as it crosses (not dropped at once: pushed back off the edge by its neighbours, it climbed the wall all again) (`climb_pace` is 1 on stone; till 2026-11-29 a crawl all the way, `WALL_CLIMB_PACE`, which timber - stairs, a tower - still is) - anywhere, not only shut out with no giant
 about. Whom it goes for must be on its side of the works (`Tide::side`, in `step_skeleton` for
 the living and in `pulled_to`, `nearest_tinder` and `roam_to` for buildings, `within_works`);
 the pull to a garrison from afar is off while it is on the tide. In `spread` a giant gives way
@@ -2069,8 +2117,8 @@ and place) in `Game::losses` by `Game::lose`, the last `LOSSES_KEPT` (since 2026
 people's tip lists them (`ui::losses_lines`), a click on the people figure takes the view to
 each in turn (`Session::loss_turn`), `Session::draw_losses` draws a small skull over those of the last
 `LOSS_MARK_TICKS` (60), `LOSS_MARK_RISE` (10) of the interface's pixels higher as they pass and
-fading over the second half (`art::pic_faded`; none for one who moved away; till 2026-11-29 a
-skull on a plate for a day), and a new one is told as a notice (`seen_loss`). The people
+fading over the second half (`art::pic_faded`; none for old age nor for one who moved away; till 2026-11-29 a
+skull on a plate for a day, taken away by a click), and a new one is told as a notice (`seen_loss`). The people
 figure and its daily change count `Game::people` - villagers and soldiers. A graveyard (`Kind::Graveyard`)
 is a standing stone (its footprint) beside a gate; its fence is a yard thing, a ring round
 `GRAVE_PEN` open at the gate, like the horse farm's pen, and its trees are cleared first by the

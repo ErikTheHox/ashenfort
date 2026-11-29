@@ -432,11 +432,53 @@ pub fn write(slot: Slot, session: &Session) -> std::io::Result<()> {
     put(slot, &encode(session))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn put(slot: Slot, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::create_dir_all(folder())?;
     let (path, part) = (slot.path(), slot.path().with_extension("part"));
     std::fs::File::create(&part)?.write_all(bytes)?;
     std::fs::rename(part, path)
+}
+
+/// The bytes of the save in `slot`, if there is one.
+#[cfg(not(target_arch = "wasm32"))]
+fn bytes_of(slot: Slot) -> Option<Vec<u8>> {
+    std::fs::read(slot.path()).ok()
+}
+
+// In a browser there are no files: the page keeps one save, the player's
+// (`Slot::Save`), in the browser's IndexedDB, and has read it before the
+// game started (`web/ashenfort.js`). No autosave there: packing it would
+// hold up the one thread at every midnight.
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "env")]
+unsafe extern "C" {
+    /// How long the page's save is, in bytes: 0 for none.
+    fn af_save_len() -> u32;
+    /// The page's save written at `at`.
+    fn af_save_read(at: *mut u8);
+    /// A save for the page to keep in place of its own, `len` bytes at
+    /// `at`: 1 if it took it (a page without the function answers 0).
+    fn af_save_put(at: *const u8, len: u32) -> u32;
+}
+
+#[cfg(target_arch = "wasm32")]
+fn put(slot: Slot, bytes: &[u8]) -> std::io::Result<()> {
+    if slot == Slot::Save && unsafe { af_save_put(bytes.as_ptr(), bytes.len() as u32) } != 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::other("the page keeps no such save"))
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn bytes_of(slot: Slot) -> Option<Vec<u8>> {
+    let n = if slot == Slot::Save { (unsafe { af_save_len() }) as usize } else { 0 };
+    (n > 0).then(|| {
+        let mut bytes = vec![0u8; n];
+        unsafe { af_save_read(bytes.as_mut_ptr()) };
+        bytes
+    })
 }
 
 /// `write`, the frame held up only while the save is taken: it is packed
@@ -458,12 +500,18 @@ pub fn read_file(path: &std::path::Path) -> Result<Session, String> {
 
 /// The session in `slot`.
 pub fn read(slot: Slot) -> Result<Session, String> {
-    decode(&std::fs::read(slot.path()).map_err(|_| "NO SAVE".to_string())?)
+    decode(&bytes_of(slot).ok_or("NO SAVE")?)
 }
 
 /// The header of the save in `slot`, if there is one.
 pub fn peek(slot: Slot) -> Option<Header> {
-    let mut head = Vec::new();
-    std::fs::File::open(slot.path()).ok()?.take(4096).read_to_end(&mut head).ok()?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let head = {
+        let mut head = Vec::new();
+        std::fs::File::open(slot.path()).ok()?.take(4096).read_to_end(&mut head).ok()?;
+        head
+    };
+    #[cfg(target_arch = "wasm32")]
+    let head = bytes_of(slot)?;
     header(&head).ok().map(|(h, _)| h)
 }

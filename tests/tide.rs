@@ -176,8 +176,9 @@ fn after(s: &Storm, all: u32, share: f32) -> u64 {
 
 /// A stone wall is climbed at its foot (the owner, 2026-11-29: "20s before
 /// the first blow, on the wall they will move normal speed again"): each
-/// of the dead stands WALL_CLIMB_TICKS before the wall - not on it, so
-/// out of reach of the soldiers up there as they are of it - and is then
+/// of the dead stands WALL_CLIMB_TICKS before the wall - none is on it
+/// sooner, so out of reach of the blades up there as the soldiers are of
+/// its own - and is then
 /// over it at its walking pace, 16 px in under 80 ticks (some 760 at a
 /// crawl, till then).
 #[test]
@@ -193,8 +194,7 @@ fn a_stone_wall_is_climbed_at_its_foot_and_walked_over() {
             // (How far from the middle, the further way: the wall is R - 8 to R + 8 of it.)
             let out = (d.x - C).abs().max((d.y - C).abs());
             let (on, within) = (out >= R - 8.0 && out < R + 8.0, out < R - 8.0);
-            if d.climb > 0 {
-                assert!(!on && !within, "climbing, it stands before the wall: ({}, {})", d.x, d.y);
+            if d.climb > 0 && !on && !within {
                 foot.entry(d.id).or_insert(tick);
             }
             if on {

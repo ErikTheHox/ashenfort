@@ -3,7 +3,8 @@
 // --- Where it runs ---------------------------------------------------------
 /// The game is running in a browser (the `wasm32` build, the website's
 /// demo; `dokumentation/website-plan.md`): one thread, no files.
-/// There it has the small map only, saves nothing and cannot quit.
+/// There it has the small map only, one save (kept by the page:
+/// `save.rs`) and cannot quit.
 pub const IN_BROWSER: bool = cfg!(target_arch = "wasm32");
 
 /// In a browser there is one thread, and the flow fields are worked out on
@@ -1339,12 +1340,34 @@ pub const WAVE_LATER: [u32; 3] = [0, 6, 12];
 /// a time), in a front as broad as the town's defences seen from where it
 /// rises (the owner, 2026-11-29: "match up to the wall" - till then in
 /// bands of 25 side by side, as wide as its numbers made it): its skeletons
-/// rank behind rank RAID_RANK apart, in each as many abreast as the breadth
-/// holds RAID_FILE apart - fewer than that, further apart, but never
-/// further than RAID_THIN: a small raid takes a part of a long wall, a
-/// large one all of it - and, however small the town, no fewer abreast
-/// than twice the square root of their number; its giants, its bloated and its necromancers each
-/// in a rank behind, spread along the whole front. Each is kept to its
+/// rank behind rank RAID_RANK apart, RAID_FILE apart in each - and deep
+/// before it is broad (the owner, 2026-11-29, of 99 dead in one rank
+/// 1,552 px long: "still bunched and not individuals on a long line"; one
+/// every 16 px they were till then): RAID_DEEP ranks at the
+/// least, so a small raid is a bunch before a part of a long wall and only
+/// one with the numbers fills the town's breadth - and, however small the
+/// town, no fewer abreast than twice the square root of their number; in
+/// groups, a gap of RAID_GROUP_GAP after every so many files ("maybe some
+/// groupings"); its giants, its bloated and its necromancers each
+/// in a rank behind, spread along the whole front. That front is what it
+/// has before the town. **It marches as a column** - as many abreast as the
+/// square root of its number, no more than RAID_COLUMN_DEEP ranks deep -
+/// **and opens as it comes near** ("a drop that expands toward the wall"):
+/// each walker from the column's place to the front's over the last
+/// stretch before the halt, RAID_FAN px of the way for each px the
+/// outermost has to step aside (RAID_FAN_MAX at the most: not from
+/// before the last bridge), by how far it has to go itself - the head
+/// before the tail (`dead::Fold`). And the front is no broader than the
+/// open ground where it will halt: the stretch of the halt's line that
+/// water and rock do not break, through where its way meets it
+/// (`Game::room_before`, looked at again every RAID_ROOM_TICKS) - before a
+/// wall between a mountain and a lake a large raid stands deeper, not out
+/// on the rock - and as it opens it moves aside as far as it must to stand
+/// on that ground: with a mountain close on one side of its way, the drop
+/// spreads the other way. Till then the front was a straight line
+/// across the way the raid's middle went, from the moment it rose, as
+/// broad as the town: laid over rivers and mountains, turning with every
+/// bend of the way. Each is kept to its
 /// place by a step aside of at most RAID_LANE_PUSH a tick. They halt
 /// RAID_MUSTER short of the town's nearest work - 30 px beyond a
 /// ballista's reach (the owner, 2026-11-29; 256 px till then, inside it) -
@@ -1354,8 +1377,13 @@ pub const WAVE_LATER: [u32; 3] = [0, 6, 12];
 /// slowest setting off at the horn, the faster as much later as brings them
 /// all to the walls at once.
 pub const RAID_FILE: f32 = 8.0;
-pub const RAID_THIN: f32 = 16.0;
 pub const RAID_RANK: f32 = 7.0;
+pub const RAID_DEEP: usize = 5;
+pub const RAID_GROUP_GAP: f32 = 16.0;
+pub const RAID_COLUMN_DEEP: usize = 24;
+pub const RAID_FAN: f32 = 2.0;
+pub const RAID_FAN_MAX: f32 = 480.0;
+pub const RAID_ROOM_TICKS: u64 = 64;
 pub const RAID_LANE_PUSH: f32 = 0.25;
 /// One of the dead that moved less than this last tick on the march stood
 /// still: DEAD_STUCK_BEHIND ranks or more behind its rank, it is stuck, and

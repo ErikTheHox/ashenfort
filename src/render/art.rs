@@ -536,6 +536,7 @@ building_pictures!(
     "smelter",
     "charcoal",
     "tannery",
+    "spinner",
     "weaver",
     "tile_kiln",
     "potter",

@@ -137,9 +137,12 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   sound device does needs doing in both `audio_kira.rs` and `audio_web.rs` (and the script).
 - The sim is deterministic: no `sin`/`cos`/`atan2` in sim geometry that must match across
   machines; use `Game::unit` and plain arithmetic.
-- Saves exist (`src/save.rs`), but kinds and goods can still change freely: a save from a build
-  whose saved types differ is refused (the layout hash from `build.rs`). New state in `Game` needs
-  `serde` derives (the compiler says which); caches made again on loading get `#[serde(skip)]`.
+- Saves (`src/save.rs`) carry over from build to build (since 2026-11-24: `save::lenient` never
+  refuses - a field a save has not got reads as zero, false, empty or None, one the game no
+  longer has is passed over; `architecture.md`, *Saves*). So kinds and goods can still change
+  freely, but a new saved field must make sense as zero in an old save (or be made anew when it
+  is, as `dead::Muster::shaped`). New state in `Game` needs `serde` derives (the compiler says
+  which); caches made again on loading get `#[serde(skip)]`.
 
 ## Art
 

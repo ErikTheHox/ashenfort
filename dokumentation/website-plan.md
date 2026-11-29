@@ -50,7 +50,7 @@ Nothing has been run in a browser yet. What follows was found by reading the cod
 | Threads of our own | `app.rs` (`loading`: the world made on a thread behind the loading screen), `save.rs` (the autosave's writing) | `std::thread::spawn` fails | Make the world on the frame's thread, in steps, so the loading screen is drawn between them; no thread for saves |
 | `rayon` | terrain, nav, render, light, the villagers' step | Falls back to one thread by itself (its documented behaviour where threads are missing) - but a pool asked for by hand does not: `sim::background()` (`ThreadPoolBuilder`, the fields' threads) would stop the game | In a browser `background()` runs its work on the caller |
 | The clock | `Instant::now`, `SystemTime::now` in `app.rs` and `save.rs` | Both stop the game | macroquad's clock (`get_time`, `miniquad::date::now`) |
-| Files | saves, `settings.txt`, `scores.txt` (`std::fs`) | No file system; the calls fail quietly | First: no saves (CONTINUE and LOAD greyed), settings last as long as the page. Later: the browser's own storage |
+| Files | saves, `settings.txt`, `scores.txt` (`std::fs`) | No file system; the calls fail quietly | First: no saves (CONTINUE and LOAD greyed), settings last as long as the page. Since 2026-11-29: one save, in the browser's IndexedDB (settings still last as long as the page) |
 | Sound | `kira` over `cpal` | No streaming; and `cpal` there needs `wasm-bindgen`, which macroquad's loader does not speak | First: silent. Since 2026-11-29: the page's own Web Audio (`web/ashenfort.js`), the same sound as on Windows - panned, varied, faded, the beds and the tunes |
 | Size | 33 MB of the 40 MB exe is sound, built in | A page should not fetch 40 MB | No sound built in (4.8 MB, 1.6 MB gzipped); the sound files beside it, fetched one after another once the game runs: the effects (5.1 MB) from the start, a tune (about 2 MB) when it is to play |
 | The map | 16,384 px takes about 1.1 GB and several seconds on many threads | A browser tab has 2 to 4 GB at best, and one thread | The small map only (4,096 px, about 70 MB by the same ratio); 8,192 if it proves quick enough |
@@ -110,7 +110,8 @@ starts the game on a click, so the title's tune is there from the start. It reac
 website with the next release (the site's `tools/release.sh` copies `audio/` when the
 release has it); the site's page says "no sound yet" till then.
 
-**Not done:** saves (phase 6); the world made in steps, so the loading bar moves
+**Saves** (since 2026-11-29, the owner: one slot, in IndexedDB): SAVE keeps one save in the
+browser (architecture.md, *In a browser*). **Not done:** the world made in steps, so the loading bar moves
 (it stands at "MAKING THE WORLD: A MOMENT" for the 3.4 s); a phone (the page warns); real
 threads. The frame times on the owner's main PC and on a slow machine are not measured.
 
@@ -424,5 +425,5 @@ name of its own, if wanted, about $12 a year.
 - **The history:** public as it is - every commit, the prompts, the count - after the whole
   history has been searched for keys.
 - **The browser game:** a demo - the small map, one thread, no sound or saves at first; sound
-  since 2026-11-29, saves there later (phase 6).
+  since 2026-11-29, one save (in the browser) since the same day.
 - **How it was made:** told on the site, in a section of its own.

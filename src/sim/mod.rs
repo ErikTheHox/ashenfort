@@ -227,7 +227,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 33] = [
+pub const TRADES: [Kind; 34] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -262,6 +262,7 @@ pub const TRADES: [Kind; 33] = [
     Kind::Brewery,
     Kind::Tannery,
     Kind::Leatherworker,
+    Kind::Spinner,
     Kind::Weaver,
     Kind::ClayPit,
     Kind::TileKiln,
@@ -706,7 +707,7 @@ pub struct Game {
     #[serde(skip)]
     pub(crate) town_reach: Option<u64>,
     /// The same squares within RAID_MUSTER of a building: where a raid
-    /// gathers no nearer (`Game::at_muster`), worked out with `town_reach`.
+    /// gathers no nearer (`Game::mustered`), worked out with `town_reach`.
     #[serde(skip)]
     pub(crate) muster_reach: Vec<bool>,
     /// And those within RAID_DISTANCE of a building: where the dead no
@@ -1743,6 +1744,9 @@ impl Game {
             Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)),
             Cargo::Clothes => (self.undressed as u32 + CLOTHES_KEEP).max(least(MIN_STOCK)),
             Cargo::Coats => (self.undressed as u32 + COATS_KEEP).max(least(MIN_STOCK)),
+            // Yarn for the clothes still to be woven, 2 a set, and
+            // WEAVER_YARN more: what the villagers found a weaver on.
+            Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes) + WEAVER_YARN,
             Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
             _ => 0,
         }
