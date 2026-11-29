@@ -9,7 +9,9 @@
 
 use ashenfort::config::*;
 use ashenfort::sim::building::{Kind, Pose};
-use ashenfort::sim::dead::RaidMix;
+use ashenfort::sim::dead::{DeadKind, Prey, RaidMix, Skeleton};
+use ashenfort::sim::npc::State;
+use ashenfort::sim::war::Arm;
 use ashenfort::sim::debug::Side;
 use ashenfort::sim::{Command, Game};
 use ashenfort::world::World;
@@ -33,6 +35,12 @@ enum Works {
 
 /// The town, its works standing and the ways mapped; dawn.
 fn town(works: Works) -> Game {
+    town_with(works, 0)
+}
+
+/// `town`, with so many swordsmen sent up on the east side's wall, 100 px
+/// north of its middle.
+fn town_with(works: Works, swords: u8) -> Game {
     let mut game = Game::with_world(World::blank(SIZE), 1);
     (game.autonomy, game.locks_off) = (false, true);
     game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: C + 0.5, y: C + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
@@ -52,6 +60,13 @@ fn town(works: Works) -> Game {
     }
     if works == Works::Gated {
         game.apply(Command::CutGate(C + R, C)).unwrap();
+    }
+    if swords > 0 {
+        game.debug.instant_garrison = true;
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: C + 150.0, y: C + 120.5, dx: 0.0, dy: -1.0 }).unwrap();
+        game.apply(Command::Hire(g, swords, Arm::Sword)).unwrap();
+        let company = game.companies.last().unwrap().id;
+        game.apply(Command::Move(company, (C + R, C - 100.0))).unwrap();
     }
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
         game.tick();
@@ -78,6 +93,11 @@ struct Storm {
     over: usize,
     through: usize,
     past: usize,
+    /// The most at the east wall at one time within 96 px of the spot
+    /// 100 px north of its middle - where `town_with` posts its soldiers -
+    /// and of the spot as far south of it.
+    by_post: u32,
+    by_mirror: u32,
 }
 
 /// `dead` skeletons and `giants` giants risen in the east, followed till
@@ -103,6 +123,7 @@ fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half
         game.tick();
         let mut bins = [false; 40];
         let (mut at, mut by_gate) = (0u32, 0u32);
+        let (mut post, mut mirror) = (0u32, 0u32);
         for d in &game.skeletons {
             if (d.x - (C + R)).abs() <= 8.0 && (d.y - C).abs() <= half + 8.0 {
                 if fallen && (d.y - gap.1).abs() < 20.0 {
@@ -121,10 +142,12 @@ fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half
             if d.giant() { &mut giant_came } else { &mut came }.entry(d.id).or_insert(tick);
             first.get_or_insert(tick);
             at += 1;
+            (post, mirror) = (post + ((d.y - (C - 100.0)).abs() < 96.0) as u32, mirror + ((d.y - (C + 100.0)).abs() < 96.0) as u32);
             bins[(((d.y - C + R) / 16.0) as usize).min(39)] = true;
             by_gate += ((d.y - C).abs() < 48.0) as u32;
         }
         s.face = s.face.max(bins.iter().filter(|&&b| b).count());
+        (s.by_post, s.by_mirror) = (s.by_post.max(post), s.by_mirror.max(mirror));
         if at >= 40 {
             s.by_gate = s.by_gate.max(by_gate as f32 / at as f32);
         }
@@ -219,4 +242,94 @@ fn giants_come_up_with_the_wave_each_to_its_own_stretch() {
     let mut ys: Vec<f32> = game.skeletons.iter().filter(|d| d.giant()).map(|d| d.y).collect();
     ys.sort_by(f32::total_cmp);
     assert!(ys.windows(2).all(|w| w[1] - w[0] > 80.0), "each its own stretch: at y {ys:?}");
+}
+
+/// The dead are drawn a little toward where the soldiers stand thickest
+/// (the owner, 2026-11-29: "aim for large concentrations of military might"
+/// - but "just a slight pull"): with forty swordsmen up on one stretch of
+/// the wall, more of the wave comes to that stretch than to the one as far
+/// the other side of the middle - a tenth more at the least, not half as
+/// many again - and the whole face is taken all the same.
+#[test]
+fn the_dead_are_drawn_a_little_toward_the_soldiers() {
+    let mut game = town_with(Works::Ring, 40);
+    assert!(game.soldiers.iter().filter(|m| m.up.is_some()).count() >= 15, "the swordsmen up on the wall");
+    let s = storm(&mut game, 300, 0, 300, false, R);
+    assert!(s.face >= 32, "of the east face's 40 stretches, {} with one of the dead at them", s.face);
+    let (post, mirror) = (s.by_post as f32, s.by_mirror as f32);
+    assert!(post >= mirror * 1.1 && post <= mirror * 1.5, "before the soldiers {post}, before the stretch opposite {mirror}");
+}
+
+/// A soldier in sight goes before a villager (the owner, 2026-11-29: they
+/// go for villagers and buildings "if no real threat to them are close";
+/// till then the nearest of either): one of the dead with a villager a
+/// dozen pixels off and swordsmen thirty and more away goes for a soldier.
+#[test]
+fn a_soldier_in_sight_goes_before_a_villager() {
+    let mut game = Game::with_world(World::blank(1024), 3);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.5, y: 700.5, dx: 0.0, dy: -1.0 }).unwrap();
+    game.debug.instant_garrison = true;
+    let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 600.5, y: 700.5, dx: 0.0, dy: -1.0 }).unwrap();
+    game.apply(Command::Hire(g, 10, Arm::Sword)).unwrap();
+    let company = game.companies.last().unwrap().id;
+    game.apply(Command::Move(company, (512.0, 300.0))).unwrap();
+    // (Till they stand there.)
+    let there = |g: &Game| g.soldiers.len() == 10 && g.soldiers.iter().all(|m| (m.x - 512.0).hypot(m.y - 300.0) < 40.0);
+    for _ in 0..6_000 {
+        if there(&game) {
+            break;
+        }
+        game.tick();
+    }
+    assert!(there(&game), "the swordsmen at their place");
+    let nearest = game.soldiers.iter().map(|m| (m.x, m.y)).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+    // One of the dead 30 px north of the foremost of them - one that takes
+    // many blows - and a villager set down 12 px from it, on its other side.
+    let at = (nearest.0, nearest.1 - 30.0);
+    let mut dead = Skeleton::new(7, at.0, at.1, DeadKind::Skeleton);
+    dead.hp = 200;
+    game.skeletons.push(dead);
+    let villager = game.npcs.iter().position(|n| n.visible()).expect("a villager out of doors");
+    for _ in 0..12 {
+        (game.npcs[villager].x, game.npcs[villager].y, game.npcs[villager].state) = (at.0, at.1 - 12.0, State::Loiter);
+        game.tick();
+    }
+    let d = game.skeletons.iter().find(|d| d.id == 7).expect("still there");
+    assert!(matches!(d.prey, Prey::Soldier(_)), "it goes for {:?}", d.prey);
+}
+
+/// A tower before the town is as good a prize as a house (the owner,
+/// 2026-11-29: "a wall and soldiers should not really differ, if a wall
+/// then that is a good target"; till then the dead walked on past a tower
+/// to the hall, burning it only if their way led beside it): with a tower
+/// 260 px east of the hall and 120 px aside of the straight way in, a
+/// raid from the east sets it alight before any of it is near the hall.
+#[test]
+fn a_tower_before_the_town_is_gone_for() {
+    let mut game = Game::with_world(World::blank(SIZE), 5);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: C + 0.5, y: C + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+    let tower = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Tower, x: C + 260.5, y: C - 120.5, dx: 1.0, dy: 0.0 }).unwrap();
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    let mut mix = [0u32; 7];
+    mix[0] = 40;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let (mut alight, mut at_hall) = (None, None);
+    for tick in 0..9_000u64 {
+        game.tick();
+        if alight.is_none() && game.buildings[tower as usize].as_ref().is_none_or(|b| b.burning > 0) {
+            alight = Some(tick);
+        }
+        if at_hall.is_none() && game.skeletons.iter().any(|d| (d.x - C).hypot(d.y - C) < 100.0) {
+            at_hall = Some(tick);
+        }
+        if alight.is_some() && at_hall.is_some() {
+            break;
+        }
+    }
+    assert!(alight.is_some_and(|a| at_hall.is_none_or(|h| a <= h)), "the tower alight at {alight:?}, the first by the hall at {at_hall:?}");
 }

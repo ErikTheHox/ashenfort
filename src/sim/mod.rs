@@ -685,6 +685,9 @@ pub struct Game {
     /// next being made; and the tick before which no other is begun.
     #[serde(skip)]
     pub tide: Option<tide::Tide>,
+    /// Where the soldiers stand, for the dead's pull toward them.
+    #[serde(skip)]
+    pub might: Option<tide::Might>,
     #[serde(skip)]
     tide_job: Option<tide::TideJob>,
     #[serde(skip)]
@@ -1000,6 +1003,7 @@ impl Game {
             market_food: 0,
             town_reach: None,
             tide: None,
+            might: None,
             tide_job: None,
             tide_next: 0,
             muster_reach: Vec::new(),

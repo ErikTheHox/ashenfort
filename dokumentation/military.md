@@ -523,7 +523,20 @@ other castle-building games; the rules are our own.
   - **Whom they go for** lies on their own side of the works: from before a wall one of the
     dead is not drawn to a villager or a house behind it, nor from behind it to one outside.
     (Up on the wall it fights the soldiers on it, as before. A hound runs at whom it scents
-    all the same, and along the wall.)
+    all the same, and along the wall.) **A soldier in sight goes before a villager** (the
+    owner: villagers and buildings "if no real threat to them are close"; till then the
+    nearest of either).
+  - **A tower or a ballista is as good a prize as a house** (the owner: "a wall and soldiers
+    should not really differ, if a wall then that is a good target"): one standing before the
+    town is part of the town they come for, gone for and set alight - not walked past, as till
+    then, unless their way led beside it.
+  - **A slight pull toward the soldiers** (the owner: "aim for large concentrations of
+    military might", but "just a slight pull"): on its charge each of the dead bends a little
+    toward where the town's soldiers stand thickest within some 250 px - those out of doors or
+    up on the works, and the villagers up on the towers - by up to a seventh of its step
+    (`DEAD_DRAWN`). With forty swordsmen up on one stretch of a wall, 113 of 300 came to that
+    stretch and 92 to the one as far the other side of the middle, the whole face still taken.
+    (With bowmen there, fewer reach it: they walk into the arrows.)
   - **Giants** come up with the wave, each to its own stretch of the wall - spread along the
     whole front - and club that: several breaches along a wall, not one. The skeletons step out
     of a walking giant's way, and no longer crowd before it.

@@ -1,9 +1,9 @@
 # The horde as a tide (research and plan, 2026-11-29)
 
 Status: the owner has answered the questions (section 9), and the front, the halt, the horn,
-the charge, the climbing and the breach are **built** (phases 1, 2 and 4: section 10, *As
-built*, with what was measured after). Still to come: the slight pull toward the soldiers and
-the shooters' work as prey (phase 3), the speed (phase 5), the balance (phase 6). Sections 1 to
+the charge, the climbing, the breach and whom they go for are **built** (phases 1 to 4:
+section 10, *As built*, with what was measured after). Still to come: the speed (phase 5),
+the balance (phase 6). Sections 1 to
 8 are the research and the plan as written before any of it was built; where what was built
 differs, section 10 says so.
 
@@ -360,6 +360,15 @@ tide*, says how; military.md, *The tide*, what the player sees. Where it differs
   walking giant's way (they were driven on before it), and a giant gives way to giants alone
   (it could not get through the ranks waiting for the horn). Necromancers still walk with the
   raid; staying at the contour is not built.
+
+- **Whom they go for** (4.4, phase 3): a soldier in sight before a villager; a tower or a
+  ballista before the town is part of the town's ground (a door, as a house has), so it is
+  gone for and burnt, not walked past - simpler than making the shooters' work the prey of
+  those it shoots at, and the same to see; and the pull toward the soldiers is the owner's
+  "slight" one: no places dealt out along the front by where the defenders stand, only each
+  walker's charge bent by up to a seventh of its step toward where they stand thickest within
+  some 250 px (`tide::Might`). Forty swordsmen on one stretch draw 113 of 300 to it, against 92
+  to the stretch opposite. The grid of the living for finding prey is phase 5's.
 
 Measured again, the same scenario (`assault`; pictures in `dokumentation/horde/`):
 
