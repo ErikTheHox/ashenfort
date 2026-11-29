@@ -656,7 +656,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING, OR THE TOWN HALL'S - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
-        Kind::FireBrigade => &["ONE WATER CART: A VOLUNTEER PULLS IT TO ANY FIRE WITHIN 400 PX AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - A SECOND FIRE WHILE THE CART IS OUT GETS A BUCKET LINE"],
+        Kind::FireBrigade => &["ONE WATER CART: THE NEAREST BRIGADE WITH ITS CART HOME TAKES IT TO ANY FIRE AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - THOSE NEAREST IT RUN TO IT - A SECOND FIRE WHILE THE CART IS OUT GETS ANOTHER BRIGADE OR A BUCKET LINE"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::Henhouse => &["EGGS EVERY DAY OF THE YEAR, WINTER TOO - 8 HENS LAY 8", "THE HENS EAT 3 GRAIN, POTATOES OR FORAGE A DAY - UNFED, THEY LAY NOTHING"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
@@ -3546,7 +3546,7 @@ impl Session {
             Kind::Garrison => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::PavingYard => format!("PAVING YARD - {} STONE A DAY FOR STONE ROADS", b.road_stone),
-            Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
+            Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE" }),
             // Those drilling there, and the garrisons that send them.
             Kind::TrainingGround => {
                 let here = |i: u16| g.soldiers.iter().filter(|s| s.duty == crate::sim::war::Duty::Train && s.store == i).count();
@@ -3742,7 +3742,7 @@ impl Session {
     }
 
     /// How far a building of `kind` at `at` reaches - the woods a lodge
-    /// works, a dock's water, a brigade's, market's or store's round, a
+    /// works, a dock's water, a market's or store's round, a
     /// tower's bows, a ballista's bolts, a garrison's guard, a farm's land
     /// (`i`: the farm itself, if it stands) - or None for a kind with no
     /// ring (a planner's is its build area: `draw_zones`).
@@ -3750,7 +3750,6 @@ impl Session {
         Some(match kind {
             Kind::Hunter | Kind::Forager => WOODS_REACH,
             Kind::Dock => DOCK_REACH,
-            Kind::FireBrigade => BRIGADE_REACH,
             // (How far its bowmen shoot, and the ballista's bolts: the owner, 2026-11-23.)
             Kind::Tower => BOW_RANGE * TOWER_REACH,
             Kind::Ballista => BALLISTA_RANGE,

@@ -6718,6 +6718,40 @@ fn a_fire_brigades_wagon_puts_out_a_fire() {
     assert!(!away(&game) && carts(&game) == 0, "the wagon should be home again");
 }
 
+/// The nearest fire brigade goes to a fire however far (the owner,
+/// 2026-11-30: "not care about distance"; within BRIGADE_REACH till then -
+/// a save's coal mine 444 px from its brigade burnt down with nobody
+/// there): a house twice that from the only brigade, no water by it, is
+/// put out by the brigade's wagon and those nearest the brigade.
+#[test]
+fn the_nearest_fire_brigade_goes_however_far() {
+    let mut game = Game::with_world(World::blank(1024), 35);
+    game.autonomy = false;
+    game.plan = ashenfort::sim::plan::EVEN;
+    game.place_built(pose(Kind::TownHall, 150.0, 400.0, 0.0, 1.0)).unwrap();
+    let brigade = game.place_built(pose(Kind::FireBrigade, 150.0, 512.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 970.0, 512.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Water, 1_000);
+    run(&mut game, DAY_TICKS / 8);
+    let b = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.pose.x, b.pose.y, b.burning)).unwrap();
+    let (bx, by, _) = b(&game, brigade);
+    let (x, y, _) = b(&game, house);
+    assert!((x - bx).hypot(y - by) > 2.0 * BRIGADE_REACH && game.fire_line(house).is_none(), "far from the brigade, no water by it");
+    game.strike_at(x, y);
+    let (mut pumping, mut out) = (false, false);
+    for _ in 0..DAY_TICKS / 40 {
+        run(&mut game, 20);
+        pumping |= game.water_cart_at(house) == Some(true);
+        if game.buildings[house as usize].as_ref().is_some_and(|b| b.burning == 0) {
+            out = true;
+            break;
+        }
+    }
+    assert!(pumping && out, "the wagon drawn up at the house and the fire out: pumping {pumping}, out {out}");
+}
+
 /// A fire brigade has its wagon's horse led in from a horse farm, and fed.
 #[test]
 fn a_fire_brigade_gets_its_wagon_horse() {

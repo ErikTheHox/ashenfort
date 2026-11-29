@@ -1632,10 +1632,10 @@ woods makes what it did when it roamed 1,500 px. (Cut to 1.0 and 2.0 on 2026-11-
 much of everything late on; the constants in `config.rs` carry the old values.) `Session::draw_reaches` rings the area of the
 building being placed or pointed at (a mine's nodes instead: `draw_nodes`, since 2026-11-27 each
 a rock outline of 13 corners, each placed by `hash01` of the node's place - straight edges between,
-some corners notched in - green free, amber a site, red worked, and the worked one's
-`Game::mine_age_pace` written over it on the `ui` layer), and `draw_kin` paler those of the others of its kind, sites
+some corners notched in - green free, amber a site, red worked; till 2026-11-29 the worked
+one's pace for the mine's age written over it), and `draw_kin` paler those of the others of its kind, sites
 too, whenever that kind is in hand or pointed at in the build menu, wherever the cursor is
-(2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock, brigade,
+(2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock,
 tower, ballista, market, farm, garrisons, stores; a planner's is `draw_zones`, its sites included
 while one is in hand).
 A hunter's spots are points under trees
@@ -2350,8 +2350,9 @@ line breaks up. The charred roof pixels (`M_ASH`) stay.
 
 **The fire brigade's water cart** (`Kind::FireBrigade`, no jobs). Before any line is called,
 `call_fire_crews` tries `send_water_cart` for a fire nobody is at yet: the nearest built brigade
-within `BRIGADE_REACH` whose cart is home (`Building::cart_away`, as a mine's own cart) and not
-sent for, and for a volunteer the villager nearest its door (`fights_fires`, no cart in hand).
+whose cart is home (`Building::cart_away`, as a mine's own cart) and not sent for, however
+far (since 2026-11-30, the owner's; within `BRIGADE_REACH` till then, which is now only how far
+the villagers want their houses from one: `found_brigade`), and for a volunteer the villager nearest its door (`fights_fires`, no cart in hand).
 The volunteer goes into `State::Fire` with the fire in `Npc::dest` and the brigade in
 `Npc::mine_cart` - no cart yet (`Npc::cart` 0) means "sent for it" - and walks to the
 brigade's door (`route_hub`). There `fight_fire` hands over the cart (`cart` 1, `cart_away`
