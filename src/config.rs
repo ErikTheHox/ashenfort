@@ -180,6 +180,12 @@ pub const MOAT_WADE_PACE: f32 = 0.3;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_WADE: u32 = 56;
+/// What the dead pay more to cross a cell for natural hard ground close by
+/// (`nav::clearance`; a play tester, 2026-11-29: the 10 px nearest a
+/// mountain, 5 px from a river - siege-plan.md, R1): by how many cells off
+/// the rock lies - one, two, three - and beside water.
+pub const CLEAR_ROCK: [u32; 3] = [120, 60, 30];
+pub const CLEAR_BANK: u32 = 60;
 /// Soldiers and the dead wade a stream (the owner, 2026-11-26: "giants, and
 /// soldiers should not have issues with these small streams"): water no
 /// wider across than WADE_WIDEST px, none of it deep - the streams run 1 to

@@ -1,6 +1,8 @@
 # The siege: paths, packs, the hall, the bones (plan, 2026-11-29)
 
-Status: the plan, approved by the owner 2026-11-29; nothing of it built yet. Each phase says
+Status: the plan, approved by the owner 2026-11-29. **Built: R1** (2026-11-29, as planned;
+architecture.md, *Clear of rock and water*, has what was measured). **Dropped: R1b** (why:
+under its heading). Each phase says
 here when it is built and what was measured. It follows [horde-plan.md](horde-plan.md) (the
 dead as a tide, built the same day) and changes none of the owner's answers there.
 
@@ -101,6 +103,16 @@ Ranked by what it does for the look against what it costs:
   1,000 / 3,000 dead.
 
 ### R1b. The far way blind to what is built (my choice: the tester's "without walls in mind")
+
+**Not built, on a closer look (2026-11-29).** The far way is blind to walls already wherever a
+raid marches by it: the tide's window is the box round every building within 4,096 px of the
+hall, walls among them, and 600 px more (`Game::tide_ask`), and inside it the tide leads
+(`way_at`), not `dead_far`. Outside it there are no walls to bend the way. Making walls
+cheap in `dead_far` would change one thing only - how the dead go on between two rings of
+wall, where they follow `dead_far` to the inner one's gatehouse today: they would walk into
+the inner wall instead, hounds and the bloated left standing before it. A risk for no gain
+in what the tester asked for: the runs outside the town follow the land alone as it is. As
+planned it read:
 
 - `Nav::dead_costs` only: wall, gate and moat cells cost as open ground. The tide near the
   town (`dead_costs_in`) stays as tuned. Small in effect (a wall bends the far way only
@@ -209,12 +221,12 @@ No new fields.
 
 ### Order
 
-R1, R1b, R2, R3, then B, C, F. R4 only if wanted after play. Each phase stands alone and is
+R1, R2, R3, then B, C, F (R1b dropped). R4 only if wanted after play. Each phase stands alone and is
 merged before the next starts.
 
 ## My choices where you have not ruled (say if wrong)
 
-- The far way ignores walls, gates and moats (R1b).
+- (The far way ignoring walls, gates and moats, R1b: dropped, see there.)
 - A valley map keeps its one way in (east); its packs spread across the floor (R3).
 - Ways at 200 / 600 / 2,000 strong: two / three / four.
 - A small way: under a fifth of the whole.
