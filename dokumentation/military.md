@@ -784,7 +784,9 @@ other castle-building games; the rules are our own.
    - *Towers on walls done* (2026-11-18): a tower set down within its own size of a wall goes onto
      it - over the wall's middle where it is nearest, its door on the inside. The wall under it
      is cut away (and a stair there with it), as for a gatehouse; the way through stays shut, and
-     the walkway runs on through the tower, so soldiers walk the wall past it.
+     the walkway runs on through the tower, so soldiers walk the wall past it - and stand on
+     it beside the tower, over the logs at its side (since 2026-11-29: till then those whose
+     places lay there fell off, went back to the stair and climbed it again without end).
    - *Swords done:*
      - The weaponsmith makes swords from 2 iron and 1 coal.
      - Swordsmen stand in the front line with the spearmen.

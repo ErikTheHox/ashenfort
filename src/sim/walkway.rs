@@ -208,11 +208,18 @@ impl Game {
     }
 
     /// The section under a soldier up on a wall burnt or pulled down: they
-    /// are on the ground where they stand.
+    /// are on the ground where they stand. On the walkway it is the wall
+    /// standing there - at its middle, as for every step along it - that
+    /// holds them up, not the pixel under their feet: beside a tower on the
+    /// wall the edge of the tower's logs is drawn over the walkway, neither
+    /// wall nor inside the tower, and a soldier whose place lay there or
+    /// beyond fell off it at every step, walked back to the stair and went
+    /// up again, for ever (the owner's bowmen, 2026-11-29).
     pub(super) fn fall_off(&self, s: &mut Soldier) {
         let Some(u) = s.up else { return };
         let on_stair_foot = u.d.abs() > WALL_WIDTH / 2.0 + STAIR_DEPTH - 2.0;
-        if self.wall_line(u.line).is_none() || !on_stair_foot && !self.on_wall(u.line, s.x, s.y) {
+        let on_walkway = u.d.abs() <= WALL_WIDTH / 2.0 && self.walkable(u.line, u.s);
+        if self.wall_line(u.line).is_none() || !on_stair_foot && !on_walkway && !self.on_wall(u.line, s.x, s.y) {
             (s.up, s.next) = (None, 0);
             s.path.clear();
         }
