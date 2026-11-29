@@ -707,10 +707,16 @@ slower), so the dead's map-wide field and the tide lead through it - a raid no l
 over a bridge, it comes through the river as broad as it is; `Nav::river_at` says which cells
 they are and `dead_at` which cells are open to the dead on foot (`off_the_way`). On the pixels
 `Game::wades` takes a river's water, shallow or deep, as it takes a stream's, and `climb_pace`
-slows them to `MOAT_WADE_PACE` in it - but a giant, which strides through a river or a stream
+slows them to `MOAT_WADE_PACE` in it (in a river's own cell, or an open cell beside one: not
+in a shut cell beside it, which at a river's mouth is the lake's) - but a giant, which strides through a river or a stream
 at `GIANT_WADE_PACE` (0.78 of its pace: the owner, "giants can keep there speed threw rivers,
-or just like 20-25% slower"; `Game::pace`). A lake is broader and is no river; but a pond, or a
-lake's end, no broader than 48 px is waded as one. A wall crosses water up to
+or just like 20-25% slower"; `Game::pace`). A lake is no river, nor is its rim: a river is a **channel** - `RIVER_COURSE` (12) px of
+water on along its course either way from the middle of the run across it. (By the stream's
+rule - two pixels on either way from the pixel itself - a run through a lake's rim, cutting
+the shore's curve, passed for a river 48 px broad: the whole rim of every lake was waded, the
+dead stood in it where no way led on, were taken for arrived (`reached`, by a cell with no
+way) and went on into the town alone - a tenth of a raid of a thousand in the owner's town,
+the raid trials.) A wall crosses water up to
 `WALL_WATER_SPAN` (60 px), standing in it, and its cells there are stone to the dead as
 anywhere (`scan_cell` counts what stands on a pixel before the water under it): every river
 can be walled. What still goes by `wade`: the dead's own search for a way inside a town
@@ -1059,6 +1065,11 @@ after tick, and its raid, keeping to its slowest, stood behind it for good - 13,
 a raid trial. (Aslant of its way the push is left whole: the field's ways are eight, and on a
 column's flank the cells lead in at a slant; with those pushes cut too the column closed up
 to a third of its breadth.)
+
+*The horn does not wait for a giant nearly there:* it counts as up from `RAID_GIANT_NEAR`
+(100 px) short of where it halts. (It sets off with the horn as the rest do, and falls behind
+them from there; one bound for the far wing of a broad front, walking aslant, kept a thousand
+at the halt their whole 1,500 ticks.)
 
 *Halted, nobody is pushed inside the line.* The step aside toward a walker's place is across a
 straight line, and the halt's line bends with the wall: before the horn `keeps_rank` refuses a
