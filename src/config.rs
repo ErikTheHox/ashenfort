@@ -1889,13 +1889,17 @@ pub const BARN_DOOR_NEAR: f32 = 24.0;
 /// farms stood in thick forest, a third of the field sown after two springs.)
 pub const FARM_FOREST_SHY: f32 = 0.75;
 /// And land that is green in the farm aura (the owner, 2026-11-29: "at
-/// least half their area directly around the farm building"): a farm of
-/// the villagers' own stands where FARM_GREEN of the ground directly round
-/// the barn is lush (`Potential::green`), the greenest of the FARM_LOOKS
-/// places they look at; only when the wild feeds no one either do they
-/// take poorer land (`Game::found`). (By the field's worth alone before:
-/// a field all dry grass passed.)
-pub const FARM_GREEN: f32 = 0.5;
+/// least half their area directly around the farm building ... the more the
+/// green directly around the farm building the better"): a farm of the
+/// villagers' own stands where FARM_GREEN of the ground directly round the
+/// barn is lush (`Potential::green`), the greenest of the FARM_LOOKS places
+/// they look at; only when the wild feeds no one either do they take
+/// poorer land (`Game::found`). Six tenths, as the land lies before the
+/// farm is marked: the barn, its yard and the farmhouse then take up to a
+/// sixth of that ground, and half and more of it is still green. (By the
+/// field's worth alone before: a field all dry grass passed, and of 21
+/// farms in four towns 5 had less than half green.)
+pub const FARM_GREEN: f32 = 0.6;
 /// Soil of this fertility or more is green in the farm aura (lush grass);
 /// under it yellow, and under 60 red.
 pub const SOIL_GREEN: u32 = 90;
