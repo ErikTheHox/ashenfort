@@ -172,12 +172,14 @@ fn film(out: &str) -> std::io::Result<()> {
     }
     drop(scene);
 
-    // 2. The town builds itself: five looks at one town as it grows, the
-    // view drawing back.
+    // 2. The villagers let loose: five looks at one town as it grows, the
+    // view drawing back. (The words were "The town builds itself" till
+    // 2026-11-29 - the owner: "it is not the promotion you think it is, its
+    // like saying the game plays itself".)
     let mut renderer = Renderer::new();
     let (mut session, hall) = promo::town();
     let game = &mut session.game;
-    let words = caption("The town builds itself");
+    let words = caption("Let the villagers loose");
     for (name, day, zoom) in [("grow-1", 2, 1), ("grow-2", 5, 2), ("grow-3", 10, 2), ("grow-4", 14, 2), ("grow-5", 18, 4)] {
         promo::until(game, day, 0.45);
         film.shot(name, game, &mut renderer, grow, 3.0, zoom, |_, _| hall, &words, (day == 2, day == 18))?;
