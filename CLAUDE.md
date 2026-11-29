@@ -113,7 +113,7 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   who is near a place without a look over everyone), `nav.rs` (4 px cost grid and
   flow fields).
 - `src/render/` compositor and passes; `src/ui.rs` and `src/ui/card.rs` the interface;
-  `src/ui/menu.rs` the title, game, settings and key menus; `src/scene.rs` the title's scene; `src/ui/scroll.rs` the scrollbar; `src/ui/tools.rs` the debug tools (F8: the sound list `src/ui/sounds.rs`, COMMANDS, ENEMIES; the game's side `src/sim/debug.rs`, the peaceful town `running.md`); `src/save.rs` saves; `src/clock.rs` the time (a browser's too); `src/browser.rs`, `src/audio_silent.rs` and `web/` the browser build;
+  `src/ui/menu.rs` the title, game, settings and key menus; `src/scene.rs` the title's scene; `src/ui/scroll.rs` the scrollbar; `src/ui/tools.rs` the debug tools (F8: the sound list `src/ui/sounds.rs`, COMMANDS, ENEMIES; the game's side `src/sim/debug.rs`, the peaceful town `running.md`); `src/save.rs` saves; `src/clock.rs` the time (a browser's too); `src/audio.rs` what is heard, played by a device - `src/audio_kira.rs` (Windows, Linux) or `src/audio_web.rs` (a browser: the page's Web Audio, `web/ashenfort.js`); `src/browser.rs` and `web/` the browser build;
   `src/settings.rs` settings and key bindings (`settings.txt`).
 - A new building kind touches: `Kind` enum and `KINDS`, `name`, `parts`, `build_work`,
   `wood_cost`/`stone_cost`, `jobs`, `material`, `ui.rs` (menu, `kind_makes`,
@@ -133,6 +133,8 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   ask `clock` for the time (never `std::time::Instant::now` or `SystemTime::now`), spawn no
   thread without a `wasm32` way round it, and let what a page cannot do go by
   `config::IN_BROWSER`. Check with `cargo build --release --target wasm32-unknown-unknown`.
+  The sound there is files beside the game that the page fetches (`audio/`): a new thing the
+  sound device does needs doing in both `audio_kira.rs` and `audio_web.rs` (and the script).
 - The sim is deterministic: no `sin`/`cos`/`atan2` in sim geometry that must match across
   machines; use `Game::unit` and plain arithmetic.
 - Saves exist (`src/save.rs`), but kinds and goods can still change freely: a save from a build

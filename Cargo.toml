@@ -18,11 +18,12 @@ serde = { version = "1", features = ["derive"] }
 ciborium = "0.2"
 flate2 = "1"
 
-# Sound and music (the window only, `src/audio.rs`): mixer tracks, tweens, streaming, panning.
+# Sound and music (the window only, `src/audio.rs` through `src/audio_kira.rs`): mixer tracks,
+# tweens, streaming, panning.
 # Built on cpal: WASAPI on Windows; on Linux it needs libasound2-dev to build.
 # Not in a browser (`wasm32`): kira has no streamed sound there, and cpal would bring in
-# wasm-bindgen, which macroquad's loader does not speak. The browser build is silent
-# (`src/audio_silent.rs`).
+# wasm-bindgen, which macroquad's loader does not speak. There the page plays the sound
+# (`src/audio_web.rs`, `web/ashenfort.js`).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", "vorbis"] }
 

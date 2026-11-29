@@ -51,8 +51,8 @@ Nothing has been run in a browser yet. What follows was found by reading the cod
 | `rayon` | terrain, nav, render, light, the villagers' step | Falls back to one thread by itself (its documented behaviour where threads are missing) - but a pool asked for by hand does not: `sim::background()` (`ThreadPoolBuilder`, the fields' threads) would stop the game | In a browser `background()` runs its work on the caller |
 | The clock | `Instant::now`, `SystemTime::now` in `app.rs` and `save.rs` | Both stop the game | macroquad's clock (`get_time`, `miniquad::date::now`) |
 | Files | saves, `settings.txt`, `scores.txt` (`std::fs`) | No file system; the calls fail quietly | First: no saves (CONTINUE and LOAD greyed), settings last as long as the page. Later: the browser's own storage |
-| Sound | `kira` over `cpal` | No streaming; and `cpal` there needs `wasm-bindgen`, which macroquad's loader does not speak | First: silent. Later: macroquad's own sound (plain, but enough for a demo), the tunes fetched one at a time |
-| Size | 33 MB of the 40 MB exe is sound, built in | A page should not fetch 40 MB | With no sound built in, a few MB (to be measured) |
+| Sound | `kira` over `cpal` | No streaming; and `cpal` there needs `wasm-bindgen`, which macroquad's loader does not speak | First: silent. Since 2026-11-29: the page's own Web Audio (`web/ashenfort.js`), the same sound as on Windows - panned, varied, faded, the beds and the tunes |
+| Size | 33 MB of the 40 MB exe is sound, built in | A page should not fetch 40 MB | No sound built in (4.8 MB, 1.6 MB gzipped); the sound files beside it, fetched one after another once the game runs: the effects (5.1 MB) from the start, a tune (about 2 MB) when it is to play |
 | The map | 16,384 px takes about 1.1 GB and several seconds on many threads | A browser tab has 2 to 4 GB at best, and one thread | The small map only (4,096 px, about 70 MB by the same ratio); 8,192 if it proves quick enough |
 | Keys | F8, Esc, Ctrl+W ... | The browser keeps some for itself | Check the bindings; a FULL SCREEN button |
 
@@ -81,7 +81,7 @@ that says what the demo is and a START button (nothing of the game is fetched be
 
 **It runs,** in Edge and in Firefox: the title menu over its town, a new game (the new game
 page with NORMAL and LARGE greyed), the town hall placed and built, 41 settlers arrived and at
-work. SAVE, LOAD and QUIT are greyed; there is no sound.
+work. SAVE, LOAD and QUIT are greyed; there was no sound till 2026-11-29 (below).
 
 **Measured** (Edge, headless, on the owner's ARM64 laptop, a 1920 x 1080 window, speed x1; a
 town ready made, `?town=N`; the page's own stopwatch, to the millisecond):
@@ -101,7 +101,16 @@ So: **a town of a few hundred is shown at a steady pace; one of thousands is not
 most of it - one thread drawing what natively every core draws. The demo is the first year or
 two of a game; the page says so.
 
-**Not done:** sound and saves (phase 6); the world made in steps, so the loading bar moves
+**Sound (2026-11-29).** The demo sounds as the game does: the page plays it with the
+browser's Web Audio, from files beside the game that it fetches one after another once the
+game runs (the owner: "sounds can be saved in individual files, that are continuesly
+downloaded once the egame is started"). How: [architecture.md](architecture.md), *In a
+browser*. A browser lets a page sound only after a click or a key in it; the website's page
+starts the game on a click, so the title's tune is there from the start. It reaches the
+website with the next release (the site's `tools/release.sh` copies `audio/` when the
+release has it); the site's page says "no sound yet" till then.
+
+**Not done:** saves (phase 6); the world made in steps, so the loading bar moves
 (it stands at "MAKING THE WORLD: A MOMENT" for the 3.4 s); a phone (the page warns); real
 threads. The frame times on the owner's main PC and on a slow machine are not measured.
 
@@ -406,5 +415,5 @@ name of its own, if wanted, about $12 a year.
 - **The history:** public as it is - every commit, the prompts, the count - after the whole
   history has been searched for keys.
 - **The browser game:** a demo - the small map, one thread, no sound or saves at first; sound
-  and saves there later (phase 6).
+  since 2026-11-29, saves there later (phase 6).
 - **How it was made:** told on the site, in a section of its own.

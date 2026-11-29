@@ -44,7 +44,16 @@ or villager falling, a wall section clubbed down, a building smashed or catching
 finished. Not saved; with no window to empty it only the latest 512 are kept. The window
 (`app.rs`) hands them to `Audio::hear` after each frame and clears them while a menu is open.
 
-`src/audio.rs` (the binary's, beside `app.rs`) plays them with `kira`: an `AudioManager` and an
+**What is heard, and what plays it** (since 2026-11-29). `src/audio.rs` (the binary's, beside
+`app.rs`) decides what is heard - which sound, how loud, panned where, when - the same in
+every build, and asks a **device** to play it: `mod device`, one of two files with the same
+functions (`ready`, `volumes`, `secs`, `play`, `bed`, `bed_volume`, `tune`, `tune_stop`,
+`tune_over`, `audition`, `audition_stop`). `audio_kira.rs` is the Windows and Linux builds':
+`kira` over the system's sound, the files built into the program. `audio_web.rs` is the
+browser's: the page's own Web Audio (*In a browser*, below). A sound is named to a device by
+its place in `SFX` or `MUSIC` (`build.rs`), a loudness in dB, `None` for silence.
+
+`audio.rs` plays them through the device - with `kira`: an `AudioManager` and an
 effects track whose volume is the settings' `effects` (0 to 10: 0 silence, else -30 dB to 0).
 `heard_as` places a sound from the camera: off screen (10% margin) not at all; 4 dB down for each
 zoom step out, up to 6 dB toward the screen's edge, panned 0.8 of the way to its side. At most 3
@@ -138,7 +147,8 @@ cooling), `war_tunes` wants nothing: the battle's tune fades out over `BATTLE_FA
 once and none starts after it; the threat's or the town's come once the 20 s are up (since
 2026-11-25, the owner's; before, the battle's tunes played on through the 20 s, a new one
 starting if one ended, then faded over 6 s). Back in battle meanwhile, its tune comes in at once.
-With no sound device (the headless runs, Xvfb) the manager is not made and the game runs silent.
+With no sound device (the headless runs, Xvfb) the manager is not made and the game runs silent
+(`audio_kira.rs`: every function of the device does nothing then).
 The sounds and the music are made with Stability AI's Stable Audio (`tools/stability.py`, the
 lists in `tools/sounds.txt` and `tools/music.txt`), each `.ogg` with its Content Credentials
 beside it (`.c2pa`; the build takes only the `.ogg`): see [audio-plan.md](audio-plan.md), the
@@ -170,10 +180,39 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
     in a large town and 1.3 s for the three map-wide fields. A game that waits for its fields
     (`never_wait` off: the title's scene) works them all out when it asks.
   - *The autosave's writing* (`save::write_behind`) is never asked for: nothing is stored.
-- **Sound:** none yet. `audio_silent.rs` stands in for `audio.rs` (`main.rs` picks), and `kira`
-  is not built for `wasm32` at all (`Cargo.toml`): it has no streamed sound there, and `cpal`
-  would bring in `wasm-bindgen`, which macroquad's loader does not speak. The 33 MB of sound
-  are therefore not in the browser build: 4.6 MB, 1.5 MB gzipped.
+- **Sound** (since 2026-11-29; silent before) is the page's own: Web Audio, in
+  `web/ashenfort.js`, asked by `audio_web.rs` through functions the page adds to the loader
+  (`af_sound_*`), as it hands over its arguments. `kira` is not built for `wasm32` at all
+  (`Cargo.toml`): it has no streamed sound there, and `cpal` would bring in `wasm-bindgen`,
+  which macroquad's loader does not speak. What is heard when is still `audio.rs`, as
+  everywhere (*Sound*, above).
+  - *The files are not in the program* (37 MB a page should not fetch before it shows
+    anything; `build.rs` builds only their names in). They lie beside it - `audio/sfx/NAME.ogg`,
+    `audio/music/NAME.ogg`, each with its `.c2pa` - and the page fetches them **one after
+    another once the game runs** (the owner, 2026-11-29): the 69 effects from the start, four
+    at a time (5.1 MB), a tune when it is to play (1.6 to 2.3 MB each, played as it arrives
+    through an `<audio>` element, never unpacked whole). Their addresses carry the build's
+    version (`?v=0.2.0`), so a browser may keep them.
+  - *Till an effect has come it is not heard:* `Device::secs` says None, and `play_on` takes
+    only takes that are there. Effects are unpacked as they arrive (114 s of sound, 44 MB
+    unpacked at 48 kHz); the eleven beds only when first to be heard (20 s each, 7.7 MB).
+  - *A browser lets a page sound only after a click or a key in it.* Till then - and while
+    the page is hidden, when the game stands still - `Device::ready` says no: nothing is
+    started, and the tune wanted begins when it can. (The website's page starts the game on
+    a click, so there it sounds from the first frame.)
+  - *Fades* are as `kira`'s: even in decibels, silence counted as -60 dB (`fade` in the
+    script). Panning is the browser's `StereoPannerNode`; the three tracks are three gains.
+  - *Checked* in Edge, headless, with the sound's level read off the page: the title's tune
+    and beds, a town's tune, strokes and animals, the tune changed on a new game, the three
+    sliders, the sound list's buttons, a page not clicked (silent, then sounding on the
+    click), a page hidden. A frame's work in a town of 100 houses is the same with it and
+    without (2 to 3 ms beside ticks and drawing). **Not heard by ear here** (a headless
+    browser), and Firefox and Safari not tried. The sound is Ogg Vorbis: Chrome's, Edge's
+    and Firefox's from of old; Safari's support for it is partial, and whether its Web Audio
+    unpacks it is not known here. A browser that cannot stays silent, says so in its
+    console, and is not made to fetch what it cannot use (no tune is asked for; the effects
+    are left once the first has not unpacked).
+  - The browser build: 4.8 MB (1.6 MB gzipped), and 37 MB of sound beside it.
 - **Files:** none. `store` is off (no settings, saves or scores kept); SAVE, LOAD and QUIT are
   greyed in the menus (`ui/menu.rs`), and the new game page offers the small map only.
 - **Drawing** is most of a frame's work on one thread. The window takes the page's own pixels

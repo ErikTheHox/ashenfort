@@ -2,7 +2,7 @@
 
 // --- Where it runs ---------------------------------------------------------
 /// The game is running in a browser (the `wasm32` build, the website's
-/// demo; `dokumentation/website-plan.md`): one thread, no files, no sound.
+/// demo; `dokumentation/website-plan.md`): one thread, no files.
 /// There it has the small map only, saves nothing and cannot quit.
 pub const IN_BROWSER: bool = cfg!(target_arch = "wasm32");
 

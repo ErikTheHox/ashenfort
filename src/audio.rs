@@ -275,7 +275,7 @@ impl Audio {
         // clicked yet: the tune is begun when it can be.)
         let (false, true, true) = (set.is_empty(), self.quiet <= 0.0 || battle, self.device.ready()) else { return };
         let k = set[self.played % set.len()];
-        self.played += 1;
+        self.played = self.played.wrapping_add(1);
         if self.device.tune(k, if battle { 0.5 } else { 4.0 }) {
             self.tune = Some(k);
         }
@@ -798,6 +798,29 @@ mod tests {
             let (_, bytes) = MUSIC.iter().find(|(n, _)| *n == name).unwrap_or_else(|| panic!("no {name}.ogg"));
             assert!(StreamingSoundData::from_cursor(Cursor::new(*bytes)).is_ok(), "{name}.ogg does not open");
         }
+    }
+
+    /// The device plays what it is asked - or, with no sound device (the
+    /// headless runs, a machine that only tests), nothing, and the game goes
+    /// on. (The master volume at 0: a machine with sound stays quiet too.)
+    #[test]
+    fn a_device_plays_or_stays_silent() {
+        let mut audio = Audio::new(&Settings { master: 0, ..Settings::default() });
+        assert!(audio.playing().is_empty(), "nothing is heard at the start: the beds begin silent");
+        let there = audio.device.ready();
+        assert_eq!(audio.play("bow", 0.0, 0.0), there, "an effect plays if there is a device");
+        assert_eq!(audio.notes.len(), there as usize);
+        assert!(audio.notes.iter().all(|p| p.secs > 0.0), "and is noted with its length");
+        assert!(!audio.play("no_such_sound", 0.0, 0.0), "none of that name");
+        audio.fade(&[1.0; BEDS.len()]);
+        assert_eq!(audio.playing().len(), BEDS.len(), "every bed faded up is heard");
+        audio.music(Some("title"), 10.0, 1.0);
+        assert_eq!(audio.tune.is_some(), there, "a tune begins if there is a device");
+        audio.music(Some("battle"), 0.1, 1.0);
+        audio.audition("bow");
+        audio.audition("bow");
+        audio.hush();
+        assert!(audio.playing().len() <= 1, "hushed: the beds down, at most a tune fading in");
     }
 
     /// A sound in the middle of the screen is heard at full loudness and

@@ -63,6 +63,12 @@
     var tune = null;     // the tune playing: { el, gain, over }
     var heard = null;    // the sound list's file: { node, over }
     var SILENT = 0.001;  // -60 dB: nothing, as the desktop's sound has it
+    // The sound is Ogg Vorbis. A browser that cannot play it stays silent, and is not
+    // made to fetch what it cannot use: no tune is asked for, and the effects are left
+    // once the first of them has not unpacked.
+    var probe = document.createElement('audio');
+    var tunes_play = !!probe.canPlayType && probe.canPlayType('audio/ogg; codecs="vorbis"') !== '';
+    var effects_unpack = true;
 
     function running() { return !!ctx && ctx.state === 'running'; }
     function wake() {
@@ -92,7 +98,10 @@
       ctx.decodeAudioData(bytes, function (buffer) {
         file.buffer = buffer;
         if (file.bed) begin(file.bed);
-      }, function () { console.warn('ashenfort: ' + file.name + '.ogg is not sound this browser can play'); });
+      }, function () {
+        if (effects_unpack) console.warn('ashenfort: this browser does not unpack Ogg Vorbis (' + file.name + '.ogg): no sound effects');
+        effects_unpack = false;
+      });
     }
 
     // The effects fetched, a few at a time, in the order they are numbered.
@@ -100,7 +109,7 @@
       var next = 0;
       function one() {
         var file = files[next++];
-        if (!file) return;
+        if (!file || !effects_unpack) return;
         fetch('audio/sfx/' + file.name + '.ogg?v=' + stamp).then(function (answer) {
           if (!answer.ok) throw new Error(answer.status);
           return answer.arrayBuffer();
@@ -201,7 +210,7 @@
       else if (level > 0) { bed.file.wanted = true; unpack(bed.file); }
     };
     env.af_sound_tune = function (k, fade_in) {
-      if (!running() || !tunes[k]) return 0;
+      if (!running() || !tunes[k] || !tunes_play) return 0;
       var t = { el: new Audio(), gain: ctx.createGain(), over: false };
       t.gain.gain.value = 0;
       ctx.createMediaElementSource(t.el).connect(t.gain);
