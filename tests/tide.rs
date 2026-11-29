@@ -86,8 +86,9 @@ struct Storm {
     by_gate: f32,
     /// The tick each walker first came to the wall, sorted.
     came: Vec<u64>,
-    /// When each giant did.
+    /// When each giant did, and how far down the wall it came to it.
     giants: Vec<u64>,
+    giants_at: Vec<f32>,
     /// Those who were up on the east wall, went through the gap knocked in
     /// it (`breach`), or came west of its line beyond its ends.
     over: usize,
@@ -117,6 +118,7 @@ fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half
     let gap = (C + R, C - 160.0);
     let mut s = Storm::default();
     let (mut came, mut giant_came): (HashMap<u32, u64>, HashMap<u32, u64>) = Default::default();
+    let mut giant_at: HashMap<u32, f32> = Default::default();
     let (mut over, mut through, mut past, mut west): (HashSet<u32>, HashSet<u32>, HashSet<u32>, HashSet<u32>) = Default::default();
     let (mut first, mut fallen) = (None, false);
     for tick in 0..9_000u64 {
@@ -140,6 +142,9 @@ fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half
                 continue;
             }
             if d.giant() { &mut giant_came } else { &mut came }.entry(d.id).or_insert(tick);
+            if d.giant() {
+                giant_at.entry(d.id).or_insert(d.y);
+            }
             first.get_or_insert(tick);
             at += 1;
             (post, mirror) = (post + ((d.y - (C - 100.0)).abs() < 96.0) as u32, mirror + ((d.y - (C + 100.0)).abs() < 96.0) as u32);
@@ -165,6 +170,7 @@ fn storm(game: &mut Game, dead: u32, giants: u32, ticks: u64, breach: bool, half
     s.came = came.into_values().collect();
     s.came.sort_unstable();
     s.giants = giant_came.into_values().collect();
+    s.giants_at = giant_at.into_values().collect();
     (s.over, s.through, s.past) = (over.difference(&through).count(), through.len(), past.len());
     s
 }
@@ -226,20 +232,23 @@ fn a_breach_draws_those_near_it_and_the_rest_keep_to_the_wall() {
     assert!(s.face >= 32, "and the face still taken: {} of 40 stretches", s.face);
 }
 
-/// Giants come up with the wave, each to its own stretch of the wall (till
-/// 2026-11-29 the skeletons of a raid shut out by a wall crowded before the
-/// nearest giant): the face is taken as without them, and the four giants
-/// stand along it far apart, at the wall no later than 300 ticks after
-/// half the skeletons.
+/// Giants come up behind the wave, each to its own stretch of the wall
+/// (till 2026-11-29 the skeletons of a raid shut out by a wall crowded
+/// before the nearest giant): the face is taken as without them, and the
+/// four giants come to it far apart - after half the skeletons (the owner,
+/// later that day: "high end units should not go first ... make the base
+/// skeleton hit the meat grinder first"; till then no later than 300 ticks
+/// after them, set off first so as to come up together), and no more than
+/// 1,500 ticks behind them.
 #[test]
 fn giants_come_up_with_the_wave_each_to_its_own_stretch() {
     let mut game = town(Works::Ring);
-    let s = storm(&mut game, 300, 4, 600, false, R);
+    let s = storm(&mut game, 300, 4, 1_800, false, R);
     assert!(s.face >= 32, "of the east face's 40 stretches, {} with one of the dead at them", s.face);
     assert_eq!(s.giants.len(), 4, "every giant at the wall");
     let half = s.came[149];
-    assert!(s.giants.iter().all(|&g| g <= half + 300), "the giants at the wall with the wave: {:?}, half the skeletons by {half}", s.giants);
-    let mut ys: Vec<f32> = game.skeletons.iter().filter(|d| d.giant()).map(|d| d.y).collect();
+    assert!(s.giants.iter().all(|&g| g > half && g <= half + 1_500), "the giants at the wall behind the wave: {:?}, half the skeletons by {half}", s.giants);
+    let mut ys = s.giants_at.clone();
     ys.sort_by(f32::total_cmp);
     assert!(ys.windows(2).all(|w| w[1] - w[0] > 80.0), "each its own stretch: at y {ys:?}");
 }
