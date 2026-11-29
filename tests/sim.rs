@@ -6457,7 +6457,11 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
     assert!(width > 100.0, "on a broad front: {width:.0} px across");
     let (first_in, giant_in) = (first_in.expect("the dead at the hall"), giant_in.expect("the giant at the hall"));
     assert!(first_in > horn, "nobody at the town before the horn");
-    assert!(giant_in > first_in && giant_in - first_in < 700, "the giant up behind the skeletons, and with them: {giant_in} and {first_in}");
+    // (Under 700 till 2026-11-29: with the barn and the yard behind the
+    // hall, the town's ground reaching round to the barn's door, the giant
+    // comes 600 to 840 ticks after the first of the skeletons over seeds
+    // 61 to 66 - 540 to 640 with two yards there - 755 for this one.)
+    assert!(giant_in > first_in && giant_in - first_in < 900, "the giant up behind the skeletons, and with them: {giant_in} and {first_in}");
 }
 
 /// The war panel's forecast: the next raid's day and the side it comes
