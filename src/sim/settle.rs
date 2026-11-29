@@ -524,6 +524,11 @@ impl Game {
         if afford(Kind::Leatherworker) && of(Kind::Leatherworker) == 0 && self.wool > 0 && self.leather + self.hides > 0 && self.undressed > 0 && self.seek(Kind::Leatherworker, |g| g.found_in_town(Kind::Leatherworker, centre, (48.0, 120.0))) {
             return;
         }
+        // A spinner once there is wool (beyond what the coats keep) or hemp
+        // to spin and people will have nothing warm to wear by spring.
+        if afford(Kind::Spinner) && of(Kind::Spinner) == 0 && (self.wool > WOOL_KEEP || self.hemp > 0) && self.undressed > 0 && self.seek(Kind::Spinner, |g| g.found_in_town(Kind::Spinner, centre, (48.0, 120.0))) {
+            return;
+        }
         // A weaver once there is yarn to weave and people will have nothing
         // warm to wear by spring.
         if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.seek(Kind::Weaver, |g| g.found_in_town(Kind::Weaver, centre, (48.0, 120.0))) {
@@ -1998,7 +2003,7 @@ enum Quarter {
 /// the rest of the trades out where their work is.)
 fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
-        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
+        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
         Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
         _ => None,

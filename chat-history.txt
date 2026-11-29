@@ -4307,6 +4307,11 @@ they target different enemis?
 make the posted company at a tower follow the same rule.
 button should not trigger until mouse up, right now events can go thruew multiple screens. like esc > settings > master volume change as they overlapped on my 1920x1200 fullscreen game.
 make so each window in the garison is individually closable
+Wool -> (yarn?) -> clothes. what buildings are needed?
+that is not logical for a player, can we have a dedicated building instead, sheep farm still need employs during the winter
+  A new spinning building will turn raw fibre into yarn for the weaver. What should it spin, and should the farmers keep spinning? -> Wool and hemp (Recommended)
+  Should the villagers found the spinning house on their own, as they do the weaver? -> Yes, like the weaver (Recommended)
+namme it "spinner" if you dont have a better name for it
 
 == Session 87107f5d (2026-11-29) ==
 clone down git@github.com:ErikTheHox/ashenfort.git forget / remove anything from the final-defense version. my real or name email should not be commited on this ashenfort game

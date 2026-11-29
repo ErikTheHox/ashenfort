@@ -556,8 +556,11 @@ the lane are kept ground (`Pose::owns`, `keeps_ground`) from the day the site is
 clear) adds a lamb for every three head in spring up to `FLOCK_SIZE`; from the first day of
 summer shears `WOOL_PER_HEAD` a head into `stored` as room allows, `made[0]` (reset each spring)
 counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and hides into
-`yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). A farm
-in winter spins wool when the town has no hemp and more than `WOOL_KEEP` wool (`recipe_of`).
+`yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). The
+spinner (`Kind::Spinner`, since 2026-11-29; a farm in winter until then) spins wool while the town
+holds more than `WOOL_KEEP`, else hemp (`recipe_of`; `recipe` gives wool, for the card), one of
+the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each set of clothes short of
+their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked_up`).
 Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
 ground instead of forest.
 

@@ -148,6 +148,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Swords, Mail]),
         Kind::Woodwright => (&[Wood], &[WoodSpears, WoodShields]),
         Kind::Leatherworker => (&[Leather, Wool], &[LeatherArmour, Coats, Clothes]),
+        Kind::Spinner => (&[Wool, Hemp], &[Yarn]),
         Kind::Weaver => (&[Yarn], &[Clothes]),
         Kind::ClayPit => (&[], &[Clay]),
         Kind::TileKiln => (&[Clay, Wood], &[RoofTiles]),
@@ -167,8 +168,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Hunter => (&[], &[Meat, Hides]),
         Kind::Dock => (&[], &[Fish]),
         Kind::Well => (&[], &[Water]),
-        // Hemp is spun at the farm in winter.
-        Kind::Farm => (&[Hemp, Wool, Tools], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Meat, Hides, Honey, Yarn]),
+        // (Hemp is spun at the spinner's, not the farm, since 2026-11-29.)
+        Kind::Farm => (&[Tools], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Meat, Hides, Honey]),
         _ => (&[], &[]),
     }
 }

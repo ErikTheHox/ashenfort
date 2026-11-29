@@ -23,7 +23,8 @@ sheep farm's menu pictures generated with PixelLab, replacing the stand-ins.
 
 - **Hemp** is a farm crop: while food is not short, up to a third of the farms grow hemp or hops.
 - **Yarn:** in winter the farmers spin hemp from the stores into yarn in the barn (a unit every
-  `SPIN_TICKS`, 240) and carry it to a store. Nothing uses it.
+  `SPIN_TICKS`, 240) and carry it to a store. Nothing uses it. (Since 2026-11-29 the spinner
+  spins wool and hemp all year, and the farmers no longer do: `gameplay.md`.)
 - **Sheep** are one of a farm's animals (`SHEEP`, on the poorest land): milk and meat, no wool.
 - **Leather:** the tannery tans hides (3 hides + 1 wood -> 3 leather); the leatherworker makes
   leather armour from 2 leather, for bowmen.

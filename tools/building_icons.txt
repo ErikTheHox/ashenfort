@@ -27,6 +27,7 @@ carpenter|planked carpenter's workshop with an open lean-to, a log on a sawhorse
 smelter|squat stone smelting furnace with a tall chimney, molten orange iron glowing at its mouth, iron ingots stacked by it
 charcoal|smoking charcoal kiln, a dome of earth and turf over stacked wood with smoke rising, sacks of charcoal beside it
 tannery|long plank shed with open barrels of white, red and brown tanning liquor and a hide stretched on a frame
+spinner|small thatched cottage with a large wooden spinning wheel standing in front of its door under a lean-to, a basket of white raw wool beside the wheel
 weaver|small thatched cottage with a wooden loom under a lean-to at its side, undyed cloth on the loom and skeins of yarn
 tile_kiln|round brick kiln with a glowing fire mouth beside a small workshop roofed in red clay tiles, stacks of red roof tiles
 potter|small potter's workshop under wooden shingles with a potter's wheel, clay pots, jugs and bowls on shelves, a small round brick kiln
