@@ -4599,15 +4599,20 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
     map(game, "end");
     r.ms = t0.elapsed().as_secs_f64() * 1000.0 / r.ticks.max(1) as f64;
     // (Stuck, or pressed against rock: of those that stood so, the ones
-    // that had still not come to the town's works at the end - the rest
-    // were held up on the way, waiting for their raid's slowest.)
-    let out = |ids: &HashSet<u32>| ids.iter().filter(|id| !came.contains_key(id) && last.contains_key(id)).count();
+    // that had still not come to the town's works at the end and stand
+    // still then too, 200 ticks and more - the rest were held up on the
+    // way, waiting for their raid's slowest, and came on: two of the
+    // bloated, the last of a column held up at a narrow place, were 60 px
+    // short of the wall and walking when the following ended, 3,000 ticks
+    // after the horn.)
+    let standing = |id: &u32| !came.contains_key(id) && last.get(id).is_some_and(|w| w.2 >= 200);
+    let out = |ids: &HashSet<u32>| ids.iter().filter(|id| standing(id)).count();
     (r.held, r.at_rock, r.stuck) = (stuck.len(), out(&at_rock), out(&stuck));
     // (And which those stuck are, and where.)
     r.stuck_at = game
         .skeletons
         .iter()
-        .filter(|s| stuck.contains(&s.id) && !came.contains_key(&s.id))
+        .filter(|s| stuck.contains(&s.id) && standing(&s.id))
         .map(|s| {
             let (i, c) = (game.world.idx(s.x as usize, s.y as usize), crate::config::CELL as i32);
             let (cx, cy) = (s.x as i32 / c, s.y as i32 / c);
