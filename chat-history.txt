@@ -4297,6 +4297,8 @@ Reload the page to start again."
 a way to close such errors would also be nice
 sounds can be saved in individual files, that are continuesly downloaded once the egame is started
 for the README.md under Environment variables, just list the API / SECRET for PIXELLAB and  STABILITY_API_KEY. the other is more special case and not for a normal developer. under Recommended tools put calude code at the top, the agent to do everything. above the header "Building" place "AI First" somthing on the line this project was entierly built with **claude code** the author of this repository has never writen a single line of rust code in his life, but 10+ years of developer experience.
+check why my garison of bowmen are rotation up and down the ramp art of the wall, happens two like 2
+on my current save
 
 == Session 70908df9 (2026-11-29) ==
 wipe the final-defense,that featue can be ignored. your next taksis to make arrow towers more dynamic, we want them to fire in a stream of arrows, staggered, so the 10 npcs will fire at there own pace, the arrow needs to be fired from the npcs location, so it does not look like a single point where the arrow arrives from. make it a even flow stream, also, the 10 can target different npcs, we dont want tem to target the exact same npc, if they shoot at 10 different targets thats the best, once fwer enemies are in range yes they will target the same enemies
@@ -4896,4 +4898,5 @@ The button "play in your browser" should be its own line, adda play icon to the 
 2026-11-29 08:18 UTC  PR #16: The site - a menu bar on every page (the sub pages' way back), PLAY IN YOUR BROWSER on a line of its own, larger, with a play sign: the prompts and the website plan's note (docs)
 2026-11-29 08:19 UTC  PR #17: Sound in the browser build - what is heard (audio.rs) parted from what plays it: kira on Windows and Linux (audio_kira.rs), the page's own Web Audio in a browser (audio_web.rs, web/ashenfort.js); there the sound files lie beside the game and are fetched one after another once it runs (the effects from the start, a tune when it plays), and nothing sounds before a click
 2026-11-29 09:15 UTC  PR #18: A menu button acts when the mouse button is let go, and a press held from the page before does nothing (SETTINGS pressed no longer drags the volume under it)
+2026-11-29 09:21 UTC  PR #19: Soldiers stay up on the walkway beside a tower - on the walkway the wall standing at its middle holds them up, not the pixel under them (at a tower's side the edge of its logs is drawn over the walkway: three bowmen of sixty fell off there, went back to the stair and climbed it again without end)
 2026-11-29 09:28 UTC  PR #20: A garrison's card and its panel close one at a time, each by its own X (a town planner's and a paving yard's too)
