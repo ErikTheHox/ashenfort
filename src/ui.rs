@@ -169,6 +169,9 @@ pub struct Input {
     /// `mx`, `my` (both frames cover the same screen).
     pub world_mouse: Option<(i32, i32)>,
     pub left_pressed: bool,
+    /// The left button let go this frame: what a menu's buttons act on
+    /// (`menu::Clicks`); the game's own panels act on the press.
+    pub left_released: bool,
     pub left_down: bool,
     pub right_down: bool,
     pub middle_down: bool,

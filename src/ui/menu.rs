@@ -14,6 +14,34 @@ use crate::sim::score::Score;
 use crate::sim::Setup;
 use crate::world::LAYOUTS;
 
+/// The mouse as the menus take it (the owner, 2026-11-29: "button should not
+/// trigger until mouse up" - a press on SETTINGS went on, the button still
+/// held, into the volume slider that lay under it on the next page). A
+/// menu's button acts when the mouse button is let go on it, and a page
+/// knows only of a button that went down while it was showing: one held
+/// from the page before neither clicks nor drags anything.
+#[derive(Default)]
+pub struct Clicks {
+    /// The page the mouse button went down on, while it is held.
+    armed: bool,
+    page: u32,
+}
+
+impl Clicks {
+    /// This frame's input for the menu page `page` (any number of its own;
+    /// 0 for no menu): `left_released` and `left_down` only of a press
+    /// begun on it.
+    pub fn take(&mut self, input: &crate::ui::Input, page: u32) -> crate::ui::Input {
+        if page != self.page {
+            (self.page, self.armed) = (page, false);
+        }
+        self.armed |= input.left_pressed;
+        let out = crate::ui::Input { left_down: input.left_down && self.armed, left_released: input.left_released && self.armed, ..input.clone() };
+        self.armed &= input.left_down;
+        out
+    }
+}
+
 const PAD: i32 = 14;
 const PLANK_H: i32 = 15;
 const GAP: i32 = 3;
