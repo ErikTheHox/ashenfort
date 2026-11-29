@@ -1751,15 +1751,25 @@ impl Game {
         // (Before the horn, one that the press behind it has pushed inside
         // where it halts steps back out, straight away from the town: of a
         // thousand gathered at a stream's valley 43 stood 40 px and more
-        // inside the line, in bowshot - the raid trials, 2026-11-29.)
+        // inside the line, in bowshot - the raid trials, 2026-11-29. Away
+        // from the town is up the tide's own measure of how far it is,
+        // `near_at`, from the cells either side - not back against
+        // `aim_at`, which is the way to the work its way leads to, and
+        // where that is not the nearest of the town the step back led
+        // further in: 65 of a thousand before the owner's peaceful town,
+        // one after another through the same spot. And never to a cell
+        // nearer than the one it is in.)
         if self.musters[m].storm.is_none()
             && let Some(t) = self.tide.as_ref()
-            && t.near_at(s.x, s.y).is_some_and(|d| d < RAID_MUSTER + halt - 6.0)
-            && let Some((ux, uy)) = t.aim_at(s.x, s.y)
+            && let Some(d) = t.near_at(s.x, s.y).filter(|&d| d < RAID_MUSTER + halt - 6.0)
         {
+            let c = CELL as f32;
+            let at = |dx: f32, dy: f32| t.near_at(s.x + dx, s.y + dy).unwrap_or(d);
+            let (gx, gy) = (at(c, 0.0) - at(-c, 0.0), at(0.0, c) - at(0.0, -c));
+            let l = (gx * gx + gy * gy).sqrt();
             let pace = self.pace(s);
-            let (nx, ny) = (s.x - ux * pace, s.y - uy * pace);
-            if self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
+            let (nx, ny) = if l > 0.0 { (s.x + gx / l * pace, s.y + gy / l * pace) } else { (s.x, s.y) };
+            if l > 0.0 && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) && t.near_at(nx, ny).is_some_and(|to| to >= d) {
                 (s.x, s.y) = (nx, ny);
             }
         }

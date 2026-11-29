@@ -527,7 +527,11 @@ was found by them, in this order, and is mended:
 5. **The horn after the whole wait again, a thousand before the owner's town.** One giant,
    bound for the far wing of the front and walking aslant, was the one waited for.
 6. **Moats** (the owner asked): not waded at all, but for a trickle.
-7. **A giant a thousand ticks behind its raid at the wall.** The owner, told of it: the
+7. **Sixty-five of a thousand 40 px inside the halt's line again** (the owner's peaceful
+   town, from one side). The step back out (3) went against the way a walker charges, which
+   is the way to the work its way leads to - not always the nearest of the town; there it
+   led further in. It goes up the tide's measure of how far the town is now.
+8. **A giant a thousand ticks behind its raid at the wall.** The owner, told of it: the
    skeletons keep the giants' pace. After the horn the raid comes on as one.
 
 **Looked into and left** - *the horn after the whole wait, a third of a thousand in one bunch
@@ -543,7 +547,8 @@ stands 426 px aside of where the column comes to it, a mountain on the one hand;
 raid, at its giants' pace, is a column that takes the whole wait to close up. So the horn
 blows on the time, with the raid together - in a bunch, not on its places - and it storms as
 one. The trials no longer call that a fault: they count how many are within 250 px of the
-line as the horn blows, and it is one when fewer than four in five are. What would make it
+line as the horn blows, and it is one when fewer than four in five are. (Nor one of the dead
+at a building or a site going up as stuck: it is striking it.) What would make it
 stand to its places: a front no broader than it can open into on the way (a breadth's cap),
 or a longer wait for a raid with giants (`RAID_MUSTER_TICKS`).
 

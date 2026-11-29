@@ -1115,8 +1115,12 @@ at the halt their whole 1,500 ticks.)
 straight line, and the halt's line bends with the wall: before the horn `keeps_rank` refuses a
 push that would take a walker nearer the town than where it halts (`RAID_MUSTER` and its rank
 out) - along the line, or back out to it, only. And one that the press behind has pushed in
-6 px and more steps back out, straight away from the town (against `Tide::aim_at`), at its
-pace. (Of a thousand halted before a round town
+6 px and more steps back out, straight away from the town, at its pace: up the tide's own
+measure of how far the town is (`Tide::near_at` in the cells either side of it), and never
+into a cell nearer than its own. (Against `Tide::aim_at`, for some hours: but that is the way
+to the work a cell's *way* leads to, and where that is not the nearest of the town the step
+"back" led further in - 65 of a thousand before the owner's peaceful town, one after another
+through the same spot.) (Of a thousand halted before a round town
 seventy had been slid 40 px and more inside it, into bowshot: the raid trials.)
 
 Each tick `keep_musters` (before the dead
