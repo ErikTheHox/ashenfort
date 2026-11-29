@@ -6377,9 +6377,14 @@ fn a_raid_does_not_wait_for_its_stuck() {
 
 /// A raid comes on arrayed: spread across a broad front, halting short of
 /// the town - out of a tower's bowshot - till it is gathered, then storming
-/// together, its giant set off first so that it comes up to the town's
-/// first building with the rest (to the nearest of the town, by the tide's
-/// measure, since 2026-11-29 - not to the hall's middle).
+/// together: the skeletons first, at their giant's pace, and the giant
+/// behind them - at the town's first building after the first of them and
+/// no more than 700 ticks later (to the nearest of the town, by the tide's
+/// measure, since 2026-11-29 - not to the hall's middle; and the giant
+/// behind, not with the first, since later that day: the owner's "high end
+/// units should not go first" and "the skeletons can keep the same speed
+/// as the giants stay with them while getting closer". Five ranks, the
+/// giant's own and RAID_AFTER ticks' walk are some 400 ticks at its pace).
 /// (Until 2026-11-25 the dead came in a file and were shot down a few at a
 /// time: the owner's "spread out, hold together, and try to engage
 /// together".)
@@ -6436,7 +6441,7 @@ fn a_raid_gathers_out_of_bowshot_and_storms_together() {
     assert!(width > 100.0, "on a broad front: {width:.0} px across");
     let (first_in, giant_in) = (first_in.expect("the dead at the hall"), giant_in.expect("the giant at the hall"));
     assert!(first_in > horn, "nobody at the town before the horn");
-    assert!(giant_in.abs_diff(first_in) < 400, "the giant up with the rest: {giant_in} and {first_in}");
+    assert!(giant_in > first_in && giant_in - first_in < 700, "the giant up behind the skeletons, and with them: {giant_in} and {first_in}");
 }
 
 /// The war panel's forecast: the next raid's day and the side it comes
@@ -9797,6 +9802,33 @@ fn a_tower_has_its_own_crew() {
     let up = game.soldiers.iter().filter(|s| tp.contains(s.x, s.y, 0.0)).count();
     assert_eq!(up, TOWER_ARCHERS, "TOWER_ARCHERS of the bowmen posted by it up on the tower");
     assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(t)), "no guard on it");
+}
+
+/// A gatehouse is of stone, as its wall (the owner, 2026-11-29: "the wall
+/// gate needs to be stone"; of timber till then): it costs 30 stone and no
+/// wood, and what stands of it round the passage is the wall's own masonry
+/// and flagstones - no stake, plank or post.
+#[test]
+fn a_gatehouse_is_of_stone() {
+    assert_eq!((Kind::Gate.stone_cost(), Kind::Gate.wood_cost()), (30, 0));
+    let (game, ..) = walled_company(81);
+    let gate = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Gate).expect("the gatehouse");
+    let (mut stone, mut passage, mut timber) = (0, 0, Vec::new());
+    for y in (gate.pose.y - 20.0) as usize..(gate.pose.y + 20.0) as usize {
+        for x in (gate.pose.x - 20.0) as usize..(gate.pose.x + 20.0) as usize {
+            if !gate.pose.contains(x as f32 + 0.5, y as f32 + 0.5, -1.0) {
+                continue;
+            }
+            match game.world.cover[game.world.idx(x, y)] {
+                M_GATE => passage += 1,
+                c if is_stone_wall(c) => stone += 1,
+                c if matches!(c, M_STAKE | M_STAKE_LIT | M_FRAME | M_RIDGE | M_WALK | M_LOGS) => timber.push((x, y, c)),
+                _ => {}
+            }
+        }
+    }
+    assert!(stone > 150 && passage > 60, "towers of stone either side of the passage: {stone} px of stone, {passage} of passage");
+    assert!(timber.is_empty(), "nothing of it timber: {timber:?}");
 }
 
 /// A tower set down by a wall goes onto it: over its middle, its door on

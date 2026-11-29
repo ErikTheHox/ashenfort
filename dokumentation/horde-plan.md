@@ -3,7 +3,9 @@
 Status: the owner has answered the questions (section 9), and all of it is **built** but the
 balance (phases 1 to 5: section 10, *As built*, with what was measured after). **How a raid
 comes on was changed the same day** (section 11, *The march as a drop*): the owner saw it in
-his own town and did not like the long line. What comes after it - paths clear of rock, several bodies and ways, packs, the hall, the
+his own town and did not like the long line; **and again** (section 12): the dead wade rivers,
+the skeletons go in first, and forty raids at a time are run to see that they hold together.
+What comes after it - paths clear of rock, several bodies and ways, packs, the hall, the
 bones - is [siege-plan.md](siege-plan.md) (2026-11-29). Still to come:
 the balance, played (phase 6, the owner's) - the waves' sizes are untouched, and a broad
 front that arrives together is harder to hold. Sections 1 to
@@ -477,6 +479,162 @@ is heading, moved aside as a whole: it takes the wall's curve only as it halts, 
 A raid with giants still outruns them on a long march, halts and waits for them (1,500 ticks
 at the most) - as before. And the groups are gaps in one front, not bodies that go for
 stretches of their own.
+
+## 12. Rivers, who goes first, and the raid trials (2026-11-29, the same day again)
+
+The owner: "run tests for end game, check that the enemies holds together before they hit the
+wal, run tests, simulations. I say that we make the enemy be able to walk rivers, but not
+lakes, they will just be slow like in the moats. walls needs to be build over the rivers now.
+make it so, the wall gate needs to be stone. then run the simulatiosn check that enemies hold
+togher so no enemy runs ahead and dies alone, make sure they dont ahve strange lines, crows
+the mountains, dont get stuck. run may simulatiosn for this." And while it was being done:
+"giants can keep there speed threw rivers, or just like 20-25% slower"; "high end units should
+not go first ... make the base skeleton hit the meat grinder first"; "make sure that moat
+works, that they can traverse them"; "the skeletons can keep the same speed as the giants
+stay with them while getting closer".
+
+**What was changed**
+
+| | Till then | Now |
+|---|---|---|
+| Rivers | Crossed by bridge alone (a stream up to 6 px waded) | **The dead wade a river** - water up to 48 px across, shallow or deep, at 30% of their pace; a giant at 78% of its own. A lake stops them, its rim and its ends too: a river is a channel (`nav::narrow`, `RIVER_COURSE`). Soldiers and villagers keep to the bridges. A town's wall has to go over its rivers (it may: up to 60 px) |
+| The gatehouse | Timber towers, 15 wood | **Of stone**, the wall's own masonry: 30 stone, no wood; a skeleton climbs its towers as it does the wall, and batters its leaves as before |
+| A moat | Its muddy banks stopped the dead: of 300 before a moated wall some 250 stood on the outer bank | **Waded**, by all of them (`walled`, `moat_bank`) |
+| The march | Each held to the middle of all: the skeletons were before the town 1,500 ticks ahead of a giant, waited their time out and stormed without it | **It keeps to its slowest** (`Front::slow`): a raid with giants marches at their pace and comes before the town together |
+| Who goes first | The slowest set off first at the horn, so that all came to the walls at once - a giant walked the 300 px before everyone; the armoured stood in the first ranks | **The skeletons**: in the first ranks; the armoured, the giants, the bloated and the necromancers behind them; on the march a giant goes four ranks behind the column's head |
+| After the horn | Each at its own pace | **As one, at the pace of its slowest** (`Game::hurry`): the skeletons no faster than the giants, some 200 ticks' walk ahead of the rest - at the wall first, the giants right behind them. Twice as long over the last 300 px for a raid with giants, under the bows the whole way |
+| The halt | A walker could be pushed inside the line; the horn waited for the last giant to the pixel | Nobody is pushed inside it, and one pressed in steps back out; a giant within 100 px of its place is not waited for |
+
+**What the trials found** (`raidtrials`: `running.md`). Forty raids at a time - 300 and 1,000
+skeletons with what a late raid brings (a fifth as many armoured, giants, the bloated,
+necromancers) - on twelve maps made for it, three of each kind, a walled and garrisoned town
+of 1,700 on each, and on the owner's two saved towns from all four sides. Each fault below
+was found by them, in this order, and is mended:
+
+1. **The horn after the whole wait, in every raid with a giant.** The skeletons outran it.
+   Hence *it keeps to its slowest*; and the giants hurry to their place while a raid just
+   risen forms up (`Front::hurry`), where else all of it stood there a thousand ticks.
+2. **A raid that never came** (Fjord coast, seed 3: 13,000 ticks before a stream). Its giant
+   in the water went two steps on and was pushed three back by the step aside toward its
+   place in the front - and the raid was keeping to its giant. The step aside is no longer
+   made while a walker wades or climbs, nor straight back against its own way.
+3. **Seventy of a thousand inside the halt's line before the horn.** The step aside is across
+   a straight line and the line bends with the wall; and the press behind pushes the first
+   ranks in. Neither now.
+4. **A tenth of a raid gone into the town alone, in the owner's town.** The rim of every lake
+   passed for a river (a run through it, cutting the shore's curve, is as short as a river is
+   broad): they waded along the shores, stood in the water where no way led on, were taken
+   for arrived, and went on by themselves. A river is a channel now.
+5. **The horn after the whole wait again, a thousand before the owner's town.** One giant,
+   bound for the far wing of the front and walking aslant, was the one waited for.
+6. **Moats** (the owner asked): not waded at all, but for a trickle.
+7. **Sixty-five of a thousand 40 px inside the halt's line again** (the owner's peaceful
+   town, from one side). The step back out (3) went against the way a walker charges, which
+   is the way to the work its way leads to - not always the nearest of the town; there it
+   led further in. It goes up the tide's measure of how far the town is now.
+8. **A giant a thousand ticks behind its raid at the wall.** The owner, told of it: the
+   skeletons keep the giants' pace. After the horn the raid comes on as one.
+
+**The last forty**, on this branch's code before main's margin from rock and water came into
+it (the picture of one: `horde/trial_east_1000.png`).
+None with a fault. Every raid is together as the horn blows - at the least 98 in a hundred of
+it within 250 px of the halt's line. The horn comes 134 to 506 ticks after the first halted
+for a raid of 300, 437 to 1,500 for one of a thousand (the whole wait twice, both before the
+owner's town: below). The first tenth is at the works 1,068 to 1,306 ticks after the horn -
+300 px at a giant's pace - and nine in ten 245 to 548 ticks after that tenth. Of the 31,680
+that came in the forty raids, two were ever 40 px inside the line before the horn, five were
+slain before it, and eight alone ahead of their raid (six of them in one, the thousand from
+the south of the owner's town). None stood on rock, in water the dead do not wade, or stuck;
+none marched as a line. A tick cost 3.8 ms with 365 of them and 6.8 ms with 1,219, on the
+ARM64 laptop, the town and its garrison with it.
+
+| Town | From | Skeletons | Horn after the first halted | Together at the horn | At the works after the horn: a tenth, nine in ten | Inside the line before the horn | Slain: all, before the horn, alone ahead | Left, in the town | Held up on the way |
+|---|---|---|---|---|---|---|---|---|---|
+| The owner's town | east | 300 | 367 | 361 of 365 | 1,275, 1,520 | 0 | 214, 0, 0 | 151, 145 | 0 |
+| The owner's town | east | 1,000 | 1,500 | 1,210 of 1,219 | 1,252, 1,800 | 1 | 585, 0, 0 | 634, 620 | 0 |
+| The owner's town | south | 300 | 485 | 357 of 364 | 1,101, 1,515 | 0 | 40, 1, 0 | 325, 325 | 0 |
+| The owner's town | south | 1,000 | 514 | 1,205 of 1,217 | 1,068, 1,501 | 0 | 53, 2, 6 | 1,166, 1,161 | 1 |
+| The owner's town | west | 300 | 506 | 365 of 365 | 1,125, 1,519 | 0 | 6, 0, 0 | 359, 358 | 0 |
+| The owner's town | west | 1,000 | 1,225 | 1,219 of 1,219 | 1,140, 1,561 | 0 | 30, 0, 0 | 1,189, 1,184 | 0 |
+| The owner's town | north | 300 | 355 | 359 of 365 | 1,277, 1,528 | 0 | 244, 0, 0 | 121, 115 | 0 |
+| The owner's town | north | 1,000 | 1,500 | 1,210 of 1,219 | 1,259, 1,803 | 1 | 616, 0, 0 | 603, 590 | 0 |
+| His peaceful town | east | 300 | 438 | 365 of 365 | 1,140, 1,516 | 0 | 9, 0, 0 | 356, 355 | 0 |
+| His peaceful town | east | 1,000 | 890 | 1,218 of 1,219 | 1,099, 1,516 | 0 | 17, 0, 0 | 1,202, 1,200 | 0 |
+| His peaceful town | south | 300 | 494 | 365 of 365 | 1,124, 1,511 | 0 | 9, 0, 0 | 356, 355 | 0 |
+| His peaceful town | south | 1,000 | 783 | 1,216 of 1,217 | 1,148, 1,624 | 0 | 31, 2, 1 | 1,188, 1,186 | 13 |
+| His peaceful town | west | 300 | 274 | 364 of 365 | 1,306, 1,598 | 0 | 4, 0, 0 | 361, 360 | 0 |
+| His peaceful town | west | 1,000 | 785 | 1,212 of 1,219 | 1,146, 1,558 | 0 | 14, 0, 0 | 1,205, 1,203 | 0 |
+| His peaceful town | north | 300 | 438 | 365 of 365 | 1,138, 1,517 | 0 | 14, 0, 0 | 351, 350 | 0 |
+| His peaceful town | north | 1,000 | 941 | 1,217 of 1,219 | 1,103, 1,525 | 0 | 31, 0, 0 | 1,188, 1,183 | 0 |
+| Fjord coast 1 | east | 300 | 134 | 362 of 365 | 1,144, 1,530 | 0 | 3, 0, 0 | 362, 362 | 0 |
+| Fjord coast 1 | north | 1,000 | 1,183 | 1,209 of 1,219 | 1,118, 1,591 | 0 | 152, 0, 0 | 1,067, 1,058 | 0 |
+| Fjord coast 2 | south | 300 | 194 | 363 of 365 | 1,149, 1,552 | 0 | 51, 0, 0 | 314, 313 | 0 |
+| Fjord coast 2 | east | 1,000 | 602 | 1,218 of 1,219 | 1,158, 1,608 | 0 | 3, 0, 0 | 1,216, 1,216 | 0 |
+| Fjord coast 3 | west | 300 | 331 | 365 of 365 | 1,138, 1,523 | 0 | 31, 0, 0 | 334, 333 | 0 |
+| Fjord coast 3 | south | 1,000 | 437 | 1,211 of 1,219 | 1,159, 1,626 | 0 | 85, 0, 0 | 1,134, 1,129 | 0 |
+| Highlands 1 | east | 300 | 142 | 364 of 365 | 1,143, 1,525 | 0 | 2, 0, 0 | 363, 362 | 0 |
+| Highlands 1 | north | 1,000 | 633 | 1,219 of 1,219 | 1,186, 1,662 | 0 | 206, 0, 0 | 1,013, 1,008 | 0 |
+| Highlands 2 | south | 300 | 301 | 362 of 365 | 1,149, 1,563 | 0 | 43, 0, 0 | 322, 321 | 0 |
+| Highlands 2 | east | 1,000 | 627 | 1,218 of 1,219 | 1,149, 1,585 | 0 | 131, 0, 0 | 1,088, 1,087 | 0 |
+| Highlands 3 | west | 300 | 269 | 365 of 365 | 1,144, 1,518 | 0 | 164, 0, 0 | 201, 200 | 0 |
+| Highlands 3 | south | 1,000 | 647 | 1,216 of 1,219 | 1,128, 1,615 | 0 | 113, 0, 0 | 1,106, 1,101 | 0 |
+| Lake land 1 | east | 300 | 182 | 364 of 365 | 1,141, 1,525 | 0 | 2, 0, 0 | 363, 362 | 0 |
+| Lake land 1 | north | 1,000 | 704 | 1,212 of 1,219 | 1,171, 1,647 | 0 | 115, 0, 0 | 1,104, 1,099 | 0 |
+| Lake land 2 | south | 300 | 277 | 360 of 365 | 1,169, 1,530 | 0 | 59, 0, 1 | 306, 302 | 0 |
+| Lake land 2 | east | 1,000 | 444 | 1,219 of 1,219 | 1,135, 1,612 | 0 | 82, 0, 0 | 1,137, 1,134 | 0 |
+| Lake land 3 | west | 300 | 229 | 361 of 365 | 1,136, 1,514 | 0 | 4, 0, 0 | 361, 360 | 0 |
+| Lake land 3 | south | 1,000 | 560 | 1,215 of 1,219 | 1,190, 1,671 | 0 | 0, 0, 0 | 1,219, 1,215 | 0 |
+| River plains 1 | east | 300 | 160 | 365 of 365 | 1,145, 1,524 | 0 | 1, 0, 0 | 364, 364 | 0 |
+| River plains 1 | north | 1,000 | 581 | 1,216 of 1,219 | 1,142, 1,605 | 0 | 147, 0, 0 | 1,072, 1,064 | 0 |
+| River plains 2 | south | 300 | 153 | 362 of 365 | 1,144, 1,492 | 0 | 53, 0, 0 | 312, 309 | 0 |
+| River plains 2 | east | 1,000 | 628 | 1,219 of 1,219 | 1,144, 1,599 | 0 | 3, 0, 0 | 1,216, 1,216 | 0 |
+| River plains 3 | west | 300 | 202 | 362 of 365 | 1,159, 1,544 | 0 | 37, 0, 0 | 328, 327 | 0 |
+| River plains 3 | south | 1,000 | 740 | 1,207 of 1,219 | 1,145, 1,644 | 0 | 32, 0, 0 | 1,187, 1,184 | 145 |
+
+(*Held up*: stood still 1,500 ticks on the way and came on - at a narrow place, behind the
+raid's slowest. *Left, in the town*: when the following ended, 3,000 ticks after the horn;
+the owner's town shoots half a thousand down from the east and from the north and next to
+none from the south and the west; the made-up towns have twenty bowmen a side, his peaceful
+town nobody.)
+
+**And sixteen again, after main's margin from rock and water was merged in** (siege-plan R1,
+the same day: the dead's ways keep clear of both, and a front stands clear of them - narrower
+before a mountain or a shore, and so deeper): the owner's town from all four sides, 300 and a
+thousand, and the thousands on the eight maps of seeds 1 and 3. None with a fault. Together as
+the horn blows: 1,207 and more of 1,219, 361 and more of 365. One was ever inside the line;
+none stuck, on rock or in water; five slain alone ahead of their raid at the most. The
+arrival is longer for the deeper fronts - nine in ten of a thousand on the maps 467 to 740
+ticks after the first tenth (245 to 548 before), which is 133 px of raid at a giant's pace
+at the most. The trials measure a strung-out arrival by that length now - 210 px at the pace
+the raid storms at, not 600 ticks, which were 210 px at a skeleton's pace when a raid
+stormed at that.
+
+**Looked into and left** - *the horn after the whole wait, a third of a thousand in one bunch
+where the column came to the line* (the owner's town, from the east and from the north).
+Three mendings were tried and taken out again, none of them changing it: a step aside that
+goes along the halt's line where it would lead inside it; those near the line going along it
+to their places at their own pace; a step aside into a cell whose way turns by one step of
+the eight (that one slowed the march by a thousand ticks). A probe of the raid 1,400 ticks
+after its first halted showed nothing refusing anyone's step: 252 of 1,219 were on their
+places, 949 within 150 px short of theirs and 300 px aside of them in the mean, 18 further
+off. The front it is given there is 1,296 px broad along a line that bends like an S, and
+stands 426 px aside of where the column comes to it, a mountain on the one hand; and the
+raid, at its giants' pace, is a column that takes the whole wait to close up. So the horn
+blows on the time, with the raid together - in a bunch, not on its places - and it storms as
+one. The trials no longer call that a fault: they count how many are within 250 px of the
+line as the horn blows, and it is one when fewer than four in five are. (Nor do they call
+one of the dead at a building or a site going up stuck - it is striking it - nor one that
+stood still on the way and is walking again when the following ends: the last of a column,
+late.) What would make it
+stand to its places: a front no broader than it can open into on the way (a breadth's cap),
+or a longer wait for a raid with giants (`RAID_MUSTER_TICKS`).
+
+**Still so.** The opened front of a large raid is a straight band until it halts (it takes the
+line's shape rank by rank as it stands); on a way with a narrow place - between two outcrops
+of rock, over a stream - the raid stands while its slowest come through, a thousand ticks and
+more (the trials print how many were so held up; it is not counted a fault when they all come
+on). Hounds and crows run free, as they always did. A necromancer stands by the fallen while
+it has them to raise, and is not counted stuck.
 
 ## Sources
 

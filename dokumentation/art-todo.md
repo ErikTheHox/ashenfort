@@ -41,6 +41,10 @@ down the list. When an image is done, take its entry off this list in the same c
   by hand (no key on the VM). Description in `tools/top_icons.txt` (`necromancer`):
   `python3 tools/pixellab.py pixflux assets/ui/top/necromancer.png 32 32 "pixel art game icon of a hooded necromancer in a dark purple robe, face hidden in shadow with two glowing green eyes, holding a wooden staff topped with a glowing green orb, single subject, large, centered, dark outline, no background, no text" 7`
 
+- **The build menu's gatehouse** (`assets/ui/buildings/gatehouse.png`, 2026-11-29): still the
+  wooden gatehouse's picture, though the gatehouse is of stone since that day (no key in the
+  session that changed it). Description in `tools/building_icons.txt` (`gatehouse`), its
+  command on the file's second line with NAME `gatehouse`.
 - **The build menu's mass grave** (`assets/ui/buildings/mass_grave.png`, 2026-11-22): a stand-in, a copy of
   the graveyard's. Description in `tools/building_icons.txt` (`mass_grave`), its command on the
   file's second line with NAME `mass_grave`.

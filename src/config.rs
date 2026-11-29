@@ -192,6 +192,27 @@ pub const CLEAR_BANK: u32 = 60;
 /// 5.6 px, rivers 7 and up. Slowly, at MOAT_WADE_PACE; a cell of it costs
 /// them COST_WADE. Villagers keep to the bridges and fords.
 pub const WADE_WIDEST: u32 = 6;
+/// The dead wade a river too (the owner, 2026-11-29: "we make the enemy be
+/// able to walk rivers, but not lakes, they will just be slow like in the
+/// moats. walls needs to be build over the rivers now"): water no wider
+/// across than RIVER_WIDEST px - the broadest river is 40, a wall crosses
+/// water up to WALL_WATER_SPAN - shallow or deep, but not the sea; a lake,
+/// broader than that, stops them as before (a pond no broader is waded).
+/// At MOAT_WADE_PACE; a cell of it costs them COST_RIVER on their way, as
+/// much dearer than open ground as it is slower. Soldiers and villagers
+/// keep to the bridges: a river no longer shuts a town off, and its wall
+/// has to go over it.
+pub const RIVER_WIDEST: u32 = 48;
+/// And a river is a channel: so many px of water on along its course,
+/// either way, from the middle of the way across it (`nav::narrow`) - which
+/// a lake's rim is not, however short a run through it.
+pub const RIVER_COURSE: u32 = 12;
+pub const COST_RIVER: u32 = 68;
+/// A giant strides through a river or a stream at GIANT_WADE_PACE of its
+/// pace (the owner, 2026-11-29: "giants can keep there speed threw rivers,
+/// or just like 20-25% slower") - not a moat, which slows it as it does
+/// the rest.
+pub const GIANT_WADE_PACE: f32 = 0.78;
 pub const COST_FIELD: u32 = 32;
 pub const COST_FOREST: u32 = 34;
 /// Cell-average wear at which ground is as cheap as it gets.
@@ -1440,9 +1461,31 @@ pub const RAID_MUSTER: f32 = BALLISTA_RANGE + 30.0;
 pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;
 pub const RAID_MUSTER_LOSS: f32 = 0.1;
-/// After the horn none waits its turn longer than RAID_STORM_WAIT ticks,
-/// and only those gathered are waited for.
+/// After the horn all of it sets off at once, and **the raid comes on at
+/// the pace of its slowest** (the owner, 2026-11-29: "the skeletons can
+/// keep the same speed as the giants stay with them while getting
+/// closer"): one faster than they goes no faster while it is as far ahead
+/// of them as its place in the front is. **The skeletons go in first**
+/// (the owner, the same day: "high end units should not go first ... make
+/// the base skeleton hit the meat grinder first"): they stand in the
+/// first ranks, and keep RAID_AFTER ticks' walk more ahead of the rest -
+/// the armoured, the giants, the bloated, the necromancers - than the
+/// ranks give them. One more than RAID_APART ahead of its place has
+/// nobody to stay with (the slowest held up far behind) and goes at its
+/// own pace. (Till that day the slowest set off first, so that all came to
+/// the walls at once: a giant walked the 300 px ahead of everyone. Then,
+/// for a few hours, each of the rest set off so as to come RAID_AFTER
+/// behind the skeletons at its own pace: a giant came a thousand ticks
+/// after them.) On the march a giant goes no nearer the column's head
+/// than RAID_VAN ranks behind it. (RAID_STORM_WAIT: the longest one
+/// waited its turn after the horn, till then; none waits now. The tests'
+/// measure of how long one of the dead may stand still.)
 pub const RAID_STORM_WAIT: u64 = 900;
+pub const RAID_AFTER: u64 = 200;
+pub const RAID_APART: f32 = 200.0;
+/// The horn does not wait for a giant nearer than this to where it halts.
+pub const RAID_GIANT_NEAR: f32 = 100.0;
+pub const RAID_VAN: f32 = 4.0;
 /// The tide (`sim::tide`): the land's height to the dead, made over a
 /// window round the town - its buildings within TIDE_REACH of the hall
 /// (straight east-west and north-south), and TIDE_MARGIN more: a raid halts

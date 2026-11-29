@@ -75,8 +75,13 @@ fn shape(game: &Game) -> (f32, f32, f32, f32, f32) {
 /// `dead` skeletons risen in the east and followed to the wall: the raid's
 /// shape (`shape`) each tick, and the ticks it halted and the horn blew.
 fn march(game: &mut Game, dead: u32) -> (Vec<(f32, f32, f32, f32, f32)>, usize, usize) {
+    march_with(game, dead, 0)
+}
+
+/// `march`, with so many giants in the raid.
+fn march_with(game: &mut Game, dead: u32, giants: u32) -> (Vec<(f32, f32, f32, f32, f32)>, usize, usize) {
     let mut mix = [0u32; 7];
-    mix[0] = dead;
+    (mix[0], mix[2]) = (dead, giants);
     game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
     let (mut shapes, mut halted, mut horn) = (Vec::new(), None, None);
     for t in 0..9_000 {
@@ -149,6 +154,133 @@ fn a_raid_is_no_broader_than_the_ground_before_the_wall() {
     assert!(front <= 430.0, "as broad as the ground at the horn: {front:.0} px");
     assert!(ranks >= 100.0, "and deep: {ranks:.0} px");
     assert!(shapes.last().unwrap().0 < 40.0, "it comes to the wall: its middle {:.0} px out at the last", shapes.last().unwrap().0);
+}
+
+/// A raid keeps to its slowest: with giants in it - half as fast as the
+/// skeletons, and 1,700 px to go - the giants walk at its head and all of
+/// it comes before the town together: every giant no more than 150 px
+/// short of the halt's line as the first of the raid halts, and the horn
+/// within 700 ticks of that. (Till 2026-11-29 the skeletons were there
+/// 1,500 ticks and more before a giant, waited out their time for it and
+/// stormed without it; it came on alone.)
+#[test]
+fn a_raid_keeps_to_its_slowest() {
+    let mut game = town(None);
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2]) = (300, 4);
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let (mut halted, mut horn) = (None, None);
+    let mut short = Vec::new();
+    for t in 0..12_000u32 {
+        game.tick();
+        let muster = &game.musters[0];
+        if halted.is_none() && muster.halted.is_some() {
+            halted = Some(t);
+            // (How far out of the halt's line each giant is: the line is RAID_MUSTER from the wall's face.)
+            short = game.skeletons.iter().filter(|s| s.giant()).map(|s| s.x - (C + R + 8.0) - RAID_MUSTER).collect();
+        }
+        if muster.storm.is_some() {
+            horn = Some(t);
+            break;
+        }
+    }
+    let (halted, horn) = (halted.expect("the raid halted"), horn.expect("the horn blew"));
+    assert_eq!(short.len(), 4, "its giants with it");
+    assert!(short.iter().all(|&d| d < 150.0), "each giant up with the first to halt: {short:?} px short of the line");
+    assert!(horn - halted <= 700, "gathered soon: the horn {} ticks after the first halted", horn - halted);
+}
+
+/// The skeletons go in first (the owner, 2026-11-29: "high end units should
+/// not go first ... make the base skeleton hit the meat grinder first"):
+/// of 300 skeletons, 60 armoured and four giants, the skeletons stand
+/// nearest the wall as the horn blows, the armoured behind them and the
+/// giants behind those; and when the first of the armoured or the giants
+/// comes to the wall, four in five of the skeletons have been there
+/// already. (Till then the slowest set off first so that all came up
+/// together, and a giant walked the 300 px before everyone.)
+#[test]
+fn the_skeletons_go_in_first() {
+    let mut game = town(None);
+    let mut mix = [0u32; 7];
+    (mix[0], mix[1], mix[2]) = (300, 60, 4);
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    // (How far from the wall's face one stands.)
+    let out = |x: f32| x - (C + R + 8.0);
+    let mean = |game: &Game, kind: DeadKind| {
+        let of: Vec<f32> = game.skeletons.iter().filter(|s| s.kind == kind).map(|s| out(s.x)).collect();
+        of.iter().sum::<f32>() / of.len().max(1) as f32
+    };
+    let (mut horn, mut stood) = (false, (0.0, 0.0, 0.0));
+    let mut came: std::collections::HashSet<u32> = Default::default();
+    let mut before = None;
+    for _ in 0..14_000 {
+        game.tick();
+        if !horn && game.musters[0].storm.is_some() {
+            horn = true;
+            stood = (mean(&game, DeadKind::Skeleton), mean(&game, DeadKind::Armoured), mean(&game, DeadKind::Giant));
+        }
+        for s in game.skeletons.iter().filter(|s| out(s.x) < 24.0) {
+            if s.kind == DeadKind::Skeleton {
+                came.insert(s.id);
+            } else if before.is_none() {
+                before = Some(came.len());
+            }
+        }
+        if before.is_some() {
+            break;
+        }
+    }
+    assert!(horn, "the horn blew");
+    assert!(stood.0 + 8.0 < stood.1 && stood.1 + 8.0 < stood.2, "at the horn the skeletons stand nearest the wall, the armoured behind them, the giants behind those: {stood:?} px out");
+    let before = before.expect("one of the armoured or the giants at the wall");
+    assert!(before >= 240, "the skeletons at the wall first: {before} of 300 there before any of the rest");
+}
+
+/// After the horn the raid comes on at the pace of its slowest (the owner,
+/// 2026-11-29: "the skeletons can keep the same speed as the giants stay
+/// with them while getting closer"): of 300 skeletons and four giants, the
+/// first skeleton takes as long from the horn to the wall as a giant would
+/// (no less than four fifths of it; at its own pace half that), and as it
+/// gets there the giants are close behind - their middle no more than
+/// 150 px from the wall - and all of them at it within 900 ticks. Without
+/// giants the skeletons run in at their own pace as before.
+#[test]
+fn after_the_horn_the_raid_keeps_to_its_giants() {
+    // (From the horn: when the first skeleton is within 24 px of the wall's
+    // face, how far it had to go, and where the giants' middle is then; and
+    // when the last giant is there.)
+    let storm = |giants: u32| {
+        let mut game = town(None);
+        let mut mix = [0u32; 7];
+        (mix[0], mix[2]) = (300, giants);
+        game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+        let out = |x: f32| x - (C + R + 8.0);
+        let (mut horn, mut first, mut last_giant) = (None, None, None);
+        for t in 0..16_000u32 {
+            game.tick();
+            if horn.is_none() && game.musters.first().is_some_and(|m| m.storm.is_some()) {
+                let nearest = game.skeletons.iter().filter(|s| s.kind == DeadKind::Skeleton).map(|s| out(s.x)).fold(f32::MAX, f32::min);
+                horn = Some((t, nearest));
+            }
+            if horn.is_some() && first.is_none() && game.skeletons.iter().any(|s| s.kind == DeadKind::Skeleton && out(s.x) < 24.0) {
+                let of: Vec<f32> = game.skeletons.iter().filter(|s| s.giant()).map(|s| out(s.x)).collect();
+                first = Some((t, of.iter().sum::<f32>() / of.len().max(1) as f32));
+            }
+            if first.is_some() && last_giant.is_none() && game.skeletons.iter().filter(|s| s.giant()).all(|s| out(s.x) < 24.0) {
+                last_giant = Some(t);
+                break;
+            }
+        }
+        let ((horn, far), (first, giants_at)) = (horn.expect("the horn"), first.expect("a skeleton at the wall"));
+        (first - horn, far - 24.0, giants_at, last_giant.expect("the giants at the wall") - first)
+    };
+    let (took, far, giants_at, after) = storm(4);
+    let at_giants_pace = far / GIANT_SPEED;
+    assert!(took as f32 > 0.8 * at_giants_pace, "the skeletons at their giants' pace: {took} ticks for {far:.0} px, {at_giants_pace:.0} at a giant's pace");
+    assert!(giants_at < 150.0, "the giants close behind as the first skeleton comes to the wall: {giants_at:.0} px out");
+    assert!(after < 900, "and at the wall {after} ticks after it");
+    let (took, far, ..) = storm(0);
+    assert!((took as f32) < 1.25 * far / SKELETON_SPEED, "with no giants the skeletons run in at their own pace: {took} ticks for {far:.0} px");
 }
 
 /// The front a raid is given: deep before broad, in groups, no broader than
@@ -285,7 +417,8 @@ fn packs_between_rock_keep_to_the_ground_there_is() {
     assert_eq!(stood.len(), 6, "300 in six packs");
     assert!(stood.iter().all(|y| (y - C).abs() <= 200.0), "on the open ground: {stood:?}");
     // (The row drawn together to the ground there is: side by side still, not heaped at its ends.)
-    assert!(stood.windows(2).all(|w| w[0] > w[1]) && stood[0] - stood[5] >= 150.0, "side by side across the ground: {stood:?}");
+    // (In their order, two at the ground's end no more than a file out of it.)
+    assert!(stood.windows(2).all(|w| w[0] > w[1] - RAID_FILE) && stood[0] - stood[5] >= 150.0, "side by side across the ground: {stood:?}");
     assert_eq!(came, 300, "all of them came to the wall");
 }
 
