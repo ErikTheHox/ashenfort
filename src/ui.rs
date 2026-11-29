@@ -4927,6 +4927,27 @@ impl Session {
                 }
             }
         }
+        // A henhouse's run comes with it (the owner, 2026-11-29): its fence
+        // and, faintly, the ground within it.
+        if pose.kind == Kind::Henhouse {
+            let ((u0, u1), (v0, v1)) = crate::sim::building::HEN_RUN;
+            let r = ((pose.reach_all() + 2.0) / z).ceil() as i32 + 1;
+            let w = 0.5 * z.max(1.0);
+            for fy in cy - r..=cy + r {
+                for fx in cx - r..=cx + r {
+                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                    if pose.contains(wx, wy, 0.0) {
+                        continue;
+                    }
+                    let (u, v) = pose.local(wx, wy);
+                    if u < u0 - w || u > u1 + w || v < v0 - w || v > v1 + w {
+                        continue;
+                    }
+                    let rim = u < u0 + w || u > u1 - w || v < v0 + w || v > v1 - w;
+                    frame.blend(fx, fy, color, if rim { 170 } else { 30 });
+                }
+            }
+        }
         // A graveyard's fenced ground comes with it: its fence is shown
         // too, open at the gate.
         let pen = match pose.kind {
