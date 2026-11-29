@@ -1999,12 +1999,12 @@ impl Game {
                 vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, if self.made_yet(Cargo::Mail) { front } else { 0 })]
             }
             // The militia's wooden arms, the woodwright's since 2026-11-26:
-            // a wooden spear for each place free, and a wooden shield for
-            // each of them without one.
+            // a wooden spear and a wooden shield for each garrison place
+            // free (the militia's own hall's till 2026-11-30), as the
+            // weaponsmith's swords and the arrowsmith's bows.
             Kind::Woodwright => {
-                let militia = kit(room(Kind::MilitiaHall));
-                let unshielded = self.soldiers.iter().filter(|s| s.arm == war::Arm::Militia && !s.shield).count() as u32;
-                vec![(Cargo::WoodSpears, militia), (Cargo::WoodShields, militia + unshielded)]
+                let militia = kit(room(Kind::Garrison));
+                vec![(Cargo::WoodSpears, militia), (Cargo::WoodShields, militia)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
@@ -2016,7 +2016,7 @@ impl Game {
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
-            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison) + room(Kind::MilitiaHall)))],
+            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison)))],
             _ => Vec::new(),
         };
         wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()

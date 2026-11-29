@@ -4441,6 +4441,14 @@ in the mines remove the text and feature for "digs half as much after 20 years",
   The build-menu line "USES TOOLS: UP TO X% FASTER..." appears on the farm, woodcutter and the three mines. Should the tools line also go from the farm and woodcutter? -> Drop it everywhere (Recommended)
   Should villagers founding a town on their own also open an iron mine as soon as a coal mine stands? -> Unlock iron mine once the coal mine is built, when iron mine is built unlock smelter, then unlock the smith and weapon smith
 pull latest and build it
+make sure you take all latest from all now, one just finished some minute ago
+why is some in my "hauler" building not using horse carts when they are shon in the yard of the building?
+okay fix this add "militia" takes wood spear and wood shield, + leather armor if available(but not needed). we need to re add this basic unit
+not the hauler another bot does that
+  The militia still exists, but only the separate MILITIA HALL (2nd in the MILITARY build tab) raises it; the GARRISON's hire panel offers only SWORDSMEN and BOWMEN. Where should militia be hired? -> Garrison only, hall removed
+compile a version now
+My coal mine is burning in my current save why is the firebrigade not running there?
+make the firebrigade not care about distance, just take the closest firebrigade pick people closes to the firebrigade building
 
 == What came of it: pull requests merged into main ==
 

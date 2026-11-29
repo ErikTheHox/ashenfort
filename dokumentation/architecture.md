@@ -1244,7 +1244,7 @@ finished building beside it (`building_beside`, which now answers for what the d
 its own if there is room (`tearing_room`: fewer than `TEAR_CROWD` on it, `TEAR_CROWD_HALL` on
 the hall, by `Game::swarm`, counted from `Skeleton::lured` as each tick begins), stands, and
 every `STRIKE_TICKS` sets it alight and batters it (`SKELETON_BLOW`; `TEAR_TOUGH` of that on
-a `stout` kind: tower, ballista, garrison, militia hall, armory). A wall's section going up
+a `stout` kind: tower, ballista, garrison, armory). A wall's section going up
 and a gatehouse it batters in passing, as before. A giant's blow is whole (1.0) on what is
 neither laid, stout nor the hall. `to_lured` is the pull: every ten ticks one with no
 building looks for the nearest within `DEAD_LURE` it can tear at with room (`lure`, over the
@@ -2450,7 +2450,7 @@ at the thaw). The renderer asks `playing` too, for the balls, kites and splashes
 ## The military: companies (`sim/war.rs`)
 
 **Training** (`war.rs`, 2026-11-27). `Game::ground_of` (not saved) holds, by building index,
-each garrison's and militia hall's training ground - the nearest built one within
+each garrison's training ground - the nearest built one within
 `TRAIN_WALK_SECS` of its door by `Game::walk_secs` on the ground's own field, else NONE - made
 again by `find_grounds` every `TRAIN_LOOK_TICKS` and whenever the building list's length changes.
 In `step_soldiers` a soldier in `Duty::Garrison`, not in the yard, by day, their company not
@@ -2580,7 +2580,7 @@ The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Di
 and bowmen since 2026-11-26 (the owner's; a bowmen's and a swordsmen's garrison before), each
 company of the arm it was hired as (`Company::arm`), and `enlist` recruits for the first company
 short of soldiers by that company's arm; any other's company is of its own arm, whatever is
-asked (`war::arm_of`: a tower's and a ballista's crew bowmen, a militia hall's militia). `Rally` is a garrison's rally point (`Building::rally`; `Game::rally_of` falls back to the spawn
+asked (`war::arm_of`: a tower's and a ballista's crew bowmen). A garrison raises swordsmen, bowmen and, since 2026-11-30, the militia (a militia hall's till then: `Kind::MilitiaHall`, gone). The militia's kit (`war::kit`) is a wooden spear and a wooden shield; the shield is kept as `Soldier::shield`, set as the recruit takes it, so a militiaman of an older save with none is counted and handed in without one. `Rally` is a garrison's rally point (`Building::rally`; `Game::rally_of` falls back to the spawn
 point and then to a point out before the door). An order to a company at home calls it out to
 its rally point (`call_out_to`, facing away from the garrison). `Disband` sets its soldiers'
 company to `NO_COMPANY`: those out walk home, and at the garrison (once in from drill) each is

@@ -49,7 +49,6 @@ weaponsmith|shingled weaponsmith's workshop with a stone forge at its side, a gr
 arrowsmith|thatched workshop with a lean-to of drying racks hung with arrow shafts
 leatherworker|shingled workshop with a rack of hanging cut leather and a cutting table before it
 garrison|wooden training dummy holding a sword and a round shield in front of a small stone barracks
-militia_hall|simple wooden militia hall of logs under a thatched roof, wooden spears leaning by the door
 stone_wall|section of a grey stone castle wall with battlements
 moat|short stretch of a muddy moat of dark water with sharpened stakes on its bank
 gatehouse|grey stone castle gatehouse set in a stone wall with battlements, an arched gate of heavy wooden planks between two square stone towers

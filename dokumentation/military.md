@@ -33,15 +33,14 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 
 | Building | Makes or holds |
 |---|---|
-| Woodwright | Since 2026-11-26 (the owner): the militia's wooden spears (1 wood) and wooden shields (2 wood), spears first, as the militia halls want them. Open with a forester; the weaponsmith waits for one |
+| Woodwright | Since 2026-11-26 (the owner): the militia's wooden spears (1 wood) and wooden shields (2 wood), a spear and a shield for every free place in the garrisons (the militia halls' till 2026-11-30). Open with a forester; the weaponsmith waits for one |
 | Weaponsmith | Shields (2 wood + 1 iron), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal) - the iron arms only since 2026-11-26 (the wooden spears and shields went to the woodwright). Needs a woodwright and a brick kiln, and 26 bricks (`ARMS_BRICKS` 20, +30%). Opens the day the first wave comes, and makes no mail before the third wave's day (since 2026-11-27, `Game::opens`, `Game::mail_in`: gameplay.md, *Iron arms come with the waves*) |
 | Fletcher (the arrowsmith; by name since 2026-11-26) | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons (`QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
-| Garrison | Raises companies of swordsmen (sword and shield) and of bowmen, up to 60 each; houses 60 in all |
-| Training ground | Since 2026-11-27 (the owner): where by day the soldiers at home in the garrisons and militia halls within a 20 s walk drill, 64 at once; 16 days of it for 50% more damage and defence, in step (10% trained, 5% more). 40 wood and 20 stone; see *Training* below and the building table in [gameplay](gameplay.md) |
-| Militia hall | Raises companies of militia (since 2026-11-26), up to 60 each, open from the start: a wooden spear each - a wooden shield (+1 wound) and leather armour (+1) if there are any; a weaker front line, one blow a swing (`MILITIA_HIT`) at 6.5 px (`MILITIA_REACH`) |
+| Garrison | Raises companies of swordsmen (sword and shield), of bowmen and, since 2026-11-30, of militia (the owner: "add militia - takes wood spear and wood shield, + leather armor if available (but not needed)"), up to 60 each; houses 60 in all. The militia: a wooden spear and a wooden shield each (+1 wound), leather armour (+1) if there is any; a weaker front line, one blow a swing (`MILITIA_HIT`) at 6.5 px (`MILITIA_REACH`). Till then a militia hall of their own raised them, and the shield was only if there were any; the hall is gone, and one in a save from before is left out on loading, with its soldiers |
+| Training ground | Since 2026-11-27 (the owner): where by day the soldiers at home in the garrisons within a 20 s walk drill, 64 at once; 16 days of it for 50% more damage and defence, in step (10% trained, 5% more). 40 wood and 20 stone; see *Training* below and the building table in [gameplay](gameplay.md) |
 | Stone wall | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple). 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, no wood - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; its window above the build bar shows its length, stone and, in red, why it cannot be built; BUILD (or Enter) builds all of it, DROP (or Esc) drops it (since 2026-11-23). It may cross a river up to 60 px wide, standing in it. With a wall, gatehouse, tower or ballista in hand, each wall's inside is lined white and each stair foot and gatehouse inner door has a white bar: the safe side and the ways in. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the wall rising along it; a skeleton beside what has risen strikes it, every blow knocking off a 32nd of the section's building (a quarter of a giant's), and the dead walk through what is still trench. Finished, it never burns (skeletons set it alight till 2026-11-23). Skeletons and the armoured climb it where they come to it: 400 ticks at its foot (`WALL_CLIMB_TICKS`: 20 s at speed 1), standing before it - out of reach of the swords up there, as the soldiers are of them; arrows reach them - then over it at their walking pace, some 46 ticks, striking a soldier up there who is within their reach as they cross (they do not turn along the walkway for one). So the first blow from one of the dead comes no sooner than 20 s after it came to the wall (the owner, 2026-11-29: "20s before the first blow, on the wall they will move normal speed again"; till then at a crawl all the way, 6% of their pace: some 760 ticks over it, in reach of the front rank after 143, of its swords after 95) (the owner, 2026-11-29: "yes they climb" - see *The tide* under The dead; till then they went by a gatehouse and struck that, and climbed only a wall with no way in for the living and no giant on the field - with one, they crowded the wall's face before it till it clubbed a section down). A gatehouse they cannot climb: those who come to it strike it, as before. The builders raise a broken section again once the dead are gone. Pulling down a section (CLEAR) moves the wall's remembered end to the end of what is left; a wall with nothing left is forgotten - nothing joins it, nor is its inside lined (since 2026-11-23). See [walls-plan.md](walls-plan.md) |
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it. **The dead do wade it since 2026-11-29** (the owner: "make sure that moat works, that they can traverse them"): its muddy banks, a pixel or two of earth each side of the water, were taken for something standing, and of 300 before a moated wall some 250 stood on the outer bank while a trickle got in where the bank left a gap. Now the whole wave goes through it, at 30% of its pace, a giant too, and up the wall beyond |
 | Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, even while it goes up (its passage open ground till it rises; since 2026-11-23); the dead stop at what has risen of it - a skeleton tears down one going up, and batters a finished one: it is stone, and does not burn (since 2026-11-26, the owner; it burned like a cottage till then, and the walled towns fell through their gates) - and since 2026-11-29 it looks it and is built of it (the owner: "the wall gate needs to be stone"): two stone towers either side of the passage, 30 stone and no wood (15 wood till then), and a skeleton climbs its towers as it does the wall. Knocked down, it is a gap, open, which the builders raise again like a broken section |
@@ -55,7 +54,7 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 
 **Training** (2026-11-27, the owner: "16 days of training for max efficiency, 50% more defence
 and damage, gradual: if 10% training then 5% more bonus"). A training ground within a 20 s walk
-of a garrison's or militia hall's door (`TRAIN_WALK_SECS`, `Game::find_grounds`) takes its
+of a garrison's door (`TRAIN_WALK_SECS`, `Game::find_grounds`) takes its
 soldiers at home by day: out of the front door, along the way to it, into their place in its
 rows (`train_slot`, by id, 64 places), drilling before the pells (`Duty::Train`). Every tick
 there adds a day's drill's share of a day (`Soldier::trained`, up to `TRAIN_DAYS` = 16); the
@@ -72,10 +71,10 @@ game they are companies, the garrison being the building). A company is raised i
 building, lives there, and goes out and fights as one body. The idea of the feel is taken from
 other castle-building games; the rules are our own.
 
-- **Hiring a company:** in a garrison's own panel (click a garrison or a militia hall) set
+- **Hiring a company:** in a garrison's own panel (click a garrison) set
   the company's size with `-` and `+`, five at a click, up to 60, and press the `HIRE` on the
-  row of the troop wanted - swords and shields `> SWORDSMEN`, bows and arrows `> BOWMEN` (a
-  militia hall: its one row; one `HIRE` before 2026-11-26, then `HIRE SWORDSMEN` and `HIRE
+  row of the troop wanted - swords and shields `> SWORDSMEN`, bows and arrows `> BOWMEN`, wooden spears and wooden shields `> MILITIA` (since 2026-11-30; a
+  militia hall's one row till then; one `HIRE` before 2026-11-26, then `HIRE SWORDSMEN` and `HIRE
   BOWMEN` buttons for a while that day). Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
   can be 60 however many soldiers the garrison has out already - before, no more than the room
   it had left of the 60 it housed, and `+` raised a figure hidden behind that. Any number of
@@ -612,7 +611,7 @@ other castle-building games; the rules are our own.
     or a gatehouse it stops and clubs it, every 5 seconds, each blow knocking an eighth of the
     section's building off. A section with nothing left falls to its trench all at once; the
     giant walks through the gap, and so do the dead behind it. A building that is no wall, no
-    tower, ballista, garrison, militia hall or armory and not the town hall **it fells with
+    tower, ballista, garrison or armory and not the town hall **it fells with
     one blow** (since 2026-11-29, the play tester: "giants hamaering any building non army or
     town hall, will be insta destroyed"); those take its eight, the town hall no faster than
     its two hours.
@@ -762,7 +761,7 @@ other castle-building games; the rules are our own.
      stands at it and tears at it with its hands, a blow every 3 seconds, each a
      thirty-second of the building - and sets it alight as it does. Ten of them have a house
      down in some 45 game minutes (224 ticks, measured), one alone in six and a half hours. A
-     tower, a ballista, a garrison, a militia hall and the armory stand four times as long.
+     tower, a ballista, a garrison and the armory stand four times as long.
      **Ten at one building at the most** (twenty at the town hall); one more goes on. And
      **they turn to what is near**: one within 50 px of a building it can tear at, with room
      there, goes straight for it - at the raid's pace, and not out of its rank before the

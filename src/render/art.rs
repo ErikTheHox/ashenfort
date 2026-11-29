@@ -558,7 +558,6 @@ building_pictures!(
     "arrowsmith",
     "leatherworker",
     "garrison",
-    "militia_hall",
     "stone_wall",
     "moat",
     "gatehouse",

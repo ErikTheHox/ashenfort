@@ -311,7 +311,10 @@ const MENU: [(&str, &[Tool]); 8] = [
         "MILITARY",
         &[
             Tool::Build(Kind::Garrison),
-            Tool::Build(Kind::MilitiaHall),
+            // (In the militia hall's place, gone 2026-11-30: the keys of
+            // the rest as they were. Last, after the training ground, from
+            // 2026-11-29 till then.)
+            Tool::Build(Kind::Rampart),
             Tool::Build(Kind::StoneWall),
             Tool::Build(Kind::Moat),
             Tool::Build(Kind::Gate),
@@ -319,8 +322,6 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Ballista),
             // (Last, the keys before it as they were: 2026-11-27.)
             Tool::Build(Kind::TrainingGround),
-            // (And after it, for the same reason: 2026-11-29.)
-            Tool::Build(Kind::Rampart),
         ],
     ),
 ];
@@ -669,8 +670,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
-        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN AND OF BOWMEN, HOUSES UP TO 60 - CLICK IT TO HIRE", "A SWORDSMAN NEEDS A SWORD AND A SHIELD, A BOWMAN A BOW AND ARROWS, FROM THE STORES"],
-        Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A WOODEN SPEAR - A WOODEN SHIELD AND LEATHER ARMOUR IF THERE ARE ANY"],
+        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN, BOWMEN AND MILITIA, HOUSES UP TO 60 - CLICK IT TO HIRE", "A SWORDSMAN NEEDS A SWORD AND A SHIELD, A BOWMAN A BOW AND ARROWS, THE MILITIA A WOODEN SPEAR AND A WOODEN SHIELD"],
         Kind::TrainingGround => &["BY DAY THE SOLDIERS OF GARRISONS WITHIN A 20 SECOND WALK DRILL HERE, 64 AT ONCE", "16 DAYS OF DRILL: UP TO 50% MORE DAMAGE AND DEFENCE - 5% MORE FOR EACH TENTH OF IT"],
         Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
@@ -790,7 +790,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
         Kind::Garrison => "garrison",
-        Kind::MilitiaHall => "militia_hall",
         Kind::TrainingGround => "training_ground",
         Kind::PavingYard => "paving_yard",
         Kind::StoneWall => "stone_wall",
@@ -3544,7 +3543,7 @@ impl Session {
             // A tent in one of the homeless's tent cities, not a company's.
             Kind::Tent if index.is_some_and(|i| g.tent_cities.iter().any(|c| c.places.iter().any(|p| p.tent == Some(i)))) => "HOMELESS TENT".to_string(),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
-            Kind::Garrison | Kind::MilitiaHall => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::Garrison => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::PavingYard => format!("PAVING YARD - {} STONE A DAY FOR STONE ROADS", b.road_stone),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),

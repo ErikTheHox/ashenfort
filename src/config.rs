@@ -979,7 +979,7 @@ pub const KILN_DAYS: u32 = 4;
 pub const SHIELD_TICKS: u32 = 480;
 /// Of wood alone (the owner, 2026-11-26): a wooden spear from a unit of
 /// wood in WOOD_SPEAR_TICKS, a wooden shield from two in WOOD_SHIELD_TICKS -
-/// the militia's arms (`Kind::MilitiaHall`).
+/// the militia's arms (`war::Arm::Militia`).
 pub const WOOD_SPEAR_TICKS: u32 = 300;
 pub const WOOD_SHIELD_TICKS: u32 = 360;
 pub const BOW_TICKS: u32 = 600;
@@ -1007,7 +1007,7 @@ pub const SWORD_REACH: f32 = 5.0;
 /// does not wheel about (the owner, 2026-11-24).
 pub const ENGAGE_RANGE: f32 = 40.0;
 pub const SWORD_HIT: u8 = 2;
-/// The militia (`Kind::MilitiaHall`, the owner, 2026-11-26): a weaker front
+/// The militia (`war::Arm::Militia`, the owner, 2026-11-26): a weaker front
 /// line - MILITIA_HIT blow every SWORD_SWING, its spear reaching
 /// MILITIA_REACH - and a wooden shield takes WOOD_SHIELD_WOUNDS more blows.
 pub const MILITIA_HIT: u8 = 1;
@@ -1722,7 +1722,7 @@ pub const BURN_TICKS: u32 = 4200;
 /// 30min-60min"; siege-plan.md, B): a skeleton's blow on a finished
 /// building is SKELETON_BLOW of it, as on a gatehouse - thirty-two blows,
 /// ten skeletons 38 game minutes - and on a tower, a ballista, a garrison
-/// or a militia hall TEAR_TOUGH of that. No more than TEAR_CROWD tear at
+/// or an armory TEAR_TOUGH of that. No more than TEAR_CROWD tear at
 /// one building at once (TEAR_CROWD_HALL at the town hall); one of the dead
 /// within DEAD_LURE of a building with room at it turns to it.
 pub const TEAR_TOUGH: f32 = 0.25;

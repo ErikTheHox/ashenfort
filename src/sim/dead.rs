@@ -3298,7 +3298,7 @@ impl Game {
 /// wall's sections (since 2026-11-23) - and what lies on the ground.
 /// The garrisons that draw the dead (`pulled_to`): those with soldiers.
 fn garrisons(kind: Kind) -> bool {
-    matches!(kind, Kind::Garrison | Kind::MilitiaHall)
+    matches!(kind, Kind::Garrison)
 }
 
 /// What the dead tear at with their hands, and a giant clubs (siege-plan.md,
@@ -3311,7 +3311,7 @@ fn tears(b: &Building) -> bool {
 /// The soldiers' buildings and the works that are no wall: four times as
 /// long under a skeleton's hands as a house, and a giant's eight blows.
 fn stout(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::Armory)
 }
 
 /// What the dead come to the town for (`tide`): a building that burns, the

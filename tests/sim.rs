@@ -4121,10 +4121,11 @@ fn smiths_with_no_iron_for_the_batch_do_not_flicker_at_the_door() {
     assert!(set_out < 30, "its smiths set out for work {set_out} times in a day");
 }
 
-/// The militia (the owner, 2026-11-26): the weaponsmith is open with a
-/// forester alone and, with no iron, makes wooden spears and wooden
-/// shields; the militia hall, open from the start, raises a company with
-/// them - spears first, then shields - and they put down the dead.
+/// The militia (the owner, 2026-11-26; a garrison's since 2026-11-30, with
+/// a wooden shield needed): the woodwright is open with a forester alone;
+/// a garrison with wooden spears but no shields raises nobody; with a
+/// woodwright making both from wood, no iron, it raises the company, each
+/// with a spear and a shield, and they put down the dead.
 #[test]
 fn militia_are_raised_with_wooden_arms_and_fight() {
     use ashenfort::sim::dead::{DeadKind, Skeleton};
@@ -4132,30 +4133,30 @@ fn militia_are_raised_with_wooden_arms_and_fight() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
-    // (The woodwright makes the wooden arms since 2026-11-26.)
-    for kind in [Kind::Woodwright, Kind::MilitiaHall] {
-        assert!(game.locked(kind).is_none(), "{kind:?} open with a forester alone");
-    }
+    assert!(game.locked(Kind::Woodwright).is_none(), "the woodwright open with a forester alone");
     for x in [100.0, 130.0, 160.0, 350.0, 380.0, 410.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
     game.place_built(pose(Kind::StorageYard, 330.0, 200.0, 0.0, 1.0)).unwrap();
-    game.place_built(pose(Kind::Woodwright, 180.0, 300.0, 0.0, -1.0)).unwrap();
-    let hall = game.place_built(pose(Kind::MilitiaHall, 330.0, 330.0, 0.0, -1.0)).unwrap();
+    let garrison = game.place_built(pose(Kind::Garrison, 330.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(30);
     game.set_stock(Cargo::Food, 3_000);
     game.set_stock(Cargo::Wood, 600);
     game.set_stock(Cargo::Iron, 0);
-    game.apply(Command::Hire(hall, 4, Arm::Militia)).unwrap();
+    game.put(garrison, Cargo::WoodSpears, 4);
+    game.apply(Command::Hire(garrison, 4, Arm::Militia)).unwrap();
     let militia = |g: &Game| g.soldiers.iter().filter(|s| s.arm == Arm::Militia).count();
+    run(&mut game, DAY_TICKS / 8);
+    assert_eq!(militia(&game), 0, "no militiaman raised without a wooden shield");
+    game.place_built(pose(Kind::Woodwright, 180.0, 300.0, 0.0, -1.0)).unwrap();
     let raised = (0..4 * DAY_TICKS).any(|_| {
         game.tick();
-        militia(&game) >= 4 && game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.shield)
+        militia(&game) >= 4 && game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.shield && s.kit_due.is_empty())
     });
-    assert!(raised, "four militia raised, each with a wooden shield: {} of them, {} shields, spears {} shields {} in store", militia(&game), game.soldiers.iter().filter(|s| s.shield).count(), game.stock(Cargo::WoodSpears), game.stock(Cargo::WoodShields));
+    assert!(raised, "four militia raised, each with a spear and a wooden shield: {} of them, {} shields, spears {} shields {} in store", militia(&game), game.soldiers.iter().filter(|s| s.shield).count(), game.stock(Cargo::WoodSpears), game.stock(Cargo::WoodShields));
     assert!(game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.toughness() == SOLDIER_WOUNDS + WOOD_SHIELD_WOUNDS + if s.armour == 1 { LEATHER_WOUNDS } else { 0 }), "a wooden shield takes a blow more");
     // One of the dead walks up to them where they stand.
-    let c = game.companies.iter().find(|c| c.home == hall).unwrap().anchor;
+    let c = game.companies.iter().find(|c| c.home == garrison).unwrap().anchor;
     game.skeletons.push(Skeleton::new(0, c.0 + 30.0, c.1, DeadKind::Skeleton));
     run(&mut game, DAY_TICKS / 6);
     assert!(game.skeletons.is_empty() && game.slain >= 1, "the militia put it down: {} left", game.skeletons.len());
