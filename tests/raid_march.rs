@@ -35,6 +35,11 @@ fn town(rock: Option<f32>) -> Game {
             }
         }
     }
+    town_on(world)
+}
+
+/// The walled town on a world as it is given, the ways mapped; dawn.
+fn town_on(world: World) -> Game {
     let mut game = Game::with_world(world, 1);
     (game.autonomy, game.locks_off) = (false, true);
     game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: C + 0.5, y: C + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
@@ -304,4 +309,41 @@ fn a_front_is_deep_before_it_is_broad() {
     assert!(files == 11 && ranks == 3 && width <= 120.0, "thirty: {files} abreast, {ranks} ranks, {width:.0} px broad");
     let (width, _, files, _) = front(100, 40.0, f32::MAX);
     assert!(files == 20 && width > 150.0, "before a town of one house, still a band and no file: {files} abreast, {width:.0} px");
+}
+
+/// The dead keep clear of rock on their way (a play tester, 2026-11-29:
+/// "they will no longer hug the walls making them look stupid";
+/// siege-plan.md, R1). A crag 200 px long lies across the straight way from
+/// the east, 40 px of it south of the line: the way round its south side
+/// was a taut string along its face (of a raid of twelve the middle one
+/// 5.4 px off the rock and the nearest on it, measured before); now the
+/// middle one passes 20 px out and the nearest 9.8.
+#[test]
+fn a_raid_passes_a_crag_well_clear_of_its_rock() {
+    let (west, east, south) = ((C + 900.0) as usize, (C + 1100.0) as usize, (C + 40.0) as usize);
+    let mut world = World::blank(SIZE);
+    for y in (C - 200.0) as usize..south {
+        for x in west..east {
+            world.ground[y * SIZE + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = town_on(world);
+    let mut mix = [0u32; 7];
+    mix[0] = 12;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    // How far south of the crag's face each stood, each tick it was abreast of it.
+    let mut off: Vec<f32> = Vec::new();
+    for _ in 0..9_000 {
+        game.tick();
+        off.extend(game.skeletons.iter().filter(|s| s.x >= west as f32 && s.x < east as f32).map(|s| s.y - south as f32));
+        if game.skeletons.iter().all(|s| s.x < west as f32) {
+            break;
+        }
+    }
+    assert!(off.len() > 100 && game.skeletons.len() == 12, "all twelve passed the crag: {} sightings", off.len());
+    off.sort_by(f32::total_cmp);
+    let (nearest, middle) = (off[0], off[off.len() / 2]);
+    println!("past the crag: the nearest {nearest:.1} px off its face, the middle one {middle:.1}");
+    assert!(middle >= 12.0, "the raid's middle {middle:.1} px off the rock");
+    assert!(nearest >= 4.0, "its nearest {nearest:.1} px off the rock");
 }

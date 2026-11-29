@@ -422,7 +422,11 @@ other castle-building games; the rules are our own.
   to giants alone; the others step aside out of a walking giant's way, not on before it; and
   none is pushed off its way onto ground with no way on.) They keep to no road and go round no
   wood: every open cell costs them alike, so they come the straight way, over fields and
-  through forest. Their steps wear the ground twice as hard as a villager's: the way the raids
+  through forest - but clear of rock and water (since 2026-11-29): the ground within three
+  cells (12 px) of a mountain and a cell (4 px) of a shore or a stream's bank costs them
+  more, the nearer the more, so their way passes a crag some 20 px out and no longer runs
+  along its face or down a river's bank; a stream is crossed straight over. A narrow pass
+  is still taken. Their steps wear the ground twice as hard as a villager's: the way the raids
   come by widens, turns to dirt and, worn far enough, loses its trees; it fades as any path.
 - The first raid comes in mid-autumn of the first year, then **the first five 6 days apart
   (Y1 Fall5, Y1 Winter3, Y2 Spring1, Spring7, Summer5), two more 4 days apart (Fall1, Fall5),

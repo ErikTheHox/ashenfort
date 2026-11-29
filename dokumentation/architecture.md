@@ -996,7 +996,37 @@ the dead are about; since 2026-11-25) and outside `Game::view` (while `lod`: in 
 is barred, a wall or moat (`climb_pace` under 1), beside a building, or no longer far off; from
 there the ordinary step goes on.
 
-**Spread and trampling (2026-11-23).** `Nav::dead_costs` gives every open cell `COST_GRASS`: the
+**Clear of rock and water (2026-11-29, [siege-plan.md](siege-plan.md), R1).** Every open cell
+alike made each of the dead's ways a taut string round every corner of rock and shore, and
+close to what is shut `smooth_way` and the straight charge give up, so a walker there traced
+the contour cell by cell: they hugged mountains and rivers. Now `Nav` keeps a margin
+(`Nav::clear`, a byte a cell, `nav::clearance`): what a cell costs the dead more for natural
+hard ground close by - `CLEAR_ROCK` (120, 60, 30) one, two and three cells off a mountain's
+rock, `CLEAR_BANK` (60) beside water, a shore's or a stream's. `scan_cell` marks a cell shut
+by the land itself (`ROCK_MARK`, `SHORE_MARK`, as it marks walls and streams), since rock and
+a house looked alike to the grid; the margin is worked out with the grid (`rebuild`), again
+where a chunk's hard ground changed (`refresh`: a bridge laid) and round what is built
+(`rebuild_rect`). **Dear, not shut:** a pass two cells wide is still a way, and one pushed
+into the margin has a way out of it. Nothing for what is built - a wall is what they come
+for - nothing on a bridge's deck (they would leave it to wade beside it), and a stream's own
+cells pay for rock alone, so a crossing costs what it did but for its two banks. (A river the
+dead wade - `RIVER_MARK`, the same day - is a stream to the margin: its banks dear, its own
+cells for rock alone. `SHORE_MARK` is water nobody wades: a lake, the sea, a river too
+broad.) No cost may
+come to a wall's (`COST_CLIMB`, `COST_STONE`): the tide tells walls by those (a const
+assertion). `dead_costs` and `dead_costs_in` both add it, so the far way and the tide keep
+clear alike. Two things in `dead.rs` stop at the margin too: the push across a front
+(`keeps_rank`) never takes a walker into a dearer cell - a column narrows in a tight place -
+and the halt's room (`room_before`) is the line clear of the margin, unless the raid's way
+meets it inside one (a pass narrower than its margins). Measured (`tests/raid_march.rs`, a
+crag across the straight way): of twelve dead the middle one passed 5.4 px off the rock and
+the nearest on it; now 20 px and 9.8. What it does not do: a column is 108 to 127 px broad,
+and the margin moves its middle - in narrow ground its flanks still meet the rock. Cost, on
+the 8,192 px valley (4 threads): the grid made 161 ms (152 before), `dead_costs` 1.5 ms (1.0).
+The stuck look (`tests/dead_stuck.rs`, three days of a first raid) on seeds 1 to 8 of each
+layout: none stood for good.
+
+**Spread and trampling (2026-11-23).** `Nav::dead_costs` gives every open cell `COST_GRASS` (and since 2026-11-29 the margin above): the
 dead keep to no road and go round no wood. On open ground the ordinary step goes along
 `smooth_way`, the ways of the 5×5 cells about added up (else, near anything in the way, cell by
 cell as before), so a crowd keeps its width. `step_dead` takes a `Crowd` - the dead by
