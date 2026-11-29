@@ -1818,7 +1818,10 @@ gone. Each 64-pixel chunk counts its stones (`stone_count`, by their middles), s
 search (`Game::find_stones`) looks chunk by chunk outward only into chunks that have some; a
 stone built over is found out (`stone_lies`) and taken off the map. A site's stamp leaves
 `C_STONES` pixels till it is finished (`Pose::stamp`), so `Game::site_stone` finds them and its
-builders mine them (`Building::stones`, `clear_stone`).
+builders mine them (`Building::stones`, `clear_stone`). Both `site_stone` and `site_tree` also
+look over the yard's ground beyond the parts (`Pose::yard_ground`: a pen, a horse gin, a
+graveyard's square; since 2026-11-29), so a site is cleared whole before it goes up; the
+workers' `clearing_yard` (`tree_in_gin`, then `stone_in_gin`) is the fallback for what is left.
 
 ## Stone roads
 

@@ -366,7 +366,6 @@ enum Left {
     Orders,
     Stats,
     War,
-    Detail,
 }
 
 /// The panels open at the start of a frame (`Session::open_panels`).
@@ -1226,6 +1225,9 @@ pub struct Session {
     minimap: std::cell::RefCell<(u64, Vec<[u8; 4]>)>,
     raids_seen: u32,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
+    /// The left edge of the top bar figure whose "where it is made" panel
+    /// is open: the panel opens under it, as a top bar card does.
+    detail_x: std::cell::Cell<i32>,
     message: String,
     pub(crate) message_time: f32,
     ticks_owed: f32,
@@ -1461,6 +1463,7 @@ impl Session {
             minimap: std::cell::RefCell::new((u64::MAX, Vec::new())),
             raids_seen: 0,
             detail_rows: Default::default(),
+            detail_x: Default::default(),
             message: String::new(),
             message_time: 0.0,
             ticks_owed: 0.0,
@@ -2184,7 +2187,13 @@ impl Session {
             let was = self.top_card.take();
             // (What was pointed at when last drawn, if the mouse is still in the bar.)
             match self.top_card_hover.get().filter(|_| input.my < 2 + PLAQUE_H) {
-                Some(c) => self.top_card = (was != Some(c)).then_some(c),
+                Some(c) => {
+                    self.top_card = (was != Some(c)).then_some(c);
+                    // (One thing open under the bar at a time.)
+                    if self.top_card.is_some() {
+                        self.detail = None;
+                    }
+                }
                 None if on_top_card => {
                     self.top_card = was;
                     let losses = &self.game.losses;
@@ -4150,9 +4159,6 @@ impl Session {
         if which > Left::Stats && self.stats && self.game.hall.is_some() {
             x += self.stats_card().size().0 + 2;
         }
-        if which > Left::War && self.war_at.is_none() && let Some((_, _, w, _)) = self.war_panel(fw, fh) {
-            x += w + 2 * PANEL_PAD + 2;
-        }
         x
     }
 
@@ -4909,6 +4915,27 @@ impl Session {
                 }
             }
         }
+        // A henhouse's run comes with it (the owner, 2026-11-29): its fence
+        // and, faintly, the ground within it.
+        if pose.kind == Kind::Henhouse {
+            let ((u0, u1), (v0, v1)) = crate::sim::building::HEN_RUN;
+            let r = ((pose.reach_all() + 2.0) / z).ceil() as i32 + 1;
+            let w = 0.5 * z.max(1.0);
+            for fy in cy - r..=cy + r {
+                for fx in cx - r..=cx + r {
+                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                    if pose.contains(wx, wy, 0.0) {
+                        continue;
+                    }
+                    let (u, v) = pose.local(wx, wy);
+                    if u < u0 - w || u > u1 + w || v < v0 - w || v > v1 + w {
+                        continue;
+                    }
+                    let rim = u < u0 + w || u > u1 - w || v < v0 + w || v > v1 - w;
+                    frame.blend(fx, fy, color, if rim { 170 } else { 30 });
+                }
+            }
+        }
         // A graveyard's fenced ground comes with it: its fence is shown
         // too, open at the gate.
         let pen = match pose.kind {
@@ -5047,13 +5074,15 @@ impl Session {
     }
 
     /// The buildings that make these goods, those that made most this year
-    /// first: a panel at the left; a row clicked shows that building.
+    /// first: a panel under the top bar figure clicked, each row the
+    /// building's picture and name as in the build menu (the owner,
+    /// 2026-11-29); a row clicked shows that building.
     fn draw_detail(&self, frame: &mut Frame) {
         let Some(goods) = self.detail.as_ref() else { return };
         let g = &self.game;
         // (The kitchen gardens together, as one row; nothing that made none.)
         let mut gardens = (0u32, 0u32);
-        let mut rows: Vec<(u16, String, u32)> = g
+        let mut rows: Vec<(u16, Kind, String, u32)> = g
             .buildings
             .iter()
             .enumerate()
@@ -5067,19 +5096,21 @@ impl Session {
                     gardens = (gardens.0 + 1, gardens.1 + b.made[0]);
                     return None;
                 }
-                (b.made[0] > 0).then(|| (i as u16, b.kind().name().to_string(), b.made[0]))
+                (b.made[0] > 0).then(|| (i as u16, b.kind(), b.kind().name().to_string(), b.made[0]))
             })
             .collect();
         if gardens.1 > 0 {
-            rows.push((crate::sim::building::NONE, format!("KITCHEN GARDENS OF {} HOUSES", gardens.0), gardens.1));
+            rows.push((crate::sim::building::NONE, Kind::House, format!("KITCHEN GARDENS OF {} HOUSES", gardens.0), gardens.1));
         }
-        rows.sort_by_key(|r| std::cmp::Reverse(r.2));
-        let total: u32 = rows.iter().map(|r| r.2).sum();
+        rows.sort_by_key(|r| std::cmp::Reverse(r.3));
+        let total: u32 = rows.iter().map(|r| r.3).sum();
         let title = if goods.len() > 1 { "FOOD".to_string() } else { goods[0].name().to_string() };
         let head = format!("WHERE THE {title} IS MADE - {total} THIS YEAR");
-        let shown: Vec<&(u16, String, u32)> = rows.iter().take(14).collect();
-        let lines: Vec<String> = shown.iter().map(|(i, name, made)| {
-            let Some(b) = g.buildings.get(*i as usize).and_then(|b| b.as_ref()) else { return format!("{name} - {made}") };
+        let shown: Vec<&(u16, Kind, String, u32)> = rows.iter().take(14).collect();
+        // (Each row: the picture, the name, and after it how much and where.)
+        let lines: Vec<(usize, &str, String)> = shown.iter().map(|(i, kind, name, made)| {
+            let pic = menu_picture(Tool::Build(*kind));
+            let Some(b) = g.buildings.get(*i as usize).and_then(|b| b.as_ref()) else { return (pic, name.as_str(), format!("{made}")) };
             let (cx, cy) = g.centre();
             let (dx, dy) = (b.pose.x - cx, b.pose.y - cy);
             let d = dx.hypot(dy);
@@ -5089,23 +5120,31 @@ impl Session {
                 let dash = if !ns.is_empty() && !ew.is_empty() { "-" } else { "" };
                 format!("{:.0} PX {ns}{dash}{ew}", d)
             };
-            format!("{name} - {made} - {way}")
+            (pic, name.as_str(), format!("{made} - {way}"))
         }).collect();
-        let w = lines.iter().map(|l| text_width(l)).chain([text_width(&head), text_width("ESC CLOSES - CLICK A ROW TO SEE IT")]).chain([text_width(&head) + 24]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
-        let h = (lines.len() as i32 + 2 + rows.is_empty() as i32) * LINE + 2 * NOTE_PAD;
-        let (x, y) = on_screen((self.left_x(Left::Detail, frame.w as i32, frame.h as i32), TOP_BAR + 4), w, h, frame.w as i32, frame.h as i32);
+        // (A row as high as a build menu button's picture, the name where the build menu has it.)
+        let (row_h, name_x) = (art::BUILDING_ICON + 2, 17);
+        let row_w = |(_, name, rest): &(usize, &str, String)| name_x + text_width(name) + 2 * CHAR_W + text_width(rest);
+        let foot = if rows.is_empty() { "NOTHING MAKES IT YET - ESC CLOSES" } else { "ESC CLOSES - CLICK A ROW TO SEE IT" };
+        let w = lines.iter().map(row_w).chain([text_width(foot), text_width(&head) + 24]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
+        let h = 2 * LINE + lines.len() as i32 * row_h + 2 * NOTE_PAD;
+        let (fw, fh) = (frame.w as i32, frame.h as i32);
+        let x = (self.detail_x.get() - 4).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons()));
+        let (x, y) = on_screen((x, TOP_BAR + 1), w, h, fw, fh);
         art::note_box(frame, x, y, w, h);
         text(frame, x + NOTE_PAD, y + NOTE_PAD, &head, INK);
         self.close_x(frame, x, y, w, Close::Detail);
         let mut hits = Vec::new();
-        for (k, line) in lines.iter().enumerate() {
-            let ly = y + NOTE_PAD + LINE * (k as i32 + 1);
-            let over = (x..x + w).contains(&self.mouse.0) && (ly..ly + LINE).contains(&self.mouse.1);
-            text(frame, x + NOTE_PAD, ly, line, if over { GOOD } else { DIM });
-            hits.push((x, ly, w, LINE, shown[k].0));
+        for (k, (pic, name, rest)) in lines.iter().enumerate() {
+            let ly = y + NOTE_PAD + LINE + k as i32 * row_h;
+            let over = (x..x + w).contains(&self.mouse.0) && (ly..ly + row_h).contains(&self.mouse.1);
+            let (lx, ty) = (x + NOTE_PAD, ly + (row_h - CHAR_H) / 2);
+            art::building_icon(frame, *pic, lx, ly + 1);
+            text(frame, lx + name_x, ty, name, if over { GOOD } else { INK });
+            text(frame, lx + name_x + text_width(name) + 2 * CHAR_W, ty, rest, if over { GOOD } else { DIM });
+            hits.push((x, ly, w, row_h, shown[k].0));
         }
-        let foot = if rows.is_empty() { "NOTHING MAKES IT YET - ESC CLOSES" } else { "ESC CLOSES - CLICK A ROW TO SEE IT" };
-        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * (lines.len() as i32 + 1), foot, DIM);
+        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE + lines.len() as i32 * row_h + (LINE - CHAR_H) / 2, foot, DIM);
         *self.detail_rows.borrow_mut() = hits;
     }
 
@@ -5280,7 +5319,8 @@ impl Session {
                     TopPic::Good(i) => art::goods_icon_small(frame, i, ix, iy),
                 }
                 text(frame, ix + art::TOP_ICON + 2, 2 + (PLAQUE_H - CHAR_H) / 2, label, *colour);
-                if (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1) {
+                let pointed = (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1);
+                if pointed {
                     match item_tip {
                         Tip::Card(c) => card_hover = Some(*c),
                         Tip::Click => {}
@@ -5291,12 +5331,21 @@ impl Session {
                     necro_hover = matches!(*pic, TopPic::Pic(art::Pic::Necromancer));
                 }
                 // Under a figure that opens something, a small arrow (the
-                // owner, 2026-11-29), bright while its card is open.
-                if matches!(item_tip, Tip::Goods(_) | Tip::Card(_) | Tip::Click) {
-                    let open = matches!(item_tip, Tip::Card(c) if self.top_card == Some(*c));
-                    if open {
-                        self.top_card_x.set(ix);
-                    }
+                // owner, 2026-11-29) - shown while it is pointed at, and
+                // bright while what it opens is open (the owner, 2026-11-29,
+                // later: only on hover).
+                let open = match item_tip {
+                    Tip::Card(c) => self.top_card == Some(*c),
+                    Tip::Goods(goods) => self.detail.as_ref() == Some(goods),
+                    Tip::Click => self.orders,
+                    Tip::Lines(_) => false,
+                };
+                match item_tip {
+                    Tip::Card(_) if open => self.top_card_x.set(ix),
+                    Tip::Goods(_) if open => self.detail_x.set(ix),
+                    _ => {}
+                }
+                if !matches!(item_tip, Tip::Lines(_)) && (open || pointed) {
                     let cx = ix + (art::TOP_ICON + 2 + text_width(label)) / 2;
                     art::glyph(frame, &art::ARROW_DOWN, cx - 2, 2 + PLAQUE_H, if open { [255, 240, 200] } else { TIP_GOLD });
                 }
@@ -5632,6 +5681,10 @@ impl Session {
         });
         self.top_card_box.set(open);
         match tips.tip {
+            // (Not while its figure's panel is open under it: a click on
+            // the figure opens the panel in the table's place, a second
+            // shuts it and the table is back - the owner, 2026-11-29.)
+            Some((_, Tip::Goods(goods))) if self.detail.as_ref() == Some(&goods) => {}
             Some((_, Tip::Goods(goods))) => self.draw_goods_table(frame, &goods),
             Some((ix, Tip::Lines(lines))) => {
                 let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
@@ -6071,6 +6124,37 @@ mod tests {
         go(&mut s, people, true, vec![]);
         go(&mut s, (300, 200), true, vec![]);
         assert!(s.top_card.is_none(), "a click elsewhere too");
+    }
+
+    /// The food in the top bar (the owner, 2026-11-29): pointed at, its
+    /// table; clicked, the table gone and where it is made open under it;
+    /// clicked again, that shut and the table back as it was.
+    #[test]
+    fn a_goods_figure_clicked_opens_its_panel_in_the_tables_place() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mut go = |s: &mut Session, mx: i32, press: bool| {
+            s.frame(&Input { mx, my: 8, left_pressed: press, left_down: press, ..Default::default() }, 0.0, &mut world, &mut ui);
+            ui.px.clone()
+        };
+        let food = (0..w as i32).find(|&mx| {
+            go(&mut s, mx, false);
+            s.top_goods.borrow().as_deref() == Some(Cargo::EDIBLE.as_slice())
+        });
+        let food = food.expect("the food in the top bar");
+        let table = go(&mut s, food, false);
+        go(&mut s, food, true);
+        let open = go(&mut s, food, false);
+        assert_eq!(s.detail.as_deref(), Some(Cargo::EDIBLE.as_slice()), "a click opens the panel");
+        assert!(open != table, "in the table's place");
+        go(&mut s, food, true);
+        assert!(s.detail.is_none(), "a second click shuts it");
+        assert!(go(&mut s, food, false) == table, "and the table is back");
     }
 
     /// The statistics, taller than the room under them, scroll as a pinned

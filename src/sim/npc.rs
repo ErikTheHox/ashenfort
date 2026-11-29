@@ -1868,6 +1868,15 @@ impl Game {
         self.buildings.get(job as usize).and_then(|b| b.as_ref()).is_some_and(|b| self.clock.tick < b.bare_till)
     }
 
+    /// Is it the hen keeper's round at the coop: the first HEN_ROUNDS.0 of
+    /// the working day, or the last HEN_ROUNDS.1 before the evening? Free
+    /// hands the rest of the day.
+    pub fn hen_round(&self) -> bool {
+        let (wake, evening, _) = self.clock.schedule();
+        let t = self.clock.day_frac();
+        (t >= wake && t < wake + HEN_ROUNDS.0) || (t >= evening - HEN_ROUNDS.1 && t < evening)
+    }
+
     /// `has_work`, whether or not anything is within reach to work on: what
     /// the plan goes by.
     pub fn work_wanted(&self, job: u16) -> bool {
@@ -1932,8 +1941,8 @@ impl Game {
             Kind::SheepFarm => !b.yard_clear || b.flock > 0,
             // Pigs are tended while there are pigs - fed or not.
             Kind::PigFarm => !b.yard_clear || b.flock > 0,
-            // Hens are kept all day, all year.
-            Kind::Henhouse => b.flock > 0,
+            // Hens are kept all year, on the keeper's rounds (`hen_round`).
+            Kind::Henhouse => b.flock > 0 && self.hen_round(),
             // The dead to bury, and room to bury them - once the ground is cleared.
             Kind::Graveyard => !b.yard_clear || (!self.bodies.is_empty() && self.free_plot(b).is_some()),
             // (A stall is minded all day; so is the planner's desk.)
@@ -3975,8 +3984,10 @@ impl Game {
 
     /// Until the ground for a mine's horse gin and pen, or a horse farm's
     /// pen, is clear: a tick of felling the trees there, a patch at a time,
-    /// standing at the tree. The trees are wood for the village. False once
-    /// it is clear.
+    /// standing at the tree, then of mining its loose stones. The trees are
+    /// wood for the village. False once it is clear. (Its builders clear it
+    /// before the building goes up, `Game::site_tree`/`site_stone`; this is
+    /// for what they left, a building put up whole, and old saves.)
     fn clearing_yard(&mut self, n: &mut Npc) -> bool {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
         if b.yard_clear {
@@ -3987,8 +3998,31 @@ impl Game {
             self.drift(n, 0.8);
             return true;
         }
-        let tree = b.pose.tree_in_gin(&self.world);
+        let pose = b.pose;
+        let tree = pose.tree_in_gin(&self.world);
         let Some((x, y)) = tree else {
+            // Then the loose stones lying there - left by its builders, or
+            // from before sites were cleared of them (2026-11-29): each one
+            // mined and carried to a store. One that cannot be got to stays.
+            if let Some(cell) = pose.stone_in_gin(&self.world) {
+                if n.carry > 0 {
+                    return false;
+                }
+                let Some(stone) = self.world.stone(cell) else { return false };
+                if self.world.stone_at(n.tx as i32, n.ty as i32) != Some(cell) {
+                    (n.tx, n.ty, n.timer) = (stone.cx(), stone.cy(), stone.size as u32 * STONE_UNIT_TICKS);
+                    return true;
+                }
+                if (n.tx - n.x).hypot(n.ty - n.y) <= CLEAR_REACH {
+                    let got = self.world.mine_stone(cell, false);
+                    n.take_up(Cargo::Stone, got);
+                    (n.state, n.timer, n.at) = (State::Wait, 0, NONE);
+                    return true;
+                }
+                if !self.drift(n, 0.8) {
+                    return true;
+                }
+            }
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.yard_clear = true;
             }
@@ -4417,8 +4451,8 @@ impl Game {
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)
-            // A hen keeper tends the hens at the coop, and carries the eggs
-            // laid to a store with room for them.
+            // A hen keeper tends the hens at the coop on the rounds, and
+            // carries the eggs laid to a store with room for them.
             Some(Kind::Henhouse) => {
                 let laid = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.stored);
                 if n.carry == 0 && laid > 0 && self.room_somewhere(Cargo::Eggs) {
@@ -4427,7 +4461,8 @@ impl Game {
                     b.stored -= n.carry;
                     return self.rethink(n, phase, day);
                 }
-                if phase == Phase::Day {
+                // (Off between the rounds, `hen_round`: free hands.)
+                if phase == Phase::Day && self.has_work(n.job) {
                     return;
                 }
             }

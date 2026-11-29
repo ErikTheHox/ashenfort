@@ -852,6 +852,11 @@ pub const HENS: u8 = 8;
 pub const HEN_FEED: u32 = 3;
 pub const HEN_EGGS: u8 = 8;
 pub const HEN_PEOPLE: usize = 40;
+/// The hen keeper's rounds at the coop (the owner, 2026-11-29: "does not
+/// need to work permanently"), as fractions of the day: the first of the
+/// working day and the last before evening. Between them they are free
+/// hands - sites, loads, felling, stones.
+pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
 /// In winter the farmers spin wool when there is no hemp, leaving WOOL_KEEP
 /// in store for the leatherworker's coats.
 pub const WOOL_KEEP: u32 = 10;
