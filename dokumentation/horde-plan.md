@@ -3,7 +3,8 @@
 Status: the owner has answered the questions (section 9), and all of it is **built** but the
 balance (phases 1 to 5: section 10, *As built*, with what was measured after). **How a raid
 comes on was changed the same day** (section 11, *The march as a drop*): the owner saw it in
-his own town and did not like the long line. Still to come:
+his own town and did not like the long line. What comes after it - paths clear of rock, several bodies and ways, packs, the hall, the
+bones - is [siege-plan.md](siege-plan.md) (2026-11-29). Still to come:
 the balance, played (phase 6, the owner's) - the waves' sizes are untouched, and a broad
 front that arrives together is harder to hold. Sections 1 to
 8 are the research and the plan as written before any of it was built; where what was built

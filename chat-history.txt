@@ -4362,6 +4362,32 @@ Town houses hould be build like houses. 3x2 with a corner building rotated 90 de
   Where should the new block shape apply? -> Villagers' own only (Recommended)
   The turned corner house works for town houses the villagers found new (built and tested). But in a 2-year town only 17 of 67 town houses were founded: 50 were two cottages joined in place, and those joined rows are the stacks you see. Only 2 of 66 ended up turned. What should happen with the joined ones? -> Turn the end pair too (Recommended)
 
+/plan Sugestion from play tester:
+Would rebuild army pathfinding
+This will discover new paths to the head quarter even the hidden one after a while.
+this will also give more clear attack paths of the enemny they will no longer hug the walls making them look stupid. we can add a army pathfinding without walls in mind if we want to have one path leading the army to a death zone helping the player, but weight the attack paths randomly. if the path sizes are 5%, 15%, 80% then we can randomize it so the smalest path can take up to 4x one wave next 0x. in case of 4x then 20% of the army takes that path.
+Make multiple paths even in the same valey if they are seperated and hits the walls on different locations, we want many many atack paths maybe 20-30px apart
+this can be a good thing to add also to make player feal building placement is important.
+Suggest bellow will make the army attack random path towards the players base forcing an even defense strategy.
+Also evenly distributing army on different path makes the enemy fell nice. as they attack big part of the wall.
+Also by cordinating the attack as describe you get a fell of all enemy is attacking in a cordinated way'
+When attacking walls the army hold up outside attack range and throw in everything at the same time like a tidal wave, this protects the giants bloaters and so on.
+Stop cleaning up enemy skeletons, make them disapear after 24h, make the ground black, darker
+Plan how to incoperate this into the game. tell me what you think can give the hoard fealing hitting the walls like half mindless beasts.
+Army pathfinding:
+Genererate an Navigations mesh of the world. One per type of army.
+mountain is not walkable area.
+10px closest to mounten is not walkable(by main path fidinging), 5px away from rivers(crossing is okay)
+add weight to rivers as this slows the army.
+do one pathfidning to town hall. If town hall falls, then the game ends. but make it so that birds,dogs cant kill the buildings. town hall should take minimum of 30s to fall, if defending npc army are close then 60s to fall.
+Add this to Army path. if they are close to buiudligns like in 50px(or just a gravity) then the skeletons will grivitate toward buildings to destroy. ( give helth bar to buildings, when clicked, buringing buildings destroy a building in 12-16h)
+giants hamaering any building non army or town hall, will be insta destroyed, 10 skeletons should tear down a building in 30min-60min.
+  Which rule should the game have for losing? -> Hall falls, town falls (Recommended)
+  Should skeletons still start fires? -> Tear down and set alight (Recommended)
+  What should happen to the mass grave? -> Remove the mass grave (Recommended)
+  From when should raids come by several ways at once? -> select one way, but split first when the wave are 200+ in size. or if it is the same valley spreading them out when the pathts are close would look realy good, from wave 4
+on small paths, dont send thing there every time having 2-4 wave holds on small paths is logical and feals good for the user
+  (the plan approved: dokumentation/siege-plan.md)
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -4951,3 +4977,4 @@ Town houses hould be build like houses. 3x2 with a corner building rotated 90 de
 2026-11-29 10:45 UTC  PR #24: A raid marches bunched and opens like a drop before the town - its front deep before broad (five ranks at the least, in groups), a column on the march that opens over the last stretch before the halt, no broader than the open ground where it halts, its ranks halted one behind another (99 dead were one rank 1,552 px long, laid over a stream and up against a mountain); tests/raid_march.rs, the raidmap scenario; version 0.2.1
 2026-11-29 13:42 UTC  PR #25: One save in the browser - SAVE and LOAD live there, the one slot kept in the browser's IndexedDB and read by the page before the game starts; no autosave in a browser; a town of 1,020 people saves in 113 ms, 3.9 MB
 2026-11-29 14:09 UTC  PR #27: A stone wall is climbed in 20 s at its foot (out of reach of the blades up there, and they of it), then walked over - till then a crawl all the way, some 760 ticks; where someone dies a small skull floats up and fades out in 3 s, in place of the skull on a plate that stood a day (none for old age, nor for one who moved away)
+2026-11-29 15:01 UTC  PR #29: siege-plan - the play tester's list as a plan in seven phases, with the owner's five rulings (docs)

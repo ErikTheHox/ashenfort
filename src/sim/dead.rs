@@ -1655,9 +1655,14 @@ impl Game {
             // rank waiting on it - seed 3's valley, 2026-11-27,
             // `tests/dead_stuck.rs`.)
             let c = CELL as f32;
-            let way = |x: f32, y: f32| self.way_at((x / c).floor() as i32, (y / c).floor() as i32);
-            let other = way(nx, ny) != way(s.x, s.y);
-            if push.abs() > 0.01 && !other && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
+            let cell = |x: f32, y: f32| ((x / c).floor() as i32, (y / c).floor() as i32);
+            let (to, at) = (cell(nx, ny), cell(s.x, s.y));
+            let other = self.way_at(to.0, to.1) != self.way_at(at.0, at.1);
+            // (Nor deeper into the margin they keep from rock and water,
+            // `nav::clearance`: in a tight place the column narrows, and
+            // does not grind its flank along the rock.)
+            let nearer = self.nav.clear_at(to.0, to.1) > self.nav.clear_at(at.0, at.1);
+            if push.abs() > 0.01 && !other && !nearer && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
                 (s.x, s.y) = (nx, ny);
             }
         }
@@ -1694,12 +1699,21 @@ impl Game {
         }
         // The line's cells (a band of it, so a tree or a boulder on it does
         // not end it) that can be stood on, outside the works.
-        let on_line = |cx: i32, cy: i32| {
+        // (And clear of the margin the dead keep from rock and water,
+        // `nav::clearance` - unless their way meets the line in it, a pass
+        // narrower than the margins: then all of the line there.)
+        let stands = |cx: i32, cy: i32| {
             let (px, py) = ((cx as f32 + 0.5) * c, (cy as f32 + 0.5) * c);
             self.world.inside(px as i32, py as i32) && t.near_at(px, py).is_some_and(|d| (d - RAID_MUSTER).abs() <= 14.0) && t.side(px, py) == super::tide::OUTSIDE && !self.barred(DeadKind::Skeleton, px, py) && self.way_at(cx, cy) != DIR_NONE
         };
-        let start = ((x / c).floor() as i32, (y / c).floor() as i32);
-        let start = (-3..=3).flat_map(|dy| (-3..=3).map(move |dx| (start.0 + dx, start.1 + dy))).filter(|&(cx, cy)| on_line(cx, cy)).min_by_key(|&(cx, cy)| (cx - start.0).abs() + (cy - start.1).abs())?;
+        let met = ((x / c).floor() as i32, (y / c).floor() as i32);
+        let nearest = |pick: &dyn Fn(i32, i32) -> bool| (-3..=3).flat_map(|dy| (-3..=3).map(move |dx| (met.0 + dx, met.1 + dy))).filter(|&(cx, cy)| pick(cx, cy)).min_by_key(|&(cx, cy)| (cx - met.0).abs() + (cy - met.1).abs());
+        let clear = |cx: i32, cy: i32| stands(cx, cy) && self.nav.clear_at(cx, cy) == 0;
+        let (start, tight) = match nearest(&clear) {
+            Some(start) => (start, false),
+            None => (nearest(&stands)?, true),
+        };
+        let on_line = |cx: i32, cy: i32| if tight { stands(cx, cy) } else { clear(cx, cy) };
         // Out along it both ways, cell by cell: how far each way.
         let h = self.heading((x, y));
         let mut seen = std::collections::HashSet::from([start]);
