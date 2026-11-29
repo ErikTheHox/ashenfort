@@ -127,9 +127,11 @@ pub const WEAR_SPILL: u8 = 2;
 /// wears 1/OFF_ROAD_WEAR as much, rounded up.
 pub const OFF_ROAD_WEAR: u8 = 4;
 /// Every pixel of a worn chunk decays once per this many ticks, by max(1,
-/// wear/32) - packed road (WEAR_PACKED and up) by 1 only, so a road stays
-/// unless left unwalked for a season and more.
+/// wear/32) - packed road (WEAR_PACKED and up) by 1 only, and by 2 from
+/// WEAR_FAST_DECAY up, so a road worn as far as it goes stops being a road
+/// after some 10 days unwalked (13-14 before 2026-11-29, the owner).
 pub const WEAR_DECAY_TICKS: u32 = 800;
+pub const WEAR_FAST_DECAY: u8 = 192;
 /// Wear levels at which the ground changes look.
 pub const WEAR_TRAMPLED: u8 = 24;
 pub const WEAR_DIRT: u8 = 80;
