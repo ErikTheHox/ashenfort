@@ -32,6 +32,7 @@ pub mod why;
 pub mod explain;
 mod roads;
 mod archers;
+pub mod herd;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -3749,7 +3750,7 @@ impl Game {
         let (mut wool, mut meat, mut hides) = (0, 0, 0);
         for (i, b) in self.buildings.iter_mut().enumerate() {
             let Some(b) = b.as_mut().filter(|b| b.built && b.kind() == Kind::SheepFarm && b.yard_clear && b.workers > 0) else { continue };
-            let due = (0..b.flock as u32).filter(|&k| (day + crate::rng::hash2(i as u32, k, 31)) % WOOL_DAYS == 0).count() as u32;
+            let due = Self::wool_due(i, b.flock, day);
             let shorn = (due * WOOL_PER_HEAD as u32).min((FULL - b.stored) as u32) as u8;
             b.stored += shorn;
             b.count_made(Cargo::Wool, shorn as u32);

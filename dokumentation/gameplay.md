@@ -994,6 +994,16 @@ figure. A problem is one short red line; there are no hints, no descriptions and
 figures. Clicking a building pins its card at the right; pointing at one shows only its name, its
 first figure (workers, grown-ups, builders) and any problem. Walls, gates, moats and bridges keep
 their line of text.
+- **An animal farm** (henhouse, pig farm, sheep farm; since 2026-11-29, the owner's): a block
+  for each thing it gives, as a workshop's - the feed eaten at midnight (the kind most kept there
+  as its icon; a day's worth, here/most) > what comes out, and a ring to the midnight it comes on,
+  by the clock, not by the people at work (empty with no keeper or the pen still to clear, or a
+  henhouse or pig farm short of feed). Henhouse: feed > eggs (today). Pig farm: feed > piglets
+  (today; FULL at 12) and SLAUGHTER > 40 meat (the ring over the nights till the herd is full,
+  and the one after). Sheep farm, which grazes and eats nothing: WOOL > tonight's shearing,
+  LAMBS > +head (today in spring, else the ring to spring), CULL > meat (the ring over the year
+  to the first night of autumn). Each tip says when. A henhouse whose keeper is between rounds
+  reads as working.
 - **A store** (town hall, barn, storage yard, logistics center, armory, arrow supply, tower,
   garrisons, field camp): "On fire", or "Nearly full: wood, stone" in red; then its goods as
   icons, each with the amount, a bar for how full its room is (amber when nine tenths full), and a
