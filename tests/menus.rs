@@ -223,11 +223,12 @@ fn a_click_does_not_turn_the_house() {
     assert_eq!((last.pose.dx.round(), last.pose.dy.round()), (1.0, 0.0), "and the next keeps it");
 }
 
-/// The town hall's button, at the top of the left-hand buttons, opens the
-/// hall's card and with it the town plan (beside the buttons, not over
-/// them); a second click closes them.
+/// The house at the top of the left-hand buttons shows the town screen
+/// while pointed at, beside the buttons, not over them; clicked, keeps it
+/// open; clicked again, closes it (the owner, 2026-11-29: the hall's card and
+/// the town plan till then - the plan is the hall's own, clicked on the map).
 #[test]
-fn the_town_hall_button_opens_the_town_plan() {
+fn the_house_button_shows_the_town_screen() {
     let mut game = Game::with_world(World::blank(512), 3);
     game.autonomy = false;
     game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
@@ -236,14 +237,18 @@ fn the_town_hall_button_opens_the_town_plan() {
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
     // (Five buttons of 22 px, 2 apart, centred on the left edge's middle.)
     let (mx, my) = (3 + 11, h as i32 / 2 - 5 * 24 / 2 + 11);
+    let point = Input { mx, my, ..Default::default() };
     let click = Input { mx, my, left_pressed: true, ..Default::default() };
+    s.frame(&point, 0.0, &mut world, &mut ui);
+    let spots = s.close_spots();
+    assert!(spots.len() == 1 && spots[0].0 > 3 + 22 && !s.people, "the town screen shown, beside the buttons: {spots:?}");
     s.frame(&click, 0.0, &mut world, &mut ui);
-    assert!(s.pinned.is_some() && s.pinned == s.game.hall, "the hall's card pinned: {:?}", s.pinned);
-    let plan = s.army_button(w as i32, h as i32, "PEACE");
-    assert!(plan.is_some_and(|(x, _)| x > 3 + 22), "the town plan open, beside the buttons: {plan:?}");
-    s.frame(&Input { mx, my, ..Default::default() }, 0.0, &mut world, &mut ui);
+    s.frame(&point, 0.0, &mut world, &mut ui);
+    assert!(s.people && s.pinned.is_none(), "clicked: kept open, nothing pinned");
+    s.frame(&Input { mx: 300, my: 135, ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!(s.people, "and with the mouse gone");
     s.frame(&click, 0.0, &mut world, &mut ui);
-    assert!(s.pinned.is_none() && s.army_button(w as i32, h as i32, "PEACE").is_none(), "closed again");
+    assert!(!s.people, "closed again");
 }
 
 /// The available workers in the top bar, clicked, open the
@@ -354,11 +359,10 @@ fn a_pinned_panel_closes_only_by_its_x() {
 }
 
 /// Every panel has an X at its top right (the owner, 2026-11-22): the town
-/// hall's card's closes it and the town plan with it, the plan's only the
-/// plan; the press goes no further. Both are dragged by their frame. The
-/// start message closes on its green OK.
+/// plan's closes it and lets the hall go; the press goes no further. The
+/// plan is dragged by its frame. The start message closes on its green OK.
 #[test]
-fn panels_close_on_their_x_and_the_hall_card_drags() {
+fn panels_close_on_their_x_and_the_plan_drags() {
     let mut game = Game::with_world(World::blank(512), 3);
     game.autonomy = false;
     let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
@@ -388,32 +392,25 @@ fn panels_close_on_their_x_and_the_hall_card_drags() {
     let open_hall = |s: &mut Session, world: &mut Frame, ui: &mut Frame| {
         s.pinned = s.game.hall;
         s.frame(&at(0, 100, false, false), 0.0, world, ui);
-        let mut spots = s.close_spots();
-        spots.sort_by_key(|r| r.0);
-        spots
+        s.close_spots()
     };
-    // The plan's X (at the left) closes the plan, not the card.
+    // The hall pinned: its town plan alone, its X closing it and letting
+    // the hall go (the hall has no card since 2026-11-29).
     let spots = open_hall(&mut s, &mut world, &mut ui);
-    assert_eq!(spots.len(), 2, "the town plan's X and the hall card's: {spots:?}");
-    let (px, py) = mid(spots[0]);
+    assert_eq!(spots.len(), 1, "the town plan's X: {spots:?}");
+    let plan_x = spots[0];
+    let (px, py) = mid(plan_x);
     s.frame(&at(px, py, true, true), 0.0, &mut world, &mut ui);
     s.frame(&at(px, py, false, false), 0.0, &mut world, &mut ui);
-    assert!(s.pinned == s.game.hall && s.army_button(w as i32, h as i32, "PEACE").is_none(), "the plan closed, the card open");
-    // The card's X closes the card.
-    let card_x = s.close_spots()[0];
-    let (cx, cy) = mid(card_x);
-    s.frame(&at(cx, cy, true, true), 0.0, &mut world, &mut ui);
-    assert!(s.pinned.is_none(), "the card closed");
-    // The card taken by its frame, left of its X, and dragged: its X goes along.
-    s.frame(&at(cx, cy, false, false), 0.0, &mut world, &mut ui);
-    let spots = open_hall(&mut s, &mut world, &mut ui);
-    assert_eq!(spots[1], card_x, "the plan open again with the card");
-    let (gx, gy) = (card_x.0 - 30, card_x.1);
+    assert!(s.pinned.is_none() && s.army_button(w as i32, h as i32, "PEACE").is_none(), "the plan closed, the hall let go");
+    // The plan taken by its frame, left of its X and pin, and dragged: its X goes along.
+    open_hall(&mut s, &mut world, &mut ui);
+    let (gx, gy) = (plan_x.0 - 30, plan_x.1);
     s.frame(&at(gx, gy, true, true), 0.0, &mut world, &mut ui);
     s.frame(&at(gx - 40, gy + 20, false, true), 0.0, &mut world, &mut ui);
     s.frame(&at(gx - 40, gy + 20, false, false), 0.0, &mut world, &mut ui);
-    let moved = s.close_spots().into_iter().find(|&r| r != spots[0]).unwrap();
-    assert_eq!((moved.0, moved.1), (card_x.0 - 40, card_x.1 + 20), "the card dragged");
+    let moved = s.close_spots()[0];
+    assert_eq!((moved.0, moved.1), (plan_x.0 - 40, plan_x.1 + 20), "the plan dragged");
 }
 
 /// A town planner's build area, on its panel (the town plan's, under the

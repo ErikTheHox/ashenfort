@@ -2799,8 +2799,11 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
-    // The town's contentment, pointed at: why it is rising or falling.
+    // The town's contentment, its card opened by a click (2026-11-29; a
+    // tip on hover till then): why it is rising or falling.
+    session.top_card = Some(crate::ui::TopCard::Content);
     snap(&mut session, Input { mx: 45, my: 8, ..Default::default() }, "contentment");
+    session.top_card = None;
     // The arms and the other goods: each a group in the top bar, pointed at
     // (found by moving the mouse along the bar).
     let (mut probe, mut probe_ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
@@ -2882,6 +2885,18 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: px + pw / 2, my: py + ph / 2, left_pressed: true, left_down: true, ..Default::default() }, "stats_pinned");
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats_pinned");
     }
+    // With a line for every good: too tall, scrolled two notches down by
+    // the wheel, its scrollbar at its right (2026-11-29).
+    let none: Vec<Cargo> = Cargo::ALL.into_iter().filter(|&c| session.game.stock(c) == 0).collect();
+    for &c in &none {
+        session.game.set_stock(c, 1);
+    }
+    for _ in 0..2 {
+        snap(&mut session, Input { mx: 120, my: 120, wheel: -1, ..Default::default() }, "stats_scrolled");
+    }
+    for &c in &none {
+        session.game.set_stock(c, 0);
+    }
     session.stats = false;
     // Cards as Whisker Wood's: a workshop's (in > time > out, the batch's
     // ring) and a store's (its tabs, its capacity, what it holds).
@@ -2922,11 +2937,14 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
-        // The town hall's card held by its pin (2026-11-24), the store's
-        // opened beside it.
-        session.held = session.game.hall;
-        snap(&mut session, Input { mx: 60, my: 250, ..Default::default() }, "card_held");
-        session.held = None;
+        // The store's card held by its pin (2026-11-24), another store's
+        // opened beside it (the town hall's until 2026-11-29, when it lost
+        // its card).
+        if let Some(other) = (0..session.game.buildings.len() as u16).find(|&i| i != store && session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
+            (session.held, session.pinned) = (Some(store), Some(other));
+            snap(&mut session, Input { mx: 60, my: 250, ..Default::default() }, "card_held");
+            (session.held, session.pinned) = (None, Some(store));
+        }
         // In the window as it opens (1280 x 720, 320 x 180 UI pixels), if
         // the card is taller than the room: a band of it, two notches of the
         // wheel down, its scrollbar's thumb pointed at. (Since the icon cards,
@@ -3051,9 +3069,14 @@ fn ui_shots(game: Game, args: &Args) {
     let at = session.work_order_arrows(480, 270).get(1).map_or((200, 100), |a| (a[0].0 + 3, a[0].1 + 3));
     snap(&mut session, Input { mx: at.0, my: at.1, ..Default::default() }, "work_order");
     (session.people, session.orders) = (false, false);
-    // A store's goods, and what it gathers and sends away: the hall's, and
-    // a warehouse's or a storage yard's if the village has one.
-    for (kind, name) in [(Kind::TownHall, "store_hall"), (Kind::Warehouse, "store_warehouse"), (Kind::StorageYard, "store_yard")] {
+    // The house among the left-hand buttons pointed at: the town screen
+    // while it is (2026-11-29).
+    let (bx, by, bw, bh) = crate::ui::side_buttons(270)[0];
+    snap(&mut session, Input { mx: bx + bw / 2, my: by + bh / 2, ..Default::default() }, "people_hover");
+    // A store's goods, and what it gathers and sends away: a barn's and a
+    // storage yard's (the hall's too until 2026-11-29, when it stored
+    // nothing more).
+    for (kind, name) in [(Kind::Warehouse, "store_warehouse"), (Kind::StorageYard, "store_yard")] {
         if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind() == kind)) {
             session.pinned = Some(i as u16);
             snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, name);
@@ -3237,12 +3260,14 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = None;
     }
     // A loss: its skull on the map, a third of its way up, and the people's
-    // tip listing it.
+    // card listing it (opened by a click since 2026-11-29).
     let (cx, cy) = (session.cam.x, session.cam.y);
     let lost = crate::sim::remember::Lost { cause: crate::sim::remember::Loss::Starved, tick: session.game.clock.tick - LOSS_MARK_TICKS / 3, x: cx + 30.0, y: cy + 20.0 };
     session.game.losses.push(lost);
     session.game.starved += 1;
+    session.top_card = Some(crate::ui::TopCard::People);
     snap(&mut session, Input { mx: 14, my: 6, ..Default::default() }, "losses");
+    session.top_card = None;
     session.game.losses.pop();
     session.game.starved -= 1;
     // The build menu's tip: costs by icon, what it makes as its card's band.

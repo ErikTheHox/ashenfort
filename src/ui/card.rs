@@ -1249,45 +1249,43 @@ impl Session {
     /// or, with a card held there (`held_card`), just left of it, though
     /// never past the left-hand buttons (on a narrow screen over the held
     /// card's edge: it is drawn over it, and the mouse works it there).
-    pub(super) fn pinned_card(&self, fw: i32, fh: i32) -> Option<(i32, i32, Card)> {
+    pub(super) fn pinned_card(&self, fw: i32) -> Option<(i32, i32, Card)> {
         let i = self.pinned?;
         let card = self.card(i, true)?;
-        let (w, h) = card.size();
-        let (x, y) = self.card_place(i, (w, h), fw, fh);
-        match self.held.filter(|&h| h != i).and_then(|h| self.card(h, true).map(|c| (h, c.size()))) {
-            Some((h, size)) if self.card_place(h, size, fw, fh) == (fw - size.0 - 2, RIGHT_TOP) && (x, y) == (fw - w - 2, RIGHT_TOP) => Some(((fw - size.0 - 2 - w - 4).max(super::beside_side_buttons()), RIGHT_TOP, card)),
-            _ => Some((x, y, card)),
-        }
+        let w = card.size().0;
+        let x = match self.held.filter(|&h| h != i).and_then(|h| self.card(h, true)) {
+            Some(held) => (fw - held.size().0 - 2 - w - 4).max(super::beside_side_buttons()),
+            None => fw - w - 2,
+        };
+        Some((x, RIGHT_TOP, card))
     }
 
     /// Where the card held by its pin is drawn (`Session::held`): where it
     /// would be pinned.
-    pub(super) fn held_card(&self, fw: i32, fh: i32) -> Option<(i32, i32, Card)> {
+    pub(super) fn held_card(&self, fw: i32) -> Option<(i32, i32, Card)> {
         let i = self.held?;
         let card = self.card(i, true)?;
-        let (x, y) = self.card_place(i, card.size(), fw, fh);
-        Some((x, y, card))
+        Some((fw - card.size().0 - 2, RIGHT_TOP, card))
     }
 
-    /// A card's place, `size` big: at the right, under the wave timer; the
-    /// town hall's where it was dragged to.
-    fn card_place(&self, i: u16, (w, h): (i32, i32), fw: i32, fh: i32) -> (i32, i32) {
-        match self.hall_at.filter(|_| Some(i) == self.game.hall) {
-            Some(at) => super::on_screen(at, w, h, fw, fh),
-            None => (fw - w - 2, RIGHT_TOP),
-        }
+    /// Is building `i`'s card drawn? Not once closed apart from its own
+    /// panel, and never the town hall's: clicked, it opens only the town
+    /// plan (the owner, 2026-11-29 - its stores are the barn's and the
+    /// yard's beside it, each with a card of its own).
+    pub(super) fn card_shown(&self, i: u16) -> bool {
+        !self.no_card.contains(&i) && Some(i) != self.game.hall
     }
 
     /// The left edge of the cards open at the right (the screen's right
     /// edge with none): what a clicked thing's own panel - a garrison's, a
     /// planner's, the town plan, a company's orders - stands left of (the
     /// owner, 2026-11-28: its windows together, not at both ends of the
-    /// screen). A hall's card dragged away takes no place there.
-    pub(super) fn dock_edge(&self, fw: i32, fh: i32) -> i32 {
+    /// screen).
+    pub(super) fn dock_edge(&self, fw: i32) -> i32 {
         let docked = |c: Option<(i32, i32, Card)>| c.filter(|(_, y, _)| *y == RIGHT_TOP).map(|(x, ..)| x);
-        // (A card closed apart from its panel takes no place.)
-        let shown = |i: Option<u16>| i.is_some_and(|i| !self.no_card.contains(&i));
-        [docked(self.held_card(fw, fh).filter(|_| shown(self.held))), docked(self.pinned_card(fw, fh).filter(|_| shown(self.pinned)))].into_iter().flatten().min().unwrap_or(fw)
+        // (A card not drawn takes no place.)
+        let shown = |i: Option<u16>| i.is_some_and(|i| self.card_shown(i));
+        [docked(self.held_card(fw).filter(|_| shown(self.held))), docked(self.pinned_card(fw).filter(|_| shown(self.pinned)))].into_iter().flatten().min().unwrap_or(fw)
     }
 
     /// Draws a card with its top left at (x, y); `over` is the good the

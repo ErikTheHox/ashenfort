@@ -776,7 +776,10 @@ impl Game {
     /// nearest spot tried in the first ring with room. False if none has.
     pub fn found_by_hall(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let pull = |x: f32, y: f32| -1000.0 * (x - centre.0).hypot(y - centre.1);
-        [(20.0, 45.0), (45.0, 70.0), (70.0, 100.0), (100.0, 140.0), (140.0, 200.0)].into_iter().any(|reach| self.found_scored(kind, &[centre], reach, &pull))
+        // (Each ring looked over three times before the next: a ring with
+        // little room left - a barn and a yard by the hall since 2026-11-29 -
+        // was passed over on one look as often as one time in four.)
+        [(20.0, 45.0), (45.0, 70.0), (70.0, 100.0), (100.0, 140.0), (140.0, 200.0)].into_iter().any(|reach| (0..3).any(|_| self.found_scored(kind, &[centre], reach, &pull)))
     }
 
     /// An alehouse where the lived-in houses with no inn within a walk

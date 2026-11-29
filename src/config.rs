@@ -300,14 +300,19 @@ pub const START_SETTLERS: u32 = 35;
 /// stone and bricks than its table says (the owner, 2026-11-26: "20-40%").
 pub const COST_RAISE: f32 = 1.3;
 pub const START_CHILDREN: u32 = 6;
-/// (As much as the town hall holds: about 17 days for all of them.)
+/// (As much as the barn beside the town hall holds: about 17 days for all
+/// of them.)
 pub const START_FOOD: u32 = 1000;
 /// Wood for fifteen houses (200 until 2026-11-21, the owner's) - and on a
 /// generated map STEPPE_WOOD more since 2026-11-26: its start is a steppe
 /// (`world::START_STEPPE`), no trees on the first sites to fell for their
 /// wood.
+/// 600 in all with START_WOOD_EXTRA since 2026-11-29 (960 before), so it
+/// fits in the one yard beside the hall (YARD_HOLDS). (The owner asked for
+/// at most 500; with 500 a town of its own had no stone quarry by
+/// midsummer, `tests/roads.rs`, and he took 600.)
 pub const START_WOOD: u32 = 300;
-pub const STEPPE_WOOD: u32 = 600;
+pub const STEPPE_WOOD: u32 = 240;
 /// The goods table's production and consumption are averages over the last
 /// FLOW_DAYS days; its arrows the latest half of them against the half
 /// before (owner, 2026-11-21: four days, trend over two).
@@ -1878,12 +1883,6 @@ pub const STROLL_REACH: f32 = 260.0;
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
 pub const GOODS: usize = 43;
-/// What the town hall can hold of each good: only food (forage, fish,
-/// potatoes, grain, flour, bread, meat), barley, water, and the barrels the
-/// food is kept in - and a little hops, honey, ale and hay (a hundred each,
-/// since 2026-11-22: the yards keep them no longer, and a town with no barn
-/// yet had nowhere to put them). Materials go to the yards.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 100, 100, 150, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 100, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 200];
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100

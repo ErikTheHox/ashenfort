@@ -551,7 +551,7 @@ impl Session {
         // nor over the minimap. A building's panel has an X and a pin of
         // its own, and closes apart from its card (2026-11-29).
         let (mx, my, ..) = super::minimap_rect(fw, fh);
-        let mut edge = self.dock_edge(fw, fh);
+        let mut edge = self.dock_edge(fw);
         let dock = |mut p: ArmyPanel, edge: &mut i32| {
             if RIGHT_TOP + p.h > my - 2 {
                 *edge = (*edge).min(mx);
@@ -675,7 +675,7 @@ impl Session {
             Kind::TownPlanner | Kind::PavingYard => PLAN_W + 2,
             _ => 0,
         }).sum();
-        let x = (self.dock_edge(fw, fh) - taken - 2 - p.w).max(super::beside_side_buttons());
+        let x = (self.dock_edge(fw) - taken - 2 - p.w).max(super::beside_side_buttons());
         (p.x, p.y) = on_screen(self.plan_at.unwrap_or((x, self.dock_y(x, p.w, p.h, fw, fh))), p.w, p.h, fw, fh);
         p.close = Some(Close::Plan);
         p

@@ -4399,6 +4399,17 @@ Also make sure that moat works, that they can traverse them
 how is it going?
 the skeletons can keep the same speed as the giants stay with them while getting closer
 
+== Session 0c235133 (2026-11-29) ==
+Now make townhall capacity not port of townhall, only the storages around it can be clicked for this, if food then have one barn and one storage, wood can bedecreased or placed on the ground during the start max 500 wood as a start lets say. "The town" view make that visible by hovering the house in the top menu. "Town plan" is the only thing that should open when clicking town hall. any top menu item having a card should have an arrow beneth the menu to indicate it is expandable. make the 4 most menu item only expand on click. try to desing up the most left one with icons as much as possible. happiness try to do icon as well, plan or make it a multi row atleast. Try to make the item list tighter, lower height per item row, even making those icon smaller can be a good thing, use the same size as in the top menu. for the arrow menu movve wooden arrows to the bottom and bolt to the top.
+  "The town" card should appear when hovering "the house in the top menu". Which house do you mean? -> Left column's house (Recommended)
+  "Make the 4 most menu items only expand on click": which four top-bar items should open on click instead of on hover? -> Left plaque (Recommended)
+  The town hall stops storing anything. What should stand beside it at the start, and what happens to the start wood? -> Barn + yard, wood 500 (Recommended)
+  How far should the contentment (heart) card go? -> Icons in short rows (Recommended)
+continue ask questions again
+"Available workers", needs an arrow down indicating it is clickable but no hover tool for it
+"Statistics" window needs scrollvar for my 1920x1080 screen run
+  Start wood: with your 500, a town growing on its own no longer gets a stone quarry by midsummer (the roads test, your 2026-11-24 goal). With 600, exactly what the hall's one yard holds, it does. Which start wood? -> 600 (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -4993,3 +5004,4 @@ the skeletons can keep the same speed as the giants stay with them while getting
 2026-11-29 15:50 UTC  PR #31: A wave in several bodies on one horn - one way under 200 strong, two from 200, three from 600, four from 2,000, a way's share its size times a roll of nought to four; a small way a raid came by rests two to four raids (not the first four, which keep their ways in turn); keep_musters decides by wave, every walker timed against the slowest of all its bodies (siege-plan R2)
 2026-11-29 16:04 UTC  PR #32: Town houses - one turned across the end of a block: the house at one end of a block of 3 x 2 the villagers found stands a quarter turn, 2 to 5 degrees off, door to the cross street; the pair of cottages at a block's end is joined into a town house turned the same way (50 of 67 town houses in a town two years old were cottages joined); a town house looked for beside its own kind two times in three; pictures in dokumentation/town-houses
 2026-11-29 16:29 UTC  PR #34: The dead wade rivers (water up to 48 px across, at 30% of their pace, a giant at 78% of its own; a lake stops them, its rim too) and moats (the banks stopped all but a trickle); the gatehouse of stone, 30 stone and no wood; a raid keeps to its slowest on the march, the skeletons go in first, and after the horn it comes on as one at the pace of its slowest (a wave's bodies each as one, timed to arrive together); the raid trials (`raidtrials`: many raids followed, what is wrong with each named) and what they found - horde-plan.md, section 12
+2026-11-29 17:32 UTC  PR #36: The town hall stores nothing - a barn and a yard behind it hold the settlers' food and wood (600 wood, not 960); a click on the hall opens only the town plan, the house button shows the town screen; the top bar's people, contentment and soldiers open cards in pictures on a click, the available workers the work order, a small arrow under every figure that opens something; tighter goods tables, bolts first, the statistics scroll
