@@ -1273,7 +1273,9 @@ impl Session {
     /// screen). A hall's card dragged away takes no place there.
     pub(super) fn dock_edge(&self, fw: i32, fh: i32) -> i32 {
         let docked = |c: Option<(i32, i32, Card)>| c.filter(|(_, y, _)| *y == RIGHT_TOP).map(|(x, ..)| x);
-        [docked(self.held_card(fw, fh)), docked(self.pinned_card(fw, fh))].into_iter().flatten().min().unwrap_or(fw)
+        // (A card closed apart from its panel takes no place.)
+        let shown = |i: Option<u16>| i.is_some_and(|i| !self.no_card.contains(&i));
+        [docked(self.held_card(fw, fh).filter(|_| shown(self.held))), docked(self.pinned_card(fw, fh).filter(|_| shown(self.pinned)))].into_iter().flatten().min().unwrap_or(fw)
     }
 
     /// Draws a card with its top left at (x, y); `over` is the good the

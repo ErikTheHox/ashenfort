@@ -139,6 +139,17 @@ pub enum Kind {
     /// behind it, its hens laying eggs every day of the year, winter too,
     /// on the grain or forage carried to it (`Game::tend_hens`).
     Henhouse,
+    /// Ramparts (the owner, 2026-11-29: "this can only be built onto the
+    /// wall. this will give soldiers a way up on the wall where none
+    /// already exist"): a stair up to a wall's walkway, on its inside, the
+    /// same as those a wall is laid with (`wall::stair_pixels`), set where
+    /// the player clicks the wall (`Game::add_rampart`). Only the player
+    /// builds them.
+    Rampart,
+    /// The spinner (the owner, 2026-11-29: the farmers spinning in winter was
+    /// "not logical for a player"): spins wool, and hemp, into yarn for the
+    /// weaver, all year, at the wheel in its lean-to.
+    Spinner,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -168,7 +179,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 62;
+pub const KINDS: usize = 64;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -655,8 +666,8 @@ pub const RAIL_OUT: f32 = 9.0;
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 /// The workshops that fetch their own (`Kind::fetches`).
-pub const FETCHERS: [Kind; 14] = [
-    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright,
+pub const FETCHERS: [Kind; 15] = [
+    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright,
 ];
 
 // A weaponsmith's: a forge-workshop with its hearth at the side.
@@ -776,6 +787,9 @@ pub const SHEEP_SPOTS: [Spot; 3] = [
 ];
 /// A weaver's cottage, and the lean-to at its side where the loom stands.
 const WEAVER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.0), rect(15.0, 0.0, 5.5, 6.0)];
+/// A spinner's: a cottage, a little smaller than the weaver's, and the
+/// lean-to at its side where the wheel stands.
+const SPINNER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(13.5, 0.0, 5.0, 5.5)];
 /// A clay pit: two work sheds side by side - tools, and the clay cut to
 /// blocks - and the square pit behind them (square since 2026-11-20, round
 /// with one shed before).
@@ -807,6 +821,9 @@ const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0
 // the ground rebuilt round it.
 const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, WALL_WIDTH / 2.0 + 6.0)];
 const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 6.0)];
+// Ramparts: one stair's ground, along the wall and out from its inner face
+// (its pixels are its own: `wall::Piece`).
+const RAMPART: [Part; 1] = [rect(0.0, 0.0, STAIR_WIDTH / 2.0, STAIR_DEPTH / 2.0)];
 // A gatehouse set into a wall: GATEHOUSE_LEN along it, standing proud of
 // both faces.
 const GATEHOUSE: [Part; 1] = [rect(0.0, 0.0, GATEHOUSE_LEN / 2.0, WALL_WIDTH / 2.0 + 4.0)];
@@ -884,6 +901,7 @@ impl Kind {
             Kind::Woodwright => "WOODWRIGHT",
             Kind::TrainingGround => "TRAINING GROUND",
             Kind::PavingYard => "PAVING YARD",
+            Kind::Rampart => "RAMPARTS",
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Leatherworker => "LEATHERWORKER",
@@ -891,6 +909,7 @@ impl Kind {
             Kind::MilitiaHall => "MILITIA HALL",
             Kind::StoneWall => "STONE WALL",
             Kind::Weaver => "WEAVER",
+            Kind::Spinner => "SPINNER",
             Kind::ClayPit => "CLAY PIT",
             Kind::TileKiln => "BRICK KILN",
             Kind::Potter => "POTTER",
@@ -958,6 +977,7 @@ impl Kind {
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::StoneWall => &WALL,
             Kind::Weaver => &WEAVER,
+            Kind::Spinner => &SPINNER,
             Kind::ClayPit => &CLAY_PIT,
             Kind::TileKiln => &TILE_KILN,
             Kind::Potter => &POTTER,
@@ -972,6 +992,7 @@ impl Kind {
             Kind::MassGrave => &MASS_GRAVE,
             Kind::TrainingGround => &TRAINING_GROUND,
             Kind::PavingYard => &PAVING_YARD,
+            Kind::Rampart => &RAMPART,
         }
     }
 
@@ -995,7 +1016,7 @@ impl Kind {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade | Kind::Henhouse => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Logistics => Some(Zone::Workshops),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory => Some(Zone::Stores),
             _ => None,
         }
@@ -1060,7 +1081,7 @@ impl Kind {
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::MassGrave | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart => 1280,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -1072,7 +1093,7 @@ impl Kind {
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
             Kind::Henhouse => 2400,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::TileKiln | Kind::Potter => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter => 9600,
             Kind::Garrison => 12800,
             Kind::Dock => 8000,
             Kind::Market | Kind::ClayPit => 6400,
@@ -1091,7 +1112,7 @@ impl Kind {
     /// material cost of buildings by 20-40%, houses should be 0% change").
     fn raised(self, cost: u32) -> u32 {
         // (Nor the training ground's: the owner's own figures, 2026-11-27.)
-        if self.is_home() || matches!(self, Kind::StoneWall | Kind::TrainingGround) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
+        if self.is_home() || matches!(self, Kind::StoneWall | Kind::TrainingGround | Kind::Rampart) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
     }
 
     fn base_wood(self) -> u32 {
@@ -1104,7 +1125,7 @@ impl Kind {
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter | Kind::Henhouse => 10,
             Kind::Smelter => 25,
             Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::MilitiaHall => 30,
             Kind::Tavern => 35,
             Kind::Garrison => 50,
@@ -1113,6 +1134,8 @@ impl Kind {
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
             Kind::PavingYard => 20,
+            // (Planks and stringers, as a wall's own stairs are.)
+            Kind::Rampart => RAMPART_WOOD,
         }
     }
 
@@ -1209,7 +1232,7 @@ impl Kind {
             Kind::Woodcutter => 4,
             // (4 since 2026-11-24, the owner's; 3 before.)
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 4,
-            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
+            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner | Kind::Henhouse => 1,
             Kind::MassGrave => 2,
@@ -1248,6 +1271,7 @@ impl Kind {
             Kind::Armory | Kind::Garrison | Kind::MilitiaHall => "GARRISON SMITH",
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Weaver => "WEAVER",
+            Kind::Spinner => "SPINNER",
             Kind::ClayPit => "CLAY DIGGER",
             Kind::TileKiln => "BRICK MAKER",
             Kind::Potter => "POTTER",
@@ -1466,7 +1490,7 @@ impl Kind {
     pub fn is_hub(self) -> bool {
         // (Nobody is routed to a tent or a camp fire by its field: soldiers
         // walk to theirs, the homeless from the hub they stand at.)
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Tent | Kind::CampFire)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Tent | Kind::CampFire | Kind::Rampart)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -2388,7 +2412,7 @@ impl Pose {
                 }
             }
             // (Drawn above, before the outline.)
-            (Kind::StoneWall | Kind::Gate, _) => M_WALK,
+            (Kind::StoneWall | Kind::Gate | Kind::Rampart, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
             (Kind::MassGrave, _) => M_TRENCH,
@@ -2496,6 +2520,22 @@ impl Pose {
             }
             // The weaver's cottage under thatch; in the lean-to the loom, its
             // frame round the warp and the cloth woven so far.
+            // The spinner's cottage under thatch; in the lean-to the wheel,
+            // its rim and spokes, and the raw wool heaped before it.
+            (Kind::Spinner, 0) => gable_u(0),
+            (Kind::Spinner, _) => {
+                let (wu, wv) = (pu, pv + 1.5);
+                let r2 = wu * wu + wv * wv;
+                if pu.abs() > 4.0 || pv.abs() > 4.5 {
+                    M_FRAME
+                } else if (3.2..=7.8).contains(&r2) || (r2 < 7.8 && (wu.abs() < 0.5 || wv.abs() < 0.5)) {
+                    M_FRAME
+                } else if pv > 2.0 {
+                    M_LIME
+                } else {
+                    M_HIDE
+                }
+            }
             (Kind::Weaver, 0) => gable_u(0),
             (Kind::Weaver, _) => {
                 if pu.abs() > 4.5 || pv.abs() > 5.0 || (pv.round() as i32).rem_euclid(5) == 0 {
@@ -4305,7 +4345,9 @@ impl Kind {
             Tannery => &[&[Woodcutter], &[Hunter, SheepFarm, PigFarm]],
             Leatherworker => &[&[Tannery]],
             // (A sheep farm, not a farm's hemp too: the owner, 2026-11-27.)
-            Weaver => &[&[Woodcutter], &[SheepFarm]],
+            // (The spinner its yarn: the owner, 2026-11-29.)
+            Spinner => &[&[Woodcutter], &[SheepFarm]],
+            Weaver => &[&[Woodcutter], &[Spinner]],
             TileKiln => &[&[Woodcutter], &[ClayPit]],
             Potter => &[&[Woodcutter], &[ClayPit]],
             Carpenter => &[&[Woodcutter]],

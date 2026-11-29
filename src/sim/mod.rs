@@ -188,6 +188,8 @@ pub enum Command {
     MoatAlong(u16),
     /// A gatehouse cut into a wall where the point is on it.
     CutGate(f32, f32),
+    /// Ramparts - a stair up - set onto the wall at a point (`Game::add_rampart`).
+    Rampart(f32, f32),
     /// Switches a good a workshop makes off, or on again (`Building::off`).
     Product(u16, Cargo, bool),
     /// Sets how many of a good a carpenter's is to make on order (`Building::orders`).
@@ -225,7 +227,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 33] = [
+pub const TRADES: [Kind; 34] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -260,6 +262,7 @@ pub const TRADES: [Kind; 33] = [
     Kind::Brewery,
     Kind::Tannery,
     Kind::Leatherworker,
+    Kind::Spinner,
     Kind::Weaver,
     Kind::ClayPit,
     Kind::TileKiln,
@@ -1741,6 +1744,9 @@ impl Game {
             Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)),
             Cargo::Clothes => (self.undressed as u32 + CLOTHES_KEEP).max(least(MIN_STOCK)),
             Cargo::Coats => (self.undressed as u32 + COATS_KEEP).max(least(MIN_STOCK)),
+            // Yarn for the clothes still to be woven, 2 a set, and
+            // WEAVER_YARN more: what the villagers found a weaver on.
+            Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes) + WEAVER_YARN,
             Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
             _ => 0,
         }
@@ -2207,7 +2213,7 @@ impl Game {
     /// With instant build switched on (`debug.rs`), what it marks stands at
     /// once, and an upgrade it orders is done.
     pub fn apply(&mut self, cmd: Command) -> Result<(), &'static str> {
-        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::MoatAlong(_) | Command::CutGate(..) | Command::Upgrade(_)) {
+        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::MoatAlong(_) | Command::CutGate(..) | Command::Rampart(..) | Command::Upgrade(_)) {
             return self.act(cmd);
         }
         let before = self.sites.clone();
@@ -2240,6 +2246,7 @@ impl Game {
                 self.place_line(plan, false).map(|_| ())
             }
             Command::CutGate(x, y) => self.cut_gate(x, y).map(|_| ()),
+            Command::Rampart(x, y) => self.add_rampart(x, y).map(|_| ()),
             Command::Plan(shares) => {
                 if shares.iter().map(|&s| s as u32).sum::<u32>() != 100 {
                     return Err("THE PLAN'S SHARES MUST ADD UP TO 100");
@@ -3077,7 +3084,20 @@ impl Game {
             return Err("THE TOWN HALL STAYS");
         }
         let Some(mut b) = self.buildings[idx as usize].take() else { return Ok(()) };
+        // A wall's section gone takes the ramparts set on it along (below).
+        let mut orphans: Vec<u16> = Vec::new();
         for l in self.lines.iter_mut().flatten() {
+            // (Ramparts: their stair is the wall's no more.)
+            if let Some(k) = l.ramparts.iter().position(|r| r.0 == idx) {
+                let (_, st) = l.ramparts.remove(k);
+                l.stairs.retain(|&s| s != st);
+            }
+            if let Some(p) = b.line.as_deref().filter(|_| b.kind().wall_line() && l.sections.contains(&idx)) {
+                orphans.extend(l.ramparts.iter().filter(|r| {
+                    let at = wall::at_s(&l.samples, r.1);
+                    (-1..=1).any(|dy| (-1..=1).any(|dx| p.holds(at.x as i32 + dx, at.y as i32 + dy)))
+                }).map(|r| r.0));
+            }
             l.sections.retain(|&i| i != idx);
             l.towers.retain(|&i| i != idx);
             if let Some(k) = l.gates.iter().position(|&i| i == idx) {
@@ -3151,6 +3171,9 @@ impl Game {
                 n.timer = 0;
                 n.path.clear();
             }
+        }
+        for r in orphans {
+            let _ = self.pull_down(r, whole);
         }
         Ok(())
     }

@@ -286,9 +286,15 @@ impl Session {
     /// new company's size, `-` `+` and `HIRE`; what each recruit takes, and
     /// how much of it is in store; the companies raised there (a click picks
     /// one out); its rally point; a war stable's troop.
+    /// Is the own panel of the pinned building (or the held one) showing?
+    pub(super) fn own_panel(&self, held: bool) -> bool {
+        let close = Some(if held { Close::HeldPanel } else { Close::PinnedPanel });
+        [self.garrison_panel(), self.planner_panel(), self.paving_panel()].into_iter().flatten().any(|p| p.close == close)
+    }
+
     pub(super) fn garrison_panel(&self) -> Option<ArmyPanel> {
         let game = &self.game;
-        let g = [self.pinned, self.held].into_iter().flatten().find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
+        let g = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.no_panel.contains(i)).find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
         let b = game.buildings.get(g as usize)?.as_ref().filter(|b| b.built && is_garrison(b.kind()))?;
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
@@ -409,7 +415,7 @@ impl Session {
         }
         p.planks(&mut y, &row);
         p.h = y + PANEL_PAD - GAP;
-        p.close = Some(if Some(g) == self.held { Close::Held } else { Close::Pinned });
+        p.close = Some(if Some(g) == self.held { Close::HeldPanel } else { Close::PinnedPanel });
         Some(p)
     }
 
@@ -542,25 +548,22 @@ impl Session {
         // Each stands left of the cards open at the right and of the panel
         // before it, under the wave timer (the owner, 2026-11-28: what was
         // clicked and its panel together) - not past the left-hand buttons,
-        // nor over the minimap. A building's panel has its card's X and pin
-        // beside it, and none of its own.
+        // nor over the minimap. A building's panel has an X and a pin of
+        // its own, and closes apart from its card (2026-11-29).
         let (mx, my, ..) = super::minimap_rect(fw, fh);
         let mut edge = self.dock_edge(fw, fh);
-        let dock = |mut p: ArmyPanel, own: bool, edge: &mut i32| {
+        let dock = |mut p: ArmyPanel, edge: &mut i32| {
             if RIGHT_TOP + p.h > my - 2 {
                 *edge = (*edge).min(mx);
             }
             p.x = (*edge - 2 - p.w).max(super::beside_side_buttons());
             p.y = self.dock_y(p.x, p.w, p.h, fw, fh);
             *edge = p.x;
-            if own {
-                p.close = None;
-            }
             p
         };
         let mut panels: Vec<ArmyPanel> = Vec::new();
         for p in [self.garrison_panel(), self.planner_panel(), self.paving_panel()].into_iter().flatten() {
-            panels.push(dock(p, true, &mut edge));
+            panels.push(dock(p, &mut edge));
         }
         if let Some(p) = self.plan_panel(fw, fh) {
             if self.plan_at.is_none() {
@@ -569,7 +572,7 @@ impl Session {
             panels.push(p);
         }
         if let Some(p) = self.order_menu() {
-            panels.push(dock(p, false, &mut edge));
+            panels.push(dock(p, &mut edge));
         }
         panels
     }
@@ -725,7 +728,7 @@ impl Session {
     pub(super) fn paving_panel(&self) -> Option<ArmyPanel> {
         let game = &self.game;
         let yard = |i: &u16| game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::PavingYard);
-        let i = [self.pinned, self.held].into_iter().flatten().find(yard)?;
+        let i = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.no_panel.contains(i)).find(yard)?;
         let b = game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let inner = p.inner();
@@ -749,13 +752,13 @@ impl Session {
         p.figure(PANEL_PAD + inner - art::TOP_ICON - 2 - text_width(&free), y, free.clone(), DIM, Look::Pic(art::Pic::NoWork), format!("FREE HANDS: {free}"));
         y += LINE;
         p.h = y + PANEL_PAD - GAP;
-        p.close = Some(if Some(i) == self.held { Close::Held } else { Close::Pinned });
+        p.close = Some(if Some(i) == self.held { Close::HeldPanel } else { Close::PinnedPanel });
         Some(p)
     }
 
     pub(super) fn planner_panel(&self) -> Option<ArmyPanel> {
         let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::TownPlanner);
-        let i = [self.pinned, self.held].into_iter().flatten().find(planner)?;
+        let i = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.no_panel.contains(i)).find(planner)?;
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let mut y = PANEL_PAD;
@@ -766,7 +769,7 @@ impl Session {
         p.rule(&mut y);
         self.zone_rows(&mut p, &mut y, i);
         p.h = y + PANEL_PAD - GAP;
-        p.close = Some(if Some(i) == self.held { Close::Held } else { Close::Pinned });
+        p.close = Some(if Some(i) == self.held { Close::HeldPanel } else { Close::PinnedPanel });
         Some(p)
     }
 

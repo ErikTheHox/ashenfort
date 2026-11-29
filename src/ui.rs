@@ -267,6 +267,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Smelter),
             Tool::Build(Kind::CharcoalBurner),
             Tool::Build(Kind::Tannery),
+            Tool::Build(Kind::Spinner),
             Tool::Build(Kind::Weaver),
             Tool::Build(Kind::TileKiln),
             Tool::Build(Kind::Potter),
@@ -319,6 +320,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Ballista),
             // (Last, the keys before it as they were: 2026-11-27.)
             Tool::Build(Kind::TrainingGround),
+            // (And after it, for the same reason: 2026-11-29.)
+            Tool::Build(Kind::Rampart),
         ],
     ),
 ];
@@ -383,10 +386,16 @@ struct Open {
 /// What a panel's X closes (`Session::close_x`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Close {
-    /// The pinned card (and with it a garrison's panel or the town plan).
+    /// The pinned card (and with it the town plan; a building's own panel
+    /// stays, `PinnedPanel`).
     Pinned,
     /// The card held by its pin (`Session::held`).
     Held,
+    /// The pinned building's own panel (a garrison's, a town planner's, a
+    /// paving yard's), and the held building's: closed apart from its card
+    /// (the owner, 2026-11-29).
+    PinnedPanel,
+    HeldPanel,
     Plan,
     Picked,
     War,
@@ -509,6 +518,14 @@ fn losses_lines(g: &Game) -> Vec<String> {
 
 /// The latest losses the people's tip lists.
 const LOSSES_SHOWN: usize = 5;
+
+/// A loss told apart from the others (`Session::losses_cleared`): its tick
+/// and its place.
+type LossKey = (u64, u32, u32);
+
+fn loss_key(l: &crate::sim::remember::Lost) -> LossKey {
+    (l.tick, l.x.to_bits(), l.y.to_bits())
+}
 
 /// A batch as the build menu's tip shows it: what goes in, each good with
 /// how many, and what comes out.
@@ -645,6 +662,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => "AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - EVERY HIDE THERE IS, WHILE THERE IS ROOM FOR THE LEATHER".to_string(),
             Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, FOR THOSE WITH NOTHING WARM BY SPRING AND A STOCK BY THE PEOPLE - ARMOUR FIRST; THEN PLAIN CLOTHES OF 2 LEATHER WHILE CLOTHES ARE SHORT".to_string(),
+            Kind::Spinner => format!("WOOL FIRST, KEEPING {WOOL_KEEP} FOR THE COATS, THEN HEMP - WHILE THE WEAVER WILL WANT THE YARN"),
             Kind::Weaver => "FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
@@ -696,6 +714,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
+        Kind::Rampart => &["STAIRS UP ONTO A WALL WHERE IT HAS NONE: CLICK THE WALL, THEY GO ON ITS INSIDE", "A COMPANY POSTED ON THE WALL GOES UP BY THE NEAREST STAIRS - THE WHITE BARS ARE THE WAYS UP THERE ARE"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT"],
         Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, TWICE A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON A TOWER'S PLATFORM - SET BY A WALL, IT GOES ONTO IT"],
@@ -795,6 +814,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Smelter => "smelter",
         Kind::CharcoalBurner => "charcoal",
         Kind::Tannery => "tannery",
+        Kind::Spinner => "spinner",
         Kind::Weaver => "weaver",
         Kind::TileKiln => "tile_kiln",
         Kind::Potter => "potter",
@@ -820,6 +840,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::StoneWall => "stone_wall",
         Kind::Moat => "moat",
         Kind::Gate => "gatehouse",
+        Kind::Rampart => "ramparts",
         Kind::Tower => "tower",
         Kind::Ballista => "ballista",
         Kind::TownHall => "town_hall",
@@ -1208,6 +1229,10 @@ pub struct Session {
     /// latest loss was, again to the one before (`loss_turn`).
     top_people: std::cell::Cell<bool>,
     loss_turn: usize,
+    /// The loss's skull on the map pointed at (`draw_losses`): a click
+    /// takes it away (the owner, 2026-11-29); those taken away.
+    loss_pointed: std::cell::Cell<Option<LossKey>>,
+    losses_cleared: Vec<LossKey>,
     dead_turn: usize,
     /// Where the top bar's arrows were last drawn (their left edge): for
     /// the headless shots to point at them.
@@ -1264,6 +1289,11 @@ pub struct Session {
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
+    /// The pinned and held buildings whose card has been closed while their
+    /// own panel stays, and those whose panel has been closed while their
+    /// card stays (`Close::PinnedPanel`). Neither left: the building is let go.
+    no_card: Vec<u16>,
+    no_panel: Vec<u16>,
     /// The panels' Xs drawn last frame, and what each closes: a press on
     /// one closes that panel and goes no further.
     closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
@@ -1435,6 +1465,8 @@ impl Session {
             top_necro: Default::default(),
             top_people: Default::default(),
             loss_turn: 0,
+            loss_pointed: Default::default(),
+            losses_cleared: Vec::new(),
             dead_turn: 0,
             top_arrows_x: Default::default(),
             typing: None,
@@ -1465,6 +1497,8 @@ impl Session {
             card_scroll: Vec::new(),
             card_grab: None,
             plan_shut: false,
+            no_card: Vec::new(),
+            no_panel: Vec::new(),
             closers: Default::default(),
             pins: Default::default(),
             kept: 0,
@@ -1555,8 +1589,19 @@ impl Session {
     fn close(&mut self, c: Close) {
         self.kept &= !(1 << c as u32);
         match c {
-            Close::Pinned => self.pinned = None,
-            Close::Held => self.held = None,
+            // A building's card and its own panel close one at a time; the
+            // building is let go with the last of them.
+            Close::Pinned | Close::Held | Close::PinnedPanel | Close::HeldPanel => {
+                let held = matches!(c, Close::Held | Close::HeldPanel);
+                let card = matches!(c, Close::Pinned | Close::Held);
+                let slot = if held { self.held } else { self.pinned };
+                let other = if card { self.own_panel(held) } else { slot.is_some_and(|i| !self.no_card.contains(&i)) };
+                match slot {
+                    Some(i) if other => if card { self.no_card.push(i) } else { self.no_panel.push(i) },
+                    _ if held => self.held = None,
+                    _ => self.pinned = None,
+                }
+            }
             Close::Plan => self.plan_shut = true,
             Close::Picked => self.picked.clear(),
             Close::War => self.war = false,
@@ -1602,7 +1647,7 @@ impl Session {
 
     /// Whether a panel is pinned (the held card always is).
     fn kept(&self, c: Close) -> bool {
-        c == Close::Held || self.kept & (1 << c as u32) != 0
+        matches!(c, Close::Held | Close::HeldPanel) || self.kept & (1 << c as u32) != 0
     }
 
     /// The panels open, to put back those pinned that anything but their X
@@ -1694,11 +1739,14 @@ impl Session {
 
     /// A skull over each place someone was lost in the last LOSS_MARK_TICKS
     /// (`fw` x `fh` the world's frame, the skulls in the UI's pixels); the
-    /// line of the one the mouse is on, if any.
+    /// line of the one the mouse is on, if any. None for old age, nor for
+    /// one clicked away (the owner, 2026-11-29).
     fn draw_losses(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {
         let (now, half) = (self.game.clock.tick, art::TOP_ICON / 2);
         let mut pointed = None;
-        for l in self.game.losses.iter().filter(|l| l.tick + LOSS_MARK_TICKS > now) {
+        self.loss_pointed.set(None);
+        let shown = |l: &&crate::sim::remember::Lost| l.tick + LOSS_MARK_TICKS > now && l.cause != crate::sim::remember::Loss::OldAge && !self.losses_cleared.contains(&loss_key(l));
+        for l in self.game.losses.iter().filter(shown) {
             let (fx, fy) = self.cam.to_frame(fw, fh, l.x, l.y);
             let (x, y) = (fx * ui.w as i32 / fw.max(1) as i32 - half, fy * ui.h as i32 / fh.max(1) as i32 - half);
             if x < -art::TOP_ICON || y < TOP_BAR || x > ui.w as i32 || y > ui.h as i32 {
@@ -1707,7 +1755,8 @@ impl Session {
             art::sign_plate(ui, x - 2, y - 2, art::TOP_ICON + 4, art::pal::DANGER);
             art::pic(ui, art::Pic::Skull, x, y);
             if (x - 2..x + art::TOP_ICON + 2).contains(&mouse.0) && (y - 2..y + art::TOP_ICON + 2).contains(&mouse.1) {
-                pointed = Some(format!("{} - {}", when(l.tick), l.cause.name()));
+                pointed = Some(format!("{} - {} - CLICK: TAKE IT AWAY", when(l.tick), l.cause.name()));
+                self.loss_pointed.set(Some(loss_key(l)));
             }
         }
         pointed
@@ -1776,8 +1825,8 @@ impl Session {
             (Some(c), _) => self.close(c),
             // A building's card pinned is held: it stays, and the next opens
             // beside it; the held one's pin lets it go, the other card again.
-            (None, Some(Close::Pinned)) => self.held = self.pinned.take(),
-            (None, Some(Close::Held)) => self.pinned = self.held.take(),
+            (None, Some(Close::Pinned | Close::PinnedPanel)) => self.held = self.pinned.take(),
+            (None, Some(Close::Held | Close::HeldPanel)) => self.pinned = self.held.take(),
             (None, Some(c)) => self.kept ^= 1 << c as u32,
             (None, None) => {}
         }
@@ -1945,6 +1994,16 @@ impl Session {
         if self.held.is_some() && self.held_card(fw as i32, fh as i32).is_none() {
             self.held = None;
         }
+        // What was closed of a building is forgotten with the building; a
+        // card closed whose panel is gone too lets the building go.
+        for held in [false, true] {
+            if (if held { self.held } else { self.pinned }).is_some_and(|i| self.no_card.contains(&i)) && !self.own_panel(held) {
+                *(if held { &mut self.held } else { &mut self.pinned }) = None;
+            }
+        }
+        let cards = [self.pinned, self.held];
+        self.no_card.retain(|i| cards.contains(&Some(*i)));
+        self.no_panel.retain(|i| cards.contains(&Some(*i)));
         let (open_i, held_i) = (self.pinned, self.held);
         self.card_scroll.retain(|s| Some(s.0) == open_i || Some(s.0) == held_i);
         // The cards open: the held one and the other, each in its place
@@ -1954,7 +2013,7 @@ impl Session {
         // held, while it is): its parts answer only inside the band, off the
         // bar (`cmx`, `cmy`), and are found where they are drawn, `first`
         // pixels up.
-        let slots: Vec<(u16, (i32, i32, card::Card))> = [self.held.zip(self.held_card(fw as i32, fh as i32)), self.pinned.zip(self.pinned_card(fw as i32, fh as i32))].into_iter().flatten().collect();
+        let slots: Vec<(u16, (i32, i32, card::Card))> = [self.held.zip(self.held_card(fw as i32, fh as i32)), self.pinned.zip(self.pinned_card(fw as i32, fh as i32))].into_iter().flatten().filter(|s| !self.no_card.contains(&s.0)).collect();
         let bars: Vec<Option<scroll::Bar>> = slots.iter().map(|(i, (x, y, card))| card_bar(*x, *y, card.size(), self.card_foot(*x, card.size().0, fw as i32, fh as i32), self.scrolled(*i))).collect();
         let bands: Vec<(i32, i32, i32, i32)> = slots.iter().zip(&bars).map(|((_, (x, y, card)), bar)| (*x, *y, card.size().0, bar.map_or(card.size().1, |b| b.shown as i32))).collect();
         let over = |(x, y, w, h): (i32, i32, i32, i32)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my);
@@ -2099,6 +2158,15 @@ impl Session {
         let on_wave = (self.game.next_raid().is_some() && inside(wave_plaque(fw as i32))) || inside(war_map_button(fw as i32));
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let over_ui = on_welcome || on_wall_box || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        // A loss's skull on the map clicked: taken away, the loss still
+        // listed and counted (the owner, 2026-11-29).
+        let on_loss = self.loss_pointed.get().filter(|_| !over_ui);
+        if let (Some(k), true) = (on_loss, input.left_pressed) {
+            let now = self.game.clock.tick;
+            self.losses_cleared.retain(|c| c.0 + LOSS_MARK_TICKS > now);
+            self.losses_cleared.push(k);
+        }
+        let over_ui = over_ui || on_loss.is_some();
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(..) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -2437,6 +2505,17 @@ impl Session {
                     }
                 }
             }
+            // Ramparts go onto a wall where it is clicked, on its inside.
+            Tool::Build(Kind::Rampart) => {
+                if let Ok((_, _, pose, ..)) = self.game.rampart_at(wx, wy) {
+                    ghost = vec![(pose, None)];
+                }
+                if input.left_pressed && !over_ui {
+                    if let Err(why) = self.game.apply(Command::Rampart(wx, wy)) {
+                        self.say(why);
+                    }
+                }
+            }
             Tool::Build(kind) => {
                 if input.left_pressed && !over_ui {
                     self.anchor = Some((wx, wy));
@@ -2596,6 +2675,10 @@ impl Session {
                 } else if hit.is_some() && hit == self.game.hall {
                     self.people = !self.people;
                     self.pinned = hit.filter(|_| self.people);
+                } else if let Some(i) = carded.filter(|i| self.pinned == carded && (self.no_card.contains(i) || self.no_panel.contains(i))) {
+                    // (Clicked again with its card or its panel closed: both back.)
+                    self.no_card.retain(|&c| c != i);
+                    self.no_panel.retain(|&c| c != i);
                 } else if carded.is_some() {
                     self.pinned = carded.filter(|_| self.pinned != carded);
                 }
@@ -2691,7 +2774,7 @@ impl Session {
                     }
                 }
             }
-            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista)) {
+            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::Rampart)) {
                 self.draw_dead_route(target);
                 // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
@@ -3374,7 +3457,6 @@ impl Session {
                 let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
                 format!("{} - {adults}/{grown} ADULTS - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}", k.name(), b.input, PANTRY_DAYS * beds as u32)
             }
-            Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
                 Some(s) if s.crop >= CATTLE && s.fenced => format!("{workers} - {} {}{held}", s.herd, FARM_NAMES[s.crop as usize]),
                 Some(s) if s.crop >= CATTLE => format!("{workers} - FENCING FOR {}", FARM_NAMES[s.crop as usize]),
@@ -3422,6 +3504,7 @@ impl Session {
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
+            Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
@@ -3433,6 +3516,7 @@ impl Session {
             Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
+            Kind::Spinner => format!("{workers} - {} WOOL OR HEMP TO WORK ON{held}", b.input),
             Kind::TileKiln | Kind::Potter => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
             Kind::ClayPit => format!("{workers}{held}"),
             Kind::Ballista => {
@@ -5472,6 +5556,50 @@ mod tests {
 
     /// The town plan has a pin of its own (the owner, 2026-11-24): pinned,
     /// it stays open with the hall's card closed and another building's card
+    /// A garrison's card and its panel close one at a time, each by its own
+    /// X, in either order; the garrison is let go with the last of them, and
+    /// clicked again both are back (the owner, 2026-11-29).
+    #[test]
+    fn a_garrisons_card_and_panel_close_one_at_a_time() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (640, 360);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let idle = Input { mx: 0, my: 100, ..Default::default() };
+        let x_of = |s: &Session, c: Close| s.closers.borrow().iter().find(|r| r.1 == c).map(|r| (r.0.0 + r.0.2 / 2, r.0.1 + r.0.3 / 2));
+        let click = |s: &mut Session, (mx, my): (i32, i32), world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, world, ui);
+        };
+        let shown = |s: &Session| (x_of(s, Close::Pinned).is_some(), x_of(s, Close::PinnedPanel).is_some());
+        for first in [Close::Pinned, Close::PinnedPanel] {
+            let second = if first == Close::Pinned { Close::PinnedPanel } else { Close::Pinned };
+            s.pinned = Some(g);
+            s.frame(&idle, 0.0, &mut world, &mut ui);
+            assert_eq!(shown(&s), (true, true), "the card and the panel, each with an X");
+            let at = x_of(&s, first).unwrap();
+            click(&mut s, at, &mut world, &mut ui);
+            assert_eq!((s.pinned, shown(&s)), (Some(g), (first != Close::Pinned, first == Close::Pinned)), "{first:?} closed, the other stays");
+            let at = x_of(&s, second).unwrap();
+            click(&mut s, at, &mut world, &mut ui);
+            assert_eq!((s.pinned, shown(&s)), (None, (false, false)), "{second:?} closed too: the garrison let go");
+        }
+        // One closed, the garrison opened anew: both back.
+        s.pinned = Some(g);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        let at = x_of(&s, Close::PinnedPanel).unwrap();
+        click(&mut s, at, &mut world, &mut ui);
+        s.pinned = None;
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        s.pinned = Some(g);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        assert_eq!(shown(&s), (true, true), "opened anew, both are back");
+    }
+
     /// open; its X closes it, and it is gone till the hall's card is opened.
     #[test]
     fn the_town_plan_pinned_stays_open() {
@@ -5972,6 +6100,32 @@ mod tests {
         assert!(s.wave_skulls(ui, w, h).is_empty(), "none with the war map off");
     }
 
+    /// A skull marks where someone was lost, for a day - none for old age;
+    /// clicked, it is taken away, the loss still listed (the owner,
+    /// 2026-11-29).
+    #[test]
+    fn a_loss_skull_is_clicked_away_and_old_age_has_none() {
+        use crate::sim::remember::{Loss, Lost};
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let tick = game.clock.tick;
+        game.losses.push(Lost { cause: Loss::OldAge, tick, x: 256.0, y: 256.0 });
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let (fx, fy) = s.cam.to_frame(w, h, 256.0, 256.0);
+        let at = |press: bool| Input { mx: fx, my: fy, left_pressed: press, left_down: press, ..Default::default() };
+        s.frame(&at(false), 0.0, &mut world, &mut ui);
+        assert!(s.loss_pointed.get().is_none(), "no skull for old age");
+        s.game.losses.push(Lost { cause: Loss::Starved, tick, x: 256.0, y: 256.0 });
+        s.frame(&at(false), 0.0, &mut world, &mut ui);
+        assert!(s.loss_pointed.get().is_some(), "a skull for one who starved");
+        s.frame(&at(true), 0.0, &mut world, &mut ui);
+        s.frame(&at(false), 0.0, &mut world, &mut ui);
+        assert!(s.loss_pointed.get().is_none(), "clicked away");
+        assert_eq!(s.game.losses.len(), 2, "both still listed");
+    }
+
     /// The war map's button under the gear (the owner, 2026-11-26): clicked,
     /// the war map goes off; clicked again, on - as T does.
     #[test]
@@ -6276,7 +6430,7 @@ mod tests {
         let clear = |p: &army::ArmyPanel| p.x >= beside_side_buttons() && (p.x + p.w <= mx || p.y + p.h <= my);
         let panels = s.army_panels(fw, fh);
         let p = panels.first().expect("the garrison's panel");
-        assert!((p.x + p.w + 2, p.y) == (cx, cy) && p.close.is_none() && clear(p), "against its card's left side, with no X of its own: {} + {} by {cx}", p.x, p.w);
+        assert!((p.x + p.w + 2, p.y) == (cx, cy) && p.close == Some(Close::PinnedPanel) && clear(p), "against its card's left side, with an X of its own: {} + {} by {cx}", p.x, p.w);
         s.game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
         s.picked = vec![s.game.companies[0].id];
         let panels = s.army_panels(fw, fh);

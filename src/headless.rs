@@ -895,6 +895,7 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 0, kind: Kind::Leatherworker, x: 380.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Tannery, x: 100.5, y: 300.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Weaver, x: 150.5, y: 250.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Spinner, x: 80.5, y: 220.5, dx: 0.0, dy: 1.0 },
             ];
             let mut placed = Vec::new();
             for p in shops {
@@ -944,6 +945,9 @@ pub fn run(args: &Args) {
                 save_png(&frame, &Path::new(&args.out).join(format!("workshops_{k}.png")), 6);
                 renderer.render(&game, &Camera { x: 110.0, y: 300.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
                 save_png(&frame, &Path::new(&args.out).join(format!("tannery_{k}.png")), 6);
+                // The spinner and the weaver: yarn spun, and woven.
+                renderer.render(&game, &Camera { x: 115.0, y: 235.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
+                save_png(&frame, &Path::new(&args.out).join(format!("spinner_{k}.png")), 6);
             }
         }
         "market" => {
@@ -1546,11 +1550,24 @@ pub fn run(args: &Args) {
             game.set_stock(Cargo::Stone, 400);
             let plan = game.plan_line(Kind::StoneWall, (60.0, 300.0), None, (250.0, 330.0), false);
             let _ = game.place_line(plan, false);
+            // Ramparts on the slanted wall, between the stairs it was laid
+            // with: the first built, the second marked out.
+            let slant = game.building_at(303.0, 139.0).and_then(|i| game.line_of(i));
+            let between: Vec<(f32, f32)> = slant.and_then(|l| game.lines[l as usize].as_ref()).map_or(Vec::new(), |l| l.stairs.windows(2).map(|w| l.point((w[0] + w[1]) / 2.0, 0.0)).collect());
+            let mut ramparts = (370.0, 210.0);
+            for (k, at) in between.into_iter().take(2).enumerate() {
+                match game.add_rampart(at.0, at.1) {
+                    Ok(i) if k == 0 => game.finish(i),
+                    Ok(_) => ramparts = at,
+                    Err(e) => println!("  no ramparts at {at:?}: {e}"),
+                }
+            }
+            println!("  ramparts: {}", game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Rampart).count());
             for _ in 0..200 {
                 game.tick();
             }
             let mut frame = Frame::new(240, 135);
-            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0), ("walls_site", 155.0, 310.0), ("walls_curve", 400.0, 390.0)] {
+            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0), ("walls_ramparts", ramparts.0, ramparts.1), ("walls_site", 155.0, 310.0), ("walls_curve", 400.0, 390.0)] {
                 renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
             }
@@ -2606,10 +2623,10 @@ fn title_scene(args: &Args) {
 }
 
 /// Every kind with places to work at (`Kind::jobs`).
-const WORKPLACES: [Kind; 33] = [
+const WORKPLACES: [Kind; 34] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
-    Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
+    Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Spinner, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
     Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::Graveyard, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner, Kind::MassGrave,
     Kind::Henhouse,
 ];
@@ -3224,6 +3241,10 @@ fn ui_shots(game: Game, args: &Args) {
     session.game.losses.push(lost);
     session.game.starved += 1;
     snap(&mut session, Input { mx: 14, my: 6, ..Default::default() }, "losses");
+    // Its skull pointed at, then clicked away (the owner, 2026-11-29).
+    let (sx, sy) = session.cam.to_frame(480, 270, lost.x, lost.y);
+    snap(&mut session, Input { mx: sx, my: sy, ..Default::default() }, "loss_pointed");
+    snap(&mut session, Input { mx: sx, my: sy, left_pressed: true, left_down: true, ..Default::default() }, "loss_clicked");
     session.game.losses.pop();
     session.game.starved -= 1;
     // The build menu's tip: costs by icon, what it makes as its card's band.
@@ -3441,6 +3462,17 @@ fn ui_shots(game: Game, args: &Args) {
         (session.cam.zoom, session.tool) = (zoom_was, tool_was);
     }
     session.cam.zoom = zoom;
+    // Ramparts in hand over the wall laid below: where they would go on its
+    // inside, the ways up it has as white bars; clicked, their site.
+    session.pick(Tool::Build(Kind::Rampart));
+    let on = (cx + 75.0, cy + 72.5);
+    let at = session.cam.to_frame(480, 270, on.0, on.1);
+    let over = Input { mx: at.0 * UI_DETAIL as i32, my: at.1 * UI_DETAIL as i32, world_mouse: Some(at), ..Default::default() };
+    snap(&mut session, over.clone(), "ramparts_tool");
+    drive(&mut session, on, true, true);
+    drive(&mut session, on, false, false);
+    println!("  ramparts marked out with the tool: {}", session.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Rampart).count());
+    snap(&mut session, Input { mx: over.mx + 160, ..over }, "ramparts_site");
     (session.tool, session.menu) = (Tool::None, None);
 }
 

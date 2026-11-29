@@ -101,7 +101,7 @@ fn at_work(kind: Kind, days: u32) -> Run {
 fn every_workplace_makes_its_goods() {
     let kinds = [
         Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Mill, Kind::Bakery, Kind::Smelter, Kind::Smithy, Kind::Tannery,
-        Kind::Leatherworker, Kind::Weaver, Kind::ClayPit, Kind::TileKiln, Kind::Potter,
+        Kind::Leatherworker, Kind::Spinner, Kind::Weaver, Kind::ClayPit, Kind::TileKiln, Kind::Potter,
     ];
     let mut wrong = Vec::new();
     for kind in kinds {

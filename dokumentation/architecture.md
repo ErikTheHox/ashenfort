@@ -78,7 +78,7 @@ landed on the window, and without the keys while a figure is typed. What the too
 game's: `Game::debug` (`Debug`: `instant_build`, `instant_garrison`, `used`; kept in the save)
 and, for the dead on their own, `Game::raids`.
 - *Instant build* is in `Game::apply`, the one door every player command comes through: for
-  `Place`, `PlaceLine`, `MoatAlong`, `CutGate` and `Upgrade` it notes the sites before, runs
+  `Place`, `PlaceLine`, `MoatAlong`, `CutGate`, `Rampart` and `Upgrade` it notes the sites before, runs
   the command as ever (`Game::act`), and `finish`es every site that is new (`build_at_once`) -
   so what the villagers found, which never comes through `apply`, is untouched. An arrow
   supply so finished is stocked (`stock_supply`: `put` to its room, the bolts `put_over`, both
@@ -556,8 +556,11 @@ the lane are kept ground (`Pose::owns`, `keeps_ground`) from the day the site is
 clear) adds a lamb for every three head in spring up to `FLOCK_SIZE`; from the first day of
 summer shears `WOOL_PER_HEAD` a head into `stored` as room allows, `made[0]` (reset each spring)
 counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and hides into
-`yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). A farm
-in winter spins wool when the town has no hemp and more than `WOOL_KEEP` wool (`recipe_of`).
+`yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). The
+spinner (`Kind::Spinner`, since 2026-11-29; a farm in winter until then) spins wool while the town
+holds more than `WOOL_KEEP`, else hemp (`recipe_of`; `recipe` gives wool, for the card), one of
+the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each set of clothes short of
+their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked_up`).
 Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
 ground instead of forest.
 
@@ -721,7 +724,18 @@ the door and up to those places. `manned_by_soldiers` keeps the town guards (`np
 
 **The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
 `stair_pixels` on the inside, kept only where steps and foot are on open ground); their pixels
-join the section they stand in, and `Line::stairs` keeps where they are. A soldier up on a wall
+join the section they stand in, and `Line::stairs` keeps where they are. **Ramparts**
+(`Kind::Rampart`, since 2026-11-29) are a stair the player sets: `Game::rampart_at(x, y)` finds
+the wall's section within a stair's depth of the point, the sample of its line nearest it, and
+answers the line, how far along, the pose, the foot (the door) and the pixels (`stair_pixels`
+less the wall's own, each with how far out from the face it is - the order they go up in) or
+why not; `add_rampart` (`Command::Rampart`) places them with `place_with` as a building with a
+`Piece` of its own, as a wall's section is, and writes the stair into `Line::stairs` and
+`Line::ramparts` (building, stair). Nothing else knows them apart: `stair_open` asks for wall
+cover on the steps, so the stair counts once they are built. `pull_down` takes the stair out
+of the line with the building, and with a wall's section the ramparts whose place on the wall
+that section held; `cut_wall` those whose stair it cut. The kind is not `laid` (it has a door,
+the foot, that others keep clear, and a card of its own) and does not burn. A soldier up on a wall
 is `Soldier::up = Some(Up { line, s, d })`: their x and y are always `Line::point(s, d)`
 (`wall::at_s` interpolates the samples by length), and `Game::step_up` moves s or d by at most
 their pace (half on a stair; along a bend the step is scaled so the outer side is no faster) -
@@ -2349,6 +2363,16 @@ no way at all (`Search::Nowhere`) halts it at the last open ground toward the go
 searching again every `SOLDIER_LOST` ticks - halted there on a march, the march ends and its post
 is where it stands; one given up as too far leaves it to go straight on
 as before (since 2026-11-26: `tests/pathing.rs`).
+
+**A building's card and its own panel close one at a time** (the owner, 2026-11-29: "each
+window in the garrison individually closable"; before, the panel had no X and went with the
+card's). A garrison's, a town planner's and a paving yard's panel carries `Close::PinnedPanel`
+(or `HeldPanel`), with an X and a pin of its own. `Session::close` puts the building in
+`no_card` (the card's X, while its panel shows) or `no_panel` (the panel's X, while its card
+shows); with the other already closed the building is let go (`pinned`/`held` to `None`).
+The card list and `dock_edge` leave out a `no_card` building, the three panel builders a
+`no_panel` one; both lists forget a building once it is neither pinned nor held, and a click
+on the building with one of the two closed brings both back.
 
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the

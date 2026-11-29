@@ -599,6 +599,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Well => Some(Cargo::Water),
         Kind::Brewery => Some(Cargo::Ale),
         Kind::Weaver => Some(Cargo::Clothes),
+        Kind::Spinner => Some(Cargo::Yarn),
         Kind::ClayPit => Some(Cargo::Clay),
         Kind::TileKiln => Some(Cargo::RoofTiles),
         Kind::Potter => Some(Cargo::Pottery),
@@ -680,6 +681,8 @@ pub fn recipes(kind: Kind) -> Vec<Recipe> {
 pub fn recipe(kind: Kind) -> Option<Recipe> {
     match kind {
         Kind::Mill => Some((Cargo::Grain, Cargo::Flour, 1, 1, MILL_TICKS)),
+        // (Wool, or hemp when the wool is down to WOOL_KEEP: `Game::recipe_of`.)
+        Kind::Spinner => Some((Cargo::Wool, Cargo::Yarn, 1, 1, SPIN_TICKS)),
         Kind::Weaver => Some((Cargo::Yarn, Cargo::Clothes, 2, 1, WEAVE_TICKS)),
         // A clay pit needs nothing brought to it; a tile kiln a unit of wood
         // a batch besides (`extras`).
@@ -1595,9 +1598,10 @@ impl Game {
     /// mill, the bakery, the smithy - and a farm in winter, spinning.
     pub fn recipe_of(&self, job: u16) -> Option<Recipe> {
         match self.kind_of(job)? {
-            // (Wool when there is no hemp, leaving WOOL_KEEP for the coats.)
-            Kind::Farm if self.clock.season() == WINTER => {
-                let from = if self.hemp == 0 && self.wool > WOOL_KEEP { Cargo::Wool } else { Cargo::Hemp };
+            // A spinner spins wool first, leaving WOOL_KEEP for the coats,
+            // then hemp.
+            Kind::Spinner => {
+                let from = if self.wool > WOOL_KEEP { Cargo::Wool } else { Cargo::Hemp };
                 Some((from, Cargo::Yarn, 1, 1, SPIN_TICKS))
             }
             // A brewery brews from barley if there is any, else from honey or
@@ -1875,10 +1879,10 @@ impl Game {
         let digging = b.sweep.as_ref().is_some_and(|s| s.task != Task::Idle);
         match b.kind() {
             // Fencing needs wood.
-            // Under the winter snow the farmers spin, if there is hemp.
-            // Under the winter snow the farmers spin, if there is hemp, or
-            // clear forest for next year's fields.
-            Kind::Farm if self.clock.season() == WINTER => self.clearing(job) || self.can_process(b, self.recipe_of(job)),
+            // Under the winter snow the farmers clear forest for next year's
+            // fields, if there is any to clear (they spun yarn too until
+            // 2026-11-29, now the spinner's).
+            Kind::Farm if self.clock.season() == WINTER => self.clearing(job),
             // (A fence needs the wood lying at the farm, felled or carried there.)
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
             // The planned industries work while the town is short of what they
@@ -1904,6 +1908,8 @@ impl Game {
             Kind::Tannery => self.count(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
             // A weaver weaves while people will go without by spring.
             Kind::Weaver => self.clothes < self.stock_aim(Cargo::Clothes) && self.can_process(b, recipe(b.kind())),
+            // A spinner spins while the weaver will want the yarn.
+            Kind::Spinner => !self.stocked_up(Kind::Spinner) && self.can_process(b, self.recipe_of(job)),
             // A clay pit digs while the stores are short of clay; a tile kiln
             // fires while the houses roofing in tiles want more.
             Kind::ClayPit => self.clay < CLAY_KEEP && self.can_process(b, recipe(b.kind())),
@@ -3615,13 +3621,13 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Henhouse | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Henhouse | Kind::Well | Kind::Brewery | Kind::Spinner | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard | Kind::MassGrave => {
                         n.path.clear();
                         n.next = 0;
                     }
-                    // In winter, in the barn at the spinning wheel.
+                    // In winter, in the barn.
                     Kind::Farm if self.clock.season() == WINTER => {}
                     _ => return self.pick_field_spot(n),
                 }
@@ -3667,7 +3673,7 @@ impl Game {
         self.decide(n, phase, day);
     }
 
-    /// One tick at a mill, a bakery, a smithy or a farm's spinning wheel: a batch is done every so often while
+    /// One tick at a mill, a bakery, a smithy or a spinner's wheel: a batch is done every so often while
     /// there is something to work on and room for what is made. When there is
     /// not, the worker takes what is ready to a store - and comes back with
     /// another sack.
@@ -3690,7 +3696,7 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(kind @ (Kind::Weaver | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter)) => self.stocked_up(kind),
+            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter)) => self.stocked_up(kind),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
@@ -3782,6 +3788,7 @@ impl Game {
     pub(super) fn stocked_up(&self, kind: Kind) -> bool {
         match kind {
             Kind::Weaver => self.clothes >= self.stock_aim(Cargo::Clothes),
+            Kind::Spinner => self.count(Cargo::Yarn) >= self.stock_aim(Cargo::Yarn),
             Kind::Tannery => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
             Kind::ClayPit => self.clay >= CLAY_KEEP,
             Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
@@ -4545,8 +4552,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
-            Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
