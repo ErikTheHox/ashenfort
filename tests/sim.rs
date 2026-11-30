@@ -12546,6 +12546,53 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
     assert_eq!(tools(&game), keep - 1, "one worn out with work");
 }
 
+/// Tools at the workshops (the owner, 2026-11-30): at the black powder
+/// maker's, cannon maker's, bomb forge, carpenter's, arrowsmith's,
+/// weaponsmith's, woodwright's, smelter, brick kiln and potter's a tool for
+/// every place makes the work WORKSHOP_TOOL_BOOST faster - a potter's with
+/// its tools carried to it makes its first 20 sooner than one without.
+/// The smithy makes its own; the weaver's, spinner's, leatherworker's,
+/// tannery and the food trades use none; the farms, foresters and mines
+/// keep TOOL_BOOST.
+#[test]
+fn a_workshops_tools_make_it_work_faster() {
+    for kind in [Kind::Smithy, Kind::Weaver, Kind::Spinner, Kind::Leatherworker, Kind::Tannery, Kind::Bakery, Kind::Mill, Kind::Brewery] {
+        assert_eq!(kind.tool_boost(), None, "{} uses no tools", kind.name());
+    }
+    for kind in [Kind::Farm, Kind::Woodcutter, Kind::Mine, Kind::SulphurMine] {
+        assert_eq!(kind.tool_boost(), Some(TOOL_BOOST), "{} as before", kind.name());
+    }
+    for kind in [Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::Carpenter, Kind::Arrowsmith, Kind::Weaponsmith, Kind::Woodwright, Kind::Smelter, Kind::TileKiln, Kind::Potter] {
+        assert_eq!(kind.tool_boost(), Some(WORKSHOP_TOOL_BOOST), "{} with tools", kind.name());
+    }
+    let potter = |tools: u32| {
+        let mut game = bare_game(31);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+        }
+        let at = game.place_built(pose(Kind::Potter, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        game.add_settlers(8);
+        game.set_stock(Cargo::Food, 2_000);
+        for (c, n) in [(Cargo::Clay, 300), (Cargo::Wood, 300), (Cargo::Tools, tools)] {
+            game.set_stock(c, n);
+        }
+        // (The ticks to make 20 - short of the pottery kept in store,
+        // MIN_STOCK, at which it stops.)
+        let made = |game: &Game| game.buildings[at as usize].as_ref().unwrap().made[0];
+        let mut ticks = 0;
+        while made(&game) < 20 && ticks < 3 * DAY_TICKS {
+            game.tick();
+            ticks += 1;
+        }
+        (ticks, game.buildings[at as usize].as_ref().unwrap().tool_pace())
+    };
+    let ((plain, bare), (tooled, pace)) = (potter(0), potter(20));
+    assert_eq!(bare, 1.0, "no tools: no faster");
+    assert!((pace - (1.0 + WORKSHOP_TOOL_BOOST)).abs() < 1e-6, "a tool a place carried to it: {pace}");
+    assert!((tooled as f32) < plain as f32 * 0.95, "20 made sooner with its tools: {tooled} ticks against {plain}");
+}
+
 /// A workshop keeps a day's work of what it works on (the owner,
 /// 2026-11-23), and its own workers fetch it with the workshop's hand cart:
 /// a cart's worth at a time, the cart brought back and parked.
@@ -12615,9 +12662,13 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
     let people = game.npcs.len() as u32;
     assert!((201..300).contains(&people) && swords(&game) == people / 10, "a sword kept for every tenth of {people} villagers: {}", swords(&game));
     let next = |game: &Game, i: u16| game.smithing_at(game.buildings[i as usize].as_ref().unwrap());
-    // Tools first: of 5 ingots 4 are the smithy's, for the eight tools.
-    game.set_stock(Cargo::Iron, 5);
-    assert_eq!((game.tools_iron(), game.iron_spare()), (4, 1), "the iron kept for tools");
+    // Tools first: of the ingots, an ingot for every two tools the places
+    // want are the smithy's - the forester's eight, and since 2026-11-30
+    // the smiths' and the smelter's - and one more is to spare.
+    let tools: u32 = game.buildings.iter().flatten().filter(|b| b.kind().uses_tools()).map(|b| TOOLS_PER_JOB * b.jobs() as u32).sum();
+    let kept = tools.div_ceil(2);
+    game.set_stock(Cargo::Iron, kept + 1);
+    assert_eq!((game.tools_iron(), game.iron_spare()), (kept, 1), "the iron kept for tools");
     assert_eq!(next(&game, first), None, "no sword of the iron kept for tools");
     game.set_stock(Cargo::Iron, 20);
     assert_eq!(next(&game, first), Some(Cargo::Swords), "a sword of iron to spare");

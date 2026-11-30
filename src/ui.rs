@@ -5750,8 +5750,8 @@ impl Session {
                 if kind == Kind::Farm {
                     lines.push(MenuTip::Text(format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
                 }
-                if kind.uses_tools() {
-                    let faster = (TOOL_BOOST * 100.0) as u32;
+                if let Some(boost) = kind.tool_boost() {
+                    let faster = (boost * 100.0).round() as u32;
                     lines.push(MenuTip::Text(format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE A WORKER - EACH LASTS {TOOL_LIFE} DAYS OF WORK"), DIM));
                 }
             } else {

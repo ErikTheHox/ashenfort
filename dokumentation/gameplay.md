@@ -19,7 +19,7 @@ iron and coal, a farm's pig feed and fence wood, hay for horses wherever they
 stand, and a building site's wood and stone for its next stretch of work. Trees felled clearing a
 site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's builders use them
 first). A house's people carry its fuel and food home of an evening; a kitchen garden's food goes into its own house's pantry. The town hall
-and the garrisons use what is in their own store. Tools too are carried to the farms, foresters and mines that use them and wear out there (since 2026-11-23; until then they wore out in the store).
+and the garrisons use what is in their own store. Tools too are carried to the farms, foresters, mines and workshops that use them and wear out there (since 2026-11-23; until then they wore out in the store; the workshops since 2026-11-30).
 
 ## The count: what is made is counted until its user has it
 
@@ -1346,8 +1346,12 @@ like any supply ("OUT OF CARTS" on its card only once there is a carpenter's); t
 makes one for each besides the town's own. Haulers still bring the stock, but only once it is
 down to a quarter, and such a load weighs half in their choice unless the workshop is out.
 
-Tools make farmers, foresters and miners work up to half as fast again. Each farm, forester's
-and mine keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for
+Tools make farmers, foresters and miners work up to half as fast again - and since 2026-11-30
+(the owner's) the workers at the black powder maker's, cannon maker's, bomb forge, carpenter's,
+fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's up to 15% faster
+(`WORKSHOP_TOOL_BOOST`), kept, carried and worn out the same way. The smithy makes its own and
+uses none; the weaver's, spinner's, leatherworker's and tannery and the food trades use none.
+Each farm, forester's, mine and workshop of these keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for
 the whole town and one in sixteen vanished from the store each day): up to two for every place
 of work, carried there from the stores by the haulers and shown on its card. With a tool for
 every place it works at the full pace, in proportion with fewer, at the normal pace with none.
@@ -1535,9 +1539,9 @@ short of a batch) - > what comes out the same way ("1 3/15": amber at its most, 
 town's stores are full of it and the workshop waits), and the batch at hand as a ring with its
 percentage; the batch's time, what each good is and why it waits are in the block's tip. A mine
 shows its ore out and its dig batch; a charcoal burner its kiln (50 wood > 25 coal). Where tools
-are used (mines, woodcutters, foresters, farms) a second block: the tools, one used up at a time,
-here of the most kept (two a place), > how much faster its people work for them ("+50%" with one
-a worker), and the ring how far the next tool has worn out; a mine a third block for its horses
+are used (mines, woodcutters, foresters, farms, and the workshops above since 2026-11-30) a second
+block: the tools, one used up at a time, here of the most kept (two a place), > how much faster its
+people work for them ("+50%" with one a worker, "+15%" at a workshop), and the ring how far the next tool has worn out; a mine a third block for its horses
 (since 2026-11-24): the hay they eat (one a horse a day) here of the most kept, > "+50%" while a
 fed pair walks its gin (+0% without), and the ring the day their feed lasts ("-" unfed), its tip
 saying how many horses there are and whether they were fed or graze; its pen; its problems as the status overlay's signs (on fire, nobody

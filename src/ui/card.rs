@@ -39,8 +39,9 @@ pub(super) enum Work {
     /// it makes, so it waits; `most_ins`: the most goods any batch of the
     /// workshop's takes, the band's height.
     Batch { secs: u32, town_full: bool, most_ins: usize },
-    /// Tools wearing out, and how much faster its people work for them (%).
-    Wear { pace: u32 },
+    /// Tools wearing out, how much faster its people work for them, and
+    /// how much a tool for every place makes it (%).
+    Wear { pace: u32, most: u32 },
     /// A mine's horses at its gin: how much faster it digs for them (%),
     /// how many there are, and whether they graze today (no hay eaten).
     Horses { pace: u32, horses: u8, grazing: bool },
@@ -397,7 +398,7 @@ fn stock_w(s: &Stock) -> i32 {
 /// A tools block's figure in place of a product: how much faster.
 fn wear_figure(work: &Work) -> String {
     match work {
-        Work::Wear { pace } | Work::Horses { pace, .. } => format!("+{pace}%"),
+        Work::Wear { pace, .. } | Work::Horses { pace, .. } => format!("+{pace}%"),
         Work::Herd { figure, .. } => figure.clone(),
         Work::Batch { .. } => String::new(),
     }
@@ -1163,7 +1164,8 @@ impl Session {
             let have = b.goods[Cargo::Tools as usize];
             let tools = Stock { cargo: Cargo::Tools, per: 1, have, most: crate::config::TOOLS_PER_JOB * b.jobs() as u32 };
             let pace = ((b.tool_pace() - 1.0) * 100.0).round() as u32;
-            rows.push(Row::Recipe { from: vec![tools], to: None, work: Work::Wear { pace }, progress: (have > 0).then(|| b.tool_worn()) });
+            let most = (kind.tool_boost().unwrap_or(0.0) * 100.0).round() as u32;
+            rows.push(Row::Recipe { from: vec![tools], to: None, work: Work::Wear { pace, most }, progress: (have > 0).then(|| b.tool_worn()) });
             shown.push(Cargo::Tools);
         }
         // An animal farm's work (the owner, 2026-11-29): the feed going in >
@@ -1841,8 +1843,8 @@ impl Row {
                             lines.push(format!("WAITING: THE STORES ARE FULL OF {}", to.cargo.name()));
                         }
                     }
-                    (_, Work::Wear { pace }) => {
-                        lines.push(format!("TOOLS: ONE A WORKER MAKES THEM WORK {}% FASTER - THEY HAVE {pace}%", (crate::config::TOOL_BOOST * 100.0) as u32));
+                    (_, Work::Wear { pace, most }) => {
+                        lines.push(format!("TOOLS: ONE A WORKER MAKES THEM WORK {most}% FASTER - THEY HAVE {pace}%"));
                         lines.push(pct.map_or("NO TOOLS IN USE".to_string(), |p| format!("THE NEXT TOOL IS {p}% WORN OUT")));
                     }
                     (_, Work::Horses { pace, horses, grazing }) => {

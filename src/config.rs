@@ -969,7 +969,8 @@ pub const BRIDGE_ONTO_LAND: u8 = 6;
 
 // --- Tools --------------------------------------------------------------------
 /// A smithy forges two tools from a unit of iron in TOOL_TICKS, for the
-/// stores. From there they are carried to the farms, foresters and mines,
+/// stores. From there they are carried to the farms, foresters and mines
+/// - and since 2026-11-30 the workshops of WORKSHOP_TOOL_BOOST -
 /// each keeping TOOLS_PER_JOB for every place of work (`haul::supplies`):
 /// with a tool for every place, its work goes TOOL_BOOST faster (less in
 /// proportion with fewer). Each worker with a tool wears it out after
@@ -1830,6 +1831,12 @@ pub const VILLAGER_RUN: f32 = 24.0;
 pub const HIDE_TICKS: u64 = 600;
 pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;
+/// At the workshops that use tools - the black powder maker, cannon maker,
+/// bomb forge, carpenter's, arrowsmith's, weaponsmith's, woodwright's,
+/// smelter, brick kiln and potter's (the owner, 2026-11-30; the smithy makes
+/// its own) - a tool for every place makes the work WORKSHOP_TOOL_BOOST
+/// faster.
+pub const WORKSHOP_TOOL_BOOST: f32 = 0.15;
 pub const TOOL_LIFE: u32 = 16;
 pub const TOOLS_PER_JOB: u32 = 2;
 pub const TOOL_HAUL_WEIGHT: f32 = 2.0;
