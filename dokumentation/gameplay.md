@@ -985,7 +985,7 @@ town with no barn yet had nowhere to put them). People carry
 what they gather to the nearest store with room for it, eat at the nearest store that has food
 (a store with none is no supper: they walk on to one that has - or, with every store empty, to
 a market with food on its stalls however far, since 2026-11-24 - and go hungry only when there
-is none in any store, on any stall or in their own pantry), and fetch fuel and workshop sacks where there are some. What a full store cannot take is carried on to another, or set down over its room: nothing is lost (since 2026-11-24, "The count").
+is none in any store, on any stall or in their own pantry), and fetch fuel and workshop sacks where there are some. What a full store cannot take is carried on to another, or set down over its room: nothing is lost (since 2026-11-24, "The count"). Never in the town hall, which keeps nothing (since 2026-11-30, the owner's): with no room anywhere, over the room of the nearest store that keeps it - a store pulled down, the others full, puts what it held into them, not into the hall.
 Fires, building sites and the like use only what has been carried to them (see "Nothing
 teleports"). Pointing at a store shows its card (see "Building cards").
 

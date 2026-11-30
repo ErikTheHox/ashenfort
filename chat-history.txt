@@ -4517,6 +4517,7 @@ actually make iron mine requre 10 bricks, just to slow it down
 ctrl + click start, to prioritize build of a building will prioritize all of that building types that is currently being built
 Because we count down to the spawn of the enemy wave, dont write "Now" 6h before the spawn the next day, count down to the actual spawn time
 Also build onlt one lether worker, per 500 people
+Make town hall unable to recive resources once they been removed
 
 == Session c757f579 (2026-11-30) ==
 now tell me the purpose of the henhouse, what does it do does it fill more purpose than just produce food?

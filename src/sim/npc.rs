@@ -3089,7 +3089,9 @@ impl Game {
     }
 
     /// The nearest store that serves a need: with room for a load, holding a
-    /// good, any food, or fuel. The hall if there is none.
+    /// good, any food, or fuel. The hall if there is none - but for a load
+    /// with no room anywhere, the store keeping it nearest, to be set down
+    /// over its room (`over_store`; not the hall, which keeps nothing).
     fn nearest_store(&self, n: &Npc, hall: u16, need: Need) -> u16 {
         // Arms and armour go first to the garrisons that use them: the
         // nearest one gathering it with room for it; else to the nearest
@@ -3124,6 +3126,10 @@ impl Game {
                     best = (s, d);
                 }
             }
+        }
+        if let (Need::Room(c), f32::MAX) = (need, best.1) {
+            let over = self.over_store(n.at, (n.x, n.y), c);
+            return if over == NONE { hall } else { over };
         }
         best.0
     }
@@ -3162,8 +3168,14 @@ impl Game {
         let hall = self.hall.unwrap_or(NONE);
         let on = self.nearest_store(n, hall, Need::Room(n.cargo));
         let room = on != n.at && self.buildings.get(on as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.goods[n.cargo as usize] < b.room(n.cargo as usize) && b.policy[n.cargo as usize] != super::building::Flow::Empty);
-        if room {
-            (n.carry, n.drop) = (left as u8, on);
+        // (None has room: over its room where it is kept - here, or on at
+        // the store nearest that keeps it, never the hall: `over_store`.)
+        let over = if room { on } else { self.over_store(n.at, (n.x, n.y), n.cargo) };
+        if over == NONE {
+            // (No store but the hall: lost, counted as used.)
+            self.tally(n.cargo, 0, left);
+        } else if over != n.at {
+            (n.carry, n.drop) = (left as u8, over);
         } else {
             self.put_over(n.at, n.cargo, left);
         }
