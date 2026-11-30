@@ -1889,6 +1889,13 @@ pub const GATEHOUSE_MERGE: f32 = 48.0;
 pub const TOWER_ARCHERS: usize = 10;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
+/// A tower trains as it is staffed (the owner, 2026-11-30): every tick
+/// anyone is up on it - its crew, bowmen posted by it, guards or villagers
+/// called up - and after TOWER_TRAIN_TICKS of it (a year) the arrows shot
+/// from it hit TRAIN_MOST harder, as a soldier's after TRAIN_DAYS at a
+/// training ground; in between in step. A trained soldier on it shoots
+/// with the better of the two.
+pub const TOWER_TRAIN_TICKS: u32 = YEAR_TICKS;
 /// A tower with no crew of its own is manned by bowmen of a company posted
 /// within TOWER_NEAR of it.
 pub const TOWER_NEAR: f32 = 60.0;

@@ -67,6 +67,14 @@ up, or the ground gone, they walk home; called out, they go from the ground to t
 Companies standing out at their post do not train, nor do tower and ballista crews. Kept for as
 long as they are soldiers (lost when they fall or are let go).
 
+**A tower trains** (since 2026-11-30, the owner: "if a tower is staffed, make it train like the
+training yard, but over a year"): every tick anyone is up on it - its crew, bowmen of a company
+posted by it, guards or villagers - adds to its training (`Building::drilled`, up to
+`TOWER_TRAIN_TICKS`, a year); every arrow shot from it hits `TRAIN_MOST` x drilled / a year
+harder (`Game::tower_drill`): 50% after a year, as a soldier after 16 days' drill. The tower keeps
+it, whoever is up; a soldier on it shoots with the better of their own and the tower's. Damage
+only. Its panel: `TRAINED 40% - +20% DAMAGE`.
+
 Soldiers serve in **companies** (2026-11-18; the owner calls them garrisons or groups - in the
 game they are companies, the garrison being the building). A company is raised in one garrison
 building, lives there, and goes out and fights as one body. The idea of the feel is taken from
