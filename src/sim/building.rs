@@ -1213,7 +1213,8 @@ impl Kind {
         // (Nor the training ground's: the owner's own figures, 2026-11-27.)
         // (Nor a gatehouse's, which is a part of the wall: 2026-11-29.)
         // (Nor the black powder buildings': the owner's own figures, 2026-11-30.)
-        if self.is_home() || self.black_powder() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
+        // (Nor a forester's or a stone quarry's: the owner's own figures, 2026-11-30.)
+        if self.is_home() || self.black_powder() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
     }
 
     fn base_wood(self) -> u32 {
@@ -1226,7 +1227,10 @@ impl Kind {
             Kind::Gate => 0,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter | Kind::Henhouse => 10,
             Kind::Smelter => 25,
-            Kind::Woodcutter | Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
+            // (A forester's and a stone quarry's, as they are: `raised`.)
+            Kind::Woodcutter => FORESTER_WOOD,
+            Kind::Mine => QUARRY_WOOD,
+            Kind::House | Kind::TownHouse | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::MilitiaHall => 30,
             Kind::Tavern => 35,
@@ -1254,6 +1258,11 @@ impl Kind {
         if matches!(self, Kind::Tower | Kind::Ballista) {
             return TOWER_STONE;
         }
+        // (A coal mine's: the owner's figure, 2026-11-30, as it is. An iron
+        // mine is of bricks instead: `brick_cost`.)
+        if self == Kind::CoalMine {
+            return MINE_STONE;
+        }
         self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
             // (A gatehouse: of stone since 2026-11-29, 15 wood till then.)
@@ -1271,6 +1280,10 @@ impl Kind {
     /// weaponsmith too till 2026-11-26, when it was opened from the start
     /// for the militia's wooden arms).
     pub fn brick_cost(self) -> u32 {
+        // (An iron mine's, to slow it down: the owner's figure, 2026-11-30, as it is.)
+        if self == Kind::IronMine {
+            return IRON_MINE_BRICKS;
+        }
         self.raised(match self {
             Kind::Smithy => SMITH_BRICKS,
             // (Twice the smithy's: the owner, 2026-11-26.)
@@ -1687,6 +1700,9 @@ impl Kind {
             // So may a coal or stone quarry be, up to MINE_SEARCH out: its field
             // reaches the hall, so its miners can come by way of it.
             Kind::Mine | Kind::CoalMine => (MINE_SEARCH / CELL as f32) as usize + 24,
+            // A town planner's reaches as far as a walk to a spot it plans
+            // may go (`PLAN_WALK`).
+            Kind::TownPlanner => (PLAN_WALK * PLAN_REACH / CELL as f32) as usize + 8,
             _ => HUB_RADIUS,
         }
     }
@@ -3222,10 +3238,15 @@ impl Pose {
                 }
             }
         }
-        // (A clay pit stood only by the water till 2026-11-26: the owner,
-        // "clay anywhere" - a town with no shore near never had bricks, a
-        // smelter or iron. The villagers still look for a shore first,
-        // `Game::found_clay_pit`.)
+        // A clay pit by the water: some of it within CLAY_WATER (the owner,
+        // 2026-11-30; it stood anywhere from 2026-11-26).
+        if self.kind == Kind::ClayPit && reason.is_none() {
+            let mut water = false;
+            self.pixels(CLAY_WATER, |x, y, _, _| water = water || (world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)])));
+            if !water {
+                reason = Some("A CLAY PIT MUST STAND BY WATER");
+            }
+        }
         let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);
         if dock && !is_water(world.ground[world.idx(tx as usize, ty as usize)]) {
             reason = Some("THE PIER MUST REACH OPEN WATER");
