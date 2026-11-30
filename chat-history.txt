@@ -4593,6 +4593,10 @@ Okay lets do something else. I have a auto plannner it placed buildings on a stu
 Haulers prioritizes upgrades above anything that is not marked for priority
   Upgrade materials are currently the LAST thing haulers carry. Where should they rank? -> After starred + military (Recommended)
   Should only the carrying of upgrade materials move up, or also the upgrade work? -> Carrying only (Recommended)
+FOr the "cannon maker" if they are not working on building a gun make them collect the resources untill they have built enough cannons in storage
+they will fill there own building i mean, but they will get carts if poossibl first
+  When should the cannon maker's founders go out collecting (filling to its 2-cannon stock)? -> Only between casts (Recommended)
+  'Carts if possible first': which do you mean? -> Use its cart when there (Recommended)
 
 == What came of it: pull requests merged into main ==
 
