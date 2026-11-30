@@ -705,6 +705,28 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     game.apply(Command::Prioritise(mine, false)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), 0, "back in the order, the farm takes them again");
+    // Disabled (the owner, 2026-11-30): its people go to other work, nothing
+    // is made there or brought to it, and the plan founds none in its place;
+    // switched on again, it works as before.
+    game.apply(Command::Prioritise(mine, true)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs());
+    game.apply(Command::Disable(mine, true)).unwrap();
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert!(b.disabled && !b.first, "disabled, and so no longer first");
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!((workers(&game, mine), workers(&game, farm)), (0, 5), "its miners gone back to the farm");
+    let made = game.buildings[mine as usize].as_ref().unwrap().made[0];
+    run(&mut game, DAY_TICKS);
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert_eq!(b.made[0], made, "nothing dug while disabled");
+    assert!(ashenfort::sim::haul::supplies(b).iter().all(|&(c, _)| c == Cargo::Hay), "only its horses' hay brought: {:?}", ashenfort::sim::haul::supplies(b));
+    assert_eq!(game.why(mine), Some(ashenfort::sim::why::Why::Disabled));
+    assert!(game.apply(Command::Disable(game.hall.unwrap(), true)).is_err(), "not the hall");
+    game.apply(Command::Disable(mine, false)).unwrap();
+    game.apply(Command::Prioritise(mine, true)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "switched on, filled again");
 }
 
 /// A horse farm's count toward its next foal is not goods waiting to be
@@ -4526,8 +4548,8 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
 /// Black powder, the cannon tower (the owner, 2026-11-30): built with a
 /// cannon and iron ingots; its own crew of four at the cannon, fire shells
 /// in its store, it shells the densest of the dead in its reach - not the
-/// few nearer by - and the one shell fells most of that group, its blast and
-/// its wave of fire together; at two of the dead it never shoots.
+/// few nearer by - and the one shell fells those in its blast, about half of
+/// that group; at two of the dead it never shoots.
 #[test]
 fn a_cannon_tower_shells_the_densest_of_the_dead() {
     use ashenfort::sim::dead::{DeadKind, Skeleton};
@@ -4602,7 +4624,10 @@ fn a_cannon_tower_shells_the_densest_of_the_dead() {
         assert!(off < 12.0, "at the middle of the dozen, not at the two near by: {off:.0} px off");
         assert!(from > BALLISTA_RANGE * 0.5 && from < CANNON_RANGE, "from afar: {from:.0} px");
         assert_eq!(shells, CANNON_SHELLS - 1, "one shell from its store");
-        assert!(game.slain >= 8, "the one shell felled most of the dozen: {} slain, {} of the dead left", game.slain, game.skeletons.len());
+        // (The dozen stand 7 px apart: six of them within the blast's 10 px
+        // of their middle, and the fire's 2 alone fells no skeleton. Eight
+        // and more with the 12 px blast, before 2026-11-30's 10 and 18 px.)
+        assert!(game.slain >= 5, "the one shell felled those in its blast: {} slain, {} of the dead left", game.slain, game.skeletons.len());
     }
 }
 
@@ -6353,7 +6378,8 @@ fn on_a_walled_map_the_dead_come_by_its_ways_in() {
             game.tick();
         }
         let ways = game.world.raid_ways.clone();
-        assert_eq!(ways.len(), if layout == Layout::Valley { 1 } else { 3 }, "{layout:?}");
+        // (A valley: its mouth and one or two side gorges, all in the east.)
+        assert!(if layout == Layout::Valley { (2..=3).contains(&ways.len()) } else { ways.len() == 3 }, "{layout:?}: {ways:?}");
         // The way in a raid started nearest, and how far from it.
         let by = |(x, y): (f32, f32)| ways.iter().map(|w| (w.0 - x).hypot(w.1 - y)).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
         for k in 0..8 {

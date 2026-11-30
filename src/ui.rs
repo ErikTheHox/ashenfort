@@ -2111,6 +2111,7 @@ impl Session {
         });
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, cmx, cmy).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, cmx, cmy));
+        let off_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.off_at(*x, *y, cmx, cmy));
         // A building's panel tab pressed on its card: the panel shown in its
         // place (and the press goes no further: not onto that panel).
         let tabbed = input.left_pressed && card_i.is_some() && pinned.as_ref().and_then(|(x, y, card)| card.tab_at(*x, *y, cmx, cmy)) == Some(0);
@@ -2336,6 +2337,12 @@ impl Session {
                     Some(first) => drop(self.game.apply(Command::Prioritise(i, !first))),
                     None => drop(self.game.apply(Command::Star(i))),
                 }
+            }
+            // A workplace's switch clicked: off, or on again.
+            if let (true, Some(i)) = (off_hit, card_i)
+                && let Some(off) = self.game.buildings[i as usize].as_ref().map(|b| b.disabled)
+            {
+                drop(self.game.apply(Command::Disable(i, !off)));
             }
             // A workshop's product clicked: switched off, or on again.
             if let (Some(shop), Some(cargo)) = (card_i, card_hit)
@@ -4132,7 +4139,7 @@ impl Session {
                 ])])
             }
         };
-        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, groups: Vec::new() }
+        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, off: None, groups: Vec::new() }
     }
 
     /// The town screen, as a card (in pictures since 2026-11-23, each with
@@ -4224,7 +4231,7 @@ impl Session {
             Row::Marks(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
             Row::Line("TAB OR THE HOUSE AT THE LEFT: HIDE - DRAG TO MOVE".to_string(), DIM),
         ];
-        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
+        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
     }
 
     /// Where the town screen is, if it is open: its box, and its card.
@@ -4398,7 +4405,7 @@ impl Session {
         }
         let mut rows = vec![card::Row::Heading("AVAILABLE - THE LAST 7 DAYS - PAST YEAR".to_string())];
         rows.extend(Cargo::ALL.iter().map(|&c| (c, g.count(c), made[c as usize])).filter(|&(c, have, (days, year))| (have > 0 || year > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water).map(|(cargo, held, (days, year))| card::Row::Tally { cargo, held, days, year }));
-        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
+        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
     }
 
     /// The statistics while open: where, the card, and its scrollbar if it
@@ -5969,6 +5976,25 @@ mod tests {
         assert!(first(&s), "clicked: first, always full");
         click(&mut s, &mut world, &mut ui);
         assert!(!first(&s), "clicked again: back in the work order");
+        // Beside the star, its switch (the owner, 2026-11-30): clicked, the
+        // mill is disabled and the status overlay's sign says so; clicked
+        // again, on.
+        let (x, y, card) = s.pinned_card(w as i32).expect("the mill's card");
+        let (cw, ch) = card.size();
+        let (sx, sy) = (x..x + cw).flat_map(|mx| (y..y + ch).map(move |my| (mx, my))).find(|&(mx, my)| card.off_at(x, y, mx, my)).expect("a switch on the card");
+        assert!(sx > mx && !card.star_at(x, y, sx, sy), "beside the star, not on it");
+        assert!(s.card_tip(&card, x, y, sx, sy).is_some_and(|t| t[0].contains("DISABLE")), "the switch's tip");
+        let off = |s: &Session| s.game.buildings[mill as usize].as_ref().unwrap().disabled;
+        let press = |s: &mut Session, world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx: sx, my: sy, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: sx, my: sy, ..Default::default() }, 0.0, world, ui);
+        };
+        press(&mut s, &mut world, &mut ui);
+        assert!(off(&s), "clicked: disabled");
+        let b = s.game.buildings[mill as usize].as_ref().unwrap();
+        assert_eq!(s.trouble(mill, b).map(|t| t.0), Some(status::Trouble::Sign(art::Sign::Disabled)), "the R overlay's sign");
+        press(&mut s, &mut world, &mut ui);
+        assert!(!off(&s), "clicked again: on");
     }
 
     /// A wall going up is clicked as any building (the owner, 2026-11-27):

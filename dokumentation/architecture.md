@@ -916,6 +916,21 @@ in `generate_laid`:
   least `VALLEY_RIM` deep. The line kept clear east of the start is the floor's middle in 24
   pieces, and `lay_old_roads` lays a road along it to the gap, bridges and all, so no river
   cuts the valley in two;
+- a valley's side gorges (since 2026-11-30, [valley-ways-plan.md](valley-ways-plan.md)):
+  `valley_gorges` lays one or two (`Gorge`, a line of points and a half breadth `GORGE_HALF`
+  of the side, never under `GORGE_HALF_LEAST` px), north or south of the mouth where there is
+  room. The opening lies `GORGE_SPUR` of rock beyond where the east range stands full (lift
+  0.98, measured 40 px in from the edge) and at least `GORGE_EDGE` off the map's north and
+  south edges. The line runs straight in through the east range, then on the straight way
+  to a point 3% of the side into the floor `GORGE_EXIT` east of the start, wandering 4% of
+  the side either way, kept a spur and its own breadth from the floor's edge (the first
+  rock, 16 px at a time, from the floor's middle). `wall_lift` cuts every gorge out of the
+  lift last (the rim too), the cut's sides wandering by 30% of its half breadth; the line
+  joins the `roads`, so no lake lies in it and no general mountain across it. The gorges'
+  openings follow the mouth in `World::raid_ways`, their breadths in `raid_sizes`, and
+  `World::raid_gorge` marks them (taken from the map as made when a save loads). A stream
+  often runs down a gorge and out by its opening: the dead wade it, the living need a
+  bridge. `MAP_TURN` 7;
 - the land's `tilt` rises away from the ways' mouths (`Way::away`) instead of from every edge,
   so the water runs out by them and none is caught behind the walls.
 
@@ -2894,7 +2909,7 @@ Per frame:
    it from anywhere. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
    distance of its faces, held by `|u|, |v| <= a` and `|u| + |v| <= a * sqrt 2`, bounded as a
    square where a shape's bounds are asked (2026-11-30); a fire shell's rings are `CANNON_BLAST`
-   12 and `CANNON_FIRE` 20 px since that day (16 and 28 before).
+   10 and `CANNON_FIRE` 18 px since late that day (16 and 28 before, then 12 and 20).
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
@@ -3097,6 +3112,13 @@ or a moat, built or not. A laid piece's card is its whole line's (`card::line_ca
 each good any piece takes left of the total, and the star while any piece goes up. `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
+Beside the star, a built workplace's switch (`Card::off`, `off_at`, the `POWER` glyph; since
+2026-11-30) sends `Command::Disable(i, off)`: `Building::disabled` makes `places()` 0 - so
+`assign` lets its people go as for any surplus - `Game::work_wanted` false, `haul::supplies`
+nothing but its horses' hay, and `why` `Why::Disabled`; the status overlay's `trouble` gives it
+`art::Sign::Disabled`. The plan founds no more of a trade while one of its kind stands short of
+hands (`plan_short`'s `full`), so a disabled workplace is never replaced. It and `first` exclude
+each other: each command clears the other.
 `Card::groups` splits a card's goods into named groups
 (a store's by `card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
 `size`, `cell_at` and `draw_card` alike.

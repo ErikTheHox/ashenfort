@@ -4175,6 +4175,13 @@ pub struct Building {
     /// and all of them wanted whatever the town plan says.
     #[serde(default)]
     pub first: bool,
+    /// Switched off by the player (`Command::Disable`, the owner,
+    /// 2026-11-30): no places at it (`places`), so its people are let go to
+    /// other work; nothing wanted of it (`work_wanted`); nothing carried to
+    /// it but its horses' hay (`haul::supplies`). What it made is still
+    /// fetched. Never with `first`.
+    #[serde(default)]
+    pub disabled: bool,
     /// A mine upgraded on its card: twice the places (`Building::jobs`).
     #[serde(default)]
     pub upgraded: bool,

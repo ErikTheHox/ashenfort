@@ -44,7 +44,7 @@ shells as an arrow supply gathers arrows.
 |---|---|---|
 | Range | 270 px | 324 px (a fifth more) |
 | Fires every | 160 ticks (8 s) | 320 ticks (16 s) with all 4 of its crew; slower in proportion with fewer |
-| Damage | 10 to one | 6 to the ten nearest of the dead within 12 px of where it lands, then a fire wave growing from 12 to 20 px over 40 ticks that does 2 to the first ten it reaches (16 and 28 px till the owner's change, 2026-11-30) |
+| Damage | 10 to one | 6 to the ten nearest of the dead within 10 px of where it lands, then a fire wave growing from 10 to 18 px over 40 ticks that does 2 to the first ten it reaches (16 and 28 px till the owner's change, 2026-11-30; 12 and 20 px later that day) |
 | Ammunition | 12 bolts | 12 fire shells, 8 meals |
 | Aim | the nearest giant, else the nearest | the middle of the densest group in reach, led by how the group moves |
 
@@ -56,6 +56,18 @@ shells as an arrow supply gathers arrows.
   tower every 2 days.
 
 ### Measured (2026-11-30, the `cannon` and `assault` scenarios)
+
+With the rings at 10 and 18 px (the owner, late that day), the rest as below:
+
+| What | Result |
+|---|---|
+| 64 skeletons in close order, one tower out of their way | 9 shells felled 58: 7, 8, 8, 6, 8, 7, 7, 4, then none |
+| 300 at a walled town, 3 cannon towers on the wall | 32 shells, 298 felled; no tower brought down |
+| 1,000, 6 cannon towers, their 72 shells | 72 shells, 815 felled; none brought down |
+| 120 coming on, the densest blast (`blastsize`) | 8 in the blast ring, 20 in the fire's (10 and 24 with 12 and 20 px); 27 and 49 at the wall (34 and 57) |
+
+A shell fells about one fewer in the open; at a wall, where `CANNON_MOST` caps it at ten,
+hardly fewer. The 300 still fall to three towers, with two shells more.
 
 With the rings at 12 and 20 px, the towers able to be torn down - but on a wall, from before it,
 only by a giant (all three changes later that day):

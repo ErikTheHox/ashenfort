@@ -53,6 +53,15 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     }
     // Hay for its horses: their only feed.
     let horses = |most: u32| if most > 0 { vec![(Hay, 2 + 2 * most)] } else { Vec::new() };
+    // Switched off (`Building::disabled`): only its horses' hay.
+    if b.disabled {
+        return match b.kind() {
+            k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
+            Kind::Stable | Kind::Farm => horses(b.horses as u32),
+            Kind::FireBrigade => horses(BRIGADE_HORSES),
+            _ => Vec::new(),
+        };
+    }
     let mut v = match b.kind() {
         Kind::FirePit => vec![(Wood, 6)],
         Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],

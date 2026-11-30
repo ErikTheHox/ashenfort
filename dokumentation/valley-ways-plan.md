@@ -1,7 +1,14 @@
 # Side gorges in the valley (plan, 2026-11-30)
 
-Status: the plan, from the owner's answers of 2026-11-30. Not built yet; each phase records its
-status here when it is.
+Status: the plan, from the owner's answers of 2026-11-30. **Built: phase 1** (2026-11-30;
+architecture.md, *a valley's side gorges*), not quite as planned: the line runs on the
+straight way from the east range to the floor, kept off the floor's edge, not through the
+middle of the rock between the edge and the floor (that dived to the map's edge and back, a
+long loop no walker would take); the spur stands beyond where the range is full (lift 0.98),
+not where it starts (0.5), which left some openings run together with the mouth's; and
+`MAP_TURN` is raised to 7, so a save from before has its map made anew (every layout's: the
+turn is one number). A stream often runs down a gorge. What the gorges do, measured with
+phase 1 alone (the shares not yet capped): see *Phase 1, measured* below.
 
 The owner asked: does a wave strike different parts of the wall, or the same spot every wave?
 On open land it strikes different parts. In a valley it strikes the same stretch every time,
@@ -93,6 +100,21 @@ the player picks where to settle).
 - Tests: on every map kind x seeds 1 to 5, at 4096 and 8192 px, each gorge is passable to the
   dead (`dead_far` reaches its opening), and the way from its opening comes to the town by the
   gorge: on the gorge's side of the floor's middle, west of the east range.
+
+#### Phase 1, measured (2026-11-30)
+
+`wayscan` (4 kinds x seeds 1 to 5, 4096 and 8192 px, the town at the start): every gorge's
+opening is a stretch of the east edge of its own (384 to 416 px across at 4096, 700 to 900
+at 8192), with rock between it and the mouth's, and the dead's far way reaches the town from
+each. Followed by the far way alone, every way still comes to the town from about 6 degrees:
+the gorge comes down into the floor and the way runs on along it to the hall's door.
+
+`wallspread` (4096, the four kinds, seed 1, 12 waves of 365, the town at the start; the shares
+as they were, up to 59% by a gorge): a body by the **south** gorge strikes the south-east and
+south of the ring (lengths 4 to 6), apart from the mouth's (lengths 18 to 20, the north,
+where the floor brings it) - a second front, as wanted. A body by the **north** gorge strikes
+the mouth's stretch: the mouth's way already comes to the north face. So a gorge opens a
+second front only when it comes down on another side of the town than the floor does.
 
 ### Phase 2: never the whole army (`wave_bodies`, `src/sim/dead.rs`)
 
