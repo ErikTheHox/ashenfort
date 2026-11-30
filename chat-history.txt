@@ -4524,6 +4524,9 @@ THen also if on the side of a mountain with grassland, will it still build same 
 allow farmers to clear forest and stones from its field when the farm is sown as well, then next year it will have a better layout, and less stone in its fields, during down times, when it might fake work
   In down time (field sown, nothing else to do), which trees and loose stones should a farm's own farmers clear? -> Within the field (Recommended)
   Which down times count? -> Any idle time, winter too (Recommended)
+The scroll in the web version of the game is to sensetive, i scroll close to the entire way down or up, cant zoom one step more like all the way all the time
+  In the browser build only, how should scrolling turn into steps (zoom, and the scroll of cards and lists)? -> One step per flick (Recommended)
+Also can we bind + - buttons on the nunmpad for zooming in and out or what button would you recomend?
 
 == Session 8bbc2cc5 (2026-11-30) ==
 now run som simulkation in ashenfort, run simulation on a simulated wall, check if the enemy attacks the wall on different parts of a wall, or if they just attack the same spot every wave
@@ -5165,3 +5168,4 @@ change cannon towers explostion down with to 10px and 18px for explosion and fir
 2026-11-30 12:56 UTC  PR #85: A fire shell's blast 10 px and its fire 18 px (12 and 20 before, the owner): a shell fells 7 or 8 of the dead in close order (8 or 9), 3 cannon towers still fell 298 of 300, 6 towers' 72 shells 815 of 1,000 (843); the cannon test expects at least 5 of a dozen 7 px apart; pictures and figures made again
 2026-11-30 13:08 UTC  PR #86: A workplace can be disabled - a switch beside its star: its people go to other work, nothing made or brought but its horses' hay, a red power sign on the status overlay (R); release notes written as a game update notice (CLAUDE.md)
 2026-11-30 13:10 UTC  PR #89: Valley side gorges, phase 1 - one or two narrow gorges cut through the east range beside the mouth, a spur of rock between, coming down into the floor 6-16% of the side east of the start (dokumentation/valley-ways-plan.md); ways for the dead after the mouth (World::raid_gorge); MAP_TURN 7; measured with the old shares: the south gorge opens a second front on the ring, the north one strikes the mouth's stretch
+2026-11-30 13:30 UTC  PR #90: In a browser a burst of wheel events - a notch, a trackpad's flick and its momentum - is one zoom step (WheelBurst), not a step a frame; ZOOM IN / ZOOM OUT on numpad + and -, Page Up and Page Down, about the middle of the view
