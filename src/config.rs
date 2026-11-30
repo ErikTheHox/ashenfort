@@ -477,8 +477,9 @@ pub const PAVED_PACE: f32 = 2.0;
 /// slider): at most ROAD_BUDGET_MAX, ROAD_BUDGET to start with.
 pub const ROAD_BUDGET_MAX: u8 = 100;
 pub const ROAD_BUDGET: u8 = 10;
-/// Pixels of road one stone paves.
-pub const PAVE_PX: u32 = 10;
+/// Pixels of road one stone paves (13 since 2026-11-30, the owner: "increase
+/// by 30% pavement per stone"; 10 before).
+pub const PAVE_PX: u32 = 13;
 /// Ticks to lay one pixel of stone road.
 pub const PAVE_TICKS: u32 = 20;
 /// Only the busy ways are paved (the owner, 2026-11-22): a stretch is
