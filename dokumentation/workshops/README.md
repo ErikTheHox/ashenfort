@@ -42,3 +42,7 @@ Built in phases 1 and 2 of `dokumentation/buildings-life-plan.md` (2026-11-18).
   before and after five wooden spears are ordered (`ui` scenario, 2026-11-29): the band and the
   chart are there before the order, and the order changes only the wood it wants brought -
   nothing on the card moves.
+- `weaver_card_coats.png`, `weaver_card_clothes.png` - a weaver's card on a coat (2 yarn and a
+  unit of leather) and, with no leather, on clothes (2 yarn) (`ui` scenario, 2026-11-30): the band
+  is as tall for the one as for the other - the most goods any batch of the weaver's takes - so
+  nothing below it moves.

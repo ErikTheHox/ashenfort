@@ -679,8 +679,9 @@ pub const SPIN_TICKS: u32 = 240;
 pub const WEAVE_TICKS: u32 = 480;
 /// A set of clothes lasts CLOTHES_DAYS; newcomers arrive in clothes as good.
 pub const CLOTHES_DAYS: i32 = 2 * YEAR_DAYS as i32;
-/// A weaver works while the stores hold fewer clothes than the people who
-/// will have nothing warm to wear by spring, and CLOTHES_KEEP more.
+/// A weaver works while the stores hold fewer coats and clothes, together,
+/// than the people who will have nothing warm to wear by spring, and
+/// CLOTHES_KEEP more.
 pub const CLOTHES_KEEP: u32 = 10;
 /// In winter, with nothing warm to wear, a villager walks at COLD_PACE and
 /// gains COLD_UNDRESSED more cold each cold night.
@@ -812,17 +813,11 @@ pub const POTTERY_DAYS: i32 = 3 * YEAR_DAYS as i32;
 /// MIN_TOOLS, 40 at 800 people.
 pub const MIN_STOCK: (u32, f32) = (40, 0.3);
 pub const MIN_TOOLS: (u32, f32) = (10, 0.05);
-/// A leatherworker makes a coat - leather lined with wool - from 2 leather
-/// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
-/// the people with nothing warm by spring and COATS_KEEP more (armour first,
-/// while a garrison wants it). A coat lasts COAT_DAYS, and keeps COAT_WARMTH
-/// of each cold night's cold off.
+/// A weaver makes a coat from 2 yarn and a unit of leather in COAT_TICKS -
+/// coats before clothes, while there is leather the leatherworker's armour
+/// does not want (the owner, 2026-11-30). A coat lasts COAT_DAYS, and keeps
+/// COAT_WARMTH of each cold night's cold off.
 pub const COAT_TICKS: u32 = 600;
-/// With coats enough (or no wool to line them), a leatherworker makes plain
-/// leather clothes - 2 leather a set, in LEATHER_CLOTHES_TICKS - while the
-/// stores hold fewer clothes than wanted (the owner, 2026-11-25).
-pub const LEATHER_CLOTHES_TICKS: u32 = 480;
-pub const COATS_KEEP: u32 = 5;
 pub const COAT_DAYS: i32 = 3 * YEAR_DAYS as i32;
 pub const COAT_WARMTH: u8 = 1;
 /// A sheep farm starts with FLOCK_START ewes. Each spring day, while it has
@@ -877,9 +872,6 @@ pub const HEN_PEOPLE: usize = 40;
 /// working day and the last before evening. Between them they are free
 /// hands - sites, loads, felling, stones.
 pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
-/// In winter the farmers spin wool when there is no hemp, leaving WOOL_KEEP
-/// in store for the leatherworker's coats.
-pub const WOOL_KEEP: u32 = 10;
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;
@@ -2284,6 +2276,13 @@ pub const BRIGADE_REACH: f32 = 400.0;
 /// mine, IRON_SEARCH; then 1,000, the owner's). The villagers mark out
 /// nothing of their own outside every such area (`Game::planner_at`).
 pub const PLAN_REACH: f32 = 1000.0;
+/// The furthest walk from a town planner to a spot the villagers mark out
+/// of their own accord, in its build area's radii: 1.5, three quarters of
+/// the area across (the owner, 2026-11-30: a site round a lake's far
+/// side had its workers walk a whole day; round a bend of water still
+/// goes). Along the way the villagers walk, the planner's flow field
+/// (`Game::walk_within`).
+pub const PLAN_WALK: f32 = 1.5;
 pub const BRIGADE_STAND: f32 = 8.0;
 pub const BRIGADE_PUMP: u32 = 12;
 /// Its fire wagon (the owner, 2026-11-24): the brigade keeps it with

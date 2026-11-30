@@ -43,7 +43,7 @@ from the moment it is made, wherever it is, and stays in it until its user has i
 - a household carries supper and fuel home; a market's stalls are stocked; someone eats;
 - a hauler takes a cart out;
 - meat and fish spoil where a store has no barrels to keep them (a third of the load):
-  counted as used, and said in the food's table (`N OF MEAT AND FISH SPOILED YESTERDAY`);
+  counted as used (said in the food's table until 2026-11-30; no longer shown);
 - fire and the dead: what a store held when it burnt down or was smashed is lost with it, and
   counted as used.
 
@@ -67,11 +67,11 @@ the player saw it made and then nowhere:
 
 **What the player sees.** Every figure of the top bar is the count; its green or red is how the
 count changed yesterday, whoever made or used it. The table under a figure gives AVAILABLE (the
-count) and YESTERDAY (its change), and under the rows, for a good not all in the stores, where it
-is: `HONEY: IN STORES 0, WHERE MADE 7, ON THE WAY 3`, with `+N AT MARKETS` and `+N IN USE`
-beside the count - carts out with the haulers, and arms drawn: the bows, swords, shields and
-armour the soldiers hold, and the villagers' own bows. So a bow made and gone from the count is
-found again in IN USE. The statistics panel and the cards' orders show the count too.
+count) and YESTERDAY (its change), PRODUCTION and CONSUMPTION a day, and no other text but
+`CLICK: WHERE IT IS MADE` (since 2026-11-30, the owner's; till then, under the rows, where a good
+not all in the stores was: `HONEY: IN STORES 0, WHERE MADE 7, ON THE WAY 3`, `+N AT MARKETS`,
+`+N IN USE`). The food's table ends in a TOTAL row, no icon, each column summed. The statistics
+panel and the cards' orders show the count too.
 
 Before a town has an armory or a garrison, arms go to the storage yards, which keep them (the
 hall keeps none). They were never uncounted there; what the player missed were those on the
@@ -482,13 +482,13 @@ Arrows are kept by the sheaf of 20 but shown by the arrow (since 2026-11-24, the
 the statistics, the goods tables, the build menu ("MAKES 20 ARROWS FROM 1 WOOD"), the haulers' lines and
 a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to whole sheaves
 (`Cargo::shown`, `Cargo::unshown`).
-| Leatherworker | `7 4` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and the free places in the garrisons (the reserve by the people, as the weaponsmith's); and, while no garrison wants armour, coats (since 2026-11-19): 2 leather and a unit of wool each, while the stores hold fewer coats than the people with nothing warm by spring and 5 more, or than the least kept (see *The least kept in store*) - the wool brought to it with the leather; and, with coats enough or no wool, plain leather clothes (since 2026-11-25): 2 leather a set while the stores hold fewer clothes than wanted, as the weaver's. Villagers raise one once a garrison wants it and there is leather or hides, or once there is wool, hides or leather, and people with nothing warm by spring |
+| Leatherworker | `7 4` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and the free places in the garrisons (the reserve by the people, as the weaponsmith's) - nothing else (since 2026-11-30, the owner's: coats are the weaver's; from 2026-11-19 it made coats of leather and wool, and from 2026-11-25 plain leather clothes, while no garrison wanted armour). Villagers raise one once a garrison wants it and there is leather or hides |
 | Black powder maker | `7 5` | A stone house under tiles; at its side the round stone trough of its edge-runner mill, black with powder, the runner's beam across it | 2 | 50, 40 stone, 60 bricks (the owner's figures, no `COST_RAISE`) | **Black powder** (since 2026-11-30, the owner's; [black-powder-plan.md](black-powder-plan.md)). Makes a barrel of black powder of 2 sulphur carried to it, and 3 coal and a barrel from the stores: 1,080 ticks of work, six barrels a day with both at it - while the town holds fewer than 10 (`POWDER_KEEP`). Only once a sulphur mine is built. Its hands fetch for it with a hand cart as a smith's do. Yours to place only |
 | Cannon maker | `7 6` | A foundry under tiles within stone walls; at one side its round furnace, embers in ash; at the other a small railed yard, a cannon on trestles at its back, where the cannons cast wait | 3 | 60, 40 stone, 40 bricks (the builder's figures) | Casts a cannon of 35 iron ingots carried to it, and 20 wood and 50 coal from the stores, in **2 days** of its three founders' work (the owner: "1 cannon a day ... maybe even 2 days is better") - while the town holds fewer than 2 (`CANNON_KEEP`). It keeps the material of two (70 ingots, 40 wood, 100 coal; the owner: "can hold material for 2 cannons at a time"). A cannon is what a cannon tower is built with. Only once a smelter and a black powder maker are built. Yours to place only |
 | Bomb forge | `7 7` | A forge under shingles, its stone hearth at the side | 2 | 40, 40 stone, 40 bricks (the builder's figures) | Makes 4 fire shells of 4 iron ingots carried to it and a barrel of black powder from the stores: 1,080 ticks of work, 24 shells a day with both at it - while the town holds fewer than 60 (`SHELL_KEEP`). Fire shells are what a cannon tower shoots. Only once a black powder maker is built. Yours to place only |
-| Tannery | `4 5` | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), every hide there is while the stores have room for the leather (until 2026-11-20 it stopped at 20 leather in store, its workers let go with hides waiting). Villagers raise one once there is a leatherworker and hides to tan |
-| Spinner | `4 6` | A small cottage under thatch; in a lean-to at its side the spinning wheel, rim and spokes, the raw wool heaped before it (since 2026-11-29) | 2 | 25 | Spins a unit of wool into a unit of yarn, wool first while the stores hold more than 10 (kept for the leatherworker's coats), then hemp, all year, while the weaver will want the yarn: 2 for each set of clothes still to be made and 10 more. Villagers found one once a sheep farm stands, there is wool beyond the 10 or hemp to spin, and someone will have nothing warm by spring |
-| Weaver | `4 7` | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves 2 yarn into a set of clothes, while the stores hold fewer clothes than the people who will have nothing warm to wear by spring, and 10 more, or than the least kept (see *The least kept in store*). Villagers found one once the stores hold 10 yarn and someone will go without |
+| Tannery | `4 5` | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), every hide there is while the stores have room for the leather (until 2026-11-20 it stopped at 20 leather in store, its workers let go with hides waiting). Villagers raise one once there is a leatherworker, or a weaver and someone with nothing warm by spring (for the coats' leather; since 2026-11-30), and hides to tan |
+| Spinner | `4 6` | A small cottage under thatch; in a lean-to at its side the spinning wheel, rim and spokes, the raw wool heaped before it (since 2026-11-29) | 2 | 25 | Spins a unit of wool into a unit of yarn, wool first, then hemp, all year, while the weaver will want the yarn: 2 for each coat or set of clothes still to be made and 10 more (until 2026-11-30 it left 10 wool in store for the leatherworker's coats). Villagers found one once a sheep farm stands, there is wool or hemp to spin, and someone will have nothing warm by spring |
+| Weaver | `4 7` | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves coats and clothes (since 2026-11-30, the owner's: "warm coat should always be produced first over cloath"): a coat from 2 yarn and a unit of leather (brought to it), while there is leather the leatherworker's armour does not want - armour first while a garrison wants it - else a set of clothes from 2 yarn. Coats and clothes fill one aim between them: it works while the stores hold fewer of the two together than the people who will have nothing warm to wear by spring, and 10 more, or than the least kept (see *The least kept in store*) - so no clothes while there are coats enough. (Before, the coats were the leatherworker's, and the two had an aim each: both were made to it.) Villagers found one once the stores hold 10 yarn and someone will go without |
 | Clay pit | `3 2` | Two work sheds under thatch side by side - tools, and the clay cut to blocks - and behind them the square pit (22 px), dug earth round its rim and the wet clay cut in streaks, its corners rounded; its diggers work from the pit's sides and stack at the sheds' doors (square with two sheds since 2026-11-20; round with one shed before) | 2 | 10 | Digs clay 5 at a time, every 1,200 ticks of work (since 2026-11-26; a unit every 240 before - the same pace) while the stores hold under 40. Must stand by water - some within 8 px of it ("A CLAY PIT MUST STAND BY WATER"). Villagers found one at the shore nearest the town hall, within 640 px (320 until 2026-11-26), the first as soon as the first days that are the player's are over - standing by the sixth day of spring (since 2026-11-26, the owner's; before, only once bricks were wanted: from the first day of summer, or once there was an iron mine, a house of tier 2, a kiln or a potter) |
 | Brick kiln (tile kiln until 2026-11-25) | `4 8` | A workshop under red clay tiles; at one side a round brick kiln - a rim of stone, a ring of mortar, the smoke hole and the fire mouth glowing in front - at the other racks of tiles drying (since 2026-11-19) | 2 | 25 and 15 stone | Fires 2 clay into 2 bricks (roof tiles until 2026-11-25, the owner's), with a unit of wood a batch, while the stores hold fewer bricks than the houses earning tiled roofs and the sites built of bricks (smithy, smelter, weaponsmith: 10 each) still want, and 30 more (10 until 2026-11-26: now enough for the smelter, smithy and weaponsmith at once). Villagers found one - ahead of the town's other sites, with no stone in store needed, its site waiting for it - once there is an iron mine, a house of tier 2 or a potter, and two from the first day of summer, the player's counted (since 2026-11-26, the owner's; before, one, only with 15 stone in store, late in the order) |
 | Potter | `4 9` | A workshop under wood shingles with an open plank porch before it, a post at each front corner and the potter's wheel on it, clay on the wheel; behind the workshop its small round kiln, the fire mouth glowing at the back; along one side shelves of pots drying (since 2026-11-21, the owner: unlike the tile kiln, whose kiln and racks stand at its sides; before, the same plan as the tile kiln). The door is at the porch's front edge | 2 | 25 | Throws and fires 2 clay into 2 pottery, with a unit of wood a batch, while the stores hold fewer than the houses of tier 2 or more whose pottery is gone or will be within a season, and 5 more, or than the least kept (see *The least kept in store*). Villagers found one with the industry once a house has reached tier 2 |
@@ -659,12 +659,11 @@ faster houses). In order of urgency:
 | 60 people (one more for every 60 more), and under 30 wool in store (since 2026-11-19) | A sheep farm on open ground outside the town |
 | 40 people | A carpenter's with the industry |
 | 80 people (another for every 80 more) | A hauler (since 2026-11-20; before, a logistics center at 120 people once there was a cart): where the most industry jobs are within 200 px (workshops, mines, foresters, charcoal burners, smelters), never within 250 px of another hauler, built or a site; none while no spot is that far (the owner's, 2026-11-22: before, they bunched a building apart). With no industry yet, by the houses. With a side along a road where it can (since 2026-11-24, the owner's): the best spot facing a road among the industry (its front just past the open ground left round a building) is weighed against the best anywhere among it, a side along a road - at least half of the side with road within 10 px - worth as much as ten more industry jobs near. In twelve towns grown 40 days, 54% of the haulers stood by a road when founded (15% before), the towns as big |
-| A sheep farm, wool beyond the 10 kept for coats or hemp in store, and someone with nothing warm to wear by spring (since 2026-11-29) | A spinner with the industry |
+| A sheep farm, wool or hemp in store, and someone with nothing warm to wear by spring (since 2026-11-29; wool beyond 10 kept for coats until 2026-11-30) | A spinner with the industry |
 | 10 yarn in store, and someone with nothing warm to wear by spring (since 2026-11-19) | A weaver with the industry |
 | An iron mine, a house at tier 2 or a potter; and from the first day of summer whatever stands (since 2026-11-26; stone no longer waited for) | A brick kiln with the industry, ahead of the other sites; two from summer on, the player's counted |
 | A house at tier 2 (since 2026-11-19) | A potter with the industry |
 | The same as a brick kiln (since 2026-11-26) | A clay pit at the shore nearest the town hall, within 640 px |
-| Wool, and hides or leather, in store, and someone with nothing warm by spring, with no leatherworker yet (since 2026-11-19) | A leatherworker with the industry, for coats (a tannery follows) |
 | 100 people, and 20 stone | Town houses instead of cottages |
 
 **Blocks** (since 2026-11-23, the owner's): the villagers build homes in blocks of two rows back to back -
@@ -963,8 +962,8 @@ after feed), hunter's lodge 480, sheep farm 144.
 
 ## The least kept in store
 
-The workshops that make goods as they are wanted - the potter, the brick kiln, the weaver, the
-leatherworker's coats and the smithy - also keep the stores stocked whatever is wanted now (the
+The workshops that make goods as they are wanted - the potter, the brick kiln, the weaver (its coats
+and clothes together) and the smithy - also keep the stores stocked whatever is wanted now (the
 owner, 2026-11-25: 12 pots in store and nobody at the potter's): they work on until the stores hold
 40, or 0.3 a head of the people if that is more - 60 at 200 people, 240 at 800 (`MIN_STOCK`).
 Tools take iron the arms want too: 10, or 0.05 a head - 40 at 800 (`MIN_TOOLS`). What is wanted
@@ -1202,6 +1201,10 @@ owner). What you mark yourself goes anywhere, as before.
 - **How wide**: the BUILD AREA slider, 0 to 100% of 1,000 px (1,600 until 2026-11-24, the
   owner's). 100% to begin with. At 0% that planner has no area: with no planner's area the
   villagers build nothing at all.
+- **How far on foot** (since 2026-11-30, the owner's): a spot inside the circle is still refused
+  when the walk to it from the planner, the way the villagers go, is longer than 1.5 times the
+  area's radius - three quarters of the circle across (1,500 px at 100%; `PLAN_WALK`). Round a
+  bend of water still goes; across a lake, a day's walk round its end, not.
 - **Where the sliders are**: on the panel that opens with a town planner's card (the hall's on
   the town plan from 2026-11-23 to 27).
 - **The ring**: while a town planner is pointed at or its card is pinned, every build area is
@@ -1311,15 +1314,15 @@ Loose stones lie in fields (since 2026-11-20, as Banished has them; scattered pi
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
 bread, meat - all of them food - and honey (for the brewery; no longer eaten since 2026-11-19, and
 milk is no more), wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
-tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver, or of leather at the leatherworker), coats (leather lined with wool, from the leatherworker), clay (dug at a clay pit by water), bricks (fired from clay at the brick kiln; roof tiles until 2026-11-25), pottery (from the potter), and wooden spears and wooden shields (from the weaponsmith, for the militia; since 2026-11-26). The top bar shows all the food as one number; pointing at it lists each
-kind. Beside the number, in brackets, and under the list: **how many days the food lasts** at
+tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver), coats (2 yarn and a unit of leather, from the weaver; since 2026-11-30, the leatherworker's of leather and wool before), clay (dug at a clay pit by water), bricks (fired from clay at the brick kiln; roof tiles until 2026-11-25), pottery (from the potter), and wooden spears and wooden shields (from the weaponsmith, for the militia; since 2026-11-26). The top bar shows all the food as one number; pointing at it lists each
+kind, with a TOTAL row (since 2026-11-30). Beside the number, in brackets: **how many days the food lasts** at
 winter's rate, against the days till spring (since 2026-11-21; red if it runs out before). It
 counts the stores, the markets and the houses' pantries; a meal a day for everyone, for every
 soldier fed from the stores and the pigs' feed; less what the
 hunters, fishers, foragers and pig farms made a day on the winter days already gone by - nothing
 before the first winter, the worst case. If more is made than eaten, it reads OK. The town
 screen's FOOD LASTS is the same figure. Whoever brings food in eats of it first; the rest is for the others. People eat meat first, then fish, then bread, then food, potatoes, grain and flour (as porridge). Hides go to the tannery, and its leather to the
-leatherworker; wool and hemp are spun into yarn at the spinner's, and yarn woven into clothes.
+leatherworker and the weaver; wool and hemp are spun into yarn at the spinner's, and yarn woven into coats and clothes.
 
 Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes half as far
 again: a miller carries a sack of grain from a store to the mill and brings back flour; a baker
@@ -2193,6 +2196,8 @@ employs and what it makes, beside the list. After each building's name, how many
 
 Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) opens a list of where it is made under the figure, in the place of its goods table (**since 2026-11-29**, the owner's: a modal - the table is not shown while it is open; clicked again, it shuts and pointing at the figure shows the table again; till then the list stood at the left, beside the other panels, with the table over it): every building that made some this year, most first, each row its picture and name as in the build menu, then how much and how far and which way from the middle of the village (the kitchen gardens together as one row, by the house's picture); a row clicked shows that building; `Esc` or its X closes it. Opening a top bar card closes it - one thing open under the bar at a time.
 
+**How full the stores are** (since 2026-11-30, the owner's): the food's, the arms' and the other goods' tables, and their lists of where they are made, start with the store that keeps them - its picture from the build menu - and how full all of that kind are together: BARNS 67% FULL - 739 OF 1100. The food: the barns (each barrel in one adding its room for food, as it does). The arms: the armories, or the storage yards while no armory stands. The other goods: the storage yards. Amber from nine tenths full, as the figures on the bar; NO BARN YET while there is none. (The arms' and the other goods' lists said WHERE THE FOOD IS MADE till then; now ARMS and GOODS.)
+
 A workshop that makes several things (the carpenter's: barrels, carts, horse carts; the weaponsmith's; the arrowsmith's) shows each of them on its pinned card; clicking one switches it off there - it is crossed out and not made there - or on again.
 
 **A carpenter's order** (since 2026-11-21, the owner's). A carpenter's pinned card has, instead of
@@ -2210,7 +2215,11 @@ built and an order made, everything shifted down). A workshop that makes to orde
 carpenter's, the weaponsmith's, the arrowsmith's, the woodwright's) shows its work band and its
 chart from the start, before anything is ordered: with nothing to make, the band is the recipe it
 made last, or its first good's, with an empty ring, and the chart its first good's. An order then
-changes only the figures in them; the ORDER rows under them stay where they were.
+changes only the figures in them; the ORDER rows under them stay where they were. So does a
+leatherworker with no armour wanted (since 2026-11-30). And the band is as tall as the most goods
+any batch of the workshop's takes, whichever it is on (since 2026-11-30): a weaver's coat (yarn and
+leather) and its clothes (yarn), an arrowsmith's arrows (wood and iron) and its bows (wood), are
+one height.
 
 **A weaponsmith's and an arrowsmith's order** (since 2026-11-21, the owner's) work the same way,
 a row per item: shields, swords and mail; bows, arrows, wooden arrows and bolts. Ordered,

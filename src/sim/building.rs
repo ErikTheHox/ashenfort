@@ -1666,6 +1666,9 @@ impl Kind {
             // So may a coal or stone quarry be, up to MINE_SEARCH out: its field
             // reaches the hall, so its miners can come by way of it.
             Kind::Mine | Kind::CoalMine => (MINE_SEARCH / CELL as f32) as usize + 24,
+            // A town planner's reaches as far as a walk to a spot it plans
+            // may go (`PLAN_WALK`).
+            Kind::TownPlanner => (PLAN_WALK * PLAN_REACH / CELL as f32) as usize + 8,
             _ => HUB_RADIUS,
         }
     }
