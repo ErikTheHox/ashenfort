@@ -4506,6 +4506,10 @@ Make the gate house in stone and not wood, visually i mean, add corner stones or
   Gatehouse: its materials are already stone, but the walkway across it is drawn with a light line every 3 px, which reads as planks or ladder rungs. How should it look instead? -> Stone + protruding corners (Recommended)
   Gatehouses already standing in a saved town keep the old pixels unless redrawn. Redraw them? -> New gatehouses only (Recommended)
   Stairs onto the wall: the wall's own stairs are part of the wall, so Clear on them pulls down that whole stretch. Fix how? -> Clear takes just the stairs (Recommended)
+If bowmen garison is on gueard behind our wall, they will not path threw the gate, to attack the enemy they can move inside the wall, but should not move if it is not realy needed, if the enemy is pathing into there range then just hold where they stand. do simulation with 3 bow garisons behind the wall side by side on hold, make sure they dont clump up in on spot, make the enemy attack all the wall and they should stand still and start shooting from there positions
+  Which companies should keep inside the wall and stand still when the dead are in range? -> Bowmen-only companies (Recommended)
+  When the dead attack a stretch of wall out of a bow company's range (but within its 500 px guard reach), what should it do? -> Move inside, just into range (Recommended)
+  Which order should the simulation run 3 bow companies on? -> Both, one run each (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -5126,3 +5130,4 @@ Make the gate house in stone and not wood, visually i mean, add corner stones or
 2026-11-30 09:33 UTC  PR #70: Black powder, part 2 - the black powder maker, the cannon maker (a cannon in two days, material for two, its yard), the bomb forge (fire shells), the explosive storage (100 shells, 20 barrels of powder)
 2026-11-30 10:04 UTC  PR #72: Black powder, part 3 - the cannon tower: a round stone tower on the wall, crew of four, a fire shell at the middle of the densest of the dead within 324 px, a blast and a wave of fire; raids halt 354 px out
 2026-11-30 10:17 UTC  PR #73: Black powder, part 4 - the balance measured (assault scenario, AF_CANNONS) and put right: a blast harms the ten nearest and its fire the first ten it reaches (21 to 43 fell to a shell at a wall before, now 10 to 13), each of the dead counts as one (shells went on lone giants); 6 towers' 72 shells fell 902 of 1,000
+2026-11-30 11:11 UTC  PR #75: A company of bowmen alone keeping its ground never goes out through a gatehouse; it stands and shoots with the dead in reach or coming into it, else moves along the inside just into reach, clear of the other companies; a camp's night watch kept on its side of a wall

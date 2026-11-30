@@ -2571,6 +2571,15 @@ something (prey, a building it tears at), in the town (`reached`, or its cell's 
 `DIR_GOAL`), or with no way known, is met where it stands, as soon as the company can get there.
 The dead in the air are not gone after (`lie_in_wait` leaves them out): they outfly a company.
 A new place within `GUARD_SHIFT` of the last keeps the last (no shuffling as the dead move on).
+A company of bowmen alone (every member's `arm.bow()`; since 2026-11-30) goes by `bow_aim`
+instead: its `Ground` is made with the gatehouses' cells shut (`Ground::new`'s `gates`, kept
+apart by `Ground::gated`), so it never routes out through one; any of the dead within
+`BOW_RANGE` of the anchor is `Aim::Fight` and `step_companies` lets it hold there
+(`hold` infinite for a company keeping its ground with no front line); `bow_place` stands it
+where it is when one of the `GUARD_TRACED` nearest of the dead has its way within `BOW_STAND`
+of the anchor, else takes it to the cell of its ground nearest the anchor that has the nearest
+of the dead within `BOW_STAND`, none of the other companies - where they stand or are going (their `lie`) - within `COMPANY_ROOM`. A camp's
+watch posts go through `near_side` from its centre (`lay_camp`).
 A blade breaks from the line only for the dead he can walk straight to (`nearest_on_foot`,
 `open_walk`: every cell on the line open on the soldiers' grid) - not one in a river or over it,
 which `go_to` would have taken him round to by a bridge. `tests/guard.rs`.
