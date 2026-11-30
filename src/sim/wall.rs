@@ -167,7 +167,8 @@ pub fn stair_spots(len: f32, gates: &[f32]) -> Vec<f32> {
     if len < 2.0 * end {
         return Vec::new();
     }
-    let by_gate = GATEHOUSE_LEN / 2.0 + STAIR_WIDTH / 2.0 + 2.0;
+    // (Clear of its corner stones, which stand out past its ends.)
+    let by_gate = GATEHOUSE_LEN / 2.0 + GATE_CORNER / 2.0 + STAIR_WIDTH / 2.0 + 2.0;
     let mut at: Vec<f32> = vec![end, len - end];
     for &g in gates {
         at.extend([g - by_gate, g + by_gate]);
@@ -208,6 +209,14 @@ pub fn stair_pixels(samples: &[Sample], st: f32, inside: f32, width: f32) -> Vec
         }
     }
     out
+}
+
+/// Where the stairs `st` along `l` stand, on its inside, as a rampart's pose.
+fn stair_pose(l: &Line, st: f32) -> Pose {
+    let inside = -l.outside;
+    let mid = l.point(st, inside * (WALL_WIDTH / 2.0 + STAIR_DEPTH / 2.0));
+    let (nx, ny) = at_s(&l.samples, st).normal();
+    Pose { mirror: false, span: 0, kind: Kind::Rampart, x: mid.0, y: mid.1, dx: nx * inside, dy: ny * inside }
 }
 
 /// A pixel of a wall's band: where, how far along (s) and how far across
@@ -890,6 +899,51 @@ impl Game {
             l.gate_s.push(s);
         }
         Ok(idx)
+    }
+
+    /// The stairs onto a wall with a step at `(x, y)`, built or going up:
+    /// the wall's own, laid with it, or ramparts set on it - its line, how
+    /// far along it they stand (one of `Line::stairs`) and their place as a
+    /// rampart's pose. Clear takes them alone (`pull_down_stairs`).
+    pub fn stairs_at(&self, x: f32, y: f32) -> Option<(u16, f32, Pose)> {
+        if !self.world.inside(x as i32, y as i32) || self.world.cover[self.world.idx(x as usize, y as usize)] < C_BUILDING {
+            return None;
+        }
+        let at = (x as u16, y as u16);
+        self.lines.iter().enumerate().filter_map(|(id, l)| Some((id as u16, l.as_ref().filter(|l| l.kind.wall_line())?))).find_map(|(id, l)| {
+            l.stairs.iter().find_map(|&st| {
+                let pose = stair_pose(l, st);
+                let near = (pose.x - x).abs() <= STAIR_WIDTH + 2.0 && (pose.y - y).abs() <= STAIR_WIDTH + 2.0;
+                (near && stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH).iter().any(|&(sx, sy, _)| (sx, sy) == at)).then_some((id, st, pose))
+            })
+        })
+    }
+
+    /// Pulls down the stairs `st` along wall `id` alone (the owner,
+    /// 2026-11-30: "allow the destruction of ramparts up onto the wall
+    /// during construction and after"): ramparts as the building they are;
+    /// the wall's own taken out of the section they were laid with, its
+    /// pixels open ground again. The wall stands as it was.
+    pub fn pull_down_stairs(&mut self, id: u16, st: f32) {
+        let Some(l) = self.lines.get(id as usize).and_then(|l| l.as_ref()) else { return };
+        if let Some(&(r, _)) = l.ramparts.iter().find(|r| r.1 == st) {
+            let _ = self.demolish(r);
+            return;
+        }
+        let pose = stair_pose(l, st);
+        let steps = stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH);
+        for i in l.sections.clone() {
+            let Some(p) = self.buildings[i as usize].as_mut().and_then(|b| b.line.as_mut()) else { continue };
+            let (gone, rest): (Vec<_>, Vec<_>) = p.px.iter().copied().partition(|q| steps.iter().any(|s| (s.0, s.1) == (q.0, q.1)));
+            if !gone.is_empty() {
+                p.px = rest;
+                Piece { line: id, px: gone }.unstamp(&mut self.world);
+            }
+        }
+        if let Some(l) = self.lines[id as usize].as_mut() {
+            l.stairs.retain(|&s| s != st);
+        }
+        self.rebuild_nav_around(&pose);
     }
 
     /// Where ramparts set at `(x, y)` would stand (`Kind::Rampart`): on which
