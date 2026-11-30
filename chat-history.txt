@@ -4584,6 +4584,13 @@ Make sure auto placment of clay pit is in leagal areas, go a simulation with it 
   How close to water must a clay pit stand? -> Within 40 px
   A town with no water within 1,280 px of its hall: what do the villagers do for clay? -> Search the whole map (Recommended)
   Villagers only build inside a town planner's build area. For the clay pit's shore search, which wins? -> Stay inside build areas (Recommended)
+forester decrease the auto construction of them by 20%
+Hay cutter, decrease them by 50%, first one can stay
+decrease the mills by 30%, first can stay unchanged
+  Foresters: making the villagers' rule 20% stricter gave 19 forester huts instead of 20 in 3 towns at day 40 (they catch up while wood stays short). How should the 20% cut work? -> Hard cap on the count (Recommended)
+yes these are all, just lessw buildings, current foresters are just crazy levels 4000 wood at summer year 2 are just stupid level
+then cut even more buildings
+  The 4,000 wood at summer of year 2 stays even with forester huts halved: most of it comes from trees felled on building sites and farm land, not from foresters. What should I cut? -> Measure, then cut the source (Recommended)
 
 == Session 27eb941c (2026-11-30) ==
 the food hover in menu in the top. remove all the text "click where it is made" can be kept but the other text can go. at the bottom of the list have no icon and text "total"  then sumarice each column, for a fast overlook. remove the text from the other top menu items and just kee pthe "click where it is made" text
@@ -5249,3 +5256,4 @@ they will fill there own building i mean, but they will get carts if poossibl fi
 2026-11-30 17:48 UTC  PR #114: The wave timer and the war panel count down to the dead's rising at dawn (RAID_RISES, 06:00), not the raid day's midnight; the villagers found one leatherworker per 500 people (150 before)
 2026-11-30 18:09 UTC  PR #116: Cannon maker - between casts its founders fill it with all it keeps (iron, wood and coal for 2 cannons) before they begin the next, with its hand cart (the others wait for it while it is out); nothing fetched with cannons enough
 2026-11-30 19:40 UTC  PR #118: Tools at ten workshops - the black powder maker's, cannon maker's, bomb forge, carpenter's, fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's work 15% faster with a tool a place, kept and worn out as at a mine; the smithy, weaver's, spinner's, leatherworker's, tannery and food trades none; farms, foresters and mines 50% as before
+2026-11-30 18:44 UTC  PR #120: Fewer buildings founded - foresters one per 35 people and 12.5 homes at most, the town plan's rule too (-18% in three towns at summer of year 2); hay cutters another per 24 horses, the first as before (about half); mills with their bakeries one per 200 people, the first as before (-40% mid-game, -21% by day 80); the wood pile (4,000 at summer of year 2) is not from the foresters, measured next
