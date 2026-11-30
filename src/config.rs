@@ -1389,9 +1389,11 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// Since 2026-11-21 (the owner) a raid rises at the edge of the map,
 /// RAID_EDGE short of it, the way it comes from - always there, since
 /// 2026-11-25 (`Game::find_raid_from`); beyond RAID_DISTANCE of
-/// the town hall, out of sight, the dead come on DEAD_FAR_CELLS cells (of
-/// 4 px) a tick along their way - so they come about when they did, and
-/// the way they come, the whole of it, can be walled.
+/// the town hall and of the town, out of sight, the dead come on along their
+/// way DEAD_FAR_PACE times as fast as they walk (since 2026-11-30, the
+/// owner: "a gentler speed-up"; DEAD_FAR_CELLS cells of 4 px a tick, some
+/// ninety times, till then: they seemed to rise half way in) - and the way
+/// they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
 /// The losses the town remembers (`Game::losses`): the last so many. Where
 /// someone died a small skull floats up LOSS_MARK_RISE of the interface's
@@ -1417,7 +1419,8 @@ pub const DEAD_WAY_BACK: i32 = 4;
 pub const GARRISON_PULL: f32 = 50.0;
 pub const HOME_PULL: f32 = 1.0;
 pub const DEAD_PULL_TICKS: u64 = 40;
-pub const DEAD_FAR_CELLS: u32 = 8;
+/// How much faster the dead come on far off and unseen (`RAID_EDGE`).
+pub const DEAD_FAR_PACE: f32 = 3.0;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
 /// are coming; 12 until 2026-11-24, when the owner had them come a little
 /// closer together): each is pushed away from every other within DEAD_SPREAD of

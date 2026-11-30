@@ -1045,10 +1045,11 @@ its depth in from it a third of the spread's;
 from the edge to the hall. In `step_skeleton` the dead `far_off` - beyond `RAID_DISTANCE` of the
 hall and of every building (`Game::town_near`, squares of `TOWN_SQUARE` within `RAID_DISTANCE` of
 one, from a two-sweep distance over the squares in `keep_town_reach`, kept every 20 ticks while
-the dead are about; since 2026-11-25) and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - follow
-`dead_far` `DEAD_FAR_CELLS` cells a tick, cell centre to cell centre, stopping before a cell that
-is barred, a wall or moat (`climb_pace` under 1), beside a building, or no longer far off; from
-there the ordinary step goes on.
+the dead are about; since 2026-11-25) and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - take
+their ordinary step at `DEAD_FAR_PACE` (3) times their pace (since 2026-11-30, the owner: "a
+gentler speed-up"; till then they followed `dead_far` `DEAD_FAR_CELLS` (8) cells a tick, cell
+centre to cell centre - some ninety times their pace, so a wave rising at a far edge seemed to
+come out of nowhere half way in). Far off they neither keep rank nor spread (`spread`).
 
 **Clear of rock and water (2026-11-29, [siege-plan.md](siege-plan.md), R1).** Every open cell
 alike made each of the dead's ways a taut string round every corner of rock and shore, and

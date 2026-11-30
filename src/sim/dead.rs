@@ -535,7 +535,7 @@ impl Lay<'_> {
     /// Pushed away from the others close by (`DEAD_SPREAD`, `DEAD_PUSH`),
     /// so a raid comes on as a spread-out crowd and not in single file -
     /// but not onto what it may not step on, nor while far off and unseen
-    /// (they go cell by cell there), nor in the air. (Each set against the
+    /// (they hurry there, one behind another), nor in the air. (Each set against the
     /// others by where it stood as the tick began, `was`, as they are in
     /// `crowd`: else all of a crowd walking one way push one another on.)
     fn spread(&self, s: &mut Skeleton, was: (f32, f32), crowd: &Crowd) {
@@ -1629,33 +1629,6 @@ impl Game {
             }
             return;
         }
-        // Far out and out of sight, on along the way DEAD_FAR_CELLS cells a
-        // tick - stopping short of a wall, a moat, a building, water or the
-        // town's reach, from where they go on as ever. (They rise at the
-        // map's edge since 2026-11-21; nobody sees them hurry, and they come
-        // about when they did, from RAID_DISTANCE.)
-        if self.far_off(s.x, s.y) {
-            let mut at = (cx, cy);
-            if let Some(far) = self.dead_far.as_ref() {
-                for _ in 0..DEAD_FAR_CELLS {
-                    let d = far.dir_at(at.0, at.1);
-                    if d == DIR_GOAL || d == DIR_NONE {
-                        break;
-                    }
-                    let next = (at.0 + DIRS[d as usize].0, at.1 + DIRS[d as usize].1);
-                    let (nx, ny) = (next.0 as f32 * c + c / 2.0, next.1 as f32 * c + c / 2.0);
-                    if !self.world.inside(nx as i32, ny as i32) || self.barred(s.kind, nx, ny) || self.climb_pace(nx, ny) < 1.0 || self.building_beside(nx, ny, giant).is_some() || !self.far_off(nx, ny) {
-                        break;
-                    }
-                    at = next;
-                }
-            }
-            if at != (cx, cy) {
-                let to = (at.0 as f32 * c + c / 2.0, at.1 as f32 * c + c / 2.0);
-                (s.look, s.x, s.y) = ((2.0 * to.0 - s.x, 2.0 * to.1 - s.y), to.0, to.1);
-                return;
-            }
-        }
         // Drawn to a garrison (`pulled_to`): along its own way, from
         // wherever that reaches; else on toward the town as ever. (Not on
         // the tide: its own way is the living's, through the gatehouses -
@@ -1670,7 +1643,12 @@ impl Game {
         }
         let (dx, dy) = DIRS[dir as usize];
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
-        let pace = self.pace(s) * self.hurry(s, k, arrays);
+        // (Far out and out of sight, DEAD_FAR_PACE times as fast, along
+        // their own way as ever: the owner, 2026-11-30, "a gentler
+        // speed-up" - DEAD_FAR_CELLS cells of 4 px a tick, ninety times
+        // their pace, till then.)
+        let far = if self.far_off(s.x, s.y) { DEAD_FAR_PACE } else { 1.0 };
+        let pace = self.pace(s) * self.hurry(s, k, arrays) * far;
         // Turned to a building near by: straight for it, at the raid's
         // pace - one free to go only (not held in its rank before the
         // horn, above): the raid comes on as one.

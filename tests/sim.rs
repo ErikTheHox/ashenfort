@@ -4001,9 +4001,9 @@ fn the_dead_come_and_houses_burn() {
 
 /// The dead rise at the edge of the map (owner, 2026-11-21), the way the
 /// raid comes from - far beyond RAID_DISTANCE - and, far out and out of
-/// sight, hurry along their way, so they are in the town's reach about
-/// when they were before; in sight they walk at their pace. Then on to the
-/// town as ever.
+/// sight, hurry along their way at DEAD_FAR_PACE times their pace (since
+/// 2026-11-30); in sight they walk at their pace. Then on to the town as
+/// ever.
 #[test]
 fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
     let mut game = Game::with_world(World::blank(4096), 36);
@@ -4031,16 +4031,19 @@ fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
     let was = nearest(&game);
     run(&mut game, 100);
     assert!(was - nearest(&game) < 100.0 * SKELETON_SPEED * 1.5, "seen, they walk: {:.0} px in 100 ticks", was - nearest(&game));
-    // Out of sight, they hurry - to RAID_DISTANCE, where they rose before.
+    // Out of sight, they hurry - at DEAD_FAR_PACE times their pace (the
+    // owner, 2026-11-30: "a gentler speed-up"; some ninety times till then).
     game.view = None;
+    let was = nearest(&game);
+    run(&mut game, 100);
+    let went = was - nearest(&game);
+    assert!(went > 100.0 * SKELETON_SPEED * 2.0 && went < 100.0 * SKELETON_SPEED * DEAD_FAR_PACE * 1.5, "unseen, they hurry, gently: {went:.0} px in 100 ticks");
     let mut ticks = 0;
-    while nearest(&game) > RAID_DISTANCE + 10.0 && ticks < 1_000 {
+    while nearest(&game) > RAID_DISTANCE + 10.0 && ticks < 2_000 {
         game.tick();
         ticks += 1;
     }
-    // (Some 300 ticks, the last hundred pixels at their pace, in line
-    // abreast since 2026-11-29: walked, it is 1,600.)
-    assert!(ticks < 400, "unseen, in the town's reach in {ticks} ticks");
+    assert!(ticks < 2_000, "unseen, in the town's reach in {ticks} ticks more");
     // And on to the town: at the nearest of its buildings within the day
     // (the hall or a house, whichever lies before them, since 2026-11-29 -
     // till then all to the hall first), and setting the town alight - when,

@@ -685,8 +685,7 @@ other castle-building games; the rules are our own.
    - **Raids:** (since 2026-11-19 growing, see The dead) come from one place at the edge of the map
      (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px of
      the town hall and of every other building (since 2026-11-25: of the hall alone before, and in a
-     town grown 1,960 px from its hall a raid hurried up to its outer houses) they hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
-     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, every 6 days after it in the first year and every 4 from the second (`Game::raid_day`, since 2026-11-26).
+     town grown 1,960 px from its hall a raid hurried up to its outer houses) they hurry, at three times their pace (`DEAD_FAR_PACE`, since 2026-11-30, the owner: "a gentler speed-up"; `DEAD_FAR_CELLS` cells a tick, some ninety times their pace, till then, so they arrived about as when they rose 1500 px out - they now come in later on a large map, on the owner's 8,192 px valley half a day later) - rising on the morning of mid-autumn in the first year (day 20), 3 days after that, every 6 days after it in the first year and every 4 from the second (`Game::raid_day`, since 2026-11-26).
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace - and, round the town, the tide (since 2026-11-29: The dead, *The tide*). Once in
      the town they go from building to building, sliding along walls.
