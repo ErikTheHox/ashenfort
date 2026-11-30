@@ -24,7 +24,7 @@ shown in the top bar.
 
 | Building | Cost | Needs first | Jobs | Does |
 |---|---|---|---|---|
-| Sulphur mine | 60 wood, 60 stone, 80 bricks, 20 iron ingots | a brick kiln and a smelter, both built | 4 | Digs sulphur on a sulphur pit, at a stone quarry's pace (about 21 a day) |
+| Sulphur quarry (sulphur mine till 2026-11-30) | 60 wood, 60 stone, 80 bricks, 20 iron ingots | a brick kiln and a smelter, both built | 4 | Digs sulphur on a sulphur pit, at a stone quarry's pace (about 21 a day). An open quarry round the pit, set on its middle and turned only round it (the owner's, 2026-11-30: `gameplay.md`) |
 | Black powder maker | 50 wood, 40 stone, 60 bricks | a built sulphur mine | 2 | 2 sulphur + 3 coal + 1 barrel → 1 barrel of black powder; 6 a day |
 | Cannon maker | 60 wood, 40 stone, 40 bricks | a built smelter and powder maker | 3 | 35 ingots + 20 wood + 50 coal → 1 cannon in 2 days; keeps material for 2; a small yard in its footprint where cannons wait |
 | Bomb forge | 40 wood, 40 stone, 40 bricks | a built powder maker | 2 | 4 ingots + 1 barrel of powder → 4 fire shells; 24 a day |

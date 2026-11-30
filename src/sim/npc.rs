@@ -1826,7 +1826,12 @@ impl Game {
             .iter()
             .find(|&&(c, k)| {
                 // (Out of it for a batch, or down to half a day's worth.)
-                let low = supplied.iter().any(|&(s, keep)| s == c && (b.goods[c as usize] < k || b.goods[c as usize] * 2 < keep));
+                // (A cannon maker between casts: short of anything below its
+                // keep, `fills_up`.)
+                let low = supplied.iter().any(|&(s, keep)| {
+                    let have = b.goods[c as usize];
+                    s == c && (have < k || if fills_up(b) { have < keep } else { have * 2 < keep })
+                });
                 // (A weaponsmith or arrowsmith only the iron not kept for
                 // tools: `iron_spare`.)
                 let spare = if c == Cargo::Iron && arms_smith(b.kind()) { self.iron_spare() } else { self.stock(c) };
@@ -2308,7 +2313,7 @@ impl Game {
         // (Out of it for a batch - or down to half a day's worth, while
         // there is some to be had: the owner, 2026-11-23.)
         let input_short = input.is_some_and(|(from, _, need, _, _)| {
-            self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need || ((b.input as u32) * 2 < self.input_target(n.job) && (self.stock(from) > 0 || self.producer_with(from).is_some())))
+            self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need || (self.input_low(n.job, b) && (self.stock(from) > 0 || self.producer_with(from).is_some())))
         });
         let fetch = if input_short { input.map(|(from, ..)| from) } else { supply };
         if let Some(from) = fetch
@@ -2336,7 +2341,11 @@ impl Game {
         // (A charcoal burner carries the wood felled for the kiln to the kiln.)
         let kiln_wood = trade == Some(Kind::CharcoalBurner) && n.cargo == Cargo::Wood && n.carry > 0 && working;
         let hauling = (n.carry > 0 && input.is_some_and(|(from, ..)| from == n.cargo)) || kiln_wood;
-        let short = !hauling && (input_short || supply.is_some());
+        // (A cannon maker's founder waits at it for its cart, out with
+        // another, rather than go by hand: `process` - the owner,
+        // 2026-11-30.)
+        let cart_out = n.cart == 0 && trade == Some(Kind::CannonMaker) && self.buildings[n.job as usize].as_ref().is_some_and(|b| b.cart_away);
+        let short = !hauling && !cart_out && (input_short || supply.is_some());
         // (Off to fetch it: with the workshop's own cart.)
         if working && short && n.carry == 0 && phase == Phase::Day {
             self.take_own_cart(n);
@@ -2836,6 +2845,18 @@ impl Game {
             let waits = |b: &&Building| arms_smith(b.kind()) && self.waiting(b).is_some_and(|(_, amount)| amount.div_ceil(SLOT_UNITS) > b.builders);
             if let Some((p, _)) = self.pickups.iter().filter_map(|&p| self.buildings[p as usize].as_ref().filter(waits).map(|b| (p, away(b)))).min_by(|a, b| a.1.total_cmp(&b.1)) {
                 (best, best_d, haul, why) = (p, -2.0, None, super::explain::Errand::Arms);
+            }
+        }
+        // Then an upgrade's materials, before any other load or work - the
+        // best worth the walk first (the owner, 2026-11-30: upgrades went
+        // last of all). (A load of what the upgrade takes into the building
+        // being upgraded: the haulers' list is made anew each round.)
+        if loads && best == NONE {
+            let for_upgrade = |h: &Haul| {
+                h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.upgrading && b.kind().upgrade_cost().iter().any(|&(c, _)| c == h.cargo))
+            };
+            if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| for_upgrade(h)).max_by(|a, b| worth(a.1).total_cmp(&worth(b.1))) {
+                (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::UpgradeLoad);
             }
         }
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
@@ -3816,12 +3837,16 @@ impl Game {
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
+        // A cannon maker between casts is filled before the next is begun
+        // (`fills_up`), while more is to be had.
+        let filling = self.buildings[n.job as usize].as_ref().is_some_and(fills_up) && self.running_low(n.job);
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
             return self.rethink(n, phase, day);
         };
-        let ticks = ((shop_ticks(b, ticks, &self.clock) as f32 / mood).round() as u32).max(1);
-        if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL || unwanted {
-            let (made_here, full) = (b.made(), b.made() + gives > SLOTS_FULL);
+        // (And its tools, at a workshop that uses them: `Building::tool_pace`.)
+        let ticks = ((shop_ticks(b, ticks, &self.clock) as f32 / (mood * b.tool_pace())).round() as u32).max(1);
+        if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL || unwanted || filling {
+            let (made_here, full, cart_out) = (b.made(), b.made() + gives > SLOTS_FULL, b.cart_away);
             // What it made goes to a store only while one has room for it
             // (none is thrown away at the hall); else it waits on the shelf
             // and the work with it (the owner, 2026-11-23).
@@ -3839,6 +3864,11 @@ impl Game {
                 let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
                 n.take_load(to, (b.made() as u32).min(n.capacity()) as u8);
                 *b.made_mut() -= n.carry;
+            }
+            // (Its cart out with another founder: waited for, not gone by
+            // hand - the owner, 2026-11-30.)
+            if filling && cart_out && n.carry == 0 && n.cart == 0 && phase == Phase::Day {
+                return self.wait(n);
             }
             return self.rethink(n, phase, day);
         }
@@ -3923,8 +3953,15 @@ impl Game {
     /// (`input_target`) or of a supply, with some of it to be had.
     fn running_low(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
-        let input = self.recipe_of(job).is_some_and(|(from, _, need, ..)| need > 0 && (b.input as u32) * 2 < self.input_target(job) && (self.stock(from) > 0 || self.producer_with(from).is_some()));
+        let input = self.recipe_of(job).is_some_and(|(from, _, need, ..)| need > 0 && self.input_low(job, b) && (self.stock(from) > 0 || self.producer_with(from).is_some()));
         input || self.supply_short(job).is_some()
+    }
+
+    /// Is a workshop's input down to half its `input_target` - a cannon
+    /// maker's between casts below all of it (`fills_up`)?
+    fn input_low(&self, job: u16, b: &Building) -> bool {
+        let (have, target) = (b.input as u32, self.input_target(job));
+        if fills_up(b) { have < target } else { have * 2 < target }
     }
 
     /// A worker's round of a work yard: each spot in turn, a share of the
@@ -5845,6 +5882,13 @@ impl Game {
 pub(super) fn due_next(b: &Building) -> [bool; super::building::BUILD_GOODS] {
     let work = b.kind().build_work();
     b.kind().build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
+}
+
+/// A cannon maker between casts (none begun: `dig` 0): its founders fill
+/// it with all it keeps - the iron, wood and coal of CANNON_HELD cannons -
+/// before they begin the next, not only to half (the owner, 2026-11-30).
+fn fills_up(b: &Building) -> bool {
+    b.kind() == Kind::CannonMaker && b.dig == 0.0
 }
 
 /// A weaponsmith's or an arrowsmith's: the smiths that arm the soldiers.

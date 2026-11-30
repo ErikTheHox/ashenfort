@@ -696,7 +696,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
         Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
-        Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "STANDS ON A SULPHUR PIT, OF WHICH THERE ARE FEW: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -878,7 +878,8 @@ fn wave_plaque(fw: i32) -> (i32, i32, i32, i32) {
 /// The wave timer's figure beside its skull for `left` days to the next
 /// raid, and whether it is the last day: whole days rounded up ("15D"),
 /// under a day the hours ("14H"), then "NOW" (in words - "WAVE IN 15 DAYS"
-/// - till 2026-11-28; the words are in its tip).
+/// - till 2026-11-28; the words are in its tip). `left` is to the hour it
+/// rises (`raid_left`).
 pub fn wave_in(left: f32) -> (String, bool) {
     if left <= 0.0 {
         ("NOW".to_string(), true)
@@ -887,6 +888,13 @@ pub fn wave_in(left: f32) -> (String, bool) {
     } else {
         (format!("{}D", left.ceil() as u32), false)
     }
+}
+
+/// Days, and their part, from now to raid day `raid`'s rising - its dawn,
+/// RAID_RISES into the day (the owner, 2026-11-30: not its midnight, six
+/// hours before the dead come).
+pub fn raid_left(g: &Game, raid: u32) -> f32 {
+    raid as f32 + crate::config::RAID_RISES - (g.clock.day() as f32 + g.clock.day_frac())
 }
 
 /// The settings' gear, at the far right of the top bar (x, y, w, h).
@@ -2306,6 +2314,8 @@ impl Session {
                 // (A wall's star is its whole line's, built piece or not.)
                 match self.game.buildings[i as usize].as_ref().filter(|b| b.built && !b.kind().laid()).map(|b| b.first) {
                     Some(first) => drop(self.game.apply(Command::Prioritise(i, !first))),
+                    // (Ctrl held: every site of its kind - the owner, 2026-11-30.)
+                    None if input.ctrl => drop(self.game.apply(Command::StarKind(i))),
                     None => drop(self.game.apply(Command::Star(i))),
                 }
             }
@@ -2615,6 +2625,8 @@ impl Session {
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower | Kind::Ballista | Kind::CannonTower => self.game.fit_tower(free),
+                    // A sulphur quarry onto the pit near it, turning round it.
+                    Kind::SulphurMine => self.game.fit_pit(free),
                     // (A fishery is turned by hand like any other building:
                     // the owner, 2026-11-26. It turned its pier to the water
                     // by itself till then.)
@@ -4658,10 +4670,13 @@ impl Session {
             (Mark::Pic(art::Pic::Skull), g.skeletons.len().to_string(), warn_if(g.skeletons.len()), format!("THE DEAD ON THE MAP {}", g.skeletons.len())),
         ]));
         // What is coming: the days to the next raid and the side it comes from.
-        let day = g.clock.day();
+        // (To its rising at dawn, as the wave timer: `raid_left`.)
         let (figure, tip) = match g.next_raid() {
-            Some((d, side)) if d > day => (format!("{}D - {}", d - day, side_short(side)), format!("NEXT RAID: DAY {d}, FROM {side} - IN {} DAYS", d - day)),
-            Some((_, side)) => (format!("NOW - {}", side_short(side)), format!("NEXT RAID: TODAY, FROM {side}")),
+            Some((d, side)) => {
+                let left = raid_left(g, d);
+                let when = if left >= 1.0 { format!("IN {} DAYS", left.ceil() as u32) } else if left > 0.0 { format!("IN {} HOURS", (left * 24.0).ceil() as u32) } else { "NOW".to_string() };
+                (format!("{} - {}", wave_in(left).0, side_short(side)), format!("NEXT RAID: DAY {d} AT DAWN, FROM {side} - {when}"))
+            }
             None => ("-".to_string(), "NO RAID TO COME".to_string()),
         };
         let raid = (Mark::Glyph(&WAR_HORN), figure, if g.skeletons.is_empty() { DIM } else { WARN }, tip);
@@ -5435,7 +5450,7 @@ impl Session {
         // town hall's marking on; amber on its last day.
         let mut wave_tip = None;
         if let Some((raid, side)) = g.next_raid() {
-            let (label, last) = wave_in(raid as f32 - (g.clock.day() as f32 + g.clock.day_frac()));
+            let (label, last) = wave_in(raid_left(g, raid));
             let (wx, wy, ww, wh) = wave_plaque(fw);
             art::plaque(frame, wx, wy, ww, wh);
             let ix = wx + ww - 8 - text_width(&label) - 2 - art::TOP_ICON;
@@ -5735,8 +5750,8 @@ impl Session {
                 if kind == Kind::Farm {
                     lines.push(MenuTip::Text(format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
                 }
-                if kind.uses_tools() {
-                    let faster = (TOOL_BOOST * 100.0) as u32;
+                if let Some(boost) = kind.tool_boost() {
+                    let faster = (boost * 100.0).round() as u32;
                     lines.push(MenuTip::Text(format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE A WORKER - EACH LASTS {TOOL_LIFE} DAYS OF WORK"), DIM));
                 }
             } else {

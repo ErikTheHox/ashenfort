@@ -189,6 +189,18 @@ impl Game {
         Some(((nx, ny), taken))
     }
 
+    /// A sulphur quarry in hand set on the nearest sulphur pit within
+    /// PIT_SNAP of it - its middle on the pit's, turned as it was, so it
+    /// turns only round the hole (the owner, 2026-11-30). Anything else, or
+    /// with no pit that near, as it was.
+    pub fn fit_pit(&self, pose: Pose) -> Pose {
+        if pose.kind != Kind::SulphurMine {
+            return pose;
+        }
+        let d = |&&(x, y, _): &&(f32, f32, u8)| (x - pose.x).hypot(y - pose.y);
+        self.world.nodes.iter().filter(|n| n.2 == ORE_SULPHUR && d(n) < PIT_SNAP).min_by(|a, b| d(a).total_cmp(&d(b))).map_or(pose, |&(x, y, _)| Pose { x, y, ..pose })
+    }
+
     /// Roughly how much a building would make in a year, worked by a full
     /// crew, as things stand: for those where it can be told - a farm by its
     /// fields, the mines, wells, docks and workshops by their rates. A
@@ -216,7 +228,7 @@ impl Game {
             }
             kind => {
                 let (_, _, _, gives, ticks) = super::npc::recipe(kind)?;
-                worked(ticks as f32) * gives as f32
+                worked(ticks as f32 / b.tool_pace()) * gives as f32
             }
         };
         Some(year as u32)

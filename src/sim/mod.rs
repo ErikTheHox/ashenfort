@@ -211,6 +211,10 @@ pub enum Command {
     /// Stars a building site - free hands build it, and bring it what it
     /// lacks, before anything else - or takes its star away.
     Star(u16),
+    /// Stars every site of this site's kind still going up - or, all of
+    /// them starred already, takes their stars away (ctrl+click on the
+    /// star; the owner, 2026-11-30).
+    StarKind(u16),
     /// Upgrades a mine for MINE_UPGRADE_GOLD: twice the miners, and two
     /// more sheds where there is room (`Game::upgrade`).
     Upgrade(u16),
@@ -1227,7 +1231,7 @@ impl Game {
         if self.stand_in && tick % 100 == 61 {
             self.stand_in_defence();
         }
-        if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
+        if tick % DAY_TICKS as u64 == (DAY_TICKS as f32 * RAID_RISES) as u64 {
             self.raise_dead();
         }
         if tick % 60 == 37 {
@@ -2283,6 +2287,20 @@ impl Game {
         if self.hall.is_none() || !self.autonomy { 0 } else { ends.saturating_sub(self.clock.tick) }
     }
 
+    /// Stars all these sites, in this order after those starred already -
+    /// or, all of them starred, takes their stars away.
+    fn star_all(&mut self, parts: &[u16]) {
+        if parts.iter().all(|j| self.starred.contains(j)) {
+            self.starred.retain(|j| !parts.contains(j));
+        } else {
+            for &j in parts {
+                if !self.starred.contains(&j) {
+                    self.starred.push(j);
+                }
+            }
+        }
+    }
+
     /// Applies a player action. Works while paused: it happens between ticks.
     /// With instant build switched on (`debug.rs`), what it marks stands at
     /// once, and an upgrade it orders is done.
@@ -2353,15 +2371,7 @@ impl Game {
                     if parts.is_empty() {
                         return Err("THE WALL IS BUILT");
                     }
-                    if parts.iter().all(|j| self.starred.contains(j)) {
-                        self.starred.retain(|j| !parts.contains(j));
-                    } else {
-                        for j in parts {
-                            if !self.starred.contains(&j) {
-                                self.starred.push(j);
-                            }
-                        }
-                    }
+                    self.star_all(&parts);
                 } else if let Some(k) = self.starred.iter().position(|&s| s == site) {
                     self.starred.remove(k);
                 } else if self.sites.contains(&site) {
@@ -2369,6 +2379,15 @@ impl Game {
                 } else {
                     return Err("ONLY A BUILDING SITE CAN BE STARRED");
                 }
+                Ok(())
+            }
+            Command::StarKind(site) => {
+                if !self.sites.contains(&site) {
+                    return Err("ONLY A BUILDING SITE CAN BE STARRED");
+                }
+                let kind = self.kind_of(site);
+                let all: Vec<u16> = self.sites.iter().copied().filter(|&j| self.kind_of(j) == kind).collect();
+                self.star_all(&all);
                 Ok(())
             }
             Command::Staff(i, most) => {
@@ -2621,18 +2640,26 @@ impl Game {
             _ => {}
         }
         let door = pose.can_place(&self.world, &self.buildings)?;
-        // A mine stands on a node of what it digs, one mine to a node.
+        // A mine stands on a node of what it digs, one mine to a node - a
+        // sulphur quarry on its pit's very middle (`fit_pit`).
         if pose.kind.quarries().is_some() {
             match self.node_at(pose.kind, pose.x, pose.y) {
+                Some(((nx, ny), _)) if pose.kind == Kind::SulphurMine && (nx - pose.x).hypot(ny - pose.y) > 0.5 => return Err("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"),
                 None => {
                     return Err(match pose.kind {
                         Kind::CoalMine => "A COAL MINE MUST STAND ON A COAL NODE",
                         Kind::IronMine => "AN IRON MINE MUST STAND ON AN IRON NODE",
-                        Kind::SulphurMine => "A SULPHUR MINE MUST STAND ON A SULPHUR PIT",
+                        Kind::SulphurMine => "A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT",
                         _ => "A STONE QUARRY MUST STAND ON A STONE NODE",
                     });
                 }
-                Some((_, true)) => return Err(if pose.kind == Kind::Mine { "THIS NODE ALREADY HAS A QUARRY" } else { "THIS NODE ALREADY HAS A MINE" }),
+                Some((_, true)) => {
+                    return Err(match pose.kind {
+                        Kind::Mine => "THIS NODE ALREADY HAS A QUARRY",
+                        Kind::SulphurMine => "THIS PIT ALREADY HAS A QUARRY",
+                        _ => "THIS NODE ALREADY HAS A MINE",
+                    });
+                }
                 Some(_) => {}
             }
         }

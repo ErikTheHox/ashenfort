@@ -19,7 +19,7 @@ iron and coal, a farm's pig feed and fence wood, hay for horses wherever they
 stand, and a building site's wood and stone for its next stretch of work. Trees felled clearing a
 site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's builders use them
 first). A house's people carry its fuel and food home of an evening; a kitchen garden's food goes into its own house's pantry. The town hall
-and the garrisons use what is in their own store. Tools too are carried to the farms, foresters and mines that use them and wear out there (since 2026-11-23; until then they wore out in the store).
+and the garrisons use what is in their own store. Tools too are carried to the farms, foresters, mines and workshops that use them and wear out there (since 2026-11-23; until then they wore out in the store; the workshops since 2026-11-30).
 
 ## The count: what is made is counted until its user has it
 
@@ -484,7 +484,7 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 (`Cargo::shown`, `Cargo::unshown`).
 | Leatherworker | `7 4` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and the free places in the garrisons (the reserve by the people, as the weaponsmith's) - nothing else (since 2026-11-30, the owner's: coats are the weaver's; from 2026-11-19 it made coats of leather and wool, and from 2026-11-25 plain leather clothes, while no garrison wanted armour). Villagers raise one once a garrison wants it and there is leather or hides |
 | Black powder maker | `7 5` | A stone house under tiles; at its side the round stone trough of its edge-runner mill, black with powder, the runner's beam across it | 2 | 50, 40 stone, 60 bricks (the owner's figures, no `COST_RAISE`) | **Black powder** (since 2026-11-30, the owner's; [black-powder-plan.md](black-powder-plan.md)). Makes a barrel of black powder of 2 sulphur carried to it, and 3 coal and a barrel from the stores: 1,080 ticks of work, six barrels a day with both at it - while the town holds fewer than 10 (`POWDER_KEEP`). Only once a sulphur mine is built. Its hands fetch for it with a hand cart as a smith's do. Yours to place only |
-| Cannon maker | `7 6` | A foundry under tiles within stone walls; at one side its round furnace, embers in ash; at the other a small railed yard, a cannon on trestles at its back, where the cannons cast wait | 3 | 60, 40 stone, 40 bricks (the builder's figures) | Casts a cannon of 35 iron ingots carried to it, and 20 wood and 50 coal from the stores, in **2 days** of its three founders' work (the owner: "1 cannon a day ... maybe even 2 days is better") - while the town holds fewer than 2 (`CANNON_KEEP`). It keeps the material of two (70 ingots, 40 wood, 100 coal; the owner: "can hold material for 2 cannons at a time"). A cannon is what a cannon tower is built with. Only once a smelter and a black powder maker are built. Yours to place only |
+| Cannon maker | `7 6` | A foundry under tiles within stone walls; at one side its round furnace, embers in ash; at the other a small railed yard, a cannon on trestles at its back, where the cannons cast wait | 3 | 60, 40 stone, 40 bricks (the builder's figures) | Casts a cannon of 35 iron ingots carried to it, and 20 wood and 50 coal from the stores, in **2 days** of its three founders' work (the owner: "1 cannon a day ... maybe even 2 days is better") - while the town holds fewer than 2 (`CANNON_KEEP`). It keeps the material of two (70 ingots, 40 wood, 100 coal; the owner: "can hold material for 2 cannons at a time"). Between casts its founders fetch it all themselves, with its hand cart - while the cart is out with one, the others wait at the foundry rather than go by hand - and begin the next cannon only once it is full, or nothing more is to be had (since 2026-11-30, the owner's: till then they began with what was there, topping up only below half). With cannons enough in the town they fetch nothing. A cannon is what a cannon tower is built with. Only once a smelter and a black powder maker are built. Yours to place only |
 | Bomb forge | `7 7` | A forge under shingles, its stone hearth at the side | 2 | 40, 40 stone, 40 bricks (the builder's figures) | Makes 4 fire shells of 4 iron ingots carried to it and a barrel of black powder from the stores: 1,080 ticks of work, 24 shells a day with both at it - while the town holds fewer than 60 (`SHELL_KEEP`). Fire shells are what a cannon tower shoots. Only once a black powder maker is built. Yours to place only |
 | Tannery | `4 5` | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), every hide there is while the stores have room for the leather (until 2026-11-20 it stopped at 20 leather in store, its workers let go with hides waiting). Villagers raise one once there is a leatherworker, or a weaver and someone with nothing warm by spring (for the coats' leather; since 2026-11-30), and hides to tan |
 | Spinner | `4 6` | A small cottage under thatch; in a lean-to at its side the spinning wheel, rim and spokes, the raw wool heaped before it (since 2026-11-29) | 2 | 25 | Spins a unit of wool into a unit of yarn, wool first, then hemp, all year, while the weaver will want the yarn: 2 for each coat or set of clothes still to be made and 10 more (until 2026-11-30 it left 10 wool in store for the leatherworker's coats). Villagers found one once a sheep farm stands, there is wool or hemp to spin, and someone will have nothing warm by spring |
@@ -521,13 +521,14 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 | Stone quarry | `3 3` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 40 (the owner's figure since 2026-11-30, no `COST_RAISE`; 20 before) | Digs stone at a stone node Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. What they dig comes up into the yard five units at a time (`MINE_BATCH`, since 2026-11-21, the owner: the card's ring fills over the batch), at the same pace as before; the units of a batch dug so far count against the yard's room. Four miners since 2026-11-24 (the owner's; three before): each digs at their own pace, so a mine digs a third more, and its yard holds 20 units (`MINE_YARD_SLOTS`: four slots of five, drawn two by two; 15 in three slots before), so it fills no sooner. Coal and iron mines alike. |
 | Coal mine | `3 4` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 and 40 stone (the stone since 2026-11-30, the owner's, no `COST_RAISE`) | Digs coal at a coal node, three times as fast as a stone or iron mine digs. Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. Needs a stone quarry first, marked or built (since 2026-11-26, the owner's) |
 | Iron mine | `3 5` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 4 | 20 and 10 bricks (the bricks since 2026-11-30, the owner's, "just to slow it down": no `COST_RAISE`) | Digs iron ore at an iron node, for the smelter Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. Needs a stone quarry first, marked or built (since 2026-11-26, the owner's) |
-| Sulphur mine | `3 6` | A mine as the others, its shaft house over the sulphur pit, blocks of yellow sulphur in its yard | 4 | 60, 60 stone, 80 bricks and 20 iron ingots (the owner's figures, no `COST_RAISE`) | **Black powder** (since 2026-11-30, the owner's; `config::BLACK_POWDER`, [black-powder-plan.md](black-powder-plan.md)). Digs sulphur on a sulphur pit, at a stone quarry's pace, while the town holds less than 60 (`SULPHUR_KEEP`); for the black powder maker. Only once a brick kiln and a smelter are both built (BUILD A BRICK KILN BEFORE A SULPHUR MINE, FINISH THE ...), and only on a pit (A SULPHUR MINE MUST STAND ON A SULPHUR PIT). The first building to cost iron ingots. Works, is carted from, upgraded and ages as any mine. Yours to place only |
+| Sulphur quarry (sulphur mine until 2026-11-30) | `3 6` | An open quarry, the sulphur pit its middle (since 2026-11-30, the owner's: "make it a quary and auto lock it to the round hole, make that part of the design, support buildigns around"): the dark hole, its wall stepped down in terraces - lit on the side the light falls on - the yellow crust round the lip, and over the front lip a timber hoist, its drum and the rope down into the pit; the sulphur yard at its front corner, a track to it from the hoist; the miners' hut and the tool shed at one side, the horse gin and its pen at the other; upgraded, two sheds behind the pit. A shaft house over the pit as the other mines till then | 4 | 60, 60 stone, 80 bricks and 20 iron ingots (the owner's figures, no `COST_RAISE`) | **Black powder** (since 2026-11-30, the owner's; `config::BLACK_POWDER`, [black-powder-plan.md](black-powder-plan.md)). Digs sulphur on a sulphur pit, at a stone quarry's pace, while the town holds less than 60 (`SULPHUR_KEEP`); for the black powder maker. Only once a brick kiln and a smelter are both built (BUILD A BRICK KILN BEFORE A SULPHUR QUARRY, FINISH THE ...), and only on a pit, its middle on the pit's (A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT). In hand it goes onto the nearest pit within 48 px of the mouse (`PIT_SNAP`), its middle on the hole's, so Q and E turn it round the hole and nowhere else; further off it follows the mouse, red (since 2026-11-30). The first building to cost iron ingots. Works, is carted from, upgraded and ages as any mine. Yours to place only |
 
 Any mine can be upgraded on its card (since 2026-11-21; for 100 gold until 2026-11-26, since then for 30 wood and 40 stone, and since 2026-11-27 twice that, 60 wood and 80 stone - the owner: "make upgrades 2x expensive, that will promote new buildings instead of just upgrading" - and 40 bricks, `MINE_UPGRADE` - see *Upgrades* below; its upgrade button is a thick one with an up arrow, since 2026-11-26): it then takes twice the miners (eight; six until 2026-11-24), and two more sheds go up behind it, either side, where the ground is free (else it is upgraded without them). Once only.
 
 **Upgrades** (since 2026-11-26, the owner: "materials, built like a site"). Pressing a mine's or a hauler's
 UPGRADE button orders it: the haulers carry its materials from the nearest stores to the building (kept
-apart there, not counted as town stock), and once all are there up to three builders (`UPGRADE_BUILDERS`)
+apart there, not counted as town stock) - before any other load but a starred site's and the soldiers'
+(since 2026-11-30, the owner's: they went last of all, after every other load) - and once all are there up to three builders (`UPGRADE_BUILDERS`)
 work it in - 2,400 ticks of work in all (`UPGRADE_WORK`), as a roof is put on a house. The building goes
 on working meanwhile. Its card shows UPGRADING with the work as a bar, and BRINGING with what has come of
 what it takes while anything is still missing. Done, it is upgraded as before. Every upgrade takes at
@@ -689,7 +690,8 @@ is carried to a store that keeps it, to the last unit; a supply brought to a bui
 set down only up to what it keeps, the rest taken back to a store; a workshop's hand cart
 whose workshop is gone, and any hand cart in the hands of someone with nothing to do with it,
 is put in the nearest store with room for one; the villagers found no more leatherworkers than
-one for every 150 people.
+one for every 150 people (one for every 500 since 2026-11-30, the owner's: the first as soon as
+a garrison or militia hall stands, the second from 500 people).
 
 **Out of town**: the country trades the villagers found - a forester's hut, forager's, hunter's lodge,
 charcoal burner's, hay cutter's, sheep and pig farms - stand at least 48 px from every home, and never
@@ -756,7 +758,7 @@ tests have stone roads as before. With no site to build and no load to carry, a
 free hand paves before any other odd job - and up to two free hands, one more for every 50 people, pave before any errand at all, building and carrying included, while the day's road stone lasts (since 2026-11-24: before, a growing town always had a site or a load for every free hand, and nothing was paved after the first days); stone carried back unlaid counts again for the next paver; and beside each pixel laid, any packed pixel with stone on two sides is laid too, so a road goes down whole, not in strands with dirt between: at a store with stone it takes a load (up to 5, no more
 than is left of the day's road stone) and walks to the busiest worn path in reach - the nearest
 pixel worn to 200 of 255 (240 until 2026-11-23, when the owner saw few stone roads by day 8) - then follows the road from there as far as it
-is worn to packed road, a stone for every 10 pixels (4 until 2026-11-23), laid in gray cobbles (round stones of uneven lie, the same whichever way the road runs: since 2026-11-24, the owner - before, squares in rows; `dokumentation/roads/`); lightly walked paths are not paved (the
+is worn to packed road, a stone for every 13 pixels (since 2026-11-30, the owner's: 30% more a stone; 10 until then, 4 until 2026-11-23), laid in gray cobbles (round stones of uneven lie, the same whichever way the road runs: since 2026-11-24, the owner - before, squares in rows; `dokumentation/roads/`); lightly walked paths are not paved (the
 owner's, 2026-11-22); with no stone where they stand they walk to the nearest store that has
 some. A stone road is walked at twice the pace of grass (faster than any worn path, 1.7x, or old
 road, 1.6x), counts as a road for everything else, and never wears away. Buildings may still go
@@ -1063,7 +1065,10 @@ their line of text.
   all it costs ("13/25"; since 2026-11-21, before: what was on the site against what it still took). Pinned, a star left of its name (since 2026-11-18; at the top right until 2026-11-23): clicked,
   the site is starred and its card shows a small green star with its place, 1, 2, ... in the
   order starred; clicked again, the star goes. Free hands build the starred sites before any other, the first starred
-  first, and bring them what they lack before any other load (see below).
+  first, and bring them what they lack before any other load (see below). **Ctrl+click** on the star
+  stars every site of that kind still going up, in the order they were marked, after those starred
+  already; with all of them starred, it takes all their stars away (since 2026-11-30, the owner's;
+  the star's tip says CTRL+CLICK: EVERY HOUSE SITE).
 - **A wall** (or a moat, or a gatehouse in one; since 2026-11-27, the owner's: none had a card
   before): a click on any piece of it opens the card of its whole line - how many of its pieces
   stand of all ("Built 3 of 7"), its builders, a hammer and a bar for how far it is built, and
@@ -1341,8 +1346,12 @@ like any supply ("OUT OF CARTS" on its card only once there is a carpenter's); t
 makes one for each besides the town's own. Haulers still bring the stock, but only once it is
 down to a quarter, and such a load weighs half in their choice unless the workshop is out.
 
-Tools make farmers, foresters and miners work up to half as fast again. Each farm, forester's
-and mine keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for
+Tools make farmers, foresters and miners work up to half as fast again - and since 2026-11-30
+(the owner's) the workers at the black powder maker's, cannon maker's, bomb forge, carpenter's,
+fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's up to 15% faster
+(`WORKSHOP_TOOL_BOOST`), kept, carried and worn out the same way. The smithy makes its own and
+uses none; the weaver's, spinner's, leatherworker's and tannery and the food trades use none.
+Each farm, forester's, mine and workshop of these keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for
 the whole town and one in sixteen vanished from the store each day): up to two for every place
 of work, carried there from the stores by the haulers and shown on its card. With a tool for
 every place it works at the full pace, in proportion with fewer, at the normal pace with none.
@@ -1530,9 +1539,9 @@ short of a batch) - > what comes out the same way ("1 3/15": amber at its most, 
 town's stores are full of it and the workshop waits), and the batch at hand as a ring with its
 percentage; the batch's time, what each good is and why it waits are in the block's tip. A mine
 shows its ore out and its dig batch; a charcoal burner its kiln (50 wood > 25 coal). Where tools
-are used (mines, woodcutters, foresters, farms) a second block: the tools, one used up at a time,
-here of the most kept (two a place), > how much faster its people work for them ("+50%" with one
-a worker), and the ring how far the next tool has worn out; a mine a third block for its horses
+are used (mines, woodcutters, foresters, farms, and the workshops above since 2026-11-30) a second
+block: the tools, one used up at a time, here of the most kept (two a place), > how much faster its
+people work for them ("+50%" with one a worker, "+15%" at a workshop), and the ring how far the next tool has worn out; a mine a third block for its horses
 (since 2026-11-24): the hay they eat (one a horse a day) here of the most kept, > "+50%" while a
 fed pair walks its gin (+0% without), and the ring the day their feed lasts ("-" unfed), its tip
 saying how many horses there are and whether they were fed or graze; its pen; its problems as the status overlay's signs (on fire, nobody
@@ -2141,8 +2150,10 @@ speed (three filled is x4). **The wave timer** (2026-11-23, the owner: "a timer 
 wave will spawn in the top right, in how many days") is a small plaque of its own under the
 third, its right end with it: a skull and `15D`, the days left rounded up (since 2026-11-28, the
 owner: icons tell it faster than words; `WAVE IN 15 DAYS` before, and the words are in its tip).
-On the raid's last day it counts hours in amber (`14H`), and `NOW` once the day has
-come. Pointing at it gives the day the raid comes and the side it comes from, as the war panel
+On the raid's last day it counts hours in amber (`14H`), and `NOW` once the dead rise. It
+counts to their rising at dawn, 06:00 of the raid's day (`RAID_RISES`; since 2026-11-30, the
+owner's: before, it counted to the day's midnight and said `NOW` six hours before them), and so
+does the war panel's raid line (`6H - E`, its tip DAY 40 AT DAWN ... IN 6 HOURS). Pointing at it gives the day the raid comes and the side it comes from, as the war panel
 does, and what it brings (since 2026-11-27, the owner's): `ABOUT 34 OF THE DEAD:`, then a line
 for each kind there is any of - skeletons, armoured, giants, hounds, crows, bloated,
 necromancers - worked out as the raid itself is (`Game::raid_mix`) for the town as it is now:

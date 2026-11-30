@@ -478,8 +478,9 @@ pub const PAVED_PACE: f32 = 2.0;
 /// slider): at most ROAD_BUDGET_MAX, ROAD_BUDGET to start with.
 pub const ROAD_BUDGET_MAX: u8 = 100;
 pub const ROAD_BUDGET: u8 = 10;
-/// Pixels of road one stone paves.
-pub const PAVE_PX: u32 = 10;
+/// Pixels of road one stone paves (13 since 2026-11-30, the owner: "increase
+/// by 30% pavement per stone"; 10 before).
+pub const PAVE_PX: u32 = 13;
 /// Ticks to lay one pixel of stone road.
 pub const PAVE_TICKS: u32 = 20;
 /// Only the busy ways are paved (the owner, 2026-11-22): a stretch is
@@ -973,7 +974,8 @@ pub const BRIDGE_ONTO_LAND: u8 = 6;
 
 // --- Tools --------------------------------------------------------------------
 /// A smithy forges two tools from a unit of iron in TOOL_TICKS, for the
-/// stores. From there they are carried to the farms, foresters and mines,
+/// stores. From there they are carried to the farms, foresters and mines
+/// - and since 2026-11-30 the workshops of WORKSHOP_TOOL_BOOST -
 /// each keeping TOOLS_PER_JOB for every place of work (`haul::supplies`):
 /// with a tool for every place, its work goes TOOL_BOOST faster (less in
 /// proportion with fewer). Each worker with a tool wears it out after
@@ -1061,8 +1063,9 @@ pub const ARMS_SHARE: f32 = 0.10;
 pub const PEOPLE_PER_WEAPONSMITH: usize = 100;
 pub const PEOPLE_PER_ARROWSMITH: usize = 150;
 /// Nor leatherworkers than one for every PEOPLE_PER_LEATHERWORKER (the
-/// owner, 2026-11-24: four and five stood with nobody at work).
-pub const PEOPLE_PER_LEATHERWORKER: usize = 150;
+/// owner, 2026-11-24: four and five stood with nobody at work; 500 since
+/// 2026-11-30, the owner's - 150 till then).
+pub const PEOPLE_PER_LEATHERWORKER: usize = 500;
 /// No armour (mail, leather armour) is made till the stores hold this many
 /// weapons - swords and bows together - unless there are soldiers
 /// already and more than one workshop making weapons (since 2026-11-18).
@@ -1456,6 +1459,10 @@ pub const GIANT_TRAMPLE: f32 = 4.0;
 /// 2 I want a wave every other day"). RAID_DAYS_LATER is the old pace the
 /// kinds that come raid by raid still keep (`Game::kinds_wave`).
 pub const RAID_DAYS: u32 = 6;
+/// When in its day a raid rises (`Game::raise_dead`), as a share of the
+/// day: dawn, 06:00. The wave timer counts down to it (the owner,
+/// 2026-11-30: it said NOW from midnight, six hours before).
+pub const RAID_RISES: f32 = 0.25;
 pub const RAIDS_SLOW: u32 = 4;
 pub const RAIDS_FOUR: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 6;
@@ -1829,6 +1836,12 @@ pub const VILLAGER_RUN: f32 = 24.0;
 pub const HIDE_TICKS: u64 = 600;
 pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;
+/// At the workshops that use tools - the black powder maker, cannon maker,
+/// bomb forge, carpenter's, arrowsmith's, weaponsmith's, woodwright's,
+/// smelter, brick kiln and potter's (the owner, 2026-11-30; the smithy makes
+/// its own) - a tool for every place makes the work WORKSHOP_TOOL_BOOST
+/// faster.
+pub const WORKSHOP_TOOL_BOOST: f32 = 0.15;
 pub const TOOL_LIFE: u32 = 16;
 pub const TOOLS_PER_JOB: u32 = 2;
 pub const TOOL_HAUL_WEIGHT: f32 = 2.0;
@@ -2646,8 +2659,12 @@ pub const BLAST_SMOKE_TICKS: u64 = 60;
 /// An explosive storage keeps this many fire shells and barrels of powder.
 pub const EXPLOSIVE_SHELLS: u32 = 100;
 pub const EXPLOSIVE_POWDER: u32 = 20;
-/// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`).
+/// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`);
+/// a sulphur quarry's pit as wide, its middle (`building::SULPHUR_QUARRY`).
 pub const SULPHUR_PIT: f32 = 12.0;
+/// A sulphur quarry in hand goes onto a sulphur pit within PIT_SNAP of the
+/// mouse, its middle on the pit's (the owner's, 2026-11-30: `Game::fit_pit`).
+pub const PIT_SNAP: f32 = 48.0;
 /// (480 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
 pub const MINE_TICKS: u32 = 600;
 /// A mine's batch (owner, 2026-11-21): its miners dig unit by unit at

@@ -3562,6 +3562,20 @@ fn ui_shots(game: Game, args: &Args) {
         (session.cam.x, session.cam.y, session.cam.zoom) = was;
         session.tool = Tool::None;
     }
+    // A sulphur quarry in hand with the mouse 28 px off a pit: on the pit,
+    // its middle on the hole's; then turned, round the hole (the owner,
+    // 2026-11-30).
+    if let Some(&(x, y, _)) = session.game.world.nodes.iter().find(|n| n.2 == crate::world::ORE_SULPHUR) {
+        let was = (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off);
+        (session.cam.x, session.cam.y, session.cam.zoom) = (x, y, 1);
+        (session.tool, session.menu, session.game.locks_off) = (Tool::Build(Kind::SulphurMine), None, true);
+        session.notes.clear();
+        snap(&mut session, Input { mx: 260, my: 155, ..Default::default() }, "sulphur_quarry_snapped");
+        session.angle += 60f32.to_radians();
+        snap(&mut session, Input { mx: 260, my: 155, ..Default::default() }, "sulphur_quarry_turned");
+        (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off) = was;
+        session.tool = Tool::None;
+    }
     // The card for the first building on the open menu (Industry), pointed at.
     let (tx, ty) = (135, 148);
     snap(&mut session, Input { mx: tx, my: ty, ..Default::default() }, "card");

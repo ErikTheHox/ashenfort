@@ -785,6 +785,14 @@ anywhere (`scan_cell` counts what stands on a pixel before the water under it): 
 can be walled. What still goes by `wade`: the dead's own search for a way inside a town
 (`Nav::search`, a hound's) and `wade_far`.
 
+**A sulphur quarry on its pit** (2026-11-30). `Game::fit_pit` (the build ghost's, like `fit_tower`)
+sets a sulphur quarry in hand onto the nearest sulphur pit within `PIT_SNAP`, its pose's middle on
+the node, keeping its turn; `check_place` refuses one whose middle is off its pit's. Its footprint
+(`building::SULPHUR_QUARRY`) is the pit as part 0, a disc of radius `SULPHUR_PIT` - drawn by
+`Pose::pit` in the `M_PIT` materials, which throw no shadow (`world::is_pit`) - and the yard, hut
+and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track their places
+(`SULPHUR_GIN`, `SULPHUR_TRACK`), and `SULPHUR_SPOTS` its miners' round.
+
 **Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
 `place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
@@ -2364,7 +2372,8 @@ site to build. `assign` lets the homeless take any place (logistics only before 
 looking from where they stand. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal; a wall's or a
 moat's piece - `Game::line_with`, a section or a gatehouse - stars or unstars every piece of its
-line still going up together, since 2026-11-27): `star_errand`
+line still going up together, since 2026-11-27; `Command::StarKind`, ctrl+click on the star,
+every site of its kind the same way - `star_all`, since 2026-11-30): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
 gives up an unstarred site while one calls. `plan_hauls` tops a starred site's supply up to full,
@@ -2701,6 +2710,13 @@ garrisons, field camp, wood pile) - one out of the good first, then by
 `haul_worth`. In peace a starred site still comes before it; in war (`Game::at_war`: dead about,
 or the next raid within `WAR_WARNING_DAYS`) the soldiers' load goes before the star too. An
 errand already taken is finished, not dropped. The villager note says it (`Errand::Military`).
+
+**Upgrade loads next** (2026-11-30, the owner's): after the starred site and the soldiers' loads,
+before a crew's own output and every tier above, `claim_errand` takes the load of an upgrade's
+materials (a `Haul` into a building `upgrading`, of a good its `upgrade_cost`
+takes - the haulers' list is made anew each round, so no mark is kept on the `Haul`) with the
+highest `haul_worth` (`Errand::UpgradeLoad`). The upgrade's building work is not moved: it is
+still weighed by distance among the sites (`Errand::Upgrade`).
 Then, in the same tier, arms waiting at a weaponsmith or arrowsmith (`npc::arms_smith`): the
 nearest smith with more loads waiting than carriers on the way (`Errand::Arms`, 2026-11-24). A
 smith is a pickup from its first piece (`npc::fetch_least`: 1 there, `SLOT_UNITS` elsewhere, in
@@ -2896,7 +2912,10 @@ Per frame:
    nothing is used up while one is missing), `haul::supplies` what each keeps of those, and
    `Game::stocked_up` when each stops (`POWDER_KEEP`, `SHELL_KEEP`, `CANNON_KEEP`). They are
    `building::FETCHERS`. A cannon maker's iron is kept for `CANNON_HELD` cannons
-   (`Game::input_target`), not for a day's work. Their costs are `Kind::powder_cost`, taken as
+   (`Game::input_target`), not for a day's work. Between casts (`npc::fills_up`: `dig` 0) it is
+   short of anything below its full keep, not below half (`Game::input_low`, `supply_short`),
+   and `process` begins no cast while `running_low` - so its founders fill it first; one without
+   a cart waits at it (`Game::wait`) while its cart is out with another (2026-11-30). Their costs are `Kind::powder_cost`, taken as
    they are (`raised` passes `Kind::black_powder` over). The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as

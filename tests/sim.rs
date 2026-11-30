@@ -4530,29 +4530,40 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is marked");
 }
 
-/// Black powder (the owner, 2026-11-30): a sulphur mine waits for a brick
-/// kiln and a smelter, both built, stands only on a sulphur pit, and is
-/// built of iron ingots and bricks besides wood and stone - his figures as
-/// they are.
+/// Black powder (the owner, 2026-11-30): a sulphur quarry waits for a brick
+/// kiln and a smelter, both built, stands only on a sulphur pit - its middle
+/// on the pit's, the pit the middle of it ("auto lock it to the round
+/// hole"): in hand it goes onto a pit within PIT_SNAP and turns round it -
+/// and is built of iron ingots and bricks besides wood and stone - his
+/// figures as they are.
 #[test]
-fn a_sulphur_mine_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
+fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     if !BLACK_POWDER {
         return;
     }
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    assert_eq!(game.locked(Kind::SulphurMine), Some("BUILD A BRICK KILN BEFORE A SULPHUR MINE"));
+    assert_eq!(game.locked(Kind::SulphurMine), Some("BUILD A BRICK KILN BEFORE A SULPHUR QUARRY"));
     game.locks_off = true;
     let kiln = game.place(pose(Kind::TileKiln, 400.0, 120.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Smelter, 120.0, 400.0, 0.0, -1.0)).unwrap();
     game.locks_off = false;
-    assert_eq!(game.locked(Kind::SulphurMine), Some("FINISH THE BRICK KILN BEFORE A SULPHUR MINE"), "its site is not enough");
+    assert_eq!(game.locked(Kind::SulphurMine), Some("FINISH THE BRICK KILN BEFORE A SULPHUR QUARRY"), "its site is not enough");
     game.finish(kiln);
     assert_eq!(game.locked(Kind::SulphurMine), None);
     let mine = pose(Kind::SulphurMine, 380.0, 380.0, 0.0, -1.0);
-    assert_eq!(game.place(mine).err(), Some("A SULPHUR MINE MUST STAND ON A SULPHUR PIT"));
+    assert_eq!(game.place(mine).err(), Some("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"));
     game.world.nodes.push((380.0, 380.0, ashenfort::world::ORE_SULPHUR));
-    game.place(mine).unwrap();
+    // Beside the pit's middle, not on it: refused. In hand within PIT_SNAP
+    // of it, onto it, turned as it was; further off, left where it is.
+    let (s, c) = 30f32.to_radians().sin_cos();
+    let near = pose(Kind::SulphurMine, 400.0, 410.0, c, s);
+    assert_eq!(game.place(near).err(), Some("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"), "off the pit's middle");
+    let fitted = game.fit_pit(near);
+    assert_eq!((fitted.x, fitted.y, fitted.dx, fitted.dy), (380.0, 380.0, c, s), "onto the pit, turned as it was");
+    let far = pose(Kind::SulphurMine, 380.0 + PIT_SNAP + 2.0, 380.0, 0.0, -1.0);
+    assert_eq!((game.fit_pit(far).x, game.fit_pit(far).y), (far.x, far.y), "too far off: no pit");
+    game.place(fitted).unwrap();
     assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0], "wood, stone, bricks, iron ingots (and no cannon)");
 }
 
@@ -4572,7 +4583,7 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR MINE BEFORE A BLACK POWDER MAKER"));
+    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR QUARRY BEFORE A BLACK POWDER MAKER"));
     assert_eq!(game.locked(Kind::CannonMaker), Some("BUILD A SMELTER BEFORE A CANNON MAKER"));
     assert_eq!(game.locked(Kind::BombForge), Some("BUILD A BLACK POWDER MAKER BEFORE A BOMB FORGE"));
     assert_eq!(game.locked(Kind::ExplosiveStorage), Some("BUILD A BLACK POWDER MAKER BEFORE AN EXPLOSIVE STORAGE"));
@@ -5535,6 +5546,50 @@ fn a_hauler_upgraded_takes_twice_the_haulers() {
     game.apply(Command::Staff(center, Some(3))).unwrap();
     run(&mut game, DAY_TICKS / 4);
     assert_eq!(crew(&game), 3, "no more than the most allowed");
+}
+
+/// An upgrade's materials go before any other civil load (the owner,
+/// 2026-11-30: they went last of all): with a site beside it out of
+/// everything - urgent loads - a center's haulers all set out first with
+/// the upgrade's.
+#[test]
+fn haulers_carry_an_upgrade_before_other_loads() {
+    use ashenfort::sim::explain::Errand;
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [80.0, 110.0, 140.0, 170.0, 200.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    while game.npcs.iter().filter(|n| n.adult(0)).count() < 2 * LOGISTICS_STAFF as usize {
+        game.add_settlers(2);
+    }
+    run(&mut game, DAY_TICKS / 2);
+    let crew: Vec<usize> = (0..game.npcs.len()).filter(|&k| game.npcs[k].job == center).collect();
+    assert_eq!(crew.len(), LOGISTICS_STAFF as usize, "its own haulers");
+    game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Stone, 200);
+    game.set_stock(Cargo::RoofTiles, 200);
+    game.place(pose(Kind::Warehouse, 330.0, 250.0, 0.0, 1.0)).unwrap();
+    game.apply(Command::Upgrade(center)).unwrap();
+    // (Each hauler's first load after: an errand it had not before.)
+    let before: Vec<Errand> = crew.iter().map(|&k| game.npcs[k].errand).collect();
+    let loads = [Errand::UpgradeLoad, Errand::UrgentInto, Errand::UrgentHaul, Errand::Haul, Errand::Pickup, Errand::OwnOutput];
+    let mut first: Vec<Option<Errand>> = vec![None; crew.len()];
+    for _ in 0..DAY_TICKS / 4 {
+        run(&mut game, 1);
+        for (j, &k) in crew.iter().enumerate() {
+            let e = game.npcs[k].errand;
+            if first[j].is_none() && e != before[j] && loads.contains(&e) {
+                first[j] = Some(e);
+            }
+        }
+    }
+    // (Till evening: one may be home before it is given any.)
+    let taken: Vec<Errand> = first.iter().flatten().copied().collect();
+    assert!(taken.len() >= crew.len() - 1 && taken.iter().all(|&e| e == Errand::UpgradeLoad), "every hauler's first load the upgrade's: {first:?}");
 }
 
 /// The center's haulers bring wood in from a yard far out all day - on foot
@@ -12491,6 +12546,53 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
     assert_eq!(tools(&game), keep - 1, "one worn out with work");
 }
 
+/// Tools at the workshops (the owner, 2026-11-30): at the black powder
+/// maker's, cannon maker's, bomb forge, carpenter's, arrowsmith's,
+/// weaponsmith's, woodwright's, smelter, brick kiln and potter's a tool for
+/// every place makes the work WORKSHOP_TOOL_BOOST faster - a potter's with
+/// its tools carried to it makes its first 20 sooner than one without.
+/// The smithy makes its own; the weaver's, spinner's, leatherworker's,
+/// tannery and the food trades use none; the farms, foresters and mines
+/// keep TOOL_BOOST.
+#[test]
+fn a_workshops_tools_make_it_work_faster() {
+    for kind in [Kind::Smithy, Kind::Weaver, Kind::Spinner, Kind::Leatherworker, Kind::Tannery, Kind::Bakery, Kind::Mill, Kind::Brewery] {
+        assert_eq!(kind.tool_boost(), None, "{} uses no tools", kind.name());
+    }
+    for kind in [Kind::Farm, Kind::Woodcutter, Kind::Mine, Kind::SulphurMine] {
+        assert_eq!(kind.tool_boost(), Some(TOOL_BOOST), "{} as before", kind.name());
+    }
+    for kind in [Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::Carpenter, Kind::Arrowsmith, Kind::Weaponsmith, Kind::Woodwright, Kind::Smelter, Kind::TileKiln, Kind::Potter] {
+        assert_eq!(kind.tool_boost(), Some(WORKSHOP_TOOL_BOOST), "{} with tools", kind.name());
+    }
+    let potter = |tools: u32| {
+        let mut game = bare_game(31);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+        }
+        let at = game.place_built(pose(Kind::Potter, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        game.add_settlers(8);
+        game.set_stock(Cargo::Food, 2_000);
+        for (c, n) in [(Cargo::Clay, 300), (Cargo::Wood, 300), (Cargo::Tools, tools)] {
+            game.set_stock(c, n);
+        }
+        // (The ticks to make 20 - short of the pottery kept in store,
+        // MIN_STOCK, at which it stops.)
+        let made = |game: &Game| game.buildings[at as usize].as_ref().unwrap().made[0];
+        let mut ticks = 0;
+        while made(&game) < 20 && ticks < 3 * DAY_TICKS {
+            game.tick();
+            ticks += 1;
+        }
+        (ticks, game.buildings[at as usize].as_ref().unwrap().tool_pace())
+    };
+    let ((plain, bare), (tooled, pace)) = (potter(0), potter(20));
+    assert_eq!(bare, 1.0, "no tools: no faster");
+    assert!((pace - (1.0 + WORKSHOP_TOOL_BOOST)).abs() < 1e-6, "a tool a place carried to it: {pace}");
+    assert!((tooled as f32) < plain as f32 * 0.95, "20 made sooner with its tools: {tooled} ticks against {plain}");
+}
+
 /// A workshop keeps a day's work of what it works on (the owner,
 /// 2026-11-23), and its own workers fetch it with the workshop's hand cart:
 /// a cart's worth at a time, the cart brought back and parked.
@@ -12560,9 +12662,13 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
     let people = game.npcs.len() as u32;
     assert!((201..300).contains(&people) && swords(&game) == people / 10, "a sword kept for every tenth of {people} villagers: {}", swords(&game));
     let next = |game: &Game, i: u16| game.smithing_at(game.buildings[i as usize].as_ref().unwrap());
-    // Tools first: of 5 ingots 4 are the smithy's, for the eight tools.
-    game.set_stock(Cargo::Iron, 5);
-    assert_eq!((game.tools_iron(), game.iron_spare()), (4, 1), "the iron kept for tools");
+    // Tools first: of the ingots, an ingot for every two tools the places
+    // want are the smithy's - the forester's eight, and since 2026-11-30
+    // the smiths' and the smelter's - and one more is to spare.
+    let tools: u32 = game.buildings.iter().flatten().filter(|b| b.kind().uses_tools()).map(|b| TOOLS_PER_JOB * b.jobs() as u32).sum();
+    let kept = tools.div_ceil(2);
+    game.set_stock(Cargo::Iron, kept + 1);
+    assert_eq!((game.tools_iron(), game.iron_spare()), (kept, 1), "the iron kept for tools");
     assert_eq!(next(&game, first), None, "no sword of the iron kept for tools");
     game.set_stock(Cargo::Iron, 20);
     assert_eq!(next(&game, first), Some(Cargo::Swords), "a sword of iron to spare");
@@ -14550,4 +14656,24 @@ fn a_farmer_walks_round_a_house_in_the_field() {
     }
     let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
     assert!(sown >= FIELD_CAP * 9 / 10, "the field sown round the houses ({sown})");
+}
+
+/// Ctrl+click on a site's star stars every site of its kind still going up
+/// (`Command::StarKind`, the owner, 2026-11-30), in the order they were
+/// marked, after those starred before; again, all starred, it takes their
+/// stars away - another kind's site keeps its own.
+#[test]
+fn ctrl_click_stars_every_site_of_a_kind() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    let houses: Vec<u16> = [100.0, 140.0, 380.0].iter().map(|&y| game.place(pose(Kind::House, 260.0, y, 1.0, 0.0)).unwrap()).collect();
+    let well = game.place(pose(Kind::Well, 330.0, 256.0, 1.0, 0.0)).unwrap();
+    game.apply(Command::Star(well)).unwrap();
+    game.apply(Command::Star(houses[1])).unwrap();
+    game.apply(Command::StarKind(houses[2])).unwrap();
+    assert_eq!(game.starred, vec![well, houses[1], houses[0], houses[2]], "every house site, after those starred before");
+    game.apply(Command::StarKind(houses[0])).unwrap();
+    assert_eq!(game.starred, vec![well], "all starred: every house's star taken away, the well's kept");
+    let hall = game.hall.unwrap();
+    assert!(game.apply(Command::StarKind(hall)).is_err(), "only a site");
 }
