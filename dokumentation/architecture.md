@@ -601,6 +601,11 @@ trail spot nearest, and `chop` hands over to `plant`: after `PLANT_TICKS` it set
 goes by the hut; with the trail empty `plant` clears `planting`, and the hut fells again (2026-11-28). `has_work` counts a planting day as work. `fell` sets no sapling; saplings die
 in `grow_saplings` once their pixel's wear passes `WEAR_DIRT`.
 
+A hut set to CLEAR CUT (`Building::clear_cut`, `Command::ClearCut`, the card's `Row::Choice`;
+2026-11-30) never gets `planting` from `plan_forestry`, and the command clears it at once; `chop`
+still notes the trail, so set back to CUT & PLANT the hut plants its last `TRAIL_LENGTH` spots.
+The flag is saved; an older save reads it as false, CUT & PLANT.
+
 ## Clearance
 
 A site keeps its trees when it is marked (`Pose::clear_ground` only wears the way in; a wall's

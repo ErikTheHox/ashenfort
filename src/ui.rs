@@ -2125,6 +2125,12 @@ impl Session {
         {
             let _ = self.game.apply(Command::Upgrade(i));
         }
+        // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed.
+        if input.left_pressed
+            && let (Some(i), Some(k)) = (card_i, pinned.as_ref().and_then(|(x, y, card)| card.choice_at(*x, *y, cmx, cmy)))
+        {
+            let _ = self.game.apply(Command::ClearCut(i, k == 1));
+        }
         // A workplace's - and +: the most allowed to work there, down to
         // none, up to all its places (then as the town plan wants).
         if input.left_pressed

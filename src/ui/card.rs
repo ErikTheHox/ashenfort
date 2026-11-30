@@ -110,6 +110,9 @@ pub(super) enum Row {
     /// panel's, then the card's; the card's pressed in (the owner,
     /// 2026-11-30: one window to a building, its parts as tabs).
     Tabs([&'static str; 2]),
+    /// Two choices side by side, the one in force pressed in (`choice_at`):
+    /// a forester's CUT & PLANT or CLEAR CUT (the owner, 2026-11-30).
+    Choice([&'static str; 2], usize),
 }
 
 /// A small mark drawn in code before a figure (`Row::Marks`).
@@ -300,7 +303,7 @@ impl Row {
             Row::Recipe { from, .. } => RECIPE_H.max(from.len() as i32 * STOCK_H + 6),
             Row::Bar(..) | Row::Workers { .. } => LINE + 3,
             Row::Button(..) => BUTTON_H + 2,
-            Row::Tabs(_) => TAB_H + 4,
+            Row::Tabs(_) | Row::Choice(..) => TAB_H + 4,
             Row::Order { .. } | Row::Cap { .. } => ORDER_H,
             Row::Signs(_) => SIGN_W + 3,
             Row::Days { .. } => DAYS_H,
@@ -331,7 +334,7 @@ impl Row {
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Workers { most, .. } => pips_w(*most).max(text_width("WORKERS")) + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) => text_width(t) + 4 * CHAR_W + UP_ICON[0].len() as i32 + 4,
-            Row::Tabs(names) => names.iter().map(|n| tab_w(n)).sum::<i32>() + 2,
+            Row::Tabs(names) | Row::Choice(names, _) => names.iter().map(|n| tab_w(n)).sum::<i32>() + 2,
             Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
             Row::Marks(v) => marks_w(v),
@@ -560,10 +563,21 @@ impl Card {
     /// The tab at (mx, my), for a card drawn at (x, y): 0 the panel's, 1 the card's.
     pub fn tab_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<usize> {
         let (ry, Row::Tabs(names)) = self.row_top(y, |r| matches!(r, Row::Tabs(_)))? else { return None };
+        Self::pair_at(ry, names, x + self.pad(), mx, my)
+    }
+
+    /// The choice at (mx, my), for a card drawn at (x, y): 0 the first, 1 the second.
+    pub fn choice_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<usize> {
+        let (ry, Row::Choice(names, _)) = self.row_top(y, |r| matches!(r, Row::Choice(..)))? else { return None };
+        Self::pair_at(ry, names, x + self.pad(), mx, my)
+    }
+
+    /// Which of two buttons side by side, the first's left edge at `left` and
+    /// their top at `ry`, is at (mx, my) (`Row::Tabs`, `Row::Choice`).
+    fn pair_at(ry: i32, names: &[&str; 2], left: i32, mx: i32, my: i32) -> Option<usize> {
         if !(ry..ry + TAB_H).contains(&my) {
             return None;
         }
-        let left = x + self.pad();
         let w0 = tab_w(names[0]);
         if (left..left + w0).contains(&mx) {
             Some(0)
@@ -1069,6 +1083,10 @@ impl Session {
                 rows.push(Row::Line("PRIORITY: FIRST, ALWAYS FULL".to_string(), GOLD));
             }
         }
+        // A forester's, pinned: cut and plant, or clear cut (`Command::ClearCut`).
+        if pinned && kind == Kind::Woodcutter && b.built {
+            rows.push(Row::Choice(["CUT & PLANT", "CLEAR CUT"], b.clear_cut as usize));
+        }
         // A mine, pinned: its upgrade - twice the miners.
         if pinned && kind.upgradable() && b.built {
             rows.extend(upgrade_rows(b, "MINERS"));
@@ -1479,6 +1497,21 @@ impl Session {
                     text(frame, px + (w0 - text_width(names[0])) / 2, py + (TAB_H - CHAR_H) / 2, names[0], INK);
                     art::chosen_box(frame, px + w0 + 2, py, tab_w(names[1]), TAB_H);
                     text(frame, px + w0 + 2 + (tab_w(names[1]) - text_width(names[1])) / 2, py + (TAB_H - CHAR_H) / 2, names[1], art::pal::TRIM_LIGHT);
+                }
+                Row::Choice(names, on) => {
+                    let mut bx = px;
+                    for (k, name) in names.iter().enumerate() {
+                        let w = tab_w(name);
+                        let ink = if k == *on {
+                            art::chosen_box(frame, bx, py, w, TAB_H);
+                            art::pal::TRIM_LIGHT
+                        } else {
+                            art::button_box(frame, bx, py, w, TAB_H, art::Tone::Plain);
+                            INK
+                        };
+                        text(frame, bx + (w - text_width(name)) / 2, py + (TAB_H - CHAR_H) / 2, name, ink);
+                        bx += w + 2;
+                    }
                 }
                 Row::Button(label, on) => {
                     art::button_box(frame, px, py, inner, BUTTON_H, if *on { art::Tone::Lit } else { art::Tone::Disabled });

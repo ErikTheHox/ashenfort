@@ -2951,6 +2951,15 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "woodwright_ordered");
         session.pinned = None;
     }
+    // A forester's card pinned, CUT & PLANT and CLEAR CUT (the owner, 2026-11-30).
+    if let Some(hut) = spots.clone().find_map(|(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodcutter, x, y, dx: 0.0, dy: 1.0 }).ok()) {
+        session.pinned = Some(hut);
+        snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "forester");
+        let _ = session.game.apply(crate::sim::Command::ClearCut(hut, true));
+        snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "forester_clear_cut");
+        let _ = session.game.apply(crate::sim::Command::ClearCut(hut, false));
+        session.pinned = None;
+    }
     // Notices under the top bar: the dead.
     session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None, left: Some(crate::ui::DEAD_NOTE_SECS * 0.6) });
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "notes");

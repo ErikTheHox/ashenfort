@@ -2260,6 +2260,37 @@ fn foresters_plant_their_felled_ground_after_the_wood_is_in() {
     assert_eq!(b.workers, 0, "and then let go");
 }
 
+/// A forester's hut set to CLEAR CUT (the owner, 2026-11-30) never plants:
+/// with the wood in, its foresters are let go and its felled ground stays
+/// bare, still remembered. Set back to CUT & PLANT, it plants that ground.
+#[test]
+fn a_clear_cut_forester_never_plants() {
+    let mut game = bare_game(33);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 300.0] {
+        game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    only_the_housed(&mut game);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 1_000);
+    game.buildings[hut as usize].as_mut().unwrap().trail = (0..6).map(|k| (400 + k * 9, 230 + (k % 2) * 30)).collect();
+    game.apply(Command::ClearCut(hut, true)).unwrap();
+    let mut planted = false;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        planted |= game.buildings[hut as usize].as_ref().unwrap().planting;
+    }
+    let b = game.buildings[hut as usize].as_ref().unwrap();
+    assert!(!planted && game.saplings.is_empty(), "no planting: {} saplings", game.saplings.len());
+    assert_eq!(b.trail.len(), 6, "its felled ground remembered");
+    assert_eq!(b.workers, 0, "its foresters let go, the wood in");
+    game.apply(Command::ClearCut(hut, false)).unwrap();
+    run(&mut game, 3 * DAY_TICKS);
+    let b = game.buildings[hut as usize].as_ref().unwrap();
+    assert!(b.trail.is_empty() && game.saplings.len() >= 6, "set back, all of it planted: {} spots left, {} saplings", b.trail.len(), game.saplings.len());
+}
+
 /// The tree map: felling a tree takes its whole crown and nothing of the
 /// trees about it - their crowns, drawn again over the gap, stay whole.
 #[test]
