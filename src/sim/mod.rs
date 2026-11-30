@@ -221,6 +221,9 @@ pub enum Command {
     /// Switches a workplace off, or on again (`Building::disabled`): off, its
     /// people go to other work and nothing is made or brought there.
     Disable(u16, bool),
+    /// Sets a forester's hut to CLEAR CUT (true: fells, never plants) or
+    /// back to CUT & PLANT (`Building::clear_cut`).
+    ClearCut(u16, bool),
     /// Locks the population (newcomers grown only, into free beds, under
     /// the cap) or unlocks it; locked the first time, the cap is the
     /// villagers rounded up to the next POP_CAP_STEP.
@@ -2411,6 +2414,17 @@ impl Game {
                 b.first &= !off;
                 Ok(())
             }
+            Command::ClearCut(i, on) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                if b.kind() != Kind::Woodcutter {
+                    return Err("NOT A FORESTER");
+                }
+                b.clear_cut = on;
+                // (Cleared: no planting from now on. Back to cut and plant:
+                // the hut plans its day again tomorrow morning.)
+                b.planting &= !on;
+                Ok(())
+            }
             Command::MakeOrder(i, cargo, n) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let k = order_goods(b.kind()).iter().position(|&c| c == cargo).ok_or("NOT MADE HERE")?;
@@ -2769,6 +2783,7 @@ impl Game {
             goods: [0; GOODS],
             trail: Vec::new(),
             planting: false,
+            clear_cut: false,
             bare_till: 0,
             yard: [0; 5],
             felled: 0,

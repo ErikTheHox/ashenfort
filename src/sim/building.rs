@@ -4369,6 +4369,11 @@ pub struct Building {
     pub trail: Vec<(u16, u16)>,
     /// A forester's hut plants today rather than fells (`Game::plan_forestry`).
     pub planting: bool,
+    /// A forester's hut set to CLEAR CUT by the player (`Command::ClearCut`,
+    /// the owner, 2026-11-30): it fells and never plants. False, CUT &
+    /// PLANT, for every new hut and every hut of an older save.
+    #[serde(default)]
+    pub clear_cut: bool,
     /// Its people found nothing within reach to work on, and are free hands
     /// until this tick (`Game::bare`).
     #[serde(skip)]

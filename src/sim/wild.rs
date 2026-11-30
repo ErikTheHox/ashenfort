@@ -741,6 +741,8 @@ impl Game {
     /// instead while the town has under half the wood it aims for, or there
     /// is nothing to plant. Once the town has the wood it aims for, a hut
     /// with felled ground left plants it all, day after day (2026-11-19).
+    /// A hut set to CLEAR CUT never plants (2026-11-30); its felled spots
+    /// are still noted, so set back it plants the last TRAIL_LENGTH.
     pub(super) fn plan_forestry(&mut self) {
         use super::npc::Cargo::Wood;
         let day = self.clock.day();
@@ -758,7 +760,7 @@ impl Game {
         for (i, near_full) in huts {
             let b = self.buildings[i].as_mut().unwrap();
             let turn = (day + b.serial).is_multiple_of(FELL_DAYS + 1);
-            b.planting = !b.trail.is_empty() && !short && (turn || full || near_full || enough);
+            b.planting = !b.clear_cut && !b.trail.is_empty() && !short && (turn || full || near_full || enough);
         }
     }
 
