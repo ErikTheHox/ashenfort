@@ -2897,6 +2897,12 @@ impl Session {
                     };
                     note = Some((format!("EFFICIENCY {pct}%{shared}"), if pct >= 60 { GOOD } else if pct >= 30 { INK } else { WARN }));
                 }
+            } else if let Some((.., stairs)) = (self.tool == Tool::Bulldoze && !over_ui).then(|| self.game.stairs_at(wx, wy)).flatten() {
+                // Stairs onto a wall: they alone, not the wall (the owner,
+                // 2026-11-30).
+                self.draw_placed(&stairs, false, target);
+                pulling_down = true;
+                note = Some(("CLICK TO PULL DOWN THE STAIRS".to_string(), WARN));
             } else if let (Some(b), Tool::Bulldoze) = (hovered_building, self.tool) {
                 // The demolish tool: the building marked red, what a click does
                 // in red in place of its card, and the tool's picture at the

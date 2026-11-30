@@ -1898,6 +1898,11 @@ pub const WALL_NODE_SNAP: f32 = 12.0;
 pub const WALL_WATER_SPAN: f32 = 60.0;
 pub const WALL_MIN_RADIUS: f32 = 12.0;
 pub const GATEHOUSE_LEN: f32 = 24.0;
+/// A gatehouse's corner stones: a square GATE_CORNER px a side at each of
+/// its corners, standing half of it proud of its sides, as a tower's
+/// bastions do (the owner, 2026-11-30: "add corner stones or protruding
+/// corners like the tower has but only at the gate house corners").
+pub const GATE_CORNER: f32 = 6.0;
 pub const GATEHOUSE_MERGE: f32 = 48.0;
 /// A wooden tower, as big as a house, has places on top for TOWER_ARCHERS,
 /// and keeps arrows for them five times over (TOWER_ARROWS sheaves). The

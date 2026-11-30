@@ -2417,6 +2417,12 @@ impl Game {
                 Ok(())
             }
             Command::Bulldoze(x, y) => {
+                // Stairs onto a wall go alone, the wall's own or ramparts,
+                // built or going up (the owner, 2026-11-30): the wall stays.
+                if let Some((line, st, _)) = self.stairs_at(x, y) {
+                    self.pull_down_stairs(line, st);
+                    return Ok(());
+                }
                 // (A wall's piece pulled down: what is left of its line, `trim_line`.)
                 let line = self.building_at(x, y).and_then(|i| self.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.sections.iter().chain(&l.gates).chain(&l.towers).any(|&j| j == i))));
                 self.bulldoze(x, y)?;

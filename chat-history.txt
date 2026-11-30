@@ -4499,6 +4499,10 @@ Also make the moats thicker like 50% thicker, make it so normal soldiers, and np
 double the amount of giants in every wave and double the enemy that explodes on the wall
   Giants from year 2 on: each raid brings whatever is short of a field target (4 at mid Y2, 40 by mid Y3). How should 'double' work there? -> Double the target (Recommended)
   Bloated dead: today 1 per raid from raid 12, +1 every 3 raids, at most 8. Double how? -> Double all of it (Recommended)
+Make the gate house in stone and not wood, visually i mean, add corner stones or protruding corners like the tower has but only at the gate house corners. allow the destruction of ramparts up onto the wall during construction and after just if the player want to change the layout of the ramparts
+  Gatehouse: its materials are already stone, but the walkway across it is drawn with a light line every 3 px, which reads as planks or ladder rungs. How should it look instead? -> Stone + protruding corners (Recommended)
+  Gatehouses already standing in a saved town keep the old pixels unless redrawn. Redraw them? -> New gatehouses only (Recommended)
+  Stairs onto the wall: the wall's own stairs are part of the wall, so Clear on them pulls down that whole stretch. Fix how? -> Clear takes just the stairs (Recommended)
 
 == What came of it: pull requests merged into main ==
 

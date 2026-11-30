@@ -695,6 +695,16 @@ refreshed with `far`), climbing a wall at `WALL_CLIMB_PACE` and wading a moat at
 `MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
 
+**Stairs pulled down alone (2026-11-30).** A wall's own stairs are pixels of its sections
+(laid with it, `plan_samples`), ramparts a building of their own; both are in `Line::stairs`.
+`Game::stairs_at` finds the stair with a step at a point (`stair_pixels` at each `st`, its place
+as a rampart's pose, `stair_pose`), and `Command::Bulldoze` asks it first:
+`pull_down_stairs` demolishes ramparts, or takes the wall's own steps out of their section's
+`Piece` and unstamps them, drops `st` from `stairs` and rebuilds the nav round them. The
+Clear tool's hover marks the stair, not the wall. The gatehouse's corner stones are four more
+parts of `GATEHOUSE` (`GATE_CORNER`); the stairs a wall lays beside a gatehouse stand clear of
+them (`stair_spots`' `by_gate`).
+
 **Moats waded by the living (2026-11-30).** A cell shut by a moat alone - its water (`M_MOAT`)
 and its banks' earth (`M_SITE`), no wall or trench in it, too little else to shut it - is open
 in `scan_cell` at base `COST_MOAT` (66: grass is 20, and wading is 0.3 of the pace), its wear 0;
