@@ -77,7 +77,15 @@ enum Look {
     /// A tower's kills a day, the last seven, and over the past year: a
     /// skull by a workplace's chart of its goods (`card::draw_days`).
     Days([u32; 7], u32),
+    /// A ballista's or cannon tower's ammunition - its good's icon and the
+    /// text (in store/most) - and its reload as a ring at the right, wound
+    /// or loaded so far (0..=1), as a workshop's batch on its card (the
+    /// owner, 2026-11-30).
+    Reload(Cargo, f32),
 }
+
+/// A `Look::Reload` row's height: the card's ring's.
+const RELOAD_H: i32 = 22;
 
 /// A piece of a panel, placed within it.
 struct Piece {
@@ -276,6 +284,16 @@ impl ArmyPanel {
                     art::pic_large(frame, art::Pic::Skull, x, y + 1);
                     super::card::draw_days(frame, x, y, p.w, &days, year, mouse);
                 }
+                Look::Reload(c, loaded) => {
+                    art::slot_box(frame, x, y, p.w, p.h, art::Tone::Plain);
+                    art::goods_icon(frame, c as usize, x + 3, y + (p.h - art::ICON) / 2);
+                    text(frame, x + 3 + art::ICON + 3, y + (p.h - CHAR_H) / 2, &p.text, p.colour);
+                    let r = p.h / 2 - 1;
+                    let (rx, ry) = (x + p.w - r - 2, y + p.h / 2);
+                    art::ring(frame, rx, ry, r, loaded, art::pal::TRIM_LIGHT);
+                    let pct = format!("{}", (loaded * 100.0) as u32);
+                    text(frame, rx - text_width(&pct) / 2, ry - CHAR_H / 2, &pct, art::pal::TEXT);
+                }
                 Look::Eye => {
                     if lit {
                         frame.rect_blend(x, y - 2, p.w, p.h, art::pal::TRIM, 45);
@@ -346,21 +364,33 @@ impl Session {
             };
             let mut x = PANEL_PAD;
             x += p.figure(x, y, format!("{}/{most}", b.residents), INK, Look::Pic(art::Pic::People), format!("ITS OWN CREW: {} OF {most}\n{without}", b.residents)) + 2 * CHAR_W;
-            let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
-            let shot = match b.kind() {
-                Kind::Tower => vec![(Cargo::Bows, b.goods[Cargo::Bows as usize]), (Cargo::Arrows, arrows)],
-                Kind::CannonTower => vec![(Cargo::FireShells, b.goods[Cargo::FireShells as usize])],
-                _ => vec![(Cargo::Bolts, b.goods[Cargo::Bolts as usize])],
-            };
-            for (c, n) in shot {
-                x += p.figure(x, y, n.to_string(), INK, Look::Small(c), format!("{n} {} IN ITS STORE", c.name())) + 2 * CHAR_W;
-            }
-            // (Its training, a year staffed to the full: the owner, 2026-11-30.)
             if tower {
+                let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
+                for (c, n) in [(Cargo::Bows, b.goods[Cargo::Bows as usize]), (Cargo::Arrows, arrows)] {
+                    x += p.figure(x, y, n.to_string(), INK, Look::Small(c), format!("{n} {} IN ITS STORE", c.name())) + 2 * CHAR_W;
+                }
+                // (Its training, a year staffed to the full: the owner, 2026-11-30.)
                 let more = game.tower_drill(g);
                 p.figure(x, y, format!("{:.0}%", more / TRAIN_MOST * 100.0), INK, Look::Gear, format!("TRAINED {:.0}% - +{:.0}% DAMAGE", more / TRAIN_MOST * 100.0, more * 100.0));
+                y += LINE;
+            } else {
+                y += LINE;
+                let cannon = b.kind() == Kind::CannonTower;
+                // Its ammunition, and its reload as a ring, as a workshop's
+                // batch on its card (the owner, 2026-11-30): wound (a
+                // ballista) or loaded (a cannon) a step a tick for each of
+                // its crew (`Building::winding`, down to 0).
+                let (cargo, most, full, name) = if cannon { (Cargo::FireShells, CANNON_SHELLS, CANNON_RELOAD, "FIRE SHELLS") } else { (Cargo::Bolts, BALLISTA_BOLTS, BOLT_RELOAD, "BOLTS") };
+                let full = full as f32 * if cannon { CANNON_CREW } else { BALLISTA_CREW } as f32;
+                let loaded = (1.0 - b.winding as f32 / full).clamp(0.0, 1.0);
+                let have = b.goods[cargo as usize];
+                p.put(PANEL_PAD, y, inner, RELOAD_H, format!("{have}/{most}"), if have == 0 { WARN } else { INK }, None, Look::Reload(cargo, loaded));
+                if let Some(q) = p.pieces.last_mut() {
+                    let state = if loaded >= 1.0 { "READY".to_string() } else { format!("{} {:.0}%", if cannon { "LOADING" } else { "WINDING" }, loaded * 100.0) };
+                    q.tip = Some(format!("{have} {name} OF {most} IN ITS STORE - {state}"));
+                }
+                y += RELOAD_H + GAP;
             }
-            y += LINE;
             let days = super::card::week_and_today(&b.kills_days, game.clock.day(), b.kills_today);
             p.put(PANEL_PAD, y, inner, super::card::DAYS_H, String::new(), INK, None, Look::Days(days, b.kills_days.iter().sum()));
             y += super::card::DAYS_H + GAP;
@@ -1127,5 +1157,29 @@ mod tests {
         assert_eq!(act, ArmyAct::Crew(t, 4));
         s.army_act(act);
         assert_eq!(s.game.companies.iter().find(|c| c.home == t).map(|c| c.size), Some(4), "a crew of four raised");
+    }
+
+    /// A ballista's and a cannon tower's panel show their ammunition and
+    /// their reload as a ring, as a workshop's batch (the owner,
+    /// 2026-11-30): the bolts or shells in store of the most, and how far
+    /// wound or loaded - a quarter wound, a quarter of the ring.
+    #[test]
+    fn a_ballista_shows_its_bolts_and_its_reload() {
+        let mut game = Game::with_world(crate::world::World::blank(1024), 7);
+        (game.autonomy, game.camping, game.locks_off) = (false, false, true);
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        game.place_built(pose(Kind::TownHall, 300.0, 512.0)).unwrap();
+        for (kind, cargo, most, full) in [(Kind::Ballista, Cargo::Bolts, BALLISTA_BOLTS, BOLT_RELOAD * BALLISTA_CREW as u16), (Kind::CannonTower, Cargo::FireShells, CANNON_SHELLS, CANNON_RELOAD * CANNON_CREW as u16)] {
+            let b = game.place_built(pose(kind, 600.0, if kind == Kind::Ballista { 400.0 } else { 650.0 })).unwrap();
+            game.put(b, cargo, 5);
+            game.buildings[b as usize].as_mut().unwrap().winding = full * 3 / 4;
+            let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 8 });
+            s.pinned = Some(b);
+            let p = s.garrison_panel().unwrap();
+            let q = p.pieces.iter().find(|q| matches!(q.look, Look::Reload(..))).expect("its reload row");
+            assert_eq!(q.text, format!("5/{most}"), "{kind:?}: in store, of the most");
+            assert!(matches!(q.look, Look::Reload(c, done) if c == cargo && (done - 0.25).abs() < 0.01), "{kind:?}: a quarter wound");
+            game = s.game;
+        }
     }
 }

@@ -4521,6 +4521,10 @@ ctrl + click start, to prioritize build of a building will prioritize all of tha
 Because we count down to the spawn of the enemy wave, dont write "Now" 6h before the spawn the next day, count down to the actual spawn time
 Also build onlt one lether worker, per 500 people
 Make town hall unable to recive resources once they been removed
+Make the giant move the same speed as the base skeleton, no enemy is slower than the base skeleton!
+make arrows move faster, to many misses! even some larger lienancy in misses!
+cannon tower/balista have reaload animation like circkles like the production buildings have, just to show it of, it also show the amunition count!
+make the fire ring 4px smaller!
 
 == Session c757f579 (2026-11-30) ==
 now tell me the purpose of the henhouse, what does it do does it fill more purpose than just produce food?
@@ -5281,3 +5285,4 @@ if any other image is done "drawn by hand" then redo them as well even if not li
 2026-11-30 19:02 UTC  PR #124: The seven stand-in pictures generated with PixelLab - the eggs and food's mushroom, the henhouse, woodwright and stone gatehouse in the build menu, the top bar's necromancer and the Resources tab (10 generations); no other hand-drawn picture found; nothing left waiting in art-todo.md
 2026-11-30 19:07 UTC  PR #126: Half as many foresters built by the villagers - one per 60 people (35 after #120 earlier today): 3 each in three towns at summer of year 2, about 7 before today, as many people; the wood in store hardly changes (mostly from clearing building sites, measured)
 2026-11-30 19:18 UTC  PR #121: The town hall takes nothing in, not even over its room (Game::over_store): what no store has room for goes over the room of the nearest store that keeps it - a store pulled down with the others full put what it held into the hall, where it stayed
+2026-11-30 19:56 UTC  PR #128: Every kind of the dead at least a skeleton's pace (giants, armoured, bloated); arrows faster and surer (6 px a tick, a hit within 4 px: 63% within reach, 49% before); a ballista's and a cannon tower's panel show their ammunition and their reload as a ring; the fire shell's fire ring 14 px

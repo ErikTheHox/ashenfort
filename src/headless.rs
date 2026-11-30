@@ -2926,6 +2926,16 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 480 - 4 - 14 - 20, my: 25, ..Default::default() }, "wave_timer");
         session.game.clock.tick = tick;
     }
+    // A ballista's crew panel, its bolts and its reload as a ring, part
+    // wound (the owner, 2026-11-30).
+    if let Some(b) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Ballista)) {
+        if let Some(bd) = session.game.buildings[b].as_mut() {
+            bd.winding = crate::config::BOLT_RELOAD * crate::config::BALLISTA_CREW as u16 * 2 / 5;
+        }
+        session.pinned = Some(b as u16);
+        snap(&mut session, Input { mx: 0, my: 100, ..Default::default() }, "ballista_panel");
+        session.pinned = None;
+    }
     // The town plan under the hall's pinned card, as a game starts (growth) and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");
