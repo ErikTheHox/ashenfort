@@ -1781,11 +1781,13 @@ impl Game {
         match cargo {
             Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
             Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)),
+            // (Coats and clothes together: one aim, the weaver's - the
+            // owner, 2026-11-30: "dont produce cloth because there is
+            // enough warm coats".)
             Cargo::Clothes => (self.undressed as u32 + CLOTHES_KEEP).max(least(MIN_STOCK)),
-            Cargo::Coats => (self.undressed as u32 + COATS_KEEP).max(least(MIN_STOCK)),
-            // Yarn for the clothes still to be woven, 2 a set, and
+            // Yarn for what is still to be woven, 2 a coat or set, and
             // WEAVER_YARN more: what the villagers found a weaver on.
-            Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes) + WEAVER_YARN,
+            Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes + self.coats) + WEAVER_YARN,
             Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
             _ => 0,
         }

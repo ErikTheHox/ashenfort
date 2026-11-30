@@ -2880,6 +2880,18 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "woodwright_ordered");
         session.pinned = None;
     }
+    // A weaver's card on a coat (yarn and leather), then on clothes (no
+    // leather): the band one height (the owner, 2026-11-30).
+    if let Some(wv) = spots.clone().find_map(|(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Weaver, x, y, dx: 0.0, dy: 1.0 }).ok()) {
+        session.pinned = Some(wv);
+        let leather = session.game.leather;
+        session.game.set_stock(Cargo::Leather, 10);
+        snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "weaver_coats");
+        session.game.set_stock(Cargo::Leather, 0);
+        snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "weaver_clothes");
+        session.game.set_stock(Cargo::Leather, leather);
+        session.pinned = None;
+    }
     // Notices under the top bar: the dead.
     session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None, left: Some(crate::ui::DEAD_NOTE_SECS * 0.6) });
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "notes");

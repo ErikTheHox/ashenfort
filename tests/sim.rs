@@ -873,9 +873,8 @@ fn the_end_pair_of_a_row_is_joined_into_a_town_house_turned_across_it() {
     assert!(game.npcs.iter().filter(|n| n.home != NONE).count() >= 16, "the households still housed");
 }
 
-/// The spinner spins yarn in summer as in winter - wool first, keeping
-/// WOOL_KEEP for the coats, then hemp - and the farmers spin no more in
-/// winter (the owner, 2026-11-29).
+/// The spinner spins yarn in summer as in winter - wool first, then hemp -
+/// and the farmers spin no more in winter (the owner, 2026-11-29).
 #[test]
 fn a_spinner_spins_wool_then_hemp_and_the_farmers_no_more() {
     let town = |season: u64, spinner: bool| {
@@ -894,12 +893,12 @@ fn a_spinner_spins_wool_then_hemp_and_the_farmers_no_more() {
         (game, at)
     };
     let spun = |game: &Game, at: Option<u16>| game.yarn + at.map_or(0, |i| game.buildings[i as usize].as_ref().unwrap().stored as u32);
-    // Summer: wool spun first, down to what the coats keep, hemp untouched.
+    // Summer: wool spun first.
     let (mut game, at) = town(1, true);
-    game.set_stock(Cargo::Wool, WOOL_KEEP + 6);
+    game.set_stock(Cargo::Wool, 16);
     game.set_stock(Cargo::Hemp, 40);
     run(&mut game, DAY_TICKS);
-    assert!(spun(&game, at) > 0 && game.wool < WOOL_KEEP + 6, "wool spun in summer: {} yarn, {} wool left", spun(&game, at), game.wool);
+    assert!(spun(&game, at) > 0 && game.wool < 16, "wool spun in summer: {} yarn, {} wool left", spun(&game, at), game.wool);
     // Then hemp.
     run(&mut game, DAY_TICKS);
     assert!(game.hemp < 40, "then hemp: {} left", game.hemp);
@@ -2220,18 +2219,18 @@ fn a_weaver_clothes_the_village_against_the_winter() {
     assert_eq!(cold(b), cold(a) + COLD_UNDRESSED, "a cold more with nothing warm ({} against {})", cold(b), cold(a));
 }
 
-/// Coats: with no garrison wanting armour, a leatherworker makes coats from
-/// leather and wool while people will have nothing warm by spring, and they
-/// take a coat before clothes. In a coat a cold night counts one less than
-/// in clothes.
+/// Coats: a weaver weaves coats from yarn and leather (the owner,
+/// 2026-11-30; leather and wool at the leatherworker's before) while people
+/// will have nothing warm by spring, and they take a coat before clothes. In
+/// a coat a cold night counts one less than in clothes.
 #[test]
-fn a_leatherworker_makes_coats_warmer_than_clothes() {
+fn a_weaver_makes_coats_warmer_than_clothes() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [150.0, 180.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
     }
-    let shop = game.place_built(pose(Kind::Leatherworker, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let shop = game.place_built(pose(Kind::Weaver, 256.0, 330.0, 0.0, -1.0)).unwrap();
     game.npcs.clear();
     game.add_settlers(8);
     for n in game.npcs.iter_mut() {
@@ -2239,8 +2238,8 @@ fn a_leatherworker_makes_coats_warmer_than_clothes() {
     }
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Wood, 400);
-    game.set_stock(Cargo::Leather, 40);
-    game.set_stock(Cargo::Wool, 20);
+    game.set_stock(Cargo::Yarn, 40);
+    game.set_stock(Cargo::Leather, 20);
     game.set_stock(Cargo::Clothes, 20);
     // (Those there now: a child born meanwhile has not been out for clothes yet.)
     let first = game.npcs.iter().map(|n| n.id).max().unwrap_or(0);
@@ -2249,7 +2248,7 @@ fn a_leatherworker_makes_coats_warmer_than_clothes() {
     run(&mut game, 5 * DAY_TICKS);
     let day = game.clock.day();
     let made = game.buildings[shop as usize].as_ref().unwrap().made[0];
-    assert!(made >= 4 && game.wool < 20, "coats made from leather and wool ({made})");
+    assert!(made >= 4 && game.leather < 20, "coats woven from yarn and leather ({made})");
     let coats = game.npcs.iter().filter(|n| !n.guest && n.dressed(day) && n.coat).count();
     assert!(coats > 0, "coats taken before clothes");
     assert!(game.npcs.iter().filter(|n| !n.guest && n.id <= first).all(|n| n.dressed(day)), "everyone dressed for the winter");
@@ -2468,27 +2467,45 @@ fn a_smelter_waits_for_a_finished_iron_mine_and_a_smithy_for_a_finished_smelter(
     assert_eq!(game.locked(Kind::Smithy), None);
 }
 
-/// With no garrison wanting armour and no wool for coats, a leatherworker
-/// makes plain leather clothes - 2 leather a set - while clothes are short
-/// (the owner, 2026-11-25).
+/// Coats and clothes are the weaver's, coats first and both to one aim (the
+/// owner, 2026-11-30: "wamr coat should always be produced first over
+/// cloath, they can use the same pool so dont produce cloth because there is
+/// enough warm coats"): with leather it weaves coats, not clothes; with coats
+/// enough in store, nothing; with no leather, clothes. A leatherworker with
+/// leather and wool and no garrison makes nothing: armour is all it makes.
 #[test]
-fn a_leatherworker_makes_leather_clothes() {
+fn a_weaver_weaves_coats_first_and_clothes_to_one_aim() {
     let mut game = bare_game(47);
     game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [110.0, 140.0, 260.0, 290.0] {
         game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
     }
-    let shop = game.place_built(pose(Kind::Leatherworker, 330.0, 300.0, 0.0, -1.0)).unwrap();
+    let leatherworker = game.place_built(pose(Kind::Leatherworker, 330.0, 300.0, 0.0, -1.0)).unwrap();
+    let weaver = game.place_built(pose(Kind::Weaver, 120.0, 300.0, 0.0, -1.0)).unwrap();
     game.add_settlers(10);
     game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Yarn, 60);
     game.set_stock(Cargo::Leather, 40);
-    for c in [Cargo::Wool, Cargo::Clothes, Cargo::Coats] {
+    game.set_stock(Cargo::Wool, 20);
+    for c in [Cargo::Clothes, Cargo::Coats] {
         game.set_stock(c, 0);
     }
+    let made = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().made[0];
     run(&mut game, 2 * DAY_TICKS);
-    let b = game.buildings[shop as usize].as_ref().unwrap();
-    assert!(b.made[0] > 0 && game.count(Cargo::Clothes) > 0, "clothes of leather made: {} made, {} clothes", b.made[0], game.count(Cargo::Clothes));
-    assert_eq!(game.count(Cargo::Coats), 0, "no coats without wool");
+    let (coats, clothes) = (game.count(Cargo::Coats), game.count(Cargo::Clothes));
+    assert!(coats > 0 && clothes == 0, "coats first: {coats} coats, {clothes} clothes");
+    assert_eq!(made(&game, leatherworker), 0, "nothing but armour at the leatherworker's");
+    // Coats enough in store for the aim: nothing more woven.
+    game.set_stock(Cargo::Coats, game.stock_aim(Cargo::Clothes));
+    let was = made(&game, weaver);
+    run(&mut game, DAY_TICKS);
+    assert_eq!((made(&game, weaver), game.count(Cargo::Clothes)), (was, 0), "no clothes with coats enough");
+    // No leather: clothes.
+    game.set_stock(Cargo::Coats, 0);
+    game.set_stock(Cargo::Leather, 0);
+    game.buildings[weaver as usize].as_mut().unwrap().goods[Cargo::Leather as usize] = 0;
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.count(Cargo::Clothes) > 0, "clothes with no leather for coats");
 }
 
 /// A sheep farm: its shepherds' flock grows with lambs in spring to
@@ -6767,7 +6784,7 @@ fn villagers_found_a_spinner_for_the_wool() {
     }
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Wood, 400);
-    game.set_stock(Cargo::Wool, WOOL_KEEP + 20);
+    game.set_stock(Cargo::Wool, 30);
     game.autonomy = true;
     let spinner = |g: &Game| g.buildings.iter().flatten().any(|b| b.kind() == Kind::Spinner);
     let mut ticks = 0;

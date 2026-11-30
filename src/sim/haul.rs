@@ -66,8 +66,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::Weaponsmith if b.goods[Iron as usize] >= 2 => vec![(Iron, b.day_units(2, SWORD_TICKS)), (Coal, b.day_units(1, SWORD_TICKS))],
         Kind::Weaponsmith => vec![(Iron, b.day_units(2, SWORD_TICKS))],
         Kind::Arrowsmith => vec![(Iron, b.day_units(1, ARROW_TICKS))],
-        // Wool to line its coats.
-        Kind::Leatherworker => vec![(Wool, b.day_units(1, COAT_TICKS))],
+        // Leather for its coats.
+        Kind::Weaver => vec![(Leather, b.day_units(1, COAT_TICKS))],
         Kind::Smelter => vec![(Coal, b.day_units(SMELT_BATCH as u32, SMELT_TICKS * SMELT_BATCH as u32))],
         Kind::Tannery => vec![(Wood, b.day_units(1, TAN_TICKS))],
         Kind::TileKiln => vec![(Wood, b.day_units(1, TILE_TICKS))],
@@ -146,9 +146,9 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Swords, Mail]),
         Kind::Woodwright => (&[Wood], &[WoodSpears, WoodShields]),
-        Kind::Leatherworker => (&[Leather, Wool], &[LeatherArmour, Coats, Clothes]),
+        Kind::Leatherworker => (&[Leather], &[LeatherArmour]),
         Kind::Spinner => (&[Wool, Hemp], &[Yarn]),
-        Kind::Weaver => (&[Yarn], &[Clothes]),
+        Kind::Weaver => (&[Yarn, Leather], &[Clothes, Coats]),
         Kind::ClayPit => (&[], &[Clay]),
         Kind::TileKiln => (&[Clay, Wood], &[RoofTiles]),
         Kind::Potter => (&[Clay, Wood], &[Pottery]),

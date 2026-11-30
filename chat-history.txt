@@ -4434,6 +4434,8 @@ Right now the issue we have is that soldiers will try to path find to enemies th
   A guard company stands at its post and the dead's predicted way leads straight to that post. What should it do? -> Stand and wait (Recommended)
   The dead's predicted way passes through a guard company's ground (within 500 px of its post by walking) but not through the post itself. What should the company do? -> Cut them off (Recommended)
   Should the same rules apply to companies waiting inside their garrison? -> Yes, same rules (Recommended)
+now check on leather worker(arms) this place shoould only produce armor in leather. then we have weaver this building can create 2 level of warm coats. check that this is the case i think it is somthing of right now in this logic, wamr coat should always be produced first over cloath, they can use the same pool so dont produce cloth because there is enough warm coats
+  The weaver will make coats as well as clothes. Coats are made first, clothes only when no coat can be made, and both fill one shared target, so it stops when coats + clothes in store cover the people. Leather is used for armour only. What should a coat cost at the weaver (clothes stay 2 yarn)? -> 1 leather + 2 yarn
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...

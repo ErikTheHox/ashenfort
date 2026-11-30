@@ -36,8 +36,9 @@ pub(super) struct Stock {
 /// What a block's ring stands for, for its words.
 pub(super) enum Work {
     /// A batch of `secs`; `town_full`: the town's stores are full of what
-    /// it makes, so it waits.
-    Batch { secs: u32, town_full: bool },
+    /// it makes, so it waits; `most_ins`: the most goods any batch of the
+    /// workshop's takes, the band's height.
+    Batch { secs: u32, town_full: bool, most_ins: usize },
     /// Tools wearing out, and how much faster its people work for them (%).
     Wear { pace: u32 },
     /// A mine's horses at its gin: how much faster it digs for them (%),
@@ -288,7 +289,16 @@ impl Row {
     fn height(&self) -> i32 {
         match self {
             Row::Rule => 5,
-            Row::Recipe { from, .. } => RECIPE_H.max(from.len() as i32 * STOCK_H + 6),
+            // (Room for the most a batch of its takes, whichever it is on:
+            // a weaver's coat and its clothes one height - the owner,
+            // 2026-11-29: nothing on a card shifts.)
+            Row::Recipe { from, work, .. } => {
+                let ins = match work {
+                    Work::Batch { most_ins, .. } => from.len().max(*most_ins),
+                    _ => from.len(),
+                };
+                RECIPE_H.max(ins as i32 * STOCK_H + 6)
+            }
             Row::Bar(..) | Row::Workers { .. } => LINE + 3,
             Row::Button(..) => BUTTON_H + 2,
             Row::Order { .. } | Row::Cap { .. } => ORDER_H,
@@ -1075,7 +1085,8 @@ impl Session {
             let town_full = g.recipe_of(i).is_some() && g.count(to) >= g.capacity(to);
             shown.extend(ins.iter().map(|s| s.cargo).chain([to]));
             let secs = (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC;
-            rows.push(Row::Recipe { from: ins, to: Some(stock(to, gives as u32, b.made() as u32, most)), work: Work::Batch { secs, town_full }, progress });
+            let most_ins = crate::sim::npc::recipes(kind).iter().map(|&(_, to, need, ..)| (need > 0) as usize + crate::sim::npc::extras(to).len() + barrel.is_some() as usize).max().unwrap_or(0);
+            rows.push(Row::Recipe { from: ins, to: Some(stock(to, gives as u32, b.made() as u32, most)), work: Work::Batch { secs, town_full, most_ins }, progress });
         }
         if kind.uses_tools() {
             let have = b.goods[Cargo::Tools as usize];
@@ -1687,7 +1698,7 @@ impl Row {
                 let pct = progress.map(|p| (p * 100.0) as u32);
                 let mut lines = Vec::new();
                 match (to, work) {
-                    (Some(to), Work::Batch { secs, town_full }) => {
+                    (Some(to), Work::Batch { secs, town_full, .. }) => {
                         let input = from.iter().map(|s| format!("{} {}", s.per, s.cargo.name())).collect::<Vec<_>>().join(" + ");
                         let makes = format!("MAKES {} {} IN {}", to.per, to.cargo.name(), batch_time(*secs));
                         lines.push(if input.is_empty() { makes } else { format!("{input} - {makes}") });
