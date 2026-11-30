@@ -12,7 +12,7 @@ pub mod palette;
 mod particles;
 
 use crate::peaks;
-use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
+use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash01, hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, Labour, NONE};
 use crate::sim::npc::{Cargo, State};
@@ -930,9 +930,50 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
         }
     };
     let mut marks: Vec<(i32, i32, u32)> = Vec::new();
-    for &(x, y, _) in &w.nodes {
+    for &(x, y, ore) in &w.nodes {
         let (cx, cy) = cam.to_frame(fw, fh, x, y);
         if cx < -margin || cy < -margin || cx > fw as i32 + margin || cy > fh as i32 + margin {
+            continue;
+        }
+        // A sulphur node is a pit, not cracks (the owner, 2026-11-30: "a
+        // pit hole like design instead of cracks, sulphur yellow, brown,
+        // steamy"): a dark hole, its brown wall, a crust of yellow round
+        // its ragged lip and specks of it beyond - the same for that node
+        // every time. (Its steam: `particles`.)
+        if ore == crate::world::ORE_SULPHUR {
+            const HOLE: Rgb = [24, 19, 14];
+            const WALL: [Rgb; 2] = [[92, 64, 34], [62, 43, 24]];
+            const CRUST: [Rgb; 3] = [[236, 212, 76], [208, 178, 52], [168, 132, 44]];
+            let reach = SULPHUR_PIT as i32 + 4;
+            for dy in -reach..=reach {
+                for dx in -reach..=reach {
+                    let (px, py) = (x.floor() as i32 + dx, y.floor() as i32 + dy);
+                    if !open_ground(px, py) {
+                        continue;
+                    }
+                    // (The lip wanders in and out round the pit, by the angle.)
+                    let (fx, fy) = (dx as f32, dy as f32 * 1.15);
+                    let turn = (fy.atan2(fx) / TAU + 0.5) * 11.0;
+                    let corner = |k: u32| hash01(x as u32 + k % 11, y as u32, 0x5F17);
+                    let (a, b) = (corner(turn as u32), corner(turn as u32 + 1));
+                    let lip = SULPHUR_PIT * (0.82 + 0.3 * (a + (b - a) * turn.fract()));
+                    let d = fx.hypot(fy) / lip;
+                    let grain = hash01(px as u32, py as u32, 0x5F18);
+                    let (colour, alpha) = if d < 0.42 {
+                        (HOLE, 245)
+                    } else if d < 0.74 {
+                        (WALL[(d > 0.58) as usize ^ (grain < 0.2) as usize], 235)
+                    } else if d < 1.0 {
+                        (CRUST[(grain * 2.99) as usize], 225)
+                    } else if d < 1.4 && grain < 0.75 - d * 0.5 {
+                        (CRUST[1 + (grain * 20.0) as usize % 2], 150)
+                    } else {
+                        continue;
+                    };
+                    let (fx, fy) = cam.to_frame(fw, fh, px as f32 + 0.5, py as f32 + 0.5);
+                    frame.blend(fx, fy, colour, alpha);
+                }
+            }
             continue;
         }
         let roll = |k: u32| hash01(x as u32, y as u32, 0xC4AC + k);
@@ -1876,7 +1917,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 Some(Kind::Woodcutter) => (hair, [132 + tint, 62 + tint, 50]),
                 Some(Kind::Forager) => (hair, [62 + tint, 92 + tint, 58]),
                 Some(Kind::Hunter) => (hair, [112 + tint, 84 + tint, 54]),
-                Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
+                Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
                 // Floury aprons, a fisher's blue, a stall-keeper's red.
                 Some(Kind::Mill | Kind::Bakery) => (hair, [214 + tint, 208 + tint, 196]),
                 Some(Kind::Dock) => (hair, [62 + tint, 96 + tint, 124]),
@@ -2017,6 +2058,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 let ore = match trade {
                     Some(Kind::CoalMine) => Cargo::Coal,
                     Some(Kind::IronMine) => Cargo::Iron,
+                    Some(Kind::SulphurMine) => Cargo::Sulphur,
                     _ => Cargo::Stone,
                 };
                 sprite(frame, cam, n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx), 5.0, |u, v| hand_cart(u, v, false, Some(ore)));
@@ -2755,6 +2797,7 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         }
         // (Grey, the owner's, 2026-11-21: rust-brown read as dirt.)
         Cargo::IronOre => lump([106, 108, 118], [82, 84, 94]),
+        Cargo::Sulphur => lump([226, 200, 70], [170, 138, 48]),
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }

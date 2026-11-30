@@ -4460,6 +4460,21 @@ when i click the garrison building, i want only one modal to open up. the wareho
 When i click on towers i neer want to click on the npcs in that tower.
   A ballista uses the same platform as a tower, and its two-man crew stands on it, so it has the same problem. Should a click on a ballista also always pick the ballista? -> Yes, ballistas too (Recommended)
   With no crew of its own, a tower is manned by the bowmen of a company posted nearby. Should clicking those bowmen while they stand on the tower also give the tower, not their company? -> Yes, the tower wins (Recommended)
+Lets make an entire new chain of production. we are gonna add sulphur mine, the sites will be fewer, like half or a third of coal sites, can have a pit hole like design instead of cracs, should be sulphur yeallow, brown, steamy.
+sulphur mine require iron ignots(20), bricks(80), wood(60), stone(60). (yes this one is gonna be expensive) it also need "brick kiln" "iron smelter" to be built before this place can be placed.
+a new building black powder maker. takes sulphur + coal + 1 barrel makes black powder barrel. (this building needs sulphur mine to be built to be placed) costs 50 wood, 60 bricks, 40 stone.
+cannon maker, produces 1 cannon a day takes 35 iron ignots + 20 wood + 50 coal to make a single cannon. the building can hold material for 2 cannons at a time, keep a small yard on the building site as part of the building.
+bomb forge, produces the "cannon balls" lets call them fire shells. takes iron ignots + 1 black powder barrel.
+Explosive storage. a yard+a shed, 2x the size of the arrow storage site. can hold "fire shells" and "black powder barrel"
+cannon tower, a round stone tower, can be placed on the wall, have longer range than balista like 20% longer and cost 1 cannon, 10+ iron ignot + what balista tower cost. crewed by 4.
+place this entire feature under a "feature flag" called black powder feature, can have it on right now by default.
+Plan how to balance it, cannons can be extremly slow to produce maybe even 2 days is better, as it only can be used in towers right now
+Think how to balans this, this is gonna be the new end game weapon, the tower should do nice area damage, auto aim for center of the enemy denisty that it can reach. explostion with a fire wave growing out of it. think of fire rate we want it to be quite slow but not to slow, it should maybe be half as fast as a balista tower, how many fire shells should the bomb maker produce, think and do your best.
+  Who places the four industry buildings (sulphur mine, black powder maker, cannon maker, bomb forge)? -> Player only, for now (Recommended)
+  Should a fire shell's blast and fire wave harm anything of yours? -> Only the dead (Recommended)
+  Raids halt 300 px from the town, 30 px beyond a ballista's reach (270 px). A cannon at 20% more reaches 324 px, so it could shell a raid while it gathers. What should happen? -> Raids gather further out (Recommended)
+  The ballista costs only wood (39). Should the cannon tower also cost stone? -> Add 40 stone (Recommended)
+  (The plan approved: dokumentation/black-powder-plan.md)
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?

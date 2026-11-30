@@ -212,6 +212,15 @@ pub enum Cargo {
     WoodShields,
     /// Laid at the henhouse (the owner, 2026-11-28): food, eaten as any.
     Eggs,
+    /// The black powder goods (the owner, 2026-11-30; `config::BLACK_POWDER`):
+    /// sulphur dug at a sulphur mine; black powder, by the barrel, made of
+    /// it with coal at the black powder maker; cannons cast at the cannon
+    /// maker, one to a cannon tower; fire shells filled at the bomb forge,
+    /// what a cannon tower shoots.
+    Sulphur,
+    Powder,
+    Cannons,
+    FireShells,
 }
 
 impl Cargo {
@@ -259,10 +268,20 @@ impl Cargo {
         Cargo::WoodSpears,
         Cargo::WoodShields,
         Cargo::Eggs,
+        Cargo::Sulphur,
+        Cargo::Powder,
+        Cargo::Cannons,
+        Cargo::FireShells,
     ];
 
     /// Arms and armour, kept in the armory.
     pub const ARMS: [Cargo; 10] = [Cargo::Bows, Cargo::Arrows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
+
+    /// One of the black powder feature's goods (`config::BLACK_POWDER`):
+    /// not shown while it is off.
+    pub fn black_powder(self) -> bool {
+        matches!(self, Cargo::Sulphur | Cargo::Powder | Cargo::Cannons | Cargo::FireShells)
+    }
 
     /// Arrows of either kind, iron-headed first.
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
@@ -288,6 +307,7 @@ impl Cargo {
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
             "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS", "EGGS",
+            "SULPHUR", "BLACK POWDER", "CANNONS", "FIRE SHELLS",
         ][self as usize]
     }
 }
@@ -593,6 +613,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Woodcutter => Some(Cargo::Wood),
         Kind::CoalMine => Some(Cargo::Coal),
         Kind::IronMine => Some(Cargo::IronOre),
+        Kind::SulphurMine => Some(Cargo::Sulphur),
         Kind::Mill => Some(Cargo::Flour),
         Kind::Bakery => Some(Cargo::Bread),
         Kind::Smithy => Some(Cargo::Tools),
@@ -663,10 +684,11 @@ pub fn recipes(kind: Kind) -> Vec<Recipe> {
     match kind {
         Kind::Brewery => [Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
-        Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+        Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
             let c = match kind {
                 Kind::Mine => Cargo::Stone,
                 Kind::CoalMine => Cargo::Coal,
+                Kind::SulphurMine => Cargo::Sulphur,
                 _ => Cargo::IronOre,
             };
             vec![(c, c, 0, MINE_BATCH, MINE_TICKS * MINE_BATCH as u32)]
@@ -1677,7 +1699,7 @@ impl Game {
     pub fn batch(&self, i: u16) -> Option<(Recipe, Option<f32>)> {
         let b = self.buildings.get(i as usize)?.as_ref()?;
         match b.kind() {
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 // The batch: the units dug toward it and the work toward
                 // the next - the mine's own, so steady and kept overnight.
                 let c = output_of(b)?;
@@ -1912,6 +1934,9 @@ impl Game {
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
+            // (A sulphur mine: no aim of the plan's - while the town holds
+            // less sulphur than SULPHUR_KEEP.)
+            Kind::SulphurMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Sulphur) < SULPHUR_KEEP,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.count(Cargo::Wood) < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
@@ -4506,7 +4531,7 @@ impl Game {
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
             Some(Kind::Graveyard) => return self.bury(n, phase, day),
-            Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
+            Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)
             // A hen keeper tends the hens at the coop on the rounds, and
@@ -5720,8 +5745,8 @@ impl Game {
 }
 
 /// Whether the next step of work on a site uses up a unit of each of its
-/// building goods (`Kind::build_costs`: wood, stone, bricks).
-pub(super) fn due_next(b: &Building) -> [bool; 3] {
+/// building goods (`Kind::build_costs`).
+pub(super) fn due_next(b: &Building) -> [bool; super::building::BUILD_GOODS] {
     let work = b.kind().build_work();
     b.kind().build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
 }
@@ -5880,7 +5905,7 @@ fn producer(b: &Building) -> bool {
 }
 
 /// The kinds of workplace whose output is fetched from them (`producer`).
-const PRODUCERS: [Kind; 5] = [Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::CharcoalBurner, Kind::Woodcutter];
+const PRODUCERS: [Kind; 6] = [Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::CharcoalBurner, Kind::Woodcutter];
 
 /// Ticks from day fraction `t` to the next time the day reaches `at`.
 fn ticks_to(t: f32, at: f32) -> u64 {

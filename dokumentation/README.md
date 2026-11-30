@@ -23,6 +23,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
 | [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
+| [black-powder-plan.md](black-powder-plan.md) | Black powder (2026-11-30, `config::BLACK_POWDER`): sulphur pits and mines, black powder, cannons, fire shells, the cannon tower - the chain, the balance and the phases; screenshots in [black-powder/](black-powder/README.md) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
 | [mountains/](mountains/README.md) | The mountains' own height map, for drawing only (2026-11-27): why the ranges looked bad, how they are made now, before and after; the lowland's light turned to the north-west |

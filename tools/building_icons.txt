@@ -22,6 +22,7 @@ clay_pit|a muddy clay pit dug at a riverbank, wet red-brown clay, a spade and a 
 quarry|small stone quarry: a grey rock face with cut stone blocks, a wooden crane and a pickaxe
 coal_mine|mine entrance in a dark hillside framed with wooden pit props, a small cart full of black coal
 iron_mine|mine entrance in a rocky hillside with a wooden headframe wheel above it and a cart of rusty iron ore
+sulphur_mine|a round pit in brown rock crusted with bright yellow sulphur, white steam rising from it, a wooden headframe wheel over it and a cart of yellow sulphur lumps
 smithy|small medieval stone smithy with a dark slate roof, an open forge glowing orange and an anvil by the door
 carpenter|planked carpenter's workshop with an open lean-to, a log on a sawhorse, stacked boards and barrels
 smelter|squat stone smelting furnace with a tall chimney, molten orange iron glowing at its mouth, iron ingots stacked by it
