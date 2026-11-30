@@ -1901,9 +1901,9 @@ impl Game {
     /// woodcutters, foragers and fishers rest when the village has plenty, so
     /// the land is not emptied for nothing; a mill or bakery needs something
     /// to work on and room for what it makes.
-    /// Is this farm clearing forest?
+    /// Is this farm clearing forest, or tidying its field (`Task::Tidy`)?
     fn clearing(&self, job: u16) -> bool {
-        self.buildings.get(job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref()).is_some_and(|s| s.task == Task::Clear)
+        self.buildings.get(job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref()).is_some_and(|s| matches!(s.task, Task::Clear | Task::Tidy))
     }
 
     pub fn has_work(&self, job: u16) -> bool {

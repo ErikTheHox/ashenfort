@@ -4511,6 +4511,13 @@ If bowmen garison is on gueard behind our wall, they will not path threw the gat
   Which companies should keep inside the wall and stand still when the dead are in range? -> Bowmen-only companies (Recommended)
   When the dead attack a stretch of wall out of a bow company's range (but within its 500 px guard reach), what should it do? -> Move inside, just into range (Recommended)
   Which order should the simulation run 3 bow companies on? -> Both, one run each (Recommended)
+CHeck or test if a farm is placed beside a forest and have open farmland to the side will it build the farm land on the open grassland or cut down trees?
+THen also if on the side of a mountain with grassland, will it still build same size farm on the grassland even if the "farm building" is on the stone?
+  Forest: a new farm counts as 'short of land' before its first sowing, so it gets 8 extra clearing hands and loses ~70-80% of the forest in reach in its first days, though its field fits on the grass. Fix? -> Clear only if land is short (Recommended)
+  Rock: a farm standing 20 px or more into rock sows nothing, even with grass in reach, because the field search stops at rock. Fix? -> Cross rock, sow grass (Recommended)
+allow farmers to clear forest and stones from its field when the farm is sown as well, then next year it will have a better layout, and less stone in its fields, during down times, when it might fake work
+  In down time (field sown, nothing else to do), which trees and loose stones should a farm's own farmers clear? -> Within the field (Recommended)
+  Which down times count? -> Any idle time, winter too (Recommended)
 
 == What came of it: pull requests merged into main ==
 

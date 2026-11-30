@@ -2346,6 +2346,11 @@ pub const CLEARING_WORK: u32 = 5;
 /// are not walking around them.
 pub const FIELD_FOREST_DETOUR: f32 = 40.0;
 pub const FIELD_CLEAR_NEAR: f32 = 24.0;
+/// In its down time a farm's own hands fell the trees and gather the loose
+/// stones within its field (`Task::Tidy`, the owner, 2026-11-30): those
+/// with its crops or stubble within TIDY_REACH px in six of the eight ways
+/// round.
+pub const TIDY_REACH: i32 = 6;
 /// Most pixels one farm sows per year, and how far from the barn it reaches.
 /// A farm's land is what lies nearer its barn than any other; with
 /// neighbours within FIELD_RADIUS it reaches further, up to FIELD_RADIUS_MAX,
