@@ -1249,7 +1249,11 @@ walkers fold into the largest. All of it stateless but for the rests: a small wa
 (`RAID_SMALL_WAY` of the sizes together) used by a raid is written into `Game::path_rests`
 (spot, the first raid that may use it again: `RAID_WAY_RESTS` raids on, by the dice) and
 passed over till then - not during the first `RAIDS_SIDES` raids, which keep their ways in
-turn. `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
+turn. A valley's side gorges (`World::raid_gorge`, `Body::gorge`; since 2026-11-30,
+[valley-ways-plan.md](valley-ways-plan.md)) come after its mouth in the order, whichever way
+the bearing rule picks first, so a wave of one way comes by the mouth and a gorge is only ever
+a second or third body; once the shares are made parts of one, a gorge's is cut to
+`RAID_GORGE_SHARE_MOST` (a fifth) and what is cut goes to the mouth. `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
 once, `waves_risen` up by one, `raid_from` (the largest body's spot) and `raid_spots` (all of
 them) set, the mix dealt out by `RaidMix::split` (largest remainder: to the head), each body
 raised by `raise_body` as a `Muster` carrying the wave's number and its `part`. `raise_wave`

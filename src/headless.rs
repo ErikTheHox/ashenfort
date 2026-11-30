@@ -4891,6 +4891,9 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
     let wave = game.musters.first().map_or(0, |m| m.wave);
     let of_it = move |k: usize, m: &crate::sim::dead::Muster| if wave == 0 { k == 0 } else { m.wave == wave };
     let ids: HashSet<u32> = game.musters.iter().enumerate().filter(|&(k, m)| of_it(k, m)).flat_map(|(_, m)| m.slots.iter().map(|s| s.0)).collect();
+    // (Which body each walker marches in: a wave by two ways from one side - a
+    // valley's mouth and a side gorge - is two columns, not one broad line.)
+    let body_of: HashMap<u32, u8> = game.musters.iter().enumerate().filter(|&(k, m)| of_it(k, m)).flat_map(|(_, m)| m.slots.iter().map(move |s| (s.0, m.part))).collect();
     let mut r = RaidReport { n: ids.len(), column: (ids.len() as f32).sqrt().ceil() * RAID_FILE, ..Default::default() };
     r.pace = game.skeletons.iter().filter(|s| ids.contains(&s.id)).fold(SKELETON_SPEED, |a, s| {
         a.min(match s.kind {
@@ -5009,11 +5012,19 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
         let l = (sx * sx + sy * sy).sqrt();
         if !halted && middle > RAID_MUSTER + RAID_FAN_MAX + 200.0 && l > 0.05 * now.len() as f32 && t > 400 {
             let (px, py) = (-sy / l, sx / l);
-            let mut across: Vec<f32> = now.iter().map(|w| w.1 * px + w.2 * py).collect();
-            across.sort_by(f32::total_cmp);
-            let broad = across[across.len() * 19 / 20] - across[across.len() / 20];
-            r.march_broad = r.march_broad.max(broad);
-            if broad > (2.5 * r.column).max(300.0) {
+            // Each body against its own column (one body: as before).
+            let mut lined_now = false;
+            for part in now.iter().map(|w| body_of.get(&w.0).copied().unwrap_or(0)).collect::<std::collections::BTreeSet<u8>>() {
+                let mut across: Vec<f32> = now.iter().filter(|w| body_of.get(&w.0).copied().unwrap_or(0) == part).map(|w| w.1 * px + w.2 * py).collect();
+                if across.len() < 20 {
+                    continue;
+                }
+                across.sort_by(f32::total_cmp);
+                let broad = across[across.len() * 19 / 20] - across[across.len() / 20];
+                r.march_broad = r.march_broad.max(broad);
+                lined_now |= broad > (2.5 * (across.len() as f32).sqrt().ceil() * RAID_FILE).max(300.0);
+            }
+            if lined_now {
                 r.line_ticks += 1;
                 if r.line_ticks == 60 && !lined {
                     lined = true;
