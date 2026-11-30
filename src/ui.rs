@@ -4195,10 +4195,16 @@ impl Session {
 
     /// How far down a card `w` wide at `x` may reach: to the minimap's top
     /// where it stands over it, to the build menu's tabs left of it (the
-    /// owner, 2026-11-28: nothing opens over the minimap or the tabs).
+    /// owner, 2026-11-28: nothing opens over the minimap or the tabs) - and
+    /// to a picked company's order menu above the minimap where it stands
+    /// over that (2026-11-30).
     fn card_foot(&self, x: i32, w: i32, fw: i32, fh: i32) -> i32 {
         let (mx, my, ..) = minimap_rect(fw, fh);
-        if x + w > mx { my - 2 } else { Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4 }
+        let foot = if x + w > mx { my - 2 } else { Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4 };
+        match self.corner_menu(fw, fh) {
+            Some(m) if x < m.x + m.w && x + w > m.x => foot.min(m.y - 2),
+            _ => foot,
+        }
     }
 
     fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, card::Card)> {
@@ -6901,8 +6907,10 @@ mod tests {
     /// Where windows open (the owner, 2026-11-28): the left-hand buttons'
     /// in a row from beside them - the town screen, statistics, the war
     /// panel, none over another; a garrison's panel where its card would be
-    /// (one window, 2026-11-30); a picked company's order menu at the right; and none of them
-    /// over the left-hand buttons or the minimap.
+    /// (one window, 2026-11-30); a picked company's order menu just above
+    /// the minimap, or clear of a panel already standing there, which is
+    /// not moved aside for it (2026-11-30); and none of them over the
+    /// left-hand buttons or the minimap.
     #[test]
     fn windows_open_by_what_opened_them() {
         use crate::sim::building::Pose;
@@ -6929,12 +6937,30 @@ mod tests {
         assert!(!s.card_shown(g) && (p.x + p.w, p.y) == (cx + card.size().0, cy) && p.close == Some(Close::PinnedPanel) && clear(p), "in its card's place, its card not shown: {} + {} by {cx}", p.x, p.w);
         s.game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
         s.picked = vec![s.game.companies[0].id];
+        // (The garrison's panel stays where it was - HIRE was just clicked
+        // there - and the order menu keeps clear of it.)
+        let (gx, gy) = (p.x, p.y);
         let panels = s.army_panels(fw, fh);
-        let menu = panels.last().expect("the order menu");
-        assert!(menu.close == Some(Close::Picked) && menu.x + menu.w <= p.x && clear(menu), "the order menu left of the garrison's panel");
+        let (gp, menu) = (panels.first().expect("the garrison's panel"), panels.last().expect("the order menu"));
+        assert_eq!((gp.x, gp.y), (gx, gy), "the garrison's panel not moved aside");
+        assert!(menu.close == Some(Close::Picked) && clear(menu) && (gp.x + gp.w <= menu.x || menu.x + menu.w <= gp.x || gp.y + gp.h <= menu.y || menu.y + menu.h <= gp.y), "the order menu clear of it");
+        // The town plan open: the menu left of it, not over it.
+        s.pinned = s.game.hall;
+        let plan = s.plan_panel(fw, fh).expect("the town plan");
+        let menu = s.army_panels(fw, fh).pop().expect("the order menu");
+        assert!(menu.x + menu.w <= plan.x || menu.y >= plan.y + plan.h, "the order menu clear of the town plan");
+        // Alone: just above the minimap's frame, flush with its right edge
+        // (2026-11-30), its buttons as wide as their words.
         s.pinned = None;
         let panels = s.army_panels(fw, fh);
-        assert!(panels.len() == 1 && panels[0].x > fw / 2 && clear(&panels[0]), "alone, at the right: {}", panels[0].x);
+        let (_, _, mw, _) = minimap_rect(fw, fh);
+        let menu = &panels[0];
+        assert!(panels.len() == 1 && (menu.x + menu.w, menu.y + menu.h) == (mx + mw + 4, my - 6), "alone, just above the minimap's frame: {} {}", menu.x, menu.y);
+        assert!(menu.w < 3 * 50 + 2 * 3 + 2 * PANEL_PAD, "buttons as wide as their words: {} wide", menu.w);
+        // No room above the minimap (320 x 180 UI pixels): docked at the right as before.
+        let panels = s.army_panels(320, 180);
+        let (mx, my, ..) = minimap_rect(320, 180);
+        assert!(panels.len() == 1 && (panels[0].x + panels[0].w <= mx || panels[0].y + panels[0].h <= my), "clear of the minimap on a small screen");
     }
 
     /// A picked company's figures are pictures with the words in their tips

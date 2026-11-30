@@ -3426,7 +3426,7 @@ fn the_bloated_dead_burst() {
     }
     let mut game = Game::with_world(world, 80);
     game.autonomy = false;
-    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(99)), (0, BLOATED_BASE, BLOATED_MOST), "none before the twelfth raid, then more");
+    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(BLOATED_FROM + BLOATED_EVERY), game.bloated_in(99)), (0, 2, 4, 16), "none before the twelfth raid, then two, two more every third raid, up to sixteen (twice as many since 2026-11-30)");
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
     game.add_settlers(4);
     game.set_stock(Cargo::Food, 2_000);
@@ -3683,8 +3683,9 @@ fn raids_and_newcomers_grow_with_the_town() {
     // (Giants and necromancers by how many the field holds: with none on
     // it, a raid brings them all.)
     let day = |w: u32| big.raid_day(w - 1);
-    assert!((3..=6).contains(&big.giants_wanted(day(mid2))), "about four giants by mid Y3: {}", big.giants_wanted(day(mid2)));
-    assert!((30..=50).contains(&big.giants_wanted(day(mid3))), "thirty to fifty by mid Y4: {}", big.giants_wanted(day(mid3)));
+    // (Twice as many giants since 2026-11-30, the owner's.)
+    assert!((6..=12).contains(&big.giants_wanted(day(mid2))), "about eight giants by mid Y3: {}", big.giants_wanted(day(mid2)));
+    assert!((60..=100).contains(&big.giants_wanted(day(mid3))), "sixty to a hundred by mid Y4: {}", big.giants_wanted(day(mid3)));
     assert_eq!(big.giants_in(mid3), big.giants_wanted(day(mid3)), "a raid onto an empty field brings them all");
     assert!(big.necros_in(mid2) >= 1, "a necromancer by mid Y3: {}", big.necros_in(mid2));
     assert!(big.necros_in(mid3) >= 5, "more by mid Y4: {}", big.necros_in(mid3));
@@ -8195,6 +8196,41 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
     game.nav.rebuild(&game.world);
     let c = CELL as f32;
     assert!(game.nav.cost_at((before.0 / c) as i32, (before.1 / c) as i32) > 0, "the way out of the gatehouse stays open");
+}
+
+/// The living wade a moat, slowly (the owner, 2026-11-30: "make the moats
+/// thicker like 50% thicker, make it so normal soldiers, and npcs can walk
+/// across moats slowly"): one dug with no gap is 12 px of water, the ways of
+/// villagers and soldiers lead across it - each of its cells dearer than
+/// grass - the dead still pay COST_CLIMB there, and its water is walked at
+/// MOAT_WADE_PACE.
+#[test]
+fn the_living_wade_a_moat_slowly() {
+    let mut game = bare_game(57);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    lay(&mut game, Kind::Moat, (60.0, 256.0), None, (452.0, 256.0));
+    game.nav.rebuild(&game.world);
+    let water: Vec<usize> = (200..312).map(|y| game.world.idx(256, y)).filter(|&i| game.world.cover[i] == M_MOAT).collect();
+    assert!(water.len() >= 11, "15 px across, 12 of them water: {}", water.len());
+    // The way from 70 px north of it to 70 px south: straight through
+    // (under 45 cells), not round an end of it (103 without the wading).
+    let n = game.nav.n;
+    let goal = (256 / CELL, 330 / CELL);
+    let cells = |grid: &[u8]| {
+        let f = build_field(grid, n, goal, None);
+        let (mut x, mut y, mut k) = (256 / CELL as i32, 180 / CELL as i32, 0);
+        while f.dir_at(x, y) < ashenfort::sim::nav::DIR_GOAL && k < 1_000 {
+            let (dx, dy) = ashenfort::sim::nav::DIRS[f.dir_at(x, y) as usize];
+            (x, y, k) = (x + dx, y + dy, k + 1);
+        }
+        k
+    };
+    assert!(cells(&game.nav.cost) < 45 && cells(&game.nav.wade) < 45, "villagers' and soldiers' ways across it: {} and {} cells", cells(&game.nav.cost), cells(&game.nav.wade));
+    let mid = water[water.len() / 2];
+    let (cx, cy) = (256 / CELL as i32, (mid / 512) as i32 / CELL as i32);
+    assert!(game.nav.cost_at(cx, cy) as u32 > 2 * COST_GRASS, "dearer than grass: {}", game.nav.cost_at(cx, cy));
+    assert_eq!(game.nav.dead_costs()[cy as usize * n + cx as usize] as u32, COST_CLIMB, "the dead climb it as before");
+    assert_eq!(game.world.pace_at(mid), MOAT_WADE_PACE, "waded slowly");
 }
 
 /// The wall tool, driven as a player would: press where it starts, drag to

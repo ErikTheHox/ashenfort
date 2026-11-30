@@ -305,7 +305,10 @@ fn giants_come_up_with_the_wave_each_to_its_own_stretch() {
 /// 2026-11-29: "make sure that moat works, that they can traverse them"):
 /// with a moat dug along every side of the sealed wall, a wave of 300 and
 /// four giants comes to the wall all the same - through the water, many of
-/// them in it at once - and the skeletons go over the wall beyond it.
+/// them in it at once - and the skeletons go over the wall beyond it: into
+/// the ring, over the east face or, the moat 15 px across (since
+/// 2026-11-30), as many as a third over the north and south faces near
+/// their east corners.
 #[test]
 fn a_moat_is_waded_and_the_wall_beyond_it_stormed() {
     let mut game = town(Works::Ring);
@@ -318,7 +321,7 @@ fn a_moat_is_waded_and_the_wall_beyond_it_stormed() {
         game.tick();
     }
     let moat = |game: &Game, x: f32, y: f32| game.world.cover[game.world.idx(x as usize, y as usize)] == M_MOAT;
-    // (East of the east wall, all along it: 2 px out from its face, 10 px across.)
+    // (East of the east wall, all along it: 2 px out from its face, MOAT_DEPTH across.)
     let dug = (0..(2.0 * R) as usize).filter(|&k| moat(&game, C + R + 8.0 + MOAT_GAP + MOAT_DEPTH / 2.0, C - R + k as f32)).count();
     assert!(dug > 600, "the moat dug along the east wall: {dug} px of its 640");
     let mut mix = [0u32; 7];
@@ -337,7 +340,7 @@ fn a_moat_is_waded_and_the_wall_beyond_it_stormed() {
                     giants.insert(d.id);
                 }
             }
-            if !d.giant() && (d.x - (C + R)).abs() <= 8.0 && (d.y - C).abs() <= R + 8.0 {
+            if !d.giant() && (d.x - C).abs() < R - 10.0 && (d.y - C).abs() < R - 10.0 {
                 over.insert(d.id);
             }
         }
@@ -349,7 +352,7 @@ fn a_moat_is_waded_and_the_wall_beyond_it_stormed() {
     }
     assert!(waded.len() >= 290 && most >= 30, "the wave through the moat: {} of 304 waded it, {most} in it at once at the most", waded.len());
     assert_eq!(giants.len(), 4, "the giants through it too");
-    assert!(over.len() >= 290, "and the skeletons over the wall beyond it: {} of 300", over.len());
+    assert!(over.len() >= 290, "and the skeletons over the wall beyond it, into the ring: {} of 300", over.len());
 }
 
 /// The dead are drawn a little toward where the soldiers stand thickest
