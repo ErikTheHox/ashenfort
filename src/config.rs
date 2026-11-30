@@ -2350,6 +2350,11 @@ pub const CLEARING_WORK: u32 = 5;
 /// are not walking around them.
 pub const FIELD_FOREST_DETOUR: f32 = 40.0;
 pub const FIELD_CLEAR_NEAR: f32 = 24.0;
+/// In its down time a farm's own hands fell the trees and gather the loose
+/// stones within its field (`Task::Tidy`, the owner, 2026-11-30): those
+/// with its crops or stubble within TIDY_REACH px in six of the eight ways
+/// round.
+pub const TIDY_REACH: i32 = 6;
 /// Most pixels one farm sows per year, and how far from the barn it reaches.
 /// A farm's land is what lies nearer its barn than any other; with
 /// neighbours within FIELD_RADIUS it reaches further, up to FIELD_RADIUS_MAX,
@@ -2586,16 +2591,17 @@ pub const CANNON_SHELLS: u32 = 12;
 /// its aim. Where it lands every one of the dead within CANNON_BLAST takes
 /// CANNON_HIT; then a wave of fire grows from there to CANNON_FIRE px in
 /// CANNON_FIRE_TICKS, and each of the dead it passes takes CANNON_BURN.
-/// (16 and 28 px till 2026-11-30, the owner: 12 and 20.)
+/// (16 and 28 px till 2026-11-30, the owner: 12 and 20; later that day 10
+/// and 18.)
 /// Nothing of the town's is harmed (the owner). The cannon is aimed at the
 /// middle of the fullest blast in its reach, and shoots only at one holding
 /// CANNON_WORTH of the dead (a giant alone is the ballistas'), looked for
 /// once in CANNON_LOOK ticks while it stands loaded.
 pub const SHELL_SPEED: f32 = 5.0;
 pub const SHELL_SPREAD: f32 = 3.0;
-pub const CANNON_BLAST: f32 = 12.0;
+pub const CANNON_BLAST: f32 = 10.0;
 pub const CANNON_HIT: u8 = 6;
-pub const CANNON_FIRE: f32 = 20.0;
+pub const CANNON_FIRE: f32 = 18.0;
 pub const CANNON_FIRE_TICKS: u64 = 40;
 pub const CANNON_BURN: u8 = 2;
 /// A blast spends itself on the CANNON_MOST of the dead nearest where the

@@ -1645,7 +1645,15 @@ be seen; during the update of each villager it is taken out), and is what `boat_
 Jobs are of two kinds. Farmers work a **sweep** (`sim/sweep.rs`): a best-first flood outward
 from the barn, ordered by distance bent with noise, so the worked ground grows as a ragged shape
 that flows around obstacles and stops at paths. Sowing, reaping and clearing forest are the same
-sweep with a different action. A sweep keeps to the farm's own land: the pixels nearer its barn
+sweep with a different action. Since 2026-11-30 every sweep floods across any open ground -
+roads, paths, bare rock, sand, gravel - and stops only at buildings, water and mountains, each
+task working only its own pixels (a barn on rock had reached no grass; a field beyond a road went
+unreaped). Before a farm's first sowing (`sow_year` 0) `Sweep::short_of_land` goes by `room`, the
+open ground on its land as `plan_field` would sow it (`open_room`, counted once a day). In its down
+time (`Sweep::idle`: no other task) a farm begins `Task::Tidy` once a day: the sweep steps to
+canopy or `C_STONES` pixels `in_field` - crops or stubble within `TIDY_REACH` in six of the eight
+ways - for its own hands only (`open_places` adds none), giving way to sowing, reaping and mowing;
+in winter `clearing` counts it as the farm's work. A sweep keeps to the farm's own land: the pixels nearer its barn
 than any other farm's (`land::owns`), so farms side by side split the ground between them and no
 pixel is flooded twice. With neighbours within 72 px a farm's land reaches further, 72 × √(1 +
 neighbours) up to 144 (`Game::farm_land`); the neighbours and the reach are taken anew whenever a
@@ -2879,7 +2887,7 @@ Per frame:
    it from anywhere. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
    distance of its faces, held by `|u|, |v| <= a` and `|u| + |v| <= a * sqrt 2`, bounded as a
    square where a shape's bounds are asked (2026-11-30); a fire shell's rings are `CANNON_BLAST`
-   12 and `CANNON_FIRE` 20 px since that day (16 and 28 before).
+   10 and `CANNON_FIRE` 18 px since late that day (16 and 28 before, then 12 and 20).
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
@@ -3082,6 +3090,13 @@ or a moat, built or not. A laid piece's card is its whole line's (`card::line_ca
 each good any piece takes left of the total, and the star while any piece goes up. `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
+Beside the star, a built workplace's switch (`Card::off`, `off_at`, the `POWER` glyph; since
+2026-11-30) sends `Command::Disable(i, off)`: `Building::disabled` makes `places()` 0 - so
+`assign` lets its people go as for any surplus - `Game::work_wanted` false, `haul::supplies`
+nothing but its horses' hay, and `why` `Why::Disabled`; the status overlay's `trouble` gives it
+`art::Sign::Disabled`. The plan founds no more of a trade while one of its kind stands short of
+hands (`plan_short`'s `full`), so a disabled workplace is never replaced. It and `first` exclude
+each other: each command clears the other.
 `Card::groups` splits a card's goods into named groups
 (a store's by `card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
 `size`, `cell_at` and `draw_card` alike.

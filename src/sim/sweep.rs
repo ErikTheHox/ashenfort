@@ -28,6 +28,9 @@ pub enum Task {
     Harvest,
     /// Fell forest on the farm's land, for next year's fields.
     Clear,
+    /// In the farm's down time, fell the trees and gather the loose stones
+    /// standing within its field (`in_field`), for a whole field next year.
+    Tidy,
     /// Mow the grass on the farm's land for hay.
     Mow,
     /// Put up the fence around a pasture.
@@ -81,6 +84,11 @@ pub struct Sweep {
     sow_year: u32,
     harvest_day: u32,
     clear_day: u32,
+    /// Before its first sowing: the open ground its land has to sow - grass
+    /// or bare earth, no tree on it, nothing built or trodden - and the day
+    /// (+1) it was counted (`short_of_land`).
+    room: u32,
+    room_day: u32,
     /// Pixels of forest cleared since this year's sowing.
     pub(crate) cleared: u32,
     /// Year (+1) the farm last chose what to grow.
@@ -131,6 +139,17 @@ pub struct Sweep {
     pub heading: (f32, f32),
 }
 
+/// Does a tree or a stone at (x, y) stand within a farm's field: its crops
+/// or stubble within TIDY_REACH of it in at least six of the eight ways
+/// round - among them, not at the field's edge?
+fn in_field(world: &World, x: i32, y: i32) -> bool {
+    const WAYS: [(i32, i32); 8] = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
+    WAYS.iter()
+        .filter(|&&(dx, dy)| (1..=TIDY_REACH).any(|k| world.inside(x + dx * k, y + dy * k) && is_field(world.cover[world.idx((x + dx * k) as usize, (y + dy * k) as usize)])))
+        .count()
+        >= 6
+}
+
 /// Is a pixel beside a road or a path?
 fn by_road(world: &World, x: i32, y: i32) -> bool {
     [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
@@ -160,6 +179,8 @@ impl Sweep {
             sow_year: 0,
             harvest_day: 0,
             clear_day: 0,
+            room: 0,
+            room_day: 0,
             cleared: 0,
             chose_year: 0,
             mow: false,
@@ -205,9 +226,33 @@ impl Sweep {
     }
 
     /// A crop farm whose land could not hold a full field this year: it
-    /// clears forest for next year's, until there is room for one.
+    /// clears forest for next year's, until there is room for one. Before
+    /// its first sowing, by the open ground its land has (`room`): not short
+    /// only for having sown nothing yet (the owner, 2026-11-30: "clear only
+    /// if land is short" - a farm built after the sowing, grass enough
+    /// round it, cleared its forest all winter).
     fn short_of_land(&self) -> bool {
-        self.crop < CATTLE && self.sown + self.cleared < FIELD_CAP
+        self.crop < CATTLE && if self.sow_year == 0 { self.room < FIELD_CAP } else { self.sown + self.cleared < FIELD_CAP }
+    }
+
+    /// The open ground on a farm's land, as `plan_field` would sow it:
+    /// arable, no tree on it, nothing on it, no road or path and not by one.
+    fn open_room(pose: &Pose, world: &World, (others, radius): &(Vec<(f32, f32)>, i32)) -> u32 {
+        let (cx, cy) = (pose.x, pose.y);
+        let r = *radius - 1;
+        let mut room = 0;
+        for y in cy as i32 - r..=cy as i32 + r {
+            for x in cx as i32 - r..=cx as i32 + r {
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                if !world.inside(x, y) || (px - cx).powi(2) + (py - cy).powi(2) > (r * r) as f32 || !owns(cx, cy, others, px, py) {
+                    continue;
+                }
+                let i = world.idx(x as usize, y as usize);
+                let open = is_arable(world.ground[i]) && !is_laid(world.ground[i]) && world.canopy[i] == 0 && world.cover[i] < C_PORCH && !is_crop(world.cover[i]) && world.wear[i] < WEAR_NO_SOW;
+                room += (open && !by_road(world, x, y)) as u32;
+            }
+        }
+        room
     }
 
     /// Is the farm short of room for a full field, with trees to fell for
@@ -319,42 +364,61 @@ impl Sweep {
     /// reaping is done, and through the winter. `land` is the farm's land
     /// (`Game::farm_land`), taken up when a sweep begins.
     pub fn farm_calendar(&mut self, pose: &Pose, world: &World, land: (Vec<(f32, f32)>, i32), season: usize, year: u32, day: u32, year_frac: f32) {
+        // (Not sown yet: how much room its land has, counted once a day.)
+        if self.sow_year == 0 && self.room_day != day + 1 {
+            (self.room, self.room_day) = (Self::open_room(pose, world, &land), day + 1);
+        }
         if sow_season(season, year_frac) {
             if self.sow_year != year + 1 {
                 self.sow_year = year + 1;
                 self.sown = 0;
                 self.cleared = 0;
                 self.begin(Task::Sow, pose, world, land);
-            } else if self.task == Task::Idle && self.replan {
+            } else if self.idle() && self.replan {
                 self.begin(Task::Sow, pose, world, land);
+            } else if self.task == Task::Idle && self.clear_day != day + 1 {
+                self.clear_day = day + 1;
+                self.begin(Task::Tidy, pose, world, land);
             }
         } else if season == SUMMER || season == AUTUMN {
             if self.task == Task::Sow {
                 self.task = Task::Idle;
             }
-            if self.task == Task::Idle && self.harvest_day != day + 1 {
+            if self.idle() && self.harvest_day != day + 1 {
                 self.harvest_day = day + 1;
                 self.begin(Task::Harvest, pose, world, land);
-            } else if season == SUMMER && self.task == Task::Idle && self.mow && self.mow_day != day + 1 {
+            } else if season == SUMMER && self.idle() && self.mow && self.mow_day != day + 1 {
                 // Once the day's reaping is done, hay for the horses.
                 self.mow_day = day + 1;
                 self.mown = 0;
                 self.begin(Task::Mow, pose, world, land);
-            } else if season == AUTUMN && self.task == Task::Idle && self.mow && self.mow_day != day + 1 {
+            } else if season == AUTUMN && self.idle() && self.mow && self.mow_day != day + 1 {
                 // Hay for the winter, while the grass still stands.
                 self.mow_day = day + 1;
                 self.mown = 0;
                 self.begin(Task::Mow, pose, world, land);
-            } else if season == AUTUMN && self.task == Task::Idle && self.short_of_land() && self.clear_day != day + 1 {
+            } else if season == AUTUMN && self.idle() && self.short_of_land() && self.clear_day != day + 1 {
                 self.clear_day = day + 1;
                 self.begin(Task::Clear, pose, world, land);
+            } else if self.task == Task::Idle && self.clear_day != day + 1 {
+                self.clear_day = day + 1;
+                self.begin(Task::Tidy, pose, world, land);
             }
         } else if self.task != Task::Clear && self.short_of_land() && self.clear_day != day + 1 {
             self.clear_day = day + 1;
             self.begin(Task::Clear, pose, world, land);
-        } else if self.task != Task::Clear {
+        } else if self.task == Task::Idle && self.clear_day != day + 1 {
+            self.clear_day = day + 1;
+            self.begin(Task::Tidy, pose, world, land);
+        } else if !matches!(self.task, Task::Clear | Task::Tidy) {
             self.task = Task::Idle;
         }
+    }
+
+    /// Free for the year's work: nothing to do, or only tidying the field
+    /// in the down time (`Task::Tidy`), which gives way to it.
+    fn idle(&self) -> bool {
+        matches!(self.task, Task::Idle | Task::Tidy)
     }
 
     /// Starts a sweep outward from the building, over the farm's land.
@@ -379,9 +443,9 @@ impl Sweep {
     }
 
     /// Picks this year's field: the flood, run to the cap, taking every free
-    /// pixel it reaches. It goes on past roads and paths (they stay unsown,
-    /// the field carrying on beyond them), stops at bare rock, water,
-    /// buildings and a pasture. Then the field is put in sowing order: swaths
+    /// pixel it reaches. It goes on past roads, paths and bare rock, sand or
+    /// gravel (they stay unsown, the field carrying on beyond them), stops
+    /// at water, buildings and a pasture. Then the field is put in sowing order: swaths
     /// SWATH furrows wide along the way the barn faces, back and forth, the
     /// furrows' pixels side by side at each step.
     fn plan_field(&mut self, pose: &Pose, world: &World) {
@@ -412,11 +476,11 @@ impl Sweep {
                 self.spread(cx, cy, x, y, world);
                 continue;
             }
-            if !is_arable(ground) {
-                continue;
-            }
+            // (Across bare rock, sand and gravel to the grass beyond, sowing
+            // none of it: a barn on the rock by a mountain's foot sowed
+            // nothing before 2026-11-30.)
             self.spread(cx, cy, x, y, world);
-            if is_crop(cover) {
+            if !is_arable(ground) || is_crop(cover) {
                 continue;
             }
             self.forest_ahead |= world.canopy[i] != 0;
@@ -620,18 +684,18 @@ impl Sweep {
             let i = world.idx(x as usize, y as usize);
             let (ground, cover) = (world.ground[i], world.cover[i]);
             // (Loose stones are no obstacle to clearing: they are mined.)
-            if (cover >= C_PORCH && !(cover == C_STONES && self.task == Task::Clear)) || is_water(ground) {
+            if (cover >= C_PORCH && !(cover == C_STONES && matches!(self.task, Task::Clear | Task::Tidy))) || is_water(ground) || !passable(ground) {
                 self.seen[s] = true;
                 continue;
             }
             // How far from the building this pixel is: where the workers gather.
             let here = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
             match self.task {
+                // (Every sweep goes across whatever open ground lies between -
+                // a road, bare rock - and works only its own pixels: since
+                // 2026-11-30, the field beyond rock or a road reaped too.)
                 Task::Harvest => {
                     self.seen[s] = true;
-                    if !is_field(cover) {
-                        continue;
-                    }
                     self.spread(cx, cy, x, y, world);
                     if !is_ripe(cover) {
                         continue;
@@ -649,10 +713,10 @@ impl Sweep {
                         return Step::Done;
                     }
                     self.seen[s] = true;
+                    self.spread(cx, cy, x, y, world);
                     if !is_arable(ground) {
                         continue;
                     }
-                    self.spread(cx, cy, x, y, world);
                     if cover == C_STONES {
                         self.front = here;
                         return Step::Stone(x, y);
@@ -663,12 +727,22 @@ impl Sweep {
                     self.front = here;
                     return Step::Tree(x, y);
                 }
+                Task::Tidy => {
+                    self.seen[s] = true;
+                    self.spread(cx, cy, x, y, world);
+                    let stone = cover == C_STONES;
+                    if !(stone || world.canopy[i] != 0) || !in_field(world, x, y) {
+                        continue;
+                    }
+                    self.front = here;
+                    return if stone { Step::Stone(x, y) } else { Step::Tree(x, y) };
+                }
                 Task::Mow => {
                     self.seen[s] = true;
+                    self.spread(cx, cy, x, y, world);
                     if !is_arable(ground) {
                         continue;
                     }
-                    self.spread(cx, cy, x, y, world);
                     // Grass, or stubble grown back over; never a crop, a tree or a path.
                     if is_crop(cover) || (cover != C_NONE && cover != C_STUBBLE) || world.canopy[i] != 0 || world.wear[i] >= WEAR_NO_SOW {
                         continue;

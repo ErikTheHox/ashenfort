@@ -1907,9 +1907,9 @@ impl Game {
     /// woodcutters, foragers and fishers rest when the village has plenty, so
     /// the land is not emptied for nothing; a mill or bakery needs something
     /// to work on and room for what it makes.
-    /// Is this farm clearing forest?
+    /// Is this farm clearing forest, or tidying its field (`Task::Tidy`)?
     fn clearing(&self, job: u16) -> bool {
-        self.buildings.get(job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref()).is_some_and(|s| s.task == Task::Clear)
+        self.buildings.get(job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref()).is_some_and(|s| matches!(s.task, Task::Clear | Task::Tidy))
     }
 
     pub fn has_work(&self, job: u16) -> bool {
@@ -1936,8 +1936,9 @@ impl Game {
     /// the plan goes by.
     pub fn work_wanted(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
-        // (Nobody works in a burning building: the owner, 2026-11-22.)
-        if !b.built || b.burning > 0 {
+        // (Nobody works in a burning building: the owner, 2026-11-22; nor
+        // in one the player switched off, 2026-11-30.)
+        if !b.built || b.burning > 0 || b.disabled {
             return false;
         }
         let digging = b.sweep.as_ref().is_some_and(|s| s.task != Task::Idle);

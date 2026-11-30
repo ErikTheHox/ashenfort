@@ -757,15 +757,17 @@ pub enum Sign {
     Full,
     Unhappy,
     Cold,
+    Disabled,
 }
 
-const SIGNS: [&[u8]; 6] = [
+const SIGNS: [&[u8]; 7] = [
     include_bytes!("../../assets/ui/status/fire.png"),
     include_bytes!("../../assets/ui/status/damaged.png"),
     include_bytes!("../../assets/ui/status/no_workers.png"),
     include_bytes!("../../assets/ui/status/full.png"),
     include_bytes!("../../assets/ui/status/unhappy.png"),
     include_bytes!("../../assets/ui/status/cold.png"),
+    include_bytes!("../../assets/ui/status/disabled.png"),
 ];
 pub const SIGN_ICON: i32 = 12;
 
