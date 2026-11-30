@@ -32,6 +32,7 @@ pub mod why;
 pub mod explain;
 mod roads;
 mod archers;
+pub mod herd;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -1326,7 +1327,7 @@ impl Game {
             let own_cart = b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin || b.cart_away) && b.stored + b.dug < b.yard_room();
             // (Only a load a store has room for: one that cannot be taken
             // anywhere waits off the list, or every errand would look at it.)
-            if (output_of(b).is_some_and(|c| fetch(c, b.stored, npc::fetch_least(b.kind()))) && !own_cart) || fetch(Cargo::Wood, b.felled, SLOT_UNITS) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y, SLOT_UNITS)) {
+            if (output_of(b).is_some_and(|c| fetch(c, b.stored, npc::fetch_least(b.kind()))) && !own_cart) || fetch(Cargo::Wood, b.felled, SLOT_UNITS) || fetch(Cargo::Stone, b.stone_pile, SLOT_UNITS) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y, SLOT_UNITS)) {
                 self.pickups.push(i as u16);
             }
         }
@@ -2142,6 +2143,7 @@ impl Game {
                 waiting[c as usize] += n as u32;
             }
             waiting[Cargo::Wood as usize] += b.felled as u32;
+            waiting[Cargo::Stone as usize] += b.stone_pile as u32;
         }
         for n in self.npcs.iter().filter(|n| n.carry > 0 && !n.home_load && !n.guest) {
             carried[n.cargo as usize] += n.carry as u32;
@@ -2208,7 +2210,7 @@ impl Game {
         let own = output_of(b).map(|cargo| (cargo, b.stored));
         own.into_iter()
             .chain(YARD_GOODS.into_iter().zip(b.yard))
-            .chain([(Cargo::Wood, b.felled)])
+            .chain([(Cargo::Wood, b.felled), (Cargo::Stone, b.stone_pile)])
             .filter(|&(cargo, amount)| amount >= npc::fetch_least(b.kind()) && self.stock(cargo) < self.rooms[cargo as usize])
             .max_by_key(|&(_, amount)| amount)
     }
@@ -2708,6 +2710,8 @@ impl Game {
             bare_till: 0,
             yard: [0; 5],
             felled: 0,
+            since_stone: 0,
+            stone_pile: 0,
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
                 _ => None,
@@ -3746,7 +3750,7 @@ impl Game {
         let (mut wool, mut meat, mut hides) = (0, 0, 0);
         for (i, b) in self.buildings.iter_mut().enumerate() {
             let Some(b) = b.as_mut().filter(|b| b.built && b.kind() == Kind::SheepFarm && b.yard_clear && b.workers > 0) else { continue };
-            let due = (0..b.flock as u32).filter(|&k| (day + crate::rng::hash2(i as u32, k, 31)) % WOOL_DAYS == 0).count() as u32;
+            let due = Self::wool_due(i, b.flock, day);
             let shorn = (due * WOOL_PER_HEAD as u32).min((FULL - b.stored) as u32) as u8;
             b.stored += shorn;
             b.count_made(Cargo::Wool, shorn as u32);

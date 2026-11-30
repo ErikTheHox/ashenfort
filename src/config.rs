@@ -127,9 +127,11 @@ pub const WEAR_SPILL: u8 = 2;
 /// wears 1/OFF_ROAD_WEAR as much, rounded up.
 pub const OFF_ROAD_WEAR: u8 = 4;
 /// Every pixel of a worn chunk decays once per this many ticks, by max(1,
-/// wear/32) - packed road (WEAR_PACKED and up) by 1 only, so a road stays
-/// unless left unwalked for a season and more.
+/// wear/32) - packed road (WEAR_PACKED and up) by 1 only, and by 2 from
+/// WEAR_FAST_DECAY up, so a road worn as far as it goes stops being a road
+/// after some 10 days unwalked (13-14 before 2026-11-29, the owner).
 pub const WEAR_DECAY_TICKS: u32 = 800;
+pub const WEAR_FAST_DECAY: u8 = 192;
 /// Wear levels at which the ground changes look.
 pub const WEAR_TRAMPLED: u8 = 24;
 pub const WEAR_DIRT: u8 = 80;
@@ -1120,10 +1122,28 @@ pub const RAID_PACK_GAP: f32 = 24.0;
 pub const RAID_RAGGED: f32 = 3.0;
 pub const RAID_SWAY: f32 = 2.0;
 pub const RAID_SWAY_TICKS: u64 = 300;
-/// A company on guard goes out against the dead within GUARD_REACH of its
-/// post; one at home turns out against those within GUARD_REACH of its
-/// garrison.
+/// A company on guard keeps the ground within GUARD_REACH of its post; one
+/// at home that within GUARD_REACH of its garrison - as soldiers walk
+/// (since 2026-11-29: as the crow flies before, and a company at a ford
+/// went round by a bridge far off after the dead over the river).
 pub const GUARD_REACH: f32 = 500.0;
+/// The dead a guard looks at, as they come: those within GUARD_REACH and
+/// GUARD_LOOK more of the ground it keeps, as the crow flies - each
+/// followed along its way ahead (`Game::lie_in_wait`) for up to GUARD_TRACE
+/// cells, the GUARD_TRACED nearest at most (by cell: a raid's head).
+pub const GUARD_LOOK: f32 = 400.0;
+pub const GUARD_TRACE: usize = 300;
+pub const GUARD_TRACED: usize = 48;
+/// A guard's waiting place is looked at afresh every GUARD_RETHINK ticks,
+/// and kept unless the new one is GUARD_SHIFT px from it or more; one
+/// within GUARD_SLACK of its post (or garrison's door) is the post itself:
+/// it does not move for that.
+pub const GUARD_RETHINK: u64 = 20;
+pub const GUARD_SHIFT: f32 = 48.0;
+pub const GUARD_SLACK: f32 = 32.0;
+/// The ground a guard keeps is worked out again every GUARD_GROUND_TICKS
+/// (and when its post moves): a bridge built, a wall raised.
+pub const GUARD_GROUND_TICKS: u64 = 1_200;
 /// A camp's kitchen tent keeps CAMP_FOOD of each food and CAMP_ARROWS
 /// sheaves of arrows for its company's soldiers.
 pub const CAMP_FOOD: u32 = 60;
@@ -2471,6 +2491,15 @@ pub const WORK_SHARE: f32 = 0.45;
 /// Villagers found a woodcutter when there are more hearths than this per hut,
 /// and a hunter when farms and hunters together cannot feed everyone.
 pub const HEARTHS_PER_WOODCUTTER: usize = 10;
+/// A forester's hut clears the loose stones round it (the owner,
+/// 2026-11-29): after every FORESTER_STONE_EVERY trees its foresters fell,
+/// the next one out mines the nearest stone within FORESTER_STONE_REACH px
+/// of the hut instead, till none is left there. The stone goes to a store,
+/// or with no room in any, onto a pile at the hut for the haulers.
+pub const FORESTER_STONE_EVERY: u8 = 8;
+pub const FORESTER_STONE_REACH: f32 = 150.0;
+/// The most a forester's hut piles of stone (`Building::stone_pile`).
+pub const STONE_PILE_MAX: u8 = 40;
 pub const PEOPLE_PER_HUNTER: usize = 8;
 /// A woodcutter or forager remembers this many of the places worked lately.
 pub const TRAIL_LENGTH: usize = 40;

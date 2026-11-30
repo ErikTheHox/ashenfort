@@ -414,7 +414,7 @@ fn ragged(id: u32, tick: u64) -> (f32, f32) {
 }
 
 /// A walker's own pace on open ground.
-fn speed_of(kind: DeadKind) -> f32 {
+pub(super) fn speed_of(kind: DeadKind) -> f32 {
     match kind {
         DeadKind::Giant => GIANT_SPEED,
         DeadKind::Hound => HOUND_SPEED,
@@ -2240,7 +2240,7 @@ impl Game {
 
     /// The way it leads from that cell: one of DIRS, DIR_GOAL in the town,
     /// DIR_NONE where no way leads on.
-    fn way_at(&self, cx: i32, cy: i32) -> u8 {
+    pub(super) fn way_at(&self, cx: i32, cy: i32) -> u8 {
         self.lay().way_at(cx, cy)
     }
 

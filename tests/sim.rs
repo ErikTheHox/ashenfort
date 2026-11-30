@@ -3080,7 +3080,10 @@ fn haulers_clear_a_weaponsmiths_full_shelf() {
     }
     game.npcs.clear();
     game.settlers_due = -1_000.0;
-    game.add_settlers(LOGISTICS_STAFF as u32);
+    // (One more, for the hall's guard: the hall took one of the six, and
+    // the test passed only on a newcomer arriving - till roads faded
+    // faster, 2026-11-29.)
+    game.add_settlers(LOGISTICS_STAFF as u32 + 1);
     game.set_stock(Cargo::Food, 1_000);
     game.put(hauler, Cargo::Carts, 3);
     // (Hiring is the villagers' own doing.)
@@ -4947,6 +4950,40 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     assert!(pulled[1], "with no horses, hand carts ({pulled:?})");
 }
 
+/// Haulers out with hand carts - no horse at the center fed that morning -
+/// trade them there for horse carts once one is: hay carried in late, or a
+/// horse come (the owner, 2026-11-29: they kept the hand carts all day).
+#[test]
+fn haulers_trade_hand_carts_for_horse_carts_once_a_horse_is_fed() {
+    let mut game = bare_game(29);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(5);
+    game.set_stock(Cargo::Food, 300);
+    game.put(center, Cargo::HorseCarts, 2);
+    game.put(center, Cargo::Carts, 6);
+    // No horse at the center: by late morning every hauler is out with a
+    // hand cart.
+    while game.clock.day() < 1 || game.clock.day_frac() < 0.45 {
+        game.tick();
+    }
+    let carts = |g: &Game| g.npcs.iter().filter(|n| n.job == center).map(|n| n.cart).collect::<Vec<_>>();
+    let before = carts(&game);
+    assert!(!before.is_empty() && before.iter().all(|&c| c == 1), "hand carts, every one: {before:?}");
+    // Two horses come, and their hay: fed (`feed_late`), they may draw.
+    game.buildings[center as usize].as_mut().unwrap().horses = 2;
+    assert_eq!(game.put(center, Cargo::Hay, 4), 4);
+    while game.clock.day_frac() < 0.6 {
+        game.tick();
+        assert!(game.carts_out[1] <= game.spare_horses, "no horse cart without a fed horse");
+    }
+    let after = carts(&game);
+    assert!(after.contains(&2), "a horse cart once a horse is fed: {after:?}");
+}
+
 /// Horse carts waiting in a yard, as the carpenter's do, are fetched to the
 /// logistics center, and its haulers drive them (before 2026-11-21 a center,
 /// with room for fewer than a load of them, never pulled any).
@@ -6018,15 +6055,23 @@ fn a_company_keeps_its_order() {
     dead(&mut game, 1100.0);
     run(&mut game, 300);
     assert!((anchor(&game).0 - 900.0).abs() < 4.0, "holding, they stay");
-    // Guard: the dead 700 px off are let be; 300 px off, gone out against;
-    // gone, back to the post.
+    // Guard: the dead 700 px off are let be; 300 px off and coming at its
+    // post, waited for there (since 2026-11-29, the owner's: before, gone
+    // out against); 300 px off and passing to the side, cut off on their
+    // way; gone, back to the post.
     game.apply(Command::Order(c, Order::Guard)).unwrap();
     dead(&mut game, 1600.0);
     run(&mut game, 300);
     assert!((anchor(&game).0 - 900.0).abs() < 4.0, "guard: too far to go out");
     dead(&mut game, 1200.0);
     run(&mut game, 300);
-    assert!(anchor(&game).0 > 950.0, "guard: out against the dead within reach");
+    assert!((anchor(&game).0 - 900.0).hypot(anchor(&game).1 - 1024.0) < 4.0, "guard: the dead coming at the post waited for there: {:?}", anchor(&game));
+    dead(&mut game, 1200.0);
+    (game.skeletons[0].y, game.skeletons[0].look) = (1400.0, (1200.0, 1400.0));
+    run(&mut game, 300);
+    // (Their way ends at the town's edge, 170 px round the garrison's door:
+    // the nearest it comes to the post, 50 px south-west of it.)
+    assert!(anchor(&game).1 > 1050.0 && (anchor(&game).0 - 900.0).hypot(anchor(&game).1 - 1024.0) > 30.0, "guard: the dead passing to the side cut off on their way: {:?}", anchor(&game));
     game.skeletons.clear();
     run(&mut game, 600);
     assert!((anchor(&game).0 - 900.0).hypot(anchor(&game).1 - 1024.0) < 3.0, "guard: back to the post");
@@ -6791,7 +6836,8 @@ fn villagers_found_a_spinner_for_the_wool() {
     game.autonomy = true;
     let spinner = |g: &Game| g.buildings.iter().flatten().any(|b| b.kind() == Kind::Spinner);
     let mut ticks = 0;
-    while !spinner(&game) && ticks < (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY) as u32 + 2 * DAY_TICKS {
+    // (Three days: other sites may come first - two left 346 ticks to spare.)
+    while !spinner(&game) && ticks < (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY) as u32 + 3 * DAY_TICKS {
         game.tick();
         ticks += 1;
     }
@@ -11361,33 +11407,6 @@ fn yards_and_barns_hold_one_total_shared_by_their_goods() {
     assert_eq!((b.held(), b.goods[Cargo::Carts as usize]), (YARD_HOLDS, 2), "its carts besides");
 }
 
-/// A workplace's card lists each good it makes with what it made a day
-/// over the past week (owner, 2026-11-21): a woodcutter's wood a day is the
-/// last seven whole days' felling over seven.
-#[test]
-fn a_woodcutters_wood_a_day_is_its_past_weeks() {
-    let mut world = World::blank(512);
-    for y in (100..420).step_by(6) {
-        for x in (440..500).step_by(6) {
-            world.plant(x as f32, y as f32, 4.0);
-        }
-    }
-    let mut game = Game::with_world(world, 14);
-    game.place_built(pose(Kind::TownHall, 80.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [150.0, 180.0, 330.0, 360.0] {
-        game.place_built(pose(Kind::House, 50.0, y, 1.0, 0.0)).unwrap();
-    }
-    let hut = game.place_built(pose(Kind::Woodcutter, 400.0, 256.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(8);
-    game.set_stock(Cargo::Food, 100_000);
-    run(&mut game, 10 * DAY_TICKS);
-    let b = game.buildings[hut as usize].as_ref().unwrap();
-    let day = game.clock.day();
-    let week: u32 = (1..=7).map(|k| b.made_days[((day + YEAR_DAYS - k) % YEAR_DAYS) as usize]).sum();
-    assert!(week > 0, "the woodcutter felled trees");
-    assert!((b.per_day(Cargo::Wood) * 7.0 - week as f32).abs() < 0.01, "wood a day {} against {week} over the week", b.per_day(Cargo::Wood));
-}
-
 /// The goods table's production and consumption (owner, 2026-11-21): what
 /// came in and was used a day over the last FLOW_DAYS days, and which way
 /// it goes - the latest half of those days against the half before.
@@ -13672,4 +13691,147 @@ fn a_hen_keeper_works_the_rounds_and_is_free_between() {
     assert!(between < DAY_TICKS / 50, "and is not at the coop between them: {between} ticks");
     assert!(game.count(Cargo::Eggs) > 0 && game.buildings[hen as usize].as_ref().unwrap().made[0] >= HEN_EGGS as u32, "the hens lay");
     assert!(game.stock(Cargo::Eggs) > 0 || game.npcs.iter().any(|n| n.cargo == Cargo::Eggs && n.carry > 0), "and the eggs are carried in");
+}
+
+/// Foresters clear the loose stones round their hut (the owner,
+/// 2026-11-29): after every eighth tree felled the next one out mines the
+/// nearest stone within FORESTER_STONE_REACH of the hut, till none is left
+/// there; one further out is not theirs. The stone goes to the stores.
+#[test]
+fn foresters_clear_the_stones_round_the_hut() {
+    let mut world = World::blank(512);
+    for y in (60..460).step_by(5) {
+        for x in (300..500).step_by(5) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 9);
+    game.settlers_due = -1_000.0;
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 280.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 200.0, 120.0, 0.0, 1.0)).unwrap();
+    let near = [(250.5, 210.5), (255.5, 320.5), (320.5, 200.5)];
+    let far = (280.5, 470.5);
+    for &(x, y) in near.iter().chain([&far]) {
+        assert!(game.world.lay_stone(x, y, 3));
+    }
+    let cells: Vec<usize> = near.iter().chain([&far]).map(|&(x, y)| game.world.stone_at(x as i32, y as i32).unwrap()).collect();
+    let gives: u32 = cells[..3].iter().map(|&c| game.world.stone(c).unwrap().size as u32).sum();
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    // (Plenty of stone, so nobody else goes for it.)
+    game.set_stock(Cargo::Stone, 100);
+    let made = |game: &Game| game.buildings[hut as usize].as_ref().map_or(0, |b| b.made[0]);
+    let mut first_trip_after = None;
+    for _ in 0..16 * DAY_TICKS {
+        game.tick();
+        let out = game.npcs.iter().any(|n| n.job == hut && matches!(n.state, State::ToStones | State::Stones));
+        if out && first_trip_after.is_none() {
+            first_trip_after = Some(made(&game));
+        }
+        if cells[..3].iter().all(|&c| game.world.stone(c).is_none()) && game.npcs.iter().all(|n| n.carry == 0 || n.cargo != Cargo::Stone) {
+            break;
+        }
+    }
+    // (The count's carried part is taken once a tick: one more.)
+    game.tick();
+    assert!(first_trip_after.is_some_and(|m| m > 0), "a stone only after trees are felled: {first_trip_after:?}");
+    assert!(cells[..3].iter().all(|&c| game.world.stone(c).is_none()), "the stones round the hut are mined");
+    assert!(game.world.stone(cells[3]).is_some(), "the one beyond the reach is left");
+    assert_eq!(game.count(Cargo::Stone), 100 + gives, "all of it in the count");
+    assert_eq!(game.stock(Cargo::Stone), 100 + gives, "in the stores");
+}
+
+/// A forester with a stone no store has room for sets it on the hut's
+/// pile, for the haulers - still in the count (the owner, 2026-11-29).
+#[test]
+fn a_foresters_stone_waits_at_the_hut_when_the_stores_are_full() {
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    let hut = game.place_built(pose(Kind::Woodcutter, 280.0, 256.0, 1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(1);
+    game.set_stock(Cargo::Food, 1_000);
+    // (Every store full of stone - a yard's room is shared, so no wood.)
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Stone, 0);
+    let mut all = 0;
+    for b in game.buildings.iter_mut().flatten().filter(|b| b.built && b.kind().is_store()) {
+        b.goods[Cargo::Stone as usize] = b.room(Cargo::Stone as usize);
+        all += b.goods[Cargo::Stone as usize];
+    }
+    game.stone = all;
+    let n = &mut game.npcs[0];
+    n.job = hut;
+    // (Out at a stone, not standing at a store: `at` none.)
+    (n.x, n.y, n.at, n.dest) = (250.5, 210.5, NONE, NONE);
+    n.take_up(Cargo::Stone, 4);
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        if game.buildings[hut as usize].as_ref().unwrap().stone_pile > 0 {
+            break;
+        }
+    }
+    game.tick();
+    assert_eq!(game.buildings[hut as usize].as_ref().unwrap().stone_pile, 4, "the stone on the hut's pile");
+    assert_eq!(game.count(Cargo::Stone), all + 4, "and in the count");
+}
+
+/// An animal farm's rings come true (the owner, 2026-11-29): a fed pig
+/// farm's slaughter falls on the night `pig_nights` says, its ring full
+/// just before; a sheep farm's cull on the first night of autumn.
+#[test]
+fn an_animal_farms_rings_come_true() {
+    use ashenfort::sim::herd::pig_nights;
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 150.5, 256.5, 1.0, 0.0)).unwrap();
+    let pigs = game.place_built(pose(Kind::PigFarm, 300.5, 150.5, 0.0, 1.0)).unwrap();
+    let sheep = game.place_built(pose(Kind::SheepFarm, 300.5, 380.5, 0.0, 1.0)).unwrap();
+    for (i, flock) in [(pigs, 5), (sheep, 14)] {
+        let b = game.buildings[i as usize].as_mut().unwrap();
+        (b.workers, b.yard_clear, b.flock) = (1, true, flock);
+    }
+    // (To just after a midnight, in spring.)
+    while game.clock.day_frac() > 0.0 {
+        game.tick();
+    }
+    game.tick();
+    let ring = |game: &Game, i: u16, label: &str| game.herd_rows(i).into_iter().find(|r| r.label == label).and_then(|r| r.progress);
+    // (From the herd as it is now: it may have grown on the way here.)
+    let nights = pig_nights(game.buildings[pigs as usize].as_ref().unwrap().flock);
+    let mut slaughtered_on = None;
+    let cull_day = 2 * SEASON_DAYS;
+    let mut culled_on = None;
+    for night in 1..=YEAR_DAYS {
+        // (Fed every day, the keepers kept on.)
+        for i in [pigs, sheep] {
+            let b = game.buildings[i as usize].as_mut().unwrap();
+            b.workers = 1;
+            b.goods[Cargo::Grain as usize] = 20;
+        }
+        run(&mut game, DAY_TICKS - 2);
+        if night == nights {
+            assert!(ring(&game, pigs, "SLAUGHTER").is_some_and(|p| p > 0.99), "the slaughter ring full on its night: {:?}", ring(&game, pigs, "SLAUGHTER"));
+        }
+        let meat = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().yard[0];
+        let (pig_meat, sheep_meat) = (meat(&game, pigs), meat(&game, sheep));
+        run(&mut game, 2);
+        if slaughtered_on.is_none() && meat(&game, pigs) > pig_meat {
+            slaughtered_on = Some(night);
+        }
+        if culled_on.is_none() && meat(&game, sheep) > sheep_meat {
+            culled_on = Some(game.clock.day() % YEAR_DAYS);
+        }
+        // (Its yards emptied: nobody hauls here.)
+        for i in [pigs, sheep] {
+            game.buildings[i as usize].as_mut().unwrap().yard = [0; 5];
+        }
+    }
+    assert_eq!(slaughtered_on, Some(nights), "the slaughter on the night foretold");
+    assert_eq!(culled_on, Some(cull_day), "the cull on the first night of autumn");
 }

@@ -2870,6 +2870,16 @@ fn ui_shots(game: Game, args: &Args) {
     session.detail = Some(Cargo::EDIBLE.to_vec());
     snap(&mut session, Input { mx: food.unwrap_or(600), my: 8, ..Default::default() }, "made_food");
     session.detail = None;
+    // A woodwright built, its card pinned, before an order and after: the
+    // same card, nothing shifted (the owner, 2026-11-29).
+    let spots = (0..64).map(|k| (c + ((k % 8) as f32 - 3.5) * 60.0 + 0.5, c + ((k / 8) as f32 - 3.5) * 60.0 + 0.5));
+    if let Some(ww) = spots.clone().find_map(|(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodwright, x, y, dx: 0.0, dy: 1.0 }).ok()) {
+        session.pinned = Some(ww);
+        snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "woodwright");
+        let _ = session.game.apply(crate::sim::Command::MakeOrder(ww, Cargo::WoodSpears, 5));
+        snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "woodwright_ordered");
+        session.pinned = None;
+    }
     // Notices under the top bar: the dead.
     session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None, left: Some(crate::ui::DEAD_NOTE_SECS * 0.6) });
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "notes");
@@ -2916,6 +2926,25 @@ fn ui_shots(game: Game, args: &Args) {
         let _ = session.game.apply(crate::sim::Command::Staff(mill, Some(1)));
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop_staff");
         let _ = session.game.apply(crate::sim::Command::Staff(mill, None));
+    }
+    // The animal farms' cards (the owner, 2026-11-29): feed > what comes
+    // out, a ring to each next - eggs, piglets and slaughter, wool, lambs
+    // and cull. Each with its keeper, its pen cleared, a few days' feed.
+    for (kind, flock, name) in [(Kind::Henhouse, 8, "card_henhouse"), (Kind::PigFarm, 8, "card_pigfarm"), (Kind::SheepFarm, 14, "card_sheepfarm")] {
+        let spots = [(220.0, 0.0), (-220.0, 0.0), (0.0, 220.0), (0.0, -220.0), (220.0, 200.0), (-220.0, -200.0), (220.0, -200.0), (-220.0, 200.0), (300.0, 0.0), (-300.0, 0.0)];
+        let Some(farm) = spots.iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok()) else {
+            println!("  no room for {name}");
+            continue;
+        };
+        if let Some(b) = session.game.buildings[farm as usize].as_mut() {
+            (b.workers, b.yard_clear, b.flock) = (1, true, flock);
+            b.goods[Cargo::Grain as usize] = 6;
+            b.stored = 7;
+            b.yard[0] = 12;
+        }
+        session.pinned = Some(farm);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
+        session.pinned = None;
     }
     // A farm marked out, picked: all of it marked - barn, silo and shed -
     // and its land (the owner, 2026-11-26).

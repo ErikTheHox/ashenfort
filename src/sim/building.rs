@@ -3947,8 +3947,8 @@ pub struct Building {
     pub made_days: [u32; crate::config::YEAR_DAYS as usize],
     pub made_at_dawn: u32,
     /// What it made of each good, a day to a slot: today first, then the
-    /// seven days before (`count_made`, turned on at dawn) - for each
-    /// product's figure per day on its card (owner, 2026-11-21).
+    /// seven days before (`count_made`, turned on at dawn) - for its
+    /// card's production list (owner, 2026-11-21).
     #[serde(default)]
     pub made_week: Vec<(Cargo, [u32; 8])>,
     /// A farm's wood from clearing its land - the trees felled sowing,
@@ -4080,6 +4080,12 @@ pub struct Building {
     /// Wood lying at the building to be fetched: trees felled clearing its
     /// site, its yard or its land. A site's builders use it first.
     pub felled: u8,
+    /// A forester's hut: trees its foresters have felled since one of them
+    /// last went for a loose stone (FORESTER_STONE_EVERY).
+    pub since_stone: u8,
+    /// Stone lying at a forester's hut to be fetched: mined round it while
+    /// no store had room for it.
+    pub stone_pile: u8,
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }
@@ -4201,11 +4207,6 @@ impl Building {
                 self.made_week.push((c, days));
             }
         }
-    }
-
-    /// What it made of `c` a day, on average over the last seven whole days.
-    pub fn per_day(&self, c: Cargo) -> f32 {
-        self.made_week.iter().find(|(g, _)| *g == c).map_or(0.0, |(_, d)| d[1..].iter().sum::<u32>() as f32 / 7.0)
     }
 
     pub fn made_mut(&mut self) -> &mut u8 {

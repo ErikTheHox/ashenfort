@@ -4417,12 +4417,39 @@ If you say build a sheep farm, on forest and on some stone, then all those resor
 The henhouse needs to be slightly bigger, and the staff does not need to work permentaly, can do other shores during the day, large part of the time. But the building footprint needs to be slightly bigger and the "pen" for the hens need to be in the planing tool when placing the building
   How much bigger should the henhouse be? Today the coop is 9x7 px with a 13x13 px run behind it. -> Coop 13x9, run 19x17 (Recommended)
   How should the hen keeper's day look? -> Morning + evening rounds (Recommended)
+Make foresters clear stones, for 1 out of every 8 felled tree untill the stone is gone from ther eclose area
+  Which "close area" should a forester clear of stones? Their trees can be up to ~1,500 px from the hut. -> Within 150 px of the hut (Recommended)
+  Should a forester still go for a stone when the stores are full of stone? -> Always, stone piles at hut
+Fort farms like sheep farm, hens, pig farms we want to now the input cost to those buildings if we can haev a "production" bar to the next animal / slaugyher / cheering(sheeps) that would be awsome think on this, these progress bars does not need to be based on people in the building
+  Which progress rings should each animal farm's card show? -> One per product (Recommended)
+  Sheep eat nothing today, so their "input cost" is zero. Keep it that way? -> Keep, show 'grazes' (Recommended)
 
 == Session 4331dcca (2026-11-29) ==
 the arrow down in the top menus should should have the arrow down on hover, as it is a modal. LIke if i click the "food" icon then the hover will disaper, and the modal will be visible, click again modal is down and hower is back, test this out. FOr item row use the icon + name like in the build menus at the bottom
   What should hover and click do on a goods figure in the top bar (food, arms, other goods, wood/stone/coal/iron, arrows)? -> Hover table, click panel (Recommended)
   Where should the 'where it is made' panel open? -> Under the figure (Recommended)
   What should the small arrow under a figure do? -> Only shown on hover
+Woodwright breaks the rule of layout shift. test build building instant after completion order somthing, everything now shifts down, fix this
+Right now the issue we have is that soldiers will try to path find to enemies that will ford a river. they will leave therefore leave there post "in the enemy path" just to attack on some remote path. We need to solve this that they wait for enemies across rivvers and dont run stupidily away. this you will need to think on how to solve. can we calculate the enemies position based on when our soldiers will reach them, and where the enemy will be at that time, and in between, think hard how we can make our soldier troops on "guard" to behave smarter
+  A guard company stands at its post and the dead's predicted way leads straight to that post. What should it do? -> Stand and wait (Recommended)
+  The dead's predicted way passes through a guard company's ground (within 500 px of its post by walking) but not through the post itself. What should the company do? -> Cut them off (Recommended)
+  Should the same rules apply to companies waiting inside their garrison? -> Yes, same rules (Recommended)
+
+== Session 6c802369 (2026-11-29) ==
+Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
+  Which buildings should lose the daily '+X.X' figure on their PRODUCTION icons? -> All raw-good makers (Recommended)
+  Should the hover tip on those icons also drop its 'X.X A DAY' part? -> Drop it too (Recommended)
+  Only the raw-good makers ever show the figure (a workshop's product is in its block, not the grid). Remove it from the code entirely, or keep a list of 14 kinds that skip it? -> Remove it entirely (Recommended)
+(pasted, an answer from another session:) why is some in my "hauler" building not using horse carts when they are shon in the yard of the building? - [the answer: the yard draws a horse at every parked horse cart though none is there; a horse cart goes out only with a fed spare horse at the center; a hauler keeps the hand cart it took till evening, so hay carried in later does not help that day. Two fixes offered: draw a horse only in front of as many parked carts as there are horses, and let a hauler back at its center with an empty hand cart trade it for a horse cart when a fed horse is free. "Should I do both, only the picture, or neither?"]
+(do both improvments)
+  A logistics center already draws each of its horses at its rail, and the parked horse carts draw another horse in their shafts, so the yard shows twice the real horses. How should the yard show the truth? -> Rail only (Recommended)
+
+== Session 5665db82 (2026-11-29) ==
+Pull latests. Dirt roads in ashenfort, does they degrade?
+make it slighlt faster degredations of roads closer to 10 days instead
+instead of 13-14
+  Unwalked roads currently take 13-14 days to stop counting as road. Which change should bring that to about 10 days? -> Heavy road decays 2/turn (Recommended)
+Also the paver, does he try to build on the most walked road with highest wear or just a close by job with enough wear? because i want him to hit key paths
 
 == Session f164b801 (2026-11-29) ==
 pull latest and build it
@@ -4449,6 +4476,7 @@ not the hauler another bot does that
 compile a version now
 My coal mine is burning in my current save why is the firebrigade not running there?
 make the firebrigade not care about distance, just take the closest firebrigade pick people closes to the firebrigade building
+pull latest build it then create a new tag 0.3.1
 
 == What came of it: pull requests merged into main ==
 
@@ -5052,3 +5080,10 @@ make the firebrigade not care about distance, just take the closest firebrigade 
 2026-11-29 20:32 UTC  PR #42: A site is cleared whole before it is built - its builders fell the trees and mine the loose stones on a sheep, pig or horse farm's pen, a mine's horse gin and pen and a graveyard's ground too, not only on its buildings; a stone left in a pen (an old save's) is mined by its worker
 2026-11-29 20:54 UTC  PR #44: A bigger henhouse - the coop 13 x 9 px and its run 19 x 17 (9 x 7 and 13 x 13 before), the run shown with the coop when placing and cleared with the site; the hen keeper tends the hens on two rounds, the first two hours of the working day and the last before the evening, a free hand between
 2026-11-29 21:05 UTC  PR #46: The top bar's goods - pointed at, the goods table; clicked, where it is made under the figure in the table's place, each row the building's picture and name as in the build menu; clicked again, shut and the table back; the small arrow under a figure only while it is pointed at, bright while what it opens is open
+2026-11-29 22:33 UTC  PR #48: No figure a day under a building's PRODUCTION goods - the gold +X.X under a product on a pinned card and the X.X A DAY in its tip are gone (only the raw-good makers drew it: foresters, farms, fisheries, hunters...; a workshop's product is in its block); the STATISTICS chart shows each day, a product with yard room its fill bar
+2026-11-29 23:00 UTC  PR #50: Foresters clear the loose stones round their hut - after every 8 trees felled one mines the nearest stone within 150 px of the hut, till none is left there; into a store, or with no room for stone, onto a pile at the hut for the haulers
+2026-11-29 23:17 UTC  PR #51: A workshop's card keeps its layout when an order is given - one that makes to order (carpenter, weaponsmith, arrowsmith, woodwright) shows its work band and chart from the start, the recipe it made last or its first good's with the ring empty, so the first order no longer pushes the order rows down
+2026-11-29 23:24 UTC  PR #54: Unwalked roads fade in some 10 days, not 13-14 - wear from 192 (WEAR_FAST_DECAY) loses 2 a decay turn on open ground, 1 from 160 as before (a road worn to 255 stops being one after 10.1 days, gone after 17.9); a building's heat in the wear layer beneath it decays as before
+2026-11-29 23:42 UTC  PR #55: Animal farms' cards - the feed going in, what comes out and a ring to each next, by the clock: a henhouse's eggs, a pig farm's piglets and slaughter, a sheep farm's wool, lambs and cull (sim/herd.rs); a hen keeper between rounds reads as working
+2026-11-30 00:22 UTC  PR #57: Companies on guard wait for the dead on their way - their ground measured as soldiers walk (over a river, as far as the way round by the bridge); each of the dead followed ahead along its way, timed at its pace and slower wading, and met at the point of that way in the ground nearest the post that the company reaches first: the post itself when the way runs through it, the nearest point of a way passing by, the near bank where they come out of a river; close by, only what can be walked to; a blade only after one he can walk straight to; a company at home by the same rules
+2026-11-30 00:53 UTC  PR #59: Haulers trade hand carts for horse carts - one at its center by day with an empty hand cart takes a horse cart once a fed horse is free (hay carried in after they had set out left them with hand carts all day); the hauler building's parked horse carts stand with empty shafts, its horses at the rail (a horse drawn in every cart's shafts too showed twice the horses there were)

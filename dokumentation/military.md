@@ -120,12 +120,30 @@ other castle-building games; the rules are our own.
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
     about, striking): under any order a swordsman
-    breaks from his place for the nearest of the dead within 40 px of him (`ENGAGE_RANGE`),
-    fights it on his own, and walks back to his place once none is that near. A company with
+    breaks from his place for the nearest of the dead within 40 px of him (`ENGAGE_RANGE`) that he
+    can walk straight to - not one in a river or over it (since 2026-11-29: he went round by the
+    bridge after it) - fights it on his own, and walks back to his place once none is that near. A company with
     blades halts when the dead are 20 px from its middle and does not wheel about while they are
     within 40. Bowmen keep their places and shoot.
-  - `GUARD` (a new company's order) - keep the ground round where it stands: go out against the
-    dead within 500 px of it, then back. Picked, a company on guard shows that reach as a gold
+  - `GUARD` (a new company's order) - keep the ground round where it stands: the dead within
+    500 px of it **as soldiers walk** (since 2026-11-29, the owner's: as the crow flies before -
+    a company at a ford went round by a bridge far off after the dead on the far bank, and they
+    crossed where it had stood). Ground over a river is as far as the way round by a bridge.
+    **It waits for the dead on their way** (the owner, 2026-11-29: "they wait for enemies across
+    rivvers and dont run stupidily away"; "can we calculate the enemies position based on when
+    our soldiers will reach them"). Each of the dead coming is followed ahead along the way the
+    dead go, timed at its pace (slower wading); the company goes to the point of that way inside
+    its ground, on dry land, nearest its post, that it reaches before they do, and waits there
+    facing them. **A way that runs through its post** (within 32 px): it stands there and lets
+    them come, its bows shooting all the way in. **A way that passes by** (say 250 px to the
+    side): it goes to where that way comes nearest and cuts them off, then comes back. **The dead
+    over a river** are met where they come out of the water on its side; **a way that never comes
+    into its ground** is left alone. The dead already in the town, or at work on a building or
+    one of the living in its ground, are gone to where they are. Close by - within a bow's reach
+    - it fights those it can walk to about straight, not those in the water or over it (its bows
+    shoot those). It does not go after the dead in the air: they outfly it, and its bows shoot
+    them as they come. A company at home in its garrison turns out by the same rules round the
+    garrison's door. Then back. Picked, a company on guard shows that reach as a gold
     ring round its post (since 2026-11-24; at a close zoom it lies beyond the screen). **A picked company's reach is shown in full** (since 2026-11-24, the owner: "the attack range and engage range of bowmen, just to have all the information"): a red ring round its bowmen for how far they shoot - 90 px from the ground, 112 up on a wall, 175 on a tower; round its formation when it stands formed up out of doors, else round its median bowman (since 2026-11-26, the owner; round their average before, which a straggler dragged off the company) - and the gold ring for the ground it goes out over against the dead: 500 px round its post on guard, 500 px round its garrison while it is in; none on hold (it fights only what comes within its own reach) or on attack (it goes after the dead anywhere). Its order menu says both in the rings' colours, as figures beside pictures on one line with its soldiers (since 2026-11-28: the people's picture and `10/10`, a bow and `90`, a sword and `500`; a line of words each before, now their tips): `SHOOTS 90 PX`, and `ENGAGES 500 PX ROUND ITS POST`, `... ROUND ITS GARRISON`, `ENGAGES ONLY WHAT COMES IN REACH` or `ENGAGES ANYWHERE`. **Raiders on guard** (since 2026-11-19) ride out by
     themselves against the dead anywhere within 500 px of any building of the town (sites too),
     the nearest first, from home or from their post; when none are left they ride back to their

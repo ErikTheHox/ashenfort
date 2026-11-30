@@ -399,8 +399,10 @@ trails become visible.
 themselves toward ruler lines over a long game). Off the roads - ground under `WEAR_DIRT` that is
 not an old road - a step wears only 1/`OFF_ROAD_WEAR` (a quarter) as much (`World::add_wear`), so
 a new road needs lasting traffic and a few cutting a corner leave nothing. Packed road
-(`WEAR_PACKED` and up) decays one point a turn instead of a 32nd of its wear (`decay_wear`): it
-stays while walked at all and fades only unwalked for a season and a half. Worn ground is five
+(`WEAR_PACKED` and up) decays one point a turn instead of a 32nd of its wear, two from
+`WEAR_FAST_DECAY` (192) up (`decay_wear`): it stays while walked at all, and a road worn as far as
+it goes stops being a road after some 10 days unwalked (a season and a quarter; 13-14 days before
+2026-11-29) and is gone after some 18. Worn ground is five
 times as cheap as grass (`COST_ROAD` 4 against `COST_GRASS` 20), and a cell's own wear counts in
 full in its cost (`nav::cell_cost`: the blur no longer drowns a narrow road's wear in the grass
 round it, which made a road barely cheaper than the corner beside it).
@@ -1805,7 +1807,23 @@ out, seven wide) or one whose own lane runs into a building; `doorless` kinds ha
 70 px from the hall or planner) and skips spots within `LODGE_FROM_HOMES` of a home. The `settle`
 scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.
 
+## Animal farms' cards
+
+`sim/herd.rs` (since 2026-11-29): `Game::herd_rows` gives a henhouse's, pig farm's or sheep
+farm's lines (feed, output, a figure for head added, the ring, the tip) from the clock and the
+rules of `tend_flocks`/`tend_pigs`/`tend_hens` (`pig_nights`, `wool_due` shared with
+`tend_flocks`); `ui/card.rs` draws each as a `Row::Recipe` with `Work::Herd` (its label in
+place of the feed when none goes in). `tests/sim.rs` `an_animal_farms_rings_come_true` holds
+them to the sim.
+
 ## Loose stones
+
+A forester's hut counts the trees its foresters fell (`Building::since_stone`, in `buck`); from
+FORESTER_STONE_EVERY, `start_work` sends one at a time to the nearest stone within
+FORESTER_STONE_REACH of the hut (`Game::stone_near`, State::ToStones), and `pick_stones` sets the
+count back to 0 once it is mined. With no store room for stone (`room_somewhere`), `decide`
+sends the stone home (`stone_home`) onto `Building::stone_pile`, which is in the count
+(`waiting`) and fetched by the haulers like `felled` (since 2026-11-29).
 
 Since 2026-11-26 loose stones make a stone map, like the tree map: `World::stones`, a packed
 `Stone` (`u16`: where in its square, its size 1-5, a bit set) to each `STONE_STEP` (14 px)
@@ -2273,13 +2291,15 @@ have no carters of their own any more.
 
 A hauler's cart is `Npc::cart` (0 none, 1 hand cart, 2 horse cart); `Npc::capacity` is what they
 carry. `take_cart` takes one at the source store as a load is fetched (a horse cart only while
-`Game::carts_out[1] < Game::spare_horses`, the spare horses fed that morning by `feed_horses`), and
+`horse_free`: one stands there with a horse there fed today, and `Game::carts_out[1] <
+Game::spare_horses`, the spare horses fed that morning by `feed_horses` or later by `feed_late`), and
 `return_cart` puts it into the store where the load is delivered - or, for a logistics hauler, at
 the end of the day into its own center while that has room (`shed_room`; at night wherever it
 is). A logistics hauler with no cart goes for one to `cart_for`: its center while it holds one it can
 take (a hand cart, or a horse cart with a horse there fed today), else the nearest store with a
 hand cart; away from the center `take_cart` is told not to take a
-horse cart. While a cart is out it is in no store: `carts_out` holds it, and the
+horse cart. At its center by day with an empty hand cart, `decide` trades it (`return_cart`, then
+`take_cart`) for a horse cart while `horse_free` (since 2026-11-29). While a cart is out it is in no store: `carts_out` holds it, and the
 carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
 many loads as the cart carries.
 
@@ -2486,16 +2506,45 @@ A company holds:
 - `formed`, `anchor`, `facing`, `mustering`, a flow field and `charging`: the formation out of
   doors, as the old lances had it.
 
-`Game::step_companies` runs every tick. A company not formed checks for the dead within
-`GUARD_REACH` of its home door and turns out against them (anchor and post at the door). A formed
-one calls its members out (`call_out`: those at their garrison come out of its door on a way to
-the anchor routed by the garrison's hub field; veterans walking home turn back; new recruits
-first fetch their arrows and armour), picks its target by its order (none for `Hold`; the
-nearest within `GUARD_REACH` of the post for `Guard`; the nearest anywhere for `Attack`, which
-turns into `Hold` where it stands when none are left; and, whatever the order, the dead within
-bow range of the anchor are faced), musters, and advances the anchor by its flow field at the pace
-of its slowest - or, with nothing to fight, back to its post, and in if it is not out
-(`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
+`Game::step_companies` runs every tick. A company not formed asks `guard_aim` round its home
+door and turns out when it answers (anchor and post at the door). A formed one calls its members
+out (`call_out`: those at their garrison come out of its door on a way to the anchor routed by
+the garrison's hub field; veterans walking home turn back; new recruits first fetch their arrows
+and armour) and picks its target: kept to its ground - on `Guard` round its post, at home round
+its door - by `guard_aim`; none for `Hold`; the nearest anywhere for `Attack`, which stands
+where it is, still on attack, when none are left; for those two the dead within bow range of the
+anchor are faced. With a target it musters and advances the anchor by its flow field at the pace
+of its slowest; with none, to where `guard_aim` has it wait (`Lie`), facing the dead it waits for,
+else back to its post, and in if it is not out (`stand_down`). `Game::fight` moves each soldier
+in line to their place and strikes or shoots.
+
+**Keeping the ground** (since 2026-11-29: the owner, "soldiers will try to path find to enemies
+that will ford a river ... they wait for enemies across rivvers and dont run stupidily away").
+The ground a company keeps is measured as soldiers walk: `Ground`, a field from the spot (post,
+or the garrison's door) over the soldiers' grid (`Nav::wade`: a stream waded, a river or a lake
+not - the dead wade a river, soldiers keep to the bridges), every open cell costing one, so
+`Ground::walk` is pixels walked (a road reaches no further than a meadow), out to `GUARD_REACH`.
+Kept in the company, not saved, made again when the spot's cell changes or `GUARD_GROUND_TICKS`
+on. `guard_aim` does nothing while none of the dead are within `GUARD_REACH + GUARD_LOOK` of the
+spot as the crow flies. Else, in `aim_in`: the nearest of the dead within `BOW_RANGE` of the
+anchor that it walks to about as straight as it lies (`Ground::walk` of it no more than the
+anchor's and 1.5 times the straight line) is fought - not one in the water or over it; the bows
+shoot those anyway (`fight`). The rest are waited for, every `GUARD_RETHINK` ticks
+(`lie_in_wait`): the `GUARD_TRACED` nearest cells with the dead in them (a raid's head) are each
+followed along the dead's way (`Game::way_at`: the tide, else the way to the hall) for up to
+`GUARD_TRACE` cells, each step timed at the walker's pace (`dead::speed_of`), at
+`MOAT_WADE_PACE` (a giant `GIANT_WADE_PACE`) in a river's or a stream's cell. Of the cells on its
+way within `GUARD_REACH` walked, the nearest the spot that the company gets to no later than the
+dead (its march: the anchor's walk and the cell's, or 1.5 times the straight line, at its pace)
+is that one's meeting place; of all of them, the soonest met. Within `GUARD_SLACK` of the spot
+it is the spot: a way that runs through the post is waited for there. One of the dead at work on
+something (prey, a building it tears at), in the town (`reached`, or its cell's way
+`DIR_GOAL`), or with no way known, is met where it stands, as soon as the company can get there.
+The dead in the air are not gone after (`lie_in_wait` leaves them out): they outfly a company.
+A new place within `GUARD_SHIFT` of the last keeps the last (no shuffling as the dead move on).
+A blade breaks from the line only for the dead he can walk straight to (`nearest_on_foot`,
+`open_walk`: every cell on the line open on the soldiers' grid) - not one in a river or over it,
+which `go_to` would have taken him round to by a bridge. `tests/guard.rs`.
 
 **Kinds of dead** (2026-11-19, `sim::dead`): each `Skeleton` has a `DeadKind` - `Skeleton`,
 `Giant`, `Hound`, `Crow`, `Necromancer`, `Armoured`, `Bloated` - made with `Skeleton::new` (its
@@ -2892,7 +2941,8 @@ Its haulers' places are `Building::hauler_places` (LOGISTICS_STAFF, twice upgrad
 2026-11-21.) `work_card(b, i, pinned)` builds every row, then pinned lays them
 out on one page under `Row::Heading`s (WORK, STATISTICS) and its goods in two `Card::groups`
 (PRODUCTION, NEEDS), drawn as a grid of icons (since 2026-11-23, `icon-cards-plan.md`; lists
-before): a product shows its `Cell::per_day` in gold under its figure, a need its fill bar.
+before): a good with room here shows its fill bar under its figure (a product its rate a day in
+gold until 2026-11-29, when the owner took it off: the STATISTICS chart has it).
 Since then too: the workers' stepper draws a person per place (`PERSON`, filled at work, up to
 `PIPS_MOST`); the troubles are `Row::Signs` - the status overlay's `Trouble` signs on plates,
 each with its line as its tip, words only for what has no sign (`sim::why`); STATISTICS is a
@@ -2918,7 +2968,7 @@ war map's alert signs). Phase 5: the statistics are a `Card` (`Session::stats_ca
 newlines): the trade panel's goods are icons alone with their names in tips. Phase 6: the town
 plan's groups and the zones are `ArmyPanel::figure`s (`Look::Small`, `Look::Pic`, `Look::Tab` -
 a build menu tab's picture), each with its tip.
-The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
+PRODUCTION also lists every good in `Building::made_week`: it holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the
 dawn pass turns the week on a day. `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
