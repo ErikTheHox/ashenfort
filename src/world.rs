@@ -248,7 +248,18 @@ pub const M_FLAGS: u8 = 115;
 pub const M_RAIL: u8 = 117;
 /// Sulphur stacked in a sulphur mine's yard, and the block's shaded edge.
 pub const M_SULPHUR: u8 = 118;
-pub const MATERIALS: usize = 120;
+/// A sulphur quarry's open pit, the middle of the building (the owner,
+/// 2026-11-30): the dark hole, its terraced wall lit and in shade, and the
+/// sulphur crust round the lip, bright and dull. Sunk, not built up: it
+/// throws no shadow.
+pub const M_PIT: u8 = 120;
+pub const MATERIALS: usize = 125;
+
+/// Part of a sulphur quarry's pit?
+#[inline]
+pub fn is_pit(c: u8) -> bool {
+    (M_PIT..M_PIT + 5).contains(&c)
+}
 
 /// Part of a stone wall, which the dead cannot climb?
 #[inline]

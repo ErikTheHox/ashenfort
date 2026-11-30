@@ -2621,18 +2621,26 @@ impl Game {
             _ => {}
         }
         let door = pose.can_place(&self.world, &self.buildings)?;
-        // A mine stands on a node of what it digs, one mine to a node.
+        // A mine stands on a node of what it digs, one mine to a node - a
+        // sulphur quarry on its pit's very middle (`fit_pit`).
         if pose.kind.quarries().is_some() {
             match self.node_at(pose.kind, pose.x, pose.y) {
+                Some(((nx, ny), _)) if pose.kind == Kind::SulphurMine && (nx - pose.x).hypot(ny - pose.y) > 0.5 => return Err("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"),
                 None => {
                     return Err(match pose.kind {
                         Kind::CoalMine => "A COAL MINE MUST STAND ON A COAL NODE",
                         Kind::IronMine => "AN IRON MINE MUST STAND ON AN IRON NODE",
-                        Kind::SulphurMine => "A SULPHUR MINE MUST STAND ON A SULPHUR PIT",
+                        Kind::SulphurMine => "A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT",
                         _ => "A STONE QUARRY MUST STAND ON A STONE NODE",
                     });
                 }
-                Some((_, true)) => return Err(if pose.kind == Kind::Mine { "THIS NODE ALREADY HAS A QUARRY" } else { "THIS NODE ALREADY HAS A MINE" }),
+                Some((_, true)) => {
+                    return Err(match pose.kind {
+                        Kind::Mine => "THIS NODE ALREADY HAS A QUARRY",
+                        Kind::SulphurMine => "THIS PIT ALREADY HAS A QUARRY",
+                        _ => "THIS NODE ALREADY HAS A MINE",
+                    });
+                }
                 Some(_) => {}
             }
         }
