@@ -72,6 +72,11 @@ enum Look {
     Slider(u8),
     /// A checkbox, ticked or not, its label beside it.
     Check(bool),
+    /// The settings' gear (a tower's training) with a figure beside it.
+    Gear,
+    /// A tower's kills a day, the last seven, and over the past year: a
+    /// skull by a workplace's chart of its goods (`card::draw_days`).
+    Days([u32; 7], u32),
 }
 
 /// A piece of a panel, placed within it.
@@ -181,7 +186,11 @@ impl ArmyPanel {
     /// The words for the piece under (mx, my), if it has any.
     pub fn tip_at(&self, mx: i32, my: i32) -> Option<String> {
         let (u, v) = (mx - self.x, my - self.y);
-        self.pieces.iter().find(|p| p.tip.is_some() && (p.x..p.x + p.w).contains(&u) && (p.y..p.y + p.h).contains(&v)).and_then(|p| p.tip.clone())
+        let p = self.pieces.iter().find(|p| (p.tip.is_some() || matches!(p.look, Look::Days(..))) && (p.x..p.x + p.w).contains(&u) && (p.y..p.y + p.h).contains(&v))?;
+        match p.look {
+            Look::Days(days, year) => Some(super::card::days_tip("KILLED", u - p.x, &days, year)),
+            _ => p.tip.clone(),
+        }
     }
 
     pub fn contains(&self, mx: i32, my: i32) -> bool {
@@ -202,7 +211,7 @@ impl ArmyPanel {
     }
 
     /// Drawn, with what is under the mouse lit.
-    pub fn draw(&self, frame: &mut Frame, over: Option<ArmyAct>) {
+    pub fn draw(&self, frame: &mut Frame, over: Option<ArmyAct>, mouse: (i32, i32)) {
         art::panel_box(frame, self.x, self.y, self.w, self.h);
         for p in &self.pieces {
             let (x, y) = (self.x + p.x, self.y + p.y);
@@ -259,6 +268,14 @@ impl ArmyPanel {
                     art::checkbox(frame, x, y + (p.h - 10) / 2, on, lit);
                     text(frame, x + 13, y, &p.text, p.colour);
                 }
+                Look::Gear => {
+                    art::side_icon(frame, 5, x, y, art::TOP_ICON);
+                    text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
+                }
+                Look::Days(days, year) => {
+                    art::pic_large(frame, art::Pic::Skull, x, y + 1);
+                    super::card::draw_days(frame, x, y, p.w, &days, year, mouse);
+                }
                 Look::Eye => {
                     if lit {
                         frame.rect_blend(x, y - 2, p.w, p.h, art::pal::TRIM, 45);
@@ -314,30 +331,39 @@ impl Session {
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
-        // A tower or a ballista: staffed with its own crew, or let go.
+        // A tower, a ballista or a cannon tower: staffed with its own crew,
+        // or let go. Pictures and figures, their words in tips (the owner,
+        // 2026-11-30): its crew, what it shoots, its training; then its
+        // kills a day as a workplace's goods.
         if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
             let tower = b.kind() == Kind::Tower;
             p.line(&mut y, b.kind().name().to_string(), INK);
             self.tab_planks(&mut p, &mut y, g);
-            if tower {
-                p.line(&mut y, format!("ITS OWN CREW: {} OF {TOWER_ARCHERS} BOWMEN", b.residents), DIM);
-                let bows = b.goods[Cargo::Bows as usize];
-                let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
-                p.line(&mut y, format!("{bows} BOWS AND {arrows} ARROWS IN ITS STORE"), DIM);
-                // (Its training, a year staffed to the full: the owner, 2026-11-30.)
-                let more = game.tower_drill(g);
-                p.line(&mut y, format!("TRAINED {:.0}% - +{:.0}% DAMAGE", more / TRAIN_MOST * 100.0, more * 100.0), DIM);
-                p.line(&mut y, "OPEN PLACES: THOSE HIDING IN IT, THEN THE GUARDS".to_string(), DIM);
-                p.line(&mut y, "NO CREW: BOWMEN POSTED BY IT TAKE THEM ALL".to_string(), DIM);
-            } else if b.kind() == Kind::CannonTower {
-                p.line(&mut y, format!("ITS OWN CREW: {} OF {CANNON_CREW}", b.residents), DIM);
-                p.line(&mut y, format!("{} FIRE SHELLS IN ITS STORE", b.goods[Cargo::FireShells as usize]), DIM);
-                p.line(&mut y, "WITHOUT A CREW: FOUR OF A COMPANY POSTED BY IT".to_string(), DIM);
-            } else {
-                p.line(&mut y, format!("ITS OWN CREW: {} OF {BALLISTA_CREW}", b.residents), DIM);
-                p.line(&mut y, format!("{} BOLTS IN ITS STORE", b.goods[Cargo::Bolts as usize]), DIM);
-                p.line(&mut y, "WITHOUT A CREW: TWO OF A COMPANY POSTED BY IT".to_string(), DIM);
+            let (most, without) = match b.kind() {
+                Kind::Tower => (TOWER_ARCHERS, "OPEN PLACES: THOSE HIDING IN IT, THEN THE GUARDS\nNO CREW: BOWMEN POSTED BY IT TAKE THEM ALL"),
+                Kind::CannonTower => (CANNON_CREW, "WITHOUT A CREW: FOUR OF A COMPANY POSTED BY IT"),
+                _ => (BALLISTA_CREW, "WITHOUT A CREW: TWO OF A COMPANY POSTED BY IT"),
+            };
+            let mut x = PANEL_PAD;
+            x += p.figure(x, y, format!("{}/{most}", b.residents), INK, Look::Pic(art::Pic::People), format!("ITS OWN CREW: {} OF {most}\n{without}", b.residents)) + 2 * CHAR_W;
+            let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
+            let shot = match b.kind() {
+                Kind::Tower => vec![(Cargo::Bows, b.goods[Cargo::Bows as usize]), (Cargo::Arrows, arrows)],
+                Kind::CannonTower => vec![(Cargo::FireShells, b.goods[Cargo::FireShells as usize])],
+                _ => vec![(Cargo::Bolts, b.goods[Cargo::Bolts as usize])],
+            };
+            for (c, n) in shot {
+                x += p.figure(x, y, n.to_string(), INK, Look::Small(c), format!("{n} {} IN ITS STORE", c.name())) + 2 * CHAR_W;
             }
+            // (Its training, a year staffed to the full: the owner, 2026-11-30.)
+            if tower {
+                let more = game.tower_drill(g);
+                p.figure(x, y, format!("{:.0}%", more / TRAIN_MOST * 100.0), INK, Look::Gear, format!("TRAINED {:.0}% - +{:.0}% DAMAGE", more / TRAIN_MOST * 100.0, more * 100.0));
+            }
+            y += LINE;
+            let days = super::card::week_and_today(&b.kills_days, game.clock.day(), b.kills_today);
+            p.put(PANEL_PAD, y, inner, super::card::DAYS_H, String::new(), INK, None, Look::Days(days, b.kills_days.iter().sum()));
+            y += super::card::DAYS_H + GAP;
             p.rule(&mut y);
             if tower {
                 // (A slider for its crew, 0 to TOWER_ARCHERS: the owner, 2026-11-26 -

@@ -3242,7 +3242,7 @@ impl Session {
         }
         self.draw_war(ui, war_hit);
         for p in &army_panels {
-            p.draw(ui, army_hit);
+            p.draw(ui, army_hit, self.mouse);
             if let Some(c) = p.close {
                 self.close_x(ui, p.x, p.y, p.w, c);
             }

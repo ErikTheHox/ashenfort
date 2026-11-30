@@ -4612,6 +4612,13 @@ FOr the "cannon maker" if they are not working on building a gun make them colle
 they will fill there own building i mean, but they will get carts if poossibl first
   When should the cannon maker's founders go out collecting (filling to its 2-cannon stock)? -> Only between casts (Recommended)
   'Carts if possible first': which do you mean? -> Use its cart when there (Recommended)
+All towers window should aim for mor icons and number no text, text make it hard to under stand what is happening in a fast way.
+add a skeleton head to track kill count on the towers past days like producingbuilding keep a week of stats. actually make it identical to production drop the skeleton head!
+FOr efficency add an icon like skill, say a cog wheel when i checkd google.
+  For the kills-per-day chart, a skull icon on its left or no icon? -> Skull as the icon (Recommended)
+  Whose kills count for a tower? -> Every shot from it (Recommended)
+  The cog for efficiency: the tower's training %? -> Yes, training % (Recommended)
+  The explanation lines on the panel? -> Move into tooltips (Recommended)
 
 == Session 21faafba (2026-11-30) ==
 ashenfort is there sounds for explosions and cannons, what is missing for the cannon tower?

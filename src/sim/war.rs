@@ -350,6 +350,10 @@ pub struct Arrow {
     /// (`Game::blast`).
     #[serde(default)]
     pub shell: bool,
+    /// The tower, ballista or cannon tower it was shot from (NONE: none),
+    /// whose kills it counts to (`Building::kills_days`).
+    #[serde(default = "super::building::no_building")]
+    pub from: u16,
 }
 
 /// Where a fire shell came down, and when: every one of the dead within
@@ -366,6 +370,9 @@ pub struct Blast {
     /// How many of the dead its fire has burned, of CANNON_BURN_MOST.
     #[serde(default)]
     pub burned: u8,
+    /// The cannon tower whose shell it was (`Arrow::from`).
+    #[serde(default = "super::building::no_building")]
+    pub from: u16,
 }
 
 impl Blast {
@@ -1565,7 +1572,7 @@ impl Game {
                 let left = (d / ARROW_SPEED).ceil() as u16;
                 // (The town guards are no soldiers: never rallied; only the
                 // tower's training.)
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more, shell: false });
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more, shell: false, from: tower });
                 self.hear(Noise::Bow, at.0, at.1);
             }
         }
@@ -1611,7 +1618,7 @@ impl Game {
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
         let rallied = self.buildings[b as usize].as_ref().is_some_and(|b| b.needs & super::content::TAVERN_BIT != 0);
         let more = if rallied { TAVERN_FIGHT } else { 0.0 };
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more, shell: false });
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more, shell: false, from: b });
         self.hear(Noise::Ballista, at.0, at.1);
     }
 
@@ -1688,7 +1695,7 @@ impl Game {
         }
         let left = ((ax - at.0).hypot(ay - at.1) / SHELL_SPEED).ceil().max(1.0) as u16;
         let more = if rallied { TAVERN_FIGHT } else { 0.0 };
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true });
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true, from: b });
         self.hear(Noise::Cannon, at.0, at.1);
     }
 
@@ -1696,7 +1703,7 @@ impl Game {
     /// ground within CANNON_BLAST takes CANNON_HIT (`more` harder), and a
     /// wave of fire sets out from there (`burn_blasts`). Nothing of the
     /// town's is harmed (the owner, 2026-11-30).
-    fn blast(&mut self, x: f32, y: f32, more: f32) {
+    fn blast(&mut self, x: f32, y: f32, more: f32, from: u16) {
         // (The CANNON_MOST nearest of them, no more.)
         let mut struck: Vec<(f32, usize)> = (0..self.skeletons.len())
             .filter(|&k| !self.skeletons[k].kind.flies() && self.skeletons[k].hp > 0)
@@ -1706,10 +1713,21 @@ impl Game {
         struck.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         for &(_, k) in struck.iter().take(CANNON_MOST) {
             let hit = self.hit(CANNON_HIT, more);
-            self.skeletons[k].hp = self.skeletons[k].hp.saturating_sub(hit);
+            self.strike_dead(k, hit, from);
         }
-        self.blasts.push(Blast { x, y, tick: self.clock.tick, more, burned: 0 });
+        self.blasts.push(Blast { x, y, tick: self.clock.tick, more, burned: 0, from });
         self.hear(Noise::Blast, x, y);
+    }
+
+    /// The dead `k` struck for `hit`: felled by it, a kill to the tower
+    /// `from` it was shot from (NONE: none) - its card's chart.
+    fn strike_dead(&mut self, k: usize, hit: u8, from: u16) {
+        let d = &mut self.skeletons[k];
+        let felled = d.hp > 0 && d.hp <= hit;
+        d.hp = d.hp.saturating_sub(hit);
+        if felled && let Some(Some(b)) = self.buildings.get_mut(from as usize) {
+            b.kills_today += 1;
+        }
     }
 
     /// The waves of fire grow: each of the dead on the ground a wave's ring
@@ -1732,7 +1750,7 @@ impl Game {
             reached.sort_by(|a, c| a.0.total_cmp(&c.0).then(a.1.cmp(&c.1)));
             for &(_, k) in reached.iter().take((CANNON_BURN_MOST - b.burned) as usize) {
                 let hit = self.hit(CANNON_BURN, b.more);
-                self.skeletons[k].hp = self.skeletons[k].hp.saturating_sub(hit);
+                self.strike_dead(k, hit, b.from);
                 b.burned += 1;
             }
         }
@@ -3386,9 +3404,10 @@ impl Game {
         let left = (d / ARROW_SPEED).ceil() as u16;
         let iron = s.iron_arrows > 0;
         // (Up on a tower: their own training or the tower's, the better.)
-        let tower = self.tower_under(s.x, s.y).map_or(0.0, |t| self.tower_drill(t));
+        let from = self.tower_under(s.x, s.y);
+        let tower = from.map_or(0.0, |t| self.tower_drill(t));
         let more = self.fights_harder(s) + (tower - s.drill()).max(0.0);
-        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more, shell: false });
+        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more, shell: false, from: from.unwrap_or(NONE) });
         self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
         s.iron_arrows -= iron as u8;
@@ -3466,7 +3485,7 @@ impl Game {
             }
             // (A fire shell: its blast, whatever it lands by.)
             if a.shell {
-                self.blast(a.x, a.y, a.more);
+                self.blast(a.x, a.y, a.more, a.from);
                 return false;
             }
             // A wooden point as often glances off the bone as bites; off
@@ -3482,8 +3501,7 @@ impl Game {
                 })
             {
                 let hit = self.hit(if a.bolt { BOLT_HIT } else { 1 }, a.more);
-                let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(hit);
+                self.strike_dead(k, hit, a.from);
                 self.hear(if a.bolt { Noise::BoltHit } else { Noise::ArrowHit }, a.x, a.y);
             }
             false

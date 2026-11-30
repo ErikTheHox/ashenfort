@@ -3144,7 +3144,10 @@ war map's alert signs). Phase 5: the statistics are a `Card` (`Session::stats_ca
 `made_days`, the year); `ArmyPanel` pieces can carry a `tip` (`ArmyPanel::tip_at`, lines split on
 newlines): the trade panel's goods are icons alone with their names in tips. Phase 6: the town
 plan's groups and the zones are `ArmyPanel::figure`s (`Look::Small`, `Look::Pic`, `Look::Tab` -
-a build menu tab's picture), each with its tip.
+a build menu tab's picture), each with its tip. A tower's panel (2026-11-30) is figures too -
+`Look::Gear` (the settings' gear, its training) - and `Look::Days`, its kills a day: the skull
+(`art::pic_large`) by `card::draw_days`, the chart a workplace's `Row::Days` draws, its tip
+`card::days_tip` (`ArmyPanel::draw` takes the mouse for the outlined bar).
 PRODUCTION also lists every good in `Building::made_week`: it holds, per good made, today
 and the seven days before; every place that makes something calls `Building::count_made(cargo,
 n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the

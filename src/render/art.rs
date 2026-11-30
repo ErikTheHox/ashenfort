@@ -689,6 +689,13 @@ pub fn pic_faded(frame: &mut Frame, which: Pic, x: i32, y: i32, a: u32) {
     icon_faded(frame, &fitted(&PIECES, &PICS, TOP_FINE)[which as usize], x, y, TOP_ICON, a);
 }
 
+/// One of the top bar's pictures at a good's icon's size, `ICON` square (a
+/// tower's kills by its chart: the skull).
+pub fn pic_large(frame: &mut Frame, which: Pic, x: i32, y: i32) {
+    static PIECES: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&PIECES, &PICS, ICON_FINE)[which as usize], x, y, ICON);
+}
+
 /// `s` drawn `size` pixels square, its top left at (x, y), into the finer pixels.
 fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32, size: i32) {
     icon_faded(frame, s, x, y, size, 255);

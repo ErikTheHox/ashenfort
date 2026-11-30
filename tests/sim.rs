@@ -3596,7 +3596,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, from: u16::MAX });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -3623,7 +3623,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, from: u16::MAX });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -10635,6 +10635,47 @@ fn a_tower_shoots_at_once_and_trains_as_it_is_staffed() {
     game.skeletons.push(dead(1));
     game.tick();
     assert!(!game.arrows_flying.is_empty() && game.arrows_flying.iter().all(|a| a.more == TRAIN_MOST), "its arrows TRAIN_MOST harder");
+}
+
+/// What a tower's crew fells is counted to the tower, a day at a time as a
+/// workplace's goods (the owner, 2026-11-30: its kills charted on its panel):
+/// so far today, then into its record of the year at dawn.
+#[test]
+fn a_towers_kills_are_counted_to_it() {
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
+    let mut game = Game::with_world(World::blank(2048), 99);
+    game.autonomy = false;
+    game.camping = false;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    let t = game.place_built(pose(Kind::Tower, 760.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+    game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
+    game.apply(Command::Hire(t, TOWER_ARCHERS as u8, Arm::Bow)).unwrap();
+    run(&mut game, DAY_TICKS / 4);
+    // Five of the dead in reach, standing, an iron arrow enough for each.
+    let dead = |id: u32| Skeleton { id, x: 760.0 + BOW_RANGE * 1.3, y: 1000.0 + id as f32 * 12.0, hp: 1, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None };
+    game.skeletons.extend((0..5).map(dead));
+    let slain = game.slain;
+    for _ in 0..40 * SHOOT_TICKS {
+        if game.skeletons.is_empty() {
+            break;
+        }
+        game.tick();
+    }
+    assert!(game.skeletons.is_empty(), "all five shot down: {} left", game.skeletons.len());
+    let kills = |g: &Game| g.buildings[t as usize].as_ref().map(|b| (b.kills_today, b.kills_days.iter().sum::<u32>())).unwrap();
+    assert_eq!(game.slain - slain, 5);
+    assert_eq!(kills(&game), (5, 0), "five today, counted to the tower");
+    // Dawn: today's into its record of the year.
+    let left = DAY_TICKS as u64 - game.clock.tick % DAY_TICKS as u64;
+    run(&mut game, left as u32 + 1);
+    assert_eq!(kills(&game), (0, 5), "at dawn, yesterday's five");
 }
 
 /// A gatehouse is of stone, as its wall (the owner, 2026-11-29: "the wall
