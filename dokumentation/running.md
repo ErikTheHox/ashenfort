@@ -53,7 +53,7 @@ tools/build.sh --list         # what there is, what this machine can make, and w
 
 - Each lands as `dist/ashenfort-VERSION-BUILD[.exe]` (`dist/` is git-ignored; the version is
   `Cargo.toml`'s): start the Windows one from Explorer, e.g.
-  `F:\dev\ashenfort\dist\ashenfort-0.2.1-windows-x64.exe`.
+  `F:\dev\ashenfort\dist\ashenfort-0.3.1-windows-x64.exe`.
 - The two Windows builds are made on any Linux or WSL, whatever its processor (`cargo xwin
   build --release --locked --target x86_64-pc-windows-msvc`, or `aarch64-pc-windows-msvc`). The
   Linux build is made for the machine's own processor only: the other needs that processor's
@@ -94,7 +94,7 @@ git push origin v0.2.0
    in a pull request first. A tag that says otherwise stops the run before anything is built.
 2. The *Build* workflow builds the four builds and the web build, checks that each of the four
    runs, and attaches them to a GitHub release of the tag's name:
-   `ashenfort-0.2.1-windows-x64.exe`, `-windows-arm64.exe`, `-linux-x64`, `-linux-arm64` and
+   `ashenfort-0.3.1-windows-x64.exe`, `-windows-arm64.exe`, `-linux-x64`, `-linux-arm64` and
    `-web.tar.gz`.
 3. Its last job, *To ashenfort.com*, writes the tag into the file `RELEASE` of the site's
    repository (`ErikTheHox/ashenfort-site`), by a pull request it merges at once. The site's
