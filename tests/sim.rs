@@ -3627,6 +3627,39 @@ fn a_stone_tower_does_not_burn_but_a_giant_clubs_it() {
     }
 }
 
+/// A tower on a wall is not torn at from before the wall (the owner,
+/// 2026-11-30: "not attackable from the front of the wall, only from on the
+/// wall or on the players side of the wall. giants and units that can
+/// attack the wall can attack towers from the front still"): ten skeletons
+/// crowding its outer face leave it whole; ten at it inside the wall tear
+/// at it; a giant before the wall clubs it.
+#[test]
+fn a_tower_on_a_wall_is_torn_at_only_from_behind_it() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower] {
+        for (who, y) in [(DeadKind::Skeleton, 180.0), (DeadKind::Skeleton, 222.0), (DeadKind::Giant, 180.0)] {
+            let mut game = bare_game(101);
+            game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+            lay(&mut game, Kind::StoneWall, (60.0, 200.0), None, (452.0, 200.0));
+            let p = game.fit_tower(pose(kind, 256.0, 212.0, 1.0, 0.0));
+            let t = game.place_built(p).unwrap();
+            let whole = game.buildings[t as usize].as_ref().unwrap().progress;
+            let many = if who == DeadKind::Giant { 1 } else { 10 };
+            for k in 0..many {
+                game.skeletons.push(Skeleton::new(k, 246.0 + (k % 5) as f32 * 5.0, y + (k / 5) as f32 * if y < 200.0 { -5.0 } else { 5.0 }, who));
+            }
+            let mut hurt = false;
+            for _ in 0..600 {
+                game.tick();
+                hurt |= game.buildings[t as usize].as_ref().is_none_or(|b| b.progress < whole);
+            }
+            let before = y < 200.0;
+            let want = !before || who == DeadKind::Giant;
+            assert_eq!(hurt, want, "{kind:?}: {who:?} {} the wall should {}harm it", if before { "before" } else { "behind" }, if want { "" } else { "not " });
+        }
+    }
+}
+
 /// A garrison's food is brought from the town's stores even when the town
 /// has only a little of each kind, and only kinds a garrison cannot keep for
 /// long (potatoes): soldiers at home eat from it. (A war stable's until
@@ -10521,7 +10554,7 @@ fn beside_a_tower_soldiers_stay_up_on_the_wall() {
 /// away, the wall knowing it; never onto a moat being dug.
 #[test]
 fn a_tower_and_a_ballista_go_onto_a_wall_not_yet_built() {
-    assert_eq!(Kind::Ballista.radius(), Kind::Tower.radius(), "a ballista on a tower's structure");
+    assert!(Kind::Ballista.radius() <= Kind::Tower.radius(), "a ballista's octagon no broader than a tower: {} and {}", Kind::Ballista.radius(), Kind::Tower.radius());
     for (kind, x) in [(Kind::Tower, 150.0), (Kind::Ballista, 350.0)] {
         let mut game = bare_game(101);
         game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();

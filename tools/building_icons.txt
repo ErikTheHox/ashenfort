@@ -59,7 +59,7 @@ stone_wall|section of a grey stone castle wall with battlements
 moat|short stretch of a muddy moat of dark water with sharpened stakes on its bank
 gatehouse|grey stone castle gatehouse set in a stone wall with battlements, an arched gate of heavy wooden planks between two square stone towers
 tower|square grey stone archer tower with battlements on top and a small square bastion at each corner, archers on the platform
-ballista|large wooden ballista bolt-thrower loaded with a long bolt, standing on a square grey stone tower platform with battlements
+ballista|large wooden ballista bolt-thrower loaded with a long bolt, standing on top of a short octagonal grey stone tower with battlements
 training_ground|square drill yard of trodden brown earth fenced by a low wooden rail, a row of straw-bound wooden practice posts, a rack of spears, a round straw archery target and a red banner on a pole
 ramparts|wide wooden staircase of thick planks with a handrail, leaning up against the inside of a grey stone castle wall with battlements along its top
 cannon_tower|round grey stone tower with battlements on top and a big black iron cannon pointing out between them, a wisp of smoke at its muzzle

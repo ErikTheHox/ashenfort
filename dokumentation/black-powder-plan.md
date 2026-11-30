@@ -44,7 +44,7 @@ shells as an arrow supply gathers arrows.
 |---|---|---|
 | Range | 270 px | 324 px (a fifth more) |
 | Fires every | 160 ticks (8 s) | 320 ticks (16 s) with all 4 of its crew; slower in proportion with fewer |
-| Damage | 10 to one | 6 to the ten nearest of the dead within 16 px of where it lands, then a fire wave growing from 16 to 28 px over 40 ticks that does 2 to the first ten it reaches |
+| Damage | 10 to one | 6 to the ten nearest of the dead within 12 px of where it lands, then a fire wave growing from 12 to 20 px over 40 ticks that does 2 to the first ten it reaches (16 and 28 px till the owner's change, 2026-11-30) |
 | Ammunition | 12 bolts | 12 fire shells, 8 meals |
 | Aim | the nearest giant, else the nearest | the middle of the densest group in reach, led by how the group moves |
 
@@ -57,17 +57,29 @@ shells as an arrow supply gathers arrows.
 
 ### Measured (2026-11-30, the `cannon` and `assault` scenarios)
 
+With the rings at 12 and 20 px, the towers able to be torn down - but on a wall, from before it,
+only by a giant (all three changes later that day):
+
 | What | Result |
 |---|---|
-| 64 skeletons in close order, one tower | 7 shells felled 59: 10, 11, 9, 11, then fewer as they thinned |
+| 64 skeletons in close order, one tower out of their way | 9 shells felled 61: 8, 9, 9, 8, 8, then fewer |
+| 300 at a walled town, 3 cannon towers on the wall | 30 shells, 298 felled; no tower brought down |
+| 1,000, 6 cannon towers, their 72 shells | 72 shells, 843 felled; none brought down |
+| 1,000, 6 cannon towers, shells never short | 96 shells, 994 felled |
+| 1,000 and 13 giants, 6 cannon towers | 67 shells, 675 felled; the giants clubbed every tower down between ticks 4,489 and 6,027 |
+
+For a few hours of that day, with the towers breakable from every side, every cannon tower fell
+about 800 ticks after the first of the dead came to the wall - after 5 or 6 shells, 3 towers
+felling 170 of 300 and 6 towers 362 of 1,000. Now the giants are what brings a tower down:
+the ballistas' work.
+
+Before those two changes, with rings of 16 and 28 px and a cannon tower nothing could harm:
+
+| What | Result |
+|---|---|
 | 300 at a walled town, 3 towers, their 36 shells | 26 shells, 294 felled: 11.3 a shell |
 | 1,000, 6 towers, their 72 shells | all 72 shot, 902 felled: 12.5 a shell |
-| 1,000, 6 towers, shells never short | 83 shells, 993 felled: 12.0 a shell |
 | 1,000 and 13 giants, 6 towers, their 72 shells | 851 felled, 11.8 a shell; every giant left standing |
-
-So a tower's full store is worth about 140 of the dead, and a chain's 24 shells a day about 280.
-A raid of a thousand late in year 3 takes six towers' full stores and something for its
-giants; raids grow by a third each time, so the towers and their supply must grow with them.
 
 **What the measuring changed.** As first built, a blast harmed every one of the dead within
 16 px and its fire every one it passed. In the open that was the 10 to 14 a shell the plan

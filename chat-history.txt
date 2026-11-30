@@ -4479,6 +4479,8 @@ Make the arrow tower and balista tower also of stone, make so they dont burn. th
   Stone towers won't burn; burning and being torn down by the dead are linked in the code. Should the dead still be able to wreck them? -> Yes, like the gatehouse (Recommended)
   The arrow tower and ballista are square wooden platforms with log bastions. How should the stone versions look? -> Same square shape, in stone (Recommended)
   (The pictures as an artifact: https://claude.ai/artifact/Bzdi3XMgYRifDHmKc43GZZ)
+okay make the blast ring 12px and fire wave 20px. and make balista tower an octagon instead
+  With the dead crowding the wall, every cannon tower (and arrow tower and ballista) is torn down about 40 seconds after they arrive, after only 5 or 6 shots. What should change? -> Make the stone tower not attackable from the front of the wall, only from on the wall or on the players side of the wall. giants and units that can attack the wall can attack towers from the front still
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?
@@ -4518,6 +4520,17 @@ THen also if on the side of a mountain with grassland, will it still build same 
 allow farmers to clear forest and stones from its field when the farm is sown as well, then next year it will have a better layout, and less stone in its fields, during down times, when it might fake work
   In down time (field sown, nothing else to do), which trees and loose stones should a farm's own farmers clear? -> Within the field (Recommended)
   Which down times count? -> Any idle time, winter too (Recommended)
+
+== Session 8bbc2cc5 (2026-11-30) ==
+now run som simulkation in ashenfort, run simulation on a simulated wall, check if the enemy attacks the wall on different parts of a wall, or if they just attack the same spot every wave
+  Which wall/town should the multi-wave simulation use? -> Trial town, game picks (Recommended)
+  How many waves and maps? -> 20 waves, 4 maps
+  Should the new scenario code be kept in the repo? -> Throwaway branch (Recommended)
+now test on the map valley, check if they also attack different part of the wall
+yes make a plan for that, check if there is small side paths that often is created except the main mouth if they can attack thurew those smaller paths(but never the entire army) attacking multiple paths when the army is large enogh would be nice, that forces the player to spread out on the walls
+  Your 2026-11-23 ruling says the dead come 'only from the east' in a valley (also in the valley start text). Side gorges through the north/south ranges break that. Which way? -> Gorges branch off the mouth
+  How large a share of a wave may go through a small side gorge? -> Up to 20%
+  Plan document: write it to the repo now? -> Write plan, then build (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -5140,3 +5153,6 @@ allow farmers to clear forest and stones from its field when the farm is sown as
 2026-11-30 10:17 UTC  PR #73: Black powder, part 4 - the balance measured (assault scenario, AF_CANNONS) and put right: a blast harms the ten nearest and its fire the first ten it reaches (21 to 43 fell to a shell at a wall before, now 10 to 13), each of the dead counts as one (shells went on lone giants); 6 towers' 72 shells fell 902 of 1,000
 2026-11-30 11:11 UTC  PR #75: A company of bowmen alone keeping its ground never goes out through a gatehouse; it stands and shoots with the dead in reach or coming into it, else moves along the inside just into reach, clear of the other companies; a camp's night watch kept on its side of a wall
 2026-11-30 11:43 UTC  PR #76: The tower and the ballista of stone (40 stone besides their wood) - nothing sets a tower, ballista or cannon tower alight, the dead still tear at them and giants club them (the cannon tower could not be harmed till then); the blastsize scenario: a fire shell's blast and fire ringed over the dead coming on and at the wall, the burst with a 1-pixel ring, the towers' reaches
+2026-11-30 12:08 UTC  PR #78: A fire shell's blast 12 px and its fire 20 px (16 and 28 before); the ballista on an octagonal stone tower (Shape::Oct); the assault scenario tells when each cannon tower is torn down (about 800 ticks after the dead reach the wall)
+2026-11-30 12:11 UTC  PR #80: Plan for side gorges beside the valley's east mouth (dokumentation/valley-ways-plan.md, not built): the wall and way simulations (open land: the struck stretch moves from wave to wave; valley: one stretch every wave, no side paths, the mouth's openings join before the town), the owner's answers (gorges branch off the mouth, at most 20% of a wave), three phases
+2026-11-30 12:29 UTC  PR #81: A tower on a wall is torn at only from on the wall or behind it - from before the wall only a giant harms it, as it does the wall (cannon towers stood against 300 and 1,000 skeletons, and fell to 13 giants)
