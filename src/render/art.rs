@@ -657,7 +657,6 @@ const PICS: [&[u8]; 8] = [
     include_bytes!("../../assets/ui/top/homeless.png"),
     include_bytes!("../../assets/ui/top/skull.png"),
     include_bytes!("../../assets/ui/top/content.png"),
-    // (A stand-in drawn by hand, 2026-11-25: `dokumentation/art-todo.md`.)
     include_bytes!("../../assets/ui/top/necromancer.png"),
 ];
 
