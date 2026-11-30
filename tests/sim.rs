@@ -10376,7 +10376,7 @@ fn beside_a_tower_soldiers_stay_up_on_the_wall() {
 /// away, the wall knowing it; never onto a moat being dug.
 #[test]
 fn a_tower_and_a_ballista_go_onto_a_wall_not_yet_built() {
-    assert_eq!(Kind::Ballista.radius(), Kind::Tower.radius(), "a ballista on a tower's structure");
+    assert!(Kind::Ballista.radius() <= Kind::Tower.radius(), "a ballista's octagon no broader than a tower: {} and {}", Kind::Ballista.radius(), Kind::Tower.radius());
     for (kind, x) in [(Kind::Tower, 150.0), (Kind::Ballista, 350.0)] {
         let mut game = bare_game(101);
         game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();

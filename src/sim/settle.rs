@@ -996,7 +996,7 @@ impl Game {
         for p in pose.parts() {
             let (hw, hd) = match p.shape {
                 Shape::Rect(hw, hd) => (hw, hd),
-                Shape::Disc(r) => (r, r),
+                Shape::Disc(r) | Shape::Oct(r) => (r, r),
             };
             (u0, u1, v0, v1) = (u0.min(p.u - hw), u1.max(p.u + hw), v0.min(p.v - hd), v1.max(p.v + hd));
         }
@@ -2085,7 +2085,7 @@ fn row_street(a: Kind, b: Kind) -> f32 {
 fn half_width(kind: Kind) -> f32 {
     match kind.parts()[0].shape {
         Shape::Rect(hw, _) => hw,
-        Shape::Disc(r) => r,
+        Shape::Disc(r) | Shape::Oct(r) => r,
     }
 }
 

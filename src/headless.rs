@@ -4219,6 +4219,9 @@ fn assault(args: &Args) {
         }
     }
     let mut shells = 0u32;
+    // (Each tower's shells as last seen, and when it fell, if it did.)
+    let mut seen_shells: Vec<u32> = vec![CANNON_SHELLS; cannons as usize];
+    let mut fell: Vec<Option<u64>> = vec![None; cannons as usize];
     // (The ways mapped with the wall standing; the bowmen up.)
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
         game.tick();
@@ -4261,12 +4264,18 @@ fn assault(args: &Args) {
     while tick < 9000 && !game.skeletons.is_empty() {
         game.tick();
         tick = game.clock.tick - start;
-        // (The shells shot, by what is gone from the towers' stores.)
-        for &t in &cannon_towers {
-            let have = game.buildings[t as usize].as_ref().map_or(CANNON_SHELLS, |b| b.goods[Cargo::FireShells as usize]);
+        // (The shells shot, by what is gone from the towers' stores while
+        // they stand; and when each falls.)
+        for (k, &t) in cannon_towers.iter().enumerate() {
+            let Some(have) = game.buildings[t as usize].as_ref().filter(|b| b.kind() == Kind::CannonTower).map(|b| b.goods[Cargo::FireShells as usize]) else {
+                fell[k].get_or_insert(tick);
+                continue;
+            };
+            shells += seen_shells[k].saturating_sub(have);
+            seen_shells[k] = have;
             if refill && have < CANNON_SHELLS {
-                shells += CANNON_SHELLS - have;
                 game.put(t, Cargo::FireShells, CANNON_SHELLS - have);
+                seen_shells[k] = CANNON_SHELLS;
             }
         }
         let mut bins = [false; 160];
@@ -4328,9 +4337,7 @@ fn assault(args: &Args) {
         }
     }
     if !cannon_towers.is_empty() {
-        if !refill {
-            shells = cannon_towers.iter().map(|&t| CANNON_SHELLS - game.buildings[t as usize].as_ref().map_or(CANNON_SHELLS, |b| b.goods[Cargo::FireShells as usize])).sum();
-        }
+        println!("cannon towers brought down at ticks {:?}", fell);
         println!("{} cannon towers shot {shells} fire shells in {tick} ticks: {} of {all} slain, {:.1} to a shell", cannon_towers.len(), game.slain, game.slain as f32 / shells.max(1) as f32);
     }
     let mut ticks: Vec<u64> = touched.values().copied().collect();

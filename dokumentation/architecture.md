@@ -2873,7 +2873,10 @@ Per frame:
    but `dead::tears` takes them in still - what the dead tear at and a giant clubs was what
    burns, and a tower that did not burn would have stood for good (as the cannon tower did,
    2026-11-30, till this). `Kind::stone_cost` gives the tower and the ballista `TOWER_STONE`
-   as it is.
+   as it is. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
+   distance of its faces, held by `|u|, |v| <= a` and `|u| + |v| <= a * sqrt 2`, bounded as a
+   square where a shape's bounds are asked (2026-11-30); a fire shell's rings are `CANNON_BLAST`
+   12 and `CANNON_FIRE` 20 px since that day (16 and 28 before).
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned

@@ -47,7 +47,7 @@ fn bare(w: &World, x: f32, y: f32) -> bool {
 fn half_width(pose: &Pose) -> f32 {
     match pose.parts()[0].shape {
         Shape::Rect(hw, _) => hw,
-        Shape::Disc(r) => r,
+        Shape::Disc(r) | Shape::Oct(r) => r,
     }
 }
 

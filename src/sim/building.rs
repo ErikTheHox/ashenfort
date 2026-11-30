@@ -236,6 +236,10 @@ pub enum Shape {
     Rect(f32, f32),
     /// Radius.
     Disc(f32),
+    /// A regular octagon, its faces this far from its middle (the
+    /// ballista's tower, since 2026-11-30): four faces square to u and v,
+    /// four on the diagonals.
+    Oct(f32),
 }
 
 /// One piece of a footprint, centred at local (u, v).
@@ -254,6 +258,10 @@ impl Part {
         match self.shape {
             Shape::Rect(hw, hd) => du.abs() <= hw + margin && dv.abs() <= hd + margin,
             Shape::Disc(r) => r + margin > 0.0 && du * du + dv * dv <= (r + margin) * (r + margin),
+            Shape::Oct(a) => {
+                let a = a + margin;
+                a > 0.0 && du.abs() <= a && dv.abs() <= a && du.abs() + dv.abs() <= a * std::f32::consts::SQRT_2
+            }
         }
     }
 }
@@ -263,6 +271,8 @@ fn reach(parts: &[Part]) -> f32 {
     let one = |p: &Part| match p.shape {
         Shape::Rect(hw, hd) => ((p.u.abs() + hw).powi(2) + (p.v.abs() + hd).powi(2)).sqrt(),
         Shape::Disc(r) => (p.u * p.u + p.v * p.v).sqrt() + r,
+        // (To a corner: the face's distance over cos 22.5 degrees.)
+        Shape::Oct(a) => (p.u * p.u + p.v * p.v).sqrt() + a * 1.0824,
     };
     parts.iter().map(one).fold(0.0, f32::max)
 }
@@ -273,6 +283,10 @@ const fn rect(u: f32, v: f32, hw: f32, hd: f32) -> Part {
 
 const fn disc(u: f32, v: f32, r: f32) -> Part {
     Part { u, v, shape: Shape::Disc(r) }
+}
+
+const fn oct(u: f32, v: f32, a: f32) -> Part {
+    Part { u, v, shape: Shape::Oct(a) }
 }
 
 // Every kind is drawn at twice the old scale, on the way to a world at twice
@@ -885,6 +899,9 @@ const TOWER: [Part; 8] = [
     rect(12.5, 0.0, 2.0, 3.0),
     rect(-12.5, 0.0, 2.0, 3.0),
 ];
+// A ballista's tower (the owner, 2026-11-30): an octagon of stone, 25 px
+// across its faces - a tower's square platform and its bastions till then.
+const BALLISTA: [Part; 1] = [oct(0.0, 0.0, 12.5)];
 // A cannon tower: round, of stone, as broad as a wooden tower's platform
 // and its bastions.
 const CANNON_TOWER: [Part; 1] = [disc(0.0, 0.0, 13.0)];
@@ -997,7 +1014,7 @@ impl Kind {
             Kind::Hunter => &HUNTER,
             Kind::Tannery => &TANNERY,
             // (A ballista stands on a tower's structure: the owner, 2026-11-22.)
-            Kind::Ballista => &TOWER,
+            Kind::Ballista => &BALLISTA,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => &MINE,
             Kind::PowderMaker => &POWDER_MAKER,
             Kind::CannonMaker => &CANNON_MAKER,
@@ -1057,7 +1074,7 @@ impl Kind {
     pub fn front(self) -> f32 {
         match self.parts()[0].shape {
             Shape::Rect(_, hd) => hd,
-            Shape::Disc(r) => r,
+            Shape::Disc(r) | Shape::Oct(r) => r,
         }
     }
 
@@ -1742,7 +1759,7 @@ impl Pose {
     pub fn front(&self) -> f32 {
         match self.parts()[0].shape {
             Shape::Rect(_, hd) => hd,
-            Shape::Disc(r) => r,
+            Shape::Disc(r) | Shape::Oct(r) => r,
         }
     }
 
@@ -1892,7 +1909,7 @@ impl Pose {
         self.parts().iter().any(|part| {
             let (hw, hd) = match part.shape {
                 Shape::Rect(hw, hd) => (hw, hd),
-                Shape::Disc(r) => (r, r),
+                Shape::Disc(r) | Shape::Oct(r) => (r, r),
             };
             // Clip the segment against the two slabs of the rectangle.
             let (mut t0, mut t1) = (0.0f32, 1.0f32);
@@ -2574,7 +2591,24 @@ impl Pose {
             // the bolt-thrower on it is drawn turning to its aim.)
             // The bastions and the boxes: stone in courses, every other one
             // catching the light.
-            (Kind::Tower | Kind::Ballista, 1..) => {
+            // A ballista's tower: an octagon of stone, battlements round
+            // flagstones, the ladder's hatch by the door. (Its bolt-thrower
+            // is drawn turning to its aim.)
+            (Kind::Ballista, _) => {
+                let d = pu.abs().max(pv.abs()).max((pu.abs() + pv.abs()) * std::f32::consts::FRAC_1_SQRT_2);
+                if d > 10.5 {
+                    if ((pu.round() + pv.round()) as i32).rem_euclid(2) == 0 { M_MASONRY + 1 } else { M_MASONRY }
+                } else if d > 9.0 {
+                    M_MASONRY
+                } else if pu.abs() < 1.5 && (pv - 6.5).abs() < 1.5 {
+                    M_GATE
+                } else if (pv.round() as i32).rem_euclid(3) == 0 {
+                    M_FLAGS + 1
+                } else {
+                    M_FLAGS
+                }
+            }
+            (Kind::Tower, 1..) => {
                 if (pv.round() as i32).rem_euclid(2) == 0 { M_MASONRY + 1 } else { M_MASONRY }
             }
             // A cannon tower: a round tower of stone - battlements round a
@@ -2594,7 +2628,7 @@ impl Pose {
                     M_FLAGS
                 }
             }
-            (Kind::Tower | Kind::Ballista, _) => {
+            (Kind::Tower, _) => {
                 let (au, av) = (pu.abs(), pv.abs());
                 if au > 9.0 && av > 9.0 {
                     M_MASONRY + 1
