@@ -513,14 +513,9 @@ impl Game {
         if afford(Kind::SheepFarm) && !waiting(Kind::SheepFarm) && pop >= SHEEP_PEOPLE * (of(Kind::SheepFarm) as usize + 1) && self.wool < WOOL_WANTED && self.seek(Kind::SheepFarm, |g| g.found_lodge(Kind::SheepFarm, centre, town)) {
             return;
         }
-        // A leatherworker for coats, once there is wool, and hides or leather,
-        // and people will have nothing warm to wear by spring.
-        if afford(Kind::Leatherworker) && of(Kind::Leatherworker) == 0 && self.wool > 0 && self.leather + self.hides > 0 && self.undressed > 0 && self.seek(Kind::Leatherworker, |g| g.found_in_town(Kind::Leatherworker, centre, (48.0, 120.0))) {
-            return;
-        }
-        // A spinner once there is wool (beyond what the coats keep) or hemp
-        // to spin and people will have nothing warm to wear by spring.
-        if afford(Kind::Spinner) && of(Kind::Spinner) == 0 && (self.wool > WOOL_KEEP || self.hemp > 0) && self.undressed > 0 && self.seek(Kind::Spinner, |g| g.found_in_town(Kind::Spinner, centre, (48.0, 120.0))) {
+        // A spinner once there is wool or hemp to spin and people will have
+        // nothing warm to wear by spring.
+        if afford(Kind::Spinner) && of(Kind::Spinner) == 0 && (self.wool > 0 || self.hemp > 0) && self.undressed > 0 && self.seek(Kind::Spinner, |g| g.found_in_town(Kind::Spinner, centre, (48.0, 120.0))) {
             return;
         }
         // A weaver once there is yarn to weave and people will have nothing
@@ -534,10 +529,10 @@ impl Game {
         if afford(Kind::Potter) && of(Kind::Potter) == 0 && shingled && self.seek(Kind::Potter, |g| g.found_in_town(Kind::Potter, centre, (48.0, 120.0))) {
             return;
         }
-        // A tannery once a leatherworker is wanted (wool, and people with
-        // nothing warm to wear) or stands, and hides to tan: the leatherworker
-        // is locked till it does (`Kind::requires`).
-        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (self.wool > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
+        // A tannery once a leatherworker stands, or a weaver and people with
+        // nothing warm to wear (the leather for coats), and hides to tan:
+        // the leatherworker is locked till it does (`Kind::requires`).
+        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (of(Kind::Weaver) > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
             return;
         }
         if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Garrison) + of(Kind::MilitiaHall) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
