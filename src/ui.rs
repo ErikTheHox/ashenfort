@@ -1037,41 +1037,6 @@ const LOSS: [u8; 3] = art::pal::DANGER;
 pub(crate) const ENGAGE_RING: [u8; 3] = [240, 196, 70];
 pub(crate) const SHOOT_RING: [u8; 3] = [240, 96, 70];
 
-/// Where a good in the count is, for the goods table, when not all of it
-/// is in the stores: "IN STORES 12, WHERE MADE 5, ON THE WAY 3" - and
-/// what is beside the count: on the markets' stalls, and in use (carts
-/// out with the haulers, arms with the soldiers and villagers who drew
-/// them: `Game::in_use`).
-fn where_it_is(g: &Game, c: Cargo) -> String {
-    let [stores, waiting, carried] = g.count_parts(c).map(|n| c.shown(n));
-    let mut parts = Vec::new();
-    if waiting + carried > 0 {
-        parts.push(format!("IN STORES {stores}"));
-        if waiting > 0 {
-            parts.push(format!("WHERE MADE {waiting}"));
-        }
-        if carried > 0 {
-            parts.push(format!("ON THE WAY {carried}"));
-        }
-    }
-    let mut line = parts.join(", ");
-    let mut also = |text: String| {
-        if !line.is_empty() {
-            line.push_str(" ");
-        }
-        line.push_str(&text);
-    };
-    let stalls = c.shown(g.at_markets(c));
-    if stalls > 0 {
-        also(format!("+{stalls} AT MARKETS"));
-    }
-    let out = g.in_use(c);
-    if out > 0 {
-        also(format!("+{out} IN USE"));
-    }
-    line
-}
-
 /// The top bar's arrows (`Game::arrow_count`): every arrow the town has,
 /// and how many full quivers that is for each bowman - red under one,
 /// amber under two. The hover is the goods table as any other good's: iron
@@ -5071,37 +5036,42 @@ impl Session {
     /// its icon, how much the village has (AVAILABLE), how that changed
     /// yesterday (green up, red down), and what is made and used a day over
     /// the last few days, with an arrow for which way each goes
-    /// (`Game::flow_per_day`; owner, 2026-11-21).
+    /// (`Game::flow_per_day`; owner, 2026-11-21). The food's ends in a
+    /// TOTAL row, no icon, each column summed; no other text but the hint
+    /// (the owner, 2026-11-30).
     fn draw_goods_table(&self, frame: &mut Frame, goods: &[Cargo]) {
         let g = &self.game;
         // AVAILABLE is the count (`Game::count`): all the town has of a
         // good that no user has taken - in the stores, waiting where it
         // was made, on its way in someone's hands. YESTERDAY is how that
-        // figure changed. Where it is, when not all in the stores, is
-        // written out after the row (`where_it_is`).
-        type FlowRow = (Cargo, String, i64, String, (f32, i8), (f32, i8));
-        let rows: Vec<FlowRow> = goods.iter().map(|&c| {
+        // figure changed. (No cargo: the TOTAL row.)
+        type FlowRow = (Option<Cargo>, u32, i64, (f32, i8), (f32, i8));
+        let mut rows: Vec<FlowRow> = goods.iter().map(|&c| {
             // (Arrows by the arrow: `Cargo::shown`.)
             let (k, per) = (c.shown(1), c.shown(1) as f32);
             let scaled = |(v, trend): (f32, i8)| (v * per, trend);
-            (c, c.shown(g.count(c)).to_string(), g.changed_yesterday(c) as i64 * k as i64, where_it_is(g, c), scaled(g.flow_per_day(c, 0)), scaled(g.flow_per_day(c, 1)))
+            (Some(c), c.shown(g.count(c)), g.changed_yesterday(c) as i64 * k as i64, scaled(g.flow_per_day(c, 0)), scaled(g.flow_per_day(c, 1)))
         }).collect();
+        if goods == Cargo::EDIBLE.as_slice() {
+            let total = rows.iter().fold((None, 0, 0, (0.0, 0), (0.0, 0)), |t: FlowRow, r| (None, t.1 + r.1, t.2 + r.2, (t.3.0 + r.3.0, 0), (t.4.0 + r.4.0, 0)));
+            rows.push(total);
+        }
+        let name = |c: Option<Cargo>| c.map_or("TOTAL", Cargo::name);
         let heads = ["AVAILABLE", "YESTERDAY", "PRODUCTION", "CONSUMPTION"];
         let change = |d: i64| if d > 0 { (format!("+{d}"), GOOD) } else if d < 0 { (d.to_string(), WARN) } else { ("0".to_string(), DIM) };
         let rate = |v: f32| if v >= 10.0 || v == 0.0 { format!("{}", v.round() as u32) } else { format!("{v:.1}") };
         // (Each rate with room for its arrow beside it.)
         const ARROW: i32 = 7;
-        let name_w = rows.iter().map(|r| text_width(r.0.name())).max().unwrap_or(0);
-        let have_w = rows.iter().map(|r| text_width(&r.1)).chain([text_width(heads[0])]).max().unwrap_or(0);
+        let name_w = rows.iter().map(|r| text_width(name(r.0))).max().unwrap_or(0);
+        let have_w = rows.iter().map(|r| text_width(&r.1.to_string())).chain([text_width(heads[0])]).max().unwrap_or(0);
         let change_w = rows.iter().map(|r| text_width(&change(r.2).0)).chain([text_width(heads[1])]).max().unwrap_or(0);
-        let made_w = rows.iter().map(|r| text_width(&rate(r.4.0)) + ARROW).chain([text_width(heads[2])]).max().unwrap_or(0);
-        let used_w = rows.iter().map(|r| text_width(&rate(r.5.0)) + ARROW).chain([text_width(heads[3])]).max().unwrap_or(0);
+        let made_w = rows.iter().map(|r| text_width(&rate(r.3.0)) + ARROW).chain([text_width(heads[2])]).max().unwrap_or(0);
+        let used_w = rows.iter().map(|r| text_width(&rate(r.4.0)) + ARROW).chain([text_width(heads[3])]).max().unwrap_or(0);
 
         let gap = 2 * CHAR_W;
         // Columns: icon, name, available, change, production, consumption
         // (each to the right). Too many rows for the screen: two such
-        // columns side by side. Where a good is, when not all of it lies
-        // in the stores, is written under the table, a line a good.
+        // columns side by side.
         // (The top bar's icons and a line a row: the owner, 2026-11-29 -
         // 16 px icons and 18 px rows till then.)
         let name_x = art::TOP_ICON + 3;
@@ -5112,35 +5082,16 @@ impl Session {
         let col_w = used_x + used_w;
         let row_h = LINE + 1;
         let ty = TOP_BAR + 3;
-        // The food: whether it sees the town through winter (the owner,
-        // 2026-11-21; `Game::food_outlook`) - red if not till spring.
-        let lasts: Vec<(String, [u8; 3])> = if goods == Cargo::EDIBLE.as_slice() {
-            let o = g.food_outlook();
-            let first = match o.days {
-                Some(days) => (format!("LASTS {days} DAYS - SPRING IN {}", o.spring_in), if days < o.spring_in { WARN } else { GOOD }),
-                None => (format!("LASTS: MORE MADE THAN EATEN - SPRING IN {}", o.spring_in), GOOD),
-            };
-            let mut lines = vec![first, (format!("{} TO EAT - {} EATEN A DAY, {} MADE IN WINTER", o.held, o.eaten, o.made), DIM)];
-            // (What spoiled for want of barrels: it was made, and it is gone - said, not hidden.)
-            if g.spoiled[1] > 0 {
-                lines.push((format!("{} OF MEAT AND FISH SPOILED YESTERDAY - BARRELS IN THE STORE KEEP THEM", g.spoiled[1]), WARN));
-            }
-            lines
-        } else {
-            Vec::new()
-        };
-        let lasts: Vec<(String, [u8; 3])> = lasts.into_iter().chain(rows.iter().filter(|r| !r.3.is_empty()).map(|r| (format!("{}: {}", r.0.name(), r.3), INK))).collect();
-        let extra = lasts.len() as i32 * LINE;
         // (Above it all, the store its goods are kept in and how full.)
         let fill = store_fill(g, goods);
         let fill_h = if fill.is_some() { art::BUILDING_ICON + 2 } else { 0 };
-        let height = |per: usize| fill_h + LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE + extra;
+        let height = |per: usize| fill_h + LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
         let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
         let per = rows.len().div_ceil(cols);
         // (Room on the right too for the frame, thicker than the pad.)
         let w = cols as i32 * col_w + (cols as i32 - 1) * gap + 2 * NOTE_PAD + 3;
         let hint = "CLICK: WHERE IT IS MADE";
-        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(lasts.iter().map(|l| text_width(&l.0) + 2 * NOTE_PAD + 3).max().unwrap_or(0)).max(store_fill_w(fill) + 2 * NOTE_PAD + 3);
+        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(store_fill_w(fill) + 2 * NOTE_PAD + 3);
         let h = height(per);
         let fw = frame.w as i32;
         // (Clear of the side buttons, drawn over it otherwise.)
@@ -5156,14 +5107,17 @@ impl Session {
                 text(frame, x0 + x + w - text_width(h), y0, h, DIM);
             }
         }
-        for (k, (cargo, have, d, _, made, used)) in rows.iter().enumerate() {
+        for (k, (cargo, have, d, made, used)) in rows.iter().enumerate() {
             let x0 = left + (k / per) as i32 * (col_w + gap);
             let y = y0 + LINE + (k % per) as i32 * row_h;
             let ty = y + (art::TOP_ICON - CHAR_H) / 2;
-            let held = if have == "0" { DIM } else { INK };
-            art::goods_icon_small(frame, *cargo as usize, x0, y);
-            text(frame, x0 + name_x, ty, cargo.name(), held);
-            text(frame, x0 + have_x + have_w - text_width(have), ty, have, held);
+            let held = if *have == 0 { DIM } else { INK };
+            if let Some(c) = cargo {
+                art::goods_icon_small(frame, *c as usize, x0, y);
+            }
+            text(frame, x0 + name_x, ty, name(*cargo), held);
+            let have = have.to_string();
+            text(frame, x0 + have_x + have_w - text_width(&have), ty, &have, held);
             let (c, colour) = change(*d);
             text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, colour);
             // Made and used a day, each with its arrow: more made is good,
@@ -5177,10 +5131,7 @@ impl Session {
                 }
             }
         }
-        for (k, (line, colour)) in lasts.iter().enumerate() {
-            text(frame, left, y0 + LINE + per as i32 * row_h + k as i32 * LINE, line, *colour);
-        }
-        text(frame, left, y0 + LINE + per as i32 * row_h + extra, hint, DIM);
+        text(frame, left, y0 + LINE + per as i32 * row_h, hint, DIM);
     }
 
     /// The buildings that make these goods, those that made most this year
