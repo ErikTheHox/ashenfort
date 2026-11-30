@@ -220,6 +220,9 @@ pub enum Command {
     /// filled before every trade's, all of them, whatever the town plan
     /// wants (`Building::first`).
     Prioritise(u16, bool),
+    /// Switches a workplace off, or on again (`Building::disabled`): off, its
+    /// people go to other work and nothing is made or brought there.
+    Disable(u16, bool),
     /// Locks the population (newcomers grown only, into free beds, under
     /// the cap) or unlocks it; locked the first time, the cap is the
     /// villagers rounded up to the next POP_CAP_STEP.
@@ -230,7 +233,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 33] = [
+pub const TRADES: [Kind; 37] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -247,6 +250,7 @@ pub const TRADES: [Kind; 33] = [
     // The mines before the foresters (owner, 2026-11-21).
     Kind::CoalMine,
     Kind::IronMine,
+    Kind::SulphurMine,
     Kind::Woodcutter,
     Kind::Mill,
     Kind::Bakery,
@@ -257,6 +261,10 @@ pub const TRADES: [Kind; 33] = [
     Kind::Woodwright,
     Kind::Weaponsmith,
     Kind::Arrowsmith,
+    // (And the black powder workshops, as the smiths.)
+    Kind::PowderMaker,
+    Kind::BombForge,
+    Kind::CannonMaker,
     Kind::Stable,
     Kind::Smithy,
     Kind::Carpenter,
@@ -530,6 +538,14 @@ pub struct Game {
     pub wood_shields: u32,
     #[serde(default)]
     pub eggs: u32,
+    #[serde(default)]
+    pub sulphur: u32,
+    #[serde(default)]
+    pub powder: u32,
+    #[serde(default)]
+    pub cannons: u32,
+    #[serde(default)]
+    pub fire_shells: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -676,6 +692,10 @@ pub struct Game {
     /// lightning last struck.
     pub wildfires: Vec<fire::Wildfire>,
     pub strikes: Vec<(f32, f32, u64)>,
+    /// Where fire shells came down, their waves of fire still growing or
+    /// their smoke still rising (`war::Blast`).
+    #[serde(default)]
+    pub blasts: Vec<war::Blast>,
     /// What the village remembers (`remember.rs`): the dead waiting for the
     /// gravedigger; the graves dug - the graveyard, the plot and the day;
     /// remains where someone fell; buildings burned down, and when.
@@ -976,6 +996,10 @@ impl Game {
             wood_spears: 0,
             wood_shields: 0,
             eggs: 0,
+            sulphur: 0,
+            powder: 0,
+            cannons: 0,
+            fire_shells: 0,
             carts_out: [0, 0],
             carting: 0,
             ground_of: Vec::new(),
@@ -1033,6 +1057,7 @@ impl Game {
             snowmen: Vec::new(),
             wildfires: Vec::new(),
             strikes: Vec::new(),
+            blasts: Vec::new(),
             bodies: Vec::new(),
             losses: Vec::new(),
             foes: Vec::new(),
@@ -1299,12 +1324,12 @@ impl Game {
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
             }
-            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista);
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
-            if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                 self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
@@ -1379,6 +1404,10 @@ impl Game {
             Cargo::WoodSpears => self.wood_spears,
             Cargo::WoodShields => self.wood_shields,
             Cargo::Eggs => self.eggs,
+            Cargo::Sulphur => self.sulphur,
+            Cargo::Powder => self.powder,
+            Cargo::Cannons => self.cannons,
+            Cargo::FireShells => self.fire_shells,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1427,6 +1456,10 @@ impl Game {
             Cargo::WoodSpears => &mut self.wood_spears,
             Cargo::WoodShields => &mut self.wood_shields,
             Cargo::Eggs => &mut self.eggs,
+            Cargo::Sulphur => &mut self.sulphur,
+            Cargo::Powder => &mut self.powder,
+            Cargo::Cannons => &mut self.cannons,
+            Cargo::FireShells => &mut self.fire_shells,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -2367,6 +2400,17 @@ impl Game {
                     return Err("NOT A WORKPLACE");
                 }
                 b.first = on;
+                // (Put first, it is on again.)
+                b.disabled &= !on;
+                Ok(())
+            }
+            Command::Disable(i, off) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                if !b.built || b.jobs() == 0 || matches!(b.kind(), Kind::Logistics | Kind::TownHall | Kind::Market) {
+                    return Err("NOT A WORKPLACE");
+                }
+                b.disabled = off;
+                b.first &= !off;
                 Ok(())
             }
             Command::MakeOrder(i, cargo, n) => {
@@ -2398,6 +2442,12 @@ impl Game {
                 Ok(())
             }
             Command::Bulldoze(x, y) => {
+                // Stairs onto a wall go alone, the wall's own or ramparts,
+                // built or going up (the owner, 2026-11-30): the wall stays.
+                if let Some((line, st, _)) = self.stairs_at(x, y) {
+                    self.pull_down_stairs(line, st);
+                    return Ok(());
+                }
                 // (A wall's piece pulled down: what is left of its line, `trim_line`.)
                 let line = self.building_at(x, y).and_then(|i| self.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.sections.iter().chain(&l.gates).chain(&l.towers).any(|&j| j == i))));
                 self.bulldoze(x, y)?;
@@ -2439,6 +2489,10 @@ impl Game {
     /// Why this kind cannot be marked yet, if it cannot: a building it
     /// requires (`Kind::requires`) stands nowhere, not even as a site.
     pub fn locked(&self, kind: Kind) -> Option<&'static str> {
+        // (The black powder buildings, with that feature off: never.)
+        if kind.black_powder() && !BLACK_POWDER {
+            return Some("BLACK POWDER IS NOT IN THIS GAME");
+        }
         if self.locks_off {
             return None;
         }
@@ -2563,6 +2617,7 @@ impl Game {
                     return Err(match pose.kind {
                         Kind::CoalMine => "A COAL MINE MUST STAND ON A COAL NODE",
                         Kind::IronMine => "AN IRON MINE MUST STAND ON AN IRON NODE",
+                        Kind::SulphurMine => "A SULPHUR MINE MUST STAND ON A SULPHUR PIT",
                         _ => "A STONE QUARRY MUST STAND ON A STONE NODE",
                     });
                 }
@@ -2640,6 +2695,9 @@ impl Game {
             stones: false,
             auto_off: false,
             winding: 0,
+            aim: (0.0, 0.0),
+            drilled: 0,
+            aimed: (0, 0),
             progress: 0,
             builders: 0,
             heat: 0,
@@ -2686,6 +2744,7 @@ impl Game {
             orders: [0; 4],
             staff: None,
             first: false,
+            disabled: false,
             zone: building::full_zone(),
             road_stone: ROAD_BUDGET,
             kiln: 0,
@@ -2701,6 +2760,9 @@ impl Game {
                 Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::Ballista if c == Cargo::Bolts as usize => Flow::Pull,
+                Kind::CannonTower if c == Cargo::FireShells as usize => Flow::Pull,
+                // (An explosive storage gathers fire shells and powder.)
+                Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize => Flow::Pull,
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],
@@ -3685,6 +3747,8 @@ impl Game {
         let turn = self.clock.tick / 20;
         calendars.retain(|(i, _)| (*i as u64 + turn).is_multiple_of(FARM_CALENDAR_SPREAD));
         use rayon::prelude::*;
+        // (The ground others keep, sites too: no field sown on it.)
+        let keepers: Vec<Pose> = if calendars.is_empty() { Vec::new() } else { self.buildings.iter().flatten().filter(|b| b.kind().keeps_ground()).map(|b| b.pose).collect() };
         let world = &self.world;
         let mut jobs: Vec<(&mut Building, (Vec<(f32, f32)>, i32))> = Vec::with_capacity(calendars.len());
         let mut lands = calendars.into_iter().peekable();
@@ -3698,6 +3762,8 @@ impl Game {
         jobs.into_par_iter().for_each(|(b, land)| {
             let pose = b.pose;
             if let Some(sweep) = b.sweep.as_mut() {
+                let reach = land.1 as f32;
+                sweep.kept = keepers.iter().filter(|k| (k.x - pose.x).hypot(k.y - pose.y) < reach + k.reach_all()).copied().collect();
                 sweep.farm_calendar(&pose, world, land, season, year, day, yf);
             }
         });
@@ -4715,6 +4781,10 @@ pub(crate) const YARD_GOODS: [Cargo; 5] = [Cargo::Meat, Cargo::Hides, Cargo::Hon
 /// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
 /// wants filled, nor than the player allows (`Building::staff`).
 pub(super) fn places(b: &Building) -> u8 {
+    // (Switched off: nobody - `Building::disabled`.)
+    if b.disabled {
+        return 0;
+    }
     open_places(b).min(b.wanted).min(b.staff.unwrap_or(u8::MAX))
 }
 

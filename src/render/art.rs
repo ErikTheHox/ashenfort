@@ -445,6 +445,10 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/wood_spears.png"),
     include_bytes!("../../assets/ui/goods/wood_shields.png"),
     include_bytes!("../../assets/ui/goods/eggs.png"),
+    include_bytes!("../../assets/ui/goods/sulphur.png"),
+    include_bytes!("../../assets/ui/goods/black_powder.png"),
+    include_bytes!("../../assets/ui/goods/cannons.png"),
+    include_bytes!("../../assets/ui/goods/fire_shells.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its
@@ -531,6 +535,7 @@ building_pictures!(
     "quarry",
     "coal_mine",
     "iron_mine",
+    "sulphur_mine",
     "smithy",
     "carpenter",
     "smelter",
@@ -547,6 +552,7 @@ building_pictures!(
     "yard",
     "armory",
     "arrow_supply",
+    "explosive_storage",
     "bridge",
     "graveyard",
     "fire_brigade",
@@ -557,6 +563,9 @@ building_pictures!(
     "weaponsmith",
     "arrowsmith",
     "leatherworker",
+    "powder_maker",
+    "cannon_maker",
+    "bomb_forge",
     "garrison",
     "stone_wall",
     "moat",
@@ -565,6 +574,7 @@ building_pictures!(
     "ballista",
     "training_ground",
     "ramparts",
+    "cannon_tower",
     "town_hall",
 );
 pub const BUILDING_ICON: i32 = 14;
@@ -745,15 +755,17 @@ pub enum Sign {
     Full,
     Unhappy,
     Cold,
+    Disabled,
 }
 
-const SIGNS: [&[u8]; 6] = [
+const SIGNS: [&[u8]; 7] = [
     include_bytes!("../../assets/ui/status/fire.png"),
     include_bytes!("../../assets/ui/status/damaged.png"),
     include_bytes!("../../assets/ui/status/no_workers.png"),
     include_bytes!("../../assets/ui/status/full.png"),
     include_bytes!("../../assets/ui/status/unhappy.png"),
     include_bytes!("../../assets/ui/status/cold.png"),
+    include_bytes!("../../assets/ui/status/disabled.png"),
 ];
 pub const SIGN_ICON: i32 = 12;
 

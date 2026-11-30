@@ -23,6 +23,7 @@ const SOOT: &[Rgb] = &[[52, 48, 46], [40, 38, 38], [64, 60, 58]];
 const COAL: &[Rgb] = &[[40, 38, 42], [56, 54, 58]];
 const SPOIL: &[Rgb] = &[[140, 136, 128], [110, 106, 100]];
 const RUST: &[Rgb] = &[[130, 80, 56], [104, 66, 48]];
+const SULPHUR: &[Rgb] = &[[168, 148, 62], [130, 110, 52]];
 const BLOOD: &[Rgb] = &[[96, 36, 30], [78, 30, 26]];
 const FLOUR: &[Rgb] = &[[226, 220, 206], [208, 202, 188]];
 const SCRAPS: &[Rgb] = &[[120, 150, 70], [176, 128, 74], [150, 62, 52], [92, 70, 44]];
@@ -46,7 +47,7 @@ fn bare(w: &World, x: f32, y: f32) -> bool {
 fn half_width(pose: &Pose) -> f32 {
     match pose.parts()[0].shape {
         Shape::Rect(hw, _) => hw,
-        Shape::Disc(r) => r,
+        Shape::Disc(r) | Shape::Oct(r) => r,
     }
 }
 
@@ -64,6 +65,7 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
         Kind::CoalMine => ((0.0, front + 4.0), (2.0, 24.0), 90, COAL),
         Kind::Mine => ((0.0, front + 4.0), (2.0, 20.0), 60, SPOIL),
         Kind::IronMine => ((0.0, front + 4.0), (2.0, 20.0), 60, RUST),
+        Kind::SulphurMine => ((0.0, front + 4.0), (2.0, 20.0), 60, SULPHUR),
         Kind::Hunter => ((-3.0, front + 2.0), (1.0, 6.0), 25, BLOOD),
         Kind::Tavern => ((0.0, front + 6.0), (2.0, 14.0), 30, STRAW),
         Kind::Alehouse => ((0.0, front + 4.0), (1.5, 8.0), 20, STRAW),

@@ -40,6 +40,8 @@ pub(super) enum ArmyAct {
     AutoBuild(u16, bool),
     /// A tower's crew slider set (`Command::Crew`): the tower, how many.
     Crew(u16, u8),
+    /// A building's card's tab pressed on its panel (`Session::tabs`).
+    Tab(u16),
 }
 
 /// How a piece of a panel looks.
@@ -167,6 +169,15 @@ impl ArmyPanel {
         *y += PLANK_H + GAP;
     }
 
+    /// An order menu finished with its foot under `y`: as wide as its
+    /// widest row, closed by the X of a picked company.
+    fn fitted(mut self, y: i32) -> ArmyPanel {
+        self.w = self.w.max(self.pieces.iter().map(|q| q.x + q.w).max().unwrap_or(0) + PANEL_PAD);
+        self.h = y + PANEL_PAD - GAP;
+        self.close = Some(Close::Picked);
+        self
+    }
+
     /// The words for the piece under (mx, my), if it has any.
     pub fn tip_at(&self, mx: i32, my: i32) -> Option<String> {
         let (u, v) = (mx - self.x, my - self.y);
@@ -264,21 +275,19 @@ fn plank_w(label: &str) -> i32 {
     text_width(label) + 2 * art::BUTTON_EDGE.0 + 6
 }
 
-/// Where a company is, in a few words.
+/// The orders in a company's order menu, in a row.
+const ORDERS: [Order; 3] = [Order::Hold, Order::Guard, Order::Attack];
+
+/// The order menu's width before its pieces: its row of orders, each
+/// as wide as its word.
+fn orders_w() -> i32 {
+    ORDERS.iter().map(|o| plank_w(o.name())).sum::<i32>() + 2 * GAP + 2 * PANEL_PAD
+}
+
 /// How far trained, and what it is worth: "TRAINED 40% - +20% DAMAGE AND
 /// DEFENCE" (`Game::training`).
 fn training_line(trained: Option<(f32, f32)>) -> Option<String> {
     trained.map(|(share, more)| format!("TRAINED {:.0}% - +{:.0}% DAMAGE AND DEFENCE", share * 100.0, more * 100.0))
-}
-
-pub(super) fn company_state(c: &Company) -> String {
-    let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
-    match (c.formed, c.out) {
-        (false, _) => "AT HOME".to_string(),
-        (true, false) => "TURNED OUT".to_string(),
-        (true, true) if at_post => format!("{} - AT ITS POST", c.order.name()),
-        (true, true) => format!("{} - ON THE MARCH", c.order.name()),
-    }
 }
 
 impl Session {
@@ -286,30 +295,44 @@ impl Session {
     /// new company's size, `-` `+` and `HIRE`; what each recruit takes, and
     /// how much of it is in store; the companies raised there (a click picks
     /// one out); its rally point; a war stable's troop.
-    /// Is the own panel of the pinned building (or the held one) showing?
-    pub(super) fn own_panel(&self, held: bool) -> bool {
-        let close = Some(if held { Close::HeldPanel } else { Close::PinnedPanel });
-        [self.garrison_panel(), self.planner_panel(), self.paving_panel()].into_iter().flatten().any(|p| p.close == close)
+
+    /// A building's tabs under its name on its own panel, the panel's
+    /// pressed in (as on its card: `Row::Tabs`).
+    fn tab_planks(&self, p: &mut ArmyPanel, y: &mut i32, i: u16) {
+        if let Some([panel, card]) = self.tabs(i) {
+            let (w0, w1) = (super::card::tab_w(panel), super::card::tab_w(card));
+            p.put(PANEL_PAD, *y, w0, PLANK_H, panel.to_string(), INK, None, Look::Plank { chosen: true });
+            p.put(PANEL_PAD + w0 + 2, *y, w1, PLANK_H, card.to_string(), INK, Some(ArmyAct::Tab(i)), Look::Plank { chosen: false });
+            *y += PLANK_H + GAP;
+        }
     }
 
     pub(super) fn garrison_panel(&self) -> Option<ArmyPanel> {
         let game = &self.game;
-        let g = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.no_panel.contains(i)).find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
+        let g = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.store_tab.contains(i)).find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
         let b = game.buildings.get(g as usize)?.as_ref().filter(|b| b.built && is_garrison(b.kind()))?;
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
         // A tower or a ballista: staffed with its own crew, or let go.
-        if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+        if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
             let tower = b.kind() == Kind::Tower;
             p.line(&mut y, b.kind().name().to_string(), INK);
+            self.tab_planks(&mut p, &mut y, g);
             if tower {
                 p.line(&mut y, format!("ITS OWN CREW: {} OF {TOWER_ARCHERS} BOWMEN", b.residents), DIM);
                 let bows = b.goods[Cargo::Bows as usize];
                 let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
                 p.line(&mut y, format!("{bows} BOWS AND {arrows} ARROWS IN ITS STORE"), DIM);
+                // (Its training, a year staffed to the full: the owner, 2026-11-30.)
+                let more = game.tower_drill(g);
+                p.line(&mut y, format!("TRAINED {:.0}% - +{:.0}% DAMAGE", more / TRAIN_MOST * 100.0, more * 100.0), DIM);
                 p.line(&mut y, "OPEN PLACES: THOSE HIDING IN IT, THEN THE GUARDS".to_string(), DIM);
                 p.line(&mut y, "NO CREW: BOWMEN POSTED BY IT TAKE THEM ALL".to_string(), DIM);
+            } else if b.kind() == Kind::CannonTower {
+                p.line(&mut y, format!("ITS OWN CREW: {} OF {CANNON_CREW}", b.residents), DIM);
+                p.line(&mut y, format!("{} FIRE SHELLS IN ITS STORE", b.goods[Cargo::FireShells as usize]), DIM);
+                p.line(&mut y, "WITHOUT A CREW: FOUR OF A COMPANY POSTED BY IT".to_string(), DIM);
             } else {
                 p.line(&mut y, format!("ITS OWN CREW: {} OF {BALLISTA_CREW}", b.residents), DIM);
                 p.line(&mut y, format!("{} BOLTS IN ITS STORE", b.goods[Cargo::Bolts as usize]), DIM);
@@ -330,7 +353,7 @@ impl Session {
             } else {
                 match game.companies.iter().find(|c| c.home == g) {
                     Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
-                    None => p.planks(&mut y, &[("STAFF BALLISTA".to_string(), 0, ArmyAct::Hire(g, Arm::Bow), false)]),
+                    None => p.planks(&mut y, &[(if b.kind() == Kind::CannonTower { "STAFF CANNON TOWER" } else { "STAFF BALLISTA" }.to_string(), 0, ArmyAct::Hire(g, Arm::Bow), false)]),
                 }
             }
             p.h = y + PANEL_PAD - GAP;
@@ -338,6 +361,7 @@ impl Session {
         }
         let title = b.kind().name().to_string();
         p.line(&mut y, title, INK);
+        self.tab_planks(&mut p, &mut y, g);
         // (No limit to how many it raises since 2026-11-24, the owner's: a
         // company up to GARRISON_SIZE, however many are out already.)
         p.figure(PANEL_PAD, y, b.residents.to_string(), DIM, Look::Pic(art::Pic::People), format!("{} SOLDIERS BELONG TO IT", b.residents));
@@ -419,16 +443,16 @@ impl Session {
         Some(p)
     }
 
-    /// The picked company's order menu, at the bottom left with its foot at
-    /// `bottom`: its name, size and whereabouts, and the orders - the one
-    /// it is under pressed in.
+    /// The picked company's order menu: its name, its figures as pictures,
+    /// what its soldiers carry, and the orders - the one it is under
+    /// pressed in. No lines of words (the owner, 2026-11-30: "minimal");
+    /// the buttons only as wide as their words.
     pub(super) fn order_menu(&self) -> Option<ArmyPanel> {
         if self.picked.len() > 1 {
             return self.group_menu();
         }
         let c = self.game.company(*self.picked.first()?)?;
-        let w = 50;
-        let mut p = ArmyPanel::new(3 * w + 2 * GAP + 2 * PANEL_PAD);
+        let mut p = ArmyPanel::new(orders_w());
         let mut y = PANEL_PAD;
         p.line(&mut y, c.name(), INK);
         // Its figures as pictures on one line, the words in their tips
@@ -438,10 +462,6 @@ impl Session {
         y += LINE;
         let hiring = if c.short() { " - HIRING" } else { "" };
         x += p.figure(x, fy, format!("{}/{}", c.members.len(), c.size), if c.short() { WARN } else { DIM }, Look::Pic(art::Pic::People), format!("{} OF {} SOLDIERS{hiring}", c.members.len(), c.size)) + 2 * CHAR_W;
-        p.line(&mut y, company_state(c), DIM);
-        if let Some(line) = training_line(self.game.training(|s| s.company == c.id)) {
-            p.line(&mut y, line, DIM);
-        }
         // Its reach, in the colours of its rings on the map (the owner,
         // 2026-11-24: "all the information"): how far its bowmen shoot,
         // and the ground it goes out over against the dead.
@@ -489,7 +509,6 @@ impl Session {
         }
         if !gear.is_empty() {
             y += 2;
-            p.line(&mut y, "EQUIPMENT".to_string(), DIM);
             let mut x = PANEL_PAD;
             for (cargo, n) in gear {
                 let figure = n.to_string();
@@ -504,14 +523,11 @@ impl Session {
         }
         y += 3;
         let under = |o: Order| c.formed && c.out && c.order == o;
-        let orders = [Order::Hold, Order::Guard, Order::Attack].map(|o| (o.name().to_string(), w, ArmyAct::Order(c.id, o), under(o)));
+        let orders = ORDERS.map(|o| (o.name().to_string(), 0, ArmyAct::Order(c.id, o), under(o)));
         p.planks(&mut y, &orders);
         // (Moved with the right button: a click, or a line drawn out.)
-        p.planks(&mut y, &[("JOIN".to_string(), w, ArmyAct::Join(c.id), self.tool == Tool::Join(c.id)), ("DISBAND".to_string(), w, ArmyAct::Disband(c.id), false)]);
-        p.w = p.w.max(p.pieces.iter().map(|q| q.w).max().unwrap_or(0) + 2 * PANEL_PAD);
-        p.h = y + PANEL_PAD - GAP;
-        p.close = Some(Close::Picked);
-        Some(p)
+        p.planks(&mut y, &[("JOIN".to_string(), 0, ArmyAct::Join(c.id), self.tool == Tool::Join(c.id)), ("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]);
+        Some(p.fitted(y))
     }
 
     /// The order menu with several companies picked (the owner,
@@ -520,20 +536,16 @@ impl Session {
     fn group_menu(&self) -> Option<ArmyPanel> {
         let picked: Vec<&crate::sim::war::Company> = self.picked.iter().filter_map(|&c| self.game.company(c)).collect();
         let lead = picked.first()?.id;
-        let w = 50;
-        let mut p = ArmyPanel::new(3 * w + 2 * GAP + 2 * PANEL_PAD);
+        let mut p = ArmyPanel::new(orders_w());
         let mut y = PANEL_PAD;
         p.line(&mut y, format!("{} COMPANIES", picked.len()), INK);
         p.line(&mut y, format!("{} SOLDIERS", picked.iter().map(|c| c.members.len()).sum::<usize>()), DIM);
         y += 3;
         let under = |o: Order| picked.iter().all(|c| c.formed && c.out && c.order == o);
-        let orders = [Order::Hold, Order::Guard, Order::Attack].map(|o| (o.name().to_string(), w, ArmyAct::Order(lead, o), under(o)));
+        let orders = ORDERS.map(|o| (o.name().to_string(), 0, ArmyAct::Order(lead, o), under(o)));
         p.planks(&mut y, &orders);
-        p.planks(&mut y, &[("JOIN".to_string(), w, ArmyAct::Join(lead), self.tool == Tool::Join(lead)), ("DISBAND".to_string(), w, ArmyAct::Disband(lead), false)]);
-        p.w = p.w.max(p.pieces.iter().map(|q| q.w).max().unwrap_or(0) + 2 * PANEL_PAD);
-        p.h = y + PANEL_PAD - GAP;
-        p.close = Some(Close::Picked);
-        Some(p)
+        p.planks(&mut y, &[("JOIN".to_string(), 0, ArmyAct::Join(lead), self.tool == Tool::Join(lead)), ("DISBAND".to_string(), 0, ArmyAct::Disband(lead), false)]);
+        Some(p.fitted(y))
     }
 
     /// The companies an order for `c` goes to: all those picked, if it is
@@ -542,15 +554,29 @@ impl Session {
         if self.picked.contains(&c) { self.picked.clone() } else { vec![c] }
     }
 
+    /// The picked company's order menu just above the minimap's frame, its
+    /// right edge flush with the frame's (the owner, 2026-11-30: "down right
+    /// above the map area"), if it stands there (`laid_panels`).
+    pub(super) fn corner_menu(&self, fw: i32, fh: i32) -> Option<ArmyPanel> {
+        let (mut panels, corner) = self.laid_panels(fw, fh);
+        corner.then(|| panels.pop()).flatten()
+    }
+
     /// The garrison panel and the order menu as they stand on a `fw` x `fh`
-    /// screen (the menu's foot just above the build menu's tabs).
+    /// screen.
     pub(super) fn army_panels(&self, fw: i32, fh: i32) -> Vec<ArmyPanel> {
+        self.laid_panels(fw, fh).0
+    }
+
+    /// The panels laid out, and whether the order menu - the last of them -
+    /// stands above the minimap.
+    fn laid_panels(&self, fw: i32, fh: i32) -> (Vec<ArmyPanel>, bool) {
         // Each stands left of the cards open at the right and of the panel
         // before it, under the wave timer (the owner, 2026-11-28: what was
         // clicked and its panel together) - not past the left-hand buttons,
         // nor over the minimap. A building's panel has an X and a pin of
         // its own, and closes apart from its card (2026-11-29).
-        let (mx, my, ..) = super::minimap_rect(fw, fh);
+        let (mx, my, mw, _) = super::minimap_rect(fw, fh);
         let mut edge = self.dock_edge(fw);
         let dock = |mut p: ArmyPanel, edge: &mut i32| {
             if RIGHT_TOP + p.h > my - 2 {
@@ -571,10 +597,17 @@ impl Session {
             }
             panels.push(p);
         }
-        if let Some(p) = self.order_menu() {
-            panels.push(dock(p, &mut edge));
-        }
-        panels
+        let Some(mut p) = self.order_menu() else { return (panels, false) };
+        // The order menu just above the minimap's frame (drawn 4 pixels
+        // round it: `draw_minimap`) - where there is room under the wave
+        // timer (not at 320 x 180 UI pixels) and no panel open stands
+        // there: one does not move aside for it, under the mouse (a
+        // garrison's, its HIRE just clicked). Else among them, as before.
+        (p.x, p.y) = (mx + mw + 4 - p.w, my - 4 - 2 - p.h);
+        let over = |q: &ArmyPanel| q.x < p.x + p.w && q.x + q.w > p.x && q.y < p.y + p.h && q.y + q.h > p.y;
+        let corner = p.y >= RIGHT_TOP && !panels.iter().any(over);
+        panels.push(if corner { p } else { dock(p, &mut edge) });
+        (panels, corner)
     }
 
     /// The top of a panel `w` x `h` at `x` among those at the right: level
@@ -728,7 +761,7 @@ impl Session {
     pub(super) fn paving_panel(&self) -> Option<ArmyPanel> {
         let game = &self.game;
         let yard = |i: &u16| game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::PavingYard);
-        let i = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.no_panel.contains(i)).find(yard)?;
+        let i = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.store_tab.contains(i)).find(yard)?;
         let b = game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let inner = p.inner();
@@ -736,6 +769,7 @@ impl Session {
         let label_w = 7 * CHAR_W;
         let mut y = PANEL_PAD;
         p.line(&mut y, b.kind().name().to_string(), INK);
+        self.tab_planks(&mut p, &mut y, i);
         if !b.built {
             p.line(&mut y, "TAKES HOLD ONCE BUILT".to_string(), DIM);
         }
@@ -758,11 +792,12 @@ impl Session {
 
     pub(super) fn planner_panel(&self) -> Option<ArmyPanel> {
         let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::TownPlanner);
-        let i = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.no_panel.contains(i)).find(planner)?;
+        let i = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.store_tab.contains(i)).find(planner)?;
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let mut y = PANEL_PAD;
         p.line(&mut y, b.kind().name().to_string(), INK);
+        self.tab_planks(&mut p, &mut y, i);
         if !b.built {
             p.line(&mut y, "TAKES HOLD ONCE BUILT".to_string(), DIM);
         }
@@ -789,8 +824,12 @@ impl Session {
                 Ok(())
             }
             ArmyAct::Hire(g, arm) => self.game.apply(Command::Hire(g, self.hire_size, arm)).map(|()| {
-                if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista)) {
-                    self.say(if kind == Kind::Tower { "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY" } else { "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY" });
+                if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista | Kind::CannonTower)) {
+                    self.say(match kind {
+                        Kind::Tower => "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY",
+                        Kind::CannonTower => "THE CANNON TOWER IS STAFFED - ITS CREW IS ON THE WAY",
+                        _ => "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY",
+                    });
                 } else if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
                     self.picked = vec![id];
                     self.say(&format!("{name} HIRED - THEY MEET AT THE RALLY POINT"));
@@ -806,6 +845,12 @@ impl Session {
             ArmyAct::Zone(planner, slider, percent) => self.game.apply(Command::Zone(planner, slider, percent)),
             ArmyAct::AutoBuild(planner, on) => self.game.apply(Command::AutoBuild(planner, on)),
             ArmyAct::Crew(tower, size) => self.game.apply(Command::Crew(tower, size)),
+            ArmyAct::Tab(i) => {
+                if !self.store_tab.contains(&i) {
+                    self.store_tab.push(i);
+                }
+                Ok(())
+            }
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == [c] { Vec::new() } else { vec![c] };
                 Ok(())
@@ -846,6 +891,13 @@ impl Session {
         };
         (self.scale, self.cam.zoom) = view_ladder(self.pixel, self.finest)[0];
         (self.cam.x, self.cam.y) = at;
+    }
+
+    /// Whether a tower or ballista is under the point: a click there is
+    /// the building's, never its crew's, a posted company's or the villagers'
+    /// on it (the owner, 2026-11-30).
+    pub(super) fn tower_at(&self, wx: f32, wy: f32) -> bool {
+        self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()).is_some_and(|b| matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower))
     }
 
     /// The company whose soldier, or whose flag, is under (wx, wy), if any.

@@ -92,7 +92,7 @@ fn topic(game: &Game, n: &Npc, salt: u32) -> Icon {
         return Icon::House;
     }
     let trade = match game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind()) {
-        Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => Some(Icon::Miner),
+        Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine) => Some(Icon::Miner),
         Some(Kind::TownHall) => Some(Icon::Soldier),
         Some(Kind::Farm) => Some(Icon::Farmer),
         Some(Kind::Market) => Some(Icon::Trader),

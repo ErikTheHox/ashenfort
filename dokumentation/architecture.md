@@ -255,6 +255,13 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
   (`browser::fullscreen`, looked at each frame): left by the browser's own Esc, the box is
   unticked at once; asked for and not given, after a second.
 
+
+The wheel: miniquad's page script hands every `wheel` event to the game as it comes, and a page
+gets a notch, or a trackpad's flick with its momentum, as a stream of small events over many
+frames; `app::read_input` takes a step a frame, which took the whole zoom ladder at one flick. In
+a browser it goes by `ui::WheelBurst` instead (since 2026-11-30): a burst of events is one step,
+another every `WHEEL_REPEAT` while it goes on, a pause of `WHEEL_QUIET` or a turn the other way a
+new burst. Desktop wheels send an event a notch and keep a step a frame.
 ## Settings and key bindings (`settings.rs`)
 
 `Settings`: the pixel size, fullscreen, the autosave, and every rebindable action (`Action`: a
@@ -673,7 +680,7 @@ toward the dead, every `wall::BATTLEMENT` px past `MERLON`; a bar at each way in
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
-it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (10) across is laid pixel by pixel (`raster`), each
+it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (15; 10 until 2026-11-30) across is laid pixel by pixel (`raster`), each
 pixel keeping how far along (s) and across (d) it lies; `material(s, d)` gives stakes on the
 faces and the walkway's planks. `Game::plan_line` does all the work once - snaps an end onto a
 line of its kind within `WALL_SNAP`, else carries it into rock or water (`seal`, and a spur
@@ -694,6 +701,28 @@ dead go by their own map-wide field to the hall built over those costs (`Game::d
 refreshed with `far`), climbing a wall at `WALL_CLIMB_PACE` and wading a moat at
 `MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
+
+**Stairs pulled down alone (2026-11-30).** A wall's own stairs are pixels of its sections
+(laid with it, `plan_samples`), ramparts a building of their own; both are in `Line::stairs`.
+`Game::stairs_at` finds the stair with a step at a point (`stair_pixels` at each `st`, its place
+as a rampart's pose, `stair_pose`), and `Command::Bulldoze` asks it first:
+`pull_down_stairs` demolishes ramparts, or takes the wall's own steps out of their section's
+`Piece` and unstamps them, drops `st` from `stairs` and rebuilds the nav round them. The
+Clear tool's hover marks the stair, not the wall. The gatehouse's corner stones are four more
+parts of `GATEHOUSE` (`GATE_CORNER`); the stairs a wall lays beside a gatehouse stand clear of
+them (`stair_spots`' `by_gate`).
+
+**Moats waded by the living (2026-11-30).** A cell shut by a moat alone - its water (`M_MOAT`)
+and its banks' earth (`M_SITE`), no wall or trench in it, too little else to shut it - is open
+in `scan_cell` at base `COST_MOAT` (66: grass is 20, and wading is 0.3 of the pace), its wear 0;
+`blurred_cost` gives it no road's discount. So villagers' fields (`cost`), their carts, and
+soldiers' (`wade`, the rough grid, a company's field) lead across it where the way round is
+dearer. `dead_cost` tells the cell by that base (no other ground's base is 66: a const check)
+and gives it `COST_CLIMB`, as before. On the pixels, `World::pace_at` gives a moat's water
+`MOAT_WADE_PACE` (villagers, carts, `walk_secs`); `Game::wades` opens a moat's water and banks
+(`World::moat_bank`, also the dead's `Lay::blocked`) to a soldier's `step_to`, and `in_water`
+counts a moat, so soldiers and a company's anchor wade it at `MOAT_WADE_PACE`. Formation places
+(`open_to_soldiers`) still keep out of it; a villager's idle steps (`open_px`) too.
 
 **Streams waded (2026-11-26).** A cell shut by water alone, none of it deep, the sea or a
 mountain, where the water is narrow (`nav::narrow`: the shortest run of water through the cell's
@@ -752,7 +781,7 @@ orders to it are refused (`CREW_STAYS`). Its soldiers at home man it (`man_tower
 none on the door's side, where they would block the way up), in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`.
 **A tower shoots a stream, at many** (the owner, 2026-11-29; its crew and the guards and
 villagers up on it alike): each place looses once in `SHOOT_TICKS` on a beat of its own
-(`tower_beat`, `TOWER_BEAT`: ten up, an arrow every 5 ticks; fewer up, theirs still spread over
+(`tower_turn`, `TOWER_BEAT`: ten up, an arrow every 5 ticks; fewer up, theirs still spread over
 the 50), from where its bowman stands, and at one of the dead of its own - `tower_marks` takes
 the ten nearest the tower within its reach (one pass over the dead for a tower's guards,
 where each looked for the nearest before), `tower_mark` gives place `k` the `k`th of them, round
@@ -764,6 +793,14 @@ place on it). With no crew
 (`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
 the door and up to those places. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
 `man_towers`) off a tower soldiers man.
+**The first arrow at once** (the owner, 2026-11-30): `tower_turn` keeps on the tower
+(`Building::aimed`) the last tick one of its bowmen had a mark and the tick the fight began - a
+mark after more than `SHOOT_TICKS` with none; on that tick every bowman up on it looses, beat or
+not, then each goes back to their beat. **A tower's training** (the owner, 2026-11-30):
+`man_towers` adds a tick to `Building::drilled` (up to `TOWER_TRAIN_TICKS`) for every tower with a
+crew, a company manning it or anyone up on it (`drill_tower`); `tower_drill` is `TRAIN_MOST` x
+its share of a year, the `Arrow::more` of the guards' arrows from it, and in `loose` a soldier on a
+tower (`tower_under`) gets `fights_harder` plus whatever the tower's is above their own `drill`.
 
 **The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
 `stair_pixels` on the inside, kept only where steps and foot are on open ground); their pixels
@@ -879,6 +916,21 @@ in `generate_laid`:
   least `VALLEY_RIM` deep. The line kept clear east of the start is the floor's middle in 24
   pieces, and `lay_old_roads` lays a road along it to the gap, bridges and all, so no river
   cuts the valley in two;
+- a valley's side gorges (since 2026-11-30, [valley-ways-plan.md](valley-ways-plan.md)):
+  `valley_gorges` lays one or two (`Gorge`, a line of points and a half breadth `GORGE_HALF`
+  of the side, never under `GORGE_HALF_LEAST` px), north or south of the mouth where there is
+  room. The opening lies `GORGE_SPUR` of rock beyond where the east range stands full (lift
+  0.98, measured 40 px in from the edge) and at least `GORGE_EDGE` off the map's north and
+  south edges. The line runs straight in through the east range, then on the straight way
+  to a point 3% of the side into the floor `GORGE_EXIT` east of the start, wandering 4% of
+  the side either way, kept a spur and its own breadth from the floor's edge (the first
+  rock, 16 px at a time, from the floor's middle). `wall_lift` cuts every gorge out of the
+  lift last (the rim too), the cut's sides wandering by 30% of its half breadth; the line
+  joins the `roads`, so no lake lies in it and no general mountain across it. The gorges'
+  openings follow the mouth in `World::raid_ways`, their breadths in `raid_sizes`, and
+  `World::raid_gorge` marks them (taken from the map as made when a save loads). A stream
+  often runs down a gorge and out by its opening: the dead wade it, the living need a
+  bridge. `MAP_TURN` 7;
 - the land's `tilt` rises away from the ways' mouths (`Way::away`) instead of from every edge,
   so the water runs out by them and none is caught behind the walls.
 
@@ -1615,7 +1667,15 @@ be seen; during the update of each villager it is taken out), and is what `boat_
 Jobs are of two kinds. Farmers work a **sweep** (`sim/sweep.rs`): a best-first flood outward
 from the barn, ordered by distance bent with noise, so the worked ground grows as a ragged shape
 that flows around obstacles and stops at paths. Sowing, reaping and clearing forest are the same
-sweep with a different action. A sweep keeps to the farm's own land: the pixels nearer its barn
+sweep with a different action. Since 2026-11-30 every sweep floods across any open ground -
+roads, paths, bare rock, sand, gravel - and stops only at buildings, water and mountains, each
+task working only its own pixels (a barn on rock had reached no grass; a field beyond a road went
+unreaped). Before a farm's first sowing (`sow_year` 0) `Sweep::short_of_land` goes by `room`, the
+open ground on its land as `plan_field` would sow it (`open_room`, counted once a day). In its down
+time (`Sweep::idle`: no other task) a farm begins `Task::Tidy` once a day: the sweep steps to
+canopy or `C_STONES` pixels `in_field` - crops or stubble within `TIDY_REACH` in six of the eight
+ways - for its own hands only (`open_places` adds none), giving way to sowing, reaping and mowing;
+in winter `clearing` counts it as the farm's work. A sweep keeps to the farm's own land: the pixels nearer its barn
 than any other farm's (`land::owns`), so farms side by side split the ground between them and no
 pixel is flooded twice. With neighbours within 72 px a farm's land reaches further, 72 × √(1 +
 neighbours) up to 144 (`Game::farm_land`); the neighbours and the reach are taken anew whenever a
@@ -1975,8 +2035,8 @@ bench went from 2 ms a tick to 250 ms and back). Every change to a store goes th
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for the village's tools wearing out, which no longer happens there: tools wear where they are used (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
-sites - their `Kind::build_costs`, wood, stone and bricks (`brick_cost`, the smithy's, smelter's
-and weaponsmith's since 2026-11-25), each used a unit at a time as the work goes (`npc::due_next`,
+sites - their `Kind::build_costs`, wood, stone, bricks (`brick_cost`, the smithy's, smelter's
+and weaponsmith's since 2026-11-25) and iron ingots (`iron_cost`, the sulphur mine's since 2026-11-30: `building::BUILD_GOODS` goods, and `haul::trades` lists for a site whichever of them its kind takes), each used a unit at a time as the work goes (`npc::due_next`,
 `can_build`) and counted into the brick kiln's `tiles_wanted` - and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
 the main input, `Game::input_target`, and of the supplies; haulers top them up at a quarter,
 `FILL_HAUL_WEIGHT` in `haul_worth` unless urgent; the crew at half - `running_low` at the end of
@@ -2542,6 +2602,15 @@ something (prey, a building it tears at), in the town (`reached`, or its cell's 
 `DIR_GOAL`), or with no way known, is met where it stands, as soon as the company can get there.
 The dead in the air are not gone after (`lie_in_wait` leaves them out): they outfly a company.
 A new place within `GUARD_SHIFT` of the last keeps the last (no shuffling as the dead move on).
+A company of bowmen alone (every member's `arm.bow()`; since 2026-11-30) goes by `bow_aim`
+instead: its `Ground` is made with the gatehouses' cells shut (`Ground::new`'s `gates`, kept
+apart by `Ground::gated`), so it never routes out through one; any of the dead within
+`BOW_RANGE` of the anchor is `Aim::Fight` and `step_companies` lets it hold there
+(`hold` infinite for a company keeping its ground with no front line); `bow_place` stands it
+where it is when one of the `GUARD_TRACED` nearest of the dead has its way within `BOW_STAND`
+of the anchor, else takes it to the cell of its ground nearest the anchor that has the nearest
+of the dead within `BOW_STAND`, none of the other companies - where they stand or are going (their `lie`) - within `COMPANY_ROOM`. A camp's
+watch posts go through `near_side` from its centre (`lay_camp`).
 A blade breaks from the line only for the dead he can walk straight to (`nearest_on_foot`,
 `open_walk`: every cell on the line open on the soldiers' grid) - not one in a river or over it,
 which `go_to` would have taken him round to by a bridge. `tests/guard.rs`.
@@ -2694,19 +2763,25 @@ searching again every `SOLDIER_LOST` ticks - halted there on a march, the march 
 is where it stands; one given up as too far leaves it to go straight on
 as before (since 2026-11-26: `tests/pathing.rs`).
 
-**A building's card and its own panel close one at a time** (the owner, 2026-11-29: "each
-window in the garrison individually closable"; before, the panel had no X and went with the
-card's). A garrison's, a town planner's and a paving yard's panel carries `Close::PinnedPanel`
-(or `HeldPanel`), with an X and a pin of its own. `Session::close` puts the building in
-`no_card` (the card's X, while its panel shows) or `no_panel` (the panel's X, while its card
-shows); with the other already closed the building is let go (`pinned`/`held` to `None`).
-The card list and `dock_edge` leave out a `no_card` building, the three panel builders a
-`no_panel` one; both lists forget a building once it is neither pinned nor held, and a click
-on the building with one of the two closed brings both back.
+**A building opens one window; its card and its own panel are its tabs** (the owner,
+2026-11-30: "no building should ever launch 2 windows"; from 2026-11-29 the two were separate
+windows, each closed by its own X, and before that the panel stood beside the card with no X).
+`Session::tabs(i)` names the two tabs of a building with a panel of its own - ARMY for a built
+garrison, CREW for a built tower or ballista, PLAN for a town planner, ROADS for
+a paving yard; then the card's: SITE, STORE or WORK - or none. Such a building shows its panel
+unless it is in `Session::store_tab`, then its card (`card_shown`); the three panel builders
+leave out a `store_tab` building. The card carries the tabs as its first row (`Row::Tabs`,
+hit by `Card::tab_at`: the panel's tab takes it out of `store_tab`, and that press goes no
+further, so it does not land on the panel now drawn in the same place); the panel as two planks
+under its name (`tab_planks`, `ArmyAct::Tab` puts it in). `store_tab` forgets a building once
+it is neither pinned nor held, so it opens on its panel's tab each time. Either window's X lets
+the building go (`Close::Pinned`/`PinnedPanel` alike; `Held`/`HeldPanel` alike).
 
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
-garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
-picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
+garrison is pinned and on its ARMY tab; its card, on its STORE tab, then lays its goods four to a row to leave it room) and the
+picked company's order menu (`order_menu`, `Session::picked`; placed above the minimap by
+`laid_panels`, only where no panel open stands - else docked among them as before; `card_foot` keeps
+the cards off it, `corner_menu`), each an `ArmyPanel` of pieces -
 text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
 and hit-tested from the one layout. Each arm the garrison raises is a row as a smith's recipe
 (2026-11-26): its `kit` (and a quiver for bowmen) as goods icons with the store's figures, `WARN`
@@ -2714,7 +2789,9 @@ short of `hire_size`, `> NAME`, and `ArmyAct::Hire(g, arm)` at the row's end. A 
 `art::EYE`): `ArmyAct::Show` picks the company out and `show_company` takes the camera to it at
 the ladder's first step (`view_ladder`) - over its `anchor` when it is formed up, else over its
 garrison. `Session::company_at` finds the company under a click by its
-soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the map.
+soldiers or its flag - but a plain click where `Session::tower_at` finds a tower or ballista
+goes to the building, never to a company or villager on it (2026-11-30); `Tool::Move` and
+`Tool::Join` take the next click on the map.
 `Session::army_button` finds a button by its label, for tests that drive the panels.
 
 ## Renderer
@@ -2780,6 +2857,60 @@ Per frame:
    save from before shows them too. (`World::find_nodes` passes over a stone spot within
    `START_OPENING` of the start before it thins the spots to `NODE_SPACING`, so the next
    richest outside takes its place; it changes no ground, so `MAP_TURN` stays.)
+   **A sulphur pit** (black powder, `config::BLACK_POWDER`, since 2026-11-30) is a node whose
+   ore is `world::ORE_SULPHUR` - a tag, not a ground byte, so nothing about the ground, the
+   palette or a save's chunks changes. `find_nodes` rolls each square with enough rock by the
+   seed (`hash01`) and takes the highest rolls, `SULPHUR_SHARE` of the coal nodes' number and
+   one at least, none within `SULPHUR_CLEAR` of another node; `save::decode` adds the made
+   map's pits to a save that has none. `cracks_pass` draws it as a pit (hole, wall, a crust
+   whose lip wanders by the angle) where it draws others as cracks, and `particles` lets steam
+   rise from those in view. `Kind::SulphurMine` is a mine by `Kind::quarries`, so all that is
+   written for mines holds for it; it works by a stock of its own (`SULPHUR_KEEP`,
+   `Game::work_wanted`), not by an aim of the plan's, so the villagers never found one.
+   **The black powder workshops** are plain workshops: `npc::recipe` has what is carried to
+   each (sulphur; iron ingots), `npc::extras` the rest of each batch (coal and the barrel; a
+   barrel of powder; a cannon's wood and coal - taken together when the batch is done, so
+   nothing is used up while one is missing), `haul::supplies` what each keeps of those, and
+   `Game::stocked_up` when each stops (`POWDER_KEEP`, `SHELL_KEEP`, `CANNON_KEEP`). They are
+   `building::FETCHERS`. A cannon maker's iron is kept for `CANNON_HELD` cannons
+   (`Game::input_target`), not for a day's work. Their costs are `Kind::powder_cost`, taken as
+   they are (`raised` passes `Kind::black_powder` over). The explosive storage is a military
+   store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
+   what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as
+   `CANNON_PILES` in the cannon maker's. A yard that is the last part of either is railed, not
+   walled (the outline in `Pose::material`).
+   **The cannon tower** (`Kind::CannonTower`) goes wherever a tower and a ballista do (every
+   list of the two has it), and with the ballista is a `Kind::gun`: a machine its crew works at
+   `war::gun_places`, with no kit. `Kind::build_costs` has a fifth good for it, cannons
+   (`cannon_cost`): one, used at the last step of the work. In `man_towers` its crew loads it
+   (`Building::winding`, `CANNON_RELOAD` x `CANNON_CREW` crew-ticks); loaded, with a shell in
+   its store, `Game::fire_cannon` asks `cannon_aim` once in `CANNON_LOOK` ticks. `cannon_aim`
+   puts the dead on the ground within `CANNON_RANGE` into `Squares` of a blast's width, weighs
+   each as a blast's heart by those within `CANNON_BLAST` of it (every few of them when they
+   are more than 400), and gives the middle of the best, carried on by their mean `step` for
+   the shell's flight - or nothing when it holds fewer than `CANNON_WORTH`. The
+   shell is an `Arrow` with `shell` set; where it comes down `Game::blast` hurts the `CANNON_MOST`
+   nearest within the blast and pushes a `war::Blast` onto `Game::blasts`; `burn_blasts` (after
+   `fly_arrows`) hurts the dead the ring passed that tick, the nearest first, till
+   `Blast::burned` is `CANNON_BURN_MOST`, `Blast::ring` being the
+   ring's radius for a tick. Those felled are taken out by `step_dead` as any. The picture:
+   `render::cannons_pass` (the cannon turned to `Building::aim`, its flash while just shot),
+   the shell in `arrows_pass`, `blasts_pass` (burst, ring, charred ground fading), smoke in
+   `particles`, a lamp in `light`. `RAID_MUSTER` is 30 px beyond the cannon's reach while the
+   switch is on. Sounds: `Noise::Cannon` and `Noise::Blast`, played from stand-ins
+   (`art-todo.md`).
+   **The towers are of stone** (since 2026-11-30): `dead::burns` passes over
+   `dead::stone_tower` (the tower, the ballista, the cannon tower), so nothing sets one alight;
+   but `dead::tears` takes them in still - what the dead tear at and a giant clubs was what
+   burns, and a tower that did not burn would have stood for good (as the cannon tower did,
+   2026-11-30, till this). `Kind::stone_cost` gives the tower and the ballista `TOWER_STONE`
+   as it is. A tower on a wall (in a `wall::Line`'s `towers`) is the wall's from before it:
+   `Game::before_wall` (behind its outer face, by the tower's own v) keeps a skeleton there from
+   tearing at it (`building_beside`) or being lured to it (`lure`, `to_lured`); a giant clubs
+   it from anywhere. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
+   distance of its faces, held by `|u|, |v| <= a` and `|u| + |v| <= a * sqrt 2`, bounded as a
+   square where a shape's bounds are asked (2026-11-30); a fire shell's rings are `CANNON_BLAST`
+   10 and `CANNON_FIRE` 18 px since late that day (16 and 28 before, then 12 and 20).
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
@@ -2982,6 +3113,13 @@ or a moat, built or not. A laid piece's card is its whole line's (`card::line_ca
 each good any piece takes brought of the total (needed resources, since 2026-11-29; left of the total before), and the star while any piece goes up. `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
+Beside the star, a built workplace's switch (`Card::off`, `off_at`, the `POWER` glyph; since
+2026-11-30) sends `Command::Disable(i, off)`: `Building::disabled` makes `places()` 0 - so
+`assign` lets its people go as for any surplus - `Game::work_wanted` false, `haul::supplies`
+nothing but its horses' hay, and `why` `Why::Disabled`; the status overlay's `trouble` gives it
+`art::Sign::Disabled`. The plan founds no more of a trade while one of its kind stands short of
+hands (`plan_short`'s `full`), so a disabled workplace is never replaced. It and `first` exclude
+each other: each command clears the other.
 `Card::groups` splits a card's goods into named groups
 (a store's by `card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
 `size`, `cell_at` and `draw_card` alike.
@@ -3055,6 +3193,22 @@ the field with no way planned, walking by `drift`; `chop` uses `drift_round` for
 their own barn). Whoever is stopped short of the tree - `drift` sets the target to where they
 stand - fells it from there within `AXE_REACH`, else thinks again; and nobody goes on felling
 at a point with no canopy.
+
+**Farmers round what is in the field** (`drift_round`, 2026-11-30, the owner's). Stopped by
+their own barn, a farmer steps round it as before; stopped by anything else - a house, a market,
+a stable beside the field - `way_round` looks for a way to the target (`Nav::search`, at most
+`FARM_ROUND_CELLS` cells) into `Npc::round` (not saved), and `drift_round` drifts along it corner
+by corner, no ground worn; with none, or blocked on it, they stop and work from there, as `drift`
+does. Before, the step round the barn was taken there too: open, then the straight step blocked
+again, and they stepped to and fro a pixel all day. `pick_field_spot` with no ground to stand on
+leaves them where they are (it left the old target: a farmer come out walked back to their door,
+at work). Measured by `tests/farm_stuck.rs` (running.md).
+
+**No field on kept ground** (`Sweep::kept`, 2026-11-30, the owner's). At each farm's look at the
+calendar (`update_farms`) the poses of the `keeps_ground` buildings in reach, sites too, are put
+in its `Sweep::kept` (not saved); `plan_field` passes over their `Pose::owns` ground as over a
+path, and `sow` skips it. Before, a pen's site (no fence yet) had a field sown over it - 760 px of
+a pig farm's, 980 of a horse farm's - and a built pen's lane a few pixels.
 
 **The status overlay** (`ui::status`, R held): `trouble` gives each building's worst trouble;
 `draw_troubles` draws the signs and returns the one pointed at (a click pins its card);

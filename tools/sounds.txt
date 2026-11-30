@@ -12,6 +12,8 @@ bow_1|0.5|0|a longbow string released, one short taut bowstring thrum and snap, 
 arrow_hit_1|0.5|0|an arrow striking a dry old bone, one short sharp crack
 arrow_hit_2|0.5|0|an arrow striking bone and dry earth, short clack and thud
 ballista|1.5|0|a huge wooden crossbow let loose, its thick rope snapping forward, a deep wooden twang and a creak of timber
+cannon|2|0|a single huge deep boom of a heavy iron drum struck once outdoors, a sharp crack then a low rumble rolling away, no music
+blast|2.5|0|a big deep thump and a roaring whoosh of a bonfire flaring up all at once, crackling as it dies away, no music
 bolt_hit|0.8|0|a dull deep thump of a long pole landing in a sack of wet sand, then a sharp crack of a dry branch
 sword_1|0.6|0|a steel sword striking old bones, sharp bright clack
 sword_2|0.6|0|a sword blade cutting through a skeleton, crack and clatter
