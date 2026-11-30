@@ -127,6 +127,12 @@ pub fn run(args: &Args) {
             for zoom in ZOOMS {
                 shot(&game, &mut renderer, sx, sy, zoom, &format!("map_z{zoom}"), &args.out);
             }
+            // The sulphur pit nearest the start, close up (`config::BLACK_POWDER`).
+            let far = |n: &&(f32, f32, u8)| (n.0 - sx).hypot(n.1 - sy);
+            if let Some(pit) = game.world.nodes.iter().filter(|n| n.2 == crate::world::ORE_SULPHUR).min_by(|a, b| far(a).total_cmp(&far(b))) {
+                println!("sulphur: the nearest pit {:.0} px from the start", far(&pit));
+                shot(&game, &mut renderer, pit.0, pit.1, 1, "map_sulphur", &args.out);
+            }
             // The same spot through the year.
             for (i, name) in ["spring", "summer", "autumn", "winter"].iter().enumerate() {
                 game.clock.tick = (i as u64 * SEASON_DAYS as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
@@ -226,7 +232,7 @@ pub fn run(args: &Args) {
             let parts: Vec<String> = crate::world::GROUND_NAMES.iter().zip(ground).map(|(n, g)| format!("{n} {:.1}%", g as f32 / total)).collect();
             println!("ground: {}", parts.join("  "));
             let nodes = |ore: u8| w.nodes.iter().filter(|n| n.2 == ore).count();
-            println!("mine nodes: stone {} coal {} iron {}", nodes(crate::world::G_ROCK), nodes(crate::world::G_COAL), nodes(crate::world::G_IRON));
+            println!("mine nodes: stone {} coal {} iron {} sulphur {}", nodes(crate::world::G_ROCK), nodes(crate::world::G_COAL), nodes(crate::world::G_IRON), nodes(crate::world::ORE_SULPHUR));
             // Dense forest: 64-pixel blocks at least nine tenths under trees.
             let blocks = w.size / 64;
             let mut dense = 0;
@@ -3535,11 +3541,12 @@ fn ui_shots(game: Game, args: &Args) {
 fn gallery(args: &Args) {
     let mut world = World::blank(1280);
     // A field each of rock, coal and iron for the mines.
-    let mines = [(Kind::Mine, 120.5, G_ROCK), (Kind::CoalMine, 300.5, G_COAL), (Kind::IronMine, 480.5, G_IRON)];
+    // (And rock for a sulphur mine, whose pit has no ground of its own.)
+    let mines = [(Kind::Mine, 120.5, G_ROCK), (Kind::CoalMine, 300.5, G_COAL), (Kind::IronMine, 480.5, G_IRON), (Kind::SulphurMine, 660.5, crate::world::ORE_SULPHUR)];
     for (_, x0, ground) in mines {
         for y in 1030..1260 {
             for x in x0 as usize - 75..x0 as usize + 75 {
-                world.ground[y * world.size + x] = ground;
+                world.ground[y * world.size + x] = if ground == crate::world::ORE_SULPHUR { G_ROCK } else { ground };
             }
         }
     }
@@ -3677,7 +3684,7 @@ fn gallery(args: &Args) {
             _ => {}
         }
     }
-    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 480, 300.0, 1145.0)];
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 660, 390.0, 1145.0)];
     for (name, w, x, y) in big_shots {
         let mut frame = Frame::new(w, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);

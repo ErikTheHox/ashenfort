@@ -190,6 +190,8 @@ impl Pal {
         mat[M_SPOIL as usize] = [158, 154, 146];
         mat[M_SPOIL as usize + 1] = [108, 104, 100];
         mat[M_LIME as usize] = [222, 218, 206];
+        mat[M_SULPHUR as usize] = [226, 200, 70];
+        mat[M_SULPHUR as usize + 1] = [170, 138, 48];
         mat[M_RUST as usize] = [176, 104, 66];
         mat[M_RUST as usize + 1] = [124, 70, 50];
         mat[M_HIVE as usize] = [222, 190, 96];

@@ -120,16 +120,10 @@ pub fn pig_feed(b: &Building) -> u32 {
 pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
     use Cargo::*;
     if !b.built {
-        return match (b.kind().wood_cost() > 0, b.kind().stone_cost() > 0, b.kind().brick_cost() > 0) {
-            (true, true, true) => (&[Wood, Stone, RoofTiles], &[]),
-            (true, false, true) => (&[Wood, RoofTiles], &[]),
-            (false, true, true) => (&[Stone, RoofTiles], &[]),
-            (false, false, true) => (&[RoofTiles], &[]),
-            (true, true, false) => (&[Wood, Stone], &[]),
-            (true, false, false) => (&[Wood], &[]),
-            (false, true, false) => (&[Stone], &[]),
-            (false, false, false) => (&[], &[]),
-        };
+        // (Each kind's list made once: whichever of `Kind::build_costs` it takes.)
+        static SITES: [std::sync::OnceLock<Vec<Cargo>>; super::building::KINDS] = [const { std::sync::OnceLock::new() }; super::building::KINDS];
+        let takes = SITES[b.kind() as usize].get_or_init(|| b.kind().build_costs().into_iter().filter(|&(_, n)| n > 0).map(|(c, _)| c).collect());
+        return (takes, &[]);
     }
     match b.kind() {
         Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Potatoes, Wood, Coal], &[]),
@@ -161,6 +155,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Mine => (&[Hay, Tools], &[Stone]),
         Kind::CoalMine => (&[Hay, Tools], &[Coal]),
         Kind::IronMine => (&[Hay, Tools], &[IronOre]),
+        Kind::SulphurMine => (&[Hay, Tools], &[Sulphur]),
         Kind::Woodcutter => (&[Tools], &[Wood]),
         Kind::Forager => (&[], &[Food]),
         Kind::HayCutter => (&[], &[Hay]),

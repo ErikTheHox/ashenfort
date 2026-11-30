@@ -4248,6 +4248,32 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is marked");
 }
 
+/// Black powder (the owner, 2026-11-30): a sulphur mine waits for a brick
+/// kiln and a smelter, both built, stands only on a sulphur pit, and is
+/// built of iron ingots and bricks besides wood and stone - his figures as
+/// they are.
+#[test]
+fn a_sulphur_mine_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
+    if !BLACK_POWDER {
+        return;
+    }
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::SulphurMine), Some("BUILD A BRICK KILN BEFORE A SULPHUR MINE"));
+    game.locks_off = true;
+    let kiln = game.place(pose(Kind::TileKiln, 400.0, 120.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Smelter, 120.0, 400.0, 0.0, -1.0)).unwrap();
+    game.locks_off = false;
+    assert_eq!(game.locked(Kind::SulphurMine), Some("FINISH THE BRICK KILN BEFORE A SULPHUR MINE"), "its site is not enough");
+    game.finish(kiln);
+    assert_eq!(game.locked(Kind::SulphurMine), None);
+    let mine = pose(Kind::SulphurMine, 380.0, 380.0, 0.0, -1.0);
+    assert_eq!(game.place(mine).err(), Some("A SULPHUR MINE MUST STAND ON A SULPHUR PIT"));
+    game.world.nodes.push((380.0, 380.0, ashenfort::world::ORE_SULPHUR));
+    game.place(mine).unwrap();
+    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20], "wood, stone, bricks, iron ingots");
+}
+
 /// The villagers' first tavern goes as near the hall as it fits: houses
 /// all round it 60-120 px out, it is still put inside them, not out past
 /// them (the owner, 2026-11-24).

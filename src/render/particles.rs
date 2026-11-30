@@ -177,6 +177,13 @@ impl Particles {
                 }
             }
         }
+        // Steam out of the sulphur pits, worked or not.
+        for &(x, y, _) in game.world.nodes.iter().filter(|n| n.2 == crate::world::ORE_SULPHUR && n.0 >= x0 && n.1 >= y0 && n.0 <= x1 && n.1 <= y1) {
+            if self.puffs.len() < MAX_SMOKE && self.rng.f32() < 1.6 * dt / z {
+                let (x, y) = (x + self.rng.range(-3.0, 3.0), y + self.rng.range(-3.0, 3.0));
+                self.puffs.push(Puff { x, y, vx: self.rng.range(-1.0, 1.0), vy: self.rng.range(-1.0, 1.0), age: 0.0, life: self.rng.range(3.0, 6.0), seed: self.rng.next_u64() as u32, tint: Some(STEAM) });
+            }
+        }
         for n in game.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Fire && n.path.len() <= n.next && (n.tx - n.x).hypot(n.ty - n.y) <= 1.0) {
             let Some(b) = game.buildings.get(n.dest as usize).and_then(|b| b.as_ref()) else { continue };
             if b.pose.x >= x0 && b.pose.y >= y0 && b.pose.x <= x1 && b.pose.y <= y1 && self.puffs.len() < MAX_SMOKE && self.rng.f32() < 0.6 * dt / z {

@@ -403,6 +403,12 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
     (world.stones, world.stone_count) = (made.stones, made.stone_count);
     world.peaks = made.peaks;
     world.raid_sizes = made.raid_sizes;
+    // (A save from before the black powder feature has no sulphur pits:
+    // those of its map made anew, as a new game on it would have.)
+    let pit = |n: &&(f32, f32, u8)| n.2 == crate::world::ORE_SULPHUR;
+    if !world.nodes.iter().any(|n| pit(&n)) {
+        world.nodes.extend(made.nodes.iter().filter(pit).copied());
+    }
     for Chunk { at, layer, px } in body.chunks.iter().filter(|_| !map_changed) {
         if *at as usize >= world.made.len() || *layer >= 4 || px.len() != CHUNK * CHUNK {
             return Err(damaged());

@@ -445,6 +445,10 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/wood_spears.png"),
     include_bytes!("../../assets/ui/goods/wood_shields.png"),
     include_bytes!("../../assets/ui/goods/eggs.png"),
+    include_bytes!("../../assets/ui/goods/sulphur.png"),
+    include_bytes!("../../assets/ui/goods/black_powder.png"),
+    include_bytes!("../../assets/ui/goods/cannons.png"),
+    include_bytes!("../../assets/ui/goods/fire_shells.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its
@@ -531,6 +535,7 @@ building_pictures!(
     "quarry",
     "coal_mine",
     "iron_mine",
+    "sulphur_mine",
     "smithy",
     "carpenter",
     "smelter",

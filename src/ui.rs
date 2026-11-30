@@ -257,6 +257,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Mine),
             Tool::Build(Kind::CoalMine),
             Tool::Build(Kind::IronMine),
+            Tool::Build(Kind::SulphurMine),
         ],
     ),
     (
@@ -649,6 +650,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "STANDS ON A SULPHUR PIT, OF WHICH THERE ARE FEW: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -768,6 +770,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Mine => "quarry",
         Kind::CoalMine => "coal_mine",
         Kind::IronMine => "iron_mine",
+        Kind::SulphurMine => "sulphur_mine",
         Kind::Smithy => "smithy",
         Kind::Carpenter => "carpenter",
         Kind::Smelter => "smelter",
@@ -883,13 +886,14 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// the order their tables list them: weapons, armour, then what is shot;
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-pub const TOP_ARMS: [Cargo; 10] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
-pub const TOP_OTHERS: [Cargo; 18] = [
+pub const TOP_ARMS: [Cargo; 13] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Cannons, Cargo::FireShells, Cargo::Powder];
+pub const TOP_OTHERS: [Cargo; 19] = [
     Cargo::Hemp,
     Cargo::Honey,
     Cargo::Hay,
     Cargo::Hides,
     Cargo::IronOre,
+    Cargo::Sulphur,
     Cargo::Leather,
     Cargo::Wool,
     Cargo::Yarn,
@@ -904,6 +908,12 @@ pub const TOP_OTHERS: [Cargo; 18] = [
     Cargo::Carts,
     Cargo::HorseCarts,
 ];
+
+/// A build menu tab's tools, in its order: `MENU`'s - without the black
+/// powder buildings while that feature is off (`config::BLACK_POWDER`).
+fn menu_tools(tab: usize) -> Vec<Tool> {
+    MENU[tab].1.iter().copied().filter(|t| BLACK_POWDER || !matches!(t, Tool::Build(k) if k.black_powder())).collect()
+}
 
 /// A top bar figure's picture: one of its own, or a good's.
 #[derive(Clone, Copy)]
@@ -1759,7 +1769,7 @@ impl Session {
         if self.game.hall.is_none() {
             return [vec![(tool_name(HALL_BUTTON), Button::Pick(HALL_BUTTON))], Vec::new()];
         }
-        let items = self.menu.map_or(Vec::new(), |c| MENU[c].1.iter().map(|&tool| (tool_name(tool), Button::Pick(tool))).collect());
+        let items = self.menu.map_or(Vec::new(), |c| menu_tools(c).into_iter().map(|tool| (tool_name(tool), Button::Pick(tool))).collect());
         [items, MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()]
     }
 
@@ -1869,7 +1879,8 @@ impl Session {
         // a digit picks from it, 1 the top, 0 the tenth; with none, 1 to 4
         // are the speeds (the tabs are the bottom row of letters since
         // 2026-11-24).
-        let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { self.menu.map(|c| MENU[c].1) };
+        let tools = self.menu.map(menu_tools);
+        let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { tools.as_deref() };
         // (Not the digits of a figure being typed.)
         if let (false, Some(list), Some(&d)) = (typed_figure, list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
             // (A digit picks from the list, not a speed.)
@@ -3484,7 +3495,7 @@ impl Session {
             Kind::Forager => format!("{workers} - FORAGE NEARBY {:.0}", g.forage_around(b.pose.x, b.pose.y)),
             Kind::HayCutter => format!("{workers}{held}"),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
             }
@@ -5216,7 +5227,9 @@ impl Session {
         // (All the food: shown by the bread, not forage's mushroom.)
         goods.push((TopPic::Good(Cargo::Bread as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
-        for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
+        // (The black powder goods only while that feature is on.)
+        let on = |c: &Cargo| BLACK_POWDER || !c.black_powder();
+        for (icon, group) in [(Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
             let total: u32 = group.iter().map(|&c| g.count(c)).sum();
             goods.push((TopPic::Good(icon as usize), total.to_string(), if warn { WARN } else { by_change(change(&group)) }, Tip::Goods(group)));

@@ -1983,8 +1983,8 @@ bench went from 2 ms a tick to 250 ms and back). Every change to a store goes th
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for the village's tools wearing out, which no longer happens there: tools wear where they are used (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
-sites - their `Kind::build_costs`, wood, stone and bricks (`brick_cost`, the smithy's, smelter's
-and weaponsmith's since 2026-11-25), each used a unit at a time as the work goes (`npc::due_next`,
+sites - their `Kind::build_costs`, wood, stone, bricks (`brick_cost`, the smithy's, smelter's
+and weaponsmith's since 2026-11-25) and iron ingots (`iron_cost`, the sulphur mine's since 2026-11-30: `building::BUILD_GOODS` goods, and `haul::trades` lists for a site whichever of them its kind takes), each used a unit at a time as the work goes (`npc::due_next`,
 `can_build`) and counted into the brick kiln's `tiles_wanted` - and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
 the main input, `Game::input_target`, and of the supplies; haulers top them up at a quarter,
 `FILL_HAUL_WEIGHT` in `haul_worth` unless urgent; the crew at half - `running_low` at the end of
@@ -2793,6 +2793,16 @@ Per frame:
    save from before shows them too. (`World::find_nodes` passes over a stone spot within
    `START_OPENING` of the start before it thins the spots to `NODE_SPACING`, so the next
    richest outside takes its place; it changes no ground, so `MAP_TURN` stays.)
+   **A sulphur pit** (black powder, `config::BLACK_POWDER`, since 2026-11-30) is a node whose
+   ore is `world::ORE_SULPHUR` - a tag, not a ground byte, so nothing about the ground, the
+   palette or a save's chunks changes. `find_nodes` rolls each square with enough rock by the
+   seed (`hash01`) and takes the highest rolls, `SULPHUR_SHARE` of the coal nodes' number and
+   one at least, none within `SULPHUR_CLEAR` of another node; `save::decode` adds the made
+   map's pits to a save that has none. `cracks_pass` draws it as a pit (hole, wall, a crust
+   whose lip wanders by the angle) where it draws others as cracks, and `particles` lets steam
+   rise from those in view. `Kind::SulphurMine` is a mine by `Kind::quarries`, so all that is
+   written for mines holds for it; it works by a stock of its own (`SULPHUR_KEEP`,
+   `Game::work_wanted`), not by an aim of the plan's, so the villagers never found one.
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
