@@ -8168,6 +8168,68 @@ fn wall_placement_rules_and_joins() {
     assert!((start.x - 200.0).abs() < 1.0 && (start.y - 80.0).abs() < 1.0, "starting exactly on its end: {:.1},{:.1}", start.x, start.y);
 }
 
+/// A gatehouse is stone (the owner, 2026-11-30: "make the gate house in
+/// stone and not wood, visually i mean, add corner stones or protruding
+/// corners like the tower has"): every pixel of one built is the stone
+/// wall's or the way through - so the dead still take it for the wall -
+/// and a corner stone stands out past each corner, beyond both its sides.
+#[test]
+fn a_gatehouse_is_stone_with_a_stone_at_each_corner() {
+    let mut game = bare_game(59);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    lay(&mut game, Kind::StoneWall, (60.0, 256.0), None, (452.0, 256.0));
+    let g = game.cut_gate(256.0, 256.0).unwrap();
+    game.finish(g);
+    let gate = game.buildings[g as usize].as_ref().unwrap().pose;
+    let mut odd = Vec::new();
+    gate.pixels(0.0, |x, y, _, _| {
+        let c = game.world.cover[game.world.idx(x as usize, y as usize)];
+        if !is_stone_wall(c) && c != M_GATE {
+            odd.push((x, y, c));
+        }
+    });
+    assert!(odd.is_empty(), "all stone or the way through: {odd:?}");
+    let (u, v) = (GATEHOUSE_LEN / 2.0 + GATE_CORNER / 2.0 - 1.5, WALL_WIDTH / 2.0 + 4.0 + GATE_CORNER / 2.0 - 1.5);
+    for (su, sv) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+        let (x, y) = gate.world(su * u, sv * v);
+        assert!(is_stone_wall(game.world.cover[game.world.idx(x as usize, y as usize)]), "a corner stone out past its corner at {x},{y}");
+    }
+}
+
+/// Stairs onto a wall come down alone (the owner, 2026-11-30: "allow the
+/// destruction of ramparts up onto the wall during construction and
+/// after"): Clear on the wall's own stairs, the wall going up and again
+/// built, takes those steps and nothing else - the wall keeps every
+/// section, the steps are open ground and do not come back as it is
+/// finished; on ramparts set on it, they alone, even where a step lies
+/// against the wall's face.
+#[test]
+fn stairs_come_down_alone_and_the_wall_stays() {
+    for built in [false, true] {
+        let mut game = bare_game(58);
+        game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+        let plan = game.plan_line(Kind::StoneWall, (60.0, 256.0), None, (452.0, 256.0), false);
+        let wall = game.place_line(plan, built).unwrap();
+        let counts = |g: &Game| g.lines[wall as usize].as_ref().map(|l| (l.sections.len(), l.stairs.len())).unwrap();
+        let (sections, stairs) = counts(&game);
+        assert!(stairs >= 2, "the wall lays stairs of its own: {stairs}");
+        let step = (200..300).flat_map(|y| (60..452).map(move |x| (x as f32 + 0.5, y as f32 + 0.5))).find(|&(x, y)| game.stairs_at(x, y).is_some()).expect("a step of the wall's own stairs");
+        let (_, st, _) = game.stairs_at(step.0, step.1).unwrap();
+        let steps = game.lines[wall as usize].as_ref().map(|l| ashenfort::sim::wall::stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH)).unwrap();
+        game.apply(Command::Bulldoze(step.0, step.1)).unwrap();
+        assert_eq!(counts(&game), (sections, stairs - 1), "the wall whole, one stair the fewer (built: {built})");
+        for i in game.lines[wall as usize].as_ref().unwrap().sections.clone() {
+            game.finish(i);
+        }
+        assert!(steps.iter().all(|&(x, y, _)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING), "its steps open ground, the wall finished (built: {built})");
+        // Ramparts set on it: they alone, from a step by the wall's face.
+        let r = (0..60).find_map(|k| game.add_rampart(100.0 + k as f32 * 5.0, 256.0).ok()).expect("ramparts set on the wall");
+        let face = game.buildings[r as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter().map(|&(x, y, ..)| (x as f32 + 0.5, y as f32 + 0.5)).min_by(|a, b| (a.1 - 256.0).abs().total_cmp(&(b.1 - 256.0).abs())).unwrap();
+        game.apply(Command::Bulldoze(face.0, face.1)).unwrap();
+        assert!(game.buildings[r as usize].is_none() && counts(&game).0 == sections, "the ramparts gone, the wall whole (built: {built})");
+    }
+}
+
 /// A moat dug along a wall lies outside it, its length, with a gap before
 /// each gatehouse; it shuts the ground it lies on.
 #[test]

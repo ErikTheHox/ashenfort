@@ -855,8 +855,16 @@ const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 
 // (its pixels are its own: `wall::Piece`).
 const RAMPART: [Part; 1] = [rect(0.0, 0.0, STAIR_WIDTH / 2.0, STAIR_DEPTH / 2.0)];
 // A gatehouse set into a wall: GATEHOUSE_LEN along it, standing proud of
-// both faces.
-const GATEHOUSE: [Part; 1] = [rect(0.0, 0.0, GATEHOUSE_LEN / 2.0, WALL_WIDTH / 2.0 + 4.0)];
+// both faces; a corner stone at each corner, further out still.
+const GATE_U: f32 = GATEHOUSE_LEN / 2.0;
+const GATE_V: f32 = WALL_WIDTH / 2.0 + 4.0;
+const GATEHOUSE: [Part; 5] = [
+    rect(0.0, 0.0, GATE_U, GATE_V),
+    rect(GATE_U, GATE_V, GATE_CORNER / 2.0, GATE_CORNER / 2.0),
+    rect(-GATE_U, GATE_V, GATE_CORNER / 2.0, GATE_CORNER / 2.0),
+    rect(GATE_U, -GATE_V, GATE_CORNER / 2.0, GATE_CORNER / 2.0),
+    rect(-GATE_U, -GATE_V, GATE_CORNER / 2.0, GATE_CORNER / 2.0),
+];
 // A wooden tower: a platform on posts, standing well proud of the wall on
 // every side; a square bastion of logs at each corner and a box at the
 // middle of each edge but the door's, further out still.
@@ -1940,24 +1948,41 @@ impl Pose {
         // it, its walkway of flagstones going over the top. (Of stone as its
         // wall is since 2026-11-29 - the owner: "the wall gate needs to be
         // stone"; of timber till then, stakes and planks, though the dead
-        // had not burnt it since 2026-11-25.)
+        // had not burnt it since 2026-11-25.) Since 2026-11-30 (the owner:
+        // "make the gate house in stone and not wood, visually") dressed
+        // stone, its joints staggered - lines straight across read as
+        // planks - outlined dark, a pale corner stone standing out at each
+        // corner. (All of it stone wall's materials: to the dead it is the
+        // wall's, `is_stone_wall`.)
         if self.kind == Kind::Gate {
             let (along, across) = (u.round() as i32, v.abs());
             let opening = 4.0;
+            // The way through, as wide end to end: its leaves swung back
+            // into the piers, not into it (where a soldier's way through
+            // grazed them, 2026-11-30).
             if u.abs() < opening {
-                return if u.abs() > opening - 1.5 && across > WALL_WIDTH / 2.0 - 1.0 { M_MASONRY + 1 } else { M_GATE };
+                return M_GATE;
+            }
+            if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
+                return M_FLAGS + 1;
             }
             if u.abs() < opening + 2.0 {
-                return M_MASONRY;
+                return if u.abs() < opening + 1.5 && across > WALL_WIDTH / 2.0 - 1.0 { M_MASONRY + 1 } else { M_MASONRY };
             }
-            return if across > WALL_WIDTH / 2.0 + 1.0 || u.abs() > GATEHOUSE_LEN / 2.0 - 1.5 {
+            // A corner stone: one pale block.
+            if parts[1..].iter().any(|p| p.holds(u, v, 0.0)) {
+                return M_MASONRY + 1;
+            }
+            if across > WALL_WIDTH / 2.0 + 1.0 || u.abs() > GATEHOUSE_LEN / 2.0 - 2.5 {
                 // (Merlons and slits, as along the wall.)
-                if along.rem_euclid(2) == 0 { M_MASONRY + 1 } else { M_MASONRY }
-            } else if (across.round() as i32).rem_euclid(3) == 0 {
-                M_FLAGS + 1
-            } else {
-                M_FLAGS
-            };
+                return if along.rem_euclid(2) == 0 { M_MASONRY + 1 } else { M_MASONRY };
+            }
+            // Courses 3 px deep, each block 5 long, every other course
+            // set over by half a block.
+            let (cu, cv) = (u + GATE_U, v + GATE_V);
+            let course = (cv / 3.0).floor() as i32;
+            let joint = cv.rem_euclid(3.0) < 1.0 || (cu + 2.5 * course.rem_euclid(2) as f32).rem_euclid(5.0) < 1.0;
+            return if joint { M_FLAGS + 1 } else { M_FLAGS };
         }
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
