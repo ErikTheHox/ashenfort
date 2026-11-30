@@ -349,6 +349,9 @@ pub struct Blast {
     pub y: f32,
     pub tick: u64,
     pub more: f32,
+    /// How many of the dead its fire has burned, of CANNON_BURN_MOST.
+    #[serde(default)]
+    pub burned: u8,
 }
 
 impl Blast {
@@ -1600,10 +1603,10 @@ impl Game {
 
     /// What a cannon tower aims at: the middle of the fullest blast among
     /// the dead on the ground within CANNON_RANGE - of those within
-    /// CANNON_BLAST of one of them, the most (a giant or a necromancer
-    /// counting CANNON_WORTH) - carried on by how they went last tick, for
-    /// as long as the shell flies. None where no blast would be worth
-    /// CANNON_WORTH: a shell is not spent on stragglers. (The dead in reach
+    /// CANNON_BLAST of one of them, the most - carried on by how they went
+    /// last tick, for as long as the shell flies. None where no blast would
+    /// hold CANNON_WORTH of them: a shell is not spent on stragglers, nor on
+    /// a giant alone. (The dead in reach
     /// by squares of a blast's width, `Squares`, so each is weighed against
     /// its neighbours only.)
     pub fn cannon_aim(&self, b: u16) -> Option<(f32, f32)> {
@@ -1613,7 +1616,10 @@ impl Game {
             return None;
         }
         let place = |i: u32| (self.skeletons[near[i as usize]].x, self.skeletons[near[i as usize]].y);
-        let worth = |i: u32| if matches!(self.skeletons[near[i as usize]].kind, super::dead::DeadKind::Giant | super::dead::DeadKind::Necromancer) { CANNON_WORTH } else { 1 };
+        // (Each counts as one, a giant too: measured 2026-11-30, with a
+        // giant worth three the towers spent seven shells on each giant left
+        // standing alone - the ballistas' work.)
+        let worth = |_: u32| 1u32;
         let squares = super::squares::Squares::of(CANNON_BLAST, (0..near.len() as u32).map(place));
         let within = |(x, y): (f32, f32), i: u32| (place(i).0 - x).powi(2) + (place(i).1 - y).powi(2) < CANNON_BLAST * CANNON_BLAST;
         // (Of a great many, every few of them tried as a blast's heart.)
@@ -1677,15 +1683,18 @@ impl Game {
     /// wave of fire sets out from there (`burn_blasts`). Nothing of the
     /// town's is harmed (the owner, 2026-11-30).
     fn blast(&mut self, x: f32, y: f32, more: f32) {
-        for k in 0..self.skeletons.len() {
-            let d = &self.skeletons[k];
-            if d.kind.flies() || (d.x - x).powi(2) + (d.y - y).powi(2) >= CANNON_BLAST * CANNON_BLAST {
-                continue;
-            }
+        // (The CANNON_MOST nearest of them, no more.)
+        let mut struck: Vec<(f32, usize)> = (0..self.skeletons.len())
+            .filter(|&k| !self.skeletons[k].kind.flies() && self.skeletons[k].hp > 0)
+            .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
+            .filter(|&(far, _)| far < CANNON_BLAST * CANNON_BLAST)
+            .collect();
+        struck.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for &(_, k) in struck.iter().take(CANNON_MOST) {
             let hit = self.hit(CANNON_HIT, more);
             self.skeletons[k].hp = self.skeletons[k].hp.saturating_sub(hit);
         }
-        self.blasts.push(Blast { x, y, tick: self.clock.tick, more });
+        self.blasts.push(Blast { x, y, tick: self.clock.tick, more, burned: 0 });
         self.hear(Noise::Blast, x, y);
     }
 
@@ -1697,17 +1706,20 @@ impl Game {
             return;
         }
         let tick = self.clock.tick;
-        let blasts = std::mem::take(&mut self.blasts);
-        for b in &blasts {
+        let mut blasts = std::mem::take(&mut self.blasts);
+        for b in blasts.iter_mut().filter(|b| b.burned < CANNON_BURN_MOST) {
             let (Some(now), Some(before)) = (b.ring(tick), b.ring(tick.saturating_sub(1)).filter(|_| tick > b.tick)) else { continue };
-            for k in 0..self.skeletons.len() {
-                let d = &self.skeletons[k];
-                let far = (d.x - b.x).powi(2) + (d.y - b.y).powi(2);
-                if d.kind.flies() || far < before * before || far >= now * now {
-                    continue;
-                }
+            // (Those still standing, the nearest first, till the fire is spent.)
+            let mut reached: Vec<(f32, usize)> = (0..self.skeletons.len())
+                .filter(|&k| !self.skeletons[k].kind.flies() && self.skeletons[k].hp > 0)
+                .map(|k| ((self.skeletons[k].x - b.x).powi(2) + (self.skeletons[k].y - b.y).powi(2), k))
+                .filter(|&(far, _)| far >= before * before && far < now * now)
+                .collect();
+            reached.sort_by(|a, c| a.0.total_cmp(&c.0).then(a.1.cmp(&c.1)));
+            for &(_, k) in reached.iter().take((CANNON_BURN_MOST - b.burned) as usize) {
                 let hit = self.hit(CANNON_BURN, b.more);
                 self.skeletons[k].hp = self.skeletons[k].hp.saturating_sub(hit);
+                b.burned += 1;
             }
         }
         self.blasts = blasts;

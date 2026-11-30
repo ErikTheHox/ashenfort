@@ -4006,6 +4006,26 @@ fn assault(args: &Args) {
             Err(why) => println!("no soldiers: {why}"),
         }
     }
+    // Black powder: `AF_CANNONS` cannon towers along the east side, staffed,
+    // their stores full (kept full with `AF_REFILL=1`: how they do with
+    // shells never short).
+    let (cannons, refill) = (env("AF_CANNONS", 0), env("AF_REFILL", 0) != 0);
+    let mut cannon_towers: Vec<u16> = Vec::new();
+    for k in 0..cannons {
+        let y = c - half + (k as f32 + 0.5) * 2.0 * half / cannons as f32;
+        // (Not on the gatehouse.)
+        let y = if (y - c).abs() < 40.0 { c + 40.0 } else { y };
+        let at = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::CannonTower, x: c + r + 0.5, y: y + 0.5, dx: 1.0, dy: 0.0 });
+        match game.place_built(at) {
+            Ok(t) => {
+                game.put(t, Cargo::FireShells, CANNON_SHELLS);
+                let _ = game.apply(Command::Hire(t, CANNON_CREW as u8, crate::sim::war::Arm::Bow));
+                cannon_towers.push(t);
+            }
+            Err(why) => println!("no cannon tower at y {y:.0}: {why}"),
+        }
+    }
+    let mut shells = 0u32;
     // (The ways mapped with the wall standing; the bowmen up.)
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
         game.tick();
@@ -4048,6 +4068,14 @@ fn assault(args: &Args) {
     while tick < 9000 && !game.skeletons.is_empty() {
         game.tick();
         tick = game.clock.tick - start;
+        // (The shells shot, by what is gone from the towers' stores.)
+        for &t in &cannon_towers {
+            let have = game.buildings[t as usize].as_ref().map_or(CANNON_SHELLS, |b| b.goods[Cargo::FireShells as usize]);
+            if refill && have < CANNON_SHELLS {
+                shells += CANNON_SHELLS - have;
+                game.put(t, Cargo::FireShells, CANNON_SHELLS - have);
+            }
+        }
         let mut bins = [false; 160];
         let (mut at, mut by_gate, mut on, mut inside) = (0, 0, 0, 0);
         let (mut post, mut mirror) = (0u32, 0u32);
@@ -4105,6 +4133,12 @@ fn assault(args: &Args) {
                 }
             }
         }
+    }
+    if !cannon_towers.is_empty() {
+        if !refill {
+            shells = cannon_towers.iter().map(|&t| CANNON_SHELLS - game.buildings[t as usize].as_ref().map_or(CANNON_SHELLS, |b| b.goods[Cargo::FireShells as usize])).sum();
+        }
+        println!("{} cannon towers shot {shells} fire shells in {tick} ticks: {} of {all} slain, {:.1} to a shell", cannon_towers.len(), game.slain, game.slain as f32 / shells.max(1) as f32);
     }
     let mut ticks: Vec<u64> = touched.values().copied().collect();
     ticks.sort_unstable();

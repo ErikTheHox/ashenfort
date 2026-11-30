@@ -2847,11 +2847,12 @@ Per frame:
    its store, `Game::fire_cannon` asks `cannon_aim` once in `CANNON_LOOK` ticks. `cannon_aim`
    puts the dead on the ground within `CANNON_RANGE` into `Squares` of a blast's width, weighs
    each as a blast's heart by those within `CANNON_BLAST` of it (every few of them when they
-   are more than 400), and gives the weighted middle of the best, carried on by their mean
-   `step` for the shell's flight - or nothing when it is worth less than `CANNON_WORTH`. The
-   shell is an `Arrow` with `shell` set; where it comes down `Game::blast` hurts all within
-   the blast and pushes a `war::Blast` onto `Game::blasts`; `burn_blasts` (after
-   `fly_arrows`) hurts each of the dead the ring passed that tick, `Blast::ring` being the
+   are more than 400), and gives the middle of the best, carried on by their mean `step` for
+   the shell's flight - or nothing when it holds fewer than `CANNON_WORTH`. The
+   shell is an `Arrow` with `shell` set; where it comes down `Game::blast` hurts the `CANNON_MOST`
+   nearest within the blast and pushes a `war::Blast` onto `Game::blasts`; `burn_blasts` (after
+   `fly_arrows`) hurts the dead the ring passed that tick, the nearest first, till
+   `Blast::burned` is `CANNON_BURN_MOST`, `Blast::ring` being the
    ring's radius for a tick. Those felled are taken out by `step_dead` as any. The picture:
    `render::cannons_pass` (the cannon turned to `Building::aim`, its flash while just shot),
    the shell in `arrows_pass`, `blasts_pass` (burst, ring, charred ground fading), smoke in
