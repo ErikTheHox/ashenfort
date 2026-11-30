@@ -2888,7 +2888,10 @@ Per frame:
    but `dead::tears` takes them in still - what the dead tear at and a giant clubs was what
    burns, and a tower that did not burn would have stood for good (as the cannon tower did,
    2026-11-30, till this). `Kind::stone_cost` gives the tower and the ballista `TOWER_STONE`
-   as it is. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
+   as it is. A tower on a wall (in a `wall::Line`'s `towers`) is the wall's from before it:
+   `Game::before_wall` (behind its outer face, by the tower's own v) keeps a skeleton there from
+   tearing at it (`building_beside`) or being lured to it (`lure`, `to_lured`); a giant clubs
+   it from anywhere. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
    distance of its faces, held by `|u|, |v| <= a` and `|u| + |v| <= a * sqrt 2`, bounded as a
    square where a shape's bounds are asked (2026-11-30); a fire shell's rings are `CANNON_BLAST`
    12 and `CANNON_FIRE` 20 px since that day (16 and 28 before).
