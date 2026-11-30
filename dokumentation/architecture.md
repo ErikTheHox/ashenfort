@@ -2013,8 +2013,12 @@ by a user taking it.** What keeps it:
 
 - `npc::unload` puts what fits, sends the rest on (`Npc::drop` = `nearest_store(Need::Room)`,
   never a store whose `policy` is `Flow::Empty`) and, with no room anywhere, `put_over`s it
-  where the carrier stands. `put_whole(from, c, n)` does the same for what is set down without
-  a carrier (a wagon's food, logs felled at the hall, a store pulled down).
+  at `Game::over_store`: where the carrier stands if that store's kind keeps the good, else
+  carried on to the nearest store that does, else set down at the store they stand at, else the
+  nearest store - never the town hall (since 2026-11-30, the owner's: what a store pulled down
+  held went into the hall when the others were full, and stayed). `put_whole(from, c, n)` does
+  the same for what is set down without a carrier (a wagon's food, logs felled at the hall, a
+  store pulled down); with no store but the hall, the load is lost.
 - `Npc::take_up` / `take_load` are the only ways a load is taken in hand: what was held of
   another good goes to `Npc::spill`, which `step_npcs` puts into the stores after the
   villager's turn. Never assign `cargo` and `carry` directly.
@@ -2055,8 +2059,8 @@ middle, reached from any side. (The rail is stepped over: a ring of building pix
 the 4 px cells along it and change ways round the hall's yards.) A barn and a yard are placed with the
 hall (`Game::found_hall_stores`; two yards until 2026-11-29), and the settlers' goods go to the
 nearest store that keeps them (`Game::put_near`). The hall itself has no room since 2026-11-29: it
-is still a store (`Kind::is_store`) so that it can take what no store has room for over its room
-(`put_whole`'s last resort), and `Game::set_stock` - scripted set-ups only - keeps a barn's goods
+is still a store (`Kind::is_store`), but takes nothing in, not even over its room (`over_store`,
+since 2026-11-30; till then `put_whole`'s last resort), and `Game::set_stock` - scripted set-ups only - keeps a barn's goods
 there as it did when the hall stored them (a set-up's thousands of food would fill the one barn). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
 over the stores; `Game::capacity` is the sum of their room, adding up every building, so the hot
 paths use `Game::rooms`, worked out once a tick by `take_stock`. A store's site holds only what

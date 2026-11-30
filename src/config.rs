@@ -2682,13 +2682,14 @@ pub const COAL_MINE_PACE: f32 = 3.0;
 pub const WORK_SHARE: f32 = 0.45;
 /// Villagers found a forester while wood is short, one for every
 /// HEARTHS_PER_FORESTER hearths (sites counted) and every PEOPLE_PER_FORESTER
-/// people at most (10 and 12 till 2026-11-30, the owner's: "forester
-/// decrease the auto construction of them by 20%" - a hard cap: their count
-/// is set while wood is short, till the town has some 200 people, and a
-/// stricter hearth rule alone was caught up with; at one per 35, three towns
-/// grown 40 days had 18 against about 22, at 40 about 28% fewer, at 60 half).
+/// people at most (10 and 12 till 2026-11-30; then 35 people for 20% fewer,
+/// and the same day 60 for half, the owner's: "i just want to decrease the
+/// count of foresters" - those the villagers build). Their count is set while
+/// wood is short, till the town has some 200 people: at one per 60, three
+/// towns grown 40 days had 3 each, about 7 before, as many people. (The wood
+/// in store hardly changes: most of it comes from clearing building sites.)
 pub const HEARTHS_PER_FORESTER: f32 = 12.5;
-pub const PEOPLE_PER_FORESTER: usize = 35;
+pub const PEOPLE_PER_FORESTER: usize = 60;
 /// A forester's hut clears the loose stones round it (the owner,
 /// 2026-11-29): after every FORESTER_STONE_EVERY trees its foresters fell,
 /// the next one out mines the nearest stone within FORESTER_STONE_REACH px
