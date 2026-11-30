@@ -228,7 +228,7 @@ impl Game {
             }
             kind => {
                 let (_, _, _, gives, ticks) = super::npc::recipe(kind)?;
-                worked(ticks as f32) * gives as f32
+                worked(ticks as f32 / b.tool_pace()) * gives as f32
             }
         };
         Some(year as u32)

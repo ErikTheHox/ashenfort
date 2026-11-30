@@ -3831,7 +3831,8 @@ impl Game {
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
             return self.rethink(n, phase, day);
         };
-        let ticks = ((shop_ticks(b, ticks, &self.clock) as f32 / mood).round() as u32).max(1);
+        // (And its tools, at a workshop that uses them: `Building::tool_pace`.)
+        let ticks = ((shop_ticks(b, ticks, &self.clock) as f32 / (mood * b.tool_pace())).round() as u32).max(1);
         if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL || unwanted {
             let (made_here, full) = (b.made(), b.made() + gives > SLOTS_FULL);
             // What it made goes to a store only while one has room for it

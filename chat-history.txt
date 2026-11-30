@@ -4445,6 +4445,9 @@ Placing the sulphur mine is strange, make it a quary and auto lock it to the rou
   How should the sulphur mine in hand find a pit? -> Snap within 48 px (Recommended)
   Should its name change now that it is a quarry? -> SULPHUR QUARRY (Recommended)
 increase how much stone road is placed by the paved per stone, increase by 30% pavement per stone
+I want to introduce iron tools to more buildings only 15% performance increase on normal work building. mithy is excempt, he makes his own so he does not need any tool. but black powder maker, cannon maker, carpetener, fletcher, wepon smith, wood wright. can skip the part for the weaver, spinner, leather worker, tannery, all resources, food producers
+  Tools (+15% with one per worker) go to the black powder maker, cannon maker, carpenter, arrowsmith (fletcher), weaponsmith and woodwright; the smithy is left out. By "skip the part for the weaver, spinner, leatherworker, tannery, all resources, food producers", did you mean to leave those as they are? -> Leave them as they are (Recommended)
+  These workshops weren't in either list. Which should also get tools at +15%? -> Bomb forge (Recommended), Smelter, Brick kiln and potter
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
