@@ -1064,7 +1064,10 @@ their line of text.
   all it costs ("13/25"; since 2026-11-21, before: what was on the site against what it still took). Pinned, a star left of its name (since 2026-11-18; at the top right until 2026-11-23): clicked,
   the site is starred and its card shows a small green star with its place, 1, 2, ... in the
   order starred; clicked again, the star goes. Free hands build the starred sites before any other, the first starred
-  first, and bring them what they lack before any other load (see below).
+  first, and bring them what they lack before any other load (see below). **Ctrl+click** on the star
+  stars every site of that kind still going up, in the order they were marked, after those starred
+  already; with all of them starred, it takes all their stars away (since 2026-11-30, the owner's;
+  the star's tip says CTRL+CLICK: EVERY HOUSE SITE).
 - **A wall** (or a moat, or a gatehouse in one; since 2026-11-27, the owner's: none had a card
   before): a click on any piece of it opens the card of its whole line - how many of its pieces
   stand of all ("Built 3 of 7"), its builders, a hammer and a bar for how far it is built, and

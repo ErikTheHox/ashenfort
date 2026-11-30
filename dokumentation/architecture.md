@@ -2372,7 +2372,8 @@ site to build. `assign` lets the homeless take any place (logistics only before 
 looking from where they stand. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal; a wall's or a
 moat's piece - `Game::line_with`, a section or a gatehouse - stars or unstars every piece of its
-line still going up together, since 2026-11-27): `star_errand`
+line still going up together, since 2026-11-27; `Command::StarKind`, ctrl+click on the star,
+every site of its kind the same way - `star_all`, since 2026-11-30): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
 gives up an unstarred site while one calls. `plan_hauls` tops a starred site's supply up to full,
