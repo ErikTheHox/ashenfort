@@ -4479,6 +4479,7 @@ Make the arrow tower and balista tower also of stone, make so they dont burn. th
   Stone towers won't burn; burning and being torn down by the dead are linked in the code. Should the dead still be able to wreck them? -> Yes, like the gatehouse (Recommended)
   The arrow tower and ballista are square wooden platforms with log bastions. How should the stone versions look? -> Same square shape, in stone (Recommended)
   (The pictures as an artifact: https://claude.ai/artifact/Bzdi3XMgYRifDHmKc43GZZ)
+okay make the blast ring 12px and fire wave 20px. and make balista tower an octagon instead
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?
