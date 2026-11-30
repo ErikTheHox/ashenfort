@@ -495,15 +495,8 @@ impl Lay<'_> {
             // and a trickle got in where the bank's pixels left a gap. The
             // owner, 2026-11-29: "make sure that moat works, that they can
             // traverse them".)
-            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.moat_bank(x, y))
+            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.world.moat_bank(x, y))
         }
-    }
-
-    /// Is this pixel of a site's earth a moat's bank: the moat's water
-    /// within two pixels of it?
-    fn moat_bank(&self, x: f32, y: f32) -> bool {
-        let (px, py) = (x as i32, y as i32);
-        (-2..=2).any(|dy| (-2..=2).any(|dx| self.world.inside(px + dx, py + dy) && self.world.cover[self.world.idx((px + dx) as usize, (py + dy) as usize)] == M_MOAT))
     }
 
     /// `Game::blocked`.
@@ -628,13 +621,15 @@ impl Lay<'_> {
 }
 
 /// A body of a wave (`Game::wave_bodies`): where it rises on the map's
-/// edge, its share of the wave's numbers, and whether its way is a small
-/// one - which rests the waves after it was used.
+/// edge, its share of the wave's numbers, whether its way is a small
+/// one - which rests the waves after it was used - and whether it is a
+/// valley's side gorge (`World::raid_gorge`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
     pub at: (f32, f32),
     pub share: f32,
     pub small: bool,
+    pub gorge: bool,
 }
 
 impl Game {
@@ -722,6 +717,10 @@ impl Game {
     /// same for a map and a wave every time; a body of fewer than
     /// RAID_BODY_LEAST walks with the largest. A small way that a wave
     /// came by rests (`path_rests`): it is passed over, the next taken.
+    /// A valley's side gorge (dokumentation/valley-ways-plan.md; the owner,
+    /// 2026-11-30: "never the entire army") comes after its mouth, so a
+    /// wave of one way never comes by one, and takes RAID_GORGE_SHARE_MOST
+    /// of a wave at the most, the rest going to the mouth.
     /// Empty while the ways in are not mapped.
     pub fn wave_bodies(&self, wave: u32, strength: u32) -> Vec<Body> {
         let seed = self.world.seed;
@@ -747,11 +746,14 @@ impl Game {
                 self.raid_from_by((dx / d, dy / d))
             };
             let order: Vec<usize> = (0..mapped.len()).map(|j| (first + j) % mapped.len()).collect();
+            // (A valley's mouth before its gorges, whichever way is first.)
+            let gorge = |k: usize| self.world.raid_gorge.get(k).copied().unwrap_or(false);
+            let order: Vec<usize> = order.iter().copied().filter(|&k| !gorge(k)).chain(order.iter().copied().filter(|&k| gorge(k))).collect();
             let rested = order.iter().all(|&k| spot(k).is_none_or(resting));
             for &k in &order {
                 let Some(at) = spot(k) else { continue };
                 if ways.len() < most && (rested || !resting(at)) && apart(at, &ways) {
-                    ways.push(Body { at, share: sizes[k], small: mapped.len() > 1 && sizes[k] < RAID_SMALL_WAY * all });
+                    ways.push(Body { at, share: sizes[k], small: mapped.len() > 1 && sizes[k] < RAID_SMALL_WAY * all, gorge: gorge(k) });
                 }
             }
         } else {
@@ -759,7 +761,7 @@ impl Game {
             // the wave's dice (a point in the unit disc is a way to look).
             let toward = self.raid_bearing(wave).0;
             if let Some(at) = self.raid_from_by((toward.cos(), toward.sin())) {
-                ways.push(Body { at, share: 1.0, small: false });
+                ways.push(Body { at, share: 1.0, small: false, gorge: false });
             }
             for roll in 0..32 {
                 if ways.len() >= most || ways.is_empty() {
@@ -771,7 +773,7 @@ impl Game {
                     continue;
                 }
                 if let Some(at) = self.raid_from_by((ux / d, uy / d)).filter(|&at| apart(at, &ways)) {
-                    ways.push(Body { at, share: 1.0, small: false });
+                    ways.push(Body { at, share: 1.0, small: false, gorge: false });
                 }
             }
         }
@@ -785,6 +787,15 @@ impl Game {
                 ways.truncate(1);
             } else {
                 ways.iter_mut().for_each(|b| b.share /= all);
+                // A gorge's share cut to its most, what is cut to the mouth.
+                let over: f32 = ways.iter_mut().filter(|b| b.gorge).map(|b| {
+                    let cut = (b.share - RAID_GORGE_SHARE_MOST).max(0.0);
+                    b.share -= cut;
+                    cut
+                }).sum();
+                if let Some(mouth) = ways.iter_mut().find(|b| !b.gorge) {
+                    mouth.share += over;
+                }
                 // (Largest first - the first found, of two alike.)
                 ways.sort_by(|a, b| b.share.total_cmp(&a.share));
                 let least = RAID_BODY_LEAST / strength.max(1) as f32;
@@ -817,7 +828,7 @@ impl Game {
     /// `mix` of each kind, arrayed as raid `raid` (`Muster`) - a wave in
     /// one body, as one spawned by hand from a side is (`Game::spawn_wave`).
     pub(super) fn raise_wave(&mut self, at: (f32, f32), mix: RaidMix, raid: u32) {
-        self.raise_bodies(&[Body { at, share: 1.0, small: false }], mix, raid);
+        self.raise_bodies(&[Body { at, share: 1.0, small: false, gorge: false }], mix, raid);
     }
 
     /// One body of the wave rising now (`waves_risen`), its `part`: `mix`
@@ -957,13 +968,13 @@ impl Game {
     }
 
     /// How many bloated dead raid `wave` (the first is 1) brings: none
-    /// before BLOATED_FROM, then BLOATED_BASE, one more every BLOATED_EVERY
-    /// raids, up to BLOATED_MOST.
+    /// before BLOATED_FROM, then BLOATED_BASE, BLOATED_GROW more every
+    /// BLOATED_EVERY raids, up to BLOATED_MOST.
     pub fn bloated_in(&self, wave: u32) -> u32 {
         if wave < BLOATED_FROM {
             return 0;
         }
-        (BLOATED_BASE + (wave - BLOATED_FROM) / BLOATED_EVERY).min(BLOATED_MOST)
+        (BLOATED_BASE + (wave - BLOATED_FROM) / BLOATED_EVERY * BLOATED_GROW).min(BLOATED_MOST)
     }
 
     /// How many necromancers raid `wave` (the first is 1) brings: none
@@ -2550,7 +2561,7 @@ impl Game {
             }
         }
         let Some(b) = s.lured else { return false };
-        let to = self.buildings.get(b as usize).and_then(|b| b.as_ref()).filter(|b| tears(b)).map(|b| (b.pose.x, b.pose.y));
+        let to = self.buildings.get(b as usize).and_then(|b| b.as_ref()).filter(|t| tears(t) && !self.before_wall(b, s.x, s.y)).map(|b| (b.pose.x, b.pose.y));
         let step = to.and_then(|(tx, ty)| {
             let d = (tx - s.x).hypot(ty - s.y);
             let (nx, ny) = (s.x + (tx - s.x) / d.max(0.01) * pace, s.y + (ty - s.y) / d.max(0.01) * pace);
@@ -2566,6 +2577,19 @@ impl Game {
                 false
             }
         }
+    }
+
+    /// Is (x, y) before the wall tower `b` stands on - out on the dead's side
+    /// of it? From there a tower is as the wall is (the owner, 2026-11-30:
+    /// "not attackable from the front of the wall, only from on the wall or
+    /// on the players side of the wall. giants and units that can attack the
+    /// wall can attack towers from the front still"): only a giant's club
+    /// harms it, as it does the wall; a skeleton neither tears at it nor is
+    /// drawn to it. (A tower faces the town, its door inside: the dead's
+    /// side is behind it, beyond the wall's outer face.)
+    fn before_wall(&self, b: u16, x: f32, y: f32) -> bool {
+        let Some(t) = self.buildings.get(b as usize).and_then(|t| t.as_ref()).filter(|t| stone_tower(t.kind())) else { return false };
+        t.pose.local(x, y).1 < -WALL_WIDTH / 2.0 && self.lines.iter().flatten().any(|l| l.towers.contains(&b))
     }
 
     /// Is there room at a building for one more of the dead to tear at it:
@@ -2590,7 +2614,7 @@ impl Game {
             for qx in (sx - reach).max(0)..=(sx + reach).min(w as i32 - 1) {
                 let k = qy as usize * w + qx as usize;
                 for &i in &self.built.items[self.built.start[k] as usize..self.built.start[k + 1] as usize] {
-                    let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| tears(b) && !b.kind().laid()) else { continue };
+                    let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| tears(b) && !b.kind().laid()).filter(|_| !self.before_wall(i, x, y)) else { continue };
                     let d = (b.pose.x - x).hypot(b.pose.y - y);
                     if d <= DEAD_LURE && best.is_none_or(|(least, at)| d < least || (d == least && i < at)) && self.tearing_room(i) {
                         best = Some((d, i));
@@ -3051,11 +3075,12 @@ impl Game {
             (false, true) => b.kind() != Kind::Moat && b.progress > 0,
             (false, false) => b.kind() == Kind::Gate || tears(b),
         };
+        // (A skeleton before a wall cannot get at a tower on it: `before_wall`.)
         ways.iter()
             .flat_map(|&(ux, uy)| reaches.iter().map(move |&r| (ux * r, uy * r)))
             .filter(|&(dx, dy)| self.world.inside((x + dx) as i32, (y + dy) as i32) && self.blocked(if giant { DeadKind::Giant } else { DeadKind::Skeleton }, x + dx, y + dy))
             .filter_map(|(dx, dy)| self.building_by(x + dx, y + dy))
-            .find(|&b| self.buildings[b as usize].as_ref().is_some_and(breaks))
+            .find(|&b| self.buildings[b as usize].as_ref().is_some_and(breaks) && (giant || !self.before_wall(b, x, y)))
     }
 
     /// Whom one of the dead goes for: the nearest soldier out in the open
@@ -3305,13 +3330,20 @@ fn garrisons(kind: Kind) -> bool {
 /// B): a finished building that burns, and the town hall - while anything
 /// of it stands.
 fn tears(b: &Building) -> bool {
-    b.built && b.progress > 0 && (burns(b.kind()) || b.kind() == Kind::TownHall)
+    b.built && b.progress > 0 && (burns(b.kind()) || b.kind() == Kind::TownHall || stone_tower(b.kind()))
+}
+
+/// The towers, of stone (the owner, 2026-11-30): nothing sets them alight,
+/// but the dead tear at them and giants club them as they did when they
+/// burned - as a gatehouse is battered.
+fn stone_tower(kind: Kind) -> bool {
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower)
 }
 
 /// The soldiers' buildings and the works that are no wall: four times as
 /// long under a skeleton's hands as a house, and a giant's eight blows.
 fn stout(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
 }
 
 /// What the dead come to the town for (`tide`): a building that burns, the
@@ -3329,7 +3361,8 @@ fn burns(kind: Kind) -> bool {
     // batter it down. It burned like a cottage, and the roads led them to
     // it - the walled towns' way in, in two days.)
     // (Nor ramparts, which are of their wall as its own stairs are.)
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart)
+    // (Nor the towers, of stone: `stone_tower`.)
+    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart)
 }
 
 /// A place to hide from the dead in: a hub, but not among the graves

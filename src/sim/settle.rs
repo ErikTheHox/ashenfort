@@ -324,7 +324,7 @@ impl Game {
         // storage yard (a barn keeps only food since 2026-11-22). (Small
         // yards and small barns until 2026-11-22, the owner: not worth having;
         // and a small yard by every mine with no store within 90 px.)
-        let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
+        let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
         if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.seek(Kind::StorageYard, |g| g.found_at(Kind::StorageYard, &remote_bulk, (30.0, 70.0))) {
             return;
@@ -635,7 +635,7 @@ impl Game {
                 // The first: out from the hall toward where the wood, stone
                 // and ore come from, just past the last houses that way (a
                 // gap of 96 px ends them: farmhouses beyond do not count).
-                let out = all(&|k| matches!(k, Kind::Woodcutter | Kind::CharcoalBurner | Kind::Mine | Kind::CoalMine | Kind::IronMine));
+                let out = all(&|k| matches!(k, Kind::Woodcutter | Kind::CharcoalBurner | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine));
                 let n = out.len().max(1) as f32;
                 let (dx, dy) = (out.iter().map(|p| p.0).sum::<f32>() / n - centre.0, out.iter().map(|p| p.1).sum::<f32>() / n - centre.1);
                 let d = (dx * dx + dy * dy).sqrt();
@@ -674,7 +674,7 @@ impl Game {
     /// no industry yet, by the houses. False if nowhere fits: none is built.
     pub fn found_logistics(&mut self, centre: (f32, f32)) -> bool {
         let at = |b: &Building| (b.pose.x, b.pose.y);
-        let works = |k: Kind| k != Kind::Logistics && (quarter(k) == Some(Quarter::Industry) || matches!(k, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Woodcutter | Kind::CharcoalBurner | Kind::Smelter));
+        let works = |k: Kind| k != Kind::Logistics && (quarter(k) == Some(Quarter::Industry) || matches!(k, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Woodcutter | Kind::CharcoalBurner | Kind::Smelter));
         let industry: Vec<((f32, f32), f32)> = self.buildings.iter().flatten().filter(|b| works(b.kind())).map(|b| (at(b), b.kind().jobs() as f32)).collect();
         let haulers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Logistics).map(at).collect();
         let anchors: Vec<(f32, f32)> = if industry.is_empty() { self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect() } else { industry.iter().map(|&(p, _)| p).collect() };
@@ -991,7 +991,7 @@ impl Game {
         for p in pose.parts() {
             let (hw, hd) = match p.shape {
                 Shape::Rect(hw, hd) => (hw, hd),
-                Shape::Disc(r) => (r, r),
+                Shape::Disc(r) | Shape::Oct(r) => (r, r),
             };
             (u0, u1, v0, v1) = (u0.min(p.u - hw), u1.max(p.u + hw), v0.min(p.v - hd), v1.max(p.v + hd));
         }
@@ -2080,7 +2080,7 @@ fn row_street(a: Kind, b: Kind) -> f32 {
 fn half_width(kind: Kind) -> f32 {
     match kind.parts()[0].shape {
         Shape::Rect(hw, _) => hw,
-        Shape::Disc(r) => r,
+        Shape::Disc(r) | Shape::Oct(r) => r,
     }
 }
 

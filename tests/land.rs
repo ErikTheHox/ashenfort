@@ -1,6 +1,7 @@
 //! The land as generated: the old roads lead from the start out to the map's
 //! edges, and the mountains wall off little of it.
 
+use ashenfort::config::{RAID_SMALL_WAY, RAID_WAYS_APART};
 use ashenfort::world::*;
 
 /// The 4 px cells reachable from the start, a cell open where `open` says of
@@ -140,7 +141,10 @@ fn walled_maps_keep_their_ways_in() {
                 cx >= 0 && cy >= 0 && (cx as usize) < w.size / 4 && (cy as usize) < w.size / 4 && walk[cy as usize * (w.size / 4) + cx as usize]
             })
         };
-        for &way in w.gates.iter().chain(&w.raid_ways) {
+        // (A valley's side gorges often hold a stream the living cannot
+        // cross: `a_valley_has_side_gorges_beside_its_mouth` walks them as the dead.)
+        let gorge = |k: usize| w.raid_gorge.get(k).copied().unwrap_or(false);
+        for &way in w.gates.iter().chain(w.raid_ways.iter().enumerate().filter(|&(k, _)| !gorge(k)).map(|(_, way)| way)) {
             assert!(near(way), "{what}: the way in at {way:?} cannot be walked to from the start");
         }
         let land = |i: usize| w.ground[i] != G_MOUNTAIN;
@@ -168,13 +172,17 @@ fn walled_maps_keep_their_ways_in() {
         assert!(cut_off < if layout == Layout::Valley { 0.15 } else { 0.05 }, "{what}: {:.1}% of the land is walled off by mountains", cut_off * 100.0);
         match layout {
             Layout::Valley => {
-                assert_eq!((w.gates.len(), w.raid_ways.len()), (1, 1), "{what}: one old road, one way for the dead");
+                assert_eq!(w.gates.len(), 1, "{what}: one old road");
+                assert!((2..=3).contains(&w.raid_ways.len()), "{what}: the mouth and one or two gorges for the dead, not {}", w.raid_ways.len());
                 assert!(w.gates[0].0 < 10.0, "{what}: the old road comes in from the west");
-                assert!(w.raid_ways[0].0 > n - 10.0, "{what}: the dead come in from the east");
+                assert!(w.raid_ways.iter().all(|way| way.0 > n - 10.0), "{what}: the dead come in from the east only");
                 assert!(closed[0] > 0.9 && closed[1] > 0.9, "{what}: ranges along the north and the south");
                 assert!(closed[2] < 0.7, "{what}: open to the west");
-                assert!((0.4..0.95).contains(&closed[3]), "{what}: a range along the east, open for half the valley's breadth at most");
-                assert!((0.45..0.7).contains(&mountain), "{what}: the ranges fill {:.0}% of the map", mountain * 100.0);
+                // (The side gorges cut the east range and the ranges behind
+                // it: seed 1's two took it from 61% to 41% closed, 48% to 39%
+                // mountain - dokumentation/valley-ways-plan.md.)
+                assert!((0.3..0.95).contains(&closed[3]), "{what}: a range along the east, open for half the valley's breadth and the gorges at most");
+                assert!((0.35..0.7).contains(&mountain), "{what}: the ranges fill {:.0}% of the map", mountain * 100.0);
                 assert!((w.start().0 - n * 0.35).abs() < 1.0, "{what}: the start lies west of the middle");
             }
             Layout::Passes => {
@@ -227,6 +235,16 @@ fn no_quarry_in_the_starting_opening() {
             let nearest = w.nodes.iter().filter(|n| n.2 == G_ROCK).map(|n| (n.0 - sx).hypot(n.1 - sy)).fold(f32::MAX, f32::min);
             assert!(nearest > START_OPENING, "{} seed {seed}: a stone node {nearest:.0} px from the start, in the opening", layout.name());
             assert!(nearest < ashenfort::config::MINE_SEARCH, "{} seed {seed}: the nearest stone node is {nearest:.0} px from the start, out of reach", layout.name());
+            // Sulphur pits (black powder; the owner, 2026-11-30: "fewer,
+            // like half or a third of coal sites"): two fifths as many as
+            // the coal nodes, and one at least - none on another node.
+            let count = |ore: u8| w.nodes.iter().filter(|n| n.2 == ore).count();
+            let (coal, pits) = (count(ashenfort::world::G_COAL), count(ashenfort::world::ORE_SULPHUR));
+            assert!(!ashenfort::config::BLACK_POWDER || pits >= 1 && pits * 3 >= coal.max(3) - 2 && pits * 2 <= coal.max(2) + 1, "{} seed {seed}: {pits} sulphur pits to {coal} coal nodes", layout.name());
+            for &(x, y, _) in w.nodes.iter().filter(|n| n.2 == ashenfort::world::ORE_SULPHUR) {
+                let near = w.nodes.iter().filter(|n| n.2 != ashenfort::world::ORE_SULPHUR).map(|n| (n.0 - x).hypot(n.1 - y)).fold(f32::MAX, f32::min);
+                assert!(near >= ashenfort::config::SULPHUR_CLEAR, "{} seed {seed}: a sulphur pit {near:.0} px from another node", layout.name());
+            }
         }
     }
 }
@@ -259,4 +277,37 @@ fn a_node_cracks_the_ground() {
     let built = picture(&game);
     game.world.nodes.clear();
     assert_eq!(differ(&built, &picture(&game)), 0, "cracks show through a building");
+}
+
+/// A valley's side gorges (dokumentation/valley-ways-plan.md; the owner,
+/// 2026-11-30): one or two beside the mouth, on the east edge, the mouth
+/// first among the dead's ways; each opening apart from the mouth's, with
+/// mountain between them at the edge; each walked to from the start; and
+/// each as narrow as a small way (`RAID_SMALL_WAY`).
+#[test]
+fn a_valley_has_side_gorges_beside_its_mouth() {
+    for (size, seed) in [(4096, 1), (4096, 2), (4096, 3), (4096, 4), (4096, 5), (8192, 3)] {
+        let w = World::generate_laid(size, seed, MapKind::of(seed), Layout::Valley);
+        let what = format!("valley {size}, seed {seed}");
+        let n = w.size as f32;
+        assert_eq!(w.raid_gorge.len(), w.raid_ways.len(), "{what}");
+        assert!(!w.raid_gorge[0] && w.raid_gorge[1..].iter().all(|&g| g), "{what}: the mouth first, then the gorges: {:?}", w.raid_gorge);
+        let all: f32 = w.raid_sizes.iter().sum();
+        // (As the dead go: they wade the stream a gorge often holds.)
+        let walk = reach(&w, |i| passable(w.ground[i]) || w.ground[i] == G_WATER || is_bridge(w.cover[i]));
+        let walked = |x: f32, y: f32| walk[(y as usize / 4) * (w.size / 4) + x as usize / 4];
+        let mouth = w.raid_ways[0];
+        for (k, &way) in w.raid_ways.iter().enumerate().skip(1) {
+            assert!(w.raid_sizes[k] < RAID_SMALL_WAY * all, "{what}: gorge {k} is {:.0} px of {all:.0}", w.raid_sizes[k]);
+            assert!((way.1 - mouth.1).abs() >= RAID_WAYS_APART, "{what}: gorge {k} at {way:?}, the mouth at {mouth:?}");
+            // Along the edge, 40 px in, from the mouth's middle to the gorge's.
+            let x = n - 40.0;
+            let (lo, hi) = (mouth.1.min(way.1) as usize, mouth.1.max(way.1) as usize);
+            let rock = (lo..hi).step_by(4).any(|y| w.ground[w.idx(x as usize, y)] == G_MOUNTAIN);
+            assert!(rock, "{what}: no mountain between the mouth and gorge {k} at the edge");
+            let half = w.raid_sizes[k] / 2.0;
+            let open = (0..=(2.0 * half / 8.0) as usize).any(|j| walked(x, way.1 - half + 8.0 * j as f32));
+            assert!(open, "{what}: gorge {k}'s opening at {way:?} cannot be walked to from the start");
+        }
+    }
 }

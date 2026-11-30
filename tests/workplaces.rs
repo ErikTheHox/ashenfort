@@ -15,7 +15,7 @@ use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::npc::{recipe, Cargo};
 use ashenfort::sim::why::Why;
 use ashenfort::sim::{haul, Command, Game};
-use ashenfort::world::{World, G_WATER};
+use ashenfort::world::{World, G_ROCK, G_WATER, ORE_SULPHUR};
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { mirror: false, span: 0, kind, x, y, dx, dy }
@@ -39,7 +39,8 @@ fn at_work(kind: Kind, days: u32) -> Run {
     if let Some(g) = ore {
         for y in 330..430 {
             for x in 330..430 {
-                world.ground[y * 512 + x] = g;
+                // (A sulphur pit has no ground of its own: it is in the rock.)
+                world.ground[y * 512 + x] = if g == ORE_SULPHUR { G_ROCK } else { g };
             }
         }
     }
@@ -109,11 +110,11 @@ fn at_work(kind: Kind, days: u32) -> Run {
 #[test]
 fn every_workplace_makes_its_goods() {
     let kinds = [
-        Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Mill, Kind::Bakery, Kind::Smelter, Kind::Smithy, Kind::Tannery,
+        Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::PowderMaker, Kind::BombForge, Kind::CannonMaker, Kind::Mill, Kind::Bakery, Kind::Smelter, Kind::Smithy, Kind::Tannery,
         Kind::Leatherworker, Kind::Spinner, Kind::Weaver, Kind::ClayPit, Kind::TileKiln, Kind::Potter,
     ];
     let mut wrong = Vec::new();
-    for kind in kinds {
+    for kind in kinds.into_iter().filter(|k| BLACK_POWDER || !k.black_powder()) {
         let r = at_work(kind, 3);
         eprintln!("{:<16} made {:>4} card {:>6.0} at work {:>2}/{} hours", kind.name(), r.made, r.card, r.at_work, r.hours);
         if r.at_work == 0 {

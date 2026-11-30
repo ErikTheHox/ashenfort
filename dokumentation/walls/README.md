@@ -4,7 +4,9 @@ From the headless `walls` scenario (`--scenario walls`), 2026-11-18, 6x.
 
 - `walls_straight.png` - a straight wall with a gatehouse cut in by hand, a tower set on it east of
   the gatehouse with its own crew of four bowmen at its corners, a moat dug along its
-  outside (north) with a gap before the gatehouse, villagers passing through.
+  outside (north) with a gap before the gatehouse, villagers passing through. (Taken again
+  2026-11-30: the gatehouse in dressed stone with a corner stone at each corner, the moat
+  15 px across.)
 - `walls_stairs.png` - a company of spearmen and bowmen sent up on that wall: at the foot of the
   stair near its west end (the plank steps standing out on the inside face), the first of them
   on the stair.

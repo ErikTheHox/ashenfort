@@ -212,6 +212,15 @@ pub enum Cargo {
     WoodShields,
     /// Laid at the henhouse (the owner, 2026-11-28): food, eaten as any.
     Eggs,
+    /// The black powder goods (the owner, 2026-11-30; `config::BLACK_POWDER`):
+    /// sulphur dug at a sulphur mine; black powder, by the barrel, made of
+    /// it with coal at the black powder maker; cannons cast at the cannon
+    /// maker, one to a cannon tower; fire shells filled at the bomb forge,
+    /// what a cannon tower shoots.
+    Sulphur,
+    Powder,
+    Cannons,
+    FireShells,
 }
 
 impl Cargo {
@@ -259,10 +268,20 @@ impl Cargo {
         Cargo::WoodSpears,
         Cargo::WoodShields,
         Cargo::Eggs,
+        Cargo::Sulphur,
+        Cargo::Powder,
+        Cargo::Cannons,
+        Cargo::FireShells,
     ];
 
     /// Arms and armour, kept in the armory.
     pub const ARMS: [Cargo; 10] = [Cargo::Bows, Cargo::Arrows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
+
+    /// One of the black powder feature's goods (`config::BLACK_POWDER`):
+    /// not shown while it is off.
+    pub fn black_powder(self) -> bool {
+        matches!(self, Cargo::Sulphur | Cargo::Powder | Cargo::Cannons | Cargo::FireShells)
+    }
 
     /// Arrows of either kind, iron-headed first.
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
@@ -288,6 +307,7 @@ impl Cargo {
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
             "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS", "EGGS",
+            "SULPHUR", "BLACK POWDER", "CANNONS", "FIRE SHELLS",
         ][self as usize]
     }
 }
@@ -334,6 +354,11 @@ pub struct Npc {
     pub dest: u16,
     pub path: Vec<(f32, f32)>,
     pub next: usize,
+    /// A farmer's way round something in the way out in the field, corner
+    /// by corner, its last the spot they are making for (`Game::drift_round`).
+    /// Not saved: looked for again.
+    #[serde(skip)]
+    pub round: Vec<(f32, f32)>,
     /// What is being carried, and how much of it.
     pub cargo: Cargo,
     pub carry: u8,
@@ -459,6 +484,7 @@ impl Npc {
             dest: NONE,
             path: Vec::new(),
             next: 0,
+            round: Vec::new(),
             cargo: Cargo::Food,
             carry: 0,
             spill: Vec::new(),
@@ -593,6 +619,10 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Woodcutter => Some(Cargo::Wood),
         Kind::CoalMine => Some(Cargo::Coal),
         Kind::IronMine => Some(Cargo::IronOre),
+        Kind::SulphurMine => Some(Cargo::Sulphur),
+        Kind::PowderMaker => Some(Cargo::Powder),
+        Kind::CannonMaker => Some(Cargo::Cannons),
+        Kind::BombForge => Some(Cargo::FireShells),
         Kind::Mill => Some(Cargo::Flour),
         Kind::Bakery => Some(Cargo::Bread),
         Kind::Smithy => Some(Cargo::Tools),
@@ -665,10 +695,11 @@ pub fn recipes(kind: Kind) -> Vec<Recipe> {
         Kind::Brewery => [Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
         Kind::Weaver => vec![weave(Cargo::Coats), weave(Cargo::Clothes)],
-        Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+        Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
             let c = match kind {
                 Kind::Mine => Cargo::Stone,
                 Kind::CoalMine => Cargo::Coal,
+                Kind::SulphurMine => Cargo::Sulphur,
                 _ => Cargo::IronOre,
             };
             vec![(c, c, 0, MINE_BATCH, MINE_TICKS * MINE_BATCH as u32)]
@@ -701,6 +732,11 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Tannery => Some((Cargo::Hides, Cargo::Leather, 3, 3, TAN_TICKS)),
         // A well needs nothing brought to it.
         Kind::Well => Some((Cargo::Water, Cargo::Water, 0, 1, WELL_TICKS)),
+        // Black powder (`extras` for the rest of each): sulphur into a
+        // barrel of powder; iron ingots into fire shells, and into a cannon.
+        Kind::PowderMaker => Some((Cargo::Sulphur, Cargo::Powder, POWDER_SULPHUR, 1, POWDER_TICKS)),
+        Kind::BombForge => Some((Cargo::Iron, Cargo::FireShells, SHELL_BATCH, SHELL_BATCH, SHELL_TICKS)),
+        Kind::CannonMaker => Some((Cargo::Iron, Cargo::Cannons, CANNON_IRON, 1, CANNON_TICKS)),
         _ => None,
     }
 }
@@ -894,10 +930,7 @@ impl Game {
         if n.cart > 0 {
             return;
         }
-        // A horse cart only where a horse is kept to draw it, fed today -
-        // and no more out than the fed spare horses (2026-11-24: a horse come
-        // to a center already fed that morning once drew one unfed).
-        let horse = horses && self.carts_out[1] < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
+        let horse = horses && self.horse_free(store);
         let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
         if self.take(store, cargo, 1) == 1 {
             n.cart = kind;
@@ -906,6 +939,14 @@ impl Game {
                 b.horses -= 1;
             }
         }
+    }
+
+    /// Can a horse cart go out from this store: one standing there with a
+    /// horse kept there to draw it, fed today - and no more out than the fed
+    /// spare horses (2026-11-24: a horse come to a center already fed that
+    /// morning once drew one unfed).
+    fn horse_free(&self, store: u16) -> bool {
+        self.carts_out[1] < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0)
     }
 
     /// Puts the hauler's cart into a store, if it has room for one.
@@ -1681,7 +1722,7 @@ impl Game {
     pub fn batch(&self, i: u16) -> Option<(Recipe, Option<f32>)> {
         let b = self.buildings.get(i as usize)?.as_ref()?;
         match b.kind() {
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 // The batch: the units dug toward it and the work toward
                 // the next - the mine's own, so steady and kept overnight.
                 let c = output_of(b)?;
@@ -1741,6 +1782,9 @@ impl Game {
     pub fn input_target(&self, job: u16) -> u32 {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return 0 };
         match self.recipe_of(job) {
+            // (A cannon maker: the iron of CANNON_HELD cannons - the owner,
+            // 2026-11-30: "can hold material for 2 cannons at a time".)
+            Some(_) if b.kind() == Kind::CannonMaker => CANNON_HELD * CANNON_IRON as u32,
             Some((_, _, need, _, ticks)) if need > 0 => b.day_units(need as u32, shop_ticks(b, ticks, &self.clock)).clamp(CARRY_MAX as u32, u8::MAX as u32),
             _ => 0,
         }
@@ -1871,9 +1915,9 @@ impl Game {
     /// woodcutters, foragers and fishers rest when the village has plenty, so
     /// the land is not emptied for nothing; a mill or bakery needs something
     /// to work on and room for what it makes.
-    /// Is this farm clearing forest?
+    /// Is this farm clearing forest, or tidying its field (`Task::Tidy`)?
     fn clearing(&self, job: u16) -> bool {
-        self.buildings.get(job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref()).is_some_and(|s| s.task == Task::Clear)
+        self.buildings.get(job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref()).is_some_and(|s| matches!(s.task, Task::Clear | Task::Tidy))
     }
 
     pub fn has_work(&self, job: u16) -> bool {
@@ -1900,8 +1944,9 @@ impl Game {
     /// the plan goes by.
     pub fn work_wanted(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
-        // (Nobody works in a burning building: the owner, 2026-11-22.)
-        if !b.built || b.burning > 0 {
+        // (Nobody works in a burning building: the owner, 2026-11-22; nor
+        // in one the player switched off, 2026-11-30.)
+        if !b.built || b.burning > 0 || b.disabled {
             return false;
         }
         let digging = b.sweep.as_ref().is_some_and(|s| s.task != Task::Idle);
@@ -1915,6 +1960,9 @@ impl Game {
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
+            // (A sulphur mine: no aim of the plan's - while the town holds
+            // less sulphur than SULPHUR_KEEP.)
+            Kind::SulphurMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Sulphur) < SULPHUR_KEEP,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.count(Cargo::Wood) < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
@@ -1943,6 +1991,9 @@ impl Game {
             Kind::ClayPit => self.clay < CLAY_KEEP && self.can_process(b, recipe(b.kind())),
             Kind::TileKiln => self.roof_tiles < self.stock_aim(Cargo::RoofTiles) && self.can_process(b, recipe(b.kind())),
             Kind::Potter => self.pottery < self.stock_aim(Cargo::Pottery) && self.can_process(b, recipe(b.kind())),
+            // The black powder workshops, each while the town holds less
+            // than is kept of what it makes.
+            Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker => !self.stocked_up(b.kind()) && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A brewery needs a barrel, brought to it, for every batch.
@@ -2100,6 +2151,13 @@ impl Game {
             } else if dedicated && n.cart == 0 && phase == Phase::Day && self.cart_for(n) == Some(n.at) {
                 // (Away from its center, only a hand cart.)
                 self.take_cart(n, n.at, n.at == n.job);
+            } else if dedicated && n.cart == 1 && n.carry == 0 && phase == Phase::Day && n.at == n.job && self.horse_free(n.at) {
+                // At its center with an empty hand cart, it trades it for a
+                // horse cart once a horse fed today is free to draw one (the
+                // owner, 2026-11-29: hay carried in after the haulers had set
+                // out left them with hand carts all day).
+                self.return_cart(n, n.at);
+                self.take_cart(n, n.at, true);
             }
             self.eat(n, phase, day);
             // Of an evening, clothes for the winter, put on where they are
@@ -3752,7 +3810,7 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter)) => self.stocked_up(kind),
+            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker)) => self.stocked_up(kind),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
@@ -3850,6 +3908,11 @@ impl Game {
             Kind::ClayPit => self.clay >= CLAY_KEEP,
             Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
             Kind::Potter => self.pottery >= self.stock_aim(Cargo::Pottery),
+            Kind::PowderMaker => self.count(Cargo::Powder) >= POWDER_KEEP,
+            // (Fire shells for every cannon tower's store besides, and a
+            // cannon for every cannon tower still to be built.)
+            Kind::BombForge => self.count(Cargo::FireShells) >= SHELL_KEEP + CANNON_SHELLS * self.built_of(Kind::CannonTower).count() as u32,
+            Kind::CannonMaker => self.count(Cargo::Cannons) >= CANNON_KEEP + self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::CannonTower).count() as u32,
             _ => false,
         }
     }
@@ -4498,12 +4561,12 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
             Some(Kind::Graveyard) => return self.bury(n, phase, day),
-            Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
+            Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)
             // A hen keeper tends the hens at the coop on the rounds, and
@@ -5279,8 +5342,34 @@ impl Game {
     /// outside the building, a twelfth of the way round toward the target -
     /// the shorter way - and so walks round it. Blocked that way too, it
     /// stops where it is, as `drift` does.
+    ///
+    /// Blocked by anything else - a house, a market, a stable by the field -
+    /// a way round it is looked for (`Nav::search`) and drifted along,
+    /// corner by corner (`Npc::round`); with none, or blocked on it, they
+    /// stop where they are. (Till 2026-11-30 the step round the barn was
+    /// taken there too: open, then the straight one blocked again, and they
+    /// stepped to and fro a pixel all day - the owner's town simulations,
+    /// a farm's hands stood so all its second spring and sowed nothing.)
     fn drift_round(&mut self, n: &mut Npc, speed: f32) -> bool {
         let target = (n.tx, n.ty);
+        // On a way round: to its next corner.
+        if n.round.last() == Some(&target) {
+            let corner = n.round[0];
+            (n.tx, n.ty) = corner;
+            let blocked = self.drift(n, speed) && (n.tx, n.ty) != corner;
+            (n.tx, n.ty) = target;
+            if blocked {
+                n.round.clear();
+                (n.tx, n.ty) = (n.x, n.y);
+                return true;
+            }
+            if (n.x - corner.0).hypot(n.y - corner.1) < 0.6 {
+                n.round.remove(0);
+            }
+            return false;
+        }
+        n.round.clear();
+        let (x0, y0) = (n.x, n.y);
         if !self.drift(n, speed) {
             return false;
         }
@@ -5288,6 +5377,18 @@ impl Game {
             return true;
         }
         let Some(pose) = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.pose) else { return true };
+        // What blocked the step: the barn (round it, below), or something else.
+        let d = (target.0 - x0).hypot(target.1 - y0);
+        let step = (speed * n.lod.max(1) as f32).min(d);
+        let hit = (x0 + (target.0 - x0) / d * step, y0 + (target.1 - y0) / d * step);
+        if (hit.0 - pose.x).hypot(hit.1 - pose.y) > pose.radius() + 3.0 {
+            (n.tx, n.ty) = target;
+            if !self.way_round(n) {
+                (n.tx, n.ty) = (n.x, n.y);
+                return true;
+            }
+            return false;
+        }
         let unit = |x: f32, y: f32| {
             let d = x.hypot(y).max(0.01);
             (x / d, y / d)
@@ -5305,6 +5406,27 @@ impl Game {
         }
         (n.tx, n.ty) = target;
         false
+    }
+
+    /// A way from where `n` stands to their target round what is in the
+    /// way (`Nav::search`, over FARM_ROUND_CELLS cells at most) into
+    /// `Npc::round`: the cells' middles, the target last. False if none.
+    fn way_round(&self, n: &mut Npc) -> bool {
+        use super::nav::Search;
+        let c = CELL as f32;
+        let cell = |x: f32, y: f32| ((x / c).floor() as i32, (y / c).floor() as i32);
+        let middle = |(x, y): (i32, i32)| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0);
+        // (Pressed up against a wall, the cell stood in may count as shut:
+        // set out from the nearest open one beside it.)
+        let (sx, sy) = cell(n.x, n.y);
+        let Some(from) = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)].map(|(dx, dy)| (sx + dx, sy + dy)).into_iter().find(|&(x, y)| self.nav.wade_at(x, y) != 0) else { return false };
+        let mut cells = Vec::new();
+        if self.nav.search(from, cell(n.tx, n.ty), FARM_ROUND_CELLS, &mut cells) != Search::Found {
+            return false;
+        }
+        cells.pop();
+        n.round = (from != (sx, sy)).then(|| middle(from)).into_iter().chain(cells.into_iter().map(middle)).chain([(n.tx, n.ty)]).collect();
+        true
     }
 
     /// Moves straight toward the target without wearing the ground. Returns
@@ -5359,10 +5481,10 @@ impl Game {
         let (ux, uy) = self.unit();
         let r = (front + self.rng.range(-5.0, 3.0)).clamp(9.0, FIELD_RADIUS as f32);
         let (tx, ty) = (cx + ux * r, cy + uy * r);
-        if self.open_px(tx, ty) {
-            n.tx = tx;
-            n.ty = ty;
-        }
+        // (Nowhere to stand there: where they are, not wherever they last
+        // made for - till 2026-11-30 a farmer come out to the field walked
+        // back to their own door, at work.)
+        (n.tx, n.ty) = if self.open_px(tx, ty) { (tx, ty) } else { (n.x, n.y) };
     }
 
     /// The gang a child at play belongs to, and how many moves it has made:
@@ -5717,8 +5839,8 @@ impl Game {
 }
 
 /// Whether the next step of work on a site uses up a unit of each of its
-/// building goods (`Kind::build_costs`: wood, stone, bricks).
-pub(super) fn due_next(b: &Building) -> [bool; 3] {
+/// building goods (`Kind::build_costs`).
+pub(super) fn due_next(b: &Building) -> [bool; super::building::BUILD_GOODS] {
     let work = b.kind().build_work();
     b.kind().build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
 }
@@ -5748,6 +5870,12 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],
         // A coat's leather, at the weaver's.
         Cargo::Coats => &[(Cargo::Leather, 1)],
+        // Black powder: coal and the barrel it is kept in; a batch of fire
+        // shells a barrel of powder; a cannon the wood of its carriage and
+        // the coal of its casting.
+        Cargo::Powder => &[(Cargo::Coal, POWDER_COAL), (Cargo::Barrels, 1)],
+        Cargo::FireShells => &[(Cargo::Powder, 1)],
+        Cargo::Cannons => &[(Cargo::Wood, CANNON_WOOD), (Cargo::Coal, CANNON_COAL)],
         _ => &[],
     }
 }
@@ -5877,7 +6005,7 @@ fn producer(b: &Building) -> bool {
 }
 
 /// The kinds of workplace whose output is fetched from them (`producer`).
-const PRODUCERS: [Kind; 5] = [Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::CharcoalBurner, Kind::Woodcutter];
+const PRODUCERS: [Kind; 6] = [Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::CharcoalBurner, Kind::Woodcutter];
 
 /// Ticks from day fraction `t` to the next time the day reaches `at`.
 fn ticks_to(t: f32, at: f32) -> u64 {

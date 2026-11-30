@@ -19,6 +19,8 @@ pub enum Why {
     NotWanted,
     /// Places wanted, and nobody in them.
     NoWorkers,
+    /// Switched off by the player (`Building::disabled`).
+    Disabled,
     /// Workers, and nothing for them to do: none of the reasons below.
     Idle,
     /// A farm between its sowing and its reaping.
@@ -44,6 +46,7 @@ impl Why {
             Why::Winter => "NOTHING TO DO IN WINTER".to_string(),
             Why::NotWanted => "NOT NEEDED NOW".to_string(),
             Why::NoWorkers => "NOBODY WORKS HERE".to_string(),
+            Why::Disabled => "DISABLED - SWITCHED ON AGAIN BY ITS SWITCH".to_string(),
             Why::Idle => "WORKERS WITH NOTHING TO DO".to_string(),
             Why::Growing => "THE FIELDS ARE GROWING".to_string(),
             Why::Short(c) => format!("SHORT OF {}", c.name()),
@@ -77,6 +80,9 @@ impl Game {
         }
         if kind.jobs() == 0 || kind == Kind::TownHall {
             return None;
+        }
+        if b.disabled {
+            return Some(Why::Disabled);
         }
         if self.at_rest() {
             return Some(Why::Evening);

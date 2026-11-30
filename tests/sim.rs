@@ -692,6 +692,9 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
     let workers = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().workers;
     only_the_housed(&mut game);
+    // (Nor does a traveller stay - the beds are full: homeless, they would
+    // take the farm's work.)
+    game.apply(Command::LockPopulation(true)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, farm), 5, "the farm, first in the order, takes everyone");
     assert_eq!(workers(&game, mine), 0);
@@ -705,6 +708,28 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     game.apply(Command::Prioritise(mine, false)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), 0, "back in the order, the farm takes them again");
+    // Disabled (the owner, 2026-11-30): its people go to other work, nothing
+    // is made there or brought to it, and the plan founds none in its place;
+    // switched on again, it works as before.
+    game.apply(Command::Prioritise(mine, true)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs());
+    game.apply(Command::Disable(mine, true)).unwrap();
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert!(b.disabled && !b.first, "disabled, and so no longer first");
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!((workers(&game, mine), workers(&game, farm)), (0, 5), "its miners gone back to the farm");
+    let made = game.buildings[mine as usize].as_ref().unwrap().made[0];
+    run(&mut game, DAY_TICKS);
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert_eq!(b.made[0], made, "nothing dug while disabled");
+    assert!(ashenfort::sim::haul::supplies(b).iter().all(|&(c, _)| c == Cargo::Hay), "only its horses' hay brought: {:?}", ashenfort::sim::haul::supplies(b));
+    assert_eq!(game.why(mine), Some(ashenfort::sim::why::Why::Disabled));
+    assert!(game.apply(Command::Disable(game.hall.unwrap(), true)).is_err(), "not the hall");
+    game.apply(Command::Disable(mine, false)).unwrap();
+    game.apply(Command::Prioritise(mine, true)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "switched on, filled again");
 }
 
 /// A horse farm's count toward its next foal is not goods waiting to be
@@ -1259,55 +1284,81 @@ fn farms_side_by_side_share_the_land() {
     assert!(crops * 100 >= 2 * FIELD_CAP * 90, "two full fields, none counted twice ({crops} pixels)");
 }
 
-/// A farm short of land - here one finished after the sowing - clears the
-/// forest on its land in autumn and winter, for next year's field: its
-/// farmers fell the trees as foresters do, tree by tree - down, cut up -
-/// and mine the loose stones on it (the owner, 2026-11-26), with extra
-/// hands while it clears.
+/// A farm short of land - built after the sowing, its land mostly forest -
+/// clears it in autumn and winter for next year's field: its farmers fell
+/// the trees as foresters do, tree by tree - down, cut up - and mine the
+/// loose stones on it (the owner, 2026-11-26), with extra hands while it
+/// clears, till its land has room for a full field (the stones beyond that
+/// left for its tidying, `a_farm_tidies_its_field_in_its_down_time`). Built so with grass
+/// enough round it - a strip of forest east of the barn - its farmers fell
+/// nothing (since 2026-11-30, the owner: "clear only if land is short";
+/// it cleared that strip all winter before).
 #[test]
 fn farms_clear_forest_off_season() {
-    let mut world = World::blank(512);
-    for y in (190..330).step_by(5) {
-        for x in (300..340).step_by(5) {
-            world.plant(x as f32, y as f32, 4.0);
+    for short in [true, false] {
+        let mut world = World::blank(512);
+        let spots = [(220.5f32, 220.5f32), (220.5, 290.5), (205.5, 256.5)];
+        let (xs, ys) = if short { (200..340, 150..365) } else { (300..340, 190..330) };
+        for y in ys.step_by(5) {
+            for x in xs.clone().step_by(5) {
+                // (The stones in the open: a tree felled over one hid it.)
+                if spots.iter().all(|&(sx, sy)| (sx - x as f32).hypot(sy - y as f32) > 9.0) {
+                    world.plant(x as f32, y as f32, 4.0);
+                }
+            }
         }
-    }
-    let mut game = Game::with_world(world, 12);
-    game.autonomy = false;
-    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [150.0, 180.0, 330.0, 360.0] {
-        game.place_built(pose(Kind::House, 80.0, y, 1.0, 0.0)).unwrap();
-    }
-    game.add_settlers(8);
-    game.set_stock(Cargo::Food, 100_000);
-    game.clock.tick = (YEAR_TICKS as f32 * 0.45) as u64;
-    let farm = game.place_built(pose(Kind::Farm, 256.0, 256.0, 1.0, 0.0)).unwrap();
-    // Loose stones on its land, in the open west of the barn.
-    let stones: Vec<usize> = [(220.5, 220.5), (220.5, 290.5), (205.5, 256.5)].iter().map(|&(x, y)| {
-        assert!(game.world.lay_stone(x, y, 2));
-        game.world.stone_at(x as i32, y as i32).unwrap()
-    }).collect();
-    game.set_stock(Cargo::Stone, 100);
-    let trees = |game: &Game| (190..330).flat_map(|y| (295..345).map(move |x| (x, y))).filter(|&(x, y)| game.world.canopy[game.world.idx(x, y)] != 0).count();
-    let (before, wood) = (trees(&game), game.wood);
-    // (The stock is the measure while the trees come in; houses burn
-    // wood all winter after.)
-    let (mut most, mut felling, mut mining, mut hands) = (wood, false, false, 0);
-    for _ in 0..(YEAR_TICKS as f32 * 0.5) as u32 {
-        game.tick();
-        most = most.max(game.wood + game.buildings[farm as usize].as_ref().unwrap().felled as u32);
-        let farmers = game.npcs.iter().filter(|n| n.job == farm);
-        felling |= farmers.clone().any(|n| matches!(n.state, State::Chop | State::Buck));
-        mining |= farmers.clone().any(|n| matches!(n.state, State::ToStones | State::Stones));
-        if game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().is_some_and(|s| s.task == ashenfort::sim::sweep::Task::Clear) {
-            hands = hands.max(game.buildings[farm as usize].as_ref().unwrap().workers);
+        let mut game = Game::with_world(world, 12);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, 80.0, y, 1.0, 0.0)).unwrap();
         }
+        game.add_settlers(8);
+        game.set_stock(Cargo::Food, 100_000);
+        game.clock.tick = (YEAR_TICKS as f32 * 0.45) as u64;
+        let farm = game.place_built(pose(Kind::Farm, 256.0, 256.0, 1.0, 0.0)).unwrap();
+        // Loose stones on its land west of the barn.
+        let stones: Vec<usize> = spots.iter().map(|&(x, y)| {
+            assert!(game.world.lay_stone(x, y, 2));
+            game.world.stone_at(x as i32, y as i32).unwrap()
+        }).collect();
+        game.set_stock(Cargo::Stone, 100);
+        // (With grass enough: wood in store, so nobody fells for the stores.)
+        if !short {
+            game.set_stock(Cargo::Wood, 100_000);
+        }
+        // The ground its land has to sow: arable, open, nothing on it.
+        let room = |game: &Game| (256 - FIELD_RADIUS..256 + FIELD_RADIUS).flat_map(|y| (256 - FIELD_RADIUS..256 + FIELD_RADIUS).map(move |x| (x, y))).filter(|&(x, y)| {
+            let i = game.world.idx(x as usize, y as usize);
+            (x as f32 - 256.0).hypot(y as f32 - 256.0) < FIELD_RADIUS as f32 && is_arable(game.world.ground[i]) && game.world.canopy[i] == 0 && game.world.cover[i] == C_NONE
+        }).count() as u32;
+        let (before, wood) = (room(&game), game.wood);
+        // (The stock is the measure while the trees come in; houses burn
+        // wood all winter after.)
+        let (mut most, mut felling, mut mining, mut hands) = (wood, false, false, 0);
+        for _ in 0..(YEAR_TICKS as f32 * 0.5) as u32 {
+            game.tick();
+            most = most.max(game.wood + game.buildings[farm as usize].as_ref().unwrap().felled as u32);
+            let farmers = game.npcs.iter().filter(|n| n.job == farm);
+            felling |= farmers.clone().any(|n| matches!(n.state, State::Chop | State::Buck));
+            mining |= farmers.clone().any(|n| matches!(n.state, State::ToStones | State::Stones));
+            if game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().is_some_and(|s| s.task == ashenfort::sim::sweep::Task::Clear) {
+                hands = hands.max(game.buildings[farm as usize].as_ref().unwrap().workers);
+            }
+        }
+        if !short {
+            assert!(before >= FIELD_CAP && !felling, "grass enough for a full field ({before} px): its farmers fell nothing");
+            continue;
+        }
+        assert!(before < FIELD_CAP / 2, "its land mostly forest: {before} px open");
+        assert!(room(&game) >= FIELD_CAP * 9 / 10, "cleared till its land has room for a full field ({before} -> {} px)", room(&game));
+        assert!(most > wood, "the felled trees are carried in, wood for the village ({wood} -> at most {most})");
+        assert!(felling, "its farmers fell and cut up the trees");
+        // (Not every stone: it stops once its land has room, and those
+        // further out wait for its down-time tidying once the field is sown.)
+        assert!(mining && stones.iter().any(|&c| game.world.stone(c).is_none()), "and mine the stones on its land");
+        assert!(hands > Kind::Farm.jobs(), "extra hands while it clears: {hands}");
     }
-    assert!(trees(&game) * 2 < before, "most of the wood on the farm's land should be cleared ({} of {before} left)", trees(&game));
-    assert!(most > wood, "the felled trees are carried in, wood for the village ({wood} -> at most {most})");
-    assert!(felling, "its farmers fell and cut up the trees");
-    assert!(mining && stones.iter().all(|&c| game.world.stone(c).is_none()), "and mine the stones on its land");
-    assert!(hands > Kind::Farm.jobs(), "extra hands while it clears: {hands}");
 }
 
 /// A farm in thick forest, with a forester's hut near by: woods all round
@@ -1330,6 +1381,127 @@ fn forest_farm(people: u32) -> (Game, u16, u16) {
     let farm = game.place_built(pose(Kind::Farm, 300.0, 256.0, -1.0, 0.0)).unwrap();
     let hut = game.place_built(pose(Kind::Woodcutter, 200.0, 180.0, 1.0, 0.0)).unwrap();
     (game, farm, hut)
+}
+
+/// A town of eight houses round its hall at (100, 256) on a 512 px map,
+/// its stores full of food, wood and stone (so nobody fells or gathers for
+/// them), the ground east of `edge` turned to `ground` or planted thick with
+/// trees; a farm at `farm`, its barn facing `face`.
+fn edge_farm(edge: usize, rock: bool, farm: (f32, f32), face: f32) -> (Game, u16) {
+    let mut world = World::blank(512);
+    for y in (if rock { 0..512 } else { 20..492 }).step_by(if rock { 1 } else { 6 }) {
+        for x in (edge..if rock { 512 } else { 492 }).step_by(if rock { 1 } else { 6 }) {
+            if rock {
+                let i = world.idx(x, y);
+                world.ground[i] = G_ROCK;
+            } else {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 12);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 100.0, 256.0, 1.0, 0.0)).unwrap();
+    for (k, y) in [130.0, 160.0, 190.0, 320.0, 350.0, 380.0, 410.0, 100.0].into_iter().enumerate() {
+        game.place_built(pose(Kind::House, if k % 2 == 0 { 60.0 } else { 150.0 }, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(16);
+    // (Nobody else comes: newcomers' tents in the forest would fell it too.)
+    game.settlers_due = -1000.0;
+    for (c, n) in [(Cargo::Food, 100_000), (Cargo::Wood, 100_000), (Cargo::Stone, 100_000)] {
+        game.set_stock(c, n);
+    }
+    let f = game.place_built(pose(Kind::Farm, farm.0, farm.1, face, 0.0)).unwrap();
+    (game, f)
+}
+
+/// A farm at the edge of a forest, open grass the other side (the owner,
+/// 2026-11-30: "if a farm is placed beside a forest and have open farmland
+/// to the side will it build the farm land on the open grassland or cut
+/// down trees?"): its first full field is nine tenths and more on the
+/// grass, and by the end of its first summer its own hands have felled less
+/// than a tenth of the forest within its reach - the trees close by the
+/// barn (FIELD_CLEAR_NEAR). It is not short of land before its first
+/// sowing (`Sweep::short_of_land`).
+#[test]
+fn a_farm_by_a_forest_sows_the_grass() {
+    let (mut game, farm) = edge_farm(300, false, (280.0, 256.0), -1.0);
+    let in_reach = |g: &Game| (0..512usize).flat_map(|y| (300..512usize).map(move |x| (x, y))).filter(|&(x, y)| (x as f32 - 280.0).hypot(y as f32 - 256.0) < FIELD_RADIUS as f32 && g.world.canopy[g.world.idx(x, y)] != 0).count();
+    let crops = |g: &Game, forest: bool| (0..512usize).flat_map(|y| (0..512usize).map(move |x| (x, y))).filter(|&(x, y)| (x >= 300) == forest && is_crop(g.world.cover[g.world.idx(x, y)])).count();
+    let trees = in_reach(&game);
+    let mut first = None;
+    for _ in 0..YEAR_TICKS / 2 {
+        game.tick();
+        let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
+        if first.is_none() && sown >= FIELD_CAP * 9 / 10 {
+            first = Some((crops(&game, false), crops(&game, true)));
+        }
+    }
+    let (grass, forest) = first.expect("a full field in its first spring");
+    assert!(grass >= 9 * (grass + forest) / 10, "its field on the grass: {grass} px, {forest} in the forest");
+    let felled = trees - in_reach(&game);
+    assert!(felled < trees / 10, "little of the forest felled: {felled} px of {trees}");
+}
+
+/// A farm whose barn stands on bare rock 20 px from the grass (the owner,
+/// 2026-11-30: "if on the side of a mountain with grassland, will it still
+/// build same size farm on the grassland even if the farm building is on
+/// the stone?"): its field crosses the rock and is sown on the grass - nine
+/// tenths and more of the arable ground within its reach (it sowed none
+/// before) - and reaped there.
+#[test]
+fn a_farm_on_rock_sows_the_grass_beyond() {
+    let (mut game, farm) = edge_farm(300, true, (320.0, 256.0), -1.0);
+    let arable = (0..512usize).flat_map(|y| (0..512usize).map(move |x| (x, y))).filter(|&(x, y)| (x as f32 - 320.0).hypot(y as f32 - 256.0) < FIELD_RADIUS as f32 && is_arable(game.world.ground[game.world.idx(x, y)])).count() as u32;
+    let (mut sown, mut reaped) = (0, 0);
+    for _ in 0..3 * (YEAR_TICKS / 4) {
+        game.tick();
+        sown = sown.max(game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown);
+        reaped = reaped.max((0..512usize).flat_map(|y| (0..300usize).map(move |x| (x, y))).filter(|&(x, y)| game.world.cover[game.world.idx(x, y)] == C_STUBBLE).count());
+    }
+    assert!(sown >= arable.min(FIELD_CAP) * 9 / 10, "the grass within reach sown: {sown} px of {arable}");
+    assert!(reaped as u32 >= sown / 2, "and reaped: {reaped} px of stubble");
+}
+
+/// A farm tidies its field in its down time (the owner, 2026-11-30: "allow
+/// farmers to clear forest and stones from its field when the farm is sown
+/// as well, then next year it will have a better layout"): its field sown
+/// round clumps of trees and loose stones, its own hands fell the clumps
+/// standing within it and gather the stones there by the end of spring;
+/// those beyond the field stand and lie as they were.
+#[test]
+fn a_farm_tidies_its_field_in_its_down_time() {
+    let mut world = World::blank(512);
+    let inside = [(330.0, 256.0), (270.0, 230.0), (320.0, 210.0)];
+    let outside = [(420.0, 256.0), (300.0, 380.0)];
+    for &(x, y) in inside.iter().chain(&outside) {
+        for (dx, dy) in [(0.0, 0.0), (5.0, 2.0), (-3.0, 5.0)] {
+            world.plant(x + dx, y + dy, 3.0);
+        }
+    }
+    let (stones_in, stones_out) = ([(285.5, 275.5), (300.5, 222.5)], [(430.5, 300.5)]);
+    for &(x, y) in stones_in.iter().chain(&stones_out) {
+        assert!(world.lay_stone(x, y, 3));
+    }
+    let mut game = Game::with_world(world, 12);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 100.0, 256.0, 1.0, 0.0)).unwrap();
+    for (k, y) in [130.0, 160.0, 190.0, 320.0, 350.0, 380.0, 410.0, 100.0].into_iter().enumerate() {
+        game.place_built(pose(Kind::House, if k % 2 == 0 { 60.0 } else { 150.0 }, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(16);
+    for (c, n) in [(Cargo::Food, 100_000), (Cargo::Wood, 100_000), (Cargo::Stone, 100_000)] {
+        game.set_stock(c, n);
+    }
+    game.place_built(pose(Kind::Farm, 300.0, 256.0, -1.0, 0.0)).unwrap();
+    let trees = |g: &Game, (x, y): (f32, f32)| (-4..=8).flat_map(|dy| (-6..=8).map(move |dx| (dx, dy))).filter(|&(dx, dy)| g.world.canopy[g.world.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)] != 0).count();
+    let stone = |g: &Game, (x, y): (f32, f32)| g.world.cover[g.world.idx(x as usize, y as usize)] == C_STONES;
+    let before: Vec<usize> = outside.iter().map(|&c| trees(&game, c)).collect();
+    run(&mut game, YEAR_TICKS / 4);
+    assert!(inside.iter().all(|&c| trees(&game, c) == 0), "the clumps within the field felled: {:?}", inside.map(|c| trees(&game, c)));
+    assert!(stones_in.iter().all(|&s| !stone(&game, s)), "the stones within it gathered");
+    assert_eq!(outside.iter().map(|&c| trees(&game, c)).collect::<Vec<_>>(), before, "the clumps beyond it standing");
+    assert!(stones_out.iter().all(|&s| stone(&game, s)), "the stone beyond it lying");
 }
 
 /// A farm in thick forest has a full field in its second spring (the owner,
@@ -2085,6 +2257,37 @@ fn foresters_plant_their_felled_ground_after_the_wood_is_in() {
     assert!(planted_with >= 1, "its foresters planted, though the wood was in");
     assert!(b.trail.is_empty() && game.saplings.len() >= 6, "all its ground planted: {} spots left, {} saplings", b.trail.len(), game.saplings.len());
     assert_eq!(b.workers, 0, "and then let go");
+}
+
+/// A forester's hut set to CLEAR CUT (the owner, 2026-11-30) never plants:
+/// with the wood in, its foresters are let go and its felled ground stays
+/// bare, still remembered. Set back to CUT & PLANT, it plants that ground.
+#[test]
+fn a_clear_cut_forester_never_plants() {
+    let mut game = bare_game(33);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 300.0] {
+        game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    only_the_housed(&mut game);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 1_000);
+    game.buildings[hut as usize].as_mut().unwrap().trail = (0..6).map(|k| (400 + k * 9, 230 + (k % 2) * 30)).collect();
+    game.apply(Command::ClearCut(hut, true)).unwrap();
+    let mut planted = false;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        planted |= game.buildings[hut as usize].as_ref().unwrap().planting;
+    }
+    let b = game.buildings[hut as usize].as_ref().unwrap();
+    assert!(!planted && game.saplings.is_empty(), "no planting: {} saplings", game.saplings.len());
+    assert_eq!(b.trail.len(), 6, "its felled ground remembered");
+    assert_eq!(b.workers, 0, "its foresters let go, the wood in");
+    game.apply(Command::ClearCut(hut, false)).unwrap();
+    run(&mut game, 3 * DAY_TICKS);
+    let b = game.buildings[hut as usize].as_ref().unwrap();
+    assert!(b.trail.is_empty() && game.saplings.len() >= 6, "set back, all of it planted: {} spots left, {} saplings", b.trail.len(), game.saplings.len());
 }
 
 /// The tree map: felling a tree takes its whole crown and nothing of the
@@ -3393,7 +3596,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0 });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -3420,7 +3623,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0 });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -3443,7 +3646,7 @@ fn the_bloated_dead_burst() {
     }
     let mut game = Game::with_world(world, 80);
     game.autonomy = false;
-    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(99)), (0, BLOATED_BASE, BLOATED_MOST), "none before the twelfth raid, then more");
+    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(BLOATED_FROM + BLOATED_EVERY), game.bloated_in(99)), (0, 2, 4, 16), "none before the twelfth raid, then two, two more every third raid, up to sixteen (twice as many since 2026-11-30)");
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
     game.add_settlers(4);
     game.set_stock(Cargo::Food, 2_000);
@@ -3469,6 +3672,67 @@ fn the_bloated_dead_burst() {
     game.skeletons.push(d);
     game.tick();
     assert!(game.buildings[house as usize].as_ref().unwrap().burning > 0, "the house set alight");
+}
+
+/// The towers are of stone (the owner, 2026-11-30): a tower and a ballista
+/// cost 40 stone besides their wood, and nothing sets one alight - one of
+/// the bloated bursting at its foot, as it does a house - but the dead
+/// still bring it down: a giant at it clubs it.
+#[test]
+fn a_stone_tower_does_not_burn_but_a_giant_clubs_it() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    assert_eq!((Kind::Tower.stone_cost(), Kind::Ballista.stone_cost()), (40, 40));
+    for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower] {
+        let mut game = bare_game(81);
+        game.place_built(pose(Kind::TownHall, 256.0, 100.0, 0.0, 1.0)).unwrap();
+        let t = game.place_built(pose(kind, 256.0, 300.0, 0.0, -1.0)).unwrap();
+        let mut d = Skeleton::new(0, 256.0, 284.0, DeadKind::Bloated);
+        d.hp = 0;
+        game.skeletons.push(d);
+        game.tick();
+        assert_eq!(game.buildings[t as usize].as_ref().unwrap().burning, 0, "{kind:?} not set alight");
+        let whole = game.buildings[t as usize].as_ref().unwrap().progress;
+        game.skeletons.push(Skeleton::new(1, 256.0, 318.0, DeadKind::Giant));
+        let clubbed = (0..2_000).any(|_| {
+            game.tick();
+            game.buildings[t as usize].as_ref().is_none_or(|b| b.progress < whole)
+        });
+        assert!(clubbed, "{kind:?} clubbed by the giant at it");
+        assert!(game.buildings.iter().flatten().all(|b| b.burning == 0), "{kind:?}: nothing burns");
+    }
+}
+
+/// A tower on a wall is not torn at from before the wall (the owner,
+/// 2026-11-30: "not attackable from the front of the wall, only from on the
+/// wall or on the players side of the wall. giants and units that can
+/// attack the wall can attack towers from the front still"): ten skeletons
+/// crowding its outer face leave it whole; ten at it inside the wall tear
+/// at it; a giant before the wall clubs it.
+#[test]
+fn a_tower_on_a_wall_is_torn_at_only_from_behind_it() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower] {
+        for (who, y) in [(DeadKind::Skeleton, 180.0), (DeadKind::Skeleton, 222.0), (DeadKind::Giant, 180.0)] {
+            let mut game = bare_game(101);
+            game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+            lay(&mut game, Kind::StoneWall, (60.0, 200.0), None, (452.0, 200.0));
+            let p = game.fit_tower(pose(kind, 256.0, 212.0, 1.0, 0.0));
+            let t = game.place_built(p).unwrap();
+            let whole = game.buildings[t as usize].as_ref().unwrap().progress;
+            let many = if who == DeadKind::Giant { 1 } else { 10 };
+            for k in 0..many {
+                game.skeletons.push(Skeleton::new(k, 246.0 + (k % 5) as f32 * 5.0, y + (k / 5) as f32 * if y < 200.0 { -5.0 } else { 5.0 }, who));
+            }
+            let mut hurt = false;
+            for _ in 0..600 {
+                game.tick();
+                hurt |= game.buildings[t as usize].as_ref().is_none_or(|b| b.progress < whole);
+            }
+            let before = y < 200.0;
+            let want = !before || who == DeadKind::Giant;
+            assert_eq!(hurt, want, "{kind:?}: {who:?} {} the wall should {}harm it", if before { "before" } else { "behind" }, if want { "" } else { "not " });
+        }
+    }
 }
 
 /// A garrison's food is brought from the town's stores even when the town
@@ -3700,8 +3964,9 @@ fn raids_and_newcomers_grow_with_the_town() {
     // (Giants and necromancers by how many the field holds: with none on
     // it, a raid brings them all.)
     let day = |w: u32| big.raid_day(w - 1);
-    assert!((3..=6).contains(&big.giants_wanted(day(mid2))), "about four giants by mid Y3: {}", big.giants_wanted(day(mid2)));
-    assert!((30..=50).contains(&big.giants_wanted(day(mid3))), "thirty to fifty by mid Y4: {}", big.giants_wanted(day(mid3)));
+    // (Twice as many giants since 2026-11-30, the owner's.)
+    assert!((6..=12).contains(&big.giants_wanted(day(mid2))), "about eight giants by mid Y3: {}", big.giants_wanted(day(mid2)));
+    assert!((60..=100).contains(&big.giants_wanted(day(mid3))), "sixty to a hundred by mid Y4: {}", big.giants_wanted(day(mid3)));
     assert_eq!(big.giants_in(mid3), big.giants_wanted(day(mid3)), "a raid onto an empty field brings them all");
     assert!(big.necros_in(mid2) >= 1, "a necromancer by mid Y3: {}", big.necros_in(mid2));
     assert!(big.necros_in(mid3) >= 5, "more by mid Y4: {}", big.necros_in(mid3));
@@ -4263,6 +4528,160 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     game.world.nodes.push((120.0, 380.0, Kind::CoalMine.quarries().unwrap()));
     game.place(pose(Kind::CoalMine, 120.0, 380.0, 0.0, -1.0)).unwrap();
     assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is marked");
+}
+
+/// Black powder (the owner, 2026-11-30): a sulphur mine waits for a brick
+/// kiln and a smelter, both built, stands only on a sulphur pit, and is
+/// built of iron ingots and bricks besides wood and stone - his figures as
+/// they are.
+#[test]
+fn a_sulphur_mine_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
+    if !BLACK_POWDER {
+        return;
+    }
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::SulphurMine), Some("BUILD A BRICK KILN BEFORE A SULPHUR MINE"));
+    game.locks_off = true;
+    let kiln = game.place(pose(Kind::TileKiln, 400.0, 120.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Smelter, 120.0, 400.0, 0.0, -1.0)).unwrap();
+    game.locks_off = false;
+    assert_eq!(game.locked(Kind::SulphurMine), Some("FINISH THE BRICK KILN BEFORE A SULPHUR MINE"), "its site is not enough");
+    game.finish(kiln);
+    assert_eq!(game.locked(Kind::SulphurMine), None);
+    let mine = pose(Kind::SulphurMine, 380.0, 380.0, 0.0, -1.0);
+    assert_eq!(game.place(mine).err(), Some("A SULPHUR MINE MUST STAND ON A SULPHUR PIT"));
+    game.world.nodes.push((380.0, 380.0, ashenfort::world::ORE_SULPHUR));
+    game.place(mine).unwrap();
+    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0], "wood, stone, bricks, iron ingots (and no cannon)");
+}
+
+/// Black powder, the chain (the owner, 2026-11-30): with sulphur, coal,
+/// barrels and iron in store, the powder maker fills barrels of black
+/// powder, the bomb forge makes fire shells of them and of iron, and the
+/// explosive storage gathers the shells. Each waits for the one before it,
+/// built: the powder maker for a sulphur mine, the bomb forge and the
+/// cannon maker for the powder maker.
+#[test]
+fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
+    if !BLACK_POWDER {
+        return;
+    }
+    let mut game = bare_game(62);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR MINE BEFORE A BLACK POWDER MAKER"));
+    assert_eq!(game.locked(Kind::CannonMaker), Some("BUILD A SMELTER BEFORE A CANNON MAKER"));
+    assert_eq!(game.locked(Kind::BombForge), Some("BUILD A BLACK POWDER MAKER BEFORE A BOMB FORGE"));
+    assert_eq!(game.locked(Kind::ExplosiveStorage), Some("BUILD A BLACK POWDER MAKER BEFORE AN EXPLOSIVE STORAGE"));
+    game.world.nodes.push((90.0, 420.0, ashenfort::world::ORE_SULPHUR));
+    game.place_built(pose(Kind::SulphurMine, 90.0, 420.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::PowderMaker), None);
+    game.place_built(pose(Kind::PowderMaker, 180.0, 300.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::BombForge), None);
+    game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
+    let store = game.place_built(pose(Kind::ExplosiveStorage, 350.0, 300.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0, 0], "the owner's figures, as they are");
+    game.add_settlers(24);
+    game.set_stock(Cargo::Food, 1_000);
+    for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Iron, 120)] {
+        game.set_stock(c, n);
+    }
+    run(&mut game, 4 * DAY_TICKS);
+    let b = game.buildings[store as usize].as_ref().unwrap();
+    let (shells, powder) = (b.goods[Cargo::FireShells as usize], b.goods[Cargo::Powder as usize]);
+    assert!(shells > 0, "fire shells in the explosive storage: {shells} there, {} in the town, {} barrels of powder", game.count(Cargo::FireShells), game.count(Cargo::Powder));
+    assert!(shells <= EXPLOSIVE_SHELLS && powder <= EXPLOSIVE_POWDER, "no more than it keeps: {shells} shells, {powder} barrels");
+    assert!(game.count(Cargo::Sulphur) < 60 + 4 * 30 && game.count(Cargo::Barrels) < 30, "sulphur and barrels used");
+}
+
+/// Black powder, the cannon tower (the owner, 2026-11-30): built with a
+/// cannon and iron ingots; its own crew of four at the cannon, fire shells
+/// in its store, it shells the densest of the dead in its reach - not the
+/// few nearer by - and the one shell fells those in its blast, about half of
+/// that group; at two of the dead it never shoots.
+#[test]
+fn a_cannon_tower_shells_the_densest_of_the_dead() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    if !BLACK_POWDER {
+        return;
+    }
+    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [39, 40, 0, 10, 1], "wood, stone, bricks, iron ingots, cannons");
+    for mass in [true, false] {
+        let mut game = bare_game(61);
+        game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+        for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+            game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+        }
+        let b = game.place_built(pose(Kind::CannonTower, 256.0, 230.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(20);
+        game.set_stock(Cargo::Food, 1_000);
+        game.apply(Command::Hire(b, CANNON_CREW as u8, Arm::Bow)).unwrap();
+        let at_it = |game: &Game| game.soldiers.iter().filter(|s| s.visible() && game.buildings[b as usize].as_ref().unwrap().pose.contains(s.x, s.y, 1.0)).count();
+        let crewed = (0..DAY_TICKS).any(|_| {
+            game.tick();
+            assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(b)), "no guard takes up a cannon");
+            at_it(&game) == CANNON_CREW
+        });
+        assert!(crewed, "its crew of four should come to it: {} there", at_it(&game));
+        // Two of the dead near by, to one side; and, the first time, a
+        // dozen in close order further off, to the other.
+        let mut id = 0;
+        let mut dead = |game: &mut Game, x: f32, y: f32| {
+            id += 1;
+            game.skeletons.push(Skeleton::new(id, x, y, DeadKind::Skeleton));
+        };
+        dead(&mut game, 120.0, 330.0);
+        dead(&mut game, 150.0, 345.0);
+        let far = (400.0, 440.0);
+        if mass {
+            for k in 0..12 {
+                dead(&mut game, far.0 + (k % 4) as f32 * 7.0, far.1 + (k / 4) as f32 * 7.0);
+            }
+        }
+        // (Its shells once the dead are on their way: set down standing,
+        // they are not yet going anywhere for it to lead its aim by.)
+        run(&mut game, 40);
+        game.buildings[b as usize].as_mut().unwrap().goods[Cargo::FireShells as usize] = CANNON_SHELLS;
+        game.fire_shells = CANNON_SHELLS;
+        let mut first = None;
+        // (The dozen's middle as it was the tick before: the blast takes
+        // those it fells out of the count.)
+        let mut middle = far;
+        for _ in 0..DAY_TICKS / 8 {
+            game.tick();
+            if first.is_none()
+                && let Some(blast) = game.blasts.first()
+            {
+                first = Some(((blast.x - middle.0).hypot(blast.y - middle.1), (blast.x - 256.0).hypot(blast.y - 230.0), game.clock.tick));
+            }
+            if first.is_none() {
+                let group: Vec<(f32, f32)> = game.skeletons.iter().filter(|s| s.id > 2).map(|s| (s.x, s.y)).collect();
+                let n = group.len().max(1) as f32;
+                middle = (group.iter().map(|p| p.0).sum::<f32>() / n, group.iter().map(|p| p.1).sum::<f32>() / n);
+            }
+            // (The first shell's blast and its wave of fire, and no more.)
+            if first.is_some_and(|(.., at)| game.clock.tick == at + CANNON_FIRE_TICKS + 2) {
+                break;
+            }
+        }
+        let shells = game.buildings[b as usize].as_ref().unwrap().goods[Cargo::FireShells as usize];
+        if !mass {
+            assert!(first.is_none() && shells == CANNON_SHELLS, "no shell spent on two of the dead: {first:?}, {shells} shells");
+            continue;
+        }
+        let (off, from, _) = first.expect("a shell at the mass");
+        assert!(off < 12.0, "at the middle of the dozen, not at the two near by: {off:.0} px off");
+        assert!(from > BALLISTA_RANGE * 0.5 && from < CANNON_RANGE, "from afar: {from:.0} px");
+        assert_eq!(shells, CANNON_SHELLS - 1, "one shell from its store");
+        // (The dozen stand 7 px apart: six of them within the blast's 10 px
+        // of their middle, and the fire's 2 alone fells no skeleton. Eight
+        // and more with the 12 px blast, before 2026-11-30's 10 and 18 px.)
+        assert!(game.slain >= 5, "the one shell felled those in its blast: {} slain, {} of the dead left", game.slain, game.skeletons.len());
+    }
 }
 
 /// The villagers' first tavern goes as near the hall as it fits: houses
@@ -4968,6 +5387,40 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     // never one without a fed horse, as above.)
     let (_, pulled) = run_with(0);
     assert!(pulled[1], "with no horses, hand carts ({pulled:?})");
+}
+
+/// Haulers out with hand carts - no horse at the center fed that morning -
+/// trade them there for horse carts once one is: hay carried in late, or a
+/// horse come (the owner, 2026-11-29: they kept the hand carts all day).
+#[test]
+fn haulers_trade_hand_carts_for_horse_carts_once_a_horse_is_fed() {
+    let mut game = bare_game(29);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(5);
+    game.set_stock(Cargo::Food, 300);
+    game.put(center, Cargo::HorseCarts, 2);
+    game.put(center, Cargo::Carts, 6);
+    // No horse at the center: by late morning every hauler is out with a
+    // hand cart.
+    while game.clock.day() < 1 || game.clock.day_frac() < 0.45 {
+        game.tick();
+    }
+    let carts = |g: &Game| g.npcs.iter().filter(|n| n.job == center).map(|n| n.cart).collect::<Vec<_>>();
+    let before = carts(&game);
+    assert!(!before.is_empty() && before.iter().all(|&c| c == 1), "hand carts, every one: {before:?}");
+    // Two horses come, and their hay: fed (`feed_late`), they may draw.
+    game.buildings[center as usize].as_mut().unwrap().horses = 2;
+    assert_eq!(game.put(center, Cargo::Hay, 4), 4);
+    while game.clock.day_frac() < 0.6 {
+        game.tick();
+        assert!(game.carts_out[1] <= game.spare_horses, "no horse cart without a fed horse");
+    }
+    let after = carts(&game);
+    assert!(after.contains(&2), "a horse cart once a horse is fed: {after:?}");
 }
 
 /// Horse carts waiting in a yard, as the carpenter's do, are fetched to the
@@ -5978,7 +6431,8 @@ fn on_a_walled_map_the_dead_come_by_its_ways_in() {
             game.tick();
         }
         let ways = game.world.raid_ways.clone();
-        assert_eq!(ways.len(), if layout == Layout::Valley { 1 } else { 3 }, "{layout:?}");
+        // (A valley: its mouth and one or two side gorges, all in the east.)
+        assert!(if layout == Layout::Valley { (2..=3).contains(&ways.len()) } else { ways.len() == 3 }, "{layout:?}: {ways:?}");
         // The way in a raid started nearest, and how far from it.
         let by = |(x, y): (f32, f32)| ways.iter().map(|w| (w.0 - x).hypot(w.1 - y)).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
         for k in 0..8 {
@@ -8082,6 +8536,68 @@ fn wall_placement_rules_and_joins() {
     assert!((start.x - 200.0).abs() < 1.0 && (start.y - 80.0).abs() < 1.0, "starting exactly on its end: {:.1},{:.1}", start.x, start.y);
 }
 
+/// A gatehouse is stone (the owner, 2026-11-30: "make the gate house in
+/// stone and not wood, visually i mean, add corner stones or protruding
+/// corners like the tower has"): every pixel of one built is the stone
+/// wall's or the way through - so the dead still take it for the wall -
+/// and a corner stone stands out past each corner, beyond both its sides.
+#[test]
+fn a_gatehouse_is_stone_with_a_stone_at_each_corner() {
+    let mut game = bare_game(59);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    lay(&mut game, Kind::StoneWall, (60.0, 256.0), None, (452.0, 256.0));
+    let g = game.cut_gate(256.0, 256.0).unwrap();
+    game.finish(g);
+    let gate = game.buildings[g as usize].as_ref().unwrap().pose;
+    let mut odd = Vec::new();
+    gate.pixels(0.0, |x, y, _, _| {
+        let c = game.world.cover[game.world.idx(x as usize, y as usize)];
+        if !is_stone_wall(c) && c != M_GATE {
+            odd.push((x, y, c));
+        }
+    });
+    assert!(odd.is_empty(), "all stone or the way through: {odd:?}");
+    let (u, v) = (GATEHOUSE_LEN / 2.0 + GATE_CORNER / 2.0 - 1.5, WALL_WIDTH / 2.0 + 4.0 + GATE_CORNER / 2.0 - 1.5);
+    for (su, sv) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+        let (x, y) = gate.world(su * u, sv * v);
+        assert!(is_stone_wall(game.world.cover[game.world.idx(x as usize, y as usize)]), "a corner stone out past its corner at {x},{y}");
+    }
+}
+
+/// Stairs onto a wall come down alone (the owner, 2026-11-30: "allow the
+/// destruction of ramparts up onto the wall during construction and
+/// after"): Clear on the wall's own stairs, the wall going up and again
+/// built, takes those steps and nothing else - the wall keeps every
+/// section, the steps are open ground and do not come back as it is
+/// finished; on ramparts set on it, they alone, even where a step lies
+/// against the wall's face.
+#[test]
+fn stairs_come_down_alone_and_the_wall_stays() {
+    for built in [false, true] {
+        let mut game = bare_game(58);
+        game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+        let plan = game.plan_line(Kind::StoneWall, (60.0, 256.0), None, (452.0, 256.0), false);
+        let wall = game.place_line(plan, built).unwrap();
+        let counts = |g: &Game| g.lines[wall as usize].as_ref().map(|l| (l.sections.len(), l.stairs.len())).unwrap();
+        let (sections, stairs) = counts(&game);
+        assert!(stairs >= 2, "the wall lays stairs of its own: {stairs}");
+        let step = (200..300).flat_map(|y| (60..452).map(move |x| (x as f32 + 0.5, y as f32 + 0.5))).find(|&(x, y)| game.stairs_at(x, y).is_some()).expect("a step of the wall's own stairs");
+        let (_, st, _) = game.stairs_at(step.0, step.1).unwrap();
+        let steps = game.lines[wall as usize].as_ref().map(|l| ashenfort::sim::wall::stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH)).unwrap();
+        game.apply(Command::Bulldoze(step.0, step.1)).unwrap();
+        assert_eq!(counts(&game), (sections, stairs - 1), "the wall whole, one stair the fewer (built: {built})");
+        for i in game.lines[wall as usize].as_ref().unwrap().sections.clone() {
+            game.finish(i);
+        }
+        assert!(steps.iter().all(|&(x, y, _)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING), "its steps open ground, the wall finished (built: {built})");
+        // Ramparts set on it: they alone, from a step by the wall's face.
+        let r = (0..60).find_map(|k| game.add_rampart(100.0 + k as f32 * 5.0, 256.0).ok()).expect("ramparts set on the wall");
+        let face = game.buildings[r as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter().map(|&(x, y, ..)| (x as f32 + 0.5, y as f32 + 0.5)).min_by(|a, b| (a.1 - 256.0).abs().total_cmp(&(b.1 - 256.0).abs())).unwrap();
+        game.apply(Command::Bulldoze(face.0, face.1)).unwrap();
+        assert!(game.buildings[r as usize].is_none() && counts(&game).0 == sections, "the ramparts gone, the wall whole (built: {built})");
+    }
+}
+
 /// A moat dug along a wall lies outside it, its length, with a gap before
 /// each gatehouse; it shuts the ground it lies on.
 #[test]
@@ -8110,6 +8626,41 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
     game.nav.rebuild(&game.world);
     let c = CELL as f32;
     assert!(game.nav.cost_at((before.0 / c) as i32, (before.1 / c) as i32) > 0, "the way out of the gatehouse stays open");
+}
+
+/// The living wade a moat, slowly (the owner, 2026-11-30: "make the moats
+/// thicker like 50% thicker, make it so normal soldiers, and npcs can walk
+/// across moats slowly"): one dug with no gap is 12 px of water, the ways of
+/// villagers and soldiers lead across it - each of its cells dearer than
+/// grass - the dead still pay COST_CLIMB there, and its water is walked at
+/// MOAT_WADE_PACE.
+#[test]
+fn the_living_wade_a_moat_slowly() {
+    let mut game = bare_game(57);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    lay(&mut game, Kind::Moat, (60.0, 256.0), None, (452.0, 256.0));
+    game.nav.rebuild(&game.world);
+    let water: Vec<usize> = (200..312).map(|y| game.world.idx(256, y)).filter(|&i| game.world.cover[i] == M_MOAT).collect();
+    assert!(water.len() >= 11, "15 px across, 12 of them water: {}", water.len());
+    // The way from 70 px north of it to 70 px south: straight through
+    // (under 45 cells), not round an end of it (103 without the wading).
+    let n = game.nav.n;
+    let goal = (256 / CELL, 330 / CELL);
+    let cells = |grid: &[u8]| {
+        let f = build_field(grid, n, goal, None);
+        let (mut x, mut y, mut k) = (256 / CELL as i32, 180 / CELL as i32, 0);
+        while f.dir_at(x, y) < ashenfort::sim::nav::DIR_GOAL && k < 1_000 {
+            let (dx, dy) = ashenfort::sim::nav::DIRS[f.dir_at(x, y) as usize];
+            (x, y, k) = (x + dx, y + dy, k + 1);
+        }
+        k
+    };
+    assert!(cells(&game.nav.cost) < 45 && cells(&game.nav.wade) < 45, "villagers' and soldiers' ways across it: {} and {} cells", cells(&game.nav.cost), cells(&game.nav.wade));
+    let mid = water[water.len() / 2];
+    let (cx, cy) = (256 / CELL as i32, (mid / 512) as i32 / CELL as i32);
+    assert!(game.nav.cost_at(cx, cy) as u32 > 2 * COST_GRASS, "dearer than grass: {}", game.nav.cost_at(cx, cy));
+    assert_eq!(game.nav.dead_costs()[cy as usize * n + cx as usize] as u32, COST_CLIMB, "the dead climb it as before");
+    assert_eq!(game.world.pace_at(mid), MOAT_WADE_PACE, "waded slowly");
 }
 
 /// The wall tool, driven as a player would: press where it starts, drag to
@@ -9940,6 +10491,58 @@ fn a_tower_has_its_own_crew() {
     assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(t)), "no guard on it");
 }
 
+/// A tower's bowmen loose at once when the dead come into reach - all
+/// together, then each on their own beat - and the tower trains as it is
+/// staffed: after TOWER_TRAIN_TICKS (a year) its arrows hit TRAIN_MOST
+/// harder (the owner, 2026-11-30).
+#[test]
+fn a_tower_shoots_at_once_and_trains_as_it_is_staffed() {
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
+    let mut game = Game::with_world(World::blank(2048), 99);
+    game.autonomy = false;
+    game.camping = false;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    let t = game.place_built(pose(Kind::Tower, 760.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+    game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
+    game.apply(Command::Hire(t, TOWER_ARCHERS as u8, Arm::Bow)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let drilled = game.buildings[t as usize].as_ref().unwrap().drilled;
+    assert!(drilled > 0 && drilled < TOWER_TRAIN_TICKS, "training while staffed: {drilled}");
+    // One of the dead in reach: ten arrows at once, then one at a time.
+    let dead = |id: u32| Skeleton { id, x: 760.0 + BOW_RANGE * 1.3, y: 1024.0, hp: 200, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None };
+    let held = |g: &Game| g.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>();
+    game.skeletons.push(dead(0));
+    let before = held(&game);
+    game.tick();
+    assert_eq!(before - held(&game), TOWER_ARCHERS as u32, "all of the crew loose at once");
+    let mut shot = 0;
+    for _ in 0..SHOOT_TICKS {
+        let was = held(&game);
+        game.tick();
+        let now = was - held(&game);
+        assert!(now <= 1, "then a stream, not a volley");
+        shot += now;
+    }
+    assert_eq!(shot, TOWER_ARCHERS as u32, "each once in SHOOT_TICKS");
+    // A year staffed: trained to the full, and its arrows hit harder.
+    game.skeletons.clear();
+    run(&mut game, 2 * SHOOT_TICKS as u32);
+    game.buildings[t as usize].as_mut().unwrap().drilled = TOWER_TRAIN_TICKS - 5;
+    run(&mut game, 10);
+    assert_eq!(game.buildings[t as usize].as_ref().unwrap().drilled, TOWER_TRAIN_TICKS, "trained to the full, no further");
+    assert_eq!(game.tower_drill(t), TRAIN_MOST);
+    game.skeletons.push(dead(1));
+    game.tick();
+    assert!(!game.arrows_flying.is_empty() && game.arrows_flying.iter().all(|a| a.more == TRAIN_MOST), "its arrows TRAIN_MOST harder");
+}
+
 /// A gatehouse is of stone, as its wall (the owner, 2026-11-29: "the wall
 /// gate needs to be stone"; of timber till then): it costs 30 stone and no
 /// wood, and what stands of it round the passage is the wall's own masonry
@@ -10030,7 +10633,7 @@ fn beside_a_tower_soldiers_stay_up_on_the_wall() {
 /// away, the wall knowing it; never onto a moat being dug.
 #[test]
 fn a_tower_and_a_ballista_go_onto_a_wall_not_yet_built() {
-    assert_eq!(Kind::Ballista.radius(), Kind::Tower.radius(), "a ballista on a tower's structure");
+    assert!(Kind::Ballista.radius() <= Kind::Tower.radius(), "a ballista's octagon no broader than a tower: {} and {}", Kind::Ballista.radius(), Kind::Tower.radius());
     for (kind, x) in [(Kind::Tower, 150.0), (Kind::Ballista, 350.0)] {
         let mut game = bare_game(101);
         game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
@@ -13778,4 +14381,105 @@ fn an_animal_farms_rings_come_true() {
     }
     assert_eq!(slaughtered_on, Some(nights), "the slaughter on the night foretold");
     assert_eq!(culled_on, Some(cull_day), "the cull on the first night of autumn");
+}
+
+/// No farm sows on ground an animal farm keeps (the owner, 2026-11-30):
+/// a sheep farm's, a pig farm's and a horse farm's pen and the lane to its
+/// gate, a henhouse's run - built, and still sites with no fence up.
+#[test]
+fn no_field_is_sown_in_a_pen() {
+    for built in [true, false] {
+        let mut game = bare_game(21);
+        game.locks_off = true;
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+        }
+        only_the_housed(&mut game);
+        while game.clock.day() < SEASON_DAYS / 2 {
+            game.tick();
+        }
+        let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+        // Round the barn, each with its pen toward it, inside the field.
+        let mut pens = Vec::new();
+        for (kind, x, y, dx, dy) in [(Kind::SheepFarm, 330.5, 175.5, 0.0, -1.0), (Kind::PigFarm, 330.5, 336.5, 0.0, 1.0), (Kind::Stable, 420.5, 256.5, 1.0, 0.0), (Kind::Henhouse, 300.5, 215.5, 0.0, -1.0)] {
+            let p = (0..40).map(|k| pose(kind, x + (k % 7) as f32 * 3.0 - 9.0, y + (k / 7) as f32 * 3.0 - 9.0, dx, dy)).find(|p| game.check_place(p).is_ok()).unwrap_or_else(|| panic!("room for a {kind:?}"));
+            let i = if built { game.place_built(p) } else { game.place(p) }.unwrap();
+            pens.push((kind, i));
+        }
+        game.add_settlers(12);
+        only_the_housed(&mut game);
+        game.set_stock(Cargo::Food, 3000);
+        // (With no wood the sites stay sites: no fence round their pens.)
+        game.set_stock(Cargo::Wood, if built { 100 } else { 0 });
+        game.set_stock(Cargo::Stone, 0);
+        run(&mut game, 2 * DAY_TICKS);
+        let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
+        assert!(sown >= FIELD_CAP * 9 / 10, "the field sown round the pens ({sown})");
+        for (kind, i) in pens {
+            let b = game.buildings[i as usize].as_ref().unwrap();
+            assert_eq!(b.built, built);
+            // (Its pen within the field's reach: else the test tells nothing.)
+            let field = game.buildings[farm as usize].as_ref().unwrap().pose;
+            let r = b.pose.reach_all() as i32 + 2;
+            let (mut near, mut crops) = (0, 0);
+            for y in b.pose.y as i32 - r..=b.pose.y as i32 + r {
+                for x in b.pose.x as i32 - r..=b.pose.x as i32 + r {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    if b.pose.owns(px, py) {
+                        near += ((px - field.x).hypot(py - field.y) < FIELD_RADIUS as f32 * 0.8) as u32;
+                        crops += is_crop(game.world.cover[game.world.idx(x as usize, y as usize)]) as u32;
+                    }
+                }
+            }
+            assert!(near > 100, "the {kind:?}'s pen in the field's reach ({near} px)");
+            assert_eq!(crops, 0, "nothing sown on the {kind:?}'s pen and lane (built {built})");
+        }
+    }
+}
+
+/// A farmer stopped by something in the field other than their own barn - a
+/// house, a market, a stable - walks round it (`Game::drift_round`, a way
+/// from `Nav::search`), or else works from where they stand: never stands
+/// an hour idle against it. (Till 2026-11-30 they stepped to and fro a
+/// pixel there all day: the owner's town simulations, `tests/farm_stuck.rs`,
+/// a farm's hands stood so a whole spring.)
+#[test]
+fn a_farmer_walks_round_a_house_in_the_field() {
+    let mut game = bare_game(21);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    only_the_housed(&mut game);
+    while game.clock.day() < SEASON_DAYS / 2 {
+        game.tick();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    // Houses close round the barn, inside its field.
+    for (x, y) in [(296.5, 226.5), (296.5, 288.5), (366.5, 222.5), (366.5, 292.5), (330.5, 206.5), (330.5, 308.5)] {
+        let p = (0..40).map(|k| pose(Kind::House, x + (k % 7) as f32 * 3.0 - 9.0, y + (k / 7) as f32 * 3.0 - 9.0, 1.0, 0.0)).find(|p| game.check_place(p).is_ok()).expect("room for a house");
+        game.place_built(p).unwrap();
+    }
+    game.add_settlers(12);
+    only_the_housed(&mut game);
+    game.set_stock(Cargo::Food, 3000);
+    // id -> (where, since, work ticks then)
+    let mut still: std::collections::HashMap<u32, ((f32, f32), u64, u32)> = Default::default();
+    let hour = DAY_TICKS as u64 / 24;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        let tick = game.clock.tick;
+        for n in game.npcs.iter().filter(|n| n.job == farm && n.state == State::Work) {
+            let e = still.entry(n.id).or_insert(((n.x, n.y), tick, n.work));
+            if (n.x - e.0 .0).hypot(n.y - e.0 .1) > 1.5 || (n.tx - n.x).hypot(n.ty - n.y) <= 3.0 || n.work != e.2 {
+                *e = ((n.x, n.y), tick, n.work);
+            }
+            assert!(tick - e.1 < hour, "farmer {} stood idle an hour at ({:.0},{:.0}), making for ({:.0},{:.0})", n.id, n.x, n.y, n.tx, n.ty);
+        }
+        still.retain(|id, _| game.npcs.iter().any(|n| n.id == *id && n.job == farm && n.state == State::Work));
+    }
+    let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
+    assert!(sown >= FIELD_CAP * 9 / 10, "the field sown round the houses ({sown})");
 }

@@ -159,6 +159,37 @@ pub enum Key {
     NextSpeed,
 }
 
+/// The wheel in a browser, as steps (`WHEEL_QUIET`, `WHEEL_REPEAT`): the
+/// first event of a burst - or one turned the other way - steps at once;
+/// the rest of the burst steps again only every WHEEL_REPEAT. (A step a
+/// frame took the whole zoom at one flick.)
+#[derive(Default)]
+pub struct WheelBurst {
+    /// When the last event came and the last step was taken, and its way.
+    last_event: Option<f64>,
+    last_step: f64,
+    way: i32,
+}
+
+impl WheelBurst {
+    /// The step for this frame's wheel (`raw`, as the page gave it) at `now`
+    /// seconds: -1, 0 or 1.
+    pub fn step(&mut self, raw: f32, now: f64) -> i32 {
+        if raw == 0.0 {
+            return 0;
+        }
+        let way = if raw > 0.0 { 1 } else { -1 };
+        let fresh = self.last_event.is_none_or(|t| now - t > WHEEL_QUIET) || way != self.way;
+        self.last_event = Some(now);
+        if fresh || now - self.last_step >= WHEEL_REPEAT {
+            (self.last_step, self.way) = (now, way);
+            way
+        } else {
+            0
+        }
+    }
+}
+
 /// What the player did this frame.
 #[derive(Default, Clone)]
 pub struct Input {
@@ -181,6 +212,9 @@ pub struct Input {
     pub shift: bool,
     /// +1 = zoom in one step, -1 = zoom out.
     pub wheel: i32,
+    /// A zoom key pressed this frame: a step in (1) or out (-1), about the
+    /// middle of the view (`Action::Zoom`).
+    pub zoom: i32,
     /// Direction held on the keyboard, each component -1, 0 or 1.
     pub pan: (f32, f32),
     pub rotate: f32,
@@ -257,6 +291,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Mine),
             Tool::Build(Kind::CoalMine),
             Tool::Build(Kind::IronMine),
+            Tool::Build(Kind::SulphurMine),
         ],
     ),
     (
@@ -283,6 +318,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Logistics),
             Tool::Build(Kind::Armory),
             Tool::Build(Kind::ArrowSupply),
+            Tool::Build(Kind::ExplosiveStorage),
         ],
     ),
     (
@@ -305,6 +341,10 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Weaponsmith),
             Tool::Build(Kind::Arrowsmith),
             Tool::Build(Kind::Leatherworker),
+            // (Black powder: `config::BLACK_POWDER`.)
+            Tool::Build(Kind::PowderMaker),
+            Tool::Build(Kind::CannonMaker),
+            Tool::Build(Kind::BombForge),
         ],
     ),
     (
@@ -321,6 +361,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::TrainingGround),
             // (And after it, for the same reason: 2026-11-29.)
             Tool::Build(Kind::Rampart),
+            // (Black powder: `config::BLACK_POWDER`.)
+            Tool::Build(Kind::CannonTower),
         ],
     ),
 ];
@@ -383,14 +425,13 @@ struct Open {
 /// What a panel's X closes (`Session::close_x`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Close {
-    /// The pinned card (and with it the town plan; a building's own panel
-    /// stays, `PinnedPanel`).
+    /// The pinned card (and with it the town plan).
     Pinned,
     /// The card held by its pin (`Session::held`).
     Held,
     /// The pinned building's own panel (a garrison's, a town planner's, a
-    /// paving yard's), and the held building's: closed apart from its card
-    /// (the owner, 2026-11-29).
+    /// paving yard's), and the held building's: the other tab of its card
+    /// (`Session::tabs`), so either X lets the building go.
     PinnedPanel,
     HeldPanel,
     Plan,
@@ -650,6 +691,12 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::CannonTower => &["A CANNON WORKED BY ITS OWN CREW OF FOUR (STAFF CANNON TOWER), OR FOUR OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A FIRE SHELL AT THE MIDDLE OF THE DENSEST OF THE DEAD, A FIFTH BEYOND A BALLISTA'S REACH: 6 TO ALL WITHIN 12 PX, THEN A WAVE OF FIRE OUT TO 20 PX FOR 2, TEN OF THEM AT MOST EACH - NEVER AT FEWER THAN THREE", "OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
+        Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
+        Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
+        Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
+        Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
+        Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "STANDS ON A SULPHUR PIT, OF WHICH THERE ARE FEW: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -680,8 +727,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Rampart => &["STAIRS UP ONTO A WALL WHERE IT HAS NONE: CLICK THE WALL, THEY GO ON ITS INSIDE", "A COMPANY POSTED ON THE WALL GOES UP BY THE NEAREST STAIRS - THE WHITE BARS ARE THE WAYS UP THERE ARE"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BATTER IT DOWN", "OF STONE, AS ITS WALL"],
-        Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT"],
-        Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, TWICE A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON A TOWER'S PLATFORM - SET BY A WALL, IT GOES ONTO IT"],
+        Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT", "OF STONE, IT DOES NOT BURN"],
+        Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, THREE TIMES A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON AN OCTAGONAL TOWER OF STONE, WHICH DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -769,6 +816,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Mine => "quarry",
         Kind::CoalMine => "coal_mine",
         Kind::IronMine => "iron_mine",
+        Kind::SulphurMine => "sulphur_mine",
         Kind::Smithy => "smithy",
         Kind::Carpenter => "carpenter",
         Kind::Smelter => "smelter",
@@ -792,6 +840,10 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Woodwright => "woodwright",
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
+        Kind::PowderMaker => "powder_maker",
+        Kind::CannonMaker => "cannon_maker",
+        Kind::BombForge => "bomb_forge",
+        Kind::ExplosiveStorage => "explosive_storage",
         Kind::Garrison => "garrison",
         Kind::MilitiaHall => "militia_hall",
         Kind::TrainingGround => "training_ground",
@@ -802,6 +854,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Rampart => "ramparts",
         Kind::Tower => "tower",
         Kind::Ballista => "ballista",
+        Kind::CannonTower => "cannon_tower",
         Kind::TownHall => "town_hall",
         _ => "",
     }
@@ -884,13 +937,14 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// the order their tables list them: weapons, armour, then what is shot;
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-pub const TOP_ARMS: [Cargo; 10] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
-pub const TOP_OTHERS: [Cargo; 18] = [
+pub const TOP_ARMS: [Cargo; 13] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Cannons, Cargo::FireShells, Cargo::Powder];
+pub const TOP_OTHERS: [Cargo; 19] = [
     Cargo::Hemp,
     Cargo::Honey,
     Cargo::Hay,
     Cargo::Hides,
     Cargo::IronOre,
+    Cargo::Sulphur,
     Cargo::Leather,
     Cargo::Wool,
     Cargo::Yarn,
@@ -905,6 +959,12 @@ pub const TOP_OTHERS: [Cargo; 18] = [
     Cargo::Carts,
     Cargo::HorseCarts,
 ];
+
+/// A build menu tab's tools, in its order: `MENU`'s - without the black
+/// powder buildings while that feature is off (`config::BLACK_POWDER`).
+fn menu_tools(tab: usize) -> Vec<Tool> {
+    MENU[tab].1.iter().copied().filter(|t| BLACK_POWDER || !matches!(t, Tool::Build(k) if k.black_powder())).collect()
+}
 
 /// A top bar figure's picture: one of its own, or a good's.
 #[derive(Clone, Copy)]
@@ -946,7 +1006,7 @@ const HELP: [&str; 19] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
-    "MOUSE WHEEL                  ZOOM",
+    "WHEEL / NUM + - / PGUP PGDN  ZOOM",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
     "< Z X C V B N M, THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
     "DEL / G                      REMOVE A BUILDING OR SITE",
@@ -1277,11 +1337,9 @@ pub struct Session {
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
-    /// The pinned and held buildings whose card has been closed while their
-    /// own panel stays, and those whose panel has been closed while their
-    /// card stays (`Close::PinnedPanel`). Neither left: the building is let go.
-    no_card: Vec<u16>,
-    no_panel: Vec<u16>,
+    /// The pinned and held buildings with a panel of their own that are on
+    /// their card's tab (`Session::tabs`); the rest show their panel.
+    pub store_tab: Vec<u16>,
     /// The panels' Xs drawn last frame, and what each closes: a press on
     /// one closes that panel and goes no further.
     closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
@@ -1489,8 +1547,7 @@ impl Session {
             stats_first: 0,
             stats_grab: None,
             plan_shut: false,
-            no_card: Vec::new(),
-            no_panel: Vec::new(),
+            store_tab: Vec::new(),
             closers: Default::default(),
             pins: Default::default(),
             kept: 0,
@@ -1581,19 +1638,10 @@ impl Session {
     fn close(&mut self, c: Close) {
         self.kept &= !(1 << c as u32);
         match c {
-            // A building's card and its own panel close one at a time; the
-            // building is let go with the last of them.
-            Close::Pinned | Close::Held | Close::PinnedPanel | Close::HeldPanel => {
-                let held = matches!(c, Close::Held | Close::HeldPanel);
-                let card = matches!(c, Close::Pinned | Close::Held);
-                let slot = if held { self.held } else { self.pinned };
-                let other = if card { self.own_panel(held) } else { slot.is_some_and(|i| self.card_shown(i)) };
-                match slot {
-                    Some(i) if other => if card { self.no_card.push(i) } else { self.no_panel.push(i) },
-                    _ if held => self.held = None,
-                    _ => self.pinned = None,
-                }
-            }
+            // (A building's card and its own panel are one window: either X
+            // lets it go.)
+            Close::Pinned | Close::PinnedPanel => self.pinned = None,
+            Close::Held | Close::HeldPanel => self.held = None,
             // (And the hall let go: its card is never shown, so nothing
             // of it is left open.)
             Close::Plan => {
@@ -1772,7 +1820,7 @@ impl Session {
         if self.game.hall.is_none() {
             return [vec![(tool_name(HALL_BUTTON), Button::Pick(HALL_BUTTON))], Vec::new()];
         }
-        let items = self.menu.map_or(Vec::new(), |c| MENU[c].1.iter().map(|&tool| (tool_name(tool), Button::Pick(tool))).collect());
+        let items = self.menu.map_or(Vec::new(), |c| menu_tools(c).into_iter().map(|tool| (tool_name(tool), Button::Pick(tool))).collect());
         [items, MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()]
     }
 
@@ -1882,7 +1930,8 @@ impl Session {
         // a digit picks from it, 1 the top, 0 the tenth; with none, 1 to 4
         // are the speeds (the tabs are the bottom row of letters since
         // 2026-11-24).
-        let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { self.menu.map(|c| MENU[c].1) };
+        let tools = self.menu.map(menu_tools);
+        let list = if self.game.hall.is_none() { Some(&[HALL_BUTTON][..]) } else { tools.as_deref() };
         // (Not the digits of a figure being typed.)
         if let (false, Some(list), Some(&d)) = (typed_figure, list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
             // (A digit picks from the list, not a speed.)
@@ -1998,16 +2047,9 @@ impl Session {
         if self.held.is_some() && self.held_card(fw as i32).is_none() {
             self.held = None;
         }
-        // What was closed of a building is forgotten with the building; a
-        // card closed whose panel is gone too lets the building go.
-        for held in [false, true] {
-            if (if held { self.held } else { self.pinned }).is_some_and(|i| self.no_card.contains(&i)) && !self.own_panel(held) {
-                *(if held { &mut self.held } else { &mut self.pinned }) = None;
-            }
-        }
+        // Which tab a building is on is forgotten with the building.
         let cards = [self.pinned, self.held];
-        self.no_card.retain(|i| cards.contains(&Some(*i)));
-        self.no_panel.retain(|i| cards.contains(&Some(*i)));
+        self.store_tab.retain(|i| cards.contains(&Some(*i)));
         let (open_i, held_i) = (self.pinned, self.held);
         self.card_scroll.retain(|s| Some(s.0) == open_i || Some(s.0) == held_i);
         // The cards open: the held one and the other, each in its place
@@ -2069,12 +2111,25 @@ impl Session {
         });
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, cmx, cmy).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, cmx, cmy));
+        let off_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.off_at(*x, *y, cmx, cmy));
+        // A building's panel tab pressed on its card: the panel shown in its
+        // place (and the press goes no further: not onto that panel).
+        let tabbed = input.left_pressed && card_i.is_some() && pinned.as_ref().and_then(|(x, y, card)| card.tab_at(*x, *y, cmx, cmy)) == Some(0);
+        if tabbed && let Some(i) = card_i {
+            self.store_tab.retain(|&s| s != i);
+        }
         // A mine's or a hauler's upgrade pressed (`Command::Upgrade`).
         if input.left_pressed
             && let Some(i) = card_i
             && pinned.as_ref().is_some_and(|(x, y, card)| card.button_at(*x, *y, cmx, cmy))
         {
             let _ = self.game.apply(Command::Upgrade(i));
+        }
+        // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed.
+        if input.left_pressed
+            && let (Some(i), Some(k)) = (card_i, pinned.as_ref().and_then(|(x, y, card)| card.choice_at(*x, *y, cmx, cmy)))
+        {
+            let _ = self.game.apply(Command::ClearCut(i, k == 1));
         }
         // A workplace's - and +: the most allowed to work there, down to
         // none, up to all its places (then as the town plan wants).
@@ -2125,7 +2180,7 @@ impl Session {
         self.picked.retain(|&c| self.game.company(c).is_some());
         let army_panels = self.army_panels(fw as i32, fh as i32);
         let on_army = army_panels.iter().any(|p| p.contains(input.mx, input.my));
-        let army_hit = army_panels.iter().find_map(|p| p.hit(input.mx, input.my));
+        let army_hit = army_panels.iter().find_map(|p| p.hit(input.mx, input.my)).filter(|_| !tabbed);
         let war = self.war_panel(fw as i32, fh as i32);
         let on_war = war.is_some_and(|(x, y, w, h)| (x - PANEL_PAD..x + w + PANEL_PAD).contains(&input.mx) && (y - PANEL_PAD..y + h + PANEL_PAD).contains(&input.my));
         // The list of where a good is made: a row under the mouse, if any.
@@ -2289,6 +2344,12 @@ impl Session {
                     None => drop(self.game.apply(Command::Star(i))),
                 }
             }
+            // A workplace's switch clicked: off, or on again.
+            if let (true, Some(i)) = (off_hit, card_i)
+                && let Some(off) = self.game.buildings[i as usize].as_ref().map(|b| b.disabled)
+            {
+                drop(self.game.apply(Command::Disable(i, !off)));
+            }
             // A workshop's product clicked: switched off, or on again.
             if let (Some(shop), Some(cargo)) = (card_i, card_hit)
                 && let Some(b) = self.game.buildings[shop as usize].as_ref().filter(|b| card::products(b.kind()).contains(&cargo))
@@ -2341,7 +2402,9 @@ impl Session {
         }
         let wheel = if (on_card && card_bar.is_some()) || on_stats { 0 } else { input.wheel };
         let in_hand = self.tool != Tool::None || self.draft.is_some();
-        let right_click = self.move_camera(input, (wmx, wmy), wheel, dt, vw, vh);
+        // (A zoom key steps about the middle of the view, the wheel about the mouse.)
+        let (step, zoom_at) = if input.zoom != 0 { (input.zoom, (vw as i32 / 2, vh as i32 / 2)) } else { (wheel, (wmx, wmy)) };
+        let right_click = self.move_camera(input, (wmx, wmy), (step, zoom_at), dt, vw, vh);
 
         // Tool under the cursor. Magnified, the world is drawn into a frame
         // half the size, so its pixels and the cursor's are halved too.
@@ -2350,7 +2413,7 @@ impl Session {
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
         // A right click on the map with nothing in hand and a garrison's
         // panel open: its rally point there (the owner, 2026-11-26).
-        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
+        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
         // Any other right click (not a drag) with nothing in hand closes as
         // Esc does - but never asks for the game menu (the owner,
         // 2026-11-26). (With a building in hand it puts it away; a wall
@@ -2586,7 +2649,7 @@ impl Session {
                 // A tower near a wall is set on it.
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
-                    Kind::Tower | Kind::Ballista => self.game.fit_tower(free),
+                    Kind::Tower | Kind::Ballista | Kind::CannonTower => self.game.fit_tower(free),
                     // (A fishery is turned by hand like any other building:
                     // the owner, 2026-11-26. It turned its pier to the water
                     // by itself till then.)
@@ -2657,8 +2720,9 @@ impl Session {
                 self.tool = Tool::None;
             }
             // A company's soldiers or its flag: picked out, for its orders -
-            // Shift adds it to those picked, Ctrl drops it from them.
-            Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {
+            // Shift adds it to those picked, Ctrl drops it from them. Not on
+            // a tower or ballista: a click there is the building's.
+            Tool::None if input.left_pressed && !over_ui && !self.tower_at(wx, wy) && self.company_at(wx, wy).is_some() => {
                 let c = self.company_at(wx, wy).unwrap_or_default();
                 if input.ctrl {
                     self.picked.retain(|&p| p != c);
@@ -2681,10 +2745,13 @@ impl Session {
                 // and their note - what they do and why (`Game::explain`);
                 // else a house or a workplace: lines to its grown-ups. A click
                 // on the town hall is the hall's, though its people crowd
-                // round it (the owner, 2026-11-24: its card, and its ring).
+                // round it (the owner, 2026-11-24: its card, and its ring);
+                // one on a tower or ballista is the building's, never its
+                // crew's or the villagers' up on it (the owner, 2026-11-30).
                 let grab = 6.0 * self.view().max(1.0);
                 let on_hall = hit.is_some() && hit == self.game.hall;
-                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && near(n) < grab).map(|n| n.id);
+                let on_tower = self.tower_at(wx, wy);
+                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && !on_tower && near(n) < grab).map(|n| n.id);
                 self.watched = villager;
                 let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
                 self.linked = match (villager, place) {
@@ -2702,10 +2769,6 @@ impl Session {
                     // cards the barn's and the yard's).
                     let open = self.plan_panel(fw as i32, fh as i32).is_some();
                     self.pinned = if open { None } else { hit };
-                } else if let Some(i) = carded.filter(|i| self.pinned == carded && (self.no_card.contains(i) || self.no_panel.contains(i))) {
-                    // (Clicked again with its card or its panel closed: both back.)
-                    self.no_card.retain(|&c| c != i);
-                    self.no_panel.retain(|&c| c != i);
                 } else if carded.is_some() {
                     self.pinned = carded.filter(|_| self.pinned != carded);
                 }
@@ -2802,7 +2865,7 @@ impl Session {
                     }
                 }
             }
-            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::Rampart)) {
+            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::Rampart)) {
                 self.draw_dead_route(target);
                 // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
@@ -2900,6 +2963,12 @@ impl Session {
                     };
                     note = Some((format!("EFFICIENCY {pct}%{shared}"), if pct >= 60 { GOOD } else if pct >= 30 { INK } else { WARN }));
                 }
+            } else if let Some((.., stairs)) = (self.tool == Tool::Bulldoze && !over_ui).then(|| self.game.stairs_at(wx, wy)).flatten() {
+                // Stairs onto a wall: they alone, not the wall (the owner,
+                // 2026-11-30).
+                self.draw_placed(&stairs, false, target);
+                pulling_down = true;
+                note = Some(("CLICK TO PULL DOWN THE STAIRS".to_string(), WARN));
             } else if let (Some(b), Tool::Bulldoze) = (hovered_building, self.tool) {
                 // The demolish tool: the building marked red, what a click does
                 // in red in place of its card, and the tool's picture at the
@@ -2909,7 +2978,7 @@ impl Session {
                 pulling_down = !hall;
                 note = Some((if hall { "THE TOWN HALL STAYS".to_string() } else { format!("CLICK TO PULL DOWN {}", b.kind().name()) }, WARN));
             } else if let Some(b) = hovered_building {
-                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista) {
+                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
@@ -2934,7 +3003,7 @@ impl Session {
                 self.draw_placed(&b.pose, true, target);
                 // (A tower's or ballista's card open: every one's reach, so
                 // the ground no bow covers shows - the owner, 2026-11-24.)
-                if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+                if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                 }
                 // (A farm's: its land, the owner, 2026-11-26.)
@@ -3384,7 +3453,7 @@ impl Session {
 
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
     /// (True on a right click that did not drag.)
-    fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), wheel: i32, dt: f32, fw: usize, fh: usize) -> bool {
+    fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), (wheel, at): (i32, (i32, i32)), dt: f32, fw: usize, fh: usize) -> bool {
         // World pixels per frame pixel: half a pixel each when magnified.
         // (The keys pan as fast on screen however fine the frame.)
         let z = self.cam.zoom as f32 / if self.magnified { 2.0 } else { 1.0 };
@@ -3433,11 +3502,13 @@ impl Session {
         } else if wheel != 0 {
             let j = (i as i32 - wheel).clamp(0, ZOOMS.len() as i32 - 1) as usize;
             if j != i {
-                let before = self.cam.to_world(fw, fh, mx, my);
+                // (About `at`: the mouse, or for a zoom key the view's middle.)
+                let (ax, ay) = at;
+                let before = self.cam.to_world(fw, fh, ax, ay);
                 let (scale, zoom) = view_ladder(self.pixel, self.finest)[j];
-                // (The frame the window makes next, and the mouse on it.)
+                // (The frame the window makes next, and the spot on it.)
                 let (was, now) = (self.scale as i32, scale as i32);
-                let (nfw, nfh, nmx, nmy) = (fw as i32 * was / now, fh as i32 * was / now, mx * was / now, my * was / now);
+                let (nfw, nfh, nmx, nmy) = (fw as i32 * was / now, fh as i32 * was / now, ax * was / now, ay * was / now);
                 (self.scale, self.cam.zoom) = (scale, zoom);
                 let after = self.cam.to_world(nfw as usize, nfh as usize, nmx, nmy);
                 self.cam.x += before.0 - after.0;
@@ -3498,7 +3569,7 @@ impl Session {
             Kind::Forager => format!("{workers} - FORAGE NEARBY {:.0}", g.forage_around(b.pose.x, b.pose.y)),
             Kind::HayCutter => format!("{workers}{held}"),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
             }
@@ -3528,6 +3599,9 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
+            Kind::PowderMaker => format!("{workers} - {} SULPHUR TO WORK ON{held}", b.input),
+            Kind::BombForge => format!("{workers} - {} IRON INGOTS TO WORK ON{held}", b.input),
+            Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
@@ -3549,7 +3623,12 @@ impl Session {
                 let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
                 format!("BALLISTA - {by}, {at} OF {BALLISTA_CREW} AT IT{held}")
             }
-            Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
+            Kind::CannonTower => {
+                let at = g.soldiers.iter().filter(|s| s.visible() && b.pose.contains(s.x, s.y, 1.0)).count();
+                let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
+                format!("CANNON TOWER - {by}, {at} OF {CANNON_CREW} AT IT{held}")
+            }
+            Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage => format!("{}{held}", kind.name()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
             // A tent in one of the homeless's tent cities, not a company's.
@@ -3766,6 +3845,7 @@ impl Session {
             // (How far its bowmen shoot, and the ballista's bolts: the owner, 2026-11-23.)
             Kind::Tower => BOW_RANGE * TOWER_REACH,
             Kind::Ballista => BALLISTA_RANGE,
+            Kind::CannonTower => CANNON_RANGE,
             Kind::Market => MARKET_REACH,
             Kind::Farm => self.game.farm_land(at.0, at.1, i).1 as f32,
             // (A hauler's none: the owner, 2026-11-26.)
@@ -4065,7 +4145,7 @@ impl Session {
                 ])])
             }
         };
-        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, groups: Vec::new() }
+        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, off: None, groups: Vec::new() }
     }
 
     /// The town screen, as a card (in pictures since 2026-11-23, each with
@@ -4157,7 +4237,7 @@ impl Session {
             Row::Marks(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
             Row::Line("TAB OR THE HOUSE AT THE LEFT: HIDE - DRAG TO MOVE".to_string(), DIM),
         ];
-        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
+        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
     }
 
     /// Where the town screen is, if it is open: its box, and its card.
@@ -4182,10 +4262,16 @@ impl Session {
 
     /// How far down a card `w` wide at `x` may reach: to the minimap's top
     /// where it stands over it, to the build menu's tabs left of it (the
-    /// owner, 2026-11-28: nothing opens over the minimap or the tabs).
+    /// owner, 2026-11-28: nothing opens over the minimap or the tabs) - and
+    /// to a picked company's order menu above the minimap where it stands
+    /// over that (2026-11-30).
     fn card_foot(&self, x: i32, w: i32, fw: i32, fh: i32) -> i32 {
         let (mx, my, ..) = minimap_rect(fw, fh);
-        if x + w > mx { my - 2 } else { Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4 }
+        let foot = if x + w > mx { my - 2 } else { Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4 };
+        match self.corner_menu(fw, fh) {
+            Some(m) if x < m.x + m.w && x + w > m.x => foot.min(m.y - 2),
+            _ => foot,
+        }
     }
 
     fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, card::Card)> {
@@ -4325,7 +4411,7 @@ impl Session {
         }
         let mut rows = vec![card::Row::Heading("AVAILABLE - THE LAST 7 DAYS - PAST YEAR".to_string())];
         rows.extend(Cargo::ALL.iter().map(|&c| (c, g.count(c), made[c as usize])).filter(|&(c, have, (days, year))| (have > 0 || year > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water).map(|(cargo, held, (days, year))| card::Row::Tally { cargo, held, days, year }));
-        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, groups: Vec::new() }
+        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
     }
 
     /// The statistics while open: where, the card, and its scrollbar if it
@@ -5230,7 +5316,9 @@ impl Session {
         // (All the food: shown by the bread, not forage's mushroom.)
         goods.push((TopPic::Good(Cargo::Bread as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
-        for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
+        // (The black powder goods only while that feature is on.)
+        let on = |c: &Cargo| BLACK_POWDER || !c.black_powder();
+        for (icon, group) in [(Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
             let total: u32 = group.iter().map(|&c| g.count(c)).sum();
             goods.push((TopPic::Good(icon as usize), total.to_string(), if warn { WARN } else { by_change(change(&group)) }, Tip::Goods(group)));
@@ -5772,11 +5860,12 @@ fn draw_trend(frame: &mut Frame, x: i32, y: i32, up: bool, colour: [u8; 3]) {
 mod tests {
     use super::*;
 
-    /// A garrison's card and its panel close one at a time, each by its own
-    /// X, in either order; the garrison is let go with the last of them, and
-    /// clicked again both are back (the owner, 2026-11-29).
+    /// A garrison opens one window (the owner, 2026-11-30: "no building
+    /// should ever launch 2 windows"): its ARMY tab first, its STORE tab
+    /// the card in the panel's place; either X lets it go, and opened anew
+    /// it is on ARMY again.
     #[test]
-    fn a_garrisons_card_and_panel_close_one_at_a_time() {
+    fn a_garrison_opens_one_window_with_tabs() {
         use crate::sim::building::Pose;
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
         game.autonomy = false;
@@ -5792,28 +5881,42 @@ mod tests {
             s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, world, ui);
         };
         let shown = |s: &Session| (x_of(s, Close::Pinned).is_some(), x_of(s, Close::PinnedPanel).is_some());
-        for first in [Close::Pinned, Close::PinnedPanel] {
-            let second = if first == Close::Pinned { Close::PinnedPanel } else { Close::Pinned };
+        // The panel's STORE tab, and the card's ARMY tab, where they are drawn.
+        let store_tab = |s: &Session| {
+            let p = s.army_panels(w as i32, h as i32).into_iter().next().expect("the panel");
+            (p.y..p.y + p.h).flat_map(|my| (p.x..p.x + p.w).map(move |mx| (mx, my))).find(|&(mx, my)| p.hit(mx, my) == Some(army::ArmyAct::Tab(g))).expect("its STORE tab")
+        };
+        let army_tab = |s: &Session| {
+            let (x, y, card) = s.pinned_card(w as i32).expect("the card");
+            let (cw, ch) = card.size();
+            (y..y + ch).flat_map(|my| (x..x + cw).map(move |mx| (mx, my))).find(|&(mx, my)| card.tab_at(x, y, mx, my) == Some(0)).expect("its ARMY tab")
+        };
+        for close in [Close::Pinned, Close::PinnedPanel] {
             s.pinned = Some(g);
             s.frame(&idle, 0.0, &mut world, &mut ui);
-            assert_eq!(shown(&s), (true, true), "the card and the panel, each with an X");
-            let at = x_of(&s, first).unwrap();
+            assert_eq!(shown(&s), (false, true), "the panel alone, on ARMY");
+            let at = store_tab(&s);
             click(&mut s, at, &mut world, &mut ui);
-            assert_eq!((s.pinned, shown(&s)), (Some(g), (first != Close::Pinned, first == Close::Pinned)), "{first:?} closed, the other stays");
-            let at = x_of(&s, second).unwrap();
+            assert_eq!(shown(&s), (true, false), "STORE: the card alone");
+            if close == Close::PinnedPanel {
+                let at = army_tab(&s);
+                click(&mut s, at, &mut world, &mut ui);
+                assert_eq!(shown(&s), (false, true), "ARMY again: the panel alone");
+            }
+            let at = x_of(&s, close).unwrap();
             click(&mut s, at, &mut world, &mut ui);
-            assert_eq!((s.pinned, shown(&s)), (None, (false, false)), "{second:?} closed too: the garrison let go");
+            assert_eq!((s.pinned, shown(&s)), (None, (false, false)), "{close:?}: the garrison let go");
         }
-        // One closed, the garrison opened anew: both back.
+        // Left on STORE and let go, opened anew: on ARMY.
         s.pinned = Some(g);
         s.frame(&idle, 0.0, &mut world, &mut ui);
-        let at = x_of(&s, Close::PinnedPanel).unwrap();
+        let at = store_tab(&s);
         click(&mut s, at, &mut world, &mut ui);
         s.pinned = None;
         s.frame(&idle, 0.0, &mut world, &mut ui);
         s.pinned = Some(g);
         s.frame(&idle, 0.0, &mut world, &mut ui);
-        assert_eq!(shown(&s), (true, true), "opened anew, both are back");
+        assert_eq!(shown(&s), (false, true), "opened anew, on ARMY");
     }
 
     /// The town plan has a pin of its own (the owner, 2026-11-24): pinned,
@@ -5879,6 +5982,25 @@ mod tests {
         assert!(first(&s), "clicked: first, always full");
         click(&mut s, &mut world, &mut ui);
         assert!(!first(&s), "clicked again: back in the work order");
+        // Beside the star, its switch (the owner, 2026-11-30): clicked, the
+        // mill is disabled and the status overlay's sign says so; clicked
+        // again, on.
+        let (x, y, card) = s.pinned_card(w as i32).expect("the mill's card");
+        let (cw, ch) = card.size();
+        let (sx, sy) = (x..x + cw).flat_map(|mx| (y..y + ch).map(move |my| (mx, my))).find(|&(mx, my)| card.off_at(x, y, mx, my)).expect("a switch on the card");
+        assert!(sx > mx && !card.star_at(x, y, sx, sy), "beside the star, not on it");
+        assert!(s.card_tip(&card, x, y, sx, sy).is_some_and(|t| t[0].contains("DISABLE")), "the switch's tip");
+        let off = |s: &Session| s.game.buildings[mill as usize].as_ref().unwrap().disabled;
+        let press = |s: &mut Session, world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx: sx, my: sy, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: sx, my: sy, ..Default::default() }, 0.0, world, ui);
+        };
+        press(&mut s, &mut world, &mut ui);
+        assert!(off(&s), "clicked: disabled");
+        let b = s.game.buildings[mill as usize].as_ref().unwrap();
+        assert_eq!(s.trouble(mill, b).map(|t| t.0), Some(status::Trouble::Sign(art::Sign::Disabled)), "the R overlay's sign");
+        press(&mut s, &mut world, &mut ui);
+        assert!(!off(&s), "clicked again: on");
     }
 
     /// A wall going up is clicked as any building (the owner, 2026-11-27):
@@ -6052,6 +6174,43 @@ mod tests {
         let px = world.px[ry as usize * w + rx as usize];
         let gold = art::pal::TRIM_LIGHT;
         assert!(!(0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "no ring at {PLAN_REACH} px: {px:?}");
+    }
+
+    /// A click on a tower is the tower's - its card and its panel - never
+    /// that of its crew or the villagers up on it (the owner, 2026-11-30).
+    #[test]
+    fn a_click_on_a_manned_tower_pins_it() {
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        (game.autonomy, game.camping) = (false, false);
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0)).unwrap();
+        let t = game.place_built(pose(Kind::Tower, 350.0, 256.0)).unwrap();
+        game.debug.instant_garrison = true;
+        game.apply(Command::Crew(t, 4)).unwrap();
+        game.add_settlers(1);
+        // A villager on the platform, in sight, where the click falls; the
+        // crew still indoors.
+        let at = (354.0, 260.0);
+        (game.npcs[0].x, game.npcs[0].y) = at;
+        assert!(game.soldiers.len() == 4 && game.npcs[0].visible());
+        let mut s = Session::with_game(game, Camera { x: 350.0, y: 256.0, zoom: 8 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mouse = |at: (i32, i32), press: bool| Input { mx: at.0, my: at.1, world_mouse: Some(at), left_pressed: press, left_down: press, ..Default::default() };
+        let click = s.cam.to_frame(w, h, at.0, at.1);
+        let mut clicked = |s: &mut Session, who: &str| {
+            s.pinned = None;
+            s.frame(&mouse(click, true), 0.0, &mut world, &mut ui);
+            s.frame(&mouse(click, false), 0.0, &mut world, &mut ui);
+            assert_eq!((s.pinned, s.picked.clone(), s.watched), (Some(t), Vec::new(), None), "{who} on it: the tower pinned, no company picked, nobody watched");
+        };
+        clicked(&mut s, "a villager");
+        // And the crew up there with them.
+        for x in s.game.soldiers.iter_mut() {
+            (x.x, x.y, x.drilling) = (at.0, at.1, true);
+        }
+        assert!(s.company_at(at.0, at.1).is_some(), "the crew under the click");
+        clicked(&mut s, "the crew");
     }
 
     /// A click on the town hall opens its town plan and nothing else - no
@@ -6833,9 +6992,11 @@ mod tests {
 
     /// Where windows open (the owner, 2026-11-28): the left-hand buttons'
     /// in a row from beside them - the town screen, statistics, the war
-    /// panel, none over another; a garrison's panel against its card's left
-    /// side; a picked company's order menu at the right; and none of them
-    /// over the left-hand buttons or the minimap.
+    /// panel, none over another; a garrison's panel where its card would be
+    /// (one window, 2026-11-30); a picked company's order menu just above
+    /// the minimap, or clear of a panel already standing there, which is
+    /// not moved aside for it (2026-11-30); and none of them over the
+    /// left-hand buttons or the minimap.
     #[test]
     fn windows_open_by_what_opened_them() {
         use crate::sim::building::Pose;
@@ -6854,20 +7015,38 @@ mod tests {
         assert!(wx - PANEL_PAD >= sx + s.stats_card().size().0, "the war panel right of statistics");
         (s.people, s.stats, s.war) = (false, false, false);
         s.pinned = Some(g);
-        let (cx, cy, _) = s.pinned_card(fw).expect("the garrison's card");
+        let (cx, cy, card) = s.pinned_card(fw).expect("the garrison's card");
         let (mx, my, ..) = minimap_rect(fw, fh);
         let clear = |p: &army::ArmyPanel| p.x >= beside_side_buttons() && (p.x + p.w <= mx || p.y + p.h <= my);
         let panels = s.army_panels(fw, fh);
         let p = panels.first().expect("the garrison's panel");
-        assert!((p.x + p.w + 2, p.y) == (cx, cy) && p.close == Some(Close::PinnedPanel) && clear(p), "against its card's left side, with an X of its own: {} + {} by {cx}", p.x, p.w);
+        assert!(!s.card_shown(g) && (p.x + p.w, p.y) == (cx + card.size().0, cy) && p.close == Some(Close::PinnedPanel) && clear(p), "in its card's place, its card not shown: {} + {} by {cx}", p.x, p.w);
         s.game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
         s.picked = vec![s.game.companies[0].id];
+        // (The garrison's panel stays where it was - HIRE was just clicked
+        // there - and the order menu keeps clear of it.)
+        let (gx, gy) = (p.x, p.y);
         let panels = s.army_panels(fw, fh);
-        let menu = panels.last().expect("the order menu");
-        assert!(menu.close == Some(Close::Picked) && menu.x + menu.w <= p.x && clear(menu), "the order menu left of the garrison's panel");
+        let (gp, menu) = (panels.first().expect("the garrison's panel"), panels.last().expect("the order menu"));
+        assert_eq!((gp.x, gp.y), (gx, gy), "the garrison's panel not moved aside");
+        assert!(menu.close == Some(Close::Picked) && clear(menu) && (gp.x + gp.w <= menu.x || menu.x + menu.w <= gp.x || gp.y + gp.h <= menu.y || menu.y + menu.h <= gp.y), "the order menu clear of it");
+        // The town plan open: the menu left of it, not over it.
+        s.pinned = s.game.hall;
+        let plan = s.plan_panel(fw, fh).expect("the town plan");
+        let menu = s.army_panels(fw, fh).pop().expect("the order menu");
+        assert!(menu.x + menu.w <= plan.x || menu.y >= plan.y + plan.h, "the order menu clear of the town plan");
+        // Alone: just above the minimap's frame, flush with its right edge
+        // (2026-11-30), its buttons as wide as their words.
         s.pinned = None;
         let panels = s.army_panels(fw, fh);
-        assert!(panels.len() == 1 && panels[0].x > fw / 2 && clear(&panels[0]), "alone, at the right: {}", panels[0].x);
+        let (_, _, mw, _) = minimap_rect(fw, fh);
+        let menu = &panels[0];
+        assert!(panels.len() == 1 && (menu.x + menu.w, menu.y + menu.h) == (mx + mw + 4, my - 6), "alone, just above the minimap's frame: {} {}", menu.x, menu.y);
+        assert!(menu.w < 3 * 50 + 2 * 3 + 2 * PANEL_PAD, "buttons as wide as their words: {} wide", menu.w);
+        // No room above the minimap (320 x 180 UI pixels): docked at the right as before.
+        let panels = s.army_panels(320, 180);
+        let (mx, my, ..) = minimap_rect(320, 180);
+        assert!(panels.len() == 1 && (panels[0].x + panels[0].w <= mx || panels[0].y + panels[0].h <= my), "clear of the minimap on a small screen");
     }
 
     /// A picked company's figures are pictures with the words in their tips
@@ -6994,5 +7173,43 @@ mod tests {
             }
         }
     }
-}
 
+    /// The wheel in a browser comes as a burst of events, and a burst is a
+    /// step (the owner, 2026-11-30: "The scroll in the web version of the
+    /// game is to sensetive ... cant zoom one step"): one event, one step;
+    /// a second of events a frame - a trackpad flicked, momentum and all -
+    /// a step and one each WHEEL_REPEAT after, not sixty; after a pause, or
+    /// turned the other way, a step at once.
+    #[test]
+    fn a_burst_of_wheel_events_is_a_step() {
+        let mut w = WheelBurst::default();
+        assert_eq!(w.step(-100.0, 10.0), -1, "one event, one step");
+        let mut w = WheelBurst::default();
+        let steps: i32 = (0..60).map(|k| w.step(3.0, 20.0 + k as f64 / 60.0)).sum();
+        assert!((3..=4).contains(&steps), "a second's flick: {steps} steps, not sixty");
+        assert_eq!(w.step(3.0, 21.0 + WHEEL_QUIET + 0.05), 1, "after a pause, at once");
+        assert_eq!(w.step(-3.0, 21.0 + WHEEL_QUIET + 0.06), -1, "turned the other way, at once");
+        assert_eq!(w.step(0.0, 30.0), 0, "no wheel, no step");
+    }
+
+    /// A zoom key (numpad + and -, Page Up and Down: the owner, 2026-11-30)
+    /// steps the view one step out or in about its middle, wherever the
+    /// mouse is.
+    #[test]
+    fn a_zoom_key_steps_about_the_middle() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 100.0, y: 100.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        s.frame(&Input::default(), 0.0, &mut world, &mut ui);
+        let (level, at) = (s.level(), (s.cam.x, s.cam.y));
+        s.frame(&Input { mx: 20, my: 20, zoom: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.level(), level + 1, "a step out");
+        assert!((s.cam.x - at.0).abs() < 2.0 && (s.cam.y - at.1).abs() < 2.0, "about the middle: {at:?} -> ({}, {})", s.cam.x, s.cam.y);
+        s.frame(&Input { mx: 20, my: 20, zoom: 1, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.level(), level, "and a step back in");
+    }
+}

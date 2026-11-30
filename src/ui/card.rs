@@ -107,6 +107,13 @@ pub(super) enum Row {
     /// padlock button, lit while locked; and - [cap] + at the right, the cap
     /// typed in when clicked, red once the villagers have reached it.
     Cap { locked: bool, people: u32, cap: u32, typing: Option<String> },
+    /// The tabs of a building with a panel of its own (`tab_at`): the
+    /// panel's, then the card's; the card's pressed in (the owner,
+    /// 2026-11-30: one window to a building, its parts as tabs).
+    Tabs([&'static str; 2]),
+    /// Two choices side by side, the one in force pressed in (`choice_at`):
+    /// a forester's CUT & PLANT or CLEAR CUT (the owner, 2026-11-30).
+    Choice([&'static str; 2], usize),
 }
 
 /// A small mark drawn in code before a figure (`Row::Marks`).
@@ -201,6 +208,11 @@ const PERSON: [&str; 5] = [".#.", "###", ".#.", ".#.", "#.#"];
 /// A `Button` row's height, and the up arrow at its left (the owner,
 /// 2026-11-26: the upgrade button thicker, with an up icon).
 const BUTTON_H: i32 = LINE + 7;
+/// A tab's height (as a panel's plank) and width.
+const TAB_H: i32 = 15;
+pub(super) fn tab_w(name: &str) -> i32 {
+    text_width(name) + 4 * CHAR_W
+}
 const UP_ICON: [&str; 7] = ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."];
 /// The most pips drawn; more, and the figure says it alone.
 const PIPS_MOST: u8 = 10;
@@ -236,7 +248,7 @@ const GROUPS: [&str; 5] = ["FOOD", "RAW MATERIALS", "ORES AND FUEL", "GOODS", "A
 fn group_of(c: Cargo) -> usize {
     if Cargo::EDIBLE.contains(&c) {
         0
-    } else if matches!(c, Cargo::Coal | Cargo::IronOre) {
+    } else if matches!(c, Cargo::Coal | Cargo::IronOre | Cargo::Sulphur) {
         2
     } else if crate::ui::TOP_ARMS.contains(&c) {
         4
@@ -301,6 +313,7 @@ impl Row {
             }
             Row::Bar(..) | Row::Workers { .. } => LINE + 3,
             Row::Button(..) => BUTTON_H + 2,
+            Row::Tabs(_) | Row::Choice(..) => TAB_H + 4,
             Row::Order { .. } | Row::Cap { .. } => ORDER_H,
             Row::Signs(_) => SIGN_W + 3,
             Row::Days { .. } => DAYS_H,
@@ -331,6 +344,7 @@ impl Row {
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Workers { most, .. } => pips_w(*most).max(text_width("WORKERS")) + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) => text_width(t) + 4 * CHAR_W + UP_ICON[0].len() as i32 + 4,
+            Row::Tabs(names) | Row::Choice(names, _) => names.iter().map(|n| tab_w(n)).sum::<i32>() + 2,
             Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
             Row::Marks(v) => marks_w(v),
@@ -360,6 +374,9 @@ pub(super) struct Card {
     pub pinned: bool,
     /// A site's star, on its pinned card (true: starred - built first).
     pub star: Option<bool>,
+    /// A workplace's switch, beside its star on its pinned card (true:
+    /// switched off - `Building::disabled`).
+    pub off: Option<bool>,
     /// Where the goods fall into groups, each under its name: the first
     /// cell's index and the name (none: one grid).
     pub groups: Vec<(usize, &'static str)>,
@@ -415,6 +432,9 @@ fn draw_stock(frame: &mut Frame, s: &Stock, x: i32, y: i32, input: bool, full: b
 
 /// A site's star, seven pixels square.
 const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
+/// A workplace's switch beside the star, as large: a power sign, the ring
+/// broken at the top for its bar.
+const POWER: [&str; 7] = ["...#...", ".#.#.#.", "#..#..#", "#..#..#", "#.....#", ".#...#.", "..###.."];
 /// The bars, rules and marks on the dark wood (`art::pal`): a bar's empty
 /// groove, its fill (warning colour near full); arrows in, out, kept.
 const BAR_BACK: [u8; 3] = [0x24, 0x18, 0x11];
@@ -484,8 +504,10 @@ impl Card {
 
     /// The card's width and height, its frame included.
     pub fn size(&self) -> (i32, i32) {
-        // (The title centred, with room for the star either side.)
-        let star = if self.star.is_some() { 2 * (STAR.len() as i32 + CHAR_W) } else { 0 };
+        // (The title centred, with room for the star - and the switch
+        // beside it - either side.)
+        let icons = self.star.is_some() as i32 + self.off.is_some() as i32;
+        let star = 2 * icons * (STAR.len() as i32 + CHAR_W);
         let text = std::iter::once(text_width(&self.title) + star).chain(self.rows.iter().map(Row::width)).max().unwrap_or(0);
         let grid = self.per_row.min(self.cells.len()) as i32 * CELL_W;
         let w = text.max(grid).max(if self.pinned { 22 * CHAR_W } else { 0 });
@@ -498,11 +520,24 @@ impl Card {
         (x + self.pad(), y + self.pad())
     }
 
+    /// Where the switch is drawn: right of the star.
+    fn off_spot(&self, x: i32, y: i32) -> (i32, i32) {
+        let (sx, sy) = self.star_spot(x, y);
+        (sx + if self.star.is_some() { STAR.len() as i32 + CHAR_W } else { 0 }, sy)
+    }
+
+    /// Is (mx, my) on the switch, for a card drawn at (x, y)?
+    pub fn off_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
+        let (sx, sy) = self.off_spot(x, y);
+        let n = POWER.len() as i32;
+        self.off.is_some() && (sx - 1..sx + n + 2).contains(&mx) && (sy - 2..sy + n + 2).contains(&my)
+    }
+
     /// Is (mx, my) on the star (with a pixel or two round it), for a card drawn at (x, y)?
     pub fn star_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
         let (sx, sy) = self.star_spot(x, y);
         let n = STAR.len() as i32;
-        self.star.is_some() && (sx - 2..sx + n + 2).contains(&mx) && (sy - 2..sy + n + 2).contains(&my)
+        self.star.is_some() && (sx - 2..sx + n + 1).contains(&mx) && (sy - 2..sy + n + 2).contains(&my)
     }
 
     /// Which row (its index) is at height my, for a card drawn at y.
@@ -533,6 +568,32 @@ impl Card {
     pub fn button_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
         let Some((ry, Row::Button(_, on))) = self.row_top(y, |r| matches!(r, Row::Button(..))) else { return false };
         *on && (ry..ry + BUTTON_H).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
+    }
+
+    /// The tab at (mx, my), for a card drawn at (x, y): 0 the panel's, 1 the card's.
+    pub fn tab_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<usize> {
+        let (ry, Row::Tabs(names)) = self.row_top(y, |r| matches!(r, Row::Tabs(_)))? else { return None };
+        Self::pair_at(ry, names, x + self.pad(), mx, my)
+    }
+
+    /// The choice at (mx, my), for a card drawn at (x, y): 0 the first, 1 the second.
+    pub fn choice_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<usize> {
+        let (ry, Row::Choice(names, _)) = self.row_top(y, |r| matches!(r, Row::Choice(..)))? else { return None };
+        Self::pair_at(ry, names, x + self.pad(), mx, my)
+    }
+
+    /// Which of two buttons side by side, the first's left edge at `left` and
+    /// their top at `ry`, is at (mx, my) (`Row::Tabs`, `Row::Choice`).
+    fn pair_at(ry: i32, names: &[&str; 2], left: i32, mx: i32, my: i32) -> Option<usize> {
+        if !(ry..ry + TAB_H).contains(&my) {
+            return None;
+        }
+        let w0 = tab_w(names[0]);
+        if (left..left + w0).contains(&mx) {
+            Some(0)
+        } else {
+            (left + w0 + 2..left + w0 + 2 + tab_w(names[1])).contains(&mx).then_some(1)
+        }
     }
 
     /// The workers' - (-1) or + (1) at (mx, my), for a card drawn at (x, y).
@@ -693,7 +754,13 @@ impl Session {
         } else {
             (pinned && b.jobs() > 0 && staffed(kind) && !kind.is_store() && !kind.is_home()).then_some(b.first)
         };
-        let mut card = Card { pinned, star, ..card };
+        // (And beside a workplace's star its switch: the owner, 2026-11-30.)
+        let off = (b.built && star.is_some()).then_some(b.disabled);
+        let mut card = Card { pinned, star, off, ..card };
+        // Its own panel's tab and the card's, on top (the card's tab shown).
+        if pinned && let Some(names) = self.tabs(i) {
+            card.rows.insert(0, Row::Tabs(names));
+        }
         // Its health (siege-plan.md, B: "give helth bar to buildings, when
         // clicked"): what the dead's hands and a giant's club have left of
         // it, on the card.
@@ -773,7 +840,7 @@ impl Session {
         }
         // (A garrison's pinned card leaves room at the left for its panel.)
         let per_row = if !pinned { 5 } else if crate::sim::war::is_garrison(b.kind()) { 4 } else { 6 };
-        Card { title: self.card_title(b, i), rows, cells, per_row, pinned, star: None, groups }
+        Card { title: self.card_title(b, i), rows, cells, per_row, pinned, star: None, off: None, groups }
     }
 
     /// A logistics center's own rows: its haulers like any workplace's
@@ -904,7 +971,7 @@ impl Session {
         rows.push(Row::Rule);
         let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false }).collect();
         cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false });
-        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() }
+        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, off: None, groups: Vec::new() }
     }
 
     /// A building site: who is building it, how far along, and its wood and
@@ -947,7 +1014,7 @@ impl Session {
         if !cells.is_empty() {
             rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
         }
-        Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, groups: Vec::new() }
+        Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, off: None, groups: Vec::new() }
     }
 
     /// A wall's (or a moat's) card, for its whole line (the owner,
@@ -957,7 +1024,7 @@ impl Session {
     /// the whole line (`Command::Star`).
     fn line_card(&self, l: usize, pinned: bool) -> Card {
         let g = &self.game;
-        let Some(line) = g.lines[l].as_ref() else { return Card { title: String::new(), rows: Vec::new(), cells: Vec::new(), per_row: 1, pinned, star: None, groups: Vec::new() } };
+        let Some(line) = g.lines[l].as_ref() else { return Card { title: String::new(), rows: Vec::new(), cells: Vec::new(), per_row: 1, pinned, star: None, off: None, groups: Vec::new() } };
         let parts: Vec<(u16, &Building)> = line.sections.iter().chain(&line.gates).filter_map(|&j| g.buildings.get(j as usize)?.as_ref().map(|b| (j, b))).collect();
         let up = |b: &Building| b.built;
         let standing = parts.iter().filter(|(_, b)| up(b)).count();
@@ -1004,7 +1071,7 @@ impl Session {
             rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
         }
         let star = (pinned && standing < parts.len()).then(|| parts.iter().filter(|(_, b)| !up(b)).all(|(j, _)| g.starred.contains(j)));
-        Card { title: line.kind.name().to_string(), rows, cells, per_row: 1, pinned, star, groups: Vec::new() }
+        Card { title: line.kind.name().to_string(), rows, cells, per_row: 1, pinned, star, off: None, groups: Vec::new() }
     }
 
     /// Any other building at work: its workers, what it made this year, a
@@ -1025,6 +1092,10 @@ impl Session {
             if b.first {
                 rows.push(Row::Line("PRIORITY: FIRST, ALWAYS FULL".to_string(), GOLD));
             }
+        }
+        // A forester's, pinned: cut and plant, or clear cut (`Command::ClearCut`).
+        if pinned && kind == Kind::Woodcutter && b.built {
+            rows.push(Row::Choice(["CUT & PLANT", "CLEAR CUT"], b.clear_cut as usize));
         }
         // A mine, pinned: its upgrade - twice the miners.
         if pinned && kind.upgradable() && b.built {
@@ -1178,7 +1249,10 @@ impl Session {
         if kind == Kind::Market {
             cells.extend(Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| cell(c, b.goods[c as usize], 0)));
         }
-        if places > 0 && b.workers == 0 && b.wanted == 0 {
+        if b.disabled {
+            // (Switched off by the player: its sign, as the overlay's.)
+            problems.push((Some(Trouble::Sign(art::Sign::Disabled)), "DISABLED - SWITCHED ON AGAIN BY ITS SWITCH".to_string()));
+        } else if places > 0 && b.workers == 0 && b.wanted == 0 {
             rows.push(Row::Line("NOT NEEDED NOW".to_string(), DIM));
         } else if places > 0 && b.workers == 0 {
             problems.push((Some(Trouble::Sign(art::Sign::NoWorkers)), "NOBODY WORKS HERE".to_string()));
@@ -1200,7 +1274,7 @@ impl Session {
         cells.retain(|c: &Cell| !shown.contains(&c.cargo));
         if !pinned {
             // Pointed at: the glance (`Card::glance`) takes what it needs.
-            return Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() };
+            return Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, off: None, groups: Vec::new() };
         }
         // Pinned: one page under headings (owner, 2026-11-21): work -
         // workers, the recipe, problems; statistics - what it made, and how
@@ -1270,7 +1344,7 @@ impl Session {
         if !cells.is_empty() {
             out.push(Row::Rule);
         }
-        Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups }
+        Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, off: None, groups }
     }
 
     /// Where the pinned card is drawn: at the right, under the wave timer -
@@ -1281,7 +1355,7 @@ impl Session {
         let i = self.pinned?;
         let card = self.card(i, true)?;
         let w = card.size().0;
-        let x = match self.held.filter(|&h| h != i).and_then(|h| self.card(h, true)) {
+        let x = match self.held.filter(|&h| h != i && self.card_shown(h)).and_then(|h| self.card(h, true)) {
             Some(held) => (fw - held.size().0 - 2 - w - 4).max(super::beside_side_buttons()),
             None => fw - w - 2,
         };
@@ -1296,12 +1370,30 @@ impl Session {
         Some((fw - card.size().0 - 2, RIGHT_TOP, card))
     }
 
-    /// Is building `i`'s card drawn? Not once closed apart from its own
-    /// panel, and never the town hall's: clicked, it opens only the town
-    /// plan (the owner, 2026-11-29 - its stores are the barn's and the
-    /// yard's beside it, each with a card of its own).
+    /// Is building `i`'s card drawn? Not while a building with a panel of
+    /// its own is on its panel's tab (`tabs`), and never the town hall's:
+    /// clicked, it opens only the town plan (the owner, 2026-11-29 - its
+    /// stores are the barn's and the yard's beside it, each with a card of
+    /// its own).
     pub(super) fn card_shown(&self, i: u16) -> bool {
-        !self.no_card.contains(&i) && Some(i) != self.game.hall
+        (self.tabs(i).is_none() || self.store_tab.contains(&i)) && Some(i) != self.game.hall
+    }
+
+    /// The tabs of a building with a panel of its own - its panel's, then
+    /// its card's - or none (the owner, 2026-11-30: "no building should
+    /// ever launch 2 windows"). One of the two is shown at a time, the
+    /// panel's when it is clicked; each has both tabs on top.
+    pub(super) fn tabs(&self, i: u16) -> Option<[&'static str; 2]> {
+        let b = self.game.buildings.get(i as usize)?.as_ref()?;
+        let card = if !b.built { "SITE" } else if b.kind().is_store() { "STORE" } else { "WORK" };
+        let panel = match b.kind() {
+            Kind::Garrison | Kind::MilitiaHall if b.built => "ARMY",
+            Kind::Tower | Kind::Ballista | Kind::CannonTower if b.built => "CREW",
+            Kind::TownPlanner => "PLAN",
+            Kind::PavingYard => "ROADS",
+            _ => return None,
+        };
+        Some([panel, card])
     }
 
     /// The left edge of the cards open at the right (the screen's right
@@ -1335,6 +1427,18 @@ impl Session {
             let (sx, sy) = card.star_spot(x, y);
             let colour = if on { art::pal::TRIM_LIGHT } else { art::pal::WOOD_LIGHT };
             for (r, row) in STAR.iter().enumerate() {
+                for (c, ch) in row.chars().enumerate() {
+                    if ch == '#' {
+                        frame.put(sx + c as i32, sy + r as i32, colour);
+                    }
+                }
+            }
+        }
+        // The switch: pale while it works, red switched off.
+        if let Some(off) = card.off {
+            let (sx, sy) = card.off_spot(x, y);
+            let colour = if off { art::pal::DANGER } else { art::pal::WOOD_LIGHT };
+            for (r, row) in POWER.iter().enumerate() {
                 for (c, ch) in row.chars().enumerate() {
                     if ch == '#' {
                         frame.put(sx + c as i32, sy + r as i32, colour);
@@ -1397,6 +1501,28 @@ impl Session {
                     text(frame, px + 3, py + 2, label, BRIGHT);
                     let f = format!("{have}/{room}");
                     text(frame, px + inner - 3 - text_width(&f), py + 2, &f, BRIGHT);
+                }
+                Row::Tabs(names) => {
+                    let w0 = tab_w(names[0]);
+                    art::button_box(frame, px, py, w0, TAB_H, art::Tone::Plain);
+                    text(frame, px + (w0 - text_width(names[0])) / 2, py + (TAB_H - CHAR_H) / 2, names[0], INK);
+                    art::chosen_box(frame, px + w0 + 2, py, tab_w(names[1]), TAB_H);
+                    text(frame, px + w0 + 2 + (tab_w(names[1]) - text_width(names[1])) / 2, py + (TAB_H - CHAR_H) / 2, names[1], art::pal::TRIM_LIGHT);
+                }
+                Row::Choice(names, on) => {
+                    let mut bx = px;
+                    for (k, name) in names.iter().enumerate() {
+                        let w = tab_w(name);
+                        let ink = if k == *on {
+                            art::chosen_box(frame, bx, py, w, TAB_H);
+                            art::pal::TRIM_LIGHT
+                        } else {
+                            art::button_box(frame, bx, py, w, TAB_H, art::Tone::Plain);
+                            INK
+                        };
+                        text(frame, bx + (w - text_width(name)) / 2, py + (TAB_H - CHAR_H) / 2, name, ink);
+                        bx += w + 2;
+                    }
                 }
                 Row::Button(label, on) => {
                     art::button_box(frame, px, py, inner, BUTTON_H, if *on { art::Tone::Lit } else { art::Tone::Disabled });
@@ -1625,6 +1751,9 @@ impl Session {
                 _ => format!("{} {have}{room}", cell.cargo.name()),
             };
             return Some(vec![line]);
+        }
+        if card.off_at(x, y, mx, my) {
+            return Some(vec![if card.off == Some(true) { "DISABLED: NOBODY WORKS HERE, NOTHING IS BROUGHT - CLICK TO SWITCH IT ON" } else { "CLICK TO DISABLE IT: ITS PEOPLE GO TO OTHER WORK" }.to_string()]);
         }
         if card.star_at(x, y, mx, my) {
             let on = card.star == Some(true);

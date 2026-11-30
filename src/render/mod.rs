@@ -12,7 +12,7 @@ pub mod palette;
 mod particles;
 
 use crate::peaks;
-use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
+use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash01, hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, Labour, NONE};
 use crate::sim::npc::{Cargo, State};
@@ -327,6 +327,7 @@ impl Renderer {
         yards_pass(game, cam, frame);
         piles_pass(game, cam, frame);
         ballistas_pass(game, cam, frame);
+        cannons_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
@@ -338,6 +339,7 @@ impl Renderer {
         soldiers_pass(game, cam, self.time, frame);
         dead_pass(game, cam, self.time, frame);
         arrows_pass(game, cam, frame);
+        blasts_pass(game, cam, frame);
         flames_pass(game, cam, self.time, frame);
         clouds_pass(game, cam, &pal, &self.noise, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
@@ -930,9 +932,50 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
         }
     };
     let mut marks: Vec<(i32, i32, u32)> = Vec::new();
-    for &(x, y, _) in &w.nodes {
+    for &(x, y, ore) in &w.nodes {
         let (cx, cy) = cam.to_frame(fw, fh, x, y);
         if cx < -margin || cy < -margin || cx > fw as i32 + margin || cy > fh as i32 + margin {
+            continue;
+        }
+        // A sulphur node is a pit, not cracks (the owner, 2026-11-30: "a
+        // pit hole like design instead of cracks, sulphur yellow, brown,
+        // steamy"): a dark hole, its brown wall, a crust of yellow round
+        // its ragged lip and specks of it beyond - the same for that node
+        // every time. (Its steam: `particles`.)
+        if ore == crate::world::ORE_SULPHUR {
+            const HOLE: Rgb = [24, 19, 14];
+            const WALL: [Rgb; 2] = [[92, 64, 34], [62, 43, 24]];
+            const CRUST: [Rgb; 3] = [[236, 212, 76], [208, 178, 52], [168, 132, 44]];
+            let reach = SULPHUR_PIT as i32 + 4;
+            for dy in -reach..=reach {
+                for dx in -reach..=reach {
+                    let (px, py) = (x.floor() as i32 + dx, y.floor() as i32 + dy);
+                    if !open_ground(px, py) {
+                        continue;
+                    }
+                    // (The lip wanders in and out round the pit, by the angle.)
+                    let (fx, fy) = (dx as f32, dy as f32 * 1.15);
+                    let turn = (fy.atan2(fx) / TAU + 0.5) * 11.0;
+                    let corner = |k: u32| hash01(x as u32 + k % 11, y as u32, 0x5F17);
+                    let (a, b) = (corner(turn as u32), corner(turn as u32 + 1));
+                    let lip = SULPHUR_PIT * (0.82 + 0.3 * (a + (b - a) * turn.fract()));
+                    let d = fx.hypot(fy) / lip;
+                    let grain = hash01(px as u32, py as u32, 0x5F18);
+                    let (colour, alpha) = if d < 0.42 {
+                        (HOLE, 245)
+                    } else if d < 0.74 {
+                        (WALL[(d > 0.58) as usize ^ (grain < 0.2) as usize], 235)
+                    } else if d < 1.0 {
+                        (CRUST[(grain * 2.99) as usize], 225)
+                    } else if d < 1.4 && grain < 0.75 - d * 0.5 {
+                        (CRUST[1 + (grain * 20.0) as usize % 2], 150)
+                    } else {
+                        continue;
+                    };
+                    let (fx, fy) = cam.to_frame(fw, fh, px as f32 + 0.5, py as f32 + 0.5);
+                    frame.blend(fx, fy, colour, alpha);
+                }
+            }
             continue;
         }
         let roll = |k: u32| hash01(x as u32, y as u32, 0xC4AC + k);
@@ -1282,7 +1325,7 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     const OURS: Rgb = [70, 150, 255];
     const THEIRS: Rgb = [240, 48, 40];
     let mut marks: Vec<(f32, f32, i32, Rgb)> = Vec::new();
-    for b in game.buildings.iter().flatten().filter(|b| b.built && (crate::sim::war::is_garrison(b.kind()) || matches!(b.kind(), Kind::Tower | Kind::Ballista))) {
+    for b in game.buildings.iter().flatten().filter(|b| b.built && (crate::sim::war::is_garrison(b.kind()) || matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower))) {
         marks.push((b.pose.x, b.pose.y, big + 1, [40, 90, 190]));
     }
     marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
@@ -1388,6 +1431,9 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
                 alerts.push((at.0, at.1, WarAlert::LowArrows));
             }
             Kind::Ballista if b.goods[Cargo::Bolts as usize] < crate::config::BALLISTA_BOLTS / 2 => {
+                alerts.push((at.0, at.1, WarAlert::LowArrows));
+            }
+            Kind::CannonTower if b.goods[Cargo::FireShells as usize] < crate::config::CANNON_SHELLS / 2 => {
                 alerts.push((at.0, at.1, WarAlert::LowArrows));
             }
             _ => {}
@@ -1677,6 +1723,21 @@ fn arrows_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     for a in &game.arrows_flying {
         let d = a.vx.hypot(a.vy).max(0.01);
         let (ux, uy) = (a.vx / d, a.vy / d);
+        // A fire shell: a black ball, two pixels across, its fuse's spark
+        // and a wisp of its smoke behind it.
+        if a.shell {
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, a.x, a.y);
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                frame.put(fx + dx, fy + dy, [26, 26, 30]);
+            }
+            let (sx, sy) = cam.to_frame(frame.w, frame.h, a.x - ux * 2.0, a.y - uy * 2.0);
+            frame.glow(sx, sy, [255, 190, 70]);
+            for k in 2..5 {
+                let (tx, ty) = cam.to_frame(frame.w, frame.h, a.x - ux * (k * 2) as f32, a.y - uy * (k * 2) as f32);
+                frame.blend(tx, ty, [150, 146, 140], 120 - k * 20);
+            }
+            continue;
+        }
         let (len, head) = if a.bolt { (6, 2) } else { (3, 1) };
         for k in 0..len {
             let (fx, fy) = cam.to_frame(frame.w, frame.h, a.x - ux * k as f32, a.y - uy * k as f32);
@@ -1729,6 +1790,95 @@ fn ballistas_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         if b.goods[Cargo::Bolts as usize] > 0 {
             for k in -4..=5 {
                 put(k as f32, 0.5, if k >= 4 { IRON } else { [176, 132, 84] });
+            }
+        }
+    }
+}
+
+/// Each cannon tower's cannon on its platform, turned to where it last shot
+/// (or the way the tower faces): an oak carriage, the black barrel on it
+/// with a lighter band along its top, and for a moment after a shot the
+/// flash at its muzzle.
+fn cannons_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    use crate::config::{CANNON_CREW, CANNON_RELOAD};
+    const CARRIAGE: Rgb = [84, 58, 34];
+    const BARREL: Rgb = [34, 34, 40];
+    const BAND: Rgb = [84, 86, 96];
+    for &t in &game.towers {
+        let Some(b) = game.buildings[t as usize].as_ref().filter(|b| b.built && b.kind() == Kind::CannonTower) else { continue };
+        let (x, y) = (b.pose.x, b.pose.y);
+        let aim = if b.aim == (0.0, 0.0) { (x + b.pose.dx * 10.0, y + b.pose.dy * 10.0) } else { b.aim };
+        let d = (aim.0 - x).hypot(aim.1 - y).max(0.01);
+        let (ux, uy) = ((aim.0 - x) / d, (aim.1 - y) / d);
+        let (px, py) = (-uy, ux);
+        // (Just shot: thrown back a pixel, its muzzle alight.)
+        let shot = b.winding as u32 + 8 * CANNON_CREW as u32 > CANNON_RELOAD as u32 * CANNON_CREW as u32;
+        let back = if shot { -1.0 } else { 0.0 };
+        for k in -4..=1 {
+            for j in -2..=2 {
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x + ux * (k as f32 + back) + px * j as f32, y + uy * (k as f32 + back) + py * j as f32);
+                frame.put(fx, fy, CARRIAGE);
+            }
+        }
+        for k in -3..=6 {
+            for j in -1..=1 {
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x + ux * (k as f32 + back) + px * j as f32, y + uy * (k as f32 + back) + py * j as f32);
+                frame.put(fx, fy, if j == 0 && k < 6 { BAND } else { BARREL });
+            }
+        }
+        if shot {
+            for k in 7..=10 {
+                for j in -1..=1 {
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x + ux * k as f32 + px * j as f32, y + uy * k as f32 + py * j as f32);
+                    frame.glow(fx, fy, if k < 9 && j == 0 { [255, 244, 200] } else { [255, 190, 70] });
+                }
+            }
+        }
+    }
+}
+
+/// Where fire shells came down (`Game::blasts`): for a moment the burst, a
+/// white-hot disc as wide as its blast; then its wave of fire - flames
+/// dancing along the ring as it grows, embers and charred ground within -
+/// and, the fire out, the ground it burned fading as its smoke clears.
+fn blasts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    use crate::config::{BLAST_SMOKE_TICKS, CANNON_BLAST, CANNON_FIRE, CANNON_FIRE_TICKS};
+    const FLAME: [Rgb; 3] = [[255, 214, 96], [244, 132, 44], [196, 62, 30]];
+    let tick = game.clock.tick;
+    let reach = CANNON_FIRE.ceil() as i32 + 1;
+    for (k, b) in game.blasts.iter().enumerate() {
+        let (cx, cy) = cam.to_frame(frame.w, frame.h, b.x, b.y);
+        let margin = reach / cam.zoom as i32 + 2;
+        if cx < -margin || cy < -margin || cx > frame.w as i32 + margin || cy > frame.h as i32 + margin {
+            continue;
+        }
+        let age = tick.saturating_sub(b.tick);
+        let ring = b.ring(tick);
+        // (How far the fire got, and how much of its mark is left.)
+        let burned = ring.unwrap_or(CANNON_FIRE);
+        let fade = 1.0 - age.saturating_sub(CANNON_FIRE_TICKS) as f32 / BLAST_SMOKE_TICKS as f32;
+        let beat = (tick / 2) as u32;
+        for dy in -reach..=reach {
+            for dx in -reach..=reach {
+                let d = ((dx * dx + dy * dy) as f32).sqrt();
+                if d > burned + 1.0 {
+                    continue;
+                }
+                let (x, y) = (b.x as i32 + dx, b.y as i32 + dy);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x as f32 + 0.5, y as f32 + 0.5);
+                let h = hash2(x as u32, y as u32, 0xB1A5 + k as u32);
+                if age < 5 && d < CANNON_BLAST * (0.5 + age as f32 * 0.125) {
+                    frame.glow(fx, fy, if d < CANNON_BLAST * 0.5 { [255, 250, 226] } else { FLAME[0] });
+                } else if ring.is_some_and(|r| d > r - 3.0) && hash2(x as u32, y as u32, beat) % 4 != 0 {
+                    frame.glow(fx, fy, FLAME[(h % 3) as usize]);
+                } else if ring.is_some() && hash2(x as u32, y as u32, beat) % 9 == 0 {
+                    frame.glow(fx, fy, FLAME[1 + (h % 2) as usize]);
+                } else if (h % 100) as f32 / 100.0 < 0.8 * fade {
+                    frame.blend(fx, fy, if h & 8 == 0 { [36, 32, 30] } else { [58, 52, 48] }, (180.0 * fade) as u32);
+                }
             }
         }
     }
@@ -1876,7 +2026,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 Some(Kind::Woodcutter) => (hair, [132 + tint, 62 + tint, 50]),
                 Some(Kind::Forager) => (hair, [62 + tint, 92 + tint, 58]),
                 Some(Kind::Hunter) => (hair, [112 + tint, 84 + tint, 54]),
-                Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
+                Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
                 // Floury aprons, a fisher's blue, a stall-keeper's red.
                 Some(Kind::Mill | Kind::Bakery) => (hair, [214 + tint, 208 + tint, 196]),
                 Some(Kind::Dock) => (hair, [62 + tint, 96 + tint, 124]),
@@ -2017,6 +2167,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 let ore = match trade {
                     Some(Kind::CoalMine) => Cargo::Coal,
                     Some(Kind::IronMine) => Cargo::Iron,
+                    Some(Kind::SulphurMine) => Cargo::Sulphur,
                     _ => Cargo::Stone,
                 };
                 sprite(frame, cam, n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx), 5.0, |u, v| hand_cart(u, v, false, Some(ore)));
@@ -2755,6 +2906,11 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         }
         // (Grey, the owner's, 2026-11-21: rust-brown read as dirt.)
         Cargo::IronOre => lump([106, 108, 118], [82, 84, 94]),
+        Cargo::Sulphur => lump([226, 200, 70], [170, 138, 48]),
+        // (Black powder's barrels, dark; fire shells and cannons, black iron.)
+        Cargo::Powder => lump([74, 52, 36], [34, 30, 30]),
+        Cargo::FireShells => lump([34, 34, 40], [74, 74, 82]),
+        Cargo::Cannons => lump([58, 60, 68], [30, 30, 36]),
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }

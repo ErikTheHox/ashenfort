@@ -60,7 +60,7 @@ pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc and
 /// the arrow keys are not: Esc opens the menus, the arrows always move the view.)
-const KEY_NAMES: [(KeyCode, &str); 64] = [
+const KEY_NAMES: [(KeyCode, &str); 68] = [
     (KeyCode::A, "A"), (KeyCode::B, "B"), (KeyCode::C, "C"), (KeyCode::D, "D"), (KeyCode::E, "E"), (KeyCode::F, "F"),
     (KeyCode::G, "G"), (KeyCode::H, "H"), (KeyCode::I, "I"), (KeyCode::J, "J"), (KeyCode::K, "K"), (KeyCode::L, "L"),
     (KeyCode::M, "M"), (KeyCode::N, "N"), (KeyCode::O, "O"), (KeyCode::P, "P"), (KeyCode::Q, "Q"), (KeyCode::R, "R"),
@@ -75,6 +75,7 @@ const KEY_NAMES: [(KeyCode, &str); 64] = [
     (KeyCode::Semicolon, "SEMICOLON"), (KeyCode::Apostrophe, "APOSTROPHE"),
     // (The key left of Z on a European keyboard, < and >.)
     (KeyCode::World2, "LESS"), (KeyCode::Delete, "DELETE"), (KeyCode::Up, "UP"), (KeyCode::Down, "DOWN"), (KeyCode::Left, "LEFT"), (KeyCode::Right, "RIGHT"),
+    (KeyCode::KpAdd, "KPADD"), (KeyCode::KpSubtract, "KPSUBTRACT"), (KeyCode::PageUp, "PAGEUP"), (KeyCode::PageDown, "PAGEDOWN"),
 ];
 
 fn code(name: &str) -> Option<KeyCode> {
@@ -91,7 +92,7 @@ fn pressed(s: &Settings, action: Action) -> bool {
 }
 
 /// `scale`: screen pixels per world frame pixel.
-fn read_input(scale: f32, s: &Settings) -> Input {
+fn read_input(scale: f32, s: &Settings, burst: &mut ashenfort::ui::WheelBurst) -> Input {
     let dpi = screen_dpi_scale();
     let (mx, my) = mouse_position();
     let wheel = mouse_wheel().1;
@@ -113,13 +114,15 @@ fn read_input(scale: f32, s: &Settings) -> Input {
         middle_down: is_mouse_button_down(MouseButton::Middle),
         ctrl: held(KeyCode::LeftControl, KeyCode::RightControl),
         shift: held(KeyCode::LeftShift, KeyCode::RightShift),
-        // One step per notch: the raw value is +-1 on Linux and +-120 on Windows.
-        wheel: (wheel > 0.0) as i32 - (wheel < 0.0) as i32,
+        // One step per notch: the raw value is +-1 on Linux and +-120 on
+        // Windows. In a browser, one per burst of events (`WheelBurst`).
+        wheel: if IN_BROWSER { burst.step(wheel, get_time()) } else { (wheel > 0.0) as i32 - (wheel < 0.0) as i32 },
         pan: (
             axis(down(Action::Pan(2)), down(Action::Pan(3))),
             axis(down(Action::Pan(0)), down(Action::Pan(1))),
         ),
         rotate: axis(down(Action::Turn(-1)), down(Action::Turn(1))),
+        zoom: pressed(s, Action::Zoom(1)) as i32 - pressed(s, Action::Zoom(-1)) as i32,
         status: down(Action::Status),
         keys,
         typed: {
@@ -422,6 +425,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     // commands and enemies; kept from game to game.
     let mut tools = Tools::new(SoundList::new(Audio::files()));
     let mut clicks = ashenfort::ui::menu::Clicks::default();
+    let mut wheel_burst = ashenfort::ui::WheelBurst::default();
     if settings.fullscreen {
         set_fullscreen(true);
     }
@@ -523,7 +527,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             ui_texture = None;
         }
 
-        let input = read_input(scale, &settings);
+        let input = read_input(scale, &settings, &mut wheel_burst);
         // `Some(Some(s))`: on to another screen; `Some(None)`: the game menu closes.
         let mut next: Option<Option<Screen>> = None;
         let mut open_menu = false;

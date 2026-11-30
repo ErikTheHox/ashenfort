@@ -23,6 +23,9 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
 | [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
+| [disable-building/](disable-building/README.md) | Screenshots of a workplace disabled (2026-11-30): its switch beside the star, and its sign on the status overlay |
+| [stone-towers/](stone-towers/README.md) | The towers of stone (2026-11-30), and a fire shell's blast ringed on the dead coming on, at the wall, and at the burst |
+| [black-powder-plan.md](black-powder-plan.md) | Black powder (2026-11-30, `config::BLACK_POWDER`): sulphur pits and mines, black powder, cannons, fire shells, the cannon tower - the chain, the balance and the phases; screenshots in [black-powder/](black-powder/README.md) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
 | [mountains/](mountains/README.md) | The mountains' own height map, for drawing only (2026-11-27): why the ranges looked bad, how they are made now, before and after; the lowland's light turned to the north-west |
@@ -43,6 +46,8 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |
 | [carts-and-camps-plan.md](carts-and-camps-plan.md) | Plan (2026-11-18): a bigger logistics center, timber, harvest and traders' wagons; travellers camping in clearings they find or fell |
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
+| [valley-ways-plan.md](valley-ways-plan.md) | Plan (2026-11-30, built): side gorges beside the valley's east mouth, a fifth of a wave at the most - what the wall and way simulations found before and after, the owner's answers, what is open; pictures in [valley-ways/](valley-ways/README.md) |
+| [feathers-plan.md](feathers-plan.md) | Plan (2026-11-30, not built): the henhouse gives feathers, an iron arrow takes a bundle, wooden arrows without; decisions left to the owner |
 | [smiths-plan.md](smiths-plan.md) | Research and plan (2026-11-23, built): where smithies, weaponsmiths and arrowsmiths stand, why the smiths multiplied, and a reserve of arms by the people |
 | [stone-map-plan.md](stone-map-plan.md) | Plan (2026-11-26, built the same day): a stone map like the tree map, stones of 1-5 units mined in one trip, 20 kept in store, some under trees, sites cleared of stones |
 | [icons-everywhere-plan.md](icons-everywhere-plan.md) | Research and plan (2026-11-26): every tooltip, popup, toast, menu and hover table surveyed for text that can be icons; the toolkit (pips, signs, slashes, badges, key caps, compass, clock), the art needed, bugs seen |

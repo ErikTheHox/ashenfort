@@ -139,9 +139,11 @@ fn watch(game: &mut Game, ids: &[u32], post: (f32, f32), ticks: u32) -> Seen {
 /// A company posted on the near bank where the dead will cross waits for
 /// them there: it does not go round by the bridge 700 px up the river to
 /// get at them while they are on the far side or in the water, and fights
-/// them as they come out of it. (Before: the dead within 500 px of its post
-/// as the crow flies, it set off for the bridge, and they crossed where it
-/// had stood.)
+/// them as they come out of it - or, its bowmen stepping just into reach
+/// of them on the bank (since 2026-11-30: `bow_aim`), shoots them all
+/// down in the water. (Before: the dead within 500 px of its post as the
+/// crow flies, it set off for the bridge, and they crossed where it had
+/// stood.)
 #[test]
 fn a_guard_at_a_ford_waits_for_the_dead_to_cross() {
     let mut game = river_game(3);
@@ -149,7 +151,7 @@ fn a_guard_at_a_ford_waits_for_the_dead_to_cross() {
     let ids = guard_at(&mut game, post, 15, 10);
     raise(&mut game, (1700.0, 1000.0), 30);
     let seen = watch(&mut game, &ids, post, 4_500);
-    assert!(seen.out_of_river.is_some(), "the dead crossed: {seen:?}");
+    assert!(seen.out_of_river.is_some() || seen.left == 0, "the dead crossed, or were all shot down in the water: {seen:?}");
     assert!(seen.north < 120.0, "nobody set off up the river for the bridge: {seen:?}");
     assert!(seen.off_post < 40.0, "the companies kept to their post while the dead were over the river: {seen:?}");
     assert!(seen.left <= 3, "the dead met and cut down at the ford: {seen:?}");

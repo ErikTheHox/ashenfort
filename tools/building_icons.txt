@@ -22,6 +22,7 @@ clay_pit|a muddy clay pit dug at a riverbank, wet red-brown clay, a spade and a 
 quarry|small stone quarry: a grey rock face with cut stone blocks, a wooden crane and a pickaxe
 coal_mine|mine entrance in a dark hillside framed with wooden pit props, a small cart full of black coal
 iron_mine|mine entrance in a rocky hillside with a wooden headframe wheel above it and a cart of rusty iron ore
+sulphur_mine|a round pit in brown rock crusted with bright yellow sulphur, white steam rising from it, a wooden headframe wheel over it and a cart of yellow sulphur lumps
 smithy|small medieval stone smithy with a dark slate roof, an open forge glowing orange and an anvil by the door
 carpenter|planked carpenter's workshop with an open lean-to, a log on a sawhorse, stacked boards and barrels
 smelter|squat stone smelting furnace with a tall chimney, molten orange iron glowing at its mouth, iron ingots stacked by it
@@ -38,6 +39,7 @@ trading_post|small wooden trading post shed with a striped red and white awning 
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
 armory|thick-walled stone armory with a tiled roof, shields and swords on a rack by its iron-bound door
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
+explosive_storage|low stone shed with a red tiled roof and a heavy door, and beside it a small fenced yard with stacked dark powder barrels and a pile of round black iron bombs
 bridge|short wooden plank bridge with railings over a little stream
 graveyard|small graveyard with wooden grave markers inside a low stone wall, a bare dead tree
 fire_brigade|small medieval fire station: a stone cart house with a red tiled roof and wide open doors, a brass bell on a post, and a wooden hand cart carrying a large water barrel with buckets before it
@@ -48,13 +50,17 @@ woodwright|a woodwright's workshop under planks with a lean-to, a rack of wooden
 weaponsmith|shingled weaponsmith's workshop with a stone forge at its side, a grindstone and a rack of swords and shields
 arrowsmith|thatched workshop with a lean-to of drying racks hung with arrow shafts
 leatherworker|shingled workshop with a rack of hanging cut leather and a cutting table before it
+powder_maker|small stone mill house with a red tiled roof and beside it a round stone trough with a big upright millstone grinding black powder, a barrel by the door
+cannon_maker|big black iron cannon on a wooden carriage standing in front of a small stone foundry with a red tiled roof and a glowing furnace
+bomb_forge|small forge with a shingled roof and an open stone hearth glowing orange, a neat pile of round black iron bombs with short fuses by the door
 garrison|wooden training dummy holding a sword and a round shield in front of a small stone barracks
 militia_hall|simple wooden militia hall of logs under a thatched roof, wooden spears leaning by the door
 stone_wall|section of a grey stone castle wall with battlements
 moat|short stretch of a muddy moat of dark water with sharpened stakes on its bank
 gatehouse|grey stone castle gatehouse set in a stone wall with battlements, an arched gate of heavy wooden planks between two square stone towers
-tower|square wooden archer tower, a platform behind a parapet of sharpened stakes on log stilts, a ladder
-ballista|large wooden ballista bolt-thrower on a low timber platform, loaded with a long bolt
+tower|square grey stone archer tower with battlements on top and a small square bastion at each corner, archers on the platform
+ballista|large wooden ballista bolt-thrower loaded with a long bolt, standing on top of a short octagonal grey stone tower with battlements
 training_ground|square drill yard of trodden brown earth fenced by a low wooden rail, a row of straw-bound wooden practice posts, a rack of spears, a round straw archery target and a red banner on a pole
 ramparts|wide wooden staircase of thick planks with a handrail, leaning up against the inside of a grey stone castle wall with battlements along its top
+cannon_tower|round grey stone tower with battlements on top and a big black iron cannon pointing out between them, a wisp of smoke at its muzzle
 town_hall|large medieval town hall of grey stone with red tiled roofs in a cross shape, a bell tower and lit windows

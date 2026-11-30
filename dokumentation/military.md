@@ -43,10 +43,11 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Training ground | Since 2026-11-27 (the owner): where by day the soldiers at home in the garrisons and militia halls within a 20 s walk drill, 64 at once; 16 days of it for 50% more damage and defence, in step (10% trained, 5% more). 40 wood and 20 stone; see *Training* below and the building table in [gameplay](gameplay.md) |
 | Militia hall | Raises companies of militia (since 2026-11-26), up to 60 each, open from the start: a wooden spear each - a wooden shield (+1 wound) and leather armour (+1) if there are any; a weaker front line, one blow a swing (`MILITIA_HIT`) at 6.5 px (`MILITIA_REACH`) |
 | Stone wall | The only wall since 2026-11-23 (the owner took the wooden wall out, to keep it simple). 16 px across: battlements toward the dead, a flagstone walkway; 20 stone a section, no wood - laid along a smooth curve: press where it starts and drag (or click) to where its first length ends, then click on for more lengths, end to end (the next is drawn on to the cursor); drag the square on any point or the marker halfway along a length, which bends it through that point; its window above the build bar shows its length, stone and, in red, why it cannot be built; BUILD (or Enter) builds all of it, DROP (or Esc) drops it (since 2026-11-23). It may cross a river up to 60 px wide, standing in it. With a wall, gatehouse, tower or ballista in hand, each wall's inside is lined white and each stair foot and gatehouse inner door has a white bar: the safe side and the ways in. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the wall rising along it; a skeleton beside what has risen strikes it, every blow knocking off a 32nd of the section's building (a quarter of a giant's), and the dead walk through what is still trench. Finished, it never burns (skeletons set it alight till 2026-11-23). Skeletons and the armoured climb it where they come to it: 400 ticks at its foot (`WALL_CLIMB_TICKS`: 20 s at speed 1), standing before it - out of reach of the swords up there, as the soldiers are of them; arrows reach them - then over it at their walking pace, some 46 ticks, striking a soldier up there who is within their reach as they cross (they do not turn along the walkway for one). So the first blow from one of the dead comes no sooner than 20 s after it came to the wall (the owner, 2026-11-29: "20s before the first blow, on the wall they will move normal speed again"; till then at a crawl all the way, 6% of their pace: some 760 ticks over it, in reach of the front rank after 143, of its swords after 95) (the owner, 2026-11-29: "yes they climb" - see *The tide* under The dead; till then they went by a gatehouse and struck that, and climbed only a wall with no way in for the living and no giant on the field - with one, they crowded the wall's face before it till it clubbed a section down). A gatehouse they cannot climb: those who come to it strike it, as before. The builders raise a broken section again once the dead are gone. Pulling down a section (CLEAR) moves the wall's remembered end to the end of what is left; a wall with nothing left is forgotten - nothing joins it, nor is its inside lined (since 2026-11-23). See [walls-plan.md](walls-plan.md) |
-| Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it. **The dead do wade it since 2026-11-29** (the owner: "make sure that moat works, that they can traverse them"): its muddy banks, a pixel or two of earth each side of the water, were taken for something standing, and of 300 before a moated wall some 250 stood on the outer bank while a trickle got in where the bank left a gap. Now the whole wave goes through it, at 30% of its pace, a giant too, and up the wall beyond |
-| Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, even while it goes up (its passage open ground till it rises; since 2026-11-23); the dead stop at what has risen of it - a skeleton tears down one going up, and batters a finished one: it is stone, and does not burn (since 2026-11-26, the owner; it burned like a cottage till then, and the walled towns fell through their gates) - and since 2026-11-29 it looks it and is built of it (the owner: "the wall gate needs to be stone"): two stone towers either side of the passage, 30 stone and no wood (15 wood till then), and a skeleton climbs its towers as it does the wall. Knocked down, it is a gap, open, which the builders raise again like a broken section |
+| Moat | A ditch of water between muddy banks, 15 px across (10 until 2026-11-30, the owner: "50% thicker"; one dug before keeps its width), no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. Everyone wades it, slowly (30% of their pace): the dead, and since 2026-11-30 villagers, their carts and every soldier (the owner: "make it so normal soldiers, and npcs can walk across moats slowly"), who take it only where the way round is some three times as long - it holds the dead up, not the town's own. Nothing burns it. **The dead do wade it since 2026-11-29** (the owner: "make sure that moat works, that they can traverse them"): its muddy banks, a pixel or two of earth each side of the water, were taken for something standing, and of 300 before a moated wall some 250 stood on the outer bank while a trickle got in where the bank left a gap. Now the whole wave goes through it, at 30% of its pace, a giant too, and up the wall beyond |
+| Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, even while it goes up (its passage open ground till it rises; since 2026-11-23); the dead stop at what has risen of it - a skeleton tears down one going up, and batters a finished one: it is stone, and does not burn (since 2026-11-26, the owner; it burned like a cottage till then, and the walled towns fell through their gates) - and since 2026-11-29 it looks it and is built of it (the owner: "the wall gate needs to be stone"): two stone towers either side of the passage, 30 stone and no wood (15 wood till then), and a skeleton climbs its towers as it does the wall. Since 2026-11-30 it is drawn as dressed stone, not as planks, with a corner stone standing out at each corner like a tower's bastions (the owner: "make the gate house in stone and not wood, visually"); all of it the stone wall's materials, so the dead take it for the wall as before. Knocked down, it is a gap, open, which the builders raise again like a broken section |
 | Wooden tower | A platform 22 px square, standing proud of the wall, with log bastions at its corners and boxes mid-edge; 60 wood. The guards on duty man it - 4 bows on top, shooting 1.95 times as far as from the ground (175 px; half as far again until 2026-11-24). Holds 5 times the arrows its archers carry (1200) and pulls arrows by default, and two days' meals for a crew of its own, who eat from it |
-| Ballista | A bolt-thrower on a tower's structure (the same 22 px platform with its bastions, since 2026-11-22; a low 13 px platform before), 30 wood, placed anywhere - by a wall it goes onto it as a tower does, built or still to be built. Soldiers work it, never the town guards: its own crew of two, hired from its panel (`STAFF BALLISTA`; they need no kit and are never called out), or, with no crew of its own, two of a company posted within 60 px of it - its bowmen, or its front-line men if it has none. One alone winds it at half pace. It looses a bolt at once at the nearest giant within three times a bow's reach (270 px; twice, 180 px, until 2026-11-24), else at the nearest of the dead, and is wound again in 8 seconds. A bolt does 10 where it comes down within 6 px of one (a giant takes 40, a skeleton 3). Holds 12 bolts and pulls them by default; with none it does not shoot. Its store keeps two days' meals for its crew. The bow turns to its aim; a bolt in its groove while it has one. See [giants-plan.md](giants-plan.md). Opens the day the third wave comes, the first day of the second year (since 2026-11-27) |
+| Ballista | A bolt-thrower on an octagonal tower of stone, 25 px across (since 2026-11-30; a tower's square platform with its bastions from 2026-11-22; a low 13 px platform before), which does not burn, 30 wood and 40 stone, placed anywhere - by a wall it goes onto it as a tower does, built or still to be built. Soldiers work it, never the town guards: its own crew of two, hired from its panel (`STAFF BALLISTA`; they need no kit and are never called out), or, with no crew of its own, two of a company posted within 60 px of it - its bowmen, or its front-line men if it has none. One alone winds it at half pace. It looses a bolt at once at the nearest giant within three times a bow's reach (270 px; twice, 180 px, until 2026-11-24), else at the nearest of the dead, and is wound again in 8 seconds. A bolt does 10 where it comes down within 6 px of one (a giant takes 40, a skeleton 3). Holds 12 bolts and pulls them by default; with none it does not shoot. Its store keeps two days' meals for its crew. The bow turns to its aim; a bolt in its groove while it has one. See [giants-plan.md](giants-plan.md). Opens the day the third wave comes, the first day of the second year (since 2026-11-27) |
+| Cannon tower | Black powder (2026-11-30, `config::BLACK_POWDER`; [black-powder-plan.md](black-powder-plan.md)): a round stone tower with a cannon, crew of four, 324 px. A fire shell at the middle of the densest of the dead: 6 to the ten nearest within 10 px, then a wave of fire to 18 px, 2 to the first ten it reaches (12 and 20 px till the owner's change late on 2026-11-30); every 16 s. 7 or 8 felled a shell in the open, about 9 at a wall; on a wall, only a giant can harm it from before the wall - skeletons only from on the wall or inside (measured: towers stand against a thousand skeletons, and fall to giants). For masses - it never shoots at a giant alone. Built with a cannon, 10 iron ingots, 39 wood, 40 stone. The building table in [gameplay.md](gameplay.md) has the rest |
 
 The smiths make whatever the garrisons are furthest short of, the way the carpenter does, and
 keep a stock in hand so a garrison can be refilled when it is needed.
@@ -66,6 +67,14 @@ it takes 1 + bonus times the blows to fell them. At evening, with the dead near 
 up, or the ground gone, they walk home; called out, they go from the ground to their company.
 Companies standing out at their post do not train, nor do tower and ballista crews. Kept for as
 long as they are soldiers (lost when they fall or are let go).
+
+**A tower trains** (since 2026-11-30, the owner: "if a tower is staffed, make it train like the
+training yard, but over a year"): every tick anyone is up on it - its crew, bowmen of a company
+posted by it, guards or villagers - adds to its training (`Building::drilled`, up to
+`TOWER_TRAIN_TICKS`, a year); every arrow shot from it hits `TRAIN_MOST` x drilled / a year
+harder (`Game::tower_drill`): 50% after a year, as a soldier after 16 days' drill. The tower keeps
+it, whoever is up; a soldier on it shoots with the better of their own and the tower's. Damage
+only. Its panel: `TRAINED 40% - +20% DAMAGE`.
 
 Soldiers serve in **companies** (2026-11-18; the owner calls them garrisons or groups - in the
 game they are companies, the garrison being the building). A company is raised in one garrison
@@ -117,7 +126,8 @@ other castle-building games; the rules are our own.
   - **At home**, a company turns out against the dead that come within 500 px of
     its garrison, and goes back in when they are gone.
 - **Orders** (click the company's soldiers, or its flag, for a small menu at the right, left of any card open there;
-  the war panel lists every company):
+  the war panel lists every company. Not on a tower or ballista: a click there is the building's, its crew's and
+  posted bowmen's too - since 2026-11-30, the owner's):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
     about, striking): under any order a swordsman
@@ -135,7 +145,19 @@ other castle-building games; the rules are our own.
     our soldiers will reach them"). Each of the dead coming is followed ahead along the way the
     dead go, timed at its pace (slower wading); the company goes to the point of that way inside
     its ground, on dry land, nearest its post, that it reaches before they do, and waits there
-    facing them. **A way that runs through its post** (within 32 px): it stands there and lets
+    facing them. **A company of bowmen alone keeps its ground its own way** (since 2026-11-30, the
+    owner: "If bowmen garison is on gueard behind our wall, they will not path threw the gate ...
+    they can move inside the wall, but should not move if it is not realy needed, if the enemy is
+    pathing into there range then just hold where they stand"): its ground stops at the
+    gatehouses - it never goes out through one, and behind a wall keeps inside it; with any of the
+    dead within its bows' reach (90 px) it stands where it is and shoots, no step toward them;
+    with one whose way comes within 76 px of it (`BOW_STAND`), it stands and lets them come; else
+    it goes along its ground to the nearest place that has the nearest of the dead within 76 px,
+    never within 40 px of another company, where it stands or is going (`COMPANY_ROOM`) - so behind a wall it stays put while
+    the dead are at the wall before it, and goes inside to those who come over. Its night watch's
+    posts are kept on the camp's side of a wall, as a formation's places are. With swordsmen in
+    it, a company keeps its ground as follows. **A way that runs through its post** (within 32
+    px): it stands there and lets
     them come, its bows shooting all the way in. **A way that passes by** (say 250 px to the
     side): it goes to where that way comes nearest and cuts them off, then comes back. **The dead
     over a river** are met where they come out of the water on its side; **a way that never comes
@@ -270,7 +292,9 @@ other castle-building games; the rules are our own.
     - **Night:** soldiers keep a longer day than villagers: they turn in 0.06 of a day after the
       villagers' evening, and are up 0.03 before their morning; and not before the camp is up.
       Then all but the watch sleep in the tents, out of sight. The watch: in a company of more
-      than 16, one for each 8 soldiers (at least 4) in a ring round the camp, facing out; in a
+      than 16, one for each 8 soldiers (at least 4) in a ring round the camp, facing out - a post
+      across a wall, a house or water from the camp at the last open ground before it (since
+      2026-11-30: a watch behind the wall went out by the gatehouse to its post); in a
       smaller one, 2 by the fire. They are the last of the roll. When the dead come within 500
       px of the camp the sleepers wake.
     - **Striking:** a company does not move off its post while its tents stand. Moved, sent
@@ -479,7 +503,9 @@ other castle-building games; the rules are our own.
 - **The war scales from the spring of Y3** (since 2026-11-26, the owner: "spring year 3 is the
   point we want the war to start scaling"): the year curves below all a year later
   (`WAVE_PEOPLE_YEAR` 3.5, `GIANTS_YEAR` 2.5, `NECROS_YEAR` 2.25) - the first giant at the start of
-  Y3, four by its middle, forty by mid Y4; a wave as big as the town by mid Y4. From Y2 a raid is
+  Y3, four by its middle, forty by mid Y4 - twice that since 2026-11-30 (the owner: "double the
+  amount of giants in every wave"; `GIANTS_MID_Y2` 8: eight by mid Y3, eighty by mid Y4, each raid
+  bringing what the field is short of it); a wave as big as the town by mid Y4. From Y2 a raid is
   never smaller than the first year's rule would make it (with a raid every 6 days the third
   falls in Y2, and by the year alone it came smaller than the first). Crows from Y3 since
   2026-11-27 (Y2's summer before). The rest of this entry is the 2026-11-25 scaling as it stood, a year sooner:
@@ -614,8 +640,9 @@ other castle-building games; the rules are our own.
   wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
   them; an iron arrow bites one time in three; swords and bolts harm them as any
   skeleton. They take 6 blows and walk a little slower (0.3). The answer is the front line.
-- **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: one, one more
-  every third raid, up to 8. Swollen and slow (0.25 px a tick), 2 blows, they go for no one: they
+- **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: two, two more
+  every third raid, up to 16 (since 2026-11-30, the owner: "double the enemy that explodes on the
+  wall"; one, one more, up to 8 before: `BLOATED_BASE`, `BLOATED_GROW`, `BLOATED_MOST`). Swollen and slow (0.25 px a tick), 2 blows, they go for no one: they
   make their way to the first wall or building in their way - they do not climb walls - and
   burst there, or wherever they fall. A burst sets every building within 20 px alight, knocks a
   quarter off any wall's section there (two of a giant's blows), kills the villagers there and
