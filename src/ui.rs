@@ -327,6 +327,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::TrainingGround),
             // (And after it, for the same reason: 2026-11-29.)
             Tool::Build(Kind::Rampart),
+            // (Black powder: `config::BLACK_POWDER`.)
+            Tool::Build(Kind::CannonTower),
         ],
     ),
 ];
@@ -655,6 +657,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::CannonTower => &["A CANNON WORKED BY ITS OWN CREW OF FOUR (STAFF CANNON TOWER), OR FOUR OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A FIRE SHELL AT THE MIDDLE OF THE DENSEST OF THE DEAD, A FIFTH BEYOND A BALLISTA'S REACH: 6 TO ALL WITHIN 16 PX, THEN A WAVE OF FIRE OUT TO 28 PX FOR 2 - NEVER AT FEWER THAN THREE", "OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
         Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
         Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
         Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
@@ -817,6 +820,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Rampart => "ramparts",
         Kind::Tower => "tower",
         Kind::Ballista => "ballista",
+        Kind::CannonTower => "cannon_tower",
         Kind::TownHall => "town_hall",
         _ => "",
     }
@@ -2360,7 +2364,7 @@ impl Session {
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
         // A right click on the map with nothing in hand and a garrison's
         // panel open: its rally point there (the owner, 2026-11-26).
-        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
+        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
         // Any other right click (not a drag) with nothing in hand closes as
         // Esc does - but never asks for the game menu (the owner,
         // 2026-11-26). (With a building in hand it puts it away; a wall
@@ -2596,7 +2600,7 @@ impl Session {
                 // A tower near a wall is set on it.
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
-                    Kind::Tower | Kind::Ballista => self.game.fit_tower(free),
+                    Kind::Tower | Kind::Ballista | Kind::CannonTower => self.game.fit_tower(free),
                     // (A fishery is turned by hand like any other building:
                     // the owner, 2026-11-26. It turned its pier to the water
                     // by itself till then.)
@@ -2812,7 +2816,7 @@ impl Session {
                     }
                 }
             }
-            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::Rampart)) {
+            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::Rampart)) {
                 self.draw_dead_route(target);
                 // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
@@ -2925,7 +2929,7 @@ impl Session {
                 pulling_down = !hall;
                 note = Some((if hall { "THE TOWN HALL STAYS".to_string() } else { format!("CLICK TO PULL DOWN {}", b.kind().name()) }, WARN));
             } else if let Some(b) = hovered_building {
-                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista) {
+                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
@@ -2950,7 +2954,7 @@ impl Session {
                 self.draw_placed(&b.pose, true, target);
                 // (A tower's or ballista's card open: every one's reach, so
                 // the ground no bow covers shows - the owner, 2026-11-24.)
-                if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+                if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                 }
                 // (A farm's: its land, the owner, 2026-11-26.)
@@ -3568,6 +3572,11 @@ impl Session {
                 let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
                 format!("BALLISTA - {by}, {at} OF {BALLISTA_CREW} AT IT{held}")
             }
+            Kind::CannonTower => {
+                let at = g.soldiers.iter().filter(|s| s.visible() && b.pose.contains(s.x, s.y, 1.0)).count();
+                let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
+                format!("CANNON TOWER - {by}, {at} OF {CANNON_CREW} AT IT{held}")
+            }
             Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage => format!("{}{held}", kind.name()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
@@ -3785,6 +3794,7 @@ impl Session {
             // (How far its bowmen shoot, and the ballista's bolts: the owner, 2026-11-23.)
             Kind::Tower => BOW_RANGE * TOWER_REACH,
             Kind::Ballista => BALLISTA_RANGE,
+            Kind::CannonTower => CANNON_RANGE,
             Kind::Market => MARKET_REACH,
             Kind::Farm => self.game.farm_land(at.0, at.1, i).1 as f32,
             // (A hauler's none: the owner, 2026-11-26.)

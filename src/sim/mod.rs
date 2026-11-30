@@ -687,6 +687,10 @@ pub struct Game {
     /// lightning last struck.
     pub wildfires: Vec<fire::Wildfire>,
     pub strikes: Vec<(f32, f32, u64)>,
+    /// Where fire shells came down, their waves of fire still growing or
+    /// their smoke still rising (`war::Blast`).
+    #[serde(default)]
+    pub blasts: Vec<war::Blast>,
     /// What the village remembers (`remember.rs`): the dead waiting for the
     /// gravedigger; the graves dug - the graveyard, the plot and the day;
     /// remains where someone fell; buildings burned down, and when.
@@ -1048,6 +1052,7 @@ impl Game {
             snowmen: Vec::new(),
             wildfires: Vec::new(),
             strikes: Vec::new(),
+            blasts: Vec::new(),
             bodies: Vec::new(),
             losses: Vec::new(),
             foes: Vec::new(),
@@ -1314,12 +1319,12 @@ impl Game {
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
             }
-            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista);
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
-            if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                 self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
@@ -2676,6 +2681,7 @@ impl Game {
             stones: false,
             auto_off: false,
             winding: 0,
+            aim: (0.0, 0.0),
             drilled: 0,
             aimed: (0, 0),
             progress: 0,
@@ -2739,6 +2745,7 @@ impl Game {
                 Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::Ballista if c == Cargo::Bolts as usize => Flow::Pull,
+                Kind::CannonTower if c == Cargo::FireShells as usize => Flow::Pull,
                 // (An explosive storage gathers fire shells and powder.)
                 Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize => Flow::Pull,
                 _ => Flow::Auto,

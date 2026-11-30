@@ -315,7 +315,7 @@ impl Session {
         let inner = p.inner();
         let mut y = PANEL_PAD;
         // A tower or a ballista: staffed with its own crew, or let go.
-        if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+        if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
             let tower = b.kind() == Kind::Tower;
             p.line(&mut y, b.kind().name().to_string(), INK);
             self.tab_planks(&mut p, &mut y, g);
@@ -329,6 +329,10 @@ impl Session {
                 p.line(&mut y, format!("TRAINED {:.0}% - +{:.0}% DAMAGE", more / TRAIN_MOST * 100.0, more * 100.0), DIM);
                 p.line(&mut y, "OPEN PLACES: THOSE HIDING IN IT, THEN THE GUARDS".to_string(), DIM);
                 p.line(&mut y, "NO CREW: BOWMEN POSTED BY IT TAKE THEM ALL".to_string(), DIM);
+            } else if b.kind() == Kind::CannonTower {
+                p.line(&mut y, format!("ITS OWN CREW: {} OF {CANNON_CREW}", b.residents), DIM);
+                p.line(&mut y, format!("{} FIRE SHELLS IN ITS STORE", b.goods[Cargo::FireShells as usize]), DIM);
+                p.line(&mut y, "WITHOUT A CREW: FOUR OF A COMPANY POSTED BY IT".to_string(), DIM);
             } else {
                 p.line(&mut y, format!("ITS OWN CREW: {} OF {BALLISTA_CREW}", b.residents), DIM);
                 p.line(&mut y, format!("{} BOLTS IN ITS STORE", b.goods[Cargo::Bolts as usize]), DIM);
@@ -349,7 +353,7 @@ impl Session {
             } else {
                 match game.companies.iter().find(|c| c.home == g) {
                     Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
-                    None => p.planks(&mut y, &[("STAFF BALLISTA".to_string(), 0, ArmyAct::Hire(g, Arm::Bow), false)]),
+                    None => p.planks(&mut y, &[(if b.kind() == Kind::CannonTower { "STAFF CANNON TOWER" } else { "STAFF BALLISTA" }.to_string(), 0, ArmyAct::Hire(g, Arm::Bow), false)]),
                 }
             }
             p.h = y + PANEL_PAD - GAP;
@@ -820,8 +824,12 @@ impl Session {
                 Ok(())
             }
             ArmyAct::Hire(g, arm) => self.game.apply(Command::Hire(g, self.hire_size, arm)).map(|()| {
-                if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista)) {
-                    self.say(if kind == Kind::Tower { "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY" } else { "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY" });
+                if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista | Kind::CannonTower)) {
+                    self.say(match kind {
+                        Kind::Tower => "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY",
+                        Kind::CannonTower => "THE CANNON TOWER IS STAFFED - ITS CREW IS ON THE WAY",
+                        _ => "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY",
+                    });
                 } else if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
                     self.picked = vec![id];
                     self.say(&format!("{name} HIRED - THEY MEET AT THE RALLY POINT"));
@@ -889,7 +897,7 @@ impl Session {
     /// the building's, never its crew's, a posted company's or the villagers'
     /// on it (the owner, 2026-11-30).
     pub(super) fn tower_at(&self, wx: f32, wy: f32) -> bool {
-        self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()).is_some_and(|b| matches!(b.kind(), Kind::Tower | Kind::Ballista))
+        self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()).is_some_and(|b| matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower))
     }
 
     /// The company whose soldier, or whose flag, is under (wx, wy), if any.

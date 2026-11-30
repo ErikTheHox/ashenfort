@@ -2839,6 +2839,25 @@ Per frame:
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as
    `CANNON_PILES` in the cannon maker's. A yard that is the last part of either is railed, not
    walled (the outline in `Pose::material`).
+   **The cannon tower** (`Kind::CannonTower`) goes wherever a tower and a ballista do (every
+   list of the two has it), and with the ballista is a `Kind::gun`: a machine its crew works at
+   `war::gun_places`, with no kit. `Kind::build_costs` has a fifth good for it, cannons
+   (`cannon_cost`): one, used at the last step of the work. In `man_towers` its crew loads it
+   (`Building::winding`, `CANNON_RELOAD` x `CANNON_CREW` crew-ticks); loaded, with a shell in
+   its store, `Game::fire_cannon` asks `cannon_aim` once in `CANNON_LOOK` ticks. `cannon_aim`
+   puts the dead on the ground within `CANNON_RANGE` into `Squares` of a blast's width, weighs
+   each as a blast's heart by those within `CANNON_BLAST` of it (every few of them when they
+   are more than 400), and gives the weighted middle of the best, carried on by their mean
+   `step` for the shell's flight - or nothing when it is worth less than `CANNON_WORTH`. The
+   shell is an `Arrow` with `shell` set; where it comes down `Game::blast` hurts all within
+   the blast and pushes a `war::Blast` onto `Game::blasts`; `burn_blasts` (after
+   `fly_arrows`) hurts each of the dead the ring passed that tick, `Blast::ring` being the
+   ring's radius for a tick. Those felled are taken out by `step_dead` as any. The picture:
+   `render::cannons_pass` (the cannon turned to `Building::aim`, its flash while just shot),
+   the shell in `arrows_pass`, `blasts_pass` (burst, ring, charred ground fading), smoke in
+   `particles`, a lamp in `light`. `RAID_MUSTER` is 30 px beyond the cannon's reach while the
+   switch is on. Sounds: `Noise::Cannon` and `Noise::Blast`, played from stand-ins
+   (`art-todo.md`).
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
