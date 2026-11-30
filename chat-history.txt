@@ -4444,6 +4444,7 @@ Placing the sulphur mine is strange, make it a quary and auto lock it to the rou
   The sulphur mine becomes an open quarry: the round sulphur pit is its middle, left visible, and the building turns only around it. What stands around the pit? -> Pit, hoist, yard, hut, gin (Recommended)
   How should the sulphur mine in hand find a pit? -> Snap within 48 px (Recommended)
   Should its name change now that it is a quarry? -> SULPHUR QUARRY (Recommended)
+increase how much stone road is placed by the paved per stone, increase by 30% pavement per stone
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
