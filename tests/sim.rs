@@ -5548,6 +5548,50 @@ fn a_hauler_upgraded_takes_twice_the_haulers() {
     assert_eq!(crew(&game), 3, "no more than the most allowed");
 }
 
+/// An upgrade's materials go before any other civil load (the owner,
+/// 2026-11-30: they went last of all): with a site beside it out of
+/// everything - urgent loads - a center's haulers all set out first with
+/// the upgrade's.
+#[test]
+fn haulers_carry_an_upgrade_before_other_loads() {
+    use ashenfort::sim::explain::Errand;
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [80.0, 110.0, 140.0, 170.0, 200.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    while game.npcs.iter().filter(|n| n.adult(0)).count() < 2 * LOGISTICS_STAFF as usize {
+        game.add_settlers(2);
+    }
+    run(&mut game, DAY_TICKS / 2);
+    let crew: Vec<usize> = (0..game.npcs.len()).filter(|&k| game.npcs[k].job == center).collect();
+    assert_eq!(crew.len(), LOGISTICS_STAFF as usize, "its own haulers");
+    game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Stone, 200);
+    game.set_stock(Cargo::RoofTiles, 200);
+    game.place(pose(Kind::Warehouse, 330.0, 250.0, 0.0, 1.0)).unwrap();
+    game.apply(Command::Upgrade(center)).unwrap();
+    // (Each hauler's first load after: an errand it had not before.)
+    let before: Vec<Errand> = crew.iter().map(|&k| game.npcs[k].errand).collect();
+    let loads = [Errand::UpgradeLoad, Errand::UrgentInto, Errand::UrgentHaul, Errand::Haul, Errand::Pickup, Errand::OwnOutput];
+    let mut first: Vec<Option<Errand>> = vec![None; crew.len()];
+    for _ in 0..DAY_TICKS / 4 {
+        run(&mut game, 1);
+        for (j, &k) in crew.iter().enumerate() {
+            let e = game.npcs[k].errand;
+            if first[j].is_none() && e != before[j] && loads.contains(&e) {
+                first[j] = Some(e);
+            }
+        }
+    }
+    // (Till evening: one may be home before it is given any.)
+    let taken: Vec<Errand> = first.iter().flatten().copied().collect();
+    assert!(taken.len() >= crew.len() - 1 && taken.iter().all(|&e| e == Errand::UpgradeLoad), "every hauler's first load the upgrade's: {first:?}");
+}
+
 /// The center's haulers bring wood in from a yard far out all day - on foot
 /// with no carts, by hand cart, by horse cart, or both - each load by what
 /// there is: a hand cart taken off by a hauler gone to other work is fetched
