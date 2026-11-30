@@ -13662,8 +13662,11 @@ fn what_spoils_is_counted() {
         n.take_load(Cargo::Meat, 9);
         (n.at, n.state) = (hall, State::Wait);
     }
-    run(&mut game, 30);
+    // (Handed in at the hall, which keeps nothing: carried on to the barn,
+    // over its room - the owner, 2026-11-30.)
+    run(&mut game, 600);
     assert_eq!(game.stock(Cargo::Meat), 6, "six of nine kept");
+    assert_eq!(game.buildings[hall as usize].as_ref().unwrap().goods[Cargo::Meat as usize], 0, "none in the hall");
     assert_eq!(game.spoiled[0], 3, "three spoiled, and said so");
     assert!(game.flow[Cargo::Meat as usize][1] >= used + 3, "and counted as used");
 }
@@ -14676,4 +14679,30 @@ fn ctrl_click_stars_every_site_of_a_kind() {
     assert_eq!(game.starred, vec![well], "all starred: every house's star taken away, the well's kept");
     let hall = game.hall.unwrap();
     assert!(game.apply(Command::StarKind(hall)).is_err(), "only a site");
+}
+
+/// The town hall keeps nothing (since 2026-11-29), and nothing is put in
+/// it (the owner, 2026-11-30): a yard full of stone pulled down, the other
+/// yards full too, its stone goes over their room into the nearest - none
+/// into the hall, and none lost.
+#[test]
+fn the_town_hall_takes_in_nothing() {
+    let mut game = bare_game(3);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let yards = hall_yards(&game, hall);
+    let extra = game.place_built(pose(Kind::StorageYard, 330.0, 330.0, 0.0, 1.0)).unwrap();
+    // (Every yard over full: `set_stock` puts it in the one nearest the hall.)
+    game.set_stock(Cargo::Stone, 5000);
+    for &y in yards.iter().chain([&extra]) {
+        let room = game.buildings[y as usize].as_ref().unwrap().room(Cargo::Stone as usize);
+        let b = game.buildings[y as usize].as_mut().unwrap();
+        b.goods[Cargo::Stone as usize] = b.goods[Cargo::Stone as usize].max(room);
+    }
+    let stone = |game: &Game| game.buildings.iter().flatten().map(|b| b.goods[Cargo::Stone as usize]).sum::<u32>();
+    let full = game.buildings[yards[0] as usize].as_ref().unwrap().goods[Cargo::Stone as usize];
+    let before = stone(&game);
+    let at = game.buildings[yards[0] as usize].as_ref().unwrap().pose;
+    game.bulldoze(at.x, at.y).unwrap();
+    assert_eq!(game.buildings[hall as usize].as_ref().unwrap().goods[Cargo::Stone as usize], 0, "none of it in the hall");
+    assert_eq!(stone(&game), before, "none of it lost: {full} from the yard pulled down");
 }

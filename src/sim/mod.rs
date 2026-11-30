@@ -2205,13 +2205,35 @@ impl Game {
     }
 
     /// Puts all `n` of a good into the stores: those nearest `from` with
-    /// room for it (`put_near`), and what none has room for at `from`
-    /// itself over its room - or at the hall, if `from` is no store.
-    /// Returns what went in: all of it, while there is a hall.
+    /// room for it (`put_near`), and what none has room for over its room
+    /// (`over_store`). Returns what went in: all of it, while there is a hall.
     pub(crate) fn put_whole(&mut self, from: u16, cargo: Cargo, n: u32) -> u32 {
         let put = self.put_near(from, cargo, n);
-        let over = if self.keeps_stock(from) { from } else { self.hall.unwrap_or(NONE) };
+        let at = self.buildings.get(from as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)).unwrap_or_default();
+        let over = self.over_store(from, at, cargo);
         put + self.put_over(over, cargo, n - put)
+    }
+
+    /// Where what no store has room for is set down, over its room: `at`
+    /// itself if it keeps that good (its kind does: `store_room`), else the
+    /// store keeping it nearest `pos`, full or not; with none keeping it,
+    /// `at` if a store, else the nearest store at all (not carried on from
+    /// one to another and back).
+    /// Never the town hall, which keeps nothing since 2026-11-29 (the
+    /// owner, 2026-11-30: what a store pulled down held went into the hall
+    /// when the others were full, and stayed there). NONE with no store but
+    /// the hall: the load is lost.
+    pub(crate) fn over_store(&self, at: u16, pos: (f32, f32), cargo: Cargo) -> u16 {
+        let store = |i: u16| self.hall != Some(i) && self.keeps_stock(i);
+        let keeps = |i: u16| store(i) && self.buildings[i as usize].as_ref().is_some_and(|b| b.kind().store_room(cargo as usize) > 0);
+        if keeps(at) {
+            return at;
+        }
+        let far = |i: &u16| self.buildings[*i as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - pos.0).powi(2) + (b.pose.y - pos.1).powi(2));
+        // (Every building looked at, as `put_near` does: `stores` is the
+        // last stocktake's, and a store pulled down this tick is in it.)
+        let nearest = |ok: &dyn Fn(u16) -> bool| (0..self.buildings.len() as u16).filter(|&s| ok(s)).min_by(|a, b| far(a).total_cmp(&far(b)));
+        nearest(&keeps).or_else(|| store(at).then_some(at)).or_else(|| nearest(&store)).unwrap_or(NONE)
     }
 
     /// Everything in store that can be eaten. Wheat and flour will do as
