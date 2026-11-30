@@ -4514,6 +4514,7 @@ continue with confirmation
 Make coal and iron mine require 40 stone each. stone quarry can cost 40 wood, forester 25 wood
 actually make iron mine requre 10 bricks, just to slow it down
   Iron mine: should the 10 bricks replace the 40 stone from your first message, or come on top of it? -> Bricks instead of stone
+ctrl + click start, to prioritize build of a building will prioritize all of that building types that is currently being built
 
 == Session c757f579 (2026-11-30) ==
 now tell me the purpose of the henhouse, what does it do does it fill more purpose than just produce food?
@@ -5234,3 +5235,4 @@ Haulers prioritizes upgrades above anything that is not marked for priority
 2026-11-30 17:01 UTC  PR #105: Clay pit by water again - river, lake or sea water within 40 px, for the player and the villagers; the villagers look at the shore inside the build areas only, none by the town; their search had set the square pit's dug end over the water (24 px inland, the pit reaches 27), so pits had mostly gone among the farms - now 30 or 36 px (9 of 10 test games a pit at the shore by day 3-7, the tenth no water in its area); placing one dots the whole screen, green by the water, faint red on other land; a market's site takes urgent wood loads (one waited two days by the hall)
 2026-11-30 18:05 UTC  PR #106: The sulphur mine is a sulphur quarry - the pit its middle (the hole, terraced walls, the yellow crust, a timber hoist over the front lip), the yard, hut and tool shed on one side, the gin and pen on the other; in hand it goes onto a sulphur pit within 48 px, its middle on the hole's, and turns only round it
 2026-11-30 17:14 UTC  PR #108: Haulers carry an ordered upgrade's materials before any other load but a starred site's and the soldiers' (they went last of all); the upgrade's building work keeps its place
+2026-11-30 17:27 UTC  PR #110: Ctrl+click on a site's star stars every site of its kind still going up (Command::StarKind); all starred, their stars taken away; the star's tip says so

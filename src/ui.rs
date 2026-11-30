@@ -2306,6 +2306,8 @@ impl Session {
                 // (A wall's star is its whole line's, built piece or not.)
                 match self.game.buildings[i as usize].as_ref().filter(|b| b.built && !b.kind().laid()).map(|b| b.first) {
                     Some(first) => drop(self.game.apply(Command::Prioritise(i, !first))),
+                    // (Ctrl held: every site of its kind - the owner, 2026-11-30.)
+                    None if input.ctrl => drop(self.game.apply(Command::StarKind(i))),
                     None => drop(self.game.apply(Command::Star(i))),
                 }
             }

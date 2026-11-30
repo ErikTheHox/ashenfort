@@ -1758,13 +1758,18 @@ impl Session {
         if card.star_at(x, y, mx, my) {
             let on = card.star == Some(true);
             let built = at.and_then(|p| self.game.buildings[p as usize].as_ref()).is_some_and(|b| b.built);
-            return Some(vec![match (built, on) {
+            let mut tip = vec![match (built, on) {
                 (true, true) => "PRIORITY: FIRST, ALWAYS FULL - CLICK TO TAKE IT OFF",
                 (true, false) => "PRIORITY OFF - CLICK: FIRST, ALWAYS FULL",
                 (false, true) => "BUILT FIRST - CLICK TO TAKE IT OFF",
                 (false, false) => "CLICK: BUILD IT BEFORE THE REST",
             }
-            .to_string()]);
+            .to_string()];
+            // (A site: ctrl+click stars every site of its kind, `Command::StarKind`.)
+            if let Some(kind) = at.and_then(|p| self.game.buildings[p as usize].as_ref()).filter(|b| !b.built).map(|b| b.kind()) {
+                tip.push(format!("CTRL+CLICK: EVERY {} SITE", kind.name()));
+            }
+            return Some(tip);
         }
         let inside = (x + card.pad()..x + card.size().0 - card.pad()).contains(&mx);
         let mut ry = y + card.pad() + LINE + 5;
