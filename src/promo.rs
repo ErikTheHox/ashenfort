@@ -155,7 +155,8 @@ pub(crate) struct Fort {
 
 /// The eve (day 19, a clear morning): a stone wall across the east of the
 /// town, bowed toward the way the first raids come, its gatehouses where the
-/// roads cross it; two towers on it with their crews; three garrisons
+/// roads cross it; two towers on it with their crews, and a cannon tower
+/// between them with its crew and fire shells; three garrisons
 /// behind it, a company of swordsmen and two of bowmen, armed from stock.
 /// None if no wall could be laid.
 pub(crate) fn fortify(game: &mut Game, hall: P) -> Option<Fort> {
@@ -184,6 +185,20 @@ pub(crate) fn fortify(game: &mut Game, hall: P) -> Option<Fort> {
             game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
             game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
             let _ = game.apply(Command::Hire(t, TOWER_ARCHERS as u8, Arm::Bow));
+        }
+    }
+    // A cannon tower on the wall between them, its crew of four at its
+    // cannon and fire shells in its store (the trailer's cannon and its
+    // shells' bursts: the owner, 2026-11-30). (Where it fits, nearest the
+    // middle of the wall: a gatehouse may stand there.)
+    if crate::config::BLACK_POWDER {
+        let fitted = [0.12, -0.12, 0.22, -0.22, 0.3, -0.3].iter().find_map(|&k| {
+            let p = at(r - BOW * 0.05, HALF * k);
+            game.place_built(game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::CannonTower, x: p.0, y: p.1, dx: -1.0, dy: 0.0 })).ok()
+        });
+        if let Some(t) = fitted {
+            game.put(t, Cargo::FireShells, 40);
+            let _ = game.apply(Command::Hire(t, CANNON_CREW as u8, Arm::Bow));
         }
     }
     let inside = at(r - 90.0, 0.0);

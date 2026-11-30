@@ -52,6 +52,11 @@ struct Film {
     /// The whole film's length in frames, for the close.
     length: u32,
     shots: Vec<(&'static str, u32, u32)>,
+    /// The cannon's shots and its shells' bursts on screen: when (in
+    /// seconds), which sound (`assets/audio/sfx/NAME.ogg`), how loud (dB)
+    /// and where across (-1 left to 1 right) - for `tools/trailer.sh` to
+    /// lay under the film (`OUT/sounds.txt`).
+    heard: Vec<(f32, &'static str, f32, f32)>,
 }
 
 impl Film {
@@ -63,7 +68,7 @@ impl Film {
             .arg(std::path::Path::new(out).join("trailer-silent.mp4"))
             .stdin(Stdio::piped())
             .spawn()?;
-        Ok(Film { ffmpeg, world: Frame::new(W, H), large: Frame::new(W * LARGE, H * LARGE), frames: 0, length, shots: Vec::new() })
+        Ok(Film { ffmpeg, world: Frame::new(W, H), large: Frame::new(W * LARGE, H * LARGE), frames: 0, length, shots: Vec::new(), heard: Vec::new() })
     }
 
     /// A shot begins: its name noted, with the frame it starts at.
@@ -118,6 +123,7 @@ impl Film {
         let at = view(game, 0.0);
         renderer.warm_up(game, &Camera { x: at.0, y: at.1, zoom }, &self.world);
         let mut owed = 0.0f32;
+        game.sounds.clear();
         for k in 0..frames {
             owed += pace;
             while owed >= 1.0 {
@@ -125,12 +131,37 @@ impl Film {
                 game.tick();
             }
             let at = view(game, k as f32 / frames.max(1) as f32);
-            renderer.render(game, &Camera { x: at.0.round(), y: at.1.round(), zoom }, &mut self.world, 1.0 / FPS as f32);
+            let cam = Camera { x: at.0.round(), y: at.1.round(), zoom };
+            self.note_heard(game, &cam);
+            renderer.render(game, &cam, &mut self.world, 1.0 / FPS as f32);
             let coming = if ends.0 { k as f32 / WORDS_FADE as f32 } else { 1.0 };
             let going = if ends.1 { (frames - 1 - k) as f32 / WORDS_FADE as f32 } else { 1.0 };
             self.frame(lines, coming.min(going))?;
         }
         Ok(())
+    }
+
+    /// The cannon's shots and the shells' bursts heard this frame, those on
+    /// screen, as the game hears them (`audio::heard_as`: 4 dB down a step
+    /// out, up to 6 more toward the screen's edge) - one of each a tenth of
+    /// a second at the most, as a volley is heard as a volley.
+    fn note_heard(&mut self, game: &mut Game, cam: &Camera) {
+        use crate::sim::noise::Noise;
+        let now = self.frames as f32 / FPS as f32;
+        for h in std::mem::take(&mut game.sounds) {
+            let name = match h.noise {
+                Noise::Cannon => "cannon",
+                Noise::Blast => "blast",
+                _ => continue,
+            };
+            let (fx, fy) = cam.to_frame(W, H, h.x, h.y);
+            let (ex, ey) = ((fx as f32 - W as f32 / 2.0) / (W as f32 / 2.0), (fy as f32 - H as f32 / 2.0) / (H as f32 / 2.0));
+            if ex.abs() > 1.1 || ey.abs() > 1.1 || self.heard.iter().rev().take(8).any(|&(t, n, _, _)| n == name && now - t < 0.1) {
+                continue;
+            }
+            let db = -4.0 * (cam.zoom.max(1) as f32).log2() - 6.0 * ex.abs().max(ey.abs()).min(1.0);
+            self.heard.push((now, name, db, (ex * 0.8).clamp(-1.0, 1.0)));
+        }
     }
 
     /// The film closed: `ffmpeg` let finish, and the list of shots written.
@@ -139,6 +170,9 @@ impl Film {
         let status = self.ffmpeg.wait()?;
         let list: String = self.shots.iter().map(|&(name, at, frames)| format!("{name} {:.3} {:.3}\n", at as f32 / FPS as f32, frames as f32 / FPS as f32)).collect();
         std::fs::write(std::path::Path::new(out).join("shots.txt"), list)?;
+        let heard: String = self.heard.iter().map(|&(t, name, db, pan)| format!("{t:.3} {name} {db:.1} {pan:.2}\n")).collect();
+        std::fs::write(std::path::Path::new(out).join("sounds.txt"), heard)?;
+        println!("{} cannon shots and bursts heard on screen", self.heard.len());
         println!("{} frames, {:.1} s; ffmpeg {status}", self.frames, self.frames as f32 / FPS as f32);
         Ok(())
     }
