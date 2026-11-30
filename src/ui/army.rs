@@ -549,34 +549,31 @@ impl Session {
 
     /// The picked company's order menu just above the minimap's frame, its
     /// right edge flush with the frame's (the owner, 2026-11-30: "down right
-    /// above the map area") - while there is room for it there under the
-    /// wave timer (not at 320 x 180 UI pixels) and the town plan does not
-    /// reach down over it.
+    /// above the map area"), if it stands there (`laid_panels`).
     pub(super) fn corner_menu(&self, fw: i32, fh: i32) -> Option<ArmyPanel> {
-        let (mx, my, mw, _) = super::minimap_rect(fw, fh);
-        let mut p = self.order_menu()?;
-        // (The frame is drawn 4 pixels round the minimap: `draw_minimap`.)
-        (p.x, p.y) = (mx + mw + 4 - p.w, my - 4 - 2 - p.h);
-        let plan_over = self.plan_panel(fw, fh).is_some_and(|q| q.x < p.x + p.w && q.x + q.w > p.x && q.y + q.h > p.y);
-        (p.y >= RIGHT_TOP && !plan_over).then_some(p)
+        let (mut panels, corner) = self.laid_panels(fw, fh);
+        corner.then(|| panels.pop()).flatten()
     }
 
     /// The garrison panel and the order menu as they stand on a `fw` x `fh`
     /// screen.
     pub(super) fn army_panels(&self, fw: i32, fh: i32) -> Vec<ArmyPanel> {
+        self.laid_panels(fw, fh).0
+    }
+
+    /// The panels laid out, and whether the order menu - the last of them -
+    /// stands above the minimap.
+    fn laid_panels(&self, fw: i32, fh: i32) -> (Vec<ArmyPanel>, bool) {
         // Each stands left of the cards open at the right and of the panel
         // before it, under the wave timer (the owner, 2026-11-28: what was
         // clicked and its panel together) - not past the left-hand buttons,
-        // nor over the minimap or the order menu above it. A building's
-        // panel has an X and a pin of its own, and closes apart from its
-        // card (2026-11-29).
-        let (mx, my, ..) = super::minimap_rect(fw, fh);
-        let corner = self.corner_menu(fw, fh);
-        let (floor, left) = corner.as_ref().map_or((my - 2, mx), |m| (m.y - 2, m.x.min(mx)));
+        // nor over the minimap. A building's panel has an X and a pin of
+        // its own, and closes apart from its card (2026-11-29).
+        let (mx, my, mw, _) = super::minimap_rect(fw, fh);
         let mut edge = self.dock_edge(fw);
         let dock = |mut p: ArmyPanel, edge: &mut i32| {
-            if RIGHT_TOP + p.h > floor {
-                *edge = (*edge).min(left);
+            if RIGHT_TOP + p.h > my - 2 {
+                *edge = (*edge).min(mx);
             }
             p.x = (*edge - 2 - p.w).max(super::beside_side_buttons());
             p.y = self.dock_y(p.x, p.w, p.h, fw, fh);
@@ -593,11 +590,17 @@ impl Session {
             }
             panels.push(p);
         }
-        match corner {
-            Some(p) => panels.push(p),
-            None => panels.extend(self.order_menu().map(|p| dock(p, &mut edge))),
-        }
-        panels
+        let Some(mut p) = self.order_menu() else { return (panels, false) };
+        // The order menu just above the minimap's frame (drawn 4 pixels
+        // round it: `draw_minimap`) - where there is room under the wave
+        // timer (not at 320 x 180 UI pixels) and no panel open stands
+        // there: one does not move aside for it, under the mouse (a
+        // garrison's, its HIRE just clicked). Else among them, as before.
+        (p.x, p.y) = (mx + mw + 4 - p.w, my - 4 - 2 - p.h);
+        let over = |q: &ArmyPanel| q.x < p.x + p.w && q.x + q.w > p.x && q.y < p.y + p.h && q.y + q.h > p.y;
+        let corner = p.y >= RIGHT_TOP && !panels.iter().any(over);
+        panels.push(if corner { p } else { dock(p, &mut edge) });
+        (panels, corner)
     }
 
     /// The top of a panel `w` x `h` at `x` among those at the right: level

@@ -2230,9 +2230,10 @@ the window:
   paving yard's, the town plan - left of the cards (`Session::dock_edge`, `army_panels`). A
   picked company's order menu stands at the bottom right, just above the minimap, flush with its
   frame (since 2026-11-30, the owner: "down right above the map area"); a card over it ends
-  above it and scrolls, a building's panel too tall to clear it stands left of it. Where there is
-  no room for it there under the wave timer (320 x 180 UI pixels: 1280 x 720), or the town plan
-  reaches down over that spot, it stands left of the cards as before. **A building opens one
+  above it and scrolls. Where there is no room for it there under the wave timer (320 x 180 UI
+  pixels: 1280 x 720), or a panel already open stands over that spot - a garrison's, a planner's,
+  a paving yard's, the town plan - it stands left of them as before: that panel is not moved
+  aside for it (its HIRE just clicked, the next click would miss). **A building opens one
   window** (since 2026-11-30, the owner's: "no building should ever launch 2 windows"): a
   garrison, a militia hall, a tower, a ballista, a town planner or a paving yard shows its own
   panel and its card as two tabs of it - ARMY, CREW, PLAN or ROADS, then STORE, WORK or SITE -
