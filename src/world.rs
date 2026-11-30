@@ -21,6 +21,9 @@ pub const G_ROAD: u8 = 10; // an old road: packed for good, never grown over
 pub const G_MOUNTAIN: u8 = 11; // a mountain range: nobody crosses it, nothing is built on it
 pub const G_SEA: u8 = 12; // the open sea: deep, and it never freezes
 pub const G_DITCH: u8 = 13; // a stream's thin top: waded slowly, never built on
+/// A sulphur node's ore (`World::nodes`): no ground of its own - a pit in
+/// the rock, drawn at the node (`render::cracks_pass`).
+pub const ORE_SULPHUR: u8 = 200;
 pub const G_PAVED: u8 = 14; // a stone road the free hands laid: the fastest going, for good
 pub const GROUND_KINDS: usize = 15;
 pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "water", "deep", "road", "mountain", "sea", "ditch", "paved"];
@@ -243,7 +246,9 @@ pub const M_FLAGS: u8 = 115;
 /// A storage yard's low rail: it throws only a short shadow, and is
 /// stepped over like the floor it rings (`floor`).
 pub const M_RAIL: u8 = 117;
-pub const MATERIALS: usize = 118;
+/// Sulphur stacked in a sulphur mine's yard, and the block's shaded edge.
+pub const M_SULPHUR: u8 = 118;
+pub const MATERIALS: usize = 120;
 
 /// Part of a stone wall, which the dead cannot climb?
 #[inline]
@@ -1964,6 +1969,9 @@ impl World {
         let samples = (NODE_CELL / STEP) * (NODE_CELL / STEP);
         let cells = self.size / NODE_CELL;
         let mut found: Vec<(usize, f32, f32, u8)> = Vec::new();
+        // (Where a sulphur pit could be: the middle of the rock of each
+        // square with enough of it, with the seed's roll for that square.)
+        let mut pits: Vec<(f32, f32, f32)> = Vec::new();
         for cy in 0..cells {
             for cx in 0..cells {
                 let mut sums = [(0usize, 0usize, 0usize); 3];
@@ -1983,6 +1991,10 @@ impl World {
                         found.push((n, (sx / n) as f32 + 0.5, (sy / n) as f32 + 0.5, [G_ROCK, G_COAL, G_IRON][k]));
                     }
                 }
+                let (n, sx, sy) = sums[0];
+                if n as f32 >= samples as f32 * NODE_SHARE {
+                    pits.push((hash01(cx as u32, cy as u32, self.seed ^ 0x5017), (sx / n) as f32 + 0.5, (sy / n) as f32 + 0.5));
+                }
             }
         }
         // No quarry in the opening the first town stands in (the owner,
@@ -1997,6 +2009,25 @@ impl World {
         for (_, x, y, ore) in found {
             if !self.nodes.iter().any(|&(nx, ny, o)| o == ore && (nx - x).powi(2) + (ny - y).powi(2) < NODE_SPACING * NODE_SPACING) {
                 self.nodes.push((x, y, ore));
+            }
+        }
+        // Sulphur (`config::BLACK_POWDER`; the owner, 2026-11-30: "the sites
+        // will be fewer, like half or a third of coal sites"): pits in the
+        // rock, SULPHUR_SHARE as many as there are coal nodes and at least
+        // one - by the seed's roll, none within SULPHUR_CLEAR of another
+        // node (a mine's yard to each) nor NODE_SPACING of another pit, nor
+        // in the opening the first town stands in.
+        if BLACK_POWDER {
+            let coal = self.nodes.iter().filter(|n| n.2 == G_COAL).count();
+            let want = ((coal as f32 * SULPHUR_SHARE).round() as usize).max(1);
+            pits.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+            let mut dug = 0;
+            for (_, x, y) in pits {
+                let near = |r: f32, pit: bool| self.nodes.iter().any(|&(nx, ny, o)| (o == ORE_SULPHUR) == pit && (nx - x).powi(2) + (ny - y).powi(2) < r * r);
+                if dug < want && !near(SULPHUR_CLEAR, false) && !near(NODE_SPACING, true) && (!opening || (x - sx).hypot(y - sy) > START_OPENING) {
+                    self.nodes.push((x, y, ORE_SULPHUR));
+                    dug += 1;
+                }
             }
         }
         // Coal and iron show only where they can be mined: a seam away from

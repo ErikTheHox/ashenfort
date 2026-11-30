@@ -227,6 +227,16 @@ fn no_quarry_in_the_starting_opening() {
             let nearest = w.nodes.iter().filter(|n| n.2 == G_ROCK).map(|n| (n.0 - sx).hypot(n.1 - sy)).fold(f32::MAX, f32::min);
             assert!(nearest > START_OPENING, "{} seed {seed}: a stone node {nearest:.0} px from the start, in the opening", layout.name());
             assert!(nearest < ashenfort::config::MINE_SEARCH, "{} seed {seed}: the nearest stone node is {nearest:.0} px from the start, out of reach", layout.name());
+            // Sulphur pits (black powder; the owner, 2026-11-30: "fewer,
+            // like half or a third of coal sites"): two fifths as many as
+            // the coal nodes, and one at least - none on another node.
+            let count = |ore: u8| w.nodes.iter().filter(|n| n.2 == ore).count();
+            let (coal, pits) = (count(ashenfort::world::G_COAL), count(ashenfort::world::ORE_SULPHUR));
+            assert!(!ashenfort::config::BLACK_POWDER || pits >= 1 && pits * 3 >= coal.max(3) - 2 && pits * 2 <= coal.max(2) + 1, "{} seed {seed}: {pits} sulphur pits to {coal} coal nodes", layout.name());
+            for &(x, y, _) in w.nodes.iter().filter(|n| n.2 == ashenfort::world::ORE_SULPHUR) {
+                let near = w.nodes.iter().filter(|n| n.2 != ashenfort::world::ORE_SULPHUR).map(|n| (n.0 - x).hypot(n.1 - y)).fold(f32::MAX, f32::min);
+                assert!(near >= ashenfort::config::SULPHUR_CLEAR, "{} seed {seed}: a sulphur pit {near:.0} px from another node", layout.name());
+            }
         }
     }
 }

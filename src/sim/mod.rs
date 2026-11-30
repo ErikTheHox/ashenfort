@@ -228,7 +228,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 33] = [
+pub const TRADES: [Kind; 34] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -245,6 +245,7 @@ pub const TRADES: [Kind; 33] = [
     // The mines before the foresters (owner, 2026-11-21).
     Kind::CoalMine,
     Kind::IronMine,
+    Kind::SulphurMine,
     Kind::Woodcutter,
     Kind::Mill,
     Kind::Bakery,
@@ -528,6 +529,14 @@ pub struct Game {
     pub wood_shields: u32,
     #[serde(default)]
     pub eggs: u32,
+    #[serde(default)]
+    pub sulphur: u32,
+    #[serde(default)]
+    pub powder: u32,
+    #[serde(default)]
+    pub cannons: u32,
+    #[serde(default)]
+    pub fire_shells: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -974,6 +983,10 @@ impl Game {
             wood_spears: 0,
             wood_shields: 0,
             eggs: 0,
+            sulphur: 0,
+            powder: 0,
+            cannons: 0,
+            fire_shells: 0,
             carts_out: [0, 0],
             carting: 0,
             ground_of: Vec::new(),
@@ -1377,6 +1390,10 @@ impl Game {
             Cargo::WoodSpears => self.wood_spears,
             Cargo::WoodShields => self.wood_shields,
             Cargo::Eggs => self.eggs,
+            Cargo::Sulphur => self.sulphur,
+            Cargo::Powder => self.powder,
+            Cargo::Cannons => self.cannons,
+            Cargo::FireShells => self.fire_shells,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1425,6 +1442,10 @@ impl Game {
             Cargo::WoodSpears => &mut self.wood_spears,
             Cargo::WoodShields => &mut self.wood_shields,
             Cargo::Eggs => &mut self.eggs,
+            Cargo::Sulphur => &mut self.sulphur,
+            Cargo::Powder => &mut self.powder,
+            Cargo::Cannons => &mut self.cannons,
+            Cargo::FireShells => &mut self.fire_shells,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -2437,6 +2458,10 @@ impl Game {
     /// Why this kind cannot be marked yet, if it cannot: a building it
     /// requires (`Kind::requires`) stands nowhere, not even as a site.
     pub fn locked(&self, kind: Kind) -> Option<&'static str> {
+        // (The black powder buildings, with that feature off: never.)
+        if kind.black_powder() && !BLACK_POWDER {
+            return Some("BLACK POWDER IS NOT IN THIS GAME");
+        }
         if self.locks_off {
             return None;
         }
@@ -2563,6 +2588,7 @@ impl Game {
                     return Err(match pose.kind {
                         Kind::CoalMine => "A COAL MINE MUST STAND ON A COAL NODE",
                         Kind::IronMine => "AN IRON MINE MUST STAND ON AN IRON NODE",
+                        Kind::SulphurMine => "A SULPHUR MINE MUST STAND ON A SULPHUR PIT",
                         _ => "A STONE QUARRY MUST STAND ON A STONE NODE",
                     });
                 }

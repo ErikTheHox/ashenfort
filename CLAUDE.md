@@ -119,9 +119,12 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   `wood_cost`/`stone_cost`, `jobs`, `material`, `ui.rs` (menu, `kind_makes`,
   the card status line), a menu picture (`tools/building_icons.txt`, `assets/ui/buildings/`,
   `art::BUILDINGS`, at its place in the menu), `haul.rs` (`supplies`, `trades`), `settle.rs` if villagers found it,
-  docs. A new good: `Cargo` (append at the end), `GOODS`, every `[_; GOODS]` table in
-  `config.rs`, `Game` stock field and `stock`/`stock_mut`, a place in the top bar (`ui::TOP_*`),
+  docs. A new good: `Cargo` (append at the end, with `Cargo::ALL` and its name), `GOODS`,
+  `barn_takes`/`yard_takes` in `config.rs`, `Game` stock field and `stock`/`stock_mut`, a place in the top bar (`ui::TOP_*`),
   `render/art.rs` `GOODS` (and an icon PNG, see the PixelLab skill).
+- **Black powder** (`config::BLACK_POWDER`, `dokumentation/black-powder-plan.md`): the sulphur
+  mine and what follows from it are behind that one switch - a new kind of theirs goes into
+  `Kind::black_powder`, a new good into `Cargo::black_powder`, so that off, none of it shows.
 - **The count** (`Game::count`, gameplay.md "The count", the owner's corner stone): what is
   made is counted - in the stores, where it was made, in hands and carts - until its user has
   it, and nothing leaves the count any other way. So: take a load in hand only with

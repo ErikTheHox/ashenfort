@@ -146,6 +146,12 @@ pub enum Kind {
     /// "not logical for a player"): spins wool, and hemp, into yarn for the
     /// weaver, all year, at the wheel in its lean-to.
     Spinner,
+    /// The black powder buildings (the owner, 2026-11-30;
+    /// `config::BLACK_POWDER`, `dokumentation/black-powder-plan.md`), the
+    /// player's to place. A sulphur mine: a mine on a sulphur pit
+    /// (`world::ORE_SULPHUR`), dear to build - bricks and iron ingots besides
+    /// wood and stone - and only once a brick kiln and a smelter stand.
+    SulphurMine,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -175,7 +181,9 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 64;
+pub const KINDS: usize = 65;
+/// The goods a building may be built of (`Kind::build_costs`).
+pub const BUILD_GOODS: usize = 4;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -868,6 +876,7 @@ impl Kind {
             Kind::Mine => "STONE QUARRY",
             Kind::CoalMine => "COAL MINE",
             Kind::IronMine => "IRON MINE",
+            Kind::SulphurMine => "SULPHUR MINE",
             Kind::Warehouse => "BARN",
             Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
@@ -938,7 +947,7 @@ impl Kind {
             Kind::Tannery => &TANNERY,
             // (A ballista stands on a tower's structure: the owner, 2026-11-22.)
             Kind::Ballista => &TOWER,
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => &MINE,
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
             Kind::Alehouse => &ALEHOUSE_TOWER,
@@ -1008,7 +1017,7 @@ impl Kind {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade | Kind::Henhouse => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics => Some(Zone::Workshops),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory => Some(Zone::Stores),
             _ => None,
         }
@@ -1082,7 +1091,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround | Kind::PavingYard => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
-            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
+            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::SheepFarm => 11200,
             Kind::PigFarm => 9600,
             Kind::Henhouse => 2400,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter => 9600,
@@ -1105,7 +1114,8 @@ impl Kind {
     fn raised(self, cost: u32) -> u32 {
         // (Nor the training ground's: the owner's own figures, 2026-11-27.)
         // (Nor a gatehouse's, which is a part of the wall: 2026-11-29.)
-        if self.is_home() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
+        // (Nor the black powder buildings': the owner's own figures, 2026-11-30.)
+        if self.is_home() || self.black_powder() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
     }
 
     fn base_wood(self) -> u32 {
@@ -1128,6 +1138,7 @@ impl Kind {
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
             Kind::PavingYard => 20,
+            Kind::SulphurMine => SULPHUR_MINE_COST[0],
             // (Planks and stringers, as a wall's own stairs are.)
             Kind::Rampart => RAMPART_WOOD,
         }
@@ -1147,6 +1158,7 @@ impl Kind {
             Kind::TrainingGround => TRAIN_STONE,
             Kind::Smelter | Kind::TileKiln => 15,
             Kind::PavingYard => 10,
+            Kind::SulphurMine => SULPHUR_MINE_COST[1],
             _ => 0,
         })
     }
@@ -1160,13 +1172,31 @@ impl Kind {
             Kind::Smithy => SMITH_BRICKS,
             // (Twice the smithy's: the owner, 2026-11-26.)
             Kind::Smelter | Kind::Weaponsmith => ARMS_BRICKS,
+            Kind::SulphurMine => SULPHUR_MINE_COST[2],
             _ => 0,
         })
     }
 
-    /// What it takes to build one, good by good: wood, stone, bricks.
-    pub fn build_costs(self) -> [(Cargo, u32); 3] {
-        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost())]
+    /// Iron ingots it takes to build one, besides the rest (the owner,
+    /// 2026-11-30: the sulphur mine and the cannon tower), as they are.
+    pub fn iron_cost(self) -> u32 {
+        match self {
+            Kind::SulphurMine => SULPHUR_MINE_COST[3],
+            _ => 0,
+        }
+    }
+
+    /// One of the black powder feature's buildings (`config::BLACK_POWDER`;
+    /// the owner, 2026-11-30): only the player places them, and only while
+    /// it is on (`Game::locked`).
+    pub fn black_powder(self) -> bool {
+        matches!(self, Kind::SulphurMine)
+    }
+
+    /// What it takes to build one, good by good: wood, stone, bricks, iron
+    /// ingots (BUILD_GOODS of them).
+    pub fn build_costs(self) -> [(Cargo, u32); BUILD_GOODS] {
+        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost()), (Cargo::Iron, self.iron_cost())]
     }
 
     /// A wall, laid as a line (`sim::wall`).
@@ -1227,7 +1257,7 @@ impl Kind {
             Kind::Logistics => LOGISTICS_STAFF + LOGISTICS_TEMPS,
             Kind::Woodcutter => 4,
             // (4 since 2026-11-24, the owner's; 3 before.)
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => 4,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => 4,
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner | Kind::Henhouse => 1,
@@ -1248,6 +1278,7 @@ impl Kind {
             Kind::Mine => "QUARRIER",
             Kind::CoalMine => "COAL MINER",
             Kind::IronMine => "IRON MINER",
+            Kind::SulphurMine => "SULPHUR MINER",
             Kind::Mill => "MILLER",
             Kind::Bakery => "BAKER",
             Kind::Market => "STALLHOLDER",
@@ -1298,7 +1329,7 @@ impl Kind {
     }
 
     pub fn uses_tools(self) -> bool {
-        matches!(self, Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine)
+        matches!(self, Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine)
     }
 
     /// A workplace that keeps a horse cart of its own, and how many horses it
@@ -1328,7 +1359,7 @@ impl Kind {
     /// Can it be upgraded for gold (`Game::upgrade`): a mine to twice the
     /// miners, a logistics center to twice the haulers (owner, 2026-11-21).
     pub fn upgradable(self) -> bool {
-        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics)
+        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Logistics)
     }
 
     /// What its upgrade costs, in gold.
@@ -1343,6 +1374,7 @@ impl Kind {
             Kind::Mine => Some(G_ROCK),
             Kind::CoalMine => Some(G_COAL),
             Kind::IronMine => Some(G_IRON),
+            Kind::SulphurMine => Some(ORE_SULPHUR),
             _ => None,
         }
     }
@@ -1351,7 +1383,7 @@ impl Kind {
     /// pixels along the front wall. Workers take their breaks on it.
     pub fn bench(self) -> Option<f32> {
         match self {
-            Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine => Some(-8.0),
+            Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => Some(-8.0),
             Kind::Bakery | Kind::Brewery => Some(5.0),
             Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
             Kind::Carpenter | Kind::Woodwright => Some(8.0),
@@ -1504,7 +1536,7 @@ impl Kind {
             // Houses up to TAVERN_WALK_SECS away along the roads drink here.
             Kind::Tavern | Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
-            Kind::IronMine => (IRON_SEARCH / CELL as f32) as usize + 24,
+            Kind::IronMine | Kind::SulphurMine => (IRON_SEARCH / CELL as f32) as usize + 24,
             // So may a coal or stone quarry be, up to MINE_SEARCH out: its field
             // reaches the hall, so its miners can come by way of it.
             Kind::Mine | Kind::CoalMine => (MINE_SEARCH / CELL as f32) as usize + 24,
@@ -1542,7 +1574,7 @@ impl Pose {
                 (Kind::Brewery, 1) => &BREWERY_3,
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
                 (Kind::Dock, 1) => &DOCK_SMOKE,
-                (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) if self.span == MINE_SHEDS => &MINE_UPGRADED,
+                (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, _) if self.span == MINE_SHEDS => &MINE_UPGRADED,
                 (Kind::Alehouse, 1) => &ALEHOUSE_WING,
                 (Kind::Alehouse, 2) => &ALEHOUSE_KITCHEN,
                 _ => self.kind.parts(),
@@ -1657,7 +1689,7 @@ impl Pose {
             (Kind::Arrowsmith, _) => &ARROW_SPOTS,
             (Kind::Bakery, _) => &BAKERY_SPOTS,
             (Kind::Stable, _) => &STABLE_SPOTS,
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, _) => &MINE_SPOTS,
             _ => &[],
         }
     }
@@ -2110,7 +2142,7 @@ impl Pose {
             // Stone walls around a black shaft.
             // The shaft house: walls of coursed stone round a timber collar and
             // the black shaft.
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 0) => {
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, 0) => {
                 let ring = pu.abs().max(pv.abs());
                 if ring < 2.5 {
                     M_ASH
@@ -2122,7 +2154,7 @@ impl Pose {
             }
             // The headframe: the winding wheel, a timber ring and eight pale
             // spokes over the dark of the shaft, a dark hub.
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 2) => {
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, 2) => {
                 let r2 = pu * pu + pv * pv;
                 if r2 < 1.0 {
                     M_RIDGE
@@ -2132,10 +2164,10 @@ impl Pose {
                     M_ASH
                 }
             }
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3 | 4 | 5) => gable_v(1),
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, 3 | 4 | 5) => gable_v(1),
             // The yard: MINE_YARD_SLOTS slots, two by two, each a block of
             // what was dug once it is full (three in a row before 2026-11-24).
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => {
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, _) => {
                 let slot = (pu >= 0.0) as u8 + 2 * (pv >= 0.0) as u8;
                 let middle = (pu.abs() - 3.25).abs() < 1.5 && (pv.abs() - 2.25).abs() < 1.0;
                 if slot >= slots {
@@ -2144,6 +2176,7 @@ impl Pose {
                     match self.kind {
                         Kind::Mine => M_SPOIL + !middle as u8,
                         Kind::IronMine => M_RUST + !middle as u8,
+                        Kind::SulphurMine => M_SULPHUR + !middle as u8,
                         _ if middle => M_ORE,
                         _ => M_ASH,
                     }
@@ -3424,7 +3457,7 @@ impl Pose {
                     }
                 }
             }
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 // The spoil heap before the shaft house, broken up with picks;
                 // pit props behind the shed.
                 for du in 0..4 {
@@ -4318,6 +4351,7 @@ impl Kind {
             // (Iron step by step: the owner, 2026-11-27 - all three could
             // be marked at once till then.)
             Kind::Smelter => &[Kind::IronMine],
+            Kind::SulphurMine => &[Kind::TileKiln, Kind::Smelter],
             Kind::Smithy => &[Kind::Smelter],
             _ => &[],
         }
@@ -4337,6 +4371,9 @@ impl Kind {
             // (A coal mine placed before it - a site will do: the owner,
             // 2026-11-27.)
             IronMine => &[&[Woodcutter], &[Mine], &[CoalMine]],
+            // (Black powder: the owner, 2026-11-30 - a brick kiln and an iron
+            // smelter built before a sulphur mine can be placed.)
+            SulphurMine => &[&[TileKiln], &[Smelter]],
             Stable => &[&[Woodcutter], &[HayCutter]],
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],

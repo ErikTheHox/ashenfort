@@ -6,6 +6,13 @@
 /// There it has the small map only, one save (kept by the page:
 /// `save.rs`) and cannot quit.
 pub const IN_BROWSER: bool = cfg!(target_arch = "wasm32");
+/// The black powder feature (the owner, 2026-11-30): the sulphur mine, the
+/// black powder maker, the cannon maker, the bomb forge, the explosive
+/// storage and the cannon tower, with their goods and the sulphur pits on
+/// the map (`dokumentation/black-powder-plan.md`). Off, none of it is in
+/// the game: the kinds cannot be placed and are not on the menu, no map
+/// gets a sulphur node, and the goods are not shown.
+pub const BLACK_POWDER: bool = true;
 
 /// In a browser there is one thread, and the flow fields are worked out on
 /// it a little each tick (`sim::work_fields`), never all at once: so many
@@ -1935,7 +1942,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 43;
+pub const GOODS: usize = 47;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -2498,6 +2505,17 @@ pub const NODE_CELL: usize = 128;
 pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
 pub const NODE_REACH: f32 = 24.0;
+/// Sulphur pits (`World::find_nodes`): this share of the coal nodes' number,
+/// rounded, and at least one; none this near a node of another ore.
+pub const SULPHUR_SHARE: f32 = 0.4;
+pub const SULPHUR_CLEAR: f32 = 96.0;
+/// A sulphur mine's cost (the owner, 2026-11-30, as they are): wood, stone,
+/// bricks, iron ingots. Its miners dig while the town holds fewer than
+/// SULPHUR_KEEP of sulphur.
+pub const SULPHUR_MINE_COST: [u32; 4] = [60, 60, 80, 20];
+pub const SULPHUR_KEEP: u32 = 60;
+/// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`).
+pub const SULPHUR_PIT: f32 = 12.0;
 /// (480 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
 pub const MINE_TICKS: u32 = 600;
 /// A mine's batch (owner, 2026-11-21): its miners dig unit by unit at
