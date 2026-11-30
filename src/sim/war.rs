@@ -2735,21 +2735,29 @@ impl Game {
 
     /// Is this pixel a stream's water, which soldiers and the dead wade
     /// (`Nav::wade`): shallow water in a stream's cell or beside one - its
-    /// edge in a cell left open.
+    /// edge in a cell left open; or a moat's.
     pub(super) fn wades(&self, x: f32, y: f32) -> bool {
-        if !self.world.inside(x as i32, y as i32) || self.world.ground[self.world.idx(x as usize, y as usize)] != G_WATER {
+        if !self.world.inside(x as i32, y as i32) {
+            return false;
+        }
+        // (And a moat, its water and its banks: since 2026-11-30, the owner's.)
+        let i = self.world.idx(x as usize, y as usize);
+        if self.world.cover[i] == M_MOAT || (self.world.cover[i] == M_SITE && self.world.moat_bank(x, y)) {
+            return true;
+        }
+        if self.world.ground[i] != G_WATER {
             return false;
         }
         let (cx, cy) = (x as i32 / CELL as i32, y as i32 / CELL as i32);
         (-1..=1).any(|dy| (-1..=1).any(|dx| self.nav.stream_at(cx + dx, cy + dy)))
     }
 
-    /// In water, not on a bridge: soldiers and the dead wade it, at
-    /// MOAT_WADE_PACE of their pace.
+    /// In water, not on a bridge, or in a moat: soldiers and the dead wade
+    /// it, at MOAT_WADE_PACE of their pace.
     pub(super) fn in_water(&self, x: f32, y: f32) -> bool {
         self.world.inside(x as i32, y as i32) && {
             let i = self.world.idx(x as usize, y as usize);
-            is_water(self.world.ground[i]) && !is_bridge(self.world.cover[i])
+            (is_water(self.world.ground[i]) && !is_bridge(self.world.cover[i])) || self.world.cover[i] == M_MOAT
         }
     }
 
