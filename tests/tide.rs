@@ -415,7 +415,8 @@ fn a_soldier_in_sight_goes_before_a_villager() {
 /// then that is a good target"; till then the dead walked on past a tower
 /// to the hall, burning it only if their way led beside it): with a tower
 /// 260 px east of the hall and 120 px aside of the straight way in, a
-/// raid from the east sets it alight before any of it is near the hall.
+/// raid from the east sets upon it before any of it is near the hall. (Set
+/// alight till 2026-11-30, when the towers became stone: torn at since.)
 #[test]
 fn a_tower_before_the_town_is_gone_for() {
     let mut game = Game::with_world(World::blank(SIZE), 5);
@@ -432,7 +433,7 @@ fn a_tower_before_the_town_is_gone_for() {
     let (mut alight, mut at_hall) = (None, None);
     for tick in 0..9_000u64 {
         game.tick();
-        if alight.is_none() && game.buildings[tower as usize].as_ref().is_none_or(|b| b.burning > 0) {
+        if alight.is_none() && game.buildings[tower as usize].as_ref().is_none_or(|b| b.burning > 0 || b.progress < b.kind().build_work()) {
             alight = Some(tick);
         }
         if at_hall.is_none() && game.skeletons.iter().any(|d| (d.x - C).hypot(d.y - C) < 100.0) {
@@ -442,7 +443,7 @@ fn a_tower_before_the_town_is_gone_for() {
             break;
         }
     }
-    assert!(alight.is_some_and(|a| at_hall.is_none_or(|h| a <= h)), "the tower alight at {alight:?}, the first by the hall at {at_hall:?}");
+    assert!(alight.is_some_and(|a| at_hall.is_none_or(|h| a <= h)), "the tower set upon at {alight:?}, the first by the hall at {at_hall:?}");
 }
 
 /// Three companies of bowmen side by side 30 px behind the east wall, the

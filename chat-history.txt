@@ -4475,6 +4475,9 @@ Think how to balans this, this is gonna be the new end game weapon, the tower sh
   Raids halt 300 px from the town, 30 px beyond a ballista's reach (270 px). A cannon at 20% more reaches 324 px, so it could shell a raid while it gathers. What should happen? -> Raids gather further out (Recommended)
   The ballista costs only wood (39). Should the cannon tower also cost stone? -> Add 40 stone (Recommended)
   (The plan approved: dokumentation/black-powder-plan.md)
+Make the arrow tower and balista tower also of stone, make so they dont burn. they can also cost 40 stone. generate me a few picture and do an artifact of them. i want to se overlay on an aproacing army the size of the explosion do a circkle to indicate it and one when then crawl the wall, then any other that might be use full i want one with the explosion and justa 1 pixel circkle showing the effective explosion range
+  Stone towers won't burn; burning and being torn down by the dead are linked in the code. Should the dead still be able to wreck them? -> Yes, like the gatehouse (Recommended)
+  The arrow tower and ballista are square wooden platforms with log bastions. How should the stone versions look? -> Same square shape, in stone (Recommended)
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?

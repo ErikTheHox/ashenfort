@@ -1920,6 +1920,9 @@ pub const GATEHOUSE_MERGE: f32 = 48.0;
 /// shoots WALL_REACH times as far. Ten to a tower since 2026-11-25 (the
 /// owner's; four before).
 pub const TOWER_ARCHERS: usize = 10;
+/// The stone a tower and a ballista are built of, besides their wood (the
+/// owner, 2026-11-30: of stone, so they do not burn), as it is.
+pub const TOWER_STONE: u32 = 40;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
 /// A tower trains as it is staffed (the owner, 2026-11-30): every tick
