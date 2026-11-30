@@ -4475,6 +4475,12 @@ Think how to balans this, this is gonna be the new end game weapon, the tower sh
   Raids halt 300 px from the town, 30 px beyond a ballista's reach (270 px). A cannon at 20% more reaches 324 px, so it could shell a raid while it gathers. What should happen? -> Raids gather further out (Recommended)
   The ballista costs only wood (39). Should the cannon tower also cost stone? -> Add 40 stone (Recommended)
   (The plan approved: dokumentation/black-powder-plan.md)
+Make the arrow tower and balista tower also of stone, make so they dont burn. they can also cost 40 stone. generate me a few picture and do an artifact of them. i want to se overlay on an aproacing army the size of the explosion do a circkle to indicate it and one when then crawl the wall, then any other that might be use full i want one with the explosion and justa 1 pixel circkle showing the effective explosion range
+  Stone towers won't burn; burning and being torn down by the dead are linked in the code. Should the dead still be able to wreck them? -> Yes, like the gatehouse (Recommended)
+  The arrow tower and ballista are square wooden platforms with log bastions. How should the stone versions look? -> Same square shape, in stone (Recommended)
+  (The pictures as an artifact: https://claude.ai/artifact/Bzdi3XMgYRifDHmKc43GZZ)
+okay make the blast ring 12px and fire wave 20px. and make balista tower an octagon instead
+  With the dead crowding the wall, every cannon tower (and arrow tower and ballista) is torn down about 40 seconds after they arrive, after only 5 or 6 shots. What should change? -> Make the stone tower not attackable from the front of the wall, only from on the wall or on the players side of the wall. giants and units that can attack the wall can attack towers from the front still
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?
@@ -4486,6 +4492,42 @@ Test that hengouse / pigarams or any building with a pen actually stops farms to
 what is happening in this shell?
 continue with confirmation
   How should a blocked farmer behave? -> Walk round it
+
+== Session c757f579 (2026-11-30) ==
+now tell me the purpose of the henhouse, what does it do does it fill more purpose than just produce food?
+Make a plan for fethers to the iron arrows in the future, but only a plan not implement. i just want that around for now
+
+== Session e9205e10 (2026-11-30) ==
+when i select a garrison, like 60 bowmen, i dont want descriptive text. keep the window down right above the map area, keep it minimal, remove the large descriptive text, that should make it smaller in width and height
+  Company order menu: what should stay? -> Name, figures, icons (Recommended)
+  The order menu's width comes from its 3 buttons. How should the buttons go to make it narrower? -> Fit to their words
+  A card pinned at the right can reach down to the minimap and would overlap it. What should give way? -> Cards stop above it (Recommended)
+Also make the moats thicker like 50% thicker, make it so normal soldiers, and npcs can walk across moats slowly
+  Moats: how slowly should villagers and soldiers cross one, and how readily should they choose to? -> 30%, like the dead (Recommended)
+  Villagers and carts share the same ways, and all soldiers (riders too) share another. Who may wade a moat? -> Everyone on those ways (Recommended)
+  Moats 50% thicker (10 px -> 15 px). What about moats already dug in a saved town? -> New moats only (Recommended)
+double the amount of giants in every wave and double the enemy that explodes on the wall
+  Giants from year 2 on: each raid brings whatever is short of a field target (4 at mid Y2, 40 by mid Y3). How should 'double' work there? -> Double the target (Recommended)
+  Bloated dead: today 1 per raid from raid 12, +1 every 3 raids, at most 8. Double how? -> Double all of it (Recommended)
+Make the gate house in stone and not wood, visually i mean, add corner stones or protruding corners like the tower has but only at the gate house corners. allow the destruction of ramparts up onto the wall during construction and after just if the player want to change the layout of the ramparts
+  Gatehouse: its materials are already stone, but the walkway across it is drawn with a light line every 3 px, which reads as planks or ladder rungs. How should it look instead? -> Stone + protruding corners (Recommended)
+  Gatehouses already standing in a saved town keep the old pixels unless redrawn. Redraw them? -> New gatehouses only (Recommended)
+  Stairs onto the wall: the wall's own stairs are part of the wall, so Clear on them pulls down that whole stretch. Fix how? -> Clear takes just the stairs (Recommended)
+If bowmen garison is on gueard behind our wall, they will not path threw the gate, to attack the enemy they can move inside the wall, but should not move if it is not realy needed, if the enemy is pathing into there range then just hold where they stand. do simulation with 3 bow garisons behind the wall side by side on hold, make sure they dont clump up in on spot, make the enemy attack all the wall and they should stand still and start shooting from there positions
+  Which companies should keep inside the wall and stand still when the dead are in range? -> Bowmen-only companies (Recommended)
+  When the dead attack a stretch of wall out of a bow company's range (but within its 500 px guard reach), what should it do? -> Move inside, just into range (Recommended)
+  Which order should the simulation run 3 bow companies on? -> Both, one run each (Recommended)
+
+== Session 8bbc2cc5 (2026-11-30) ==
+now run som simulkation in ashenfort, run simulation on a simulated wall, check if the enemy attacks the wall on different parts of a wall, or if they just attack the same spot every wave
+  Which wall/town should the multi-wave simulation use? -> Trial town, game picks (Recommended)
+  How many waves and maps? -> 20 waves, 4 maps
+  Should the new scenario code be kept in the repo? -> Throwaway branch (Recommended)
+now test on the map valley, check if they also attack different part of the wall
+yes make a plan for that, check if there is small side paths that often is created except the main mouth if they can attack thurew those smaller paths(but never the entire army) attacking multiple paths when the army is large enogh would be nice, that forces the player to spread out on the walls
+  Your 2026-11-23 ruling says the dead come 'only from the east' in a valley (also in the valley start text). Side gorges through the north/south ranges break that. Which way? -> Gorges branch off the mouth
+  How large a share of a wave may go through a small side gorge? -> Up to 20%
+  Plan document: write it to the repo now? -> Write plan, then build (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -5099,3 +5141,15 @@ continue with confirmation
 2026-11-30 07:57 UTC  PR #61: One window to a building - a garrison, militia hall, tower, ballista, town planner or paving yard opens one window, its own panel and its card as two tabs (ARMY/CREW/PLAN/ROADS first, then STORE/WORK/SITE); it opens on the panel's tab each time and either X lets it go (card and panel were two windows, closed one at a time)
 2026-11-30 08:12 UTC  PR #63: A click on a tower or ballista is the building's - its card and panel - never its crew's, a posted company's or the villagers' up on it (the crew took the click and picked their company; a villager or guard on the platform was watched)
 2026-11-30 08:34 UTC  PR #65: Towers loose at once when the dead come into reach (all up on it together, then the stream), and train as they are staffed - a year up on it (TOWER_TRAIN_TICKS) to arrows 50% harder (TRAIN_MOST), kept by the tower, its panel showing how far
+2026-11-30 09:18 UTC  PR #69: Plan for feathers from the henhouse for the iron arrows (dokumentation/feathers-plan.md, not built): a bundle fletches a sheaf of iron arrows, wooden arrows without; the owner's decisions listed
+2026-11-30 09:22 UTC  PR #67: A picked company's order menu small and above the minimap (no lines of words, buttons as wide as their words; docks among the panels where one stands there); moats 15 px across, waded by villagers, carts and soldiers at 30% of their pace (COST_MOAT), the dead as before; twice the giants on the field from Y2 and twice the bloated dead
+2026-11-30 09:56 UTC  PR #71: The gatehouse in dressed stone - staggered courses, a dark outline, a corner stone standing out at each corner like a tower's bastions, its way through as wide end to end; Clear takes any stairs onto a wall alone (the wall's own or ramparts, built or going up), the wall stays
+2026-11-30 09:12 UTC  PR #68: Black powder, part 1 - the switch (config::BLACK_POWDER, on), building costs of four goods (iron ingots), the four goods (sulphur, black powder, cannons, fire shells), sulphur pits on the map (two fifths as many as coal nodes, drawn as steaming pits), the sulphur mine
+2026-11-30 09:33 UTC  PR #70: Black powder, part 2 - the black powder maker, the cannon maker (a cannon in two days, material for two, its yard), the bomb forge (fire shells), the explosive storage (100 shells, 20 barrels of powder)
+2026-11-30 10:04 UTC  PR #72: Black powder, part 3 - the cannon tower: a round stone tower on the wall, crew of four, a fire shell at the middle of the densest of the dead within 324 px, a blast and a wave of fire; raids halt 354 px out
+2026-11-30 10:17 UTC  PR #73: Black powder, part 4 - the balance measured (assault scenario, AF_CANNONS) and put right: a blast harms the ten nearest and its fire the first ten it reaches (21 to 43 fell to a shell at a wall before, now 10 to 13), each of the dead counts as one (shells went on lone giants); 6 towers' 72 shells fell 902 of 1,000
+2026-11-30 11:11 UTC  PR #75: A company of bowmen alone keeping its ground never goes out through a gatehouse; it stands and shoots with the dead in reach or coming into it, else moves along the inside just into reach, clear of the other companies; a camp's night watch kept on its side of a wall
+2026-11-30 11:43 UTC  PR #76: The tower and the ballista of stone (40 stone besides their wood) - nothing sets a tower, ballista or cannon tower alight, the dead still tear at them and giants club them (the cannon tower could not be harmed till then); the blastsize scenario: a fire shell's blast and fire ringed over the dead coming on and at the wall, the burst with a 1-pixel ring, the towers' reaches
+2026-11-30 12:08 UTC  PR #78: A fire shell's blast 12 px and its fire 20 px (16 and 28 before); the ballista on an octagonal stone tower (Shape::Oct); the assault scenario tells when each cannon tower is torn down (about 800 ticks after the dead reach the wall)
+2026-11-30 12:11 UTC  PR #80: Plan for side gorges beside the valley's east mouth (dokumentation/valley-ways-plan.md, not built): the wall and way simulations (open land: the struck stretch moves from wave to wave; valley: one stretch every wave, no side paths, the mouth's openings join before the town), the owner's answers (gorges branch off the mouth, at most 20% of a wave), three phases
+2026-11-30 12:29 UTC  PR #81: A tower on a wall is torn at only from on the wall or behind it - from before the wall only a giant harms it, as it does the wall (cannon towers stood against 300 and 1,000 skeletons, and fell to 13 giants)

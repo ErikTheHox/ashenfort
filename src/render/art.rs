@@ -552,6 +552,7 @@ building_pictures!(
     "yard",
     "armory",
     "arrow_supply",
+    "explosive_storage",
     "bridge",
     "graveyard",
     "fire_brigade",
@@ -562,6 +563,9 @@ building_pictures!(
     "weaponsmith",
     "arrowsmith",
     "leatherworker",
+    "powder_maker",
+    "cannon_maker",
+    "bomb_forge",
     "garrison",
     "militia_hall",
     "stone_wall",
@@ -571,6 +575,7 @@ building_pictures!(
     "ballista",
     "training_ground",
     "ramparts",
+    "cannon_tower",
     "town_hall",
 );
 pub const BUILDING_ICON: i32 = 14;

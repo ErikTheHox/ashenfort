@@ -228,7 +228,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 34] = [
+pub const TRADES: [Kind; 37] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -256,6 +256,10 @@ pub const TRADES: [Kind; 34] = [
     Kind::Woodwright,
     Kind::Weaponsmith,
     Kind::Arrowsmith,
+    // (And the black powder workshops, as the smiths.)
+    Kind::PowderMaker,
+    Kind::BombForge,
+    Kind::CannonMaker,
     Kind::Stable,
     Kind::Smithy,
     Kind::Carpenter,
@@ -683,6 +687,10 @@ pub struct Game {
     /// lightning last struck.
     pub wildfires: Vec<fire::Wildfire>,
     pub strikes: Vec<(f32, f32, u64)>,
+    /// Where fire shells came down, their waves of fire still growing or
+    /// their smoke still rising (`war::Blast`).
+    #[serde(default)]
+    pub blasts: Vec<war::Blast>,
     /// What the village remembers (`remember.rs`): the dead waiting for the
     /// gravedigger; the graves dug - the graveyard, the plot and the day;
     /// remains where someone fell; buildings burned down, and when.
@@ -1044,6 +1052,7 @@ impl Game {
             snowmen: Vec::new(),
             wildfires: Vec::new(),
             strikes: Vec::new(),
+            blasts: Vec::new(),
             bodies: Vec::new(),
             losses: Vec::new(),
             foes: Vec::new(),
@@ -1310,12 +1319,12 @@ impl Game {
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
             }
-            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista);
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
-            if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                 self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
@@ -2417,6 +2426,12 @@ impl Game {
                 Ok(())
             }
             Command::Bulldoze(x, y) => {
+                // Stairs onto a wall go alone, the wall's own or ramparts,
+                // built or going up (the owner, 2026-11-30): the wall stays.
+                if let Some((line, st, _)) = self.stairs_at(x, y) {
+                    self.pull_down_stairs(line, st);
+                    return Ok(());
+                }
                 // (A wall's piece pulled down: what is left of its line, `trim_line`.)
                 let line = self.building_at(x, y).and_then(|i| self.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.sections.iter().chain(&l.gates).chain(&l.towers).any(|&j| j == i))));
                 self.bulldoze(x, y)?;
@@ -2666,6 +2681,7 @@ impl Game {
             stones: false,
             auto_off: false,
             winding: 0,
+            aim: (0.0, 0.0),
             drilled: 0,
             aimed: (0, 0),
             progress: 0,
@@ -2729,6 +2745,9 @@ impl Game {
                 Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::Ballista if c == Cargo::Bolts as usize => Flow::Pull,
+                Kind::CannonTower if c == Cargo::FireShells as usize => Flow::Pull,
+                // (An explosive storage gathers fire shells and powder.)
+                Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize => Flow::Pull,
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],

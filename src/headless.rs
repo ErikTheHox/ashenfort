@@ -1092,6 +1092,71 @@ pub fn run(args: &Args) {
                 println!("tick {}: {} arrows in the air", game.clock.tick, game.arrows_flying.len());
             }
         }
+        "blastsize" => blast_size(&args),
+        "cannon" => {
+            // Black powder (`config::BLACK_POWDER`): a cannon tower on a
+            // wall, its crew of four at the cannon, and the dead coming in
+            // close order - the tower, a shell on its way, its burst, its
+            // wave of fire, the ground after; and what each shell fells.
+            use crate::sim::dead::{DeadKind, Skeleton};
+            let mut game = Game::with_world(World::blank(1024), args.seed);
+            (game.autonomy, game.locks_off, game.debug.instant_garrison) = (false, true, true);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.5, y: 300.5, dx: 0.0, dy: 1.0 });
+            let plan = game.plan_line(Kind::StoneWall, (300.0, 440.0), None, (724.0, 440.0), false);
+            if let Err(why) = game.place_line(plan, true) {
+                println!("  no wall: {why}");
+            }
+            let at = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::CannonTower, x: 512.5, y: 446.5, dx: 1.0, dy: 0.0 });
+            let tower = game.place_built(at).unwrap_or_else(|why| panic!("no cannon tower: {why}"));
+            game.put(tower, Cargo::FireShells, CANNON_SHELLS);
+            let _ = game.apply(crate::sim::Command::Hire(tower, CANNON_CREW as u8, crate::sim::war::Arm::Bow));
+            for _ in 0..600 {
+                game.tick();
+            }
+            let pose = game.buildings[tower as usize].as_ref().map(|b| b.pose).unwrap_or(at);
+            println!("the tower at ({:.0}, {:.0}), {} of its crew at the cannon", pose.x, pose.y, game.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count());
+            let dead: u32 = std::env::var("AF_DEAD").ok().and_then(|v| v.parse().ok()).unwrap_or(64);
+            for k in 0..dead {
+                game.skeletons.push(Skeleton::new(900 + k, 484.0 + (k % 8) as f32 * RAID_FILE, 790.0 + (k / 8) as f32 * RAID_RANK, DeadKind::Skeleton));
+            }
+            let snap = |game: &Game, renderer: &mut Renderer, (x, y): (f32, f32), (w, h): (usize, usize), scale: usize, name: &str| {
+                let mut frame = Frame::new(w, h);
+                renderer.render(game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
+            };
+            snap(&game, &mut renderer, (pose.x, pose.y), (150, 100), 6, "cannon_tower");
+            // The first shell: half way there; its burst; its fire; after.
+            let (mut shells, mut felled, mut seen, mut shot) = (0, Vec::new(), 0u64, false);
+            let before = game.slain;
+            for _ in 0..3 * DAY_TICKS / 4 {
+                game.tick();
+                if !shot
+                    && let Some(a) = game.arrows_flying.iter().find(|a| a.shell && a.left < 30)
+                {
+                    shot = true;
+                    snap(&game, &mut renderer, (pose.x, (pose.y + a.y) / 2.0 + 20.0), (200, 300), 3, "cannon_shot");
+                }
+                if let Some(b) = game.blasts.last().filter(|b| b.tick > seen) {
+                    (seen, shells) = (b.tick, shells + 1);
+                    felled.push(game.slain);
+                }
+                if let Some(b) = game.blasts.first().filter(|_| shells == 1) {
+                    let age = game.clock.tick - b.tick;
+                    for (when, name) in [(2, "cannon_burst"), (CANNON_FIRE_TICKS / 2, "cannon_fire"), (CANNON_FIRE_TICKS + 30, "cannon_after")] {
+                        if age == when {
+                            snap(&game, &mut renderer, (b.x, b.y), (150, 100), 6, name);
+                        }
+                    }
+                }
+                if game.skeletons.is_empty() {
+                    break;
+                }
+            }
+            // (What each shell felled, its fire with it: the count at the next shell.)
+            felled.push(game.slain);
+            let each: Vec<u32> = felled.windows(2).map(|w| w[1] - w[0]).collect();
+            println!("{dead} of the dead came; {shells} shells felled {} of them, {} left: {each:?}", game.slain - before, game.skeletons.len());
+        }
         "training" => {
             // The training ground (2026-11-27): built and empty, then by day
             // the swordsmen and bowmen of the garrison by it drilling there
@@ -3536,6 +3601,198 @@ fn ui_shots(game: Game, args: &Args) {
     (session.tool, session.menu) = (Tool::None, None);
 }
 
+/// A ring drawn over a picture, in world terms: its middle, its radius,
+/// its colour and how many of the picture's pixels thick.
+struct Ring {
+    at: (f32, f32),
+    r: f32,
+    colour: [u8; 3],
+    thick: usize,
+}
+
+/// `save_png`, with rings drawn over it at the picture's own pixels (not
+/// the frame's): a ring 1 thick is one pixel of the PNG, however large the
+/// frame was scaled. A ring thicker than 1 has a dark pixel outside it, to
+/// show on any ground.
+fn save_png_rings(frame: &Frame, cam: &Camera, rings: &[Ring], path: &Path, scale: usize) {
+    let (w, h) = (frame.pw() * scale, frame.ph() * scale);
+    let mut buf = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let p = frame.px[(y / scale) * frame.pw() + x / scale];
+            buf[(y * w + x) * 4..(y * w + x) * 4 + 4].copy_from_slice(&p);
+        }
+    }
+    let (ox, oy) = cam.origin(frame.pw(), frame.ph());
+    let z = cam.zoom as f32;
+    let mut put = |x: i32, y: i32, c: [u8; 3]| {
+        if x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h {
+            let i = (y as usize * w + x as usize) * 4;
+            buf[i..i + 4].copy_from_slice(&[c[0], c[1], c[2], 255]);
+        }
+    };
+    for ring in rings {
+        let (cx, cy) = ((ring.at.0 - ox as f32) / z * scale as f32, (ring.at.1 - oy as f32) / z * scale as f32);
+        let r = ring.r / z * scale as f32;
+        let steps = (r * 8.0).max(64.0) as usize;
+        if ring.thick > 1 {
+            for k in 0..steps {
+                let a = k as f32 / steps as f32 * std::f32::consts::TAU;
+                put((cx + a.cos() * (r + ring.thick as f32 * 0.5 + 0.5)).floor() as i32, (cy + a.sin() * (r + ring.thick as f32 * 0.5 + 0.5)).floor() as i32, [20, 18, 16]);
+            }
+        }
+        for t in 0..ring.thick {
+            let rr = r - ring.thick as f32 * 0.5 + t as f32 + 0.5;
+            for k in 0..steps {
+                let a = k as f32 / steps as f32 * std::f32::consts::TAU;
+                put((cx + a.cos() * rr).floor() as i32, (cy + a.sin() * rr).floor() as i32, ring.colour);
+            }
+        }
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).expect("create output directory");
+    }
+    image::save_buffer(path, &buf, w as u32, h as u32, image::ColorType::Rgba8).expect("write png");
+    println!("wrote {}", path.display());
+}
+
+/// The middle of the fullest blast among the dead on the ground - of those
+/// within CANNON_BLAST of one of them, the most - and how many are in it:
+/// where a cannon tower's shell would land on them standing still.
+fn densest(game: &Game) -> Option<((f32, f32), usize)> {
+    let dead: Vec<(f32, f32)> = game.skeletons.iter().filter(|s| !s.kind.flies()).map(|s| (s.x, s.y)).collect();
+    let within = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) < CANNON_BLAST * CANNON_BLAST;
+    let heart = dead.iter().copied().max_by_key(|&p| dead.iter().filter(|&&q| within(p, q)).count())?;
+    let group: Vec<(f32, f32)> = dead.iter().copied().filter(|&q| within(heart, q)).collect();
+    let n = group.len() as f32;
+    Some(((group.iter().map(|p| p.0).sum::<f32>() / n, group.iter().map(|p| p.1).sum::<f32>() / n), group.len()))
+}
+
+/// The blast's size, shown (the owner, 2026-11-30: "overlay on an
+/// aproacing army the size of the explosion ... and one when then crawl the
+/// wall ... one with the explosion and justa 1 pixel circkle showing the
+/// effective explosion range"). A stone wall across the map with, on it, a
+/// tower, a cannon tower and a ballista, staffed (`blast_towers`); 120
+/// skeletons coming at it in close order, the blast (white) and its fire's
+/// reach (orange) ringed where the densest of them are (`blast_army`); the
+/// same at the wall, once they crowd it (`blast_wall`); then the cannon given
+/// its shells, and its burst with a ring one pixel thin at CANNON_BLAST
+/// (`blast_burst`), its fire half grown with the fire's reach ringed too
+/// (`blast_fire`); and the three towers' reaches (`blast_reaches`). Prints
+/// how many of the dead each ring holds.
+fn blast_size(args: &Args) {
+    use crate::sim::dead::{DeadKind, Skeleton};
+    let white = [250, 250, 240];
+    let orange = [255, 150, 40];
+    // (Mountains down both sides, the wall sealed against them: no way
+    // round, so the dead come to its face.)
+    let mut world = World::blank(1024);
+    for y in 0..1024usize {
+        for x in (0..56usize).chain(968..1024) {
+            world.ground[y * 1024 + x] = crate::world::G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, args.seed);
+    (game.autonomy, game.locks_off, game.debug.instant_garrison) = (false, true, true);
+    let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.5, y: 280.5, dx: 0.0, dy: 1.0 });
+    let plan = game.plan_line(Kind::StoneWall, (64.0, 440.0), None, (960.0, 440.0), false);
+    if let Err(why) = game.place_line(plan, true) {
+        return println!("no wall: {why}");
+    }
+    let mut towers = Vec::new();
+    for (kind, x) in [(Kind::Tower, 430.5), (Kind::CannonTower, 512.5), (Kind::Ballista, 594.5)] {
+        let at = game.fit_tower(Pose { mirror: false, span: 0, kind, x, y: 446.5, dx: 1.0, dy: 0.0 });
+        match game.place_built(at) {
+            Ok(t) => {
+                let _ = if kind == Kind::Tower { game.apply(crate::sim::Command::Crew(t, TOWER_ARCHERS as u8)) } else { game.apply(crate::sim::Command::Hire(t, if kind == Kind::Ballista { BALLISTA_CREW } else { CANNON_CREW } as u8, crate::sim::war::Arm::Bow)) };
+                towers.push((kind, t, at));
+            }
+            Err(why) => return println!("no {}: {why}", kind.name()),
+        }
+    }
+    for _ in 0..600 {
+        game.tick();
+    }
+    let out = |name: &str| Path::new(&args.out).join(format!("{name}.png"));
+    let mut renderer = Renderer::new();
+    let cam = Camera { x: 512.0, y: 444.0, zoom: 1 };
+    let mut frame = Frame::new(260, 70);
+    renderer.render(&game, &cam, &mut frame, 0.0);
+    save_png(&frame, &out("blast_towers"), 5);
+    // (Nothing of the towers' to shoot with, till the pictures of the dead
+    // coming are taken.)
+    for k in 0..120u32 {
+        game.skeletons.push(Skeleton::new(900 + k, 468.0 + (k % 12) as f32 * RAID_FILE, 700.0 + (k / 12) as f32 * RAID_RANK, DeadKind::Skeleton));
+    }
+    let rings = |at: (f32, f32), fire: bool, thick: usize| {
+        let mut v = vec![Ring { at, r: CANNON_BLAST, colour: white, thick }];
+        if fire {
+            v.push(Ring { at, r: CANNON_FIRE, colour: orange, thick });
+        }
+        v
+    };
+    let count = |game: &Game, at: (f32, f32), r: f32| game.skeletons.iter().filter(|s| (s.x - at.0).hypot(s.y - at.1) < r).count();
+    let mut frame = Frame::new(200, 130);
+    // Coming on: their front 80 px out from the wall.
+    for _ in 0..4000 {
+        game.tick();
+        if game.skeletons.iter().map(|s| s.y).fold(f32::MAX, f32::min) < 448.0 + 80.0 {
+            break;
+        }
+    }
+    if let Some((at, n)) = densest(&game) {
+        let cam = Camera { x: at.0, y: at.1, zoom: 1 };
+        renderer.render(&game, &cam, &mut frame, 0.0);
+        save_png_rings(&frame, &cam, &rings(at, true, 2), &out("blast_army"), 5);
+        println!("coming on: {n} in the densest blast, {} within the blast ring, {} within the fire's", count(&game, at, CANNON_BLAST), count(&game, at, CANNON_FIRE));
+    }
+    // At the wall: till most of them crowd its face.
+    for _ in 0..6000 {
+        game.tick();
+        let at_wall = game.skeletons.iter().filter(|s| s.y < 448.0 + 24.0).count();
+        if at_wall * 10 >= game.skeletons.len() * 7 {
+            break;
+        }
+    }
+    if let Some((at, n)) = densest(&game) {
+        let cam = Camera { x: at.0, y: at.1 - 10.0, zoom: 1 };
+        renderer.render(&game, &cam, &mut frame, 0.0);
+        save_png_rings(&frame, &cam, &rings(at, true, 2), &out("blast_wall"), 5);
+        println!("at the wall: {n} in the densest blast, {} within the blast ring, {} within the fire's", count(&game, at, CANNON_BLAST), count(&game, at, CANNON_FIRE));
+    }
+    // The cannon given its shells: its first burst, ringed one pixel thin.
+    let cannon = towers.iter().find(|t| t.0 == Kind::CannonTower).map(|t| t.1).unwrap_or(0);
+    game.put(cannon, Cargo::FireShells, CANNON_SHELLS);
+    let mut frame = Frame::new(120, 80);
+    for _ in 0..2000 {
+        game.tick();
+        let Some(b) = game.blasts.first().copied() else { continue };
+        let age = game.clock.tick - b.tick;
+        if age == 2 {
+            let cam = Camera { x: b.x, y: b.y, zoom: 1 };
+            renderer.render(&game, &cam, &mut frame, 0.0);
+            save_png_rings(&frame, &cam, &rings((b.x, b.y), false, 1), &out("blast_burst"), 6);
+        }
+        if age == CANNON_FIRE_TICKS / 2 {
+            let cam = Camera { x: b.x, y: b.y, zoom: 1 };
+            renderer.render(&game, &cam, &mut frame, 0.0);
+            save_png_rings(&frame, &cam, &rings((b.x, b.y), true, 1), &out("blast_fire"), 6);
+            println!("the burst at ({:.0}, {:.0}), {} of the dead within its ring", b.x, b.y, count(&game, (b.x, b.y), CANNON_BLAST));
+            break;
+        }
+    }
+    // The towers' reaches, each in its colour.
+    let mut frame = Frame::new(420, 380);
+    let cam = Camera { x: 512.0, y: 440.0, zoom: 2 };
+    renderer.render(&game, &cam, &mut frame, 0.0);
+    let reach: Vec<Ring> = towers.iter().map(|&(kind, _, at)| match kind {
+        Kind::Tower => Ring { at: (at.x, at.y), r: BOW_RANGE * TOWER_REACH, colour: [120, 220, 120], thick: 2 },
+        Kind::Ballista => Ring { at: (at.x, at.y), r: BALLISTA_RANGE, colour: [110, 170, 255], thick: 2 },
+        _ => Ring { at: (at.x, at.y), r: CANNON_RANGE, colour: orange, thick: 2 },
+    }).collect();
+    save_png_rings(&frame, &cam, &reach, &out("blast_reaches"), 2);
+}
+
 /// One of every building, at several angles, on open ground: to see that each
 /// can be told apart and that roofs are lit from one side whatever way they turn.
 fn gallery(args: &Args) {
@@ -3639,6 +3896,23 @@ fn gallery(args: &Args) {
             println!("  could not place {}: {e}", kind.name());
         }
     }
+    // The black powder buildings (`config::BLACK_POWDER`), facing south and
+    // turned: the powder maker, the cannon maker with two cannons cast, the
+    // bomb forge, and the explosive storage half full.
+    for (kind, x) in [(Kind::PowderMaker, 830.5), (Kind::CannonMaker, 935.5), (Kind::BombForge, 1040.5), (Kind::ExplosiveStorage, 1130.5)] {
+        for (y, degrees) in [(1090.5, 90.0f32), (1205.5, 20.0)] {
+            let (s, c) = degrees.to_radians().sin_cos();
+            match game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {
+                Ok(i) if kind == Kind::CannonMaker => game.buildings[i as usize].as_mut().unwrap().stored = 2,
+                Ok(i) if kind == Kind::ExplosiveStorage => {
+                    game.put(i, Cargo::FireShells, EXPLOSIVE_SHELLS / 2);
+                    game.put(i, Cargo::Powder, EXPLOSIVE_POWDER / 2);
+                }
+                Ok(_) => {}
+                Err(e) => println!("  could not place {}: {e}", kind.name()),
+            }
+        }
+    }
     // Something in store, for the storage yards' piles to show.
     let yards: Vec<u16> = (0..game.buildings.len() as u16).filter(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::StorageYard)).collect();
     for (cargo, share) in [(Cargo::Wood, 0.75), (Cargo::Stone, 0.5), (Cargo::Coal, 0.33), (Cargo::IronOre, 0.25)] {
@@ -3684,7 +3958,7 @@ fn gallery(args: &Args) {
             _ => {}
         }
     }
-    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 660, 390.0, 1145.0)];
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 660, 390.0, 1145.0), ("gallery_black_powder", 420, 985.0, 1145.0)];
     for (name, w, x, y) in big_shots {
         let mut frame = Frame::new(w, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
@@ -3925,6 +4199,29 @@ fn assault(args: &Args) {
             Err(why) => println!("no soldiers: {why}"),
         }
     }
+    // Black powder: `AF_CANNONS` cannon towers along the east side, staffed,
+    // their stores full (kept full with `AF_REFILL=1`: how they do with
+    // shells never short).
+    let (cannons, refill) = (env("AF_CANNONS", 0), env("AF_REFILL", 0) != 0);
+    let mut cannon_towers: Vec<u16> = Vec::new();
+    for k in 0..cannons {
+        let y = c - half + (k as f32 + 0.5) * 2.0 * half / cannons as f32;
+        // (Not on the gatehouse.)
+        let y = if (y - c).abs() < 40.0 { c + 40.0 } else { y };
+        let at = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::CannonTower, x: c + r + 0.5, y: y + 0.5, dx: 1.0, dy: 0.0 });
+        match game.place_built(at) {
+            Ok(t) => {
+                game.put(t, Cargo::FireShells, CANNON_SHELLS);
+                let _ = game.apply(Command::Hire(t, CANNON_CREW as u8, crate::sim::war::Arm::Bow));
+                cannon_towers.push(t);
+            }
+            Err(why) => println!("no cannon tower at y {y:.0}: {why}"),
+        }
+    }
+    let mut shells = 0u32;
+    // (Each tower's shells as last seen, and when it fell, if it did.)
+    let mut seen_shells: Vec<u32> = vec![CANNON_SHELLS; cannons as usize];
+    let mut fell: Vec<Option<u64>> = vec![None; cannons as usize];
     // (The ways mapped with the wall standing; the bowmen up.)
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
         game.tick();
@@ -3967,6 +4264,20 @@ fn assault(args: &Args) {
     while tick < 9000 && !game.skeletons.is_empty() {
         game.tick();
         tick = game.clock.tick - start;
+        // (The shells shot, by what is gone from the towers' stores while
+        // they stand; and when each falls.)
+        for (k, &t) in cannon_towers.iter().enumerate() {
+            let Some(have) = game.buildings[t as usize].as_ref().filter(|b| b.kind() == Kind::CannonTower).map(|b| b.goods[Cargo::FireShells as usize]) else {
+                fell[k].get_or_insert(tick);
+                continue;
+            };
+            shells += seen_shells[k].saturating_sub(have);
+            seen_shells[k] = have;
+            if refill && have < CANNON_SHELLS {
+                game.put(t, Cargo::FireShells, CANNON_SHELLS - have);
+                seen_shells[k] = CANNON_SHELLS;
+            }
+        }
         let mut bins = [false; 160];
         let (mut at, mut by_gate, mut on, mut inside) = (0, 0, 0, 0);
         let (mut post, mut mirror) = (0u32, 0u32);
@@ -4024,6 +4335,10 @@ fn assault(args: &Args) {
                 }
             }
         }
+    }
+    if !cannon_towers.is_empty() {
+        println!("cannon towers brought down at ticks {:?}", fell);
+        println!("{} cannon towers shot {shells} fire shells in {tick} ticks: {} of {all} slain, {:.1} to a shell", cannon_towers.len(), game.slain, game.slain as f32 / shells.max(1) as f32);
     }
     let mut ticks: Vec<u64> = touched.values().copied().collect();
     ticks.sort_unstable();

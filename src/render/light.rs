@@ -145,6 +145,15 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
                 lamps.push(Lamp::new(fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7));
             }
         }
+        // A fire shell's burst and its wave of fire.
+        for b in game.blasts.iter().filter(|b| b.ring(game.clock.tick).is_some()) {
+            let (fx, fy) = cam.to_frame(fw, fh, b.x, b.y);
+            let r = ((crate::config::CANNON_FIRE + 50.0) / z).max(1.5);
+            if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
+                continue;
+            }
+            lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 1.4 * dark.powf(0.7)));
+        }
         // A forest fire's burning edge.
         for f in game.wildfires.iter().filter(|f| f.out == 0) {
             let (fx, fy) = cam.to_frame(fw, fh, f.x, f.y);

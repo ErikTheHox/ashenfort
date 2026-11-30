@@ -673,7 +673,7 @@ toward the dead, every `wall::BATTLEMENT` px past `MERLON`; a bar at each way in
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
-it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (10) across is laid pixel by pixel (`raster`), each
+it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (15; 10 until 2026-11-30) across is laid pixel by pixel (`raster`), each
 pixel keeping how far along (s) and across (d) it lies; `material(s, d)` gives stakes on the
 faces and the walkway's planks. `Game::plan_line` does all the work once - snaps an end onto a
 line of its kind within `WALL_SNAP`, else carries it into rock or water (`seal`, and a spur
@@ -694,6 +694,28 @@ dead go by their own map-wide field to the hall built over those costs (`Game::d
 refreshed with `far`), climbing a wall at `WALL_CLIMB_PACE` and wading a moat at
 `MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
+
+**Stairs pulled down alone (2026-11-30).** A wall's own stairs are pixels of its sections
+(laid with it, `plan_samples`), ramparts a building of their own; both are in `Line::stairs`.
+`Game::stairs_at` finds the stair with a step at a point (`stair_pixels` at each `st`, its place
+as a rampart's pose, `stair_pose`), and `Command::Bulldoze` asks it first:
+`pull_down_stairs` demolishes ramparts, or takes the wall's own steps out of their section's
+`Piece` and unstamps them, drops `st` from `stairs` and rebuilds the nav round them. The
+Clear tool's hover marks the stair, not the wall. The gatehouse's corner stones are four more
+parts of `GATEHOUSE` (`GATE_CORNER`); the stairs a wall lays beside a gatehouse stand clear of
+them (`stair_spots`' `by_gate`).
+
+**Moats waded by the living (2026-11-30).** A cell shut by a moat alone - its water (`M_MOAT`)
+and its banks' earth (`M_SITE`), no wall or trench in it, too little else to shut it - is open
+in `scan_cell` at base `COST_MOAT` (66: grass is 20, and wading is 0.3 of the pace), its wear 0;
+`blurred_cost` gives it no road's discount. So villagers' fields (`cost`), their carts, and
+soldiers' (`wade`, the rough grid, a company's field) lead across it where the way round is
+dearer. `dead_cost` tells the cell by that base (no other ground's base is 66: a const check)
+and gives it `COST_CLIMB`, as before. On the pixels, `World::pace_at` gives a moat's water
+`MOAT_WADE_PACE` (villagers, carts, `walk_secs`); `Game::wades` opens a moat's water and banks
+(`World::moat_bank`, also the dead's `Lay::blocked`) to a soldier's `step_to`, and `in_water`
+counts a moat, so soldiers and a company's anchor wade it at `MOAT_WADE_PACE`. Formation places
+(`open_to_soldiers`) still keep out of it; a villager's idle steps (`open_px`) too.
 
 **Streams waded (2026-11-26).** A cell shut by water alone, none of it deep, the sea or a
 mountain, where the water is narrow (`nav::narrow`: the shortest run of water through the cell's
@@ -2549,6 +2571,15 @@ something (prey, a building it tears at), in the town (`reached`, or its cell's 
 `DIR_GOAL`), or with no way known, is met where it stands, as soon as the company can get there.
 The dead in the air are not gone after (`lie_in_wait` leaves them out): they outfly a company.
 A new place within `GUARD_SHIFT` of the last keeps the last (no shuffling as the dead move on).
+A company of bowmen alone (every member's `arm.bow()`; since 2026-11-30) goes by `bow_aim`
+instead: its `Ground` is made with the gatehouses' cells shut (`Ground::new`'s `gates`, kept
+apart by `Ground::gated`), so it never routes out through one; any of the dead within
+`BOW_RANGE` of the anchor is `Aim::Fight` and `step_companies` lets it hold there
+(`hold` infinite for a company keeping its ground with no front line); `bow_place` stands it
+where it is when one of the `GUARD_TRACED` nearest of the dead has its way within `BOW_STAND`
+of the anchor, else takes it to the cell of its ground nearest the anchor that has the nearest
+of the dead within `BOW_STAND`, none of the other companies - where they stand or are going (their `lie`) - within `COMPANY_ROOM`. A camp's
+watch posts go through `near_side` from its centre (`lay_camp`).
 A blade breaks from the line only for the dead he can walk straight to (`nearest_on_foot`,
 `open_walk`: every cell on the line open on the soldiers' grid) - not one in a river or over it,
 which `go_to` would have taken him round to by a bridge. `tests/guard.rs`.
@@ -2717,7 +2748,9 @@ the building go (`Close::Pinned`/`PinnedPanel` alike; `Held`/`HeldPanel` alike).
 
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
 garrison is pinned and on its ARMY tab; its card, on its STORE tab, then lays its goods four to a row to leave it room) and the
-picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
+picked company's order menu (`order_menu`, `Session::picked`; placed above the minimap by
+`laid_panels`, only where no panel open stands - else docked among them as before; `card_foot` keeps
+the cards off it, `corner_menu`), each an `ArmyPanel` of pieces -
 text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
 and hit-tested from the one layout. Each arm the garrison raises is a row as a smith's recipe
 (2026-11-26): its `kit` (and a quiver for bowmen) as goods icons with the store's figures, `WARN`
@@ -2803,6 +2836,50 @@ Per frame:
    rise from those in view. `Kind::SulphurMine` is a mine by `Kind::quarries`, so all that is
    written for mines holds for it; it works by a stock of its own (`SULPHUR_KEEP`,
    `Game::work_wanted`), not by an aim of the plan's, so the villagers never found one.
+   **The black powder workshops** are plain workshops: `npc::recipe` has what is carried to
+   each (sulphur; iron ingots), `npc::extras` the rest of each batch (coal and the barrel; a
+   barrel of powder; a cannon's wood and coal - taken together when the batch is done, so
+   nothing is used up while one is missing), `haul::supplies` what each keeps of those, and
+   `Game::stocked_up` when each stops (`POWDER_KEEP`, `SHELL_KEEP`, `CANNON_KEEP`). They are
+   `building::FETCHERS`. A cannon maker's iron is kept for `CANNON_HELD` cannons
+   (`Game::input_target`), not for a day's work. Their costs are `Kind::powder_cost`, taken as
+   they are (`raised` passes `Kind::black_powder` over). The explosive storage is a military
+   store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
+   what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as
+   `CANNON_PILES` in the cannon maker's. A yard that is the last part of either is railed, not
+   walled (the outline in `Pose::material`).
+   **The cannon tower** (`Kind::CannonTower`) goes wherever a tower and a ballista do (every
+   list of the two has it), and with the ballista is a `Kind::gun`: a machine its crew works at
+   `war::gun_places`, with no kit. `Kind::build_costs` has a fifth good for it, cannons
+   (`cannon_cost`): one, used at the last step of the work. In `man_towers` its crew loads it
+   (`Building::winding`, `CANNON_RELOAD` x `CANNON_CREW` crew-ticks); loaded, with a shell in
+   its store, `Game::fire_cannon` asks `cannon_aim` once in `CANNON_LOOK` ticks. `cannon_aim`
+   puts the dead on the ground within `CANNON_RANGE` into `Squares` of a blast's width, weighs
+   each as a blast's heart by those within `CANNON_BLAST` of it (every few of them when they
+   are more than 400), and gives the middle of the best, carried on by their mean `step` for
+   the shell's flight - or nothing when it holds fewer than `CANNON_WORTH`. The
+   shell is an `Arrow` with `shell` set; where it comes down `Game::blast` hurts the `CANNON_MOST`
+   nearest within the blast and pushes a `war::Blast` onto `Game::blasts`; `burn_blasts` (after
+   `fly_arrows`) hurts the dead the ring passed that tick, the nearest first, till
+   `Blast::burned` is `CANNON_BURN_MOST`, `Blast::ring` being the
+   ring's radius for a tick. Those felled are taken out by `step_dead` as any. The picture:
+   `render::cannons_pass` (the cannon turned to `Building::aim`, its flash while just shot),
+   the shell in `arrows_pass`, `blasts_pass` (burst, ring, charred ground fading), smoke in
+   `particles`, a lamp in `light`. `RAID_MUSTER` is 30 px beyond the cannon's reach while the
+   switch is on. Sounds: `Noise::Cannon` and `Noise::Blast`, played from stand-ins
+   (`art-todo.md`).
+   **The towers are of stone** (since 2026-11-30): `dead::burns` passes over
+   `dead::stone_tower` (the tower, the ballista, the cannon tower), so nothing sets one alight;
+   but `dead::tears` takes them in still - what the dead tear at and a giant clubs was what
+   burns, and a tower that did not burn would have stood for good (as the cannon tower did,
+   2026-11-30, till this). `Kind::stone_cost` gives the tower and the ballista `TOWER_STONE`
+   as it is. A tower on a wall (in a `wall::Line`'s `towers`) is the wall's from before it:
+   `Game::before_wall` (behind its outer face, by the tower's own v) keeps a skeleton there from
+   tearing at it (`building_beside`) or being lured to it (`lure`, `to_lured`); a giant clubs
+   it from anywhere. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
+   distance of its faces, held by `|u|, |v| <= a` and `|u| + |v| <= a * sqrt 2`, bounded as a
+   square where a shape's bounds are asked (2026-11-30); a fire shell's rings are `CANNON_BLAST`
+   12 and `CANNON_FIRE` 20 px since that day (16 and 28 before).
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned

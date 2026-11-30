@@ -284,6 +284,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Logistics),
             Tool::Build(Kind::Armory),
             Tool::Build(Kind::ArrowSupply),
+            Tool::Build(Kind::ExplosiveStorage),
         ],
     ),
     (
@@ -306,6 +307,10 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Weaponsmith),
             Tool::Build(Kind::Arrowsmith),
             Tool::Build(Kind::Leatherworker),
+            // (Black powder: `config::BLACK_POWDER`.)
+            Tool::Build(Kind::PowderMaker),
+            Tool::Build(Kind::CannonMaker),
+            Tool::Build(Kind::BombForge),
         ],
     ),
     (
@@ -322,6 +327,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::TrainingGround),
             // (And after it, for the same reason: 2026-11-29.)
             Tool::Build(Kind::Rampart),
+            // (Black powder: `config::BLACK_POWDER`.)
+            Tool::Build(Kind::CannonTower),
         ],
     ),
 ];
@@ -650,6 +657,11 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::CannonTower => &["A CANNON WORKED BY ITS OWN CREW OF FOUR (STAFF CANNON TOWER), OR FOUR OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A FIRE SHELL AT THE MIDDLE OF THE DENSEST OF THE DEAD, A FIFTH BEYOND A BALLISTA'S REACH: 6 TO ALL WITHIN 12 PX, THEN A WAVE OF FIRE OUT TO 20 PX FOR 2, TEN OF THEM AT MOST EACH - NEVER AT FEWER THAN THREE", "OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
+        Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
+        Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
+        Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
+        Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "STANDS ON A SULPHUR PIT, OF WHICH THERE ARE FEW: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
@@ -681,8 +693,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Rampart => &["STAIRS UP ONTO A WALL WHERE IT HAS NONE: CLICK THE WALL, THEY GO ON ITS INSIDE", "A COMPANY POSTED ON THE WALL GOES UP BY THE NEAREST STAIRS - THE WHITE BARS ARE THE WAYS UP THERE ARE"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BATTER IT DOWN", "OF STONE, AS ITS WALL"],
-        Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT"],
-        Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, TWICE A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON A TOWER'S PLATFORM - SET BY A WALL, IT GOES ONTO IT"],
+        Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT", "OF STONE, IT DOES NOT BURN"],
+        Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, THREE TIMES A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON AN OCTAGONAL TOWER OF STONE, WHICH DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -794,6 +806,10 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Woodwright => "woodwright",
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
+        Kind::PowderMaker => "powder_maker",
+        Kind::CannonMaker => "cannon_maker",
+        Kind::BombForge => "bomb_forge",
+        Kind::ExplosiveStorage => "explosive_storage",
         Kind::Garrison => "garrison",
         Kind::MilitiaHall => "militia_hall",
         Kind::TrainingGround => "training_ground",
@@ -804,6 +820,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Rampart => "ramparts",
         Kind::Tower => "tower",
         Kind::Ballista => "ballista",
+        Kind::CannonTower => "cannon_tower",
         Kind::TownHall => "town_hall",
         _ => "",
     }
@@ -2347,7 +2364,7 @@ impl Session {
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
         // A right click on the map with nothing in hand and a garrison's
         // panel open: its rally point there (the owner, 2026-11-26).
-        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
+        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
         // Any other right click (not a drag) with nothing in hand closes as
         // Esc does - but never asks for the game menu (the owner,
         // 2026-11-26). (With a building in hand it puts it away; a wall
@@ -2583,7 +2600,7 @@ impl Session {
                 // A tower near a wall is set on it.
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
-                    Kind::Tower | Kind::Ballista => self.game.fit_tower(free),
+                    Kind::Tower | Kind::Ballista | Kind::CannonTower => self.game.fit_tower(free),
                     // (A fishery is turned by hand like any other building:
                     // the owner, 2026-11-26. It turned its pier to the water
                     // by itself till then.)
@@ -2799,7 +2816,7 @@ impl Session {
                     }
                 }
             }
-            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::Rampart)) {
+            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::Rampart)) {
                 self.draw_dead_route(target);
                 // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
@@ -2897,6 +2914,12 @@ impl Session {
                     };
                     note = Some((format!("EFFICIENCY {pct}%{shared}"), if pct >= 60 { GOOD } else if pct >= 30 { INK } else { WARN }));
                 }
+            } else if let Some((.., stairs)) = (self.tool == Tool::Bulldoze && !over_ui).then(|| self.game.stairs_at(wx, wy)).flatten() {
+                // Stairs onto a wall: they alone, not the wall (the owner,
+                // 2026-11-30).
+                self.draw_placed(&stairs, false, target);
+                pulling_down = true;
+                note = Some(("CLICK TO PULL DOWN THE STAIRS".to_string(), WARN));
             } else if let (Some(b), Tool::Bulldoze) = (hovered_building, self.tool) {
                 // The demolish tool: the building marked red, what a click does
                 // in red in place of its card, and the tool's picture at the
@@ -2906,7 +2929,7 @@ impl Session {
                 pulling_down = !hall;
                 note = Some((if hall { "THE TOWN HALL STAYS".to_string() } else { format!("CLICK TO PULL DOWN {}", b.kind().name()) }, WARN));
             } else if let Some(b) = hovered_building {
-                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista) {
+                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
@@ -2931,7 +2954,7 @@ impl Session {
                 self.draw_placed(&b.pose, true, target);
                 // (A tower's or ballista's card open: every one's reach, so
                 // the ground no bow covers shows - the owner, 2026-11-24.)
-                if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+                if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                 }
                 // (A farm's: its land, the owner, 2026-11-26.)
@@ -3525,6 +3548,9 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
+            Kind::PowderMaker => format!("{workers} - {} SULPHUR TO WORK ON{held}", b.input),
+            Kind::BombForge => format!("{workers} - {} IRON INGOTS TO WORK ON{held}", b.input),
+            Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
@@ -3546,7 +3572,12 @@ impl Session {
                 let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
                 format!("BALLISTA - {by}, {at} OF {BALLISTA_CREW} AT IT{held}")
             }
-            Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
+            Kind::CannonTower => {
+                let at = g.soldiers.iter().filter(|s| s.visible() && b.pose.contains(s.x, s.y, 1.0)).count();
+                let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
+                format!("CANNON TOWER - {by}, {at} OF {CANNON_CREW} AT IT{held}")
+            }
+            Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage => format!("{}{held}", kind.name()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
             // A tent in one of the homeless's tent cities, not a company's.
@@ -3763,6 +3794,7 @@ impl Session {
             // (How far its bowmen shoot, and the ballista's bolts: the owner, 2026-11-23.)
             Kind::Tower => BOW_RANGE * TOWER_REACH,
             Kind::Ballista => BALLISTA_RANGE,
+            Kind::CannonTower => CANNON_RANGE,
             Kind::Market => MARKET_REACH,
             Kind::Farm => self.game.farm_land(at.0, at.1, i).1 as f32,
             // (A hauler's none: the owner, 2026-11-26.)
@@ -4179,10 +4211,16 @@ impl Session {
 
     /// How far down a card `w` wide at `x` may reach: to the minimap's top
     /// where it stands over it, to the build menu's tabs left of it (the
-    /// owner, 2026-11-28: nothing opens over the minimap or the tabs).
+    /// owner, 2026-11-28: nothing opens over the minimap or the tabs) - and
+    /// to a picked company's order menu above the minimap where it stands
+    /// over that (2026-11-30).
     fn card_foot(&self, x: i32, w: i32, fw: i32, fh: i32) -> i32 {
         let (mx, my, ..) = minimap_rect(fw, fh);
-        if x + w > mx { my - 2 } else { Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4 }
+        let foot = if x + w > mx { my - 2 } else { Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4 };
+        match self.corner_menu(fw, fh) {
+            Some(m) if x < m.x + m.w && x + w > m.x => foot.min(m.y - 2),
+            _ => foot,
+        }
     }
 
     fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, card::Card)> {
@@ -6885,8 +6923,10 @@ mod tests {
     /// Where windows open (the owner, 2026-11-28): the left-hand buttons'
     /// in a row from beside them - the town screen, statistics, the war
     /// panel, none over another; a garrison's panel where its card would be
-    /// (one window, 2026-11-30); a picked company's order menu at the right; and none of them
-    /// over the left-hand buttons or the minimap.
+    /// (one window, 2026-11-30); a picked company's order menu just above
+    /// the minimap, or clear of a panel already standing there, which is
+    /// not moved aside for it (2026-11-30); and none of them over the
+    /// left-hand buttons or the minimap.
     #[test]
     fn windows_open_by_what_opened_them() {
         use crate::sim::building::Pose;
@@ -6913,12 +6953,30 @@ mod tests {
         assert!(!s.card_shown(g) && (p.x + p.w, p.y) == (cx + card.size().0, cy) && p.close == Some(Close::PinnedPanel) && clear(p), "in its card's place, its card not shown: {} + {} by {cx}", p.x, p.w);
         s.game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
         s.picked = vec![s.game.companies[0].id];
+        // (The garrison's panel stays where it was - HIRE was just clicked
+        // there - and the order menu keeps clear of it.)
+        let (gx, gy) = (p.x, p.y);
         let panels = s.army_panels(fw, fh);
-        let menu = panels.last().expect("the order menu");
-        assert!(menu.close == Some(Close::Picked) && menu.x + menu.w <= p.x && clear(menu), "the order menu left of the garrison's panel");
+        let (gp, menu) = (panels.first().expect("the garrison's panel"), panels.last().expect("the order menu"));
+        assert_eq!((gp.x, gp.y), (gx, gy), "the garrison's panel not moved aside");
+        assert!(menu.close == Some(Close::Picked) && clear(menu) && (gp.x + gp.w <= menu.x || menu.x + menu.w <= gp.x || gp.y + gp.h <= menu.y || menu.y + menu.h <= gp.y), "the order menu clear of it");
+        // The town plan open: the menu left of it, not over it.
+        s.pinned = s.game.hall;
+        let plan = s.plan_panel(fw, fh).expect("the town plan");
+        let menu = s.army_panels(fw, fh).pop().expect("the order menu");
+        assert!(menu.x + menu.w <= plan.x || menu.y >= plan.y + plan.h, "the order menu clear of the town plan");
+        // Alone: just above the minimap's frame, flush with its right edge
+        // (2026-11-30), its buttons as wide as their words.
         s.pinned = None;
         let panels = s.army_panels(fw, fh);
-        assert!(panels.len() == 1 && panels[0].x > fw / 2 && clear(&panels[0]), "alone, at the right: {}", panels[0].x);
+        let (_, _, mw, _) = minimap_rect(fw, fh);
+        let menu = &panels[0];
+        assert!(panels.len() == 1 && (menu.x + menu.w, menu.y + menu.h) == (mx + mw + 4, my - 6), "alone, just above the minimap's frame: {} {}", menu.x, menu.y);
+        assert!(menu.w < 3 * 50 + 2 * 3 + 2 * PANEL_PAD, "buttons as wide as their words: {} wide", menu.w);
+        // No room above the minimap (320 x 180 UI pixels): docked at the right as before.
+        let panels = s.army_panels(320, 180);
+        let (mx, my, ..) = minimap_rect(320, 180);
+        assert!(panels.len() == 1 && (panels[0].x + panels[0].w <= mx || panels[0].y + panels[0].h <= my), "clear of the minimap on a small screen");
     }
 
     /// A picked company's figures are pictures with the words in their tips

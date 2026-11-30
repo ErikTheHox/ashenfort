@@ -3376,7 +3376,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0 });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -3403,7 +3403,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0 });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -3426,7 +3426,7 @@ fn the_bloated_dead_burst() {
     }
     let mut game = Game::with_world(world, 80);
     game.autonomy = false;
-    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(99)), (0, BLOATED_BASE, BLOATED_MOST), "none before the twelfth raid, then more");
+    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(BLOATED_FROM + BLOATED_EVERY), game.bloated_in(99)), (0, 2, 4, 16), "none before the twelfth raid, then two, two more every third raid, up to sixteen (twice as many since 2026-11-30)");
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
     game.add_settlers(4);
     game.set_stock(Cargo::Food, 2_000);
@@ -3452,6 +3452,67 @@ fn the_bloated_dead_burst() {
     game.skeletons.push(d);
     game.tick();
     assert!(game.buildings[house as usize].as_ref().unwrap().burning > 0, "the house set alight");
+}
+
+/// The towers are of stone (the owner, 2026-11-30): a tower and a ballista
+/// cost 40 stone besides their wood, and nothing sets one alight - one of
+/// the bloated bursting at its foot, as it does a house - but the dead
+/// still bring it down: a giant at it clubs it.
+#[test]
+fn a_stone_tower_does_not_burn_but_a_giant_clubs_it() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    assert_eq!((Kind::Tower.stone_cost(), Kind::Ballista.stone_cost()), (40, 40));
+    for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower] {
+        let mut game = bare_game(81);
+        game.place_built(pose(Kind::TownHall, 256.0, 100.0, 0.0, 1.0)).unwrap();
+        let t = game.place_built(pose(kind, 256.0, 300.0, 0.0, -1.0)).unwrap();
+        let mut d = Skeleton::new(0, 256.0, 284.0, DeadKind::Bloated);
+        d.hp = 0;
+        game.skeletons.push(d);
+        game.tick();
+        assert_eq!(game.buildings[t as usize].as_ref().unwrap().burning, 0, "{kind:?} not set alight");
+        let whole = game.buildings[t as usize].as_ref().unwrap().progress;
+        game.skeletons.push(Skeleton::new(1, 256.0, 318.0, DeadKind::Giant));
+        let clubbed = (0..2_000).any(|_| {
+            game.tick();
+            game.buildings[t as usize].as_ref().is_none_or(|b| b.progress < whole)
+        });
+        assert!(clubbed, "{kind:?} clubbed by the giant at it");
+        assert!(game.buildings.iter().flatten().all(|b| b.burning == 0), "{kind:?}: nothing burns");
+    }
+}
+
+/// A tower on a wall is not torn at from before the wall (the owner,
+/// 2026-11-30: "not attackable from the front of the wall, only from on the
+/// wall or on the players side of the wall. giants and units that can
+/// attack the wall can attack towers from the front still"): ten skeletons
+/// crowding its outer face leave it whole; ten at it inside the wall tear
+/// at it; a giant before the wall clubs it.
+#[test]
+fn a_tower_on_a_wall_is_torn_at_only_from_behind_it() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower] {
+        for (who, y) in [(DeadKind::Skeleton, 180.0), (DeadKind::Skeleton, 222.0), (DeadKind::Giant, 180.0)] {
+            let mut game = bare_game(101);
+            game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+            lay(&mut game, Kind::StoneWall, (60.0, 200.0), None, (452.0, 200.0));
+            let p = game.fit_tower(pose(kind, 256.0, 212.0, 1.0, 0.0));
+            let t = game.place_built(p).unwrap();
+            let whole = game.buildings[t as usize].as_ref().unwrap().progress;
+            let many = if who == DeadKind::Giant { 1 } else { 10 };
+            for k in 0..many {
+                game.skeletons.push(Skeleton::new(k, 246.0 + (k % 5) as f32 * 5.0, y + (k / 5) as f32 * if y < 200.0 { -5.0 } else { 5.0 }, who));
+            }
+            let mut hurt = false;
+            for _ in 0..600 {
+                game.tick();
+                hurt |= game.buildings[t as usize].as_ref().is_none_or(|b| b.progress < whole);
+            }
+            let before = y < 200.0;
+            let want = !before || who == DeadKind::Giant;
+            assert_eq!(hurt, want, "{kind:?}: {who:?} {} the wall should {}harm it", if before { "before" } else { "behind" }, if want { "" } else { "not " });
+        }
+    }
 }
 
 /// A garrison's food is brought from the town's stores even when the town
@@ -3683,8 +3744,9 @@ fn raids_and_newcomers_grow_with_the_town() {
     // (Giants and necromancers by how many the field holds: with none on
     // it, a raid brings them all.)
     let day = |w: u32| big.raid_day(w - 1);
-    assert!((3..=6).contains(&big.giants_wanted(day(mid2))), "about four giants by mid Y3: {}", big.giants_wanted(day(mid2)));
-    assert!((30..=50).contains(&big.giants_wanted(day(mid3))), "thirty to fifty by mid Y4: {}", big.giants_wanted(day(mid3)));
+    // (Twice as many giants since 2026-11-30, the owner's.)
+    assert!((6..=12).contains(&big.giants_wanted(day(mid2))), "about eight giants by mid Y3: {}", big.giants_wanted(day(mid2)));
+    assert!((60..=100).contains(&big.giants_wanted(day(mid3))), "sixty to a hundred by mid Y4: {}", big.giants_wanted(day(mid3)));
     assert_eq!(big.giants_in(mid3), big.giants_wanted(day(mid3)), "a raid onto an empty field brings them all");
     assert!(big.necros_in(mid2) >= 1, "a necromancer by mid Y3: {}", big.necros_in(mid2));
     assert!(big.necros_in(mid3) >= 5, "more by mid Y4: {}", big.necros_in(mid3));
@@ -4271,7 +4333,132 @@ fn a_sulphur_mine_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     assert_eq!(game.place(mine).err(), Some("A SULPHUR MINE MUST STAND ON A SULPHUR PIT"));
     game.world.nodes.push((380.0, 380.0, ashenfort::world::ORE_SULPHUR));
     game.place(mine).unwrap();
-    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20], "wood, stone, bricks, iron ingots");
+    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0], "wood, stone, bricks, iron ingots (and no cannon)");
+}
+
+/// Black powder, the chain (the owner, 2026-11-30): with sulphur, coal,
+/// barrels and iron in store, the powder maker fills barrels of black
+/// powder, the bomb forge makes fire shells of them and of iron, and the
+/// explosive storage gathers the shells. Each waits for the one before it,
+/// built: the powder maker for a sulphur mine, the bomb forge and the
+/// cannon maker for the powder maker.
+#[test]
+fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
+    if !BLACK_POWDER {
+        return;
+    }
+    let mut game = bare_game(62);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR MINE BEFORE A BLACK POWDER MAKER"));
+    assert_eq!(game.locked(Kind::CannonMaker), Some("BUILD A SMELTER BEFORE A CANNON MAKER"));
+    assert_eq!(game.locked(Kind::BombForge), Some("BUILD A BLACK POWDER MAKER BEFORE A BOMB FORGE"));
+    assert_eq!(game.locked(Kind::ExplosiveStorage), Some("BUILD A BLACK POWDER MAKER BEFORE AN EXPLOSIVE STORAGE"));
+    game.world.nodes.push((90.0, 420.0, ashenfort::world::ORE_SULPHUR));
+    game.place_built(pose(Kind::SulphurMine, 90.0, 420.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::PowderMaker), None);
+    game.place_built(pose(Kind::PowderMaker, 180.0, 300.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::BombForge), None);
+    game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
+    let store = game.place_built(pose(Kind::ExplosiveStorage, 350.0, 300.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0, 0], "the owner's figures, as they are");
+    game.add_settlers(24);
+    game.set_stock(Cargo::Food, 1_000);
+    for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Iron, 120)] {
+        game.set_stock(c, n);
+    }
+    run(&mut game, 4 * DAY_TICKS);
+    let b = game.buildings[store as usize].as_ref().unwrap();
+    let (shells, powder) = (b.goods[Cargo::FireShells as usize], b.goods[Cargo::Powder as usize]);
+    assert!(shells > 0, "fire shells in the explosive storage: {shells} there, {} in the town, {} barrels of powder", game.count(Cargo::FireShells), game.count(Cargo::Powder));
+    assert!(shells <= EXPLOSIVE_SHELLS && powder <= EXPLOSIVE_POWDER, "no more than it keeps: {shells} shells, {powder} barrels");
+    assert!(game.count(Cargo::Sulphur) < 60 + 4 * 30 && game.count(Cargo::Barrels) < 30, "sulphur and barrels used");
+}
+
+/// Black powder, the cannon tower (the owner, 2026-11-30): built with a
+/// cannon and iron ingots; its own crew of four at the cannon, fire shells
+/// in its store, it shells the densest of the dead in its reach - not the
+/// few nearer by - and the one shell fells most of that group, its blast and
+/// its wave of fire together; at two of the dead it never shoots.
+#[test]
+fn a_cannon_tower_shells_the_densest_of_the_dead() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    if !BLACK_POWDER {
+        return;
+    }
+    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [39, 40, 0, 10, 1], "wood, stone, bricks, iron ingots, cannons");
+    for mass in [true, false] {
+        let mut game = bare_game(61);
+        game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+        for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+            game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+        }
+        let b = game.place_built(pose(Kind::CannonTower, 256.0, 230.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(20);
+        game.set_stock(Cargo::Food, 1_000);
+        game.apply(Command::Hire(b, CANNON_CREW as u8, Arm::Bow)).unwrap();
+        let at_it = |game: &Game| game.soldiers.iter().filter(|s| s.visible() && game.buildings[b as usize].as_ref().unwrap().pose.contains(s.x, s.y, 1.0)).count();
+        let crewed = (0..DAY_TICKS).any(|_| {
+            game.tick();
+            assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(b)), "no guard takes up a cannon");
+            at_it(&game) == CANNON_CREW
+        });
+        assert!(crewed, "its crew of four should come to it: {} there", at_it(&game));
+        // Two of the dead near by, to one side; and, the first time, a
+        // dozen in close order further off, to the other.
+        let mut id = 0;
+        let mut dead = |game: &mut Game, x: f32, y: f32| {
+            id += 1;
+            game.skeletons.push(Skeleton::new(id, x, y, DeadKind::Skeleton));
+        };
+        dead(&mut game, 120.0, 330.0);
+        dead(&mut game, 150.0, 345.0);
+        let far = (400.0, 440.0);
+        if mass {
+            for k in 0..12 {
+                dead(&mut game, far.0 + (k % 4) as f32 * 7.0, far.1 + (k / 4) as f32 * 7.0);
+            }
+        }
+        // (Its shells once the dead are on their way: set down standing,
+        // they are not yet going anywhere for it to lead its aim by.)
+        run(&mut game, 40);
+        game.buildings[b as usize].as_mut().unwrap().goods[Cargo::FireShells as usize] = CANNON_SHELLS;
+        game.fire_shells = CANNON_SHELLS;
+        let mut first = None;
+        // (The dozen's middle as it was the tick before: the blast takes
+        // those it fells out of the count.)
+        let mut middle = far;
+        for _ in 0..DAY_TICKS / 8 {
+            game.tick();
+            if first.is_none()
+                && let Some(blast) = game.blasts.first()
+            {
+                first = Some(((blast.x - middle.0).hypot(blast.y - middle.1), (blast.x - 256.0).hypot(blast.y - 230.0), game.clock.tick));
+            }
+            if first.is_none() {
+                let group: Vec<(f32, f32)> = game.skeletons.iter().filter(|s| s.id > 2).map(|s| (s.x, s.y)).collect();
+                let n = group.len().max(1) as f32;
+                middle = (group.iter().map(|p| p.0).sum::<f32>() / n, group.iter().map(|p| p.1).sum::<f32>() / n);
+            }
+            // (The first shell's blast and its wave of fire, and no more.)
+            if first.is_some_and(|(.., at)| game.clock.tick == at + CANNON_FIRE_TICKS + 2) {
+                break;
+            }
+        }
+        let shells = game.buildings[b as usize].as_ref().unwrap().goods[Cargo::FireShells as usize];
+        if !mass {
+            assert!(first.is_none() && shells == CANNON_SHELLS, "no shell spent on two of the dead: {first:?}, {shells} shells");
+            continue;
+        }
+        let (off, from, _) = first.expect("a shell at the mass");
+        assert!(off < 12.0, "at the middle of the dozen, not at the two near by: {off:.0} px off");
+        assert!(from > BALLISTA_RANGE * 0.5 && from < CANNON_RANGE, "from afar: {from:.0} px");
+        assert_eq!(shells, CANNON_SHELLS - 1, "one shell from its store");
+        assert!(game.slain >= 8, "the one shell felled most of the dozen: {} slain, {} of the dead left", game.slain, game.skeletons.len());
+    }
 }
 
 /// The villagers' first tavern goes as near the hall as it fits: houses
@@ -8125,6 +8312,68 @@ fn wall_placement_rules_and_joins() {
     assert!((start.x - 200.0).abs() < 1.0 && (start.y - 80.0).abs() < 1.0, "starting exactly on its end: {:.1},{:.1}", start.x, start.y);
 }
 
+/// A gatehouse is stone (the owner, 2026-11-30: "make the gate house in
+/// stone and not wood, visually i mean, add corner stones or protruding
+/// corners like the tower has"): every pixel of one built is the stone
+/// wall's or the way through - so the dead still take it for the wall -
+/// and a corner stone stands out past each corner, beyond both its sides.
+#[test]
+fn a_gatehouse_is_stone_with_a_stone_at_each_corner() {
+    let mut game = bare_game(59);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    lay(&mut game, Kind::StoneWall, (60.0, 256.0), None, (452.0, 256.0));
+    let g = game.cut_gate(256.0, 256.0).unwrap();
+    game.finish(g);
+    let gate = game.buildings[g as usize].as_ref().unwrap().pose;
+    let mut odd = Vec::new();
+    gate.pixels(0.0, |x, y, _, _| {
+        let c = game.world.cover[game.world.idx(x as usize, y as usize)];
+        if !is_stone_wall(c) && c != M_GATE {
+            odd.push((x, y, c));
+        }
+    });
+    assert!(odd.is_empty(), "all stone or the way through: {odd:?}");
+    let (u, v) = (GATEHOUSE_LEN / 2.0 + GATE_CORNER / 2.0 - 1.5, WALL_WIDTH / 2.0 + 4.0 + GATE_CORNER / 2.0 - 1.5);
+    for (su, sv) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+        let (x, y) = gate.world(su * u, sv * v);
+        assert!(is_stone_wall(game.world.cover[game.world.idx(x as usize, y as usize)]), "a corner stone out past its corner at {x},{y}");
+    }
+}
+
+/// Stairs onto a wall come down alone (the owner, 2026-11-30: "allow the
+/// destruction of ramparts up onto the wall during construction and
+/// after"): Clear on the wall's own stairs, the wall going up and again
+/// built, takes those steps and nothing else - the wall keeps every
+/// section, the steps are open ground and do not come back as it is
+/// finished; on ramparts set on it, they alone, even where a step lies
+/// against the wall's face.
+#[test]
+fn stairs_come_down_alone_and_the_wall_stays() {
+    for built in [false, true] {
+        let mut game = bare_game(58);
+        game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+        let plan = game.plan_line(Kind::StoneWall, (60.0, 256.0), None, (452.0, 256.0), false);
+        let wall = game.place_line(plan, built).unwrap();
+        let counts = |g: &Game| g.lines[wall as usize].as_ref().map(|l| (l.sections.len(), l.stairs.len())).unwrap();
+        let (sections, stairs) = counts(&game);
+        assert!(stairs >= 2, "the wall lays stairs of its own: {stairs}");
+        let step = (200..300).flat_map(|y| (60..452).map(move |x| (x as f32 + 0.5, y as f32 + 0.5))).find(|&(x, y)| game.stairs_at(x, y).is_some()).expect("a step of the wall's own stairs");
+        let (_, st, _) = game.stairs_at(step.0, step.1).unwrap();
+        let steps = game.lines[wall as usize].as_ref().map(|l| ashenfort::sim::wall::stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH)).unwrap();
+        game.apply(Command::Bulldoze(step.0, step.1)).unwrap();
+        assert_eq!(counts(&game), (sections, stairs - 1), "the wall whole, one stair the fewer (built: {built})");
+        for i in game.lines[wall as usize].as_ref().unwrap().sections.clone() {
+            game.finish(i);
+        }
+        assert!(steps.iter().all(|&(x, y, _)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING), "its steps open ground, the wall finished (built: {built})");
+        // Ramparts set on it: they alone, from a step by the wall's face.
+        let r = (0..60).find_map(|k| game.add_rampart(100.0 + k as f32 * 5.0, 256.0).ok()).expect("ramparts set on the wall");
+        let face = game.buildings[r as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter().map(|&(x, y, ..)| (x as f32 + 0.5, y as f32 + 0.5)).min_by(|a, b| (a.1 - 256.0).abs().total_cmp(&(b.1 - 256.0).abs())).unwrap();
+        game.apply(Command::Bulldoze(face.0, face.1)).unwrap();
+        assert!(game.buildings[r as usize].is_none() && counts(&game).0 == sections, "the ramparts gone, the wall whole (built: {built})");
+    }
+}
+
 /// A moat dug along a wall lies outside it, its length, with a gap before
 /// each gatehouse; it shuts the ground it lies on.
 #[test]
@@ -8153,6 +8402,41 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
     game.nav.rebuild(&game.world);
     let c = CELL as f32;
     assert!(game.nav.cost_at((before.0 / c) as i32, (before.1 / c) as i32) > 0, "the way out of the gatehouse stays open");
+}
+
+/// The living wade a moat, slowly (the owner, 2026-11-30: "make the moats
+/// thicker like 50% thicker, make it so normal soldiers, and npcs can walk
+/// across moats slowly"): one dug with no gap is 12 px of water, the ways of
+/// villagers and soldiers lead across it - each of its cells dearer than
+/// grass - the dead still pay COST_CLIMB there, and its water is walked at
+/// MOAT_WADE_PACE.
+#[test]
+fn the_living_wade_a_moat_slowly() {
+    let mut game = bare_game(57);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    lay(&mut game, Kind::Moat, (60.0, 256.0), None, (452.0, 256.0));
+    game.nav.rebuild(&game.world);
+    let water: Vec<usize> = (200..312).map(|y| game.world.idx(256, y)).filter(|&i| game.world.cover[i] == M_MOAT).collect();
+    assert!(water.len() >= 11, "15 px across, 12 of them water: {}", water.len());
+    // The way from 70 px north of it to 70 px south: straight through
+    // (under 45 cells), not round an end of it (103 without the wading).
+    let n = game.nav.n;
+    let goal = (256 / CELL, 330 / CELL);
+    let cells = |grid: &[u8]| {
+        let f = build_field(grid, n, goal, None);
+        let (mut x, mut y, mut k) = (256 / CELL as i32, 180 / CELL as i32, 0);
+        while f.dir_at(x, y) < ashenfort::sim::nav::DIR_GOAL && k < 1_000 {
+            let (dx, dy) = ashenfort::sim::nav::DIRS[f.dir_at(x, y) as usize];
+            (x, y, k) = (x + dx, y + dy, k + 1);
+        }
+        k
+    };
+    assert!(cells(&game.nav.cost) < 45 && cells(&game.nav.wade) < 45, "villagers' and soldiers' ways across it: {} and {} cells", cells(&game.nav.cost), cells(&game.nav.wade));
+    let mid = water[water.len() / 2];
+    let (cx, cy) = (256 / CELL as i32, (mid / 512) as i32 / CELL as i32);
+    assert!(game.nav.cost_at(cx, cy) as u32 > 2 * COST_GRASS, "dearer than grass: {}", game.nav.cost_at(cx, cy));
+    assert_eq!(game.nav.dead_costs()[cy as usize * n + cx as usize] as u32, COST_CLIMB, "the dead climb it as before");
+    assert_eq!(game.world.pace_at(mid), MOAT_WADE_PACE, "waded slowly");
 }
 
 /// The wall tool, driven as a player would: press where it starts, drag to
@@ -10125,7 +10409,7 @@ fn beside_a_tower_soldiers_stay_up_on_the_wall() {
 /// away, the wall knowing it; never onto a moat being dug.
 #[test]
 fn a_tower_and_a_ballista_go_onto_a_wall_not_yet_built() {
-    assert_eq!(Kind::Ballista.radius(), Kind::Tower.radius(), "a ballista on a tower's structure");
+    assert!(Kind::Ballista.radius() <= Kind::Tower.radius(), "a ballista's octagon no broader than a tower: {} and {}", Kind::Ballista.radius(), Kind::Tower.radius());
     for (kind, x) in [(Kind::Tower, 150.0), (Kind::Ballista, 350.0)] {
         let mut game = bare_game(101);
         game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();

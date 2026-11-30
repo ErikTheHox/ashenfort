@@ -5,7 +5,7 @@
 //! (their job and their bed) and are kept here, with a simpler life of
 //! their own.
 
-use super::building::{Kind, NONE};
+use super::building::{Kind, Pose, NONE};
 use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, Search, build_field};
 use super::npc::{Cargo, MEALS};
 use super::camp::Work;
@@ -173,6 +173,8 @@ struct Ground {
     /// The spot's cell, and the tick it was made.
     from: (i32, i32),
     made: u64,
+    /// Shut at the gatehouses: a company of bowmen's (`Game::bow_aim`).
+    gated: bool,
     x0: i32,
     y0: i32,
     w: usize,
@@ -184,7 +186,7 @@ struct Ground {
 }
 
 impl Ground {
-    fn new(nav: &super::nav::Nav, at: (f32, f32), tick: u64) -> Ground {
+    fn new(nav: &super::nav::Nav, at: (f32, f32), tick: u64, gated: bool, gates: &[Pose]) -> Ground {
         let c = CELL as f32;
         let from = ((at.0 / c).floor() as i32, (at.1 / c).floor() as i32);
         // (A bow's reach past the ground: the dead close by a company at
@@ -194,7 +196,19 @@ impl Ground {
         let (x0, y0) = ((from.0 - r).max(0), (from.1 - r).max(0));
         let (x1, y1) = ((from.0 + r + 1).min(n), (from.1 + r + 1).min(n));
         let (w, h) = ((x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize);
-        let open: Vec<u8> = (0..h as i32).flat_map(|ly| (0..w as i32).map(move |lx| (x0 + lx, y0 + ly))).map(|(cx, cy)| (nav.wade_at(cx, cy) != 0) as u8).collect();
+        let mut open: Vec<u8> = (0..h as i32).flat_map(|ly| (0..w as i32).map(move |lx| (x0 + lx, y0 + ly))).map(|(cx, cy)| (nav.wade_at(cx, cy) != 0) as u8).collect();
+        // (Through no gatehouse: each cell whose middle it stands over shut.)
+        for g in gates {
+            let r = (g.radius() / c) as i32 + 1;
+            let (gx, gy) = ((g.x / c).floor() as i32, (g.y / c).floor() as i32);
+            for cy in (gy - r).max(y0)..(gy + r + 1).min(y1) {
+                for cx in (gx - r).max(x0)..(gx + r + 1).min(x1) {
+                    if g.contains(cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0, 0.0) {
+                        open[(cy - y0) as usize * w + (cx - x0) as usize] = 0;
+                    }
+                }
+            }
+        }
         // (From the spot's cell, or the open cells nearest it: a post by a
         // house's corner, a garrison's door.)
         let local = |(cx, cy): (i32, i32)| (cx >= x0 && cy >= y0 && cx < x0 + w as i32 && cy < y0 + h as i32).then(|| (cy - y0) as usize * w + (cx - x0) as usize).filter(|&i| open[i] != 0);
@@ -204,7 +218,7 @@ impl Ground {
         }).unwrap_or_default();
         let mut work = super::nav::FieldWork::seeded(&open, (x0 as usize, y0 as usize, w, h), seeds.into_iter());
         work.work(usize::MAX);
-        Ground { from, made: tick, x0, y0, w, h, walk: work.heights() }
+        Ground { from, made: tick, gated, x0, y0, w, h, walk: work.heights() }
     }
 
     /// How far soldiers walk from the spot to this pixel (its cell), if
@@ -332,6 +346,34 @@ pub struct Arrow {
     /// (`Soldier::drill`) - `Game::hit`.
     #[serde(default)]
     pub more: f32,
+    /// A cannon tower's fire shell: where it comes down, a blast
+    /// (`Game::blast`).
+    #[serde(default)]
+    pub shell: bool,
+}
+
+/// Where a fire shell came down, and when: every one of the dead within
+/// CANNON_BLAST took CANNON_HIT there, and from it a wave of fire grows to
+/// CANNON_FIRE px in CANNON_FIRE_TICKS, burning each of the dead it passes
+/// for CANNON_BURN (`Game::burn_blasts`). Kept BLAST_SMOKE_TICKS longer, for
+/// the picture.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Blast {
+    pub x: f32,
+    pub y: f32,
+    pub tick: u64,
+    pub more: f32,
+    /// How many of the dead its fire has burned, of CANNON_BURN_MOST.
+    #[serde(default)]
+    pub burned: u8,
+}
+
+impl Blast {
+    /// How far out its wave of fire is at `tick`, if it still burns.
+    pub fn ring(&self, tick: u64) -> Option<f32> {
+        let age = tick.saturating_sub(self.tick);
+        (age <= CANNON_FIRE_TICKS).then(|| CANNON_BLAST + (CANNON_FIRE - CANNON_BLAST) * age as f32 / CANNON_FIRE_TICKS as f32)
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -534,7 +576,7 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
 /// first, swordsmen.
 pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
-        Kind::Tower | Kind::Ballista => Arm::Bow,
+        Kind::Tower | Kind::Ballista | Kind::CannonTower => Arm::Bow,
         Kind::MilitiaHall => Arm::Militia,
         _ => Arm::Sword,
     }
@@ -542,7 +584,7 @@ pub fn arm_of(b: &Building) -> Arm {
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista)
+    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista | Kind::CannonTower)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -551,13 +593,14 @@ pub fn holds(b: &Building) -> u32 {
     match b.kind() {
         Kind::Tower => TOWER_ARCHERS as u32,
         Kind::Ballista => BALLISTA_CREW as u32,
+        Kind::CannonTower => CANNON_CREW as u32,
         _ => GARRISON_SIZE,
     }
 }
 
 /// A tower or a ballista: a crew of its own, never called out, keeps to it.
 fn crew_post(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower)
 }
 
 /// Where the bowmen on a tower stand, the first first: the platform's four
@@ -582,6 +625,13 @@ const TOWER_PLACES: [(f32, f32); TOWER_ARCHERS] = [
 const TOWER_BEAT: [u64; TOWER_ARCHERS] = [0, 5, 2, 7, 1, 6, 3, 8, 4, 9];
 /// Where a ballista's crew stand: either side of the stock, behind the bow.
 const BALLISTA_PLACES: [(f32, f32); BALLISTA_CREW] = [(-3.0, -2.5), (3.0, -2.5)];
+/// A cannon's crew: two at its breech, two at its muzzle, either side.
+const CANNON_PLACES: [(f32, f32); CANNON_CREW] = [(-3.5, -3.0), (3.5, -3.0), (-4.0, 3.5), (4.0, 3.5)];
+
+/// Where the crew of a machine stands (`Kind::gun`), in its own terms.
+fn gun_places(kind: Kind) -> &'static [(f32, f32)] {
+    if kind == Kind::CannonTower { &CANNON_PLACES } else { &BALLISTA_PLACES }
+}
 
 impl Game {
     /// The company with this id.
@@ -718,7 +768,8 @@ impl Game {
             // back - 2026-11-27: only the first short one was looked at,
             // and swordsmen with no sword kept the bowmen from being raised.)
             // (A ballista's crew works the machine: no kit, no quiver.)
-            let ballista = b.kind() == Kind::Ballista;
+            // (Nor a cannon tower's.)
+            let ballista = b.kind().gun();
             let kitted = |arm: Arm| {
                 let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
                 let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
@@ -1312,7 +1363,7 @@ impl Game {
                         continue;
                     }
                     if crew_post(kind) && company.is_some() {
-                        if kind == Kind::Ballista {
+                        if kind.gun() {
                             self.work_ballista(s, pose, k);
                         } else {
                             self.man_tower(s, pose, k);
@@ -1411,7 +1462,7 @@ impl Game {
                         continue;
                     };
                     // (A ballista's crew has no quiver.)
-                    let quiver = s.arm.bow() && self.kind_of(s.garrison) != Some(Kind::Ballista);
+                    let quiver = s.arm.bow() && !self.kind_of(s.garrison).is_some_and(|k| k.gun());
                     // There - or, gone for better kit and not for want of
                     // arrows, the dead come near: back to their place.
                     let there = (door.0 - s.x).hypot(door.1 - s.y) < 4.0;
@@ -1456,9 +1507,14 @@ impl Game {
             let pose = b.pose;
             // A ballista is worked by the soldiers at it - its own crew, or
             // those of a company posted by it - never by the guards.
-            if b.kind() == Kind::Ballista {
+            // (So is a cannon tower's cannon.)
+            if b.kind().gun() {
                 let crew = self.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count();
-                self.loose_bolt(tower, crew.min(BALLISTA_CREW));
+                if b.kind() == Kind::Ballista {
+                    self.loose_bolt(tower, crew.min(BALLISTA_CREW));
+                } else {
+                    self.fire_cannon(tower, crew.min(CANNON_CREW));
+                }
                 continue;
             }
             // Its own crew takes the first places; the places it leaves
@@ -1509,7 +1565,7 @@ impl Game {
                 let left = (d / ARROW_SPEED).ceil() as u16;
                 // (The town guards are no soldiers: never rallied; only the
                 // tower's training.)
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more });
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more, shell: false });
                 self.hear(Noise::Bow, at.0, at.1);
             }
         }
@@ -1555,8 +1611,133 @@ impl Game {
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
         let rallied = self.buildings[b as usize].as_ref().is_some_and(|b| b.needs & super::content::TAVERN_BIT != 0);
         let more = if rallied { TAVERN_FIGHT } else { 0.0 };
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more });
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more, shell: false });
         self.hear(Noise::Ballista, at.0, at.1);
+    }
+
+    /// What a cannon tower aims at: the middle of the fullest blast among
+    /// the dead on the ground within CANNON_RANGE - of those within
+    /// CANNON_BLAST of one of them, the most - carried on by how they went
+    /// last tick, for as long as the shell flies. None where no blast would
+    /// hold CANNON_WORTH of them: a shell is not spent on stragglers, nor on
+    /// a giant alone. (The dead in reach
+    /// by squares of a blast's width, `Squares`, so each is weighed against
+    /// its neighbours only.)
+    pub fn cannon_aim(&self, b: u16) -> Option<(f32, f32)> {
+        let at = self.buildings.get(b as usize)?.as_ref().map(|b| (b.pose.x, b.pose.y))?;
+        let near: Vec<usize> = (0..self.skeletons.len()).filter(|&k| !self.skeletons[k].kind.flies() && (self.skeletons[k].x - at.0).powi(2) + (self.skeletons[k].y - at.1).powi(2) < CANNON_RANGE * CANNON_RANGE).collect();
+        if near.is_empty() {
+            return None;
+        }
+        let place = |i: u32| (self.skeletons[near[i as usize]].x, self.skeletons[near[i as usize]].y);
+        // (Each counts as one, a giant too: measured 2026-11-30, with a
+        // giant worth three the towers spent seven shells on each giant left
+        // standing alone - the ballistas' work.)
+        let worth = |_: u32| 1u32;
+        let squares = super::squares::Squares::of(CANNON_BLAST, (0..near.len() as u32).map(place));
+        let within = |(x, y): (f32, f32), i: u32| (place(i).0 - x).powi(2) + (place(i).1 - y).powi(2) < CANNON_BLAST * CANNON_BLAST;
+        // (Of a great many, every few of them tried as a blast's heart.)
+        let step = (near.len() / 400).max(1);
+        let mut best: Option<(u32, u32)> = None;
+        for i in (0..near.len() as u32).step_by(step) {
+            let here = place(i);
+            let all: u32 = squares.round(here.0, here.1, 1).filter(|&j| within(here, j)).map(worth).sum();
+            if best.is_none_or(|(most, _)| all > most) {
+                best = Some((all, i));
+            }
+        }
+        let (all, heart) = best.filter(|&(all, _)| all >= CANNON_WORTH)?;
+        let here = place(heart);
+        // (Led by how they all went last tick, not by one of them: each
+        // steps aside for its neighbours as it comes.)
+        let (mut sx, mut sy, mut vx, mut vy) = (0.0, 0.0, 0.0, 0.0);
+        for j in squares.round(here.0, here.1, 1).filter(|&j| within(here, j)) {
+            let (w, step) = (worth(j) as f32, self.skeletons[near[j as usize]].step);
+            (sx, sy, vx, vy) = (sx + place(j).0 * w, sy + place(j).1 * w, vx + step.0 * w, vy + step.1 * w);
+        }
+        let (middle, step) = ((sx / all as f32, sy / all as f32), (vx / all as f32, vy / all as f32));
+        let mut aim = middle;
+        for _ in 0..2 {
+            let ticks = ((aim.0 - at.0).hypot(aim.1 - at.1) / SHELL_SPEED).ceil();
+            aim = (middle.0 + step.0 * ticks, middle.1 + step.1 * ticks);
+        }
+        Some(aim)
+    }
+
+    /// A cannon tower with `crew` at its cannon: loaded a step for each of
+    /// them a tick; loaded, it shoots a fire shell from its store at its aim
+    /// (`cannon_aim`, looked for once in CANNON_LOOK ticks), and is loaded
+    /// again in CANNON_RELOAD ticks with its whole crew.
+    fn fire_cannon(&mut self, b: u16, crew: usize) {
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
+        bd.winding = bd.winding.saturating_sub(crew as u16);
+        if crew == 0 || bd.winding > 0 || bd.goods[Cargo::FireShells as usize] == 0 || !(self.clock.tick + b as u64).is_multiple_of(CANNON_LOOK) {
+            return;
+        }
+        let at = (bd.pose.x, bd.pose.y);
+        let rallied = bd.needs & super::content::TAVERN_BIT != 0;
+        let Some(target) = self.cannon_aim(b) else { return };
+        if self.take(b, Cargo::FireShells, 1) == 0 {
+            return;
+        }
+        self.tally(Cargo::FireShells, 0, 1);
+        let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * SHELL_SPREAD;
+        let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
+        if let Some(Some(bd)) = self.buildings.get_mut(b as usize) {
+            (bd.winding, bd.aim) = (CANNON_RELOAD * CANNON_CREW as u16, (ax, ay));
+        }
+        let left = ((ax - at.0).hypot(ay - at.1) / SHELL_SPEED).ceil().max(1.0) as u16;
+        let more = if rallied { TAVERN_FIGHT } else { 0.0 };
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true });
+        self.hear(Noise::Cannon, at.0, at.1);
+    }
+
+    /// A fire shell comes down at (x, y): every one of the dead on the
+    /// ground within CANNON_BLAST takes CANNON_HIT (`more` harder), and a
+    /// wave of fire sets out from there (`burn_blasts`). Nothing of the
+    /// town's is harmed (the owner, 2026-11-30).
+    fn blast(&mut self, x: f32, y: f32, more: f32) {
+        // (The CANNON_MOST nearest of them, no more.)
+        let mut struck: Vec<(f32, usize)> = (0..self.skeletons.len())
+            .filter(|&k| !self.skeletons[k].kind.flies() && self.skeletons[k].hp > 0)
+            .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
+            .filter(|&(far, _)| far < CANNON_BLAST * CANNON_BLAST)
+            .collect();
+        struck.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for &(_, k) in struck.iter().take(CANNON_MOST) {
+            let hit = self.hit(CANNON_HIT, more);
+            self.skeletons[k].hp = self.skeletons[k].hp.saturating_sub(hit);
+        }
+        self.blasts.push(Blast { x, y, tick: self.clock.tick, more, burned: 0 });
+        self.hear(Noise::Blast, x, y);
+    }
+
+    /// The waves of fire grow: each of the dead on the ground a wave's ring
+    /// passed this tick - between where it was and where it is - takes
+    /// CANNON_BURN, once. A blast is let go BLAST_SMOKE_TICKS after its fire.
+    fn burn_blasts(&mut self) {
+        if self.blasts.is_empty() {
+            return;
+        }
+        let tick = self.clock.tick;
+        let mut blasts = std::mem::take(&mut self.blasts);
+        for b in blasts.iter_mut().filter(|b| b.burned < CANNON_BURN_MOST) {
+            let (Some(now), Some(before)) = (b.ring(tick), b.ring(tick.saturating_sub(1)).filter(|_| tick > b.tick)) else { continue };
+            // (Those still standing, the nearest first, till the fire is spent.)
+            let mut reached: Vec<(f32, usize)> = (0..self.skeletons.len())
+                .filter(|&k| !self.skeletons[k].kind.flies() && self.skeletons[k].hp > 0)
+                .map(|k| ((self.skeletons[k].x - b.x).powi(2) + (self.skeletons[k].y - b.y).powi(2), k))
+                .filter(|&(far, _)| far >= before * before && far < now * now)
+                .collect();
+            reached.sort_by(|a, c| a.0.total_cmp(&c.0).then(a.1.cmp(&c.1)));
+            for &(_, k) in reached.iter().take((CANNON_BURN_MOST - b.burned) as usize) {
+                let hit = self.hit(CANNON_BURN, b.more);
+                self.skeletons[k].hp = self.skeletons[k].hp.saturating_sub(hit);
+                b.burned += 1;
+            }
+        }
+        self.blasts = blasts;
+        self.blasts.retain(|b| tick < b.tick + CANNON_FIRE_TICKS + BLAST_SMOKE_TICKS);
     }
 
     /// A soldier of a tower's own crew, up on it (`drilling`: in sight): at
@@ -1652,9 +1833,9 @@ impl Game {
             !self.crewed(t) && self.buildings[t as usize].as_ref().is_some_and(|b| b.built && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
         })?;
         let b = self.buildings[t as usize].as_ref()?;
-        let spot = if b.kind() == Kind::Ballista {
+        let spot = if b.kind().gun() {
             let j = if c.front < c.members.len() { place.checked_sub(c.front)? } else { place };
-            *BALLISTA_PLACES.get(j)?
+            *gun_places(b.kind()).get(j)?
         } else {
             TOWER_PLACES[place.checked_sub(c.front).filter(|&j| s.arm == Arm::Bow && j < TOWER_ARCHERS)?]
         };
@@ -1666,9 +1847,12 @@ impl Game {
     /// crew winds it (`man_towers`).
     fn work_ballista(&mut self, s: &mut Soldier, pose: Pose, place: usize) {
         s.drilling = true;
-        let spot = BALLISTA_PLACES[place % BALLISTA_CREW];
+        let places = gun_places(pose.kind);
+        let spot = places[place % places.len()];
         stride(s, pose.world(spot.0, spot.1));
-        s.look = self.ballista_aim(s.garrison).unwrap_or((pose.x + pose.dx * 10.0, pose.y + pose.dy * 10.0));
+        // (A cannon's crew looks where it last shot.)
+        let aim = if pose.kind == Kind::CannonTower { self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| b.aim).filter(|&a| a != (0.0, 0.0)) } else { self.ballista_aim(s.garrison) };
+        s.look = aim.unwrap_or((pose.x + pose.dx * 10.0, pose.y + pose.dy * 10.0));
     }
 
     /// The ballista a soldier stands at, if any.
@@ -1682,7 +1866,7 @@ impl Game {
         let Some(b) = self.buildings.get(t as usize).and_then(|b| b.as_ref()) else { return false };
         let at_post = |c: &Company| (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
         // (Any company works a ballista; only one with bowmen mans a tower.)
-        let manning = |c: &Company| b.kind() == Kind::Ballista || c.front < c.members.len();
+        let manning = |c: &Company| b.kind().gun() || c.front < c.members.len();
         self.crewed(t) || self.companies.iter().any(|c| c.formed && c.out && at_post(c) && c.wall.is_none() && manning(c) && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
     }
 
@@ -2117,7 +2301,7 @@ impl Game {
     /// without a way round: not one in the water, nor over it. The rest it
     /// waits for on their way (`lie_in_wait`), looked at afresh every
     /// GUARD_RETHINK ticks. None: none of the dead comes into its ground.
-    fn guard_aim(&mut self, k: usize, base: (f32, f32), anchor: (f32, f32), pace: f32, shoots: bool) -> Aim {
+    fn guard_aim(&mut self, k: usize, base: (f32, f32), anchor: (f32, f32), pace: f32, shoots: bool, bows: bool) -> Aim {
         let tick = self.clock.tick;
         // (None of the dead near: nothing to work out.)
         if self.quarry(GUARD_REACH + GUARD_LOOK, base, shoots).is_none() {
@@ -2129,10 +2313,14 @@ impl Game {
         let c = CELL as f32;
         let from = ((base.0 / c).floor() as i32, (base.1 / c).floor() as i32);
         let ground = match self.companies[k].ground.take() {
-            Some(g) if g.from == from && tick < g.made + GUARD_GROUND_TICKS => g,
-            _ => Ground::new(&self.nav, base, tick),
+            Some(g) if g.from == from && g.gated == bows && tick < g.made + GUARD_GROUND_TICKS => g,
+            _ => {
+                // (A company of bowmen's stops at the gatehouses: `bow_aim`.)
+                let gates: Vec<Pose> = if bows { self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Gate).map(|b| b.pose).collect() } else { Vec::new() };
+                Ground::new(&self.nav, base, tick, bows, &gates)
+            }
         };
-        let aim = self.aim_in(k, &ground, base, anchor, pace, shoots);
+        let aim = if bows { self.bow_aim(k, &ground, base, anchor) } else { self.aim_in(k, &ground, base, anchor, pace, shoots) };
         self.companies[k].ground = Some(ground);
         aim
     }
@@ -2242,6 +2430,77 @@ impl Game {
         Some(Lie { at, look: (self.skeletons[i].x, self.skeletons[i].y), base })
     }
 
+    /// What a company of bowmen alone, keeping the ground round `base`,
+    /// does about the dead, standing at `anchor` (the owner, 2026-11-30:
+    /// "they will not path threw the gate ... they can move inside the
+    /// wall, but should not move if it is not realy needed, if the enemy is
+    /// pathing into there range then just hold where they stand"). Its
+    /// ground stops at the gatehouses (`Ground::new`). Any of the dead in
+    /// its bows' reach: it stands and shoots (`Aim::Fight`, no step toward
+    /// them: `step_companies`). One whose way brings it within reach: it
+    /// stands where it is. Else to the nearest place in its ground that
+    /// has the nearest of them in reach, clear of the other companies
+    /// (`bow_place`). Looked at afresh every GUARD_RETHINK ticks.
+    fn bow_aim(&mut self, k: usize, ground: &Ground, base: (f32, f32), anchor: (f32, f32)) -> Aim {
+        if let Some(d) = self.quarry(BOW_RANGE, anchor, true) {
+            return Aim::Fight(d);
+        }
+        let tick = self.clock.tick;
+        let c = &self.companies[k];
+        if c.lie_at.is_some_and(|at| tick < at + GUARD_RETHINK) {
+            return c.lie.filter(|l| l.base == base).map_or(Aim::None, Aim::Wait);
+        }
+        let lie = self.bow_place(k, ground, base, anchor);
+        let c = &mut self.companies[k];
+        (c.lie, c.lie_at) = (lie, Some(tick));
+        lie.map_or(Aim::None, Aim::Wait)
+    }
+
+    /// `bow_aim`'s place: `anchor` if the way of one of the GUARD_TRACED
+    /// nearest of the dead runs within BOW_STAND of it; else the cell of the
+    /// ground (walked no further than GUARD_REACH) nearest `anchor` with
+    /// the nearest of the dead within BOW_STAND, none of the other
+    /// companies out - where they stand, or where they are going - within
+    /// COMPANY_ROOM of it. None: none of the dead near, or no such place.
+    fn bow_place(&self, k: usize, ground: &Ground, base: (f32, f32), anchor: (f32, f32)) -> Option<Lie> {
+        let c = CELL as f32;
+        let mut near: Vec<(f32, usize)> = (0..self.skeletons.len())
+            .filter(|&i| !self.skeletons[i].kind.flies())
+            .map(|i| ((self.skeletons[i].x - base.0).hypot(self.skeletons[i].y - base.1), i))
+            .filter(|&(r, _)| r < GUARD_REACH + GUARD_LOOK)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        near.truncate(GUARD_TRACED);
+        let first = *near.first()?;
+        let look = |i: usize| (self.skeletons[i].x, self.skeletons[i].y);
+        // Coming into reach on its way: stand.
+        for &(_, i) in &near {
+            let d = &self.skeletons[i];
+            let (mut cx, mut cy) = ((d.x / c).floor() as i32, (d.y / c).floor() as i32);
+            for _ in 0..GUARD_TRACE {
+                if (cx as f32 * c + c / 2.0 - anchor.0).hypot(cy as f32 * c + c / 2.0 - anchor.1) < BOW_STAND {
+                    return Some(Lie { at: anchor, look: look(i), base });
+                }
+                let way = self.way_at(cx, cy);
+                let Some(&(dx, dy)) = DIRS.get(way as usize).filter(|_| way != DIR_NONE && way != DIR_GOAL) else { break };
+                (cx, cy) = (cx + dx, cy + dy);
+            }
+        }
+        // Else along its ground to have the nearest in reach.
+        let (tx, ty) = look(first.1);
+        // (The others where they stand and where they are going.)
+        let others: Vec<(f32, f32)> = self.companies.iter().enumerate().filter(|&(j, o)| j != k && o.formed).flat_map(|(_, o)| [Some(o.anchor), o.lie.map(|l| l.at)]).flatten().collect();
+        let r = (BOW_STAND / c).ceil() as i32;
+        let (mx, my) = ((tx / c).floor() as i32, (ty / c).floor() as i32);
+        (-r..=r)
+            .flat_map(|dy| (-r..=r).map(move |dx| (mx + dx, my + dy)))
+            .map(|(cx, cy)| (cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0))
+            .filter(|&(x, y)| (x - tx).hypot(y - ty) < BOW_STAND && ground.walk(x, y).is_some_and(|w| w <= GUARD_REACH))
+            .filter(|&(x, y)| others.iter().all(|o| (o.0 - x).hypot(o.1 - y) >= COMPANY_ROOM))
+            .min_by(|a, b| (a.0 - anchor.0).hypot(a.1 - anchor.1).total_cmp(&(b.0 - anchor.0).hypot(b.1 - anchor.1)))
+            .map(|at| Lie { at, look: (tx, ty), base })
+    }
+
     /// Can a soldier walk straight from one point to another - nothing in
     /// the way the soldiers' grid shuts (a river, a lake, a house): not
     /// round by a bridge?
@@ -2294,6 +2553,8 @@ impl Game {
             }
             // (Only a company that shoots goes after the dead in the air.)
             let shoots = c.members.iter().any(|id| self.soldiers[index[id]].arm.bow());
+            // (A company of bowmen alone keeps its ground its own way: `bow_aim`.)
+            let bows = c.members.iter().all(|id| self.soldiers[index[id]].arm.bow());
             if !c.formed {
                 // At home: out against the dead that come near - close by,
                 // or whose way comes into the ground round its garrison as
@@ -2301,7 +2562,7 @@ impl Game {
                 // GUARD_REACH as the crow flies before, the dead over a
                 // river too).
                 let pace = self.march_pace(k, &index);
-                let near = match self.guard_aim(k, door, door, pace, shoots) {
+                let near = match self.guard_aim(k, door, door, pace, shoots, bows) {
                     Aim::Fight(d) => Some(d),
                     Aim::Wait(lie) => Some(lie.look),
                     Aim::None => None,
@@ -2335,7 +2596,7 @@ impl Game {
             let (target, lie) = if marching {
                 (None, None)
             } else if !out || order == Order::Guard {
-                match self.guard_aim(k, if out { post } else { door }, anchor, pace, shoots) {
+                match self.guard_aim(k, if out { post } else { door }, anchor, pace, shoots, bows) {
                     Aim::Fight(d) => (Some(d), None),
                     Aim::Wait(lie) => (None, Some(lie)),
                     Aim::None => (None, None),
@@ -2408,7 +2669,10 @@ impl Game {
             // break from it to fight, and does not wheel about while they
             // do: `fight`.)
             let blades = members.iter().any(|s| s.arm == Arm::Sword);
-            let hold = if blades { ENGAGE_RANGE / 2.0 } else if front { FRONT_HOLD } else { BOW_RANGE * 0.7 };
+            // (Bowmen alone keeping their ground stand where the dead came
+            // into reach: `bow_aim`; the owner, 2026-11-30.)
+            let keeping = !out || order == Order::Guard;
+            let hold = if blades { ENGAGE_RANGE / 2.0 } else if front { FRONT_HOLD } else if keeping { f32::INFINITY } else { BOW_RANGE * 0.7 };
             if !blades || d > ENGAGE_RANGE {
                 self.companies[k].facing = (dx / d, dy / d);
             }
@@ -2568,7 +2832,7 @@ impl Game {
     /// company's own side, never across a river or a row of houses for its
     /// soldier to go round to (since 2026-11-22, the owner's). From a middle
     /// not open itself, the open ground nearest `to` (`open_ground`).
-    fn near_side(&self, from: (f32, f32), to: (f32, f32)) -> (f32, f32) {
+    pub(super) fn near_side(&self, from: (f32, f32), to: (f32, f32)) -> (f32, f32) {
         let c = CELL as f32;
         let open = |x: f32, y: f32| self.open_to_soldiers(x, y) && self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) > 0;
         if !open(from.0, from.1) {
@@ -2735,21 +2999,29 @@ impl Game {
 
     /// Is this pixel a stream's water, which soldiers and the dead wade
     /// (`Nav::wade`): shallow water in a stream's cell or beside one - its
-    /// edge in a cell left open.
+    /// edge in a cell left open; or a moat's.
     pub(super) fn wades(&self, x: f32, y: f32) -> bool {
-        if !self.world.inside(x as i32, y as i32) || self.world.ground[self.world.idx(x as usize, y as usize)] != G_WATER {
+        if !self.world.inside(x as i32, y as i32) {
+            return false;
+        }
+        // (And a moat, its water and its banks: since 2026-11-30, the owner's.)
+        let i = self.world.idx(x as usize, y as usize);
+        if self.world.cover[i] == M_MOAT || (self.world.cover[i] == M_SITE && self.world.moat_bank(x, y)) {
+            return true;
+        }
+        if self.world.ground[i] != G_WATER {
             return false;
         }
         let (cx, cy) = (x as i32 / CELL as i32, y as i32 / CELL as i32);
         (-1..=1).any(|dy| (-1..=1).any(|dx| self.nav.stream_at(cx + dx, cy + dy)))
     }
 
-    /// In water, not on a bridge: soldiers and the dead wade it, at
-    /// MOAT_WADE_PACE of their pace.
+    /// In water, not on a bridge, or in a moat: soldiers and the dead wade
+    /// it, at MOAT_WADE_PACE of their pace.
     pub(super) fn in_water(&self, x: f32, y: f32) -> bool {
         self.world.inside(x as i32, y as i32) && {
             let i = self.world.idx(x as usize, y as usize);
-            is_water(self.world.ground[i]) && !is_bridge(self.world.cover[i])
+            (is_water(self.world.ground[i]) && !is_bridge(self.world.cover[i])) || self.world.cover[i] == M_MOAT
         }
     }
 
@@ -3116,7 +3388,7 @@ impl Game {
         // (Up on a tower: their own training or the tower's, the better.)
         let tower = self.tower_under(s.x, s.y).map_or(0.0, |t| self.tower_drill(t));
         let more = self.fights_harder(s) + (tower - s.drill()).max(0.0);
-        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more });
+        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more, shell: false });
         self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
         s.iron_arrows -= iron as u8;
@@ -3192,6 +3464,11 @@ impl Game {
             if a.left > 0 {
                 return true;
             }
+            // (A fire shell: its blast, whatever it lands by.)
+            if a.shell {
+                self.blast(a.x, a.y, a.more);
+                return false;
+            }
             // A wooden point as often glances off the bone as bites; off
             // iron it always glances, and an iron one bites one time in
             // ARMOURED_BITE_IN (a bolt goes through).
@@ -3212,6 +3489,7 @@ impl Game {
             false
         });
         self.arrows_flying = arrows;
+        self.burn_blasts();
     }
 
     /// How far trained the soldiers `of` are, on average: the share of

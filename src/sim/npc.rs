@@ -620,6 +620,9 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::CoalMine => Some(Cargo::Coal),
         Kind::IronMine => Some(Cargo::IronOre),
         Kind::SulphurMine => Some(Cargo::Sulphur),
+        Kind::PowderMaker => Some(Cargo::Powder),
+        Kind::CannonMaker => Some(Cargo::Cannons),
+        Kind::BombForge => Some(Cargo::FireShells),
         Kind::Mill => Some(Cargo::Flour),
         Kind::Bakery => Some(Cargo::Bread),
         Kind::Smithy => Some(Cargo::Tools),
@@ -726,6 +729,11 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Tannery => Some((Cargo::Hides, Cargo::Leather, 3, 3, TAN_TICKS)),
         // A well needs nothing brought to it.
         Kind::Well => Some((Cargo::Water, Cargo::Water, 0, 1, WELL_TICKS)),
+        // Black powder (`extras` for the rest of each): sulphur into a
+        // barrel of powder; iron ingots into fire shells, and into a cannon.
+        Kind::PowderMaker => Some((Cargo::Sulphur, Cargo::Powder, POWDER_SULPHUR, 1, POWDER_TICKS)),
+        Kind::BombForge => Some((Cargo::Iron, Cargo::FireShells, SHELL_BATCH, SHELL_BATCH, SHELL_TICKS)),
+        Kind::CannonMaker => Some((Cargo::Iron, Cargo::Cannons, CANNON_IRON, 1, CANNON_TICKS)),
         _ => None,
     }
 }
@@ -1766,6 +1774,9 @@ impl Game {
     pub fn input_target(&self, job: u16) -> u32 {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return 0 };
         match self.recipe_of(job) {
+            // (A cannon maker: the iron of CANNON_HELD cannons - the owner,
+            // 2026-11-30: "can hold material for 2 cannons at a time".)
+            Some(_) if b.kind() == Kind::CannonMaker => CANNON_HELD * CANNON_IRON as u32,
             Some((_, _, need, _, ticks)) if need > 0 => b.day_units(need as u32, shop_ticks(b, ticks, &self.clock)).clamp(CARRY_MAX as u32, u8::MAX as u32),
             _ => 0,
         }
@@ -1971,6 +1982,9 @@ impl Game {
             Kind::ClayPit => self.clay < CLAY_KEEP && self.can_process(b, recipe(b.kind())),
             Kind::TileKiln => self.roof_tiles < self.stock_aim(Cargo::RoofTiles) && self.can_process(b, recipe(b.kind())),
             Kind::Potter => self.pottery < self.stock_aim(Cargo::Pottery) && self.can_process(b, recipe(b.kind())),
+            // The black powder workshops, each while the town holds less
+            // than is kept of what it makes.
+            Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker => !self.stocked_up(b.kind()) && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A brewery needs a barrel, brought to it, for every batch.
@@ -3787,7 +3801,7 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter)) => self.stocked_up(kind),
+            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker)) => self.stocked_up(kind),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
@@ -3884,6 +3898,11 @@ impl Game {
             Kind::ClayPit => self.clay >= CLAY_KEEP,
             Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
             Kind::Potter => self.pottery >= self.stock_aim(Cargo::Pottery),
+            Kind::PowderMaker => self.count(Cargo::Powder) >= POWDER_KEEP,
+            // (Fire shells for every cannon tower's store besides, and a
+            // cannon for every cannon tower still to be built.)
+            Kind::BombForge => self.count(Cargo::FireShells) >= SHELL_KEEP + CANNON_SHELLS * self.built_of(Kind::CannonTower).count() as u32,
+            Kind::CannonMaker => self.count(Cargo::Cannons) >= CANNON_KEEP + self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::CannonTower).count() as u32,
             _ => false,
         }
     }
@@ -4532,7 +4551,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
@@ -5841,6 +5860,12 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],
         // A coat's lining.
         Cargo::Coats => &[(Cargo::Wool, 1)],
+        // Black powder: coal and the barrel it is kept in; a batch of fire
+        // shells a barrel of powder; a cannon the wood of its carriage and
+        // the coal of its casting.
+        Cargo::Powder => &[(Cargo::Coal, POWDER_COAL), (Cargo::Barrels, 1)],
+        Cargo::FireShells => &[(Cargo::Powder, 1)],
+        Cargo::Cannons => &[(Cargo::Wood, CANNON_WOOD), (Cargo::Coal, CANNON_COAL)],
         _ => &[],
     }
 }

@@ -72,6 +72,11 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::Tannery => vec![(Wood, b.day_units(1, TAN_TICKS))],
         Kind::TileKiln => vec![(Wood, b.day_units(1, TILE_TICKS))],
         Kind::Potter => vec![(Wood, b.day_units(1, POT_TICKS))],
+        // The black powder workshops: a day's coal and barrels; a day's
+        // powder; the wood and coal of CANNON_HELD cannons.
+        Kind::PowderMaker => vec![(Coal, b.day_units(POWDER_COAL, POWDER_TICKS)), (Barrels, b.day_units(1, POWDER_TICKS))],
+        Kind::BombForge => vec![(Powder, b.day_units(1, SHELL_TICKS))],
+        Kind::CannonMaker => vec![(Wood, CANNON_HELD * CANNON_WOOD), (Coal, CANNON_HELD * CANNON_COAL)],
         Kind::Stable => horses(b.horses as u32),
         k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
         // A fire brigade's wagon horse.
@@ -156,6 +161,9 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::CoalMine => (&[Hay, Tools], &[Coal]),
         Kind::IronMine => (&[Hay, Tools], &[IronOre]),
         Kind::SulphurMine => (&[Hay, Tools], &[Sulphur]),
+        Kind::PowderMaker => (&[Sulphur, Coal, Barrels], &[Powder]),
+        Kind::BombForge => (&[Iron, Powder], &[FireShells]),
+        Kind::CannonMaker => (&[Iron, Wood, Coal], &[Cannons]),
         Kind::Woodcutter => (&[Tools], &[Wood]),
         Kind::Forager => (&[], &[Food]),
         Kind::HayCutter => (&[], &[Hay]),
@@ -259,7 +267,7 @@ impl Game {
         // (A mercenaries' camp keeps what it has and asks for nothing.)
         let mercs = self.merc_camp_pieces();
         for (i, b) in self.buildings.iter_mut().enumerate() {
-            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)) else { continue };
+            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)) else { continue };
             if mercs.contains(&(i as u16)) {
                 b.flow = [Flow::Keep; GOODS];
                 continue;
@@ -346,7 +354,7 @@ impl Game {
                 let empty = due[t] < load && !READY_FOOD.contains(&c);
                 // Soldiers live on their store alone: theirs is filled from
                 // any store with plenty, not only once it is empty.
-                let military = matches!(tb.kind(), Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::WoodPile);
+                let military = matches!(tb.kind(), Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::WoodPile);
                 if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
                     continue;
                 }
@@ -356,7 +364,7 @@ impl Game {
                 // to and fro for them, 2026-11-21. The armory and arrow
                 // supply are there to give, and a garrison to a camp's
                 // kitchen tent: its soldiers' kit carried into the field.)
-                let own_kit = |k: Kind| k.is_military() && !matches!(k, Kind::Armory | Kind::ArrowSupply);
+                let own_kit = |k: Kind| k.is_military() && !matches!(k, Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage);
                 let gives = |&s: &usize| {
                     s != t
                         && !(military && own_kit(stores[s].1.kind()) && tb.kind() != Kind::FieldCamp)

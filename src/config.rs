@@ -186,6 +186,13 @@ pub const COST_CLIMB: u32 = 240;
 pub const COST_STONE: u32 = 254;
 pub const WALL_CLIMB_PACE: f32 = 0.06;
 pub const MOAT_WADE_PACE: f32 = 0.3;
+/// The living wade a moat too (the owner, 2026-11-30: "normal soldiers,
+/// and npcs can walk across moats slowly") - villagers, their carts and
+/// every soldier - at MOAT_WADE_PACE; a cell of it costs them COST_MOAT on
+/// their way, as much dearer than grass as it is slower, so they take it
+/// only where the way round is some three times as long. To the dead it
+/// stays COST_CLIMB.
+pub const COST_MOAT: u32 = 66;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_WADE: u32 = 56;
@@ -1302,6 +1309,13 @@ pub const SOLDIER_LOST: u64 = 200;
 /// at its camp's kitchen tent, and nowhere else.
 pub const FRONT_HOLD: f32 = 10.0;
 pub const BOW_RANGE: f32 = 90.0;
+/// A company of bowmen alone keeping its ground (`Game::bow_aim`, the
+/// owner, 2026-11-30) stands where the way of the dead comes within
+/// BOW_STAND of it - a little inside its bows' reach - and goes no nearer
+/// than that to have them in reach; never within COMPANY_ROOM of another
+/// company out.
+pub const BOW_STAND: f32 = BOW_RANGE * 0.85;
+pub const COMPANY_ROOM: f32 = 40.0;
 pub const SHOOT_TICKS: u16 = 50;
 pub const ARROW_SPEED: f32 = 4.0;
 pub const ARROW_SPREAD: f32 = 3.0;
@@ -1355,8 +1369,9 @@ pub const WAVE_PEOPLE_A_YEAR: f32 = 10.0;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
-/// its end.
-pub const GIANTS_MID_Y2: f32 = 4.0;
+/// its end. (Twice that since 2026-11-30, the owner: "double the amount of
+/// giants in every wave": 8 at the mid point, 80 a year on; 4 before.)
+pub const GIANTS_MID_Y2: f32 = 8.0;
 pub const GIANTS_YEAR: f32 = 2.5;
 pub const GIANTS_A_YEAR: f32 = 10.0;
 /// From NECROS_YEAR (a quarter into Y2) a raid brings at least one
@@ -1477,7 +1492,8 @@ pub const WAVE_LATER: [u32; 3] = [0, 6, 12];
 /// bend of the way. Each is kept to its
 /// place by a step aside of at most RAID_LANE_PUSH a tick. They halt
 /// RAID_MUSTER short of the town's nearest work - 30 px beyond a
-/// ballista's reach (the owner, 2026-11-29; 256 px till then, inside it) -
+/// ballista's reach (the owner, 2026-11-29; 256 px till then, inside it),
+/// and with black powder on 30 px beyond a cannon tower's (2026-11-30) -
 /// till RAID_MUSTER_SHARE of them and every giant are up - or
 /// RAID_MUSTER_TICKS have gone by since the first halted, or
 /// RAID_MUSTER_LOSS of them have fallen there - and then storm: the
@@ -1497,7 +1513,7 @@ pub const RAID_LANE_PUSH: f32 = 0.25;
 /// left out of its raid's front (`keep_musters`).
 pub const DEAD_STILL: f32 = 0.02;
 pub const DEAD_STUCK_BEHIND: f32 = 4.0;
-pub const RAID_MUSTER: f32 = BALLISTA_RANGE + 30.0;
+pub const RAID_MUSTER: f32 = if BLACK_POWDER { CANNON_RANGE } else { BALLISTA_RANGE } + 30.0;
 pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;
 pub const RAID_MUSTER_LOSS: f32 = 0.1;
@@ -1667,16 +1683,19 @@ pub const ARMOURED_SHARE_MOST: f32 = 0.5;
 /// their way - and burst there, or wherever they fall: every building
 /// within BLOAT_REACH set alight, every wall's section there knocked down
 /// by BLOAT_BLOWS of a giant's blows, the villagers there killed and the
-/// soldiers wounded. From raid BLOATED_FROM, BLOATED_BASE of them, one more
-/// every BLOATED_EVERY raids, up to BLOATED_MOST.
+/// soldiers wounded. From raid BLOATED_FROM, BLOATED_BASE of them,
+/// BLOATED_GROW more every BLOATED_EVERY raids, up to BLOATED_MOST. (All
+/// doubled since 2026-11-30, the owner: "double the enemy that explodes on
+/// the wall"; 1, 1 and 8 before.)
 pub const BLOATED_HP: u8 = 2;
 pub const BLOATED_SPEED: f32 = 0.25;
 pub const BLOAT_REACH: f32 = 20.0;
 pub const BLOAT_BLOWS: u32 = 2;
 pub const BLOATED_FROM: u32 = 12;
-pub const BLOATED_BASE: u32 = 1;
+pub const BLOATED_BASE: u32 = 2;
+pub const BLOATED_GROW: u32 = 2;
 pub const BLOATED_EVERY: u32 = 3;
-pub const BLOATED_MOST: u32 = 8;
+pub const BLOATED_MOST: u32 = 16;
 pub const GIANT_ROLLS: u32 = 2;
 pub const GIANT_ROLL_EVERY: u32 = 6;
 pub const GIANT_CHANCE: f32 = 0.25;
@@ -1858,8 +1877,10 @@ pub const ARMORY_PEOPLE: usize = 100;
 
 // --- Fortifications ---------------------------------------------------------
 /// A moat is MOAT_DEPTH across, dug MOAT_GAP out from the face of the wall
-/// it follows (or drawn freely, as a wall is: `sim::wall`).
-pub const MOAT_DEPTH: f32 = 10.0;
+/// it follows (or drawn freely, as a wall is: `sim::wall`). (15 since
+/// 2026-11-30, the owner: "50% thicker"; 10 before - a moat dug before
+/// keeps its width.)
+pub const MOAT_DEPTH: f32 = 15.0;
 pub const MOAT_GAP: f32 = 2.0;
 /// Walls as lines (`sim::wall`): a stone wall WALL_WIDTH across - its faces
 /// WALL_FACE deep, a walkway between - along a curve through
@@ -1885,6 +1906,11 @@ pub const WALL_NODE_SNAP: f32 = 12.0;
 pub const WALL_WATER_SPAN: f32 = 60.0;
 pub const WALL_MIN_RADIUS: f32 = 12.0;
 pub const GATEHOUSE_LEN: f32 = 24.0;
+/// A gatehouse's corner stones: a square GATE_CORNER px a side at each of
+/// its corners, standing half of it proud of its sides, as a tower's
+/// bastions do (the owner, 2026-11-30: "add corner stones or protruding
+/// corners like the tower has but only at the gate house corners").
+pub const GATE_CORNER: f32 = 6.0;
 pub const GATEHOUSE_MERGE: f32 = 48.0;
 /// A wooden tower, as big as a house, has places on top for TOWER_ARCHERS,
 /// and keeps arrows for them five times over (TOWER_ARROWS sheaves). The
@@ -1894,6 +1920,9 @@ pub const GATEHOUSE_MERGE: f32 = 48.0;
 /// shoots WALL_REACH times as far. Ten to a tower since 2026-11-25 (the
 /// owner's; four before).
 pub const TOWER_ARCHERS: usize = 10;
+/// The stone a tower and a ballista are built of, besides their wood (the
+/// owner, 2026-11-30: of stone, so they do not burn), as it is.
+pub const TOWER_STONE: u32 = 40;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
 /// A tower trains as it is staffed (the owner, 2026-11-30): every tick
@@ -2505,6 +2534,85 @@ pub const SULPHUR_CLEAR: f32 = 96.0;
 /// SULPHUR_KEEP of sulphur.
 pub const SULPHUR_MINE_COST: [u32; 4] = [60, 60, 80, 20];
 pub const SULPHUR_KEEP: u32 = 60;
+/// The black powder workshops (the owner, 2026-11-30;
+/// `dokumentation/black-powder-plan.md`). Each one's cost as wood, stone,
+/// bricks, iron ingots - the powder maker's the owner's, the others' the
+/// builder's.
+pub const POWDER_MAKER_COST: [u32; 4] = [50, 40, 60, 0];
+pub const CANNON_MAKER_COST: [u32; 4] = [60, 40, 40, 0];
+pub const BOMB_FORGE_COST: [u32; 4] = [40, 40, 40, 0];
+pub const EXPLOSIVE_STORAGE_COST: [u32; 4] = [20, 20, 0, 0];
+/// A barrel of black powder: POWDER_SULPHUR sulphur brought, POWDER_COAL
+/// coal and a barrel from the stores, POWDER_TICKS of work (two hands: six
+/// barrels a day) - while the town holds fewer than POWDER_KEEP.
+pub const POWDER_SULPHUR: u8 = 2;
+pub const POWDER_COAL: u32 = 3;
+pub const POWDER_TICKS: u32 = 1080;
+pub const POWDER_KEEP: u32 = 10;
+/// A batch of SHELL_BATCH fire shells at the bomb forge: an iron ingot each
+/// brought, a barrel of black powder from the stores for the batch,
+/// SHELL_TICKS of work (two hands: 24 shells a day) - while the town holds
+/// fewer than SHELL_KEEP.
+pub const SHELL_BATCH: u8 = 4;
+pub const SHELL_TICKS: u32 = 1080;
+pub const SHELL_KEEP: u32 = 60;
+/// A cannon (the owner: "35 iron ignots + 20 wood + 50 coal to make a single
+/// cannon ... cannons can be extremly slow to produce maybe even 2 days is
+/// better"): CANNON_DAYS of its three founders' work, CANNON_TICKS in all.
+/// The maker keeps material for CANNON_HELD cannons, and casts while the
+/// town holds fewer than CANNON_KEEP.
+pub const CANNON_IRON: u8 = 35;
+pub const CANNON_WOOD: u32 = 20;
+pub const CANNON_COAL: u32 = 50;
+pub const CANNON_DAYS: u32 = 2;
+pub const CANNON_TICKS: u32 = CANNON_DAYS * 3 * 3240;
+pub const CANNON_HELD: u32 = 2;
+pub const CANNON_KEEP: u32 = 2;
+/// The cannon tower (the owner, 2026-11-30: "the new end game weapon ...
+/// nice area damage, auto aim for center of the enemy denisty that it can
+/// reach. explostion with a fire wave growing out of it ... half as fast as a
+/// balista tower"). Its cost as wood, stone, bricks, iron ingots - a
+/// ballista's wood as it is, the stone the builder's, the ingots his - and a
+/// cannon besides. A crew of CANNON_CREW; it reaches CANNON_RANGE, a fifth
+/// beyond a ballista, and is loaded again in CANNON_RELOAD ticks with all
+/// its crew at it (twice a ballista's time; longer with fewer, in
+/// proportion). It keeps CANNON_SHELLS fire shells.
+pub const CANNON_TOWER_COST: [u32; 4] = [39, 40, 0, 10];
+pub const CANNON_CREW: usize = 4;
+pub const CANNON_RANGE: f32 = 1.2 * BALLISTA_RANGE;
+pub const CANNON_RELOAD: u16 = 2 * BOLT_RELOAD;
+pub const CANNON_SHELLS: u32 = 12;
+/// A fire shell flies SHELL_SPEED px a tick and lands within SHELL_SPREAD of
+/// its aim. Where it lands every one of the dead within CANNON_BLAST takes
+/// CANNON_HIT; then a wave of fire grows from there to CANNON_FIRE px in
+/// CANNON_FIRE_TICKS, and each of the dead it passes takes CANNON_BURN.
+/// (16 and 28 px till 2026-11-30, the owner: 12 and 20.)
+/// Nothing of the town's is harmed (the owner). The cannon is aimed at the
+/// middle of the fullest blast in its reach, and shoots only at one holding
+/// CANNON_WORTH of the dead (a giant alone is the ballistas'), looked for
+/// once in CANNON_LOOK ticks while it stands loaded.
+pub const SHELL_SPEED: f32 = 5.0;
+pub const SHELL_SPREAD: f32 = 3.0;
+pub const CANNON_BLAST: f32 = 12.0;
+pub const CANNON_HIT: u8 = 6;
+pub const CANNON_FIRE: f32 = 20.0;
+pub const CANNON_FIRE_TICKS: u64 = 40;
+pub const CANNON_BURN: u8 = 2;
+/// A blast spends itself on the CANNON_MOST of the dead nearest where the
+/// shell lands, and its fire on the first CANNON_BURN_MOST it reaches:
+/// where the dead stand packed at a wall or a gate - two and three times as
+/// close as they come - a shell fells no more than in the open (measured
+/// 2026-11-30 with the `assault` scenario: without, 21 to 43 to a shell
+/// there, and three towers alone ended a raid of a thousand).
+pub const CANNON_MOST: usize = 10;
+pub const CANNON_BURN_MOST: u8 = 10;
+pub const CANNON_WORTH: u32 = 3;
+pub const CANNON_LOOK: u64 = 10;
+/// A blast is kept this long after its fire is out, for its smoke.
+pub const BLAST_SMOKE_TICKS: u64 = 60;
+/// An explosive storage keeps this many fire shells and barrels of powder.
+pub const EXPLOSIVE_SHELLS: u32 = 100;
+pub const EXPLOSIVE_POWDER: u32 = 20;
 /// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`).
 pub const SULPHUR_PIT: f32 = 12.0;
 /// (480 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)

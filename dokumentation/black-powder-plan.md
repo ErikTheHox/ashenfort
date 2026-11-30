@@ -44,29 +44,65 @@ shells as an arrow supply gathers arrows.
 |---|---|---|
 | Range | 270 px | 324 px (a fifth more) |
 | Fires every | 160 ticks (8 s) | 320 ticks (16 s) with all 4 of its crew; slower in proportion with fewer |
-| Damage | 10 to one | 6 to all the dead within 16 px of where it lands, then a fire wave growing from 16 to 28 px over 40 ticks that does 2 to each of the dead it passes |
+| Damage | 10 to one | 6 to the ten nearest of the dead within 12 px of where it lands, then a fire wave growing from 12 to 20 px over 40 ticks that does 2 to the first ten it reaches (16 and 28 px till the owner's change, 2026-11-30) |
 | Ammunition | 12 bolts | 12 fire shells, 8 meals |
-| Aim | the nearest giant, else the nearest | the middle of the densest group in reach, led by its movement |
+| Aim | the nearest giant, else the nearest | the middle of the densest group in reach, led by how the group moves |
 
 - Skeletons (3), armoured (6), bloated and hounds die in the blast; necromancers (10) and
-  giants (40) are only hurt. In formation (one of the dead to 56 px²) the blast holds about 14
-  and the fire's ring about 30 more.
-- Against a mass it does about five times a ballista's damage; against a giant under a third.
-  The ballista stays the giant-killer.
-- It shoots only at a group worth 3 or more (a giant or a necromancer counts as 3), never at
-  crows.
-- One mine, one powder maker and one bomb forge make 24 shells a day; a tower spends about 8 in
-  a raid, raids come every 2 days late on: one chain keeps about 6 towers shooting, and a
-  cannon maker adds a tower every 2 days.
+  giants (40) are only hurt.
+- It shoots only at three or more of the dead, never at crows, never at a giant alone: the
+  ballista stays the giant-killer.
+- One mine, one powder maker and one bomb forge make 24 shells a day; a cannon maker adds a
+  tower every 2 days.
+
+### Measured (2026-11-30, the `cannon` and `assault` scenarios)
+
+With the rings at 12 and 20 px, the towers able to be torn down - but on a wall, from before it,
+only by a giant (all three changes later that day):
+
+| What | Result |
+|---|---|
+| 64 skeletons in close order, one tower out of their way | 9 shells felled 61: 8, 9, 9, 8, 8, then fewer |
+| 300 at a walled town, 3 cannon towers on the wall | 30 shells, 298 felled; no tower brought down |
+| 1,000, 6 cannon towers, their 72 shells | 72 shells, 843 felled; none brought down |
+| 1,000, 6 cannon towers, shells never short | 96 shells, 994 felled |
+| 1,000 and 13 giants, 6 cannon towers | 67 shells, 675 felled; the giants clubbed every tower down between ticks 4,489 and 6,027 |
+
+For a few hours of that day, with the towers breakable from every side, every cannon tower fell
+about 800 ticks after the first of the dead came to the wall - after 5 or 6 shells, 3 towers
+felling 170 of 300 and 6 towers 362 of 1,000. Now the giants are what brings a tower down:
+the ballistas' work.
+
+Before those two changes, with rings of 16 and 28 px and a cannon tower nothing could harm:
+
+| What | Result |
+|---|---|
+| 300 at a walled town, 3 towers, their 36 shells | 26 shells, 294 felled: 11.3 a shell |
+| 1,000, 6 towers, their 72 shells | all 72 shot, 902 felled: 12.5 a shell |
+| 1,000 and 13 giants, 6 towers, their 72 shells | 851 felled, 11.8 a shell; every giant left standing |
+
+**What the measuring changed.** As first built, a blast harmed every one of the dead within
+16 px and its fire every one it passed. In the open that was the 10 to 14 a shell the plan
+aimed at; at a wall, where the dead pack two and three times as close, it was 21 to 43, and
+three towers alone ended a raid of a thousand with 23 shells. Hence the two limits
+(`CANNON_MOST`, `CANNON_BURN_MOST`: ten each). And a giant counted as three of the dead, to
+be worth a shell: the towers then spent seven shells on every giant left alone (147 shells
+where 83 did, 6.9 felled a shell). Now each of the dead counts as one.
 
 ## Phases
 
 1. **Done (2026-11-30).** The switch; building costs of four goods (`Kind::build_costs`: iron
    ingots besides wood, stone and bricks); the four goods and their icons; sulphur pits on the
    map; the sulphur mine. See [black-powder/](black-powder/README.md).
-2. The black powder maker, the cannon maker, the bomb forge, the explosive storage.
-3. The cannon tower: crew, aim, shell, blast, fire wave, picture and sound.
-4. The balance measured with the `assault` scenario; the figures above put right by it.
+2. **Done (2026-11-30).** The black powder maker, the cannon maker, the bomb forge, the
+   explosive storage. Set up each on its own for three days (`tests/workplaces.rs`): the powder
+   maker made its 10 barrels and stopped, the bomb forge its 60 shells and stopped, the cannon
+   maker one cannon.
+3. **Done (2026-11-30).** The cannon tower: crew, aim, shell, blast, fire wave, picture.
+   Its two sounds are stand-ins
+   (the VM's Stability key was refused): `art-todo.md`.
+4. **Done (2026-11-30).** The balance measured with the `assault` scenario (`AF_CANNONS`,
+   `AF_REFILL`) and put right by it: *Measured*, above.
 
 ## Left out on purpose
 

@@ -403,13 +403,16 @@ impl Game {
             }
         }
         // The watch: in a ring round a big camp, facing out; two by the fire
-        // in a small one.
+        // in a small one. (A post across a wall, a house or water from the
+        // camp is kept on the camp's side, as a place in a formation is:
+        // `near_side` - a watch on a camp behind the wall went out by the
+        // gatehouse to a post beyond it, 2026-11-30.)
         let mut posts = Vec::new();
         if n > WATCH_RING_FROM {
             let count = watch_of(n);
             for k in 0..count {
                 let (ux, uy) = ROUND[k * 16 / count];
-                posts.push(((centre.0 + ux * (r as f32), centre.1 + uy * (r as f32)), (ux, uy)));
+                posts.push((self.near_side(centre, (centre.0 + ux * (r as f32), centre.1 + uy * (r as f32))), (ux, uy)));
             }
         } else {
             let f = fire_at[0];
