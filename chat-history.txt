@@ -4574,6 +4574,9 @@ What is the brown box behind "town houses"
 Okay lets do something else. I have a auto plannner it placed buildings on a stupid location that made the npc walk around the entire world like a U, spending an entire day to reach those places. make sure the path to auto place buildings are not more than 75% of the diameter of the town planer range. measure from the town planner, this will make it so it still can reach around some water bends but the npc will not cross the world for something stupid
   How should the walk from the town planner to a site be measured? -> Route NPCs walk (Recommended)
   The goods-hover change is uncommitted. What should happen to it first? -> Commit + PR it first
+Haulers prioritizes upgrades above anything that is not marked for priority
+  Upgrade materials are currently the LAST thing haulers carry. Where should they rank? -> After starred + military (Recommended)
+  Should only the carrying of upgrade materials move up, or also the upgrade work? -> Carrying only (Recommended)
 
 == What came of it: pull requests merged into main ==
 

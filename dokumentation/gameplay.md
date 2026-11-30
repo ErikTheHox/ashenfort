@@ -527,7 +527,8 @@ Any mine can be upgraded on its card (since 2026-11-21; for 100 gold until 2026-
 
 **Upgrades** (since 2026-11-26, the owner: "materials, built like a site"). Pressing a mine's or a hauler's
 UPGRADE button orders it: the haulers carry its materials from the nearest stores to the building (kept
-apart there, not counted as town stock), and once all are there up to three builders (`UPGRADE_BUILDERS`)
+apart there, not counted as town stock) - before any other load but a starred site's and the soldiers'
+(since 2026-11-30, the owner's: they went last of all, after every other load) - and once all are there up to three builders (`UPGRADE_BUILDERS`)
 work it in - 2,400 ticks of work in all (`UPGRADE_WORK`), as a roof is put on a house. The building goes
 on working meanwhile. Its card shows UPGRADING with the work as a bar, and BRINGING with what has come of
 what it takes while anything is still missing. Done, it is upgraded as before. Every upgrade takes at

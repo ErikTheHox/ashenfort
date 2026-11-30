@@ -2692,6 +2692,13 @@ garrisons, field camp, wood pile) - one out of the good first, then by
 `haul_worth`. In peace a starred site still comes before it; in war (`Game::at_war`: dead about,
 or the next raid within `WAR_WARNING_DAYS`) the soldiers' load goes before the star too. An
 errand already taken is finished, not dropped. The villager note says it (`Errand::Military`).
+
+**Upgrade loads next** (2026-11-30, the owner's): after the starred site and the soldiers' loads,
+before a crew's own output and every tier above, `claim_errand` takes the load of an upgrade's
+materials (a `Haul` into a building `upgrading`, of a good its `upgrade_cost`
+takes - the haulers' list is made anew each round, so no mark is kept on the `Haul`) with the
+highest `haul_worth` (`Errand::UpgradeLoad`). The upgrade's building work is not moved: it is
+still weighed by distance among the sites (`Errand::Upgrade`).
 Then, in the same tier, arms waiting at a weaponsmith or arrowsmith (`npc::arms_smith`): the
 nearest smith with more loads waiting than carriers on the way (`Errand::Arms`, 2026-11-24). A
 smith is a pickup from its first piece (`npc::fetch_least`: 1 there, `SLOT_UNITS` elsewhere, in

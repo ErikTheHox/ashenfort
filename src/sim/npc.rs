@@ -2838,6 +2838,18 @@ impl Game {
                 (best, best_d, haul, why) = (p, -2.0, None, super::explain::Errand::Arms);
             }
         }
+        // Then an upgrade's materials, before any other load or work - the
+        // best worth the walk first (the owner, 2026-11-30: upgrades went
+        // last of all). (A load of what the upgrade takes into the building
+        // being upgraded: the haulers' list is made anew each round.)
+        if loads && best == NONE {
+            let for_upgrade = |h: &Haul| {
+                h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.upgrading && b.kind().upgrade_cost().iter().any(|&(c, _)| c == h.cargo))
+            };
+            if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| for_upgrade(h)).max_by(|a, b| worth(a.1).total_cmp(&worth(b.1))) {
+                (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::UpgradeLoad);
+            }
+        }
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         // A crew with nothing to do carries out what its own workplace has
         // made before it looks for other work.
