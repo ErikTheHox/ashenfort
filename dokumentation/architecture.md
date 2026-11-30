@@ -2859,6 +2859,12 @@ Per frame:
    `particles`, a lamp in `light`. `RAID_MUSTER` is 30 px beyond the cannon's reach while the
    switch is on. Sounds: `Noise::Cannon` and `Noise::Blast`, played from stand-ins
    (`art-todo.md`).
+   **The towers are of stone** (since 2026-11-30): `dead::burns` passes over
+   `dead::stone_tower` (the tower, the ballista, the cannon tower), so nothing sets one alight;
+   but `dead::tears` takes them in still - what the dead tear at and a giant clubs was what
+   burns, and a tower that did not burn would have stood for good (as the cannon tower did,
+   2026-11-30, till this). `Kind::stone_cost` gives the tower and the ballista `TOWER_STONE`
+   as it is.
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned

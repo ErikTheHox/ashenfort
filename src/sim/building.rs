@@ -1209,6 +1209,11 @@ impl Kind {
         if self == Kind::FirePit {
             return FIRE_PIT_STONE;
         }
+        // (A tower's and a ballista's, of stone since 2026-11-30: the
+        // owner's figure, as it is.)
+        if matches!(self, Kind::Tower | Kind::Ballista) {
+            return TOWER_STONE;
+        }
         self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
             // (A gatehouse: of stone since 2026-11-29, 15 wood till then.)
@@ -2562,14 +2567,15 @@ impl Pose {
             (Kind::StoneWall | Kind::Gate | Kind::Rampart, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
-            // The tower's platform: planks within a parapet of stakes, a
-            // post at each corner, the ladder's hatch in the middle.
-            // (A ballista's is the same; the bolt-thrower on it is drawn
-            // turning to its aim.)
-            // The bastions and the boxes: logs laid in courses, every other
-            // one catching the light.
+            // The tower's platform, of stone since 2026-11-30 (the owner;
+            // of planks within a parapet of stakes, on log bastions, till
+            // then): flagstones within battlements, a merlon at each corner,
+            // the ladder's hatch in the middle. (A ballista's is the same;
+            // the bolt-thrower on it is drawn turning to its aim.)
+            // The bastions and the boxes: stone in courses, every other one
+            // catching the light.
             (Kind::Tower | Kind::Ballista, 1..) => {
-                if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_LOGS } else { M_STAKE_LIT }
+                if (pv.round() as i32).rem_euclid(2) == 0 { M_MASONRY + 1 } else { M_MASONRY }
             }
             // A cannon tower: a round tower of stone - battlements round a
             // floor of flagstones, the ladder's hatch by the door. (The
@@ -2591,15 +2597,15 @@ impl Pose {
             (Kind::Tower | Kind::Ballista, _) => {
                 let (au, av) = (pu.abs(), pv.abs());
                 if au > 9.0 && av > 9.0 {
-                    M_LOGS
+                    M_MASONRY + 1
                 } else if au > 9.0 || av > 9.0 {
-                    if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
+                    if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_MASONRY + 1 } else { M_MASONRY }
                 } else if au < 1.5 && av < 1.5 {
                     M_GATE
                 } else if (pv.round() as i32).rem_euclid(3) == 0 {
-                    M_STAKE
+                    M_FLAGS + 1
                 } else {
-                    M_WALK
+                    M_FLAGS
                 }
             }
             // The weaponsmith's under shingles, its forge of coursed stone.

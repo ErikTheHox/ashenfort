@@ -3298,7 +3298,14 @@ fn garrisons(kind: Kind) -> bool {
 /// B): a finished building that burns, and the town hall - while anything
 /// of it stands.
 fn tears(b: &Building) -> bool {
-    b.built && b.progress > 0 && (burns(b.kind()) || b.kind() == Kind::TownHall)
+    b.built && b.progress > 0 && (burns(b.kind()) || b.kind() == Kind::TownHall || stone_tower(b.kind()))
+}
+
+/// The towers, of stone (the owner, 2026-11-30): nothing sets them alight,
+/// but the dead tear at them and giants club them as they did when they
+/// burned - as a gatehouse is battered.
+fn stone_tower(kind: Kind) -> bool {
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower)
 }
 
 /// The soldiers' buildings and the works that are no wall: four times as
@@ -3322,8 +3329,8 @@ fn burns(kind: Kind) -> bool {
     // batter it down. It burned like a cottage, and the roads led them to
     // it - the walled towns' way in, in two days.)
     // (Nor ramparts, which are of their wall as its own stairs are.)
-    // (Nor a cannon tower, of stone.)
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart | Kind::CannonTower)
+    // (Nor the towers, of stone: `stone_tower`.)
+    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart)
 }
 
 /// A place to hide from the dead in: a hub, but not among the graves

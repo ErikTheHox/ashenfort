@@ -3454,6 +3454,34 @@ fn the_bloated_dead_burst() {
     assert!(game.buildings[house as usize].as_ref().unwrap().burning > 0, "the house set alight");
 }
 
+/// The towers are of stone (the owner, 2026-11-30): a tower and a ballista
+/// cost 40 stone besides their wood, and nothing sets one alight - one of
+/// the bloated bursting at its foot, as it does a house - but the dead
+/// still bring it down: a giant at it clubs it.
+#[test]
+fn a_stone_tower_does_not_burn_but_a_giant_clubs_it() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    assert_eq!((Kind::Tower.stone_cost(), Kind::Ballista.stone_cost()), (40, 40));
+    for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower] {
+        let mut game = bare_game(81);
+        game.place_built(pose(Kind::TownHall, 256.0, 100.0, 0.0, 1.0)).unwrap();
+        let t = game.place_built(pose(kind, 256.0, 300.0, 0.0, -1.0)).unwrap();
+        let mut d = Skeleton::new(0, 256.0, 284.0, DeadKind::Bloated);
+        d.hp = 0;
+        game.skeletons.push(d);
+        game.tick();
+        assert_eq!(game.buildings[t as usize].as_ref().unwrap().burning, 0, "{kind:?} not set alight");
+        let whole = game.buildings[t as usize].as_ref().unwrap().progress;
+        game.skeletons.push(Skeleton::new(1, 256.0, 318.0, DeadKind::Giant));
+        let clubbed = (0..2_000).any(|_| {
+            game.tick();
+            game.buildings[t as usize].as_ref().is_none_or(|b| b.progress < whole)
+        });
+        assert!(clubbed, "{kind:?} clubbed by the giant at it");
+        assert!(game.buildings.iter().flatten().all(|b| b.burning == 0), "{kind:?}: nothing burns");
+    }
+}
+
 /// A garrison's food is brought from the town's stores even when the town
 /// has only a little of each kind, and only kinds a garrison cannot keep for
 /// long (potatoes): soldiers at home eat from it. (A war stable's until
