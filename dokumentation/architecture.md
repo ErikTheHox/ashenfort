@@ -563,17 +563,20 @@ leaving house is not given newcomers (`settle` houses list) or births.
 `Npc::dressed(day)` is true before it. `add_settlers`, `spawn_immigrant` and a traveller who
 stays set it `CLOTHES_DAYS` ahead; a child is born without. Every 20 ticks `Game::undressed`
 counts the villagers whose clothes wear out before `Clock::next_spring`. The weaver
-(`Kind::Weaver`, recipe 2 yarn -> 1 clothes in `WEAVE_TICKS`) has work while the stores hold
-fewer clothes than that and `CLOTHES_KEEP` more; villagers found one (`settle.rs`) at
+(`Kind::Weaver`) has work while the stores hold fewer clothes and coats together than that and
+`CLOTHES_KEEP` more, or `MIN_STOCK` (`stock_aim(Clothes)`, `stocked_up`); villagers found one (`settle.rs`) at
 `WEAVER_YARN` yarn in store with someone undressed. `needs_clothes` sends a villager in autumn
 or winter, of an evening, to the nearest store with clothes (`Need::Clothes`), where it takes a
 set and wears it. `walk` slows the undressed to `COLD_PACE` in winter; the nightly cold adds
 `COLD_UNDRESSED` for them.
 
-Coats (`Cargo::Coats`): the leatherworker's `recipe_of` gives armour while `armament_but` wants
-some, else coats (2 leather, 1 wool as an `extras` lining brought by `supplies`) while
-`Game::coats` is under `undressed` + `COATS_KEEP` and there is wool; what waits there is
-`making` (`output_of`). A villager fetching takes a coat if the store has one (`Npc::coat`,
+Coats (`Cargo::Coats`, the weaver's since 2026-11-30): the weaver's `recipe_of` (`weave`) gives
+coats - 2 yarn, and a unit of leather as an `extras` brought by `supplies` - while there is leather
+in store or at it and no leatherworker has armour to make (`armament`), else clothes (2 yarn in
+`WEAVE_TICKS`); what is on its shelf is finished first, its kind in `making` (`output_of`). The
+leatherworker's `recipe_of` gives armour while `armament_but` wants some, else nothing (coats or
+clothes on its shelf from an older save are only carried off); `batch` shows an idle one's armour,
+the ring empty. A villager fetching takes a coat if the store has one (`Npc::coat`,
 `COAT_DAYS`); the nightly cold takes `COAT_WARMTH` off for one in a coat.
 
 The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when
@@ -591,9 +594,9 @@ summer shears `WOOL_PER_HEAD` a head into `stored` as room allows, `made[0]` (re
 counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and hides into
 `yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). The
 spinner (`Kind::Spinner`, since 2026-11-29; a farm in winter until then) spins wool while the town
-holds more than `WOOL_KEEP`, else hemp (`recipe_of`; `recipe` gives wool, for the card), one of
-the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each set of clothes short of
-their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked_up`).
+holds any, else hemp (`recipe_of`; `recipe` gives wool, for the card), one of
+the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each coat or set of clothes
+short of their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked_up`).
 Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
 ground instead of forest.
 
@@ -1838,8 +1841,11 @@ not, before). `Game::plan_by_hall` sets a built planner beside the hall, for the
 scenarios and the tests. `Game::planner_at(x, y)` is the nearest planner whose circle holds the spot;
 `Game::zone_turn(zone)` draws the planner whose turn it is for a zone, by weight, from a hash of
 the tick (not `rng`: with the hall alone at full weight nothing a town did before is changed,
-unless it built further than `PLAN_REACH` out). `Game::zoned(pose)` - inside an area, and for a kind
-of a zone the area of the planner whose turn it is - is asked by `free_ground`,
+unless it built further than `PLAN_REACH` out). `Game::zoned(pose)` - inside an area, for a kind
+of a zone the area of the planner whose turn it is, and since 2026-11-30 a walk from the planner
+of no more than `PLAN_WALK` (1.5) of its radius (`Game::walk_within`: the planner's flow field
+followed from where the door would be, `Pose::find_door`, adding up the steps; a planner's field
+reaches that far, `Kind::field_radius`) - is asked by `free_ground`,
 `free_ground_tight` and the bridge search, so every finder obeys it; `clear_ground` is the old
 `free_ground` (a farm's own house asks only that and `planner_at`). So that a town planner's turn
 is not wasted, the finders look about it then: `plan_centre` (farms, lodges), `plan_anchors`
@@ -3298,7 +3304,7 @@ becomes `flow_yesterday` and is pushed onto `Game::flow_days` (the latest first,
 kept). `Game::flow_per_day(cargo, k)` gives the average a day (k 0: in, 1: used) and the trend:
 the latest half of those days against the half before. The top bar's goods table
 (`Session::draw_goods_table`) shows both as PRODUCTION and CONSUMPTION, the trend as an arrow
-(`draw_trend`).
+(`draw_trend`); the food's table adds a TOTAL row (`None` for its cargo), summed, without arrows.
 
 The top bar's arrows (2026-11-23, `ui::arrows_item`) are the goods plaque's last item, from
 `Game::arrow_count` (`war.rs`): the stores' `Cargo::Arrows` and `Cargo::WoodArrows` in arrows

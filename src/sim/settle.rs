@@ -513,14 +513,9 @@ impl Game {
         if afford(Kind::SheepFarm) && !waiting(Kind::SheepFarm) && pop >= SHEEP_PEOPLE * (of(Kind::SheepFarm) as usize + 1) && self.wool < WOOL_WANTED && self.seek(Kind::SheepFarm, |g| g.found_lodge(Kind::SheepFarm, centre, town)) {
             return;
         }
-        // A leatherworker for coats, once there is wool, and hides or leather,
-        // and people will have nothing warm to wear by spring.
-        if afford(Kind::Leatherworker) && of(Kind::Leatherworker) == 0 && self.wool > 0 && self.leather + self.hides > 0 && self.undressed > 0 && self.seek(Kind::Leatherworker, |g| g.found_in_town(Kind::Leatherworker, centre, (48.0, 120.0))) {
-            return;
-        }
-        // A spinner once there is wool (beyond what the coats keep) or hemp
-        // to spin and people will have nothing warm to wear by spring.
-        if afford(Kind::Spinner) && of(Kind::Spinner) == 0 && (self.wool > WOOL_KEEP || self.hemp > 0) && self.undressed > 0 && self.seek(Kind::Spinner, |g| g.found_in_town(Kind::Spinner, centre, (48.0, 120.0))) {
+        // A spinner once there is wool or hemp to spin and people will have
+        // nothing warm to wear by spring.
+        if afford(Kind::Spinner) && of(Kind::Spinner) == 0 && (self.wool > 0 || self.hemp > 0) && self.undressed > 0 && self.seek(Kind::Spinner, |g| g.found_in_town(Kind::Spinner, centre, (48.0, 120.0))) {
             return;
         }
         // A weaver once there is yarn to weave and people will have nothing
@@ -534,10 +529,10 @@ impl Game {
         if afford(Kind::Potter) && of(Kind::Potter) == 0 && shingled && self.seek(Kind::Potter, |g| g.found_in_town(Kind::Potter, centre, (48.0, 120.0))) {
             return;
         }
-        // A tannery once a leatherworker is wanted (wool, and people with
-        // nothing warm to wear) or stands, and hides to tan: the leatherworker
-        // is locked till it does (`Kind::requires`).
-        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (self.wool > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
+        // A tannery once a leatherworker stands, or a weaver and people with
+        // nothing warm to wear (the leather for coats), and hides to tan:
+        // the leatherworker is locked till it does (`Kind::requires`).
+        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (of(Kind::Weaver) > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
             return;
         }
         if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Garrison) + of(Kind::MilitiaHall) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
@@ -1939,9 +1934,36 @@ impl Game {
     /// planner's build area (`planner_at`); and a building of a zone
     /// (`Kind::zone`) only in the area of the planner whose turn it is
     /// (`zone_turn`).
+    /// And only a walk of PLAN_WALK of its radii from the planner, by the
+    /// way the villagers go (`walk_within`), from where its door would be.
     pub fn zoned(&self, pose: &Pose) -> bool {
         let Some(planner) = self.planner_at(pose.x, pose.y) else { return false };
-        pose.kind.zone().is_none_or(|zone| self.zone_turn(zone) == Some(planner))
+        if !pose.kind.zone().is_none_or(|zone| self.zone_turn(zone) == Some(planner)) {
+            return false;
+        }
+        let most = self.buildings[planner as usize].as_ref().map_or(0.0, |b| PLAN_WALK * b.plan_reach());
+        let from = pose.find_door(&self.world).map_or((pose.x, pose.y), |(x, y)| (x as f32, y as f32));
+        self.walk_within(from, planner, most)
+    }
+
+    /// Is the walk from `from` to building `to`'s door, the way its flow
+    /// field leads, no longer than `most` pixels? No if its field does not
+    /// reach there.
+    fn walk_within(&self, from: (f32, f32), to: u16, most: f32) -> bool {
+        use super::nav::DIR_GOAL;
+        let Some(f) = self.fields.get(to as usize).and_then(|f| f.as_ref()) else { return false };
+        let (mut cx, mut cy) = ((from.0 / CELL as f32).floor() as i32, (from.1 / CELL as f32).floor() as i32);
+        let mut walked = 0.0;
+        while walked <= most {
+            let d = f.dir_at(cx, cy);
+            if d == DIR_GOAL {
+                return true;
+            }
+            let Some(&(dx, dy)) = DIRS.get(d as usize) else { return false };
+            walked += if dx != 0 && dy != 0 { std::f32::consts::SQRT_2 } else { 1.0 } * CELL as f32;
+            (cx, cy) = (cx + dx, cy + dy);
+        }
+        false
     }
 
     /// Ground the villagers may build on of their own accord (`zoned`),
