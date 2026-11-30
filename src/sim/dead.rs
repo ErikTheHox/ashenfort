@@ -621,13 +621,15 @@ impl Lay<'_> {
 }
 
 /// A body of a wave (`Game::wave_bodies`): where it rises on the map's
-/// edge, its share of the wave's numbers, and whether its way is a small
-/// one - which rests the waves after it was used.
+/// edge, its share of the wave's numbers, whether its way is a small
+/// one - which rests the waves after it was used - and whether it is a
+/// valley's side gorge (`World::raid_gorge`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
     pub at: (f32, f32),
     pub share: f32,
     pub small: bool,
+    pub gorge: bool,
 }
 
 impl Game {
@@ -715,6 +717,10 @@ impl Game {
     /// same for a map and a wave every time; a body of fewer than
     /// RAID_BODY_LEAST walks with the largest. A small way that a wave
     /// came by rests (`path_rests`): it is passed over, the next taken.
+    /// A valley's side gorge (dokumentation/valley-ways-plan.md; the owner,
+    /// 2026-11-30: "never the entire army") comes after its mouth, so a
+    /// wave of one way never comes by one, and takes RAID_GORGE_SHARE_MOST
+    /// of a wave at the most, the rest going to the mouth.
     /// Empty while the ways in are not mapped.
     pub fn wave_bodies(&self, wave: u32, strength: u32) -> Vec<Body> {
         let seed = self.world.seed;
@@ -740,11 +746,14 @@ impl Game {
                 self.raid_from_by((dx / d, dy / d))
             };
             let order: Vec<usize> = (0..mapped.len()).map(|j| (first + j) % mapped.len()).collect();
+            // (A valley's mouth before its gorges, whichever way is first.)
+            let gorge = |k: usize| self.world.raid_gorge.get(k).copied().unwrap_or(false);
+            let order: Vec<usize> = order.iter().copied().filter(|&k| !gorge(k)).chain(order.iter().copied().filter(|&k| gorge(k))).collect();
             let rested = order.iter().all(|&k| spot(k).is_none_or(resting));
             for &k in &order {
                 let Some(at) = spot(k) else { continue };
                 if ways.len() < most && (rested || !resting(at)) && apart(at, &ways) {
-                    ways.push(Body { at, share: sizes[k], small: mapped.len() > 1 && sizes[k] < RAID_SMALL_WAY * all });
+                    ways.push(Body { at, share: sizes[k], small: mapped.len() > 1 && sizes[k] < RAID_SMALL_WAY * all, gorge: gorge(k) });
                 }
             }
         } else {
@@ -752,7 +761,7 @@ impl Game {
             // the wave's dice (a point in the unit disc is a way to look).
             let toward = self.raid_bearing(wave).0;
             if let Some(at) = self.raid_from_by((toward.cos(), toward.sin())) {
-                ways.push(Body { at, share: 1.0, small: false });
+                ways.push(Body { at, share: 1.0, small: false, gorge: false });
             }
             for roll in 0..32 {
                 if ways.len() >= most || ways.is_empty() {
@@ -764,7 +773,7 @@ impl Game {
                     continue;
                 }
                 if let Some(at) = self.raid_from_by((ux / d, uy / d)).filter(|&at| apart(at, &ways)) {
-                    ways.push(Body { at, share: 1.0, small: false });
+                    ways.push(Body { at, share: 1.0, small: false, gorge: false });
                 }
             }
         }
@@ -778,6 +787,15 @@ impl Game {
                 ways.truncate(1);
             } else {
                 ways.iter_mut().for_each(|b| b.share /= all);
+                // A gorge's share cut to its most, what is cut to the mouth.
+                let over: f32 = ways.iter_mut().filter(|b| b.gorge).map(|b| {
+                    let cut = (b.share - RAID_GORGE_SHARE_MOST).max(0.0);
+                    b.share -= cut;
+                    cut
+                }).sum();
+                if let Some(mouth) = ways.iter_mut().find(|b| !b.gorge) {
+                    mouth.share += over;
+                }
                 // (Largest first - the first found, of two alike.)
                 ways.sort_by(|a, b| b.share.total_cmp(&a.share));
                 let least = RAID_BODY_LEAST / strength.max(1) as f32;
@@ -810,7 +828,7 @@ impl Game {
     /// `mix` of each kind, arrayed as raid `raid` (`Muster`) - a wave in
     /// one body, as one spawned by hand from a side is (`Game::spawn_wave`).
     pub(super) fn raise_wave(&mut self, at: (f32, f32), mix: RaidMix, raid: u32) {
-        self.raise_bodies(&[Body { at, share: 1.0, small: false }], mix, raid);
+        self.raise_bodies(&[Body { at, share: 1.0, small: false, gorge: false }], mix, raid);
     }
 
     /// One body of the wave rising now (`waves_risen`), its `part`: `mix`

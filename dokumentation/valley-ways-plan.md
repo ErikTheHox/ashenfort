@@ -9,6 +9,14 @@ not where it starts (0.5), which left some openings run together with the mouth'
 `MAP_TURN` is raised to 7, so a save from before has its map made anew (every layout's: the
 turn is one number). A stream often runs down a gorge. What the gorges do, measured with
 phase 1 alone (the shares not yet capped): see *Phase 1, measured* below.
+**Built: phase 2** (2026-11-30; architecture.md, *A wave in several bodies*), as planned: a
+gorge comes after the mouth in a wave's ways, so a wave under 200 comes by the mouth alone,
+and a gorge's share is cut to `RAID_GORGE_SHARE_MOST` (a fifth), the rest to the mouth.
+**Phase 3, measured** (below): the code does what was ruled, but with the town at the valley's
+start the gorges do not reliably make the player defend more of the wall - the mouth's own
+body already strikes two sectors there. What to do about it is the owner's (*Open*, below).
+Pictures in [valley-ways/](valley-ways/README.md). The raid trials now measure a wave's breadth
+on the march body by body (two bodies from the east were taken for one broad line).
 
 The owner asked: does a wave strike different parts of the wall, or the same spot every wave?
 On open land it strikes different parts. In a valley it strikes the same stretch every time,
@@ -144,6 +152,46 @@ second front only when it comes down on another side of the town than the floor 
 - Pictures of a gorge (the `map` scenario at 4096 and 8192) in `dokumentation/valley-ways/`.
 - `gameplay.md` (the valley: a mouth and its gorges, who comes by them), `architecture.md`
   (`raid_gorge`, the share cap), `running.md` (the tests), this plan's status.
+
+#### Phase 3, measured (2026-11-30)
+
+`wallspread` (4096, River plains, seeds 1 to 5, 20 waves of 365, the town at the start), the
+code before the gorges against phases 1 and 2 - how many of the ring's 24 lengths were struck
+(by 2% of a wave or more) in three waves or more:
+
+| Seed | Before | With the gorges |
+|---|---|---|
+| 1 | 9 | 11 |
+| 2 | 7 | 10 |
+| 3 | 8 | 13 |
+| 4 | 14 | 11 |
+| 5 | 11 | 10 |
+
+- **The first measure misled.** The town in the middle of the map (the first valley runs) was
+  struck on one stretch; with the town at the start, where a valley's town stands, the mouth's
+  own body strikes two sectors every wave even without a gorge - the north-east (lengths 18
+  to 0) and the south-east (3 to 5) - the floor being broad there and the tide taking each
+  walker to the nearest of the wall.
+- **The gorges, capped at a fifth, mostly feed those two sectors**: wider on three seeds (2 to
+  5 lengths more), narrower on two (1 to 3 fewer, the packs' dice). A gorge's body took 11 to
+  20% of a wave in about half of the waves.
+- `raidtrials` on a two-year valley town (`peaceful`, 4096, seed 1), raids 4, 7 and 9, 300
+  and 1,000 strong, every body by the town's ways and the gorges: nobody stuck, none slain
+  alone ahead, no line on the march (once each body was measured on its own). Two of the six,
+  1,000 strong in three bodies, were strung out by 1 and 5 px of walking over the 210 px
+  allowed (1,172 and 1,194 ticks); a wave of one body there was not. The code from before the
+  gorges (an older build: not a clean comparison) was strung out by 1,847 ticks at 300.
+
+## Open (the owner's)
+
+The gorges do not yet force a defence of more of the wall. Ways it could, cheapest first:
+1. **A larger share**, a third or half from 600 strong: more weight on the sector a gorge
+   strikes, but the same sectors.
+2. **Gorges that come down further west**, beside or behind the start (`GORGE_EXIT` below
+   nought): their bodies would strike the town's north or south side, or its back, which the
+   mouth's never reach. This turns against "the safe land to the west" a little.
+3. **Leave it**: on a valley the mouth's body already strikes two sectors with the town at
+   the start, and moves between them from wave to wave.
 
 ## Not planned
 
