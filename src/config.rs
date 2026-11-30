@@ -1124,10 +1124,28 @@ pub const RAID_PACK_GAP: f32 = 24.0;
 pub const RAID_RAGGED: f32 = 3.0;
 pub const RAID_SWAY: f32 = 2.0;
 pub const RAID_SWAY_TICKS: u64 = 300;
-/// A company on guard goes out against the dead within GUARD_REACH of its
-/// post; one at home turns out against those within GUARD_REACH of its
-/// garrison.
+/// A company on guard keeps the ground within GUARD_REACH of its post; one
+/// at home that within GUARD_REACH of its garrison - as soldiers walk
+/// (since 2026-11-29: as the crow flies before, and a company at a ford
+/// went round by a bridge far off after the dead over the river).
 pub const GUARD_REACH: f32 = 500.0;
+/// The dead a guard looks at, as they come: those within GUARD_REACH and
+/// GUARD_LOOK more of the ground it keeps, as the crow flies - each
+/// followed along its way ahead (`Game::lie_in_wait`) for up to GUARD_TRACE
+/// cells, the GUARD_TRACED nearest at most (by cell: a raid's head).
+pub const GUARD_LOOK: f32 = 400.0;
+pub const GUARD_TRACE: usize = 300;
+pub const GUARD_TRACED: usize = 48;
+/// A guard's waiting place is looked at afresh every GUARD_RETHINK ticks,
+/// and kept unless the new one is GUARD_SHIFT px from it or more; one
+/// within GUARD_SLACK of its post (or garrison's door) is the post itself:
+/// it does not move for that.
+pub const GUARD_RETHINK: u64 = 20;
+pub const GUARD_SHIFT: f32 = 48.0;
+pub const GUARD_SLACK: f32 = 32.0;
+/// The ground a guard keeps is worked out again every GUARD_GROUND_TICKS
+/// (and when its post moves): a bridge built, a wall raised.
+pub const GUARD_GROUND_TICKS: u64 = 1_200;
 /// A camp's kitchen tent keeps CAMP_FOOD of each food and CAMP_ARROWS
 /// sheaves of arrows for its company's soldiers.
 pub const CAMP_FOOD: u32 = 60;

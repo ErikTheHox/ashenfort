@@ -6021,15 +6021,23 @@ fn a_company_keeps_its_order() {
     dead(&mut game, 1100.0);
     run(&mut game, 300);
     assert!((anchor(&game).0 - 900.0).abs() < 4.0, "holding, they stay");
-    // Guard: the dead 700 px off are let be; 300 px off, gone out against;
-    // gone, back to the post.
+    // Guard: the dead 700 px off are let be; 300 px off and coming at its
+    // post, waited for there (since 2026-11-29, the owner's: before, gone
+    // out against); 300 px off and passing to the side, cut off on their
+    // way; gone, back to the post.
     game.apply(Command::Order(c, Order::Guard)).unwrap();
     dead(&mut game, 1600.0);
     run(&mut game, 300);
     assert!((anchor(&game).0 - 900.0).abs() < 4.0, "guard: too far to go out");
     dead(&mut game, 1200.0);
     run(&mut game, 300);
-    assert!(anchor(&game).0 > 950.0, "guard: out against the dead within reach");
+    assert!((anchor(&game).0 - 900.0).hypot(anchor(&game).1 - 1024.0) < 4.0, "guard: the dead coming at the post waited for there: {:?}", anchor(&game));
+    dead(&mut game, 1200.0);
+    (game.skeletons[0].y, game.skeletons[0].look) = (1400.0, (1200.0, 1400.0));
+    run(&mut game, 300);
+    // (Their way ends at the town's edge, 170 px round the garrison's door:
+    // the nearest it comes to the post, 50 px south-west of it.)
+    assert!(anchor(&game).1 > 1050.0 && (anchor(&game).0 - 900.0).hypot(anchor(&game).1 - 1024.0) > 30.0, "guard: the dead passing to the side cut off on their way: {:?}", anchor(&game));
     game.skeletons.clear();
     run(&mut game, 600);
     assert!((anchor(&game).0 - 900.0).hypot(anchor(&game).1 - 1024.0) < 3.0, "guard: back to the post");
