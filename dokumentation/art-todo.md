@@ -33,10 +33,6 @@ down the list. When an image is done, take its entry off this list in the same c
   a copy of the carpenter's (no key on the VM). Description in `tools/building_icons.txt`
   (`woodwright`), its command on the file's first lines.
 
-- **Food's mushroom** (`assets/ui/goods/mushroom.png`, 2026-11-26): a stand-in drawn by hand (no
-  key on the VM). Description in `tools/goods_icons.txt` (`food`):
-  `python3 tools/pixellab.py pixflux assets/ui/goods/mushroom.png 64 64 "pixel art inventory icon of a single red fly agaric mushroom with white spots on its cap and a pale stem, single item, large, filling the frame, centered, dark outline, no background, no text" 3`
-
 - **The top bar's necromancer** (`assets/ui/top/necromancer.png`, 2026-11-25): a stand-in drawn
   by hand (no key on the VM). Description in `tools/top_icons.txt` (`necromancer`):
   `python3 tools/pixellab.py pixflux assets/ui/top/necromancer.png 32 32 "pixel art game icon of a hooded necromancer in a dark purple robe, face hidden in shadow with two glowing green eyes, holding a wooden staff topped with a glowing green orb, single subject, large, centered, dark outline, no background, no text" 7`

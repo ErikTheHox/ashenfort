@@ -897,7 +897,7 @@ fn war_map_button(fw: i32) -> (i32, i32, i32, i32) {
 }
 
 /// The left-hand buttons, one under another at the middle of the left edge:
-/// the house (the town screen: it shows it while pointed at), statistics,
+/// the house (the town screen), statistics,
 /// the war panel, help (x, y, w, h). (A scroll under the house opened the
 /// town screen too, till 2026-11-29: the owner took it out.)
 pub(crate) fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 4] {
@@ -1314,10 +1314,6 @@ pub struct Session {
     pub orders: bool,
     war_at: Option<(i32, i32)>,
     moving: Option<(Panel, i32, i32)>,
-    /// The town screen shown while the house among the left-hand buttons is
-    /// pointed at - and on, while the mouse stays on its way to it or on it
-    /// (`Session::frame`).
-    town_hover: bool,
     /// Where the town plan was dragged to.
     plan_at: Option<(i32, i32)>,
     /// The cards scrolled, when taller than the room under their top (the
@@ -1536,7 +1532,6 @@ impl Session {
             war_at: None,
             held: None,
             order_card: None,
-            town_hover: false,
             plan_at: None,
             card_scroll: Vec::new(),
             card_grab: None,
@@ -1650,7 +1645,7 @@ impl Session {
             }
             Close::Picked => self.picked.clear(),
             Close::War => self.war = false,
-            Close::Town => (self.people, self.town_hover) = (false, false),
+            Close::Town => self.people = false,
             Close::Orders => self.orders = false,
             Close::Stats => self.stats = false,
             Close::Help => self.help = false,
@@ -2025,11 +2020,9 @@ impl Session {
         let on_orders = orders.as_ref().is_some_and(|b| (b.x..b.x + b.w).contains(&input.mx) && (b.y..b.y + b.h).contains(&input.my));
         let order_hit = self.order_hit(fw as i32, fh as i32, input.mx, input.my);
         let inside = |(x, y, w, h): (i32, i32, i32, i32)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my);
-        // The house pointed at shows the town screen; it stays while the
-        // mouse goes from the house to it, and on it.
-        let house = side_buttons(fh as i32)[0];
-        let near = self.town_panel(fw as i32, fh as i32).is_some_and(|(x, y, w, h, _)| inside((x, y, w, h)) || inside((house.0, house.1, x - house.0, house.3)));
-        self.town_hover = self.game.hall.is_some() && (inside(house) || (self.town_hover && near));
+        // (The house among the left-hand buttons opens the town screen
+        // clicked, never pointed at: the owner, 2026-11-30, "only opens if
+        // clicked not hover"; shown while pointed at from 2026-11-29.)
         // (The town screen under it is not clicked through it.)
         let town = self.town_panel(fw as i32, fh as i32);
         let on_people = !on_orders && town.as_ref().is_some_and(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
@@ -2194,8 +2187,7 @@ impl Session {
         let on_mini = inside(mini) && self.game.hall.is_some();
         if input.left_pressed {
             match on_side {
-                // The house: the town screen, which pointing at it shows
-                // (`town_hover`), kept open or closed (the owner,
+                // The house: the town screen opened or closed (the owner,
                 // 2026-11-29: the town hall's card and plan till then).
                 Some(0) => self.people = !self.people,
                 Some(1) => self.stats = !self.stats,
@@ -4248,7 +4240,7 @@ impl Session {
     }
 
     fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, card::Card)> {
-        if !(self.people || self.town_hover) || self.game.hall.is_none() {
+        if !self.people || self.game.hall.is_none() {
             return None;
         }
         let card = self.town_card();
@@ -6189,9 +6181,9 @@ mod tests {
 
     /// A click on the town hall opens its town plan and nothing else - no
     /// card of its own, no town screen - and a second closes it; the house
-    /// among the left-hand buttons shows the town screen while pointed at,
-    /// on the way from it to the screen and on the screen, and a click on it
-    /// keeps it open (the owner, 2026-11-29).
+    /// among the left-hand buttons opens the town screen clicked, not
+    /// pointed at (the owner, 2026-11-29; shown while pointed at till
+    /// 2026-11-30, the owner: "only opens if clicked not hover").
     #[test]
     fn the_hall_opens_its_plan_alone_and_the_house_shows_the_town() {
         use crate::sim::building::Pose;
@@ -6219,16 +6211,8 @@ mod tests {
         let (bx, by, bw, bh) = side_buttons(h as i32)[0];
         let (house, away) = ((bx + bw / 2, by + bh / 2), (w as i32 - 40, h as i32 / 2));
         let town = |s: &Session| s.town_panel(w as i32, h as i32).map(|(x, y, tw, th, _)| (x, y, tw, th));
-        let (shown, row) = go(&mut s, house, false);
-        let (tx, ty, tw, th) = town(&s).expect("the town screen, the house pointed at");
-        let d = crate::config::UI_DETAIL as i32;
-        let mid = ((ty + th / 2) * d) as usize * row + ((tx + tw / 2) * d) as usize;
-        go(&mut s, (tx - 2, by + bh / 2), false);
-        go(&mut s, (tx + tw / 2, ty + th / 2), false);
-        assert!(town(&s).is_some(), "on the way to it, and on it");
-        let (gone, _) = go(&mut s, away, false);
-        assert!(town(&s).is_none() && !s.people, "gone with the mouse");
-        assert_ne!(shown[mid], gone[mid], "drawn while pointed at, not after");
+        go(&mut s, house, false);
+        assert!(town(&s).is_none() && !s.people, "pointed at: nothing (the owner, 2026-11-30)");
         go(&mut s, house, true);
         go(&mut s, away, false);
         assert!(town(&s).is_some() && s.people, "clicked: kept open");

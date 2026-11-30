@@ -2238,9 +2238,11 @@ the garrisons. An ordered good with no iron (or coal) for it in the stores or at
 waits. A workshop with an order it can make is given all its places, as one put first
 (PRIORITY), till the order is made.
 
-`Tab` opens the town screen, and so does the house at the top of the left-hand buttons: pointed
-at, it shows the screen while the mouse stays on it or on its way to the screen and on the screen;
-clicked, it keeps it open (since 2026-11-29, the owner's; a click on the town hall till then). The scroll under it, which opened the town screen alone, is gone (2026-11-29, the owner's: the house does it now); the left-hand buttons are the house, statistics, the war panel and help. Its line WORK ORDER opens the **work
+`Tab` opens the town screen, and so does a click on the house at the top of the left-hand
+buttons, which closes it clicked again (since 2026-11-29, the owner's; a click on the town hall
+till then). Pointed at, it opens nothing - none of the four left-hand buttons does (since
+2026-11-30, the owner: "only opens if clicked not hover"; from 2026-11-29 the house showed the
+screen while pointed at). The scroll under it, which opened the town screen alone, is gone (2026-11-29, the owner's: the house does it now); the left-hand buttons are the house, statistics, the war panel and help. Its line WORK ORDER opens the **work
 order**, a panel of its own since 2026-11-23 (the owner's, asked 2026-11-21; before, a list on
 the town screen that ran off the bottom of it): the
 trades from the one filled first to the one filled last, each with its hands at work out of the
