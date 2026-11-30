@@ -1056,8 +1056,9 @@ pub const ARMS_SHARE: f32 = 0.10;
 pub const PEOPLE_PER_WEAPONSMITH: usize = 100;
 pub const PEOPLE_PER_ARROWSMITH: usize = 150;
 /// Nor leatherworkers than one for every PEOPLE_PER_LEATHERWORKER (the
-/// owner, 2026-11-24: four and five stood with nobody at work).
-pub const PEOPLE_PER_LEATHERWORKER: usize = 150;
+/// owner, 2026-11-24: four and five stood with nobody at work; 500 since
+/// 2026-11-30, the owner's - 150 till then).
+pub const PEOPLE_PER_LEATHERWORKER: usize = 500;
 /// No armour (mail, leather armour) is made till the stores hold this many
 /// weapons - swords and bows together - unless there are soldiers
 /// already and more than one workshop making weapons (since 2026-11-18).
@@ -1451,6 +1452,10 @@ pub const GIANT_TRAMPLE: f32 = 4.0;
 /// 2 I want a wave every other day"). RAID_DAYS_LATER is the old pace the
 /// kinds that come raid by raid still keep (`Game::kinds_wave`).
 pub const RAID_DAYS: u32 = 6;
+/// When in its day a raid rises (`Game::raise_dead`), as a share of the
+/// day: dawn, 06:00. The wave timer counts down to it (the owner,
+/// 2026-11-30: it said NOW from midnight, six hours before).
+pub const RAID_RISES: f32 = 0.25;
 pub const RAIDS_SLOW: u32 = 4;
 pub const RAIDS_FOUR: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 6;

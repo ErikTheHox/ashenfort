@@ -690,7 +690,8 @@ is carried to a store that keeps it, to the last unit; a supply brought to a bui
 set down only up to what it keeps, the rest taken back to a store; a workshop's hand cart
 whose workshop is gone, and any hand cart in the hands of someone with nothing to do with it,
 is put in the nearest store with room for one; the villagers found no more leatherworkers than
-one for every 150 people.
+one for every 150 people (one for every 500 since 2026-11-30, the owner's: the first as soon as
+a garrison or militia hall stands, the second from 500 people).
 
 **Out of town**: the country trades the villagers found - a forester's hut, forager's, hunter's lodge,
 charcoal burner's, hay cutter's, sheep and pig farms - stand at least 48 px from every home, and never
@@ -2145,8 +2146,10 @@ speed (three filled is x4). **The wave timer** (2026-11-23, the owner: "a timer 
 wave will spawn in the top right, in how many days") is a small plaque of its own under the
 third, its right end with it: a skull and `15D`, the days left rounded up (since 2026-11-28, the
 owner: icons tell it faster than words; `WAVE IN 15 DAYS` before, and the words are in its tip).
-On the raid's last day it counts hours in amber (`14H`), and `NOW` once the day has
-come. Pointing at it gives the day the raid comes and the side it comes from, as the war panel
+On the raid's last day it counts hours in amber (`14H`), and `NOW` once the dead rise. It
+counts to their rising at dawn, 06:00 of the raid's day (`RAID_RISES`; since 2026-11-30, the
+owner's: before, it counted to the day's midnight and said `NOW` six hours before them), and so
+does the war panel's raid line (`6H - E`, its tip DAY 40 AT DAWN ... IN 6 HOURS). Pointing at it gives the day the raid comes and the side it comes from, as the war panel
 does, and what it brings (since 2026-11-27, the owner's): `ABOUT 34 OF THE DEAD:`, then a line
 for each kind there is any of - skeletons, armoured, giants, hounds, crows, bloated,
 necromancers - worked out as the raid itself is (`Game::raid_mix`) for the town as it is now:

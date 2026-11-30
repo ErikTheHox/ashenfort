@@ -1231,7 +1231,7 @@ impl Game {
         if self.stand_in && tick % 100 == 61 {
             self.stand_in_defence();
         }
-        if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
+        if tick % DAY_TICKS as u64 == (DAY_TICKS as f32 * RAID_RISES) as u64 {
             self.raise_dead();
         }
         if tick % 60 == 37 {
