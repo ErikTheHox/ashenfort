@@ -1645,7 +1645,15 @@ be seen; during the update of each villager it is taken out), and is what `boat_
 Jobs are of two kinds. Farmers work a **sweep** (`sim/sweep.rs`): a best-first flood outward
 from the barn, ordered by distance bent with noise, so the worked ground grows as a ragged shape
 that flows around obstacles and stops at paths. Sowing, reaping and clearing forest are the same
-sweep with a different action. A sweep keeps to the farm's own land: the pixels nearer its barn
+sweep with a different action. Since 2026-11-30 every sweep floods across any open ground -
+roads, paths, bare rock, sand, gravel - and stops only at buildings, water and mountains, each
+task working only its own pixels (a barn on rock had reached no grass; a field beyond a road went
+unreaped). Before a farm's first sowing (`sow_year` 0) `Sweep::short_of_land` goes by `room`, the
+open ground on its land as `plan_field` would sow it (`open_room`, counted once a day). In its down
+time (`Sweep::idle`: no other task) a farm begins `Task::Tidy` once a day: the sweep steps to
+canopy or `C_STONES` pixels `in_field` - crops or stubble within `TIDY_REACH` in six of the eight
+ways - for its own hands only (`open_places` adds none), giving way to sowing, reaping and mowing;
+in winter `clearing` counts it as the farm's work. A sweep keeps to the farm's own land: the pixels nearer its barn
 than any other farm's (`land::owns`), so farms side by side split the ground between them and no
 pixel is flooded twice. With neighbours within 72 px a farm's land reaches further, 72 × √(1 +
 neighbours) up to 144 (`Game::farm_land`); the neighbours and the reach are taken anew whenever a

@@ -818,11 +818,34 @@ to chop down the trees") takes four more hands than its jobs, so in the busy sea
 (only the jobless: nobody leaves other work for a helper's place);
 when the work is done it lets them go again, to fetch and carry or take other work.
 
+**A farm by a forest, on rock, and tidying its field** (2026-11-30, the owner: "if a farm is placed
+beside a forest and have open farmland to the side will it build the farm land on the open
+grassland or cut down trees?", "if on the side of a mountain with grassland, will it still build
+same size farm on the grassland even if the farm building is on the stone?", "allow farmers to
+clear forest and stones from its field when the farm is sown as well"). A field is laid out
+from the barn outward, nearest first; past 24 px of the barn (`FIELD_CLEAR_NEAR`) a pixel under
+trees counts 40 px further away (`FIELD_FOREST_DETOUR`), so a farm at a forest's edge sows the
+open grass and fells only the trees close by the barn - measured, nine tenths and more of its
+first field on the grass, under a tenth of the forest within its reach felled by its own hands
+by midsummer (the town's free hands fell for wood as ever, wherever is nearest). The field goes
+on across roads, paths and **bare rock, sand and gravel** to the grass beyond, sowing none of
+them (since 2026-11-30: a barn on the rock 20 px from the grass sowed nothing at all), and
+every sweep - sowing, reaping, mowing, clearing - crosses them so. Its reach stays 79 px from
+the barn (further only beside other farms), so a barn deep in rock sows what grass lies within
+it: 20 px in, some 6,300 px; 40 px in, some 3,600. In its **down time** - nothing to sow, reap,
+mow, fence or clear, any season - a farm's own hands (no more) **tidy its field**: they fell the
+trees and gather the loose stones standing within it (its crops or stubble within 6 px of them
+in six of the eight ways round, `TIDY_REACH`), so next year's field is whole; the forest beside
+the field and the stones beyond it are left (`Task::Tidy`).
+
 **A farm in the forest** (the owner, 2026-11-28: "forest farms get a few more hands to clear the
 forest, even taking foresters ... people who decide to chop wood prefer to chop wood around
 forest farms first, if more space is needed"). A farm *short of room* is one with trees where
 this year's field is to go, while it sows, or with less sown and cleared than a full field,
-after. While it is:
+after; before its first sowing, one whose land has less open ground than a full field - grass
+or bare earth, no tree on it, nothing built or trodden on it (since 2026-11-30, the owner:
+"clear only if land is short"; a farm built after the sowing with grass enough round it had
+cleared its forest all winter, having sown nothing yet). While it is:
 
 - it takes **eight more hands** than its jobs, not four, as long as it has trees to fell -
   clearing, or sowing with forest where the field is to go;
@@ -1610,7 +1633,7 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 |---|---|---|---|---|
 | Daylight | 73% of the day, sunrise 03:12, sunset 20:48 - the same all year (since 2026-11-20; before, 90% in summer and 40% in winter; the same day an hour longer at each end, the owner: 04:12-19:48 before) | 73% | 73% | 73% |
 | Work hours | The same all year: from 03:48 to 18:38 (an hour earlier and later since 2026-11-20) | | | |
-| Fields | Sowing | Growing, first reaping | Reaping; clearing forest if short of land | Clearing forest if short of land; standing crops die |
+| Fields | Sowing; tidying the field | Growing, first reaping; tidying | Reaping; clearing forest if short of land; tidying | Clearing forest if short of land, else tidying; standing crops die |
 | Woods | Forage and game | Forage and game | Forage and game | Game only: foragers rest, hunters hunt |
 | Births | Most | Some | Few | Rare |
 | Newcomers | Normal | Normal | Normal | Normal (few before 2026-11-26) |
