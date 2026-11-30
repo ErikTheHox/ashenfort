@@ -2514,6 +2514,43 @@ pub const SULPHUR_CLEAR: f32 = 96.0;
 /// SULPHUR_KEEP of sulphur.
 pub const SULPHUR_MINE_COST: [u32; 4] = [60, 60, 80, 20];
 pub const SULPHUR_KEEP: u32 = 60;
+/// The black powder workshops (the owner, 2026-11-30;
+/// `dokumentation/black-powder-plan.md`). Each one's cost as wood, stone,
+/// bricks, iron ingots - the powder maker's the owner's, the others' the
+/// builder's.
+pub const POWDER_MAKER_COST: [u32; 4] = [50, 40, 60, 0];
+pub const CANNON_MAKER_COST: [u32; 4] = [60, 40, 40, 0];
+pub const BOMB_FORGE_COST: [u32; 4] = [40, 40, 40, 0];
+pub const EXPLOSIVE_STORAGE_COST: [u32; 4] = [20, 20, 0, 0];
+/// A barrel of black powder: POWDER_SULPHUR sulphur brought, POWDER_COAL
+/// coal and a barrel from the stores, POWDER_TICKS of work (two hands: six
+/// barrels a day) - while the town holds fewer than POWDER_KEEP.
+pub const POWDER_SULPHUR: u8 = 2;
+pub const POWDER_COAL: u32 = 3;
+pub const POWDER_TICKS: u32 = 1080;
+pub const POWDER_KEEP: u32 = 10;
+/// A batch of SHELL_BATCH fire shells at the bomb forge: an iron ingot each
+/// brought, a barrel of black powder from the stores for the batch,
+/// SHELL_TICKS of work (two hands: 24 shells a day) - while the town holds
+/// fewer than SHELL_KEEP.
+pub const SHELL_BATCH: u8 = 4;
+pub const SHELL_TICKS: u32 = 1080;
+pub const SHELL_KEEP: u32 = 60;
+/// A cannon (the owner: "35 iron ignots + 20 wood + 50 coal to make a single
+/// cannon ... cannons can be extremly slow to produce maybe even 2 days is
+/// better"): CANNON_DAYS of its three founders' work, CANNON_TICKS in all.
+/// The maker keeps material for CANNON_HELD cannons, and casts while the
+/// town holds fewer than CANNON_KEEP.
+pub const CANNON_IRON: u8 = 35;
+pub const CANNON_WOOD: u32 = 20;
+pub const CANNON_COAL: u32 = 50;
+pub const CANNON_DAYS: u32 = 2;
+pub const CANNON_TICKS: u32 = CANNON_DAYS * 3 * 3240;
+pub const CANNON_HELD: u32 = 2;
+pub const CANNON_KEEP: u32 = 2;
+/// An explosive storage keeps this many fire shells and barrels of powder.
+pub const EXPLOSIVE_SHELLS: u32 = 100;
+pub const EXPLOSIVE_POWDER: u32 = 20;
 /// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`).
 pub const SULPHUR_PIT: f32 = 12.0;
 /// (480 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
