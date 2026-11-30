@@ -1914,9 +1914,36 @@ impl Game {
     /// planner's build area (`planner_at`); and a building of a zone
     /// (`Kind::zone`) only in the area of the planner whose turn it is
     /// (`zone_turn`).
+    /// And only a walk of PLAN_WALK of its radii from the planner, by the
+    /// way the villagers go (`walk_within`), from where its door would be.
     pub fn zoned(&self, pose: &Pose) -> bool {
         let Some(planner) = self.planner_at(pose.x, pose.y) else { return false };
-        pose.kind.zone().is_none_or(|zone| self.zone_turn(zone) == Some(planner))
+        if !pose.kind.zone().is_none_or(|zone| self.zone_turn(zone) == Some(planner)) {
+            return false;
+        }
+        let most = self.buildings[planner as usize].as_ref().map_or(0.0, |b| PLAN_WALK * b.plan_reach());
+        let from = pose.find_door(&self.world).map_or((pose.x, pose.y), |(x, y)| (x as f32, y as f32));
+        self.walk_within(from, planner, most)
+    }
+
+    /// Is the walk from `from` to building `to`'s door, the way its flow
+    /// field leads, no longer than `most` pixels? No if its field does not
+    /// reach there.
+    fn walk_within(&self, from: (f32, f32), to: u16, most: f32) -> bool {
+        use super::nav::DIR_GOAL;
+        let Some(f) = self.fields.get(to as usize).and_then(|f| f.as_ref()) else { return false };
+        let (mut cx, mut cy) = ((from.0 / CELL as f32).floor() as i32, (from.1 / CELL as f32).floor() as i32);
+        let mut walked = 0.0;
+        while walked <= most {
+            let d = f.dir_at(cx, cy);
+            if d == DIR_GOAL {
+                return true;
+            }
+            let Some(&(dx, dy)) = DIRS.get(d as usize) else { return false };
+            walked += if dx != 0 && dy != 0 { std::f32::consts::SQRT_2 } else { 1.0 } * CELL as f32;
+            (cx, cy) = (cx + dx, cy + dy);
+        }
+        false
     }
 
     /// Ground the villagers may build on of their own accord (`zoned`),

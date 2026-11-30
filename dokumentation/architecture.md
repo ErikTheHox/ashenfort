@@ -1832,8 +1832,11 @@ not, before). `Game::plan_by_hall` sets a built planner beside the hall, for the
 scenarios and the tests. `Game::planner_at(x, y)` is the nearest planner whose circle holds the spot;
 `Game::zone_turn(zone)` draws the planner whose turn it is for a zone, by weight, from a hash of
 the tick (not `rng`: with the hall alone at full weight nothing a town did before is changed,
-unless it built further than `PLAN_REACH` out). `Game::zoned(pose)` - inside an area, and for a kind
-of a zone the area of the planner whose turn it is - is asked by `free_ground`,
+unless it built further than `PLAN_REACH` out). `Game::zoned(pose)` - inside an area, for a kind
+of a zone the area of the planner whose turn it is, and since 2026-11-30 a walk from the planner
+of no more than `PLAN_WALK` (1.5) of its radius (`Game::walk_within`: the planner's flow field
+followed from where the door would be, `Pose::find_door`, adding up the steps; a planner's field
+reaches that far, `Kind::field_radius`) - is asked by `free_ground`,
 `free_ground_tight` and the bridge search, so every finder obeys it; `clear_ground` is the old
 `free_ground` (a farm's own house asks only that and `planner_at`). So that a town planner's turn
 is not wasted, the finders look about it then: `plan_centre` (farms, lodges), `plan_anchors`
