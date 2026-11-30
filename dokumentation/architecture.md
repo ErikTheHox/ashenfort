@@ -255,6 +255,13 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
   (`browser::fullscreen`, looked at each frame): left by the browser's own Esc, the box is
   unticked at once; asked for and not given, after a second.
 
+
+The wheel: miniquad's page script hands every `wheel` event to the game as it comes, and a page
+gets a notch, or a trackpad's flick with its momentum, as a stream of small events over many
+frames; `app::read_input` takes a step a frame, which took the whole zoom ladder at one flick. In
+a browser it goes by `ui::WheelBurst` instead (since 2026-11-30): a burst of events is one step,
+another every `WHEEL_REPEAT` while it goes on, a pause of `WHEEL_QUIET` or a turn the other way a
+new burst. Desktop wheels send an event a notch and keep a step a frame.
 ## Settings and key bindings (`settings.rs`)
 
 `Settings`: the pixel size, fullscreen, the autosave, and every rebindable action (`Action`: a

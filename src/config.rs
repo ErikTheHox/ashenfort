@@ -2663,6 +2663,13 @@ pub const TITLE_FRAME: (f32, f32) = (960.0, 540.0);
 /// UI_DETAIL x UI_DETAIL finer ones - one to a screen pixel - so the goods
 /// icons show at the 64x64 they were painted at.
 pub const UI_SCALE: u32 = 4;
+/// In a browser a wheel turned or a trackpad flicked comes as a stream of
+/// small events, with momentum, for up to a second: one step for each
+/// burst of them (`ui::WheelBurst`; the owner, 2026-11-30: "The scroll in
+/// the web version of the game is to sensetive"). A pause of WHEEL_QUIET
+/// seconds ends a burst; wheeling on steps again every WHEEL_REPEAT.
+pub const WHEEL_QUIET: f64 = 0.2;
+pub const WHEEL_REPEAT: f64 = 0.3;
 pub const UI_DETAIL: usize = 4;
 /// World pixels per framebuffer pixel (mouse wheel).
 pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];

@@ -22,6 +22,9 @@ pub enum Action {
     Turn(i8),
     /// Held down: the status overlay, a sign over every building in trouble.
     Status,
+    /// A step in (1) or out (-1) on the zoom, about the middle of the view
+    /// (the wheel's about the mouse).
+    Zoom(i8),
 }
 
 impl Action {
@@ -49,6 +52,8 @@ impl Action {
             Action::Turn(-1) => "TURN ANTICLOCKWISE".into(),
             Action::Turn(_) => "TURN CLOCKWISE".into(),
             Action::Status => "STATUS SIGNS (HOLD)".into(),
+            Action::Zoom(1) => "ZOOM IN".into(),
+            Action::Zoom(_) => "ZOOM OUT".into(),
         }
     }
 }
@@ -78,6 +83,11 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (Action::Pan(1), "S DOWN"),
         (Action::Pan(2), "A LEFT"),
         (Action::Pan(3), "D RIGHT"),
+        // The numpad's + and -, and Page Up and Down (no numpad; any
+        // layout: the owner, 2026-11-30, "can we bind + - buttons on the
+        // nunmpad for zooming in and out").
+        (Action::Zoom(1), "KPADD PAGEUP"),
+        (Action::Zoom(-1), "KPSUBTRACT PAGEDOWN"),
         (Action::Turn(-1), "Q"),
         (Action::Turn(1), "E"),
         (Action::Game(Key::Flip), "F"),
@@ -125,6 +135,10 @@ pub fn shown(name: &str) -> &str {
         "APOSTROPHE" => "'",
         "DELETE" => "DEL",
         "LESS" => "<",
+        "KPADD" => "NUM +",
+        "KPSUBTRACT" => "NUM -",
+        "PAGEUP" => "PG UP",
+        "PAGEDOWN" => "PG DN",
         _ => name,
     }
 }

@@ -4520,6 +4520,9 @@ THen also if on the side of a mountain with grassland, will it still build same 
 allow farmers to clear forest and stones from its field when the farm is sown as well, then next year it will have a better layout, and less stone in its fields, during down times, when it might fake work
   In down time (field sown, nothing else to do), which trees and loose stones should a farm's own farmers clear? -> Within the field (Recommended)
   Which down times count? -> Any idle time, winter too (Recommended)
+The scroll in the web version of the game is to sensetive, i scroll close to the entire way down or up, cant zoom one step more like all the way all the time
+  In the browser build only, how should scrolling turn into steps (zoom, and the scroll of cards and lists)? -> One step per flick (Recommended)
+Also can we bind + - buttons on the nunmpad for zooming in and out or what button would you recomend?
 
 == Session 8bbc2cc5 (2026-11-30) ==
 now run som simulkation in ashenfort, run simulation on a simulated wall, check if the enemy attacks the wall on different parts of a wall, or if they just attack the same spot every wave
