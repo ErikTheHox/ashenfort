@@ -2573,9 +2573,9 @@ pub const CANNON_SHELLS: u32 = 12;
 /// CANNON_HIT; then a wave of fire grows from there to CANNON_FIRE px in
 /// CANNON_FIRE_TICKS, and each of the dead it passes takes CANNON_BURN.
 /// Nothing of the town's is harmed (the owner). The cannon is aimed at the
-/// middle of the fullest blast in its reach, and shoots only at one worth
-/// CANNON_WORTH of the dead - a giant or a necromancer counts as that many
-/// - looked for once in CANNON_LOOK ticks while it stands loaded.
+/// middle of the fullest blast in its reach, and shoots only at one holding
+/// CANNON_WORTH of the dead (a giant alone is the ballistas'), looked for
+/// once in CANNON_LOOK ticks while it stands loaded.
 pub const SHELL_SPEED: f32 = 5.0;
 pub const SHELL_SPREAD: f32 = 3.0;
 pub const CANNON_BLAST: f32 = 16.0;
@@ -2583,6 +2583,14 @@ pub const CANNON_HIT: u8 = 6;
 pub const CANNON_FIRE: f32 = 28.0;
 pub const CANNON_FIRE_TICKS: u64 = 40;
 pub const CANNON_BURN: u8 = 2;
+/// A blast spends itself on the CANNON_MOST of the dead nearest where the
+/// shell lands, and its fire on the first CANNON_BURN_MOST it reaches:
+/// where the dead stand packed at a wall or a gate - two and three times as
+/// close as they come - a shell fells no more than in the open (measured
+/// 2026-11-30 with the `assault` scenario: without, 21 to 43 to a shell
+/// there, and three towers alone ended a raid of a thousand).
+pub const CANNON_MOST: usize = 10;
+pub const CANNON_BURN_MOST: u8 = 10;
 pub const CANNON_WORTH: u32 = 3;
 pub const CANNON_LOOK: u64 = 10;
 /// A blast is kept this long after its fire is out, for its smoke.
