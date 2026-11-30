@@ -2705,7 +2705,8 @@ on the building with one of the two closed brings both back.
 
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
-picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
+picked company's order menu (`order_menu`, `Session::picked`; placed above the minimap by
+`corner_menu`, which `card_foot` and `army_panels` keep the cards and the other panels off), each an `ArmyPanel` of pieces -
 text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
 and hit-tested from the one layout. Each arm the garrison raises is a row as a smith's recipe
 (2026-11-26): its `kit` (and a quiver for bowmen) as goods icons with the store's figures, `WARN`
