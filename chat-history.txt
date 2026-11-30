@@ -4591,6 +4591,10 @@ decrease the mills by 30%, first can stay unchanged
 yes these are all, just lessw buildings, current foresters are just crazy levels 4000 wood at summer year 2 are just stupid level
 then cut even more buildings
   The 4,000 wood at summer of year 2 stays even with forester huts halved: most of it comes from trees felled on building sites and farm land, not from foresters. What should I cut? -> Measure, then cut the source (Recommended)
+  (Measured, by summer of year 2: clearing building sites 60-64% of all wood made, foresters 14-18%, free hands 5-14%, farmers 3-12%.) About 60% of all wood comes from trees felled to clear building sites. How should I cut it? -> the owner wanted to clarify
+i just want to decease the count of foresters not hing more
+that is auto built
+  How far should the count of auto-built foresters go down? -> 50% fewer (Recommended)
 
 == Session 27eb941c (2026-11-30) ==
 the food hover in menu in the top. remove all the text "click where it is made" can be kept but the other text can go. at the bottom of the list have no icon and text "total"  then sumarice each column, for a fast overlook. remove the text from the other top menu items and just kee pthe "click where it is made" text
