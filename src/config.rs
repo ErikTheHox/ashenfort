@@ -2296,10 +2296,12 @@ pub const BRIGADE_HOUSES: usize = 6;
 /// this far toward its front: in the corner of the cross, a pixel or so from
 /// both walls.
 pub const HALL_WELL: (f32, f32) = (18.0, 20.0);
-/// Days of childhood (a year): children do not work.
-pub const CHILD_DAYS: i32 = YEAR_DAYS as i32;
-/// Villagers die of old age somewhere between these ages, in days (5-7 years).
-pub const LIFE_DAYS: (u32, u32) = (5 * YEAR_DAYS, 7 * YEAR_DAYS);
+/// Days of childhood (24, three seasons, since 2026-11-30, the owner's;
+/// a year, 32, till then): children do not work.
+pub const CHILD_DAYS: i32 = 24;
+/// Villagers die of old age somewhere between these ages, in days (6-8
+/// years since 2026-11-30, the owner's; 5-7 till then).
+pub const LIFE_DAYS: (u32, u32) = (6 * YEAR_DAYS, 8 * YEAR_DAYS);
 /// Chance per day that a house with two adults, a free bed and a fed village
 /// has a child, by season: spring, summer, autumn, winter.
 pub const BIRTH_CHANCE: [f32; 4] = [0.05, 0.026, 0.011, 0.004];

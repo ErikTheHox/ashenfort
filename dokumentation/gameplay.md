@@ -1947,9 +1947,9 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   in a fed one with a tavern.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.
   They play around the house from first light until they are called in, at games and now and then
-  a chore (see *Buildings* above), do not work, grow up in a year, then leave to make a home of
+  a chore (see *Buildings* above), do not work, grow up in 24 days - three seasons (since 2026-11-30, the owner's; a year till then) - then leave to make a home of
   their own. They go in dyed tunics: red, ochre, green or blue.
-- **Old age** takes villagers after five to seven years.
+- **Old age** takes villagers after six to eight years (since 2026-11-30, the owner's; five to seven till then).
 - **Hunger:** four days with nothing to eat kills. The days without a supper count wherever the
   villager is (since 2026-11-21, the owner's): one who cannot reach food, stuck on a mountainside,
   starves though the stores are full. Before, hunger was counted only at a store with the town's
