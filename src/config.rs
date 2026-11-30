@@ -253,8 +253,9 @@ pub const LATE_FEED_TICKS: u64 = 150;
 /// Of each weapon (shields, swords, bows) the town always wants at least this many,
 /// garrisons or not: the smiths make them whenever there are fewer.
 pub const ARMS_FLOOR: u32 = 10;
-/// Villagers found a hay cutter while the horses want more hay, and another for every so many horses.
-pub const HORSES_PER_HAY_CUTTER: u32 = 12;
+/// Villagers found a hay cutter while the horses want more hay, and another for every so many horses
+/// (12 till 2026-11-30, the owner's: "decrease them by 50%, first one can stay").
+pub const HORSES_PER_HAY_CUTTER: u32 = 24;
 /// Sunrise and sunset as fractions of the day, the same in every season:
 /// 03:12 and 20:48 (an hour earlier and an hour later since 2026-11-20, the
 /// owner: a longer day, at both ends).
@@ -549,7 +550,9 @@ pub const MARKET_FOOD: u32 = 60;
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
-/// them for every PEOPLE_PER_BAKERY people.
+/// them for every PEOPLE_PER_MILL people (100 till 2026-11-30, the owner's:
+/// "decrease the mills by 30%, first can stay unchanged" - the first comes
+/// at any size).
 pub const MILL_TICKS: u32 = 60;
 /// The wind changes over about this many ticks (some hours of a day). A
 /// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
@@ -885,7 +888,7 @@ pub const HEN_PEOPLE: usize = 40;
 pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
-pub const PEOPLE_PER_BAKERY: usize = 100;
+pub const PEOPLE_PER_MILL: usize = 143;
 /// A fisher lands FISH_CATCH food every FISH_TICKS (in winter, through the
 /// ice, WINTER_FISH_SLOWER times as long), and fishes whenever the stores have room. Villagers found
 /// a dock for every PEOPLE_PER_DOCK of them, on a bank within DOCK_SEARCH
@@ -2658,9 +2661,14 @@ pub const MINE_DECLINE_YEARS: u32 = 20;
 /// For the expected yearly output shown on a building: the share of a day a
 /// worker spends at the work itself, once walking, eating and rest are taken off.
 pub const WORK_SHARE: f32 = 0.45;
-/// Villagers found a woodcutter when there are more hearths than this per hut,
-/// and a hunter when farms and hunters together cannot feed everyone.
-pub const HEARTHS_PER_WOODCUTTER: usize = 10;
+/// Villagers found a forester while wood is short, one for every
+/// HEARTHS_PER_FORESTER hearths (sites counted) and every PEOPLE_PER_FORESTER
+/// people at most (10 and 12 till 2026-11-30, the owner's: "forester
+/// decrease the auto construction of them by 20%" - a hard cap: three towns
+/// grown 40 days had about one per 47 people, and a stricter hearth rule
+/// alone was caught up with while wood stayed short).
+pub const HEARTHS_PER_FORESTER: f32 = 12.5;
+pub const PEOPLE_PER_FORESTER: usize = 40;
 /// A forester's hut clears the loose stones round it (the owner,
 /// 2026-11-29): after every FORESTER_STONE_EVERY trees its foresters fell,
 /// the next one out mines the nearest stone within FORESTER_STONE_REACH px
