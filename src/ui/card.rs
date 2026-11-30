@@ -106,6 +106,10 @@ pub(super) enum Row {
     /// padlock button, lit while locked; and - [cap] + at the right, the cap
     /// typed in when clicked, red once the villagers have reached it.
     Cap { locked: bool, people: u32, cap: u32, typing: Option<String> },
+    /// The tabs of a building with a panel of its own (`tab_at`): the
+    /// panel's, then the card's; the card's pressed in (the owner,
+    /// 2026-11-30: one window to a building, its parts as tabs).
+    Tabs([&'static str; 2]),
 }
 
 /// A small mark drawn in code before a figure (`Row::Marks`).
@@ -200,6 +204,11 @@ const PERSON: [&str; 5] = [".#.", "###", ".#.", ".#.", "#.#"];
 /// A `Button` row's height, and the up arrow at its left (the owner,
 /// 2026-11-26: the upgrade button thicker, with an up icon).
 const BUTTON_H: i32 = LINE + 7;
+/// A tab's height (as a panel's plank) and width.
+const TAB_H: i32 = 15;
+pub(super) fn tab_w(name: &str) -> i32 {
+    text_width(name) + 4 * CHAR_W
+}
 const UP_ICON: [&str; 7] = ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."];
 /// The most pips drawn; more, and the figure says it alone.
 const PIPS_MOST: u8 = 10;
@@ -291,6 +300,7 @@ impl Row {
             Row::Recipe { from, .. } => RECIPE_H.max(from.len() as i32 * STOCK_H + 6),
             Row::Bar(..) | Row::Workers { .. } => LINE + 3,
             Row::Button(..) => BUTTON_H + 2,
+            Row::Tabs(_) => TAB_H + 4,
             Row::Order { .. } | Row::Cap { .. } => ORDER_H,
             Row::Signs(_) => SIGN_W + 3,
             Row::Days { .. } => DAYS_H,
@@ -321,6 +331,7 @@ impl Row {
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Workers { most, .. } => pips_w(*most).max(text_width("WORKERS")) + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) => text_width(t) + 4 * CHAR_W + UP_ICON[0].len() as i32 + 4,
+            Row::Tabs(names) => names.iter().map(|n| tab_w(n)).sum::<i32>() + 2,
             Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
             Row::Marks(v) => marks_w(v),
@@ -525,6 +536,21 @@ impl Card {
         *on && (ry..ry + BUTTON_H).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
     }
 
+    /// The tab at (mx, my), for a card drawn at (x, y): 0 the panel's, 1 the card's.
+    pub fn tab_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<usize> {
+        let (ry, Row::Tabs(names)) = self.row_top(y, |r| matches!(r, Row::Tabs(_)))? else { return None };
+        if !(ry..ry + TAB_H).contains(&my) {
+            return None;
+        }
+        let left = x + self.pad();
+        let w0 = tab_w(names[0]);
+        if (left..left + w0).contains(&mx) {
+            Some(0)
+        } else {
+            (left + w0 + 2..left + w0 + 2 + tab_w(names[1])).contains(&mx).then_some(1)
+        }
+    }
+
     /// The workers' - (-1) or + (1) at (mx, my), for a card drawn at (x, y).
     pub fn step_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<i8> {
         let (ry, _) = self.row_top(y, |r| matches!(r, Row::Workers { .. }))?;
@@ -684,6 +710,10 @@ impl Session {
             (pinned && b.jobs() > 0 && staffed(kind) && !kind.is_store() && !kind.is_home()).then_some(b.first)
         };
         let mut card = Card { pinned, star, ..card };
+        // Its own panel's tab and the card's, on top (the card's tab shown).
+        if pinned && let Some(names) = self.tabs(i) {
+            card.rows.insert(0, Row::Tabs(names));
+        }
         // Its health (siege-plan.md, B: "give helth bar to buildings, when
         // clicked"): what the dead's hands and a giant's club have left of
         // it, on the card.
@@ -1270,7 +1300,7 @@ impl Session {
         let i = self.pinned?;
         let card = self.card(i, true)?;
         let w = card.size().0;
-        let x = match self.held.filter(|&h| h != i).and_then(|h| self.card(h, true)) {
+        let x = match self.held.filter(|&h| h != i && self.card_shown(h)).and_then(|h| self.card(h, true)) {
             Some(held) => (fw - held.size().0 - 2 - w - 4).max(super::beside_side_buttons()),
             None => fw - w - 2,
         };
@@ -1285,12 +1315,30 @@ impl Session {
         Some((fw - card.size().0 - 2, RIGHT_TOP, card))
     }
 
-    /// Is building `i`'s card drawn? Not once closed apart from its own
-    /// panel, and never the town hall's: clicked, it opens only the town
-    /// plan (the owner, 2026-11-29 - its stores are the barn's and the
-    /// yard's beside it, each with a card of its own).
+    /// Is building `i`'s card drawn? Not while a building with a panel of
+    /// its own is on its panel's tab (`tabs`), and never the town hall's:
+    /// clicked, it opens only the town plan (the owner, 2026-11-29 - its
+    /// stores are the barn's and the yard's beside it, each with a card of
+    /// its own).
     pub(super) fn card_shown(&self, i: u16) -> bool {
-        !self.no_card.contains(&i) && Some(i) != self.game.hall
+        (self.tabs(i).is_none() || self.store_tab.contains(&i)) && Some(i) != self.game.hall
+    }
+
+    /// The tabs of a building with a panel of its own - its panel's, then
+    /// its card's - or none (the owner, 2026-11-30: "no building should
+    /// ever launch 2 windows"). One of the two is shown at a time, the
+    /// panel's when it is clicked; each has both tabs on top.
+    pub(super) fn tabs(&self, i: u16) -> Option<[&'static str; 2]> {
+        let b = self.game.buildings.get(i as usize)?.as_ref()?;
+        let card = if !b.built { "SITE" } else if b.kind().is_store() { "STORE" } else { "WORK" };
+        let panel = match b.kind() {
+            Kind::Garrison | Kind::MilitiaHall if b.built => "ARMY",
+            Kind::Tower | Kind::Ballista if b.built => "CREW",
+            Kind::TownPlanner => "PLAN",
+            Kind::PavingYard => "ROADS",
+            _ => return None,
+        };
+        Some([panel, card])
     }
 
     /// The left edge of the cards open at the right (the screen's right
@@ -1386,6 +1434,13 @@ impl Session {
                     text(frame, px + 3, py + 2, label, BRIGHT);
                     let f = format!("{have}/{room}");
                     text(frame, px + inner - 3 - text_width(&f), py + 2, &f, BRIGHT);
+                }
+                Row::Tabs(names) => {
+                    let w0 = tab_w(names[0]);
+                    art::button_box(frame, px, py, w0, TAB_H, art::Tone::Plain);
+                    text(frame, px + (w0 - text_width(names[0])) / 2, py + (TAB_H - CHAR_H) / 2, names[0], INK);
+                    art::chosen_box(frame, px + w0 + 2, py, tab_w(names[1]), TAB_H);
+                    text(frame, px + w0 + 2 + (tab_w(names[1]) - text_width(names[1])) / 2, py + (TAB_H - CHAR_H) / 2, names[1], art::pal::TRIM_LIGHT);
                 }
                 Row::Button(label, on) => {
                     art::button_box(frame, px, py, inner, BUTTON_H, if *on { art::Tone::Lit } else { art::Tone::Disabled });
