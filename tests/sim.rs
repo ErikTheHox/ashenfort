@@ -13874,3 +13874,104 @@ fn an_animal_farms_rings_come_true() {
     assert_eq!(slaughtered_on, Some(nights), "the slaughter on the night foretold");
     assert_eq!(culled_on, Some(cull_day), "the cull on the first night of autumn");
 }
+
+/// No farm sows on ground an animal farm keeps (the owner, 2026-11-30):
+/// a sheep farm's, a pig farm's and a horse farm's pen and the lane to its
+/// gate, a henhouse's run - built, and still sites with no fence up.
+#[test]
+fn no_field_is_sown_in_a_pen() {
+    for built in [true, false] {
+        let mut game = bare_game(21);
+        game.locks_off = true;
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+        }
+        only_the_housed(&mut game);
+        while game.clock.day() < SEASON_DAYS / 2 {
+            game.tick();
+        }
+        let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+        // Round the barn, each with its pen toward it, inside the field.
+        let mut pens = Vec::new();
+        for (kind, x, y, dx, dy) in [(Kind::SheepFarm, 330.5, 175.5, 0.0, -1.0), (Kind::PigFarm, 330.5, 336.5, 0.0, 1.0), (Kind::Stable, 420.5, 256.5, 1.0, 0.0), (Kind::Henhouse, 300.5, 215.5, 0.0, -1.0)] {
+            let p = (0..40).map(|k| pose(kind, x + (k % 7) as f32 * 3.0 - 9.0, y + (k / 7) as f32 * 3.0 - 9.0, dx, dy)).find(|p| game.check_place(p).is_ok()).unwrap_or_else(|| panic!("room for a {kind:?}"));
+            let i = if built { game.place_built(p) } else { game.place(p) }.unwrap();
+            pens.push((kind, i));
+        }
+        game.add_settlers(12);
+        only_the_housed(&mut game);
+        game.set_stock(Cargo::Food, 3000);
+        // (With no wood the sites stay sites: no fence round their pens.)
+        game.set_stock(Cargo::Wood, if built { 100 } else { 0 });
+        game.set_stock(Cargo::Stone, 0);
+        run(&mut game, 2 * DAY_TICKS);
+        let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
+        assert!(sown >= FIELD_CAP * 9 / 10, "the field sown round the pens ({sown})");
+        for (kind, i) in pens {
+            let b = game.buildings[i as usize].as_ref().unwrap();
+            assert_eq!(b.built, built);
+            // (Its pen within the field's reach: else the test tells nothing.)
+            let field = game.buildings[farm as usize].as_ref().unwrap().pose;
+            let r = b.pose.reach_all() as i32 + 2;
+            let (mut near, mut crops) = (0, 0);
+            for y in b.pose.y as i32 - r..=b.pose.y as i32 + r {
+                for x in b.pose.x as i32 - r..=b.pose.x as i32 + r {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    if b.pose.owns(px, py) {
+                        near += ((px - field.x).hypot(py - field.y) < FIELD_RADIUS as f32 * 0.8) as u32;
+                        crops += is_crop(game.world.cover[game.world.idx(x as usize, y as usize)]) as u32;
+                    }
+                }
+            }
+            assert!(near > 100, "the {kind:?}'s pen in the field's reach ({near} px)");
+            assert_eq!(crops, 0, "nothing sown on the {kind:?}'s pen and lane (built {built})");
+        }
+    }
+}
+
+/// A farmer stopped by something in the field other than their own barn - a
+/// house, a market, a stable - walks round it (`Game::drift_round`, a way
+/// from `Nav::search`), or else works from where they stand: never stands
+/// an hour idle against it. (Till 2026-11-30 they stepped to and fro a
+/// pixel there all day: the owner's town simulations, `tests/farm_stuck.rs`,
+/// a farm's hands stood so a whole spring.)
+#[test]
+fn a_farmer_walks_round_a_house_in_the_field() {
+    let mut game = bare_game(21);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    only_the_housed(&mut game);
+    while game.clock.day() < SEASON_DAYS / 2 {
+        game.tick();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    // Houses close round the barn, inside its field.
+    for (x, y) in [(296.5, 226.5), (296.5, 288.5), (366.5, 222.5), (366.5, 292.5), (330.5, 206.5), (330.5, 308.5)] {
+        let p = (0..40).map(|k| pose(Kind::House, x + (k % 7) as f32 * 3.0 - 9.0, y + (k / 7) as f32 * 3.0 - 9.0, 1.0, 0.0)).find(|p| game.check_place(p).is_ok()).expect("room for a house");
+        game.place_built(p).unwrap();
+    }
+    game.add_settlers(12);
+    only_the_housed(&mut game);
+    game.set_stock(Cargo::Food, 3000);
+    // id -> (where, since, work ticks then)
+    let mut still: std::collections::HashMap<u32, ((f32, f32), u64, u32)> = Default::default();
+    let hour = DAY_TICKS as u64 / 24;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        let tick = game.clock.tick;
+        for n in game.npcs.iter().filter(|n| n.job == farm && n.state == State::Work) {
+            let e = still.entry(n.id).or_insert(((n.x, n.y), tick, n.work));
+            if (n.x - e.0 .0).hypot(n.y - e.0 .1) > 1.5 || (n.tx - n.x).hypot(n.ty - n.y) <= 3.0 || n.work != e.2 {
+                *e = ((n.x, n.y), tick, n.work);
+            }
+            assert!(tick - e.1 < hour, "farmer {} stood idle an hour at ({:.0},{:.0}), making for ({:.0},{:.0})", n.id, n.x, n.y, n.tx, n.ty);
+        }
+        still.retain(|id, _| game.npcs.iter().any(|n| n.id == *id && n.job == farm && n.state == State::Work));
+    }
+    let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
+    assert!(sown >= FIELD_CAP * 9 / 10, "the field sown round the houses ({sown})");
+}

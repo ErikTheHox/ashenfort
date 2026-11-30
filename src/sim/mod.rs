@@ -3713,6 +3713,8 @@ impl Game {
         let turn = self.clock.tick / 20;
         calendars.retain(|(i, _)| (*i as u64 + turn).is_multiple_of(FARM_CALENDAR_SPREAD));
         use rayon::prelude::*;
+        // (The ground others keep, sites too: no field sown on it.)
+        let keepers: Vec<Pose> = if calendars.is_empty() { Vec::new() } else { self.buildings.iter().flatten().filter(|b| b.kind().keeps_ground()).map(|b| b.pose).collect() };
         let world = &self.world;
         let mut jobs: Vec<(&mut Building, (Vec<(f32, f32)>, i32))> = Vec::with_capacity(calendars.len());
         let mut lands = calendars.into_iter().peekable();
@@ -3726,6 +3728,8 @@ impl Game {
         jobs.into_par_iter().for_each(|(b, land)| {
             let pose = b.pose;
             if let Some(sweep) = b.sweep.as_mut() {
+                let reach = land.1 as f32;
+                sweep.kept = keepers.iter().filter(|k| (k.x - pose.x).hypot(k.y - pose.y) < reach + k.reach_all()).copied().collect();
                 sweep.farm_calendar(&pose, world, land, season, year, day, yf);
             }
         });

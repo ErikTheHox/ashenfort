@@ -3079,6 +3079,22 @@ their own barn). Whoever is stopped short of the tree - `drift` sets the target 
 stand - fells it from there within `AXE_REACH`, else thinks again; and nobody goes on felling
 at a point with no canopy.
 
+**Farmers round what is in the field** (`drift_round`, 2026-11-30, the owner's). Stopped by
+their own barn, a farmer steps round it as before; stopped by anything else - a house, a market,
+a stable beside the field - `way_round` looks for a way to the target (`Nav::search`, at most
+`FARM_ROUND_CELLS` cells) into `Npc::round` (not saved), and `drift_round` drifts along it corner
+by corner, no ground worn; with none, or blocked on it, they stop and work from there, as `drift`
+does. Before, the step round the barn was taken there too: open, then the straight step blocked
+again, and they stepped to and fro a pixel all day. `pick_field_spot` with no ground to stand on
+leaves them where they are (it left the old target: a farmer come out walked back to their door,
+at work). Measured by `tests/farm_stuck.rs` (running.md).
+
+**No field on kept ground** (`Sweep::kept`, 2026-11-30, the owner's). At each farm's look at the
+calendar (`update_farms`) the poses of the `keeps_ground` buildings in reach, sites too, are put
+in its `Sweep::kept` (not saved); `plan_field` passes over their `Pose::owns` ground as over a
+path, and `sow` skips it. Before, a pen's site (no fence yet) had a field sown over it - 760 px of
+a pig farm's, 980 of a horse farm's - and a built pen's lane a few pixels.
+
 **The status overlay** (`ui::status`, R held): `trouble` gives each building's worst trouble;
 `draw_troubles` draws the signs and returns the one pointed at (a click pins its card);
 `draw_trouble_counts` (2026-11-20) groups them by trouble into the strip under the top bar and,

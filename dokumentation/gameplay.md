@@ -1456,6 +1456,12 @@ in the sowers' way and, once there are none, go about other work until the reapi
 stops (night, a meal) another farmer takes their place the next morning. A field that runs short
 (built on or trodden into paths before the sowers got there) is picked again and the sowing goes
 on. As a farm's field is large, villagers found another farm for every 40 of them.
+No field is sown on ground another building keeps - an animal farm's pen and the lane to its
+gate, a henhouse's run, a graveyard, a tavern's yard - from the day its site is marked out
+(since 2026-11-30, the owner's: a pen's site was sown over before its fence went up). A farmer
+stopped by a building in the field - a house, a market, a stable - walks round it (since
+2026-11-30, the owner's: before, they stood against it stepping to and fro, some a whole day;
+a town's newest farm sowed almost nothing for three days of its first spring).
 
 A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.

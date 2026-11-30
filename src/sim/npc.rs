@@ -354,6 +354,11 @@ pub struct Npc {
     pub dest: u16,
     pub path: Vec<(f32, f32)>,
     pub next: usize,
+    /// A farmer's way round something in the way out in the field, corner
+    /// by corner, its last the spot they are making for (`Game::drift_round`).
+    /// Not saved: looked for again.
+    #[serde(skip)]
+    pub round: Vec<(f32, f32)>,
     /// What is being carried, and how much of it.
     pub cargo: Cargo,
     pub carry: u8,
@@ -479,6 +484,7 @@ impl Npc {
             dest: NONE,
             path: Vec::new(),
             next: 0,
+            round: Vec::new(),
             cargo: Cargo::Food,
             carry: 0,
             spill: Vec::new(),
@@ -5307,8 +5313,34 @@ impl Game {
     /// outside the building, a twelfth of the way round toward the target -
     /// the shorter way - and so walks round it. Blocked that way too, it
     /// stops where it is, as `drift` does.
+    ///
+    /// Blocked by anything else - a house, a market, a stable by the field -
+    /// a way round it is looked for (`Nav::search`) and drifted along,
+    /// corner by corner (`Npc::round`); with none, or blocked on it, they
+    /// stop where they are. (Till 2026-11-30 the step round the barn was
+    /// taken there too: open, then the straight one blocked again, and they
+    /// stepped to and fro a pixel all day - the owner's town simulations,
+    /// a farm's hands stood so all its second spring and sowed nothing.)
     fn drift_round(&mut self, n: &mut Npc, speed: f32) -> bool {
         let target = (n.tx, n.ty);
+        // On a way round: to its next corner.
+        if n.round.last() == Some(&target) {
+            let corner = n.round[0];
+            (n.tx, n.ty) = corner;
+            let blocked = self.drift(n, speed) && (n.tx, n.ty) != corner;
+            (n.tx, n.ty) = target;
+            if blocked {
+                n.round.clear();
+                (n.tx, n.ty) = (n.x, n.y);
+                return true;
+            }
+            if (n.x - corner.0).hypot(n.y - corner.1) < 0.6 {
+                n.round.remove(0);
+            }
+            return false;
+        }
+        n.round.clear();
+        let (x0, y0) = (n.x, n.y);
         if !self.drift(n, speed) {
             return false;
         }
@@ -5316,6 +5348,18 @@ impl Game {
             return true;
         }
         let Some(pose) = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.pose) else { return true };
+        // What blocked the step: the barn (round it, below), or something else.
+        let d = (target.0 - x0).hypot(target.1 - y0);
+        let step = (speed * n.lod.max(1) as f32).min(d);
+        let hit = (x0 + (target.0 - x0) / d * step, y0 + (target.1 - y0) / d * step);
+        if (hit.0 - pose.x).hypot(hit.1 - pose.y) > pose.radius() + 3.0 {
+            (n.tx, n.ty) = target;
+            if !self.way_round(n) {
+                (n.tx, n.ty) = (n.x, n.y);
+                return true;
+            }
+            return false;
+        }
         let unit = |x: f32, y: f32| {
             let d = x.hypot(y).max(0.01);
             (x / d, y / d)
@@ -5333,6 +5377,27 @@ impl Game {
         }
         (n.tx, n.ty) = target;
         false
+    }
+
+    /// A way from where `n` stands to their target round what is in the
+    /// way (`Nav::search`, over FARM_ROUND_CELLS cells at most) into
+    /// `Npc::round`: the cells' middles, the target last. False if none.
+    fn way_round(&self, n: &mut Npc) -> bool {
+        use super::nav::Search;
+        let c = CELL as f32;
+        let cell = |x: f32, y: f32| ((x / c).floor() as i32, (y / c).floor() as i32);
+        let middle = |(x, y): (i32, i32)| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0);
+        // (Pressed up against a wall, the cell stood in may count as shut:
+        // set out from the nearest open one beside it.)
+        let (sx, sy) = cell(n.x, n.y);
+        let Some(from) = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)].map(|(dx, dy)| (sx + dx, sy + dy)).into_iter().find(|&(x, y)| self.nav.wade_at(x, y) != 0) else { return false };
+        let mut cells = Vec::new();
+        if self.nav.search(from, cell(n.tx, n.ty), FARM_ROUND_CELLS, &mut cells) != Search::Found {
+            return false;
+        }
+        cells.pop();
+        n.round = (from != (sx, sy)).then(|| middle(from)).into_iter().chain(cells.into_iter().map(middle)).chain([(n.tx, n.ty)]).collect();
+        true
     }
 
     /// Moves straight toward the target without wearing the ground. Returns
@@ -5387,10 +5452,10 @@ impl Game {
         let (ux, uy) = self.unit();
         let r = (front + self.rng.range(-5.0, 3.0)).clamp(9.0, FIELD_RADIUS as f32);
         let (tx, ty) = (cx + ux * r, cy + uy * r);
-        if self.open_px(tx, ty) {
-            n.tx = tx;
-            n.ty = ty;
-        }
+        // (Nowhere to stand there: where they are, not wherever they last
+        // made for - till 2026-11-30 a farmer come out to the field walked
+        // back to their own door, at work.)
+        (n.tx, n.ty) = if self.open_px(tx, ty) { (tx, ty) } else { (n.x, n.y) };
     }
 
     /// The gang a child at play belongs to, and how many moves it has made:
