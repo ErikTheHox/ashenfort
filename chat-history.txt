@@ -4445,6 +4445,9 @@ Placing the sulphur mine is strange, make it a quary and auto lock it to the rou
   How should the sulphur mine in hand find a pit? -> Snap within 48 px (Recommended)
   Should its name change now that it is a quarry? -> SULPHUR QUARRY (Recommended)
 increase how much stone road is placed by the paved per stone, increase by 30% pavement per stone
+I want to introduce iron tools to more buildings only 15% performance increase on normal work building. mithy is excempt, he makes his own so he does not need any tool. but black powder maker, cannon maker, carpetener, fletcher, wepon smith, wood wright. can skip the part for the weaver, spinner, leather worker, tannery, all resources, food producers
+  Tools (+15% with one per worker) go to the black powder maker, cannon maker, carpenter, arrowsmith (fletcher), weaponsmith and woodwright; the smithy is left out. By "skip the part for the weaver, spinner, leatherworker, tannery, all resources, food producers", did you mean to leave those as they are? -> Leave them as they are (Recommended)
+  These workshops weren't in either list. Which should also get tools at +15%? -> Bomb forge (Recommended), Smelter, Brick kiln and potter
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
@@ -4594,6 +4597,10 @@ Okay lets do something else. I have a auto plannner it placed buildings on a stu
 Haulers prioritizes upgrades above anything that is not marked for priority
   Upgrade materials are currently the LAST thing haulers carry. Where should they rank? -> After starred + military (Recommended)
   Should only the carrying of upgrade materials move up, or also the upgrade work? -> Carrying only (Recommended)
+FOr the "cannon maker" if they are not working on building a gun make them collect the resources untill they have built enough cannons in storage
+they will fill there own building i mean, but they will get carts if poossibl first
+  When should the cannon maker's founders go out collecting (filling to its 2-cannon stock)? -> Only between casts (Recommended)
+  'Carts if possible first': which do you mean? -> Use its cart when there (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -5241,3 +5248,5 @@ Haulers prioritizes upgrades above anything that is not marked for priority
 2026-11-30 17:27 UTC  PR #110: Ctrl+click on a site's star stars every site of its kind still going up (Command::StarKind); all starred, their stars taken away; the star's tip says so
 2026-11-30 18:40 UTC  PR #112: A stone paves 13 px of stone road, not 10 (30% more)
 2026-11-30 17:48 UTC  PR #114: The wave timer and the war panel count down to the dead's rising at dawn (RAID_RISES, 06:00), not the raid day's midnight; the villagers found one leatherworker per 500 people (150 before)
+2026-11-30 18:09 UTC  PR #116: Cannon maker - between casts its founders fill it with all it keeps (iron, wood and coal for 2 cannons) before they begin the next, with its hand cart (the others wait for it while it is out); nothing fetched with cannons enough
+2026-11-30 19:40 UTC  PR #118: Tools at ten workshops - the black powder maker's, cannon maker's, bomb forge, carpenter's, fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's work 15% faster with a tool a place, kept and worn out as at a mine; the smithy, weaver's, spinner's, leatherworker's, tannery and food trades none; farms, foresters and mines 50% as before

@@ -19,7 +19,7 @@ iron and coal, a farm's pig feed and fence wood, hay for horses wherever they
 stand, and a building site's wood and stone for its next stretch of work. Trees felled clearing a
 site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's builders use them
 first). A house's people carry its fuel and food home of an evening; a kitchen garden's food goes into its own house's pantry. The town hall
-and the garrisons use what is in their own store. Tools too are carried to the farms, foresters and mines that use them and wear out there (since 2026-11-23; until then they wore out in the store).
+and the garrisons use what is in their own store. Tools too are carried to the farms, foresters, mines and workshops that use them and wear out there (since 2026-11-23; until then they wore out in the store; the workshops since 2026-11-30).
 
 ## The count: what is made is counted until its user has it
 
@@ -484,7 +484,7 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 (`Cargo::shown`, `Cargo::unshown`).
 | Leatherworker | `7 4` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and the free places in the garrisons (the reserve by the people, as the weaponsmith's) - nothing else (since 2026-11-30, the owner's: coats are the weaver's; from 2026-11-19 it made coats of leather and wool, and from 2026-11-25 plain leather clothes, while no garrison wanted armour). Villagers raise one once a garrison wants it and there is leather or hides |
 | Black powder maker | `7 5` | A stone house under tiles; at its side the round stone trough of its edge-runner mill, black with powder, the runner's beam across it | 2 | 50, 40 stone, 60 bricks (the owner's figures, no `COST_RAISE`) | **Black powder** (since 2026-11-30, the owner's; [black-powder-plan.md](black-powder-plan.md)). Makes a barrel of black powder of 2 sulphur carried to it, and 3 coal and a barrel from the stores: 1,080 ticks of work, six barrels a day with both at it - while the town holds fewer than 10 (`POWDER_KEEP`). Only once a sulphur mine is built. Its hands fetch for it with a hand cart as a smith's do. Yours to place only |
-| Cannon maker | `7 6` | A foundry under tiles within stone walls; at one side its round furnace, embers in ash; at the other a small railed yard, a cannon on trestles at its back, where the cannons cast wait | 3 | 60, 40 stone, 40 bricks (the builder's figures) | Casts a cannon of 35 iron ingots carried to it, and 20 wood and 50 coal from the stores, in **2 days** of its three founders' work (the owner: "1 cannon a day ... maybe even 2 days is better") - while the town holds fewer than 2 (`CANNON_KEEP`). It keeps the material of two (70 ingots, 40 wood, 100 coal; the owner: "can hold material for 2 cannons at a time"). A cannon is what a cannon tower is built with. Only once a smelter and a black powder maker are built. Yours to place only |
+| Cannon maker | `7 6` | A foundry under tiles within stone walls; at one side its round furnace, embers in ash; at the other a small railed yard, a cannon on trestles at its back, where the cannons cast wait | 3 | 60, 40 stone, 40 bricks (the builder's figures) | Casts a cannon of 35 iron ingots carried to it, and 20 wood and 50 coal from the stores, in **2 days** of its three founders' work (the owner: "1 cannon a day ... maybe even 2 days is better") - while the town holds fewer than 2 (`CANNON_KEEP`). It keeps the material of two (70 ingots, 40 wood, 100 coal; the owner: "can hold material for 2 cannons at a time"). Between casts its founders fetch it all themselves, with its hand cart - while the cart is out with one, the others wait at the foundry rather than go by hand - and begin the next cannon only once it is full, or nothing more is to be had (since 2026-11-30, the owner's: till then they began with what was there, topping up only below half). With cannons enough in the town they fetch nothing. A cannon is what a cannon tower is built with. Only once a smelter and a black powder maker are built. Yours to place only |
 | Bomb forge | `7 7` | A forge under shingles, its stone hearth at the side | 2 | 40, 40 stone, 40 bricks (the builder's figures) | Makes 4 fire shells of 4 iron ingots carried to it and a barrel of black powder from the stores: 1,080 ticks of work, 24 shells a day with both at it - while the town holds fewer than 60 (`SHELL_KEEP`). Fire shells are what a cannon tower shoots. Only once a black powder maker is built. Yours to place only |
 | Tannery | `4 5` | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), every hide there is while the stores have room for the leather (until 2026-11-20 it stopped at 20 leather in store, its workers let go with hides waiting). Villagers raise one once there is a leatherworker, or a weaver and someone with nothing warm by spring (for the coats' leather; since 2026-11-30), and hides to tan |
 | Spinner | `4 6` | A small cottage under thatch; in a lean-to at its side the spinning wheel, rim and spokes, the raw wool heaped before it (since 2026-11-29) | 2 | 25 | Spins a unit of wool into a unit of yarn, wool first, then hemp, all year, while the weaver will want the yarn: 2 for each coat or set of clothes still to be made and 10 more (until 2026-11-30 it left 10 wool in store for the leatherworker's coats). Villagers found one once a sheep farm stands, there is wool or hemp to spin, and someone will have nothing warm by spring |
@@ -1346,8 +1346,12 @@ like any supply ("OUT OF CARTS" on its card only once there is a carpenter's); t
 makes one for each besides the town's own. Haulers still bring the stock, but only once it is
 down to a quarter, and such a load weighs half in their choice unless the workshop is out.
 
-Tools make farmers, foresters and miners work up to half as fast again. Each farm, forester's
-and mine keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for
+Tools make farmers, foresters and miners work up to half as fast again - and since 2026-11-30
+(the owner's) the workers at the black powder maker's, cannon maker's, bomb forge, carpenter's,
+fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's up to 15% faster
+(`WORKSHOP_TOOL_BOOST`), kept, carried and worn out the same way. The smithy makes its own and
+uses none; the weaver's, spinner's, leatherworker's and tannery and the food trades use none.
+Each farm, forester's, mine and workshop of these keeps its own (since 2026-11-23, the owner: until then the stores' tools counted for
 the whole town and one in sixteen vanished from the store each day): up to two for every place
 of work, carried there from the stores by the haulers and shown on its card. With a tool for
 every place it works at the full pace, in proportion with fewer, at the normal pace with none.
@@ -1535,9 +1539,9 @@ short of a batch) - > what comes out the same way ("1 3/15": amber at its most, 
 town's stores are full of it and the workshop waits), and the batch at hand as a ring with its
 percentage; the batch's time, what each good is and why it waits are in the block's tip. A mine
 shows its ore out and its dig batch; a charcoal burner its kiln (50 wood > 25 coal). Where tools
-are used (mines, woodcutters, foresters, farms) a second block: the tools, one used up at a time,
-here of the most kept (two a place), > how much faster its people work for them ("+50%" with one
-a worker), and the ring how far the next tool has worn out; a mine a third block for its horses
+are used (mines, woodcutters, foresters, farms, and the workshops above since 2026-11-30) a second
+block: the tools, one used up at a time, here of the most kept (two a place), > how much faster its
+people work for them ("+50%" with one a worker, "+15%" at a workshop), and the ring how far the next tool has worn out; a mine a third block for its horses
 (since 2026-11-24): the hay they eat (one a horse a day) here of the most kept, > "+50%" while a
 fed pair walks its gin (+0% without), and the ring the day their feed lasts ("-" unfed), its tip
 saying how many horses there are and whether they were fed or graze; its pen; its problems as the status overlay's signs (on fire, nobody

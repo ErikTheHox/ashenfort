@@ -1471,7 +1471,20 @@ impl Kind {
     }
 
     pub fn uses_tools(self) -> bool {
-        matches!(self, Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine)
+        self.tool_boost().is_some()
+    }
+
+    /// How much faster its work goes with a tool for every place: TOOL_BOOST
+    /// on the farms, at the foresters' and the mines; WORKSHOP_TOOL_BOOST at
+    /// the workshops that use them (the owner, 2026-11-30 - the smithy
+    /// makes its own; the weaver's, spinner's, leatherworker's and tannery,
+    /// and the food trades, have none).
+    pub fn tool_boost(self) -> Option<f32> {
+        match self {
+            Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => Some(TOOL_BOOST),
+            Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln | Kind::Potter => Some(WORKSHOP_TOOL_BOOST),
+            _ => None,
+        }
     }
 
     /// A workplace that keeps a horse cart of its own, and how many horses it
@@ -4651,15 +4664,13 @@ impl Building {
         self.kind().jobs() * if self.upgraded { 2 } else { 1 }
     }
 
-    /// How much faster its workers go for the tools kept there: TOOL_BOOST
-    /// with one for every place, less in proportion with fewer; 1.0 where
-    /// tools are not used.
+    /// How much faster its workers go for the tools kept there: its kind's
+    /// `tool_boost` with one for every place, less in proportion with
+    /// fewer; 1.0 where tools are not used.
     pub fn tool_pace(&self) -> f32 {
-        if !self.kind().uses_tools() {
-            return 1.0;
-        }
+        let Some(boost) = self.kind().tool_boost() else { return 1.0 };
         let share = self.goods[Cargo::Tools as usize] as f32 / self.jobs().max(1) as f32;
-        1.0 + TOOL_BOOST * share.min(1.0)
+        1.0 + boost * share.min(1.0)
     }
 
     /// How many ticks of its full crew's work wear out one of its tools:
