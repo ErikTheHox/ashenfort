@@ -410,6 +410,10 @@ pub struct World {
     /// in a save from before 2026-11-29 till its map is made again.
     #[serde(default)]
     pub raid_sizes: Vec<f32>,
+    /// Which of `raid_ways` are a valley's side gorges (`valley_gorges`):
+    /// never a whole wave, a fifth of one at the most (`Game::wave_bodies`).
+    #[serde(default)]
+    pub raid_gorge: Vec<bool>,
     /// The kind of map it was made as (empty for a blank one).
     #[serde(skip)]
     pub kind: &'static str,
@@ -579,6 +583,20 @@ const VALLEY_BAY: f32 = 0.09;
 const VALLEY_CORE: f32 = 0.035;
 const VALLEY_FOOT: f32 = 0.045;
 const VALLEY_RIM: f32 = 0.10;
+/// Side gorges beside a valley's mouth (`valley_gorges`,
+/// dokumentation/valley-ways-plan.md; the owner, 2026-11-30: part of a large
+/// wave by smaller paths, so the defence must spread out, the dead still
+/// only from the east): one or two by the seed, each GORGE_HALF of the side
+/// either way of its line (never under GORGE_HALF_LEAST px), its opening in
+/// the east range GORGE_SPUR of the side of rock away from the mouth's,
+/// kept GORGE_EDGE of the side off the map's north and south edges; it runs
+/// west behind the valley's side range and comes down into the floor
+/// GORGE_EXIT (least, most) of the side east of the start.
+const GORGE_HALF: f32 = 0.035;
+const GORGE_HALF_LEAST: f32 = 130.0;
+const GORGE_SPUR: f32 = 0.03;
+const GORGE_EDGE: f32 = 0.04;
+const GORGE_EXIT: (f32, f32) = (0.06, 0.16);
 /// How high a walled map's ranges stand (the owner, 2026-11-25: high tops
 /// everywhere looked bad - more grey rock): bare rock round WALL_ROCK, a
 /// little over mountain height, rolling WALL_ROLL either way over
@@ -729,6 +747,101 @@ impl Way {
     }
 }
 
+/// A side gorge beside a valley's mouth (`valley_gorges`): its line, from
+/// its opening on the east edge to where it comes down into the floor, and
+/// how far it is open either way of it.
+pub struct Gorge {
+    pub half: f32,
+    pub points: Vec<(f32, f32)>,
+}
+
+impl Gorge {
+    /// How far a point is from its line.
+    fn off(&self, x: f32, y: f32) -> f32 {
+        self.points.windows(2).map(|p| {
+            let ((ax, ay), (bx, by)) = (p[0], p[1]);
+            let (dx, dy) = (bx - ax, by - ay);
+            let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
+            (x - ax - dx * t).hypot(y - ay - dy * t)
+        }).fold(f32::MAX, f32::min)
+    }
+
+    /// Its opening on the east edge (as a way in's middle, `Way::at`).
+    pub fn at(&self, size: f32) -> (f32, f32) {
+        (size - 6.0, self.points[0].1)
+    }
+}
+
+/// A valley's side gorges (GORGE_HALF and on; dokumentation/valley-ways-plan.md):
+/// one or two by the seed, north or south of the mouth, each where there is
+/// room. The opening lies GORGE_SPUR of rock beyond the mouth's own edge as
+/// the range stands; the line runs straight in through the east range, then
+/// west through the middle of the rock between the map's edge and the
+/// floor, and down into the floor GORGE_EXIT east of the start.
+fn valley_gorges(size: usize, s: u32, start: (f32, f32), ways: &[Way]) -> Vec<Gorge> {
+    let n = size as f32;
+    let Some(mouth) = ways.iter().find(|w| w.raid) else { return Vec::new() };
+    let lift = |x: f32, y: f32| wall_lift(x, y, n, start, s, Layout::Valley, ways, &[]);
+    let rock = |x: f32, y: f32| lift(x, y) >= 0.5;
+    let half = (n * GORGE_HALF).max(GORGE_HALF_LEAST);
+    let (spur, keep) = (n * GORGE_SPUR, half + n * GORGE_EDGE);
+    // The mouth's opening, 40 px in from the edge.
+    let ex = n - 40.0;
+    let edge_of = |dir: f32| {
+        let mut y = mouth.along;
+        // (Where the range stands full: its foot is still walked on.)
+        while y > 0.0 && y < n && lift(ex, y) < 0.98 {
+            y += 8.0 * dir;
+        }
+        y
+    };
+    let along = |side: u32| ways.iter().find(|w| w.side == side).map_or(n / 2.0, |w| w.along);
+    let mid = |x: f32| valley_floor(x, n, s, start, along(2), along(3)).0;
+    // The floor's edge in a column toward the north (dir -1) or the south (+1).
+    let floor_edge = |x: f32, dir: f32| {
+        let mut y = mid(x);
+        while y > 0.0 && y < n && !rock(x, y) {
+            y += 16.0 * dir;
+        }
+        y
+    };
+    let two = hash01(s, 67, 0xA1) < 0.5;
+    let north_first = hash01(s, 68, 0xA1) < 0.5;
+    let mut gorges = Vec::new();
+    for (k, dir) in (if north_first { [-1.0f32, 1.0] } else { [1.0, -1.0] }).into_iter().enumerate() {
+        if gorges.len() == 1 + two as usize {
+            break;
+        }
+        let y0 = edge_of(dir) + dir * (spur + half);
+        if y0 < keep || y0 > n - keep {
+            continue;
+        }
+        let exit = start.0 + n * (GORGE_EXIT.0 + (GORGE_EXIT.1 - GORGE_EXIT.0) * hash01(s, 69 + k as u32, 0xA1));
+        let through = n * (1.0 - WALL_DEEP.1 - WALL_RAGGED);
+        let end = (exit, floor_edge(exit, dir) - dir * n * 0.03);
+        // (The straight way from the east range to the floor, kept in the
+        // rock: never nearer the floor than a spur and its own breadth, nor
+        // the map's edge than GORGE_EDGE; wandering a little either way.)
+        let at = |x: f32| {
+            let t = ((through - x) / (through - exit).max(1.0)).clamp(0.0, 1.0);
+            let line = y0 + (end.1 - y0) * t + (fbm(x / (n * 0.15), 17.0 + k as f32, 2, s ^ 0xE8) - 0.5) * n * 0.08;
+            let fe = floor_edge(x, dir);
+            let clear = if dir < 0.0 { line.min(fe - spur - half) } else { line.max(fe + spur + half) };
+            clear.clamp(keep, n - keep)
+        };
+        let mut points = vec![(n + 40.0, y0), (through, y0)];
+        let step = n * 0.03;
+        let mut x = through - step;
+        while x > exit + 2.0 * step {
+            points.push((x, at(x)));
+            x -= step;
+        }
+        points.push(end);
+        gorges.push(Gorge { half, points });
+    }
+    gorges
+}
+
 /// A valley's floor at `x`: where its middle lies and how far it reaches
 /// either way, between the road's gate in the west (`west` along that side),
 /// the start, and the gap in the east (`east`).
@@ -749,7 +862,7 @@ fn valley_floor(x: f32, size: f32, s: u32, start: (f32, f32), west: f32, east: f
 /// How far up a walled map's ranges a point stands, 0..1 (to `wall_top`): a range
 /// along each walled side, its inner edge ragged, cut where a way in runs
 /// through it toward the middle of the map.
-fn wall_lift(x: f32, y: f32, size: f32, start: (f32, f32), s: u32, layout: Layout, ways: &[Way]) -> f32 {
+fn wall_lift(x: f32, y: f32, size: f32, start: (f32, f32), s: u32, layout: Layout, ways: &[Way], gorges: &[Gorge]) -> f32 {
     let mut lift = 0.0f32;
     if layout == Layout::Valley {
         let along = |side: u32| ways.iter().find(|w| w.side == side).map_or(size / 2.0, |w| w.along);
@@ -776,6 +889,14 @@ fn wall_lift(x: f32, y: f32, size: f32, start: (f32, f32), s: u32, layout: Layou
             up *= smoothstep(w.half, w.half + size * WAY_FADE, (x - ax - dx * t).hypot(y - ay - dy * t) + wander.min(w.half * 0.5));
         }
         lift = lift.max(up);
+    }
+    // The side gorges cut through whatever stands there, the rim too.
+    for g in gorges {
+        if lift <= 0.0 {
+            break;
+        }
+        let wander = (fbm(x / 420.0, y / 420.0, 3, s ^ 0xE7) - 0.5) * 0.6 * g.half;
+        lift *= smoothstep(g.half, g.half * 1.5, g.off(x, y) + wander);
     }
     lift
 }
@@ -1156,6 +1277,7 @@ impl World {
             fjord_heads: Vec::new(),
             layout: Layout::Open,
             raid_ways: Vec::new(),
+            raid_gorge: Vec::new(),
             raid_sizes: Vec::new(),
             kind: "",
             map_seed: 0,
@@ -1204,6 +1326,14 @@ impl World {
             w.raid_ways = ways.iter().filter(|w| w.raid).map(|w| w.at(size as f32)).collect();
             w.raid_sizes = ways.iter().filter(|w| w.raid).map(|w| 2.0 * w.half).collect();
         }
+        // A valley's side gorges: ways for the dead after the mouth.
+        let gorges = if layout == Layout::Valley { valley_gorges(size, s, start, &ways) } else { Vec::new() };
+        w.raid_gorge = vec![false; w.raid_ways.len()];
+        for g in &gorges {
+            w.raid_ways.push(g.at(size as f32));
+            w.raid_sizes.push(2.0 * g.half);
+            w.raid_gorge.push(true);
+        }
         // The old roads' lines, from their gates to the start: the mountains
         // leave passes along them, and no lake or fjord lies on them - on a
         // walled map, the line of every way in.
@@ -1216,6 +1346,8 @@ impl World {
                 (x, valley_floor(x, n, s, start, along(2), along(3)).0)
             };
             roads = (0..24).map(|k| (at(k), at(k + 1))).chain(ways.iter().filter(|w| w.side == 2).map(|w| (w.at(n), start))).collect();
+            // (No lake in a gorge, no mountain across it.)
+            roads.extend(gorges.iter().flat_map(|g| g.points.windows(2).map(|p| (p[0], p[1]))));
         }
         let coast = sea.map(|west| Coast::new(size, s, west, kind.fjords.unwrap_or((0, 0)), &roads));
         // Each stage's share of the bar is its share of the time on a 16384 px map.
@@ -1223,7 +1355,7 @@ impl World {
         // The lie of the land, first, on a coarse grid: how hilly, and how high.
         let cells = size / RELIEF_CELL;
         let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
-        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, start, s, hills.at(x, y), &roads, coast.as_ref(), kind, layout, &ways));
+        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, start, s, hills.at(x, y), &roads, coast.as_ref(), kind, layout, &ways, &gorges));
         progress(0.01, "WEARING THE HILLS");
         // Worn by the weather into gullies and spurs.
         let height = erode(&height, s ^ 0xE0, EROSION_WAVE, EROSION_DEPTH, 3, (0.15, 0.45), EROSION_STEEP);
@@ -2732,7 +2864,7 @@ fn hilliness(x: f32, y: f32, s: u32) -> f32 {
 /// broad swells, a little higher at the start, rising gently toward the map's
 /// edges (where the water runs off), and the mountain ranges on that.
 #[allow(clippy::too_many_arguments)]
-fn land_height(x: f32, y: f32, half: f32, start: (f32, f32), s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind, layout: Layout, ways: &[Way]) -> f32 {
+fn land_height(x: f32, y: f32, half: f32, start: (f32, f32), s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind, layout: Layout, ways: &[Way], gorges: &[Gorge]) -> f32 {
     let home = smoothstep(700.0, 150.0, (x - start.0).hypot(y - start.1));
     let broad = fbm(x / 2600.0, y / 2600.0, 3, s ^ 0xB3);
     let mut low = 0.16 * hill + 0.08 * broad + 0.04 * home;
@@ -2757,7 +2889,7 @@ fn land_height(x: f32, y: f32, half: f32, start: (f32, f32), s: u32, hill: f32, 
     let land = base + RANGE_LIFT * range_lift(x, y, half, start, s, roads, coast, kind, layout);
     // (A walled map's ranges rise from the land to their own height, not by
     // a lift on it: the same grey rock however high the land beneath.)
-    let wall = wall_lift(x, y, 2.0 * half, start, s, layout, ways);
+    let wall = wall_lift(x, y, 2.0 * half, start, s, layout, ways, gorges);
     if wall <= 0.0 { land } else { land.max(base + (wall_top(x, y, s) - base).max(0.0) * wall) }
 }
 
