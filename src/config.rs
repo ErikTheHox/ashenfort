@@ -753,6 +753,9 @@ pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 /// or a potter - and then BRICK_KILNS kilns (one before summer), ahead of
 /// the town's other sites (`Game::settle`).
 pub const CLAY_WATER: f32 = 40.0;
+/// While a clay pit is being placed, its overlay's dots stand this many
+/// of the frame's pixels apart each way (the farm's dither: every other).
+pub const CLAY_DOTS: usize = 3;
 /// The villagers' shore search keeps one spot to each CLAY_SHORE_CELL px
 /// square and tries the CLAY_SHORE_TRIES nearest the hall.
 pub const CLAY_SHORE_CELL: i32 = 16;
