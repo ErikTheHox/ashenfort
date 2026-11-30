@@ -228,7 +228,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 34] = [
+pub const TRADES: [Kind; 37] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -256,6 +256,10 @@ pub const TRADES: [Kind; 34] = [
     Kind::Woodwright,
     Kind::Weaponsmith,
     Kind::Arrowsmith,
+    // (And the black powder workshops, as the smiths.)
+    Kind::PowderMaker,
+    Kind::BombForge,
+    Kind::CannonMaker,
     Kind::Stable,
     Kind::Smithy,
     Kind::Carpenter,
@@ -1310,7 +1314,7 @@ impl Game {
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
             }
-            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista);
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
@@ -2729,6 +2733,8 @@ impl Game {
                 Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::Ballista if c == Cargo::Bolts as usize => Flow::Pull,
+                // (An explosive storage gathers fire shells and powder.)
+                Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize => Flow::Pull,
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],

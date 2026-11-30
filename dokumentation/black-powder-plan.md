@@ -64,7 +64,10 @@ shells as an arrow supply gathers arrows.
 1. **Done (2026-11-30).** The switch; building costs of four goods (`Kind::build_costs`: iron
    ingots besides wood, stone and bricks); the four goods and their icons; sulphur pits on the
    map; the sulphur mine. See [black-powder/](black-powder/README.md).
-2. The black powder maker, the cannon maker, the bomb forge, the explosive storage.
+2. **Done (2026-11-30).** The black powder maker, the cannon maker, the bomb forge, the
+   explosive storage. Set up each on its own for three days (`tests/workplaces.rs`): the powder
+   maker made its 10 barrels and stopped, the bomb forge its 60 shells and stopped, the cannon
+   maker one cannon.
 3. The cannon tower: crew, aim, shell, blast, fire wave, picture and sound.
 4. The balance measured with the `assault` scenario; the figures above put right by it.
 

@@ -2798,6 +2798,10 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         // (Grey, the owner's, 2026-11-21: rust-brown read as dirt.)
         Cargo::IronOre => lump([106, 108, 118], [82, 84, 94]),
         Cargo::Sulphur => lump([226, 200, 70], [170, 138, 48]),
+        // (Black powder's barrels, dark; fire shells and cannons, black iron.)
+        Cargo::Powder => lump([74, 52, 36], [34, 30, 30]),
+        Cargo::FireShells => lump([34, 34, 40], [74, 74, 82]),
+        Cargo::Cannons => lump([58, 60, 68], [30, 30, 36]),
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }

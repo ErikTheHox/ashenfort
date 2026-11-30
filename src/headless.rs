@@ -3639,6 +3639,23 @@ fn gallery(args: &Args) {
             println!("  could not place {}: {e}", kind.name());
         }
     }
+    // The black powder buildings (`config::BLACK_POWDER`), facing south and
+    // turned: the powder maker, the cannon maker with two cannons cast, the
+    // bomb forge, and the explosive storage half full.
+    for (kind, x) in [(Kind::PowderMaker, 830.5), (Kind::CannonMaker, 935.5), (Kind::BombForge, 1040.5), (Kind::ExplosiveStorage, 1130.5)] {
+        for (y, degrees) in [(1090.5, 90.0f32), (1205.5, 20.0)] {
+            let (s, c) = degrees.to_radians().sin_cos();
+            match game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {
+                Ok(i) if kind == Kind::CannonMaker => game.buildings[i as usize].as_mut().unwrap().stored = 2,
+                Ok(i) if kind == Kind::ExplosiveStorage => {
+                    game.put(i, Cargo::FireShells, EXPLOSIVE_SHELLS / 2);
+                    game.put(i, Cargo::Powder, EXPLOSIVE_POWDER / 2);
+                }
+                Ok(_) => {}
+                Err(e) => println!("  could not place {}: {e}", kind.name()),
+            }
+        }
+    }
     // Something in store, for the storage yards' piles to show.
     let yards: Vec<u16> = (0..game.buildings.len() as u16).filter(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::StorageYard)).collect();
     for (cargo, share) in [(Cargo::Wood, 0.75), (Cargo::Stone, 0.5), (Cargo::Coal, 0.33), (Cargo::IronOre, 0.25)] {
@@ -3684,7 +3701,7 @@ fn gallery(args: &Args) {
             _ => {}
         }
     }
-    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 660, 390.0, 1145.0)];
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 660, 390.0, 1145.0), ("gallery_black_powder", 420, 985.0, 1145.0)];
     for (name, w, x, y) in big_shots {
         let mut frame = Frame::new(w, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
