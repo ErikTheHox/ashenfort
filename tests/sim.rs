@@ -3694,14 +3694,13 @@ fn a_stone_tower_does_not_burn_but_a_giant_clubs_it() {
     }
 }
 
-/// A tower on a wall is not torn at from before the wall (the owner,
-/// 2026-11-30: "not attackable from the front of the wall, only from on the
-/// wall or on the players side of the wall. giants and units that can
-/// attack the wall can attack towers from the front still"): ten skeletons
-/// crowding its outer face leave it whole; ten at it inside the wall tear
-/// at it; a giant before the wall clubs it.
+/// No skeleton harms a tower (the owner, 2026-11-30: "make sure that
+/// skeletons dont attack tower, make sure the only attack wals and climbns
+/// them"; earlier that day only from before the wall it stood on): ten
+/// skeletons crowding a tower's outer face leave it whole, and so do ten at
+/// it inside the wall; a giant before the wall clubs it.
 #[test]
-fn a_tower_on_a_wall_is_torn_at_only_from_behind_it() {
+fn no_skeleton_harms_a_tower_but_a_giant_does() {
     use ashenfort::sim::dead::{DeadKind, Skeleton};
     for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower] {
         for (who, y) in [(DeadKind::Skeleton, 180.0), (DeadKind::Skeleton, 222.0), (DeadKind::Giant, 180.0)] {
@@ -3721,7 +3720,7 @@ fn a_tower_on_a_wall_is_torn_at_only_from_behind_it() {
                 hurt |= game.buildings[t as usize].as_ref().is_none_or(|b| b.progress < whole);
             }
             let before = y < 200.0;
-            let want = !before || who == DeadKind::Giant;
+            let want = who == DeadKind::Giant;
             assert_eq!(hurt, want, "{kind:?}: {who:?} {} the wall should {}harm it", if before { "before" } else { "behind" }, if want { "" } else { "not " });
         }
     }

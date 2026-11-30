@@ -4510,6 +4510,7 @@ increase death of old age to 6-8 year, and lower child age to 24 days instead of
 now pull latest build it, then, update the ashenfort-site project with the latest numbers from tokens and build v0.3.1 of the app for deployment
 they line count does not include any third party right, i rather keep it conservative! the line you count are in github in the ashenfort repository only right!
   Since the militia moved into the garrison, every garrison makes the villagers build a woodwright and stockpile a wooden spear and shield for each free place. What should start the woodwright's militia kit? -> Smaller reserve
+make sure that skeletons dont attack tower, make sure the only attack wals and climbns them, do test and commit and push
 now pull latest build it, then, update the ashenfort-site project with the latest numbers from tokens and build v0.3.1 of the app for deployment
 they line count does not include any third party right, i rather keep it conservative! the line you count are in github in the ashenfort repository only right!
 give me a command how to set the stabil thing audi key

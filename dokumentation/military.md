@@ -583,10 +583,14 @@ other castle-building games; the rules are our own.
     all the same, and along the wall.) **A soldier in sight goes before a villager** (the
     owner: villagers and buildings "if no real threat to them are close"; till then the
     nearest of either).
-  - **A tower or a ballista is as good a prize as a house** (the owner: "a wall and soldiers
-    should not really differ, if a wall then that is a good target"): one standing before the
-    town is part of the town they come for, gone for and set alight - not walked past, as till
-    then, unless their way led beside it.
+  - **No skeleton harms a tower** (since 2026-11-30, the owner: "make sure that skeletons dont
+    attack tower, make sure the only attack wals and climbns them"): a tower, a ballista or a
+    cannon tower is not one of the town's doors the dead come for, and none tears at one,
+    before a wall, on it or inside it - they go for the wall and climb it. Only a giant clubs
+    it. (From 2026-11-29 a tower or a ballista was as good a prize as a house, the owner: "a
+    wall and soldiers should not really differ, if a wall then that is a good target" - gone
+    for and set alight, then torn at once of stone; earlier on 2026-11-30 not from before a
+    wall.)
   - **A slight pull toward the soldiers** (the owner: "aim for large concentrations of
     military might", but "just a slight pull"): on its charge each of the dead bends a little
     toward where the town's soldiers stand thickest within some 250 px - those out of doors or
