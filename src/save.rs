@@ -33,7 +33,8 @@ use std::path::PathBuf;
 /// towns, and a save's own changed chunks are laid back as they were. 4: a
 /// valley's floor twice as wide and walled ranges lower (2026-11-25).
 /// 5: the stone map, stones under the trees too (2026-11-26).
-pub const MAP_TURN: u32 = 6;
+/// 7: side gorges beside a valley's mouth (2026-11-30).
+pub const MAP_TURN: u32 = 7;
 /// A save's first bytes: those since 2026-11-24, CBOR; and those from
 /// before, bincode, which cannot be read.
 const MAGIC: &[u8; 8] = b"FDSAVE\x00\x02";
@@ -402,7 +403,7 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
     // or built over since are gone from it (`recount_stones`).
     (world.stones, world.stone_count) = (made.stones, made.stone_count);
     world.peaks = made.peaks;
-    world.raid_sizes = made.raid_sizes;
+    (world.raid_ways, world.raid_sizes, world.raid_gorge) = (made.raid_ways, made.raid_sizes, made.raid_gorge);
     // (A save from before the black powder feature has no sulphur pits:
     // those of its map made anew, as a new game on it would have.)
     let pit = |n: &&(f32, f32, u8)| n.2 == crate::world::ORE_SULPHUR;

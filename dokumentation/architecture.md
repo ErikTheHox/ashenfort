@@ -255,6 +255,13 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
   (`browser::fullscreen`, looked at each frame): left by the browser's own Esc, the box is
   unticked at once; asked for and not given, after a second.
 
+
+The wheel: miniquad's page script hands every `wheel` event to the game as it comes, and a page
+gets a notch, or a trackpad's flick with its momentum, as a stream of small events over many
+frames; `app::read_input` takes a step a frame, which took the whole zoom ladder at one flick. In
+a browser it goes by `ui::WheelBurst` instead (since 2026-11-30): a burst of events is one step,
+another every `WHEEL_REPEAT` while it goes on, a pause of `WHEEL_QUIET` or a turn the other way a
+new burst. Desktop wheels send an event a notch and keep a step a frame.
 ## Settings and key bindings (`settings.rs`)
 
 `Settings`: the pixel size, fullscreen, the autosave, and every rebindable action (`Action`: a
@@ -909,6 +916,21 @@ in `generate_laid`:
   least `VALLEY_RIM` deep. The line kept clear east of the start is the floor's middle in 24
   pieces, and `lay_old_roads` lays a road along it to the gap, bridges and all, so no river
   cuts the valley in two;
+- a valley's side gorges (since 2026-11-30, [valley-ways-plan.md](valley-ways-plan.md)):
+  `valley_gorges` lays one or two (`Gorge`, a line of points and a half breadth `GORGE_HALF`
+  of the side, never under `GORGE_HALF_LEAST` px), north or south of the mouth where there is
+  room. The opening lies `GORGE_SPUR` of rock beyond where the east range stands full (lift
+  0.98, measured 40 px in from the edge) and at least `GORGE_EDGE` off the map's north and
+  south edges. The line runs straight in through the east range, then on the straight way
+  to a point 3% of the side into the floor `GORGE_EXIT` east of the start, wandering 4% of
+  the side either way, kept a spur and its own breadth from the floor's edge (the first
+  rock, 16 px at a time, from the floor's middle). `wall_lift` cuts every gorge out of the
+  lift last (the rim too), the cut's sides wandering by 30% of its half breadth; the line
+  joins the `roads`, so no lake lies in it and no general mountain across it. The gorges'
+  openings follow the mouth in `World::raid_ways`, their breadths in `raid_sizes`, and
+  `World::raid_gorge` marks them (taken from the map as made when a save loads). A stream
+  often runs down a gorge and out by its opening: the dead wade it, the living need a
+  bridge. `MAP_TURN` 7;
 - the land's `tilt` rises away from the ways' mouths (`Way::away`) instead of from every edge,
   so the water runs out by them and none is caught behind the walls.
 

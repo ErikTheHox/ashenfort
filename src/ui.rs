@@ -159,6 +159,37 @@ pub enum Key {
     NextSpeed,
 }
 
+/// The wheel in a browser, as steps (`WHEEL_QUIET`, `WHEEL_REPEAT`): the
+/// first event of a burst - or one turned the other way - steps at once;
+/// the rest of the burst steps again only every WHEEL_REPEAT. (A step a
+/// frame took the whole zoom at one flick.)
+#[derive(Default)]
+pub struct WheelBurst {
+    /// When the last event came and the last step was taken, and its way.
+    last_event: Option<f64>,
+    last_step: f64,
+    way: i32,
+}
+
+impl WheelBurst {
+    /// The step for this frame's wheel (`raw`, as the page gave it) at `now`
+    /// seconds: -1, 0 or 1.
+    pub fn step(&mut self, raw: f32, now: f64) -> i32 {
+        if raw == 0.0 {
+            return 0;
+        }
+        let way = if raw > 0.0 { 1 } else { -1 };
+        let fresh = self.last_event.is_none_or(|t| now - t > WHEEL_QUIET) || way != self.way;
+        self.last_event = Some(now);
+        if fresh || now - self.last_step >= WHEEL_REPEAT {
+            (self.last_step, self.way) = (now, way);
+            way
+        } else {
+            0
+        }
+    }
+}
+
 /// What the player did this frame.
 #[derive(Default, Clone)]
 pub struct Input {
@@ -181,6 +212,9 @@ pub struct Input {
     pub shift: bool,
     /// +1 = zoom in one step, -1 = zoom out.
     pub wheel: i32,
+    /// A zoom key pressed this frame: a step in (1) or out (-1), about the
+    /// middle of the view (`Action::Zoom`).
+    pub zoom: i32,
     /// Direction held on the keyboard, each component -1, 0 or 1.
     pub pan: (f32, f32),
     pub rotate: f32,
@@ -972,7 +1006,7 @@ const HELP: [&str; 19] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
-    "MOUSE WHEEL                  ZOOM",
+    "WHEEL / NUM + - / PGUP PGDN  ZOOM",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
     "< Z X C V B N M, THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
     "DEL / G                      REMOVE A BUILDING OR SITE",
@@ -2362,7 +2396,9 @@ impl Session {
         }
         let wheel = if (on_card && card_bar.is_some()) || on_stats { 0 } else { input.wheel };
         let in_hand = self.tool != Tool::None || self.draft.is_some();
-        let right_click = self.move_camera(input, (wmx, wmy), wheel, dt, vw, vh);
+        // (A zoom key steps about the middle of the view, the wheel about the mouse.)
+        let (step, zoom_at) = if input.zoom != 0 { (input.zoom, (vw as i32 / 2, vh as i32 / 2)) } else { (wheel, (wmx, wmy)) };
+        let right_click = self.move_camera(input, (wmx, wmy), (step, zoom_at), dt, vw, vh);
 
         // Tool under the cursor. Magnified, the world is drawn into a frame
         // half the size, so its pixels and the cursor's are halved too.
@@ -3411,7 +3447,7 @@ impl Session {
 
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
     /// (True on a right click that did not drag.)
-    fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), wheel: i32, dt: f32, fw: usize, fh: usize) -> bool {
+    fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), (wheel, at): (i32, (i32, i32)), dt: f32, fw: usize, fh: usize) -> bool {
         // World pixels per frame pixel: half a pixel each when magnified.
         // (The keys pan as fast on screen however fine the frame.)
         let z = self.cam.zoom as f32 / if self.magnified { 2.0 } else { 1.0 };
@@ -3460,11 +3496,13 @@ impl Session {
         } else if wheel != 0 {
             let j = (i as i32 - wheel).clamp(0, ZOOMS.len() as i32 - 1) as usize;
             if j != i {
-                let before = self.cam.to_world(fw, fh, mx, my);
+                // (About `at`: the mouse, or for a zoom key the view's middle.)
+                let (ax, ay) = at;
+                let before = self.cam.to_world(fw, fh, ax, ay);
                 let (scale, zoom) = view_ladder(self.pixel, self.finest)[j];
-                // (The frame the window makes next, and the mouse on it.)
+                // (The frame the window makes next, and the spot on it.)
                 let (was, now) = (self.scale as i32, scale as i32);
-                let (nfw, nfh, nmx, nmy) = (fw as i32 * was / now, fh as i32 * was / now, mx * was / now, my * was / now);
+                let (nfw, nfh, nmx, nmy) = (fw as i32 * was / now, fh as i32 * was / now, ax * was / now, ay * was / now);
                 (self.scale, self.cam.zoom) = (scale, zoom);
                 let after = self.cam.to_world(nfw as usize, nfh as usize, nmx, nmy);
                 self.cam.x += before.0 - after.0;
@@ -7129,5 +7167,43 @@ mod tests {
             }
         }
     }
-}
 
+    /// The wheel in a browser comes as a burst of events, and a burst is a
+    /// step (the owner, 2026-11-30: "The scroll in the web version of the
+    /// game is to sensetive ... cant zoom one step"): one event, one step;
+    /// a second of events a frame - a trackpad flicked, momentum and all -
+    /// a step and one each WHEEL_REPEAT after, not sixty; after a pause, or
+    /// turned the other way, a step at once.
+    #[test]
+    fn a_burst_of_wheel_events_is_a_step() {
+        let mut w = WheelBurst::default();
+        assert_eq!(w.step(-100.0, 10.0), -1, "one event, one step");
+        let mut w = WheelBurst::default();
+        let steps: i32 = (0..60).map(|k| w.step(3.0, 20.0 + k as f64 / 60.0)).sum();
+        assert!((3..=4).contains(&steps), "a second's flick: {steps} steps, not sixty");
+        assert_eq!(w.step(3.0, 21.0 + WHEEL_QUIET + 0.05), 1, "after a pause, at once");
+        assert_eq!(w.step(-3.0, 21.0 + WHEEL_QUIET + 0.06), -1, "turned the other way, at once");
+        assert_eq!(w.step(0.0, 30.0), 0, "no wheel, no step");
+    }
+
+    /// A zoom key (numpad + and -, Page Up and Down: the owner, 2026-11-30)
+    /// steps the view one step out or in about its middle, wherever the
+    /// mouse is.
+    #[test]
+    fn a_zoom_key_steps_about_the_middle() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 100.0, y: 100.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        s.frame(&Input::default(), 0.0, &mut world, &mut ui);
+        let (level, at) = (s.level(), (s.cam.x, s.cam.y));
+        s.frame(&Input { mx: 20, my: 20, zoom: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.level(), level + 1, "a step out");
+        assert!((s.cam.x - at.0).abs() < 2.0 && (s.cam.y - at.1).abs() < 2.0, "about the middle: {at:?} -> ({}, {})", s.cam.x, s.cam.y);
+        s.frame(&Input { mx: 20, my: 20, zoom: 1, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.level(), level, "and a step back in");
+    }
+}
