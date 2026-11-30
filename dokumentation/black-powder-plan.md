@@ -57,17 +57,21 @@ shells as an arrow supply gathers arrows.
 
 ### Measured (2026-11-30, the `cannon` and `assault` scenarios)
 
-With the rings at 12 and 20 px and the towers able to be torn down (both later that day):
+With the rings at 12 and 20 px, the towers able to be torn down - but on a wall, from before it,
+only by a giant (all three changes later that day):
 
 | What | Result |
 |---|---|
 | 64 skeletons in close order, one tower out of their way | 9 shells felled 61: 8, 9, 9, 8, 8, then fewer |
-| 300 at a walled town, 3 cannon towers on the wall | 16 shells, 170 felled; every tower torn down 800 ticks after the first came to the wall |
-| 1,000, 6 cannon towers | 36 shells, 362 felled; every tower torn down the same way |
+| 300 at a walled town, 3 cannon towers on the wall | 30 shells, 298 felled; no tower brought down |
+| 1,000, 6 cannon towers, their 72 shells | 72 shells, 843 felled; none brought down |
+| 1,000, 6 cannon towers, shells never short | 96 shells, 994 felled |
+| 1,000 and 13 giants, 6 cannon towers | 67 shells, 675 felled; the giants clubbed every tower down between ticks 4,489 and 6,027 |
 
-A shell fells about 10 where they are packed, as planned. What decides a raid now is how long
-a cannon tower stands with the dead at its foot: 40 seconds, against 1,000 or against 300. A
-tower and a ballista fall the same way (they did when they burned too).
+For a few hours of that day, with the towers breakable from every side, every cannon tower fell
+about 800 ticks after the first of the dead came to the wall - after 5 or 6 shells, 3 towers
+felling 170 of 300 and 6 towers 362 of 1,000. Now the giants are what brings a tower down:
+the ballistas' work.
 
 Before those two changes, with rings of 16 and 28 px and a cannon tower nothing could harm:
 

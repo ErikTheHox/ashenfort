@@ -4480,6 +4480,7 @@ Make the arrow tower and balista tower also of stone, make so they dont burn. th
   The arrow tower and ballista are square wooden platforms with log bastions. How should the stone versions look? -> Same square shape, in stone (Recommended)
   (The pictures as an artifact: https://claude.ai/artifact/Bzdi3XMgYRifDHmKc43GZZ)
 okay make the blast ring 12px and fire wave 20px. and make balista tower an octagon instead
+  With the dead crowding the wall, every cannon tower (and arrow tower and ballista) is torn down about 40 seconds after they arrive, after only 5 or 6 shots. What should change? -> Make the stone tower not attackable from the front of the wall, only from on the wall or on the players side of the wall. giants and units that can attack the wall can attack towers from the front still
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?
