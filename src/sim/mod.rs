@@ -218,6 +218,9 @@ pub enum Command {
     /// filled before every trade's, all of them, whatever the town plan
     /// wants (`Building::first`).
     Prioritise(u16, bool),
+    /// Switches a workplace off, or on again (`Building::disabled`): off, its
+    /// people go to other work and nothing is made or brought there.
+    Disable(u16, bool),
     /// Locks the population (newcomers grown only, into free beds, under
     /// the cap) or unlocks it; locked the first time, the cap is the
     /// villagers rounded up to the next POP_CAP_STEP.
@@ -2395,6 +2398,17 @@ impl Game {
                     return Err("NOT A WORKPLACE");
                 }
                 b.first = on;
+                // (Put first, it is on again.)
+                b.disabled &= !on;
+                Ok(())
+            }
+            Command::Disable(i, off) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                if !b.built || b.jobs() == 0 || matches!(b.kind(), Kind::Logistics | Kind::TownHall | Kind::Market) {
+                    return Err("NOT A WORKPLACE");
+                }
+                b.disabled = off;
+                b.first &= !off;
                 Ok(())
             }
             Command::MakeOrder(i, cargo, n) => {
@@ -2730,6 +2744,7 @@ impl Game {
             orders: [0; 4],
             staff: None,
             first: false,
+            disabled: false,
             zone: building::full_zone(),
             road_stone: ROAD_BUDGET,
             kiln: 0,
@@ -4762,6 +4777,10 @@ pub(crate) const YARD_GOODS: [Cargo; 5] = [Cargo::Meat, Cargo::Hides, Cargo::Hon
 /// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
 /// wants filled, nor than the player allows (`Building::staff`).
 pub(super) fn places(b: &Building) -> u8 {
+    // (Switched off: nobody - `Building::disabled`.)
+    if b.disabled {
+        return 0;
+    }
     open_places(b).min(b.wanted).min(b.staff.unwrap_or(u8::MAX))
 }
 

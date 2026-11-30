@@ -65,6 +65,10 @@ impl Session {
             return None;
         }
         let places = b.jobs();
+        // (Switched off by the player: the owner, 2026-11-30.)
+        if b.disabled {
+            return sign(Sign::Disabled, "DISABLED - SWITCHED OFF ON ITS CARD");
+        }
         if places > 0 && b.workers == 0 && b.wanted > 0 {
             return sign(Sign::NoWorkers, "NOBODY WORKS HERE");
         }

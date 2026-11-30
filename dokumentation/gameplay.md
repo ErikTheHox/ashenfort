@@ -1527,6 +1527,15 @@ from any other work however far away it is, and all its places are wanted whatev
 says (up to the most set with - and +); its people are the last a garrison takes. The button shows
 gold while on, and the card pointed at says so too.
 Not on a logistics center (its staff and temps), the hall or a market.
+**The switch** right of the star (a power sign; since 2026-11-30, the owner's: "I want to be able to
+disable a building") **disables the workplace**: nobody works there - its people are let go to
+other work at once - nothing is made there, and nothing is carried to it but its horses' hay;
+what it made and has waiting is still fetched. The town plan does not found another of its trade
+in its place while it stands disabled. The switch shows red while it is off, its card says
+DISABLED - SWITCHED ON AGAIN BY ITS SWITCH (with the sign), and the status overlay (R held) shows a red power sign
+over it. A click switches it on again; putting it first (the star) switches it on too, and
+disabling it takes it off first. Only on built workplaces with a star - not on houses, stores,
+military buildings or sites.
 
 ## What a building made
 

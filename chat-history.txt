@@ -4481,6 +4481,10 @@ Make the arrow tower and balista tower also of stone, make so they dont burn. th
   (The pictures as an artifact: https://claude.ai/artifact/Bzdi3XMgYRifDHmKc43GZZ)
 okay make the blast ring 12px and fire wave 20px. and make balista tower an octagon instead
   With the dead crowding the wall, every cannon tower (and arrow tower and ballista) is torn down about 40 seconds after they arrive, after only 5 or 6 shots. What should change? -> Make the stone tower not attackable from the front of the wall, only from on the wall or on the players side of the wall. giants and units that can attack the wall can attack towers from the front still
+Update CLAUDE.md that when doing a new tag, and writing the release note, write what game play changes, avoid talking on code changes, dont type what did what and by who. make it like a game update notice. things like icon/audio changes are not needed to be mention unless major changes. when a new tag gets released serch thue the changes what gameplay changes and list them by the impact order for the player, the bigest changes at top.
+I want to be able to disable a building, this can show up on the "R" map. i want it be placed beside the "star" to promote the building. generate me an artifact when done
+  What should a disabled building do? -> Stop it fully (Recommended)
+  Which buildings can be disabled? -> Workplaces with the star (Recommended)
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?

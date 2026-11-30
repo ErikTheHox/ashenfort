@@ -1930,8 +1930,9 @@ impl Game {
     /// the plan goes by.
     pub fn work_wanted(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
-        // (Nobody works in a burning building: the owner, 2026-11-22.)
-        if !b.built || b.burning > 0 {
+        // (Nobody works in a burning building: the owner, 2026-11-22; nor
+        // in one the player switched off, 2026-11-30.)
+        if !b.built || b.burning > 0 || b.disabled {
             return false;
         }
         let digging = b.sweep.as_ref().is_some_and(|s| s.task != Task::Idle);

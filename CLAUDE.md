@@ -93,6 +93,15 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   origin v0.2.0`): GitHub builds it, attaches the files to a release and puts them on
   ashenfort.com - downloads and demo (`running.md`, *Making a release*). Tag only when the
   owner asks for a release.
+- **Release notes** (the owner, 2026-11-30): with every new tag, write the release's notes as a
+  game update notice for players, not GitHub's generated list - `gh release create vX.Y.Z
+  --verify-tag --title vX.Y.Z --notes-file NOTES.md` right after pushing the tag (or `gh release
+  edit` on one already made). Go through everything merged since the last tag (`git log
+  vPREV..vX.Y.Z --merges --format=%s%n%b`, the PRs' bodies, `chat-history.txt`) and pick out what
+  changes in play; list it in order of how much it changes the game for the player, the biggest
+  first. Say what the player will notice, in the game's words: never the code, never PR numbers,
+  never who did what or "by @...". Leave out icon, picture and sound changes unless they are
+  major, and fixes nobody could see.
 - With the repository on a Windows drive under WSL (`/mnt/c/...`), cargo's build folder goes
   on the Linux disk (`running.md`, *Build output location*): there it has crashed the compiler.
 - Look at changes, do not guess: `./target/release/ashenfort --headless --scenario NAME --out
